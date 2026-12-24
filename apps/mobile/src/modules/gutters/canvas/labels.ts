@@ -50,7 +50,7 @@ export interface LabelWant {
 /** the screen; `clear` — how much of each side lies under the header, the plate and the tools (`close`: a word there is not seen) */
 export interface LabelScreen { w: number; h: number; clear?: { t: number; r: number; b: number; l: number } }
 /** a drawn line no word lies on; `id` — the gutter it belongs to */
-export interface LabelLine { a: [number, number]; b: [number, number]; id?: string }
+export interface LabelLine { /** #5149: the knee of a downspout — a sign: a word stands off it while it has another place, never lost for it */ soft?: true; a: [number, number]; b: [number, number]; id?: string }
 /** a drawn point no label may cover */
 export interface LabelMark { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number; /** half of a sign a downspout's wide mark starts beside, never over: a corner's diamond, an end cap's bar */ sign?: number; /** a downspout's: two of them one on another (at a corner) keep their numbers alone — a length would lie on the neighbour's number */ ds?: boolean }
 export interface PlacedLabel {
@@ -209,7 +209,8 @@ export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly
  *  neighbours in its cells, not to every line of the drawing (#1198 review: 150 gutters stay within a frame). */
 /** `keepAll` (the speed bench only): a label with no free place still goes to its first place — the worst load;
  *  `marks` — drawn points no label may cover (a downspout's mark, spec 33 П20.8) */
-export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly LabelMark[] = [], lines: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
+export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly LabelMark[] = [], all: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
+  const lines = all.filter((l) => !l.soft), knees = all.filter((l) => l.soft);
   const cell = 64;
   const grid = new Map<number, (Box & { kind?: string })[]>();
   const keys = (b: Box) => {
@@ -287,6 +288,14 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
   const cl = viewport.clear ?? { t: 0, r: 0, b: 0, l: 0 };
   const open: Box = { x0: cl.l, y0: cl.t, x1: viewport.w - cl.r, y1: viewport.h - cl.b };
   const inOpen = (b: Box) => b.x0 >= open.x0 && b.y0 >= open.y0 && b.x1 <= open.x1 && b.y1 <= open.y1;
+  // on a corner's diamond, an end cap — the mark starts beside it: the diamond and the number are both read (#5149, h02)
+  const besideSign = (l: LabelWant): number[] => {
+    const [ax, ay] = l.a, r = l.inMark!.r, more = l.w / 2 - r, base = boxOf(ax, ay, r * 2, r * 2);
+    const k = marks.find((m) => m.sign !== undefined && overlaps(base, boxOf(m.at[0], m.at[1], 2 * m.sign, 2 * m.sign)));
+    return k ? [k.at[0] + k.sign! + 1 + l.w / 2, k.at[0] - k.sign! - 1 - l.w / 2].filter((q) => Math.abs(q - ax) <= more + 2 * r).sort((p, q) => Math.abs(p - ax) - Math.abs(q - ax)) : [];
+  };
+  // where the wide marks are going to stand: a wall's length, placed before them, leaves them that room when it has another place as good
+  const toCome = order.flatMap((l) => (l.inMark ? [boxOf(besideSign(l)[0] ?? l.a[0], l.a[1], l.w, l.h)] : []));
   for (const l0 of order) {
     if (l0.needs && !l0.must && !out.some((p) => p.id === l0.needs)) continue;
     if (l0.inMark) {
@@ -311,10 +320,7 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
         }
         return true;
       };
-      // on a corner's diamond, an end cap — the mark starts beside it: the diamond and the number are both read (#5149, h02)
-      const k = marks.find((m) => m.sign !== undefined && overlaps(base, boxOf(m.at[0], m.at[1], 2 * m.sign, 2 * m.sign)));
-      const beside = k ? [k.at[0] + k.sign! + 1 + l0.w / 2, k.at[0] - k.sign! - 1 - l0.w / 2].filter((q) => Math.abs(q - ax) <= more + 2 * r).sort((p, q) => Math.abs(p - ax) - Math.abs(q - ax)) : [];
-      const xs = [...beside, ax, ax + more, ax - more];
+      const xs = [...besideSign(l0), ax, ax + more, ax - more];
       const x = xs.find(fits) ?? (l0.must ? xs.find((q) => inOpen(boxOf(q, ay, l0.w, l0.h))) ?? ax : undefined);
       if (x !== undefined) put(l0, x, ay);
       continue;
@@ -322,17 +328,19 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
     if (l0.close) {
       const seen = l0.a === l0.b ? null : clipSegment(l0.a, l0.b, open);
       const widths = [l0.w, ...(l0.narrower ?? [])];
-      const find = (i: number, d: number): boolean => {
+      const offKnees = (b: Box) => !knees.some((q) => segmentHitsBox(q.a, q.b, grow(b, gap / 2)));
+      const find = (i: number, d: number, soft: boolean): boolean => {
         const l = { ...l0, w: widths[i]! };
-        const at = closePlaces(l, gap, seen, marks).find(([x, y]) => {
+        const good = closePlaces(l, gap, seen, marks).filter(([x, y]) => {
           const b = boxOf(x, y, l.w, l.h);
-          return inOpen(b) && free(b, l.kind, d) && offMarks(b) && offLines(b) && itsOwn(l, x, y) && beside(l, x, y, b);
+          return inOpen(b) && free(b, l.kind, d) && offMarks(b) && offLines(b) && itsOwn(l, x, y) && beside(l, x, y, b) && (soft || offKnees(b));
         });
+        const at = good.find(([x, y]) => { const b = grow(boxOf(x, y, l.w, l.h), gap / 2); return !toCome.some((q) => overlaps(b, q)); }) ?? good[0];
         if (at) put(l, at[0], at[1], i);
         return !!at;
       };
       // the whole word with room round it, the whole word, then the shorter ones
-      if (widths.some((_, i) => (apart > 0 && find(i, apart)) || find(i, 0))) continue;
+      if ([false, true].some((soft) => (!soft || knees.length > 0) && widths.some((_, i) => (apart > 0 && find(i, apart, soft)) || find(i, 0, soft)))) continue;
       // the one in the hand always says it (`must`): over a line rather than not at all
       if (!l0.must) continue;
       if (l0.least) {

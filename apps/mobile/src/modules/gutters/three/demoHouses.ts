@@ -5,7 +5,8 @@
  */
 import type { DictKey } from "@/i18n/ru";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../canvas/model";
-import type { Drawing, P } from "../geometry";
+import { sideGuessed } from "../canvas/edit";
+import { houseSides, type Drawing, type P } from "../geometry";
 
 interface Line { story?: number; at: readonly (readonly [number, number])[]; closed?: true; /** its sides that only come off */ off?: readonly number[]; /** downspouts: on the side, feet from its start */ ds: readonly (readonly [number, number])[]; /** they end on the lower roof */ onRoof?: true; /** gutters with a guard on the whole length: these sides, or all */ guard?: readonly number[] | true }
 
@@ -53,7 +54,9 @@ export function demoHouseOf(h: DemoHouse): Drawing {
     for (const [side, at] of l.ds)
       out.downspouts.push({ ...DEFAULT_DS_ATTRS, dsStyle: "corrugated", id: `gd-demo-${h}-${out.downspouts.length + 1}`, runId: id(side), atIn: at * 12, ...(l.onRoof ? { bottom: { kind: "lower_roof" as const } } : {}) });
   });
-  return out;
+  // the sides of these houses are known: said, not guessed (their «L» / «R» are not pale, #5149)
+  const side = houseSides(out);
+  return { ...out, runs: out.runs.map((r) => (sideGuessed(out, r.id) ? { ...r, houseSide: side(r) } : r)) };
 }
 
 /** the name of a drawing of the set; null — any other drawing */

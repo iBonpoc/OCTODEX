@@ -1259,6 +1259,25 @@ export function flipFace(d: Drawing, runId: string): Drawing {
 }
 
 /**
+ * Whose face side only a person can say (#5149, founder 24.12: «чтобы когда пользователь рисовал чертеж он указывал где левая энд капа а
+ * где правая»): a straight gutter on its own — joined to none, both ends free. A line round a corner or a closed one says it by its shape.
+ */
+export function sideByShape(d: Drawing, runId: string): boolean {
+  return !d.runs.some((r) => r.id === runId) || chainOf(d, runId).size > 1;
+}
+
+/** the program's side of this gutter is a guess: neither its shape nor a person has said it — its «L» / «R» are pale */
+export const sideGuessed = (d: Drawing, runId: string): boolean => !sideByShape(d, runId) && !d.runs.find((r) => r.id === runId)!.houseSide;
+
+/** «Где левый End Cap?» answered: this end is L, the other R. Written also when the program guessed the same — a person's word is stronger than any guess */
+export const leftCapAt = (d: Drawing, runId: string, end: 0 | 1): Drawing => (d.runs.some((r) => r.id === runId) ? alongChain(d, runId, end === 0 ? "L" : "R") : d);
+
+/** «Вернуть» of the answer: the side is said by nobody again, everything else as it is now */
+export function sideUnsaid(d: Drawing, runId: string): Drawing {
+  return { ...d, runs: d.runs.map((r) => { if (r.id !== runId || !r.houseSide) return r; const { houseSide: _, ...rest } = r; return rest; }) };
+}
+
+/**
  * «Без заглушки» (spec 33, #1273): the end of a gutter is left without a cap (the crew butts it to a wall, a post, a neighbour's gutter):
  * `noCap[end]` — the cap is not drawn and not counted (`runEnds` → «join»). `off=false` puts the cap back. A corner end has no cap to
  * remove (same drawing back); same drawing back when nothing changes. Both ends back on stay `[false, false]`, not a missing key: a saved

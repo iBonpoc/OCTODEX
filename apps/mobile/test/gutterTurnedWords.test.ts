@@ -35,7 +35,7 @@ const scene = (flash: boolean, target: boolean): Scene => ({
   runs: [{ id: "a", a: [100, 50], b: [200, 50], story: 1, selected: false, face: [[100, 56], [200, 56]], flash, work: "new" }],
   corners: [],
   caps: [{ id: "cap-a", runId: "a", end: 0, at: [100, 50], dir: [-1, 0], side: "L", story: 1, selected: false, target, lifted: !target, work: "new" }],
-  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true, pill: { text: "D1 · 10′", more: [0, 30] }, work: "new", elbows: 0, offsets: 0, inward: [0, 1], along: [1, 0] }],
+  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true, pill: { text: "D1 · 10′", more: [0, 30] }, work: "new", elbows: 0, offsets: 0, out: [0, 1], along: [1, 0] }],
   labels: [{ id: "len:a", kind: "len", text: "12′", x: 150, y: 30, w: 40, h: 16 }],
 });
 const draw = (turnDeg: number, s = scene(false, true)) => {

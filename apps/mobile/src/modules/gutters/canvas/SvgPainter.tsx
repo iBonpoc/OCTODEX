@@ -42,10 +42,10 @@ const RunLine = memo(function RunLine({ r, color, halo, guard, old }: { r: Scene
  *  The shape is the downspout's kind (#4157, variant Б′, canvas/dsMark.ts): a rounded square or a disc, ribs — notches or teeth on its
  *  own edge. Picked: a thick outline in the ring's colour. e2e find it by `ds-<id>` (a square is no <circle>) */
 export const DS_MARK_R = drawing.dsR + drawing.nodeR;
-/** the knee of its elbows: out of the mark to the house and round along the gutter; an offset — one step more. A wide mark («D9 · 20′», level on the
+/** the knee of its elbows: out of the mark away from the house and round along the gutter; an offset — one step more. A wide mark («D9 · 20′», level on the
  *  screen) is left by its own edge */
 function kneePath(d: SceneDs, r: number, tr: number): string {
-  const [x0, y0] = d.at, [ix, iy] = d.inward, [ax, ay] = d.along;
+  const [x0, y0] = d.at, [ix, iy] = d.out, [ax, ay] = d.along;
   const a = (-tr * Math.PI) / 180, sx = ix * Math.cos(a) - iy * Math.sin(a), sy = ix * Math.sin(a) + iy * Math.cos(a);
   // a mark that stands aside of its point (a corner is there): the knee goes from the mark, not from the corner
   const [mL, mR] = d.pill?.more ?? [0, 0], aside = Math.abs(sy) > Math.abs(sx) ? (mL < 0 ? -mL : mR < 0 ? mR : 0) : 0;
@@ -110,7 +110,7 @@ const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap;
       <Rect id={`zone-${k.id}`} x={x - zone} y={y - zone} width={zone * 2} height={zone * 2} fill="none" stroke="none" />
       {/* a path, not a <line>: e2e count the gutters' lines */}
       <Path id={`bar-${k.id}`} d={`M${x - nx * half} ${y - ny * half}L${x + nx * half} ${y + ny * half}`} stroke={bar} strokeWidth={drawing.endCapW * s} strokeLinecap="round" fill="none" />
-      <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} textAnchor="middle" transform={`rotate(${tr} ${lx} ${ly})`}>
+      <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} fillOpacity={k.guess ? drawing.guessOpacity : 1} textAnchor="middle" transform={`rotate(${tr} ${lx} ${ly})`}>
         {k.side}
       </SvgText>
     </G>

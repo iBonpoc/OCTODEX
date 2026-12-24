@@ -36,7 +36,7 @@ exports.run = async (h) => {
   })));
   // a mark with its length in it: «ds:<id>» as the words of the lines are «len:<id>»; its text is inside it
   const pills = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"]')].filter((e) => e.getClientRects().length && / · /.test(e.textContent)).map((e) => {
-    const m = e.querySelector("path").getBoundingClientRect(), t = e.querySelector("text").getBoundingClientRect();
+    const m = e.querySelector('[id^="mark-"]').getBoundingClientRect(), t = e.querySelector("text").getBoundingClientRect();
     return { id: `ds:${e.id.slice(3)}`, text: e.textContent.replace(/\u00a0/g, " "), fits: t.left >= m.left && t.right <= m.right };
   }));
   const said = async () => [...(await labels()).filter((l) => l.id.startsWith("len:")), ...(await pills())];

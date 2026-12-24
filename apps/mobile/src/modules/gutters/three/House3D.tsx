@@ -18,11 +18,12 @@ import type { ElbowRules } from "../canvas/attrs";
 import { textWidth } from "../canvas/labels";
 import type { Drawing } from "../geometry";
 import { houseOf, type Part } from "./house";
-import { behindOf, faceColor, farToNear, lensFor, mix, moved, pickAt, project, shadeOf, shadowOf, toEye, treeOf, turned, zoomed, type Look, type Picked } from "./view3";
+import { behindOf, faceColor, farToNear, lensFor, mix, moved, pickAt, project, seenAt, shadeOf, shadowOf, toEye, treeOf, turned, zoomed, type Look, type Picked } from "./view3";
 
+const BEHIND_DASH = `${dt.behindDash} ${dt.behindGap}`;
 const long = (p: Part) => Math.hypot(...[0, 1, 2].map((i) => p.pts[1]![i]! - p.pts[0]![i]!));
 
-export function House3D({ drawing, rules, look, onLook, size, label, picked, onPick, textOf }: { drawing: Drawing; /** the company's defaults of the elbows */ rules?: ElbowRules; look: Look; onLook: (f: (l: Look) => Look) => void; size: { w: number; h: number }; label: string; picked: Picked | null; onPick: (p: Picked | null) => void; /** «D3 · 10′ · 3 elbows», a gutter — «40′ · guard» */ textOf: (p: Picked) => string }) {
+export function House3D({ drawing, rules, look, onLook, size, label, picked, onPick, textOf, storyText }: { drawing: Drawing; /** the company's defaults of the elbows */ rules?: ElbowRules; look: Look; onLook: (f: (l: Look) => Look) => void; size: { w: number; h: number }; label: string; picked: Picked | null; onPick: (p: Picked | null) => void; /** «D3 · 10′ · 3 elbows», a gutter — «40′ · guard» */ textOf: (p: Picked) => string; /** «эт 2» at an upper volume */ storyText: (n: number) => string }) {
   const { c, name } = useTheme();
   const house = useMemo(() => houseOf(drawing, rules), [drawing, rules]);
   const tree = useMemo(() => treeOf(house.parts), [house]);
@@ -78,6 +79,24 @@ export function House3D({ drawing, rules, look, onLook, size, label, picked, onP
   const px = (p: readonly [number, number, number]) => project([p[0], p[1], p[2]], look, lens);
   const part = c.drawing.part;
   const dimmed = (own: string, color: string) => (picked && picked.id !== own ? mix(c.bg, color, component.dimOpacity) : color);
+  /** the few words of the volume: «L» / «R» of the end caps before the house, «эт 2» once for each storey above the first — over its longest gutter in sight */
+  const signs = (() => {
+    const seen = seenAt(order, look, lens), out: { id: string; own: string; text: string; x: number; y: number }[] = [];
+    for (const p of order) if (p.kind === "cap" && p.side && seen(p)) {
+      const [x, y] = px(p.pts[0]!), q = px(p.to), L = Math.hypot(x - q[0], y - q[1]) || 1, r = LABEL_FONT * 0.9;
+      out.push({ id: `cap:${p.of}:${p.side}`, own: p.of, text: p.side, x: x + ((x - q[0]) / L) * r, y: y + ((y - q[1]) / L) * r });
+    }
+    const top = new Map<number, { p: Part & { id: string }; n: number }>();
+    for (const p of order) if (p.kind === "gutter" && p.story > 1 && seen(p)) {
+      const [a, b] = p.pts.map(px) as [[number, number], [number, number]], n = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (n > (top.get(p.story)?.n ?? 0)) top.set(p.story, { p, n });
+    }
+    for (const [n, { p }] of top) {
+      const [a, b] = p.pts.map(px) as [[number, number], [number, number]];
+      out.push({ id: `story:${n}`, own: p.id, text: storyText(n), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - LABEL_FONT - dt.labelGap });
+    }
+    return out;
+  })();
   // quieter than the parts: the house is only where they hang
   const edge = mix(c.bg, c.mut, component.dimOpacity);
   return (
@@ -107,12 +126,13 @@ export function House3D({ drawing, rules, look, onLook, size, label, picked, onP
               if (!("id" in p)) return <Path key={i} id={`three-${p.kind}:${own}`} d={path(p.pts, false)} stroke={ink(part.fitting)} strokeWidth={dt.runWSel} strokeLinecap="round" fill="none" />;
               return <Path key={i} id={`three-${p.kind}:${p.id}`} d={path(p.pts, false)} stroke={ink(p.off ? part.remove : p.kind === "ds" ? part.ds : part.run)} strokeWidth={p.kind === "gutter" ? dt.runWSel : dt.runW} strokeLinecap={p.off ? "butt" : "round"} fill="none" {...(p.off ? { strokeDasharray: REMOVE_DASH } : {})} />;
             })}
-            {/* what a house stands before is seen through it, pale and solid (dashes say «it comes off»); what a wall alone does — as bright as before it */}
+            {/* what a house stands before is seen through it: its own colour by a thin fine dash; what a wall alone does — as it is before it */}
             {[false, true].map((thin) => (
-              <G key={String(thin)} id={thin ? "three-through" : "three-behind"} opacity={thin ? 1 : dt.behindOpacity}>
-                {behind.filter((b) => !!b.thin === thin).map((b, i) => <Path key={i} id={`behind-${b.kind}:${b.id}`} d={`M${b.a[0].toFixed(1)} ${b.a[1].toFixed(1)}L${b.b[0].toFixed(1)} ${b.b[1].toFixed(1)}`} stroke={dimmed(b.id, b.off ? part.remove : b.kind === "elbow" ? part.fitting : b.kind === "ds" ? part.ds : part.run)} strokeWidth={b.kind === "ds" ? dt.runW : dt.runWSel} fill="none" {...(b.off && thin ? { strokeDasharray: REMOVE_DASH } : {})} />)}
+              <G key={String(thin)} id={thin ? "three-through" : "three-behind"}>
+                {behind.filter((b) => !!b.thin === thin).map((b, i) => <Path key={i} id={`behind-${b.kind}:${b.id}`} d={`M${b.a[0].toFixed(1)} ${b.a[1].toFixed(1)}L${b.b[0].toFixed(1)} ${b.b[1].toFixed(1)}`} stroke={dimmed(b.id, b.off ? part.remove : b.kind === "elbow" ? part.fitting : b.kind === "ds" ? part.ds : part.run)} strokeWidth={!thin ? dt.behindW : b.kind === "ds" ? dt.runW : dt.runWSel} fill="none" {...(!thin ? { strokeDasharray: BEHIND_DASH } : b.off ? { strokeDasharray: REMOVE_DASH } : {})} />)}
               </G>
             ))}
+            {signs.map((s) => <SvgText key={s.id} id={`three-sign-${s.id}`} x={s.x} y={s.y + LABEL_FONT * 0.35} fontSize={LABEL_FONT} fontFamily={font.families.semibold} fill={dimmed(s.own, c.ink)} textAnchor="middle">{s.text}</SvgText>)}
             {at ? (
               <G id="three-word">
                 <Rect x={at.x - at.w / 2} y={at.y - at.h / 2} width={at.w} height={at.h} rx={radius.canvasLabel} fill={c.ov} />

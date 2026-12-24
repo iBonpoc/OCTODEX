@@ -204,6 +204,7 @@ export function behindOf(order: readonly Part[], l: Look, lens: Lens, step: numb
     }
     return by;
   };
+  const joined = (p: Behind, q: Behind) => p.kind === q.kind && p.id === q.id && p.thin === q.thin && p.kind !== "elbow";
   // near to far: the faces met so far are those painted over this piece
   for (let i = order.length - 1; i >= 0; i--) {
     const p = order[i]!;
@@ -225,7 +226,26 @@ export function behindOf(order: readonly Part[], l: Look, lens: Lens, step: numb
       was = now;
     }
   }
+  // a gutter is cut where the planes of the house cross it: its pieces are one line again, or its dashes would start anew at every cut
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    const p = out[i]!, q = out[j]!;
+    if (!joined(p, q)) continue;
+    const ends = ([["a", "b"], ["b", "a"], ["a", "a"], ["b", "b"]] as const).find(([x, y]) => Math.hypot(p[x][0] - q[y][0], p[x][1] - q[y][1]) < 1);
+    if (!ends) continue;
+    out[i] = { ...p, a: p[ends[0] === "a" ? "b" : "a"], b: q[ends[1] === "a" ? "b" : "a"] };
+    out.splice(j, 1);
+    j = i;
+  }
   return out;
+}
+
+/** the points not covered by a face painted later: which end caps say their letter, where a storey's word stands. `order` — far to near */
+export function seenAt(order: readonly Part[], l: Look, lens: Lens): (p: Part) => boolean {
+  const at = new Map(order.map((p, i) => [p, i]));
+  return (p) => {
+    const m = p.pts[0]!, n = p.pts[p.pts.length - 1]!, [x, y] = project([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2, (m[2] + n[2]) / 2], l, lens);
+    return !order.slice((at.get(p) ?? 0) + 1).some((f) => (f.kind === "wall" || f.kind === "roof") && within(f.pts.map((v) => project(v, l, lens)), x, y));
+  };
 }
 
 /** the first look at a house: as `firstLook`, or turned to where more of the downspouts and gutters are before it (the founder 24.12: «Не видно даунспоты

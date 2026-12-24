@@ -854,7 +854,8 @@ export const print = {
  *  the gap between a length label and its line; colours are themes[t].drawing;
  *  a run's guard (a module's drawing, #3352): cross ticks of `part.guard` every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick;
- *  what stands behind the house in 3D is seen through it at `behindOpacity`, never dashed (#5149);
+ *  what stands behind the house in 3D is seen through it in its own colour by a thin fine dash (`behindW`, `behindDash` / `behindGap`), the letters
+ *  «L» / «R» nobody has said yet — at `guessOpacity` (#5149);
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
  *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — the canvas's handle ring (`labelGap`
  *  thick, `drawing.node`, `radius.chip`), `handle` across (the touch zone is `size.hitMin`); over a photo every mark (the ring, the sheet's
@@ -863,7 +864,7 @@ export const print = {
  *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
  *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
  *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 2, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, behindOpacity: 0.55, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 12, guardTickW: 2, guardTickLen: 14, removeDash: 6, removeGap: 4, removeW: 2, behindW: 2, behindDash: 4, behindGap: 3, guessOpacity: 0.55, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

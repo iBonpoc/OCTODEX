@@ -61,7 +61,7 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { leftCapAt, sideGuessed, sideUnsaid, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -121,7 +121,7 @@ import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estim
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
-import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
+import { chainOf, cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import { localUndo } from "@/data/undo";
 import { drawingChecks, markOk, PUT_CODES, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
@@ -339,6 +339,10 @@ function DrawCanvas() {
   const [sameFor, setSameFor] = useState<DrawingHint | null>(null);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
+  /** «Где левый End Cap? Нажмите на конец» (#5149, founder 24.12): the gutter just drawn whose face side only a person can say; it never blocks — any
+   *  other step (a downspout, another gutter, a tap elsewhere) leaves the program's guess */
+  const [askCap, setAskCap] = useState<string | null>(null);
+  const askRef = useRef<{ id: string; answer: (end: 0 | 1) => void } | null>(null);
   /** the gutters whose face was just flipped from the end cap's window (#3830 п.4): lit for `blinkSteps × blinkStepMs` (0.5 s) */
   const [faceFlash, setFaceFlash] = useState<readonly string[] | null>(null);
   useEffect(() => {
@@ -563,26 +567,52 @@ function DrawCanvas() {
     // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
     const v0 = fitView(pts, s, freeInsets());
     const sc = d.runs.length ? fitSceneRef.current?.(d, v0, s) : undefined;
-    const ls = sc ? fitLabels(sc, d, v0, { th, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+    const long = new Map(d.runs.map((r) => [`len:${r.id}`, { w: textWidth(fmtLen(runLengthIn(r), ch.lenFormat), LABEL_FONT, space[1]), up: (Number(r.attrs.story) || 1) > 1 }]));
+    // #5149: a wall that runs up the screen counts its length alone — the number gives way to a bigger house; the wide marks («D5 · 10′») and the
+    // caps' letters are counted too, so all of it stands `space[3]` off the edge
+    const c0 = Math.cos(th), s0 = Math.sin(th), upright = (r: Drawing["runs"][number]) => { const x = r.b[0] - r.a[0], y = r.a[1] - r.b[1]; return Math.abs(s0 * x + c0 * y) > Math.abs(c0 * x - s0 * y); };
+    const alone = new Set(d.runs.filter(upright).map((r) => `len:${r.id}`));
+    const words: FitLabel[] = sc ? [
+      ...fitLabels({ ...sc, labels: sc.labels.map((l) => (alone.has(l.id) && !long.get(l.id)!.up ? { ...l, w: Math.min(l.w, long.get(l.id)!.w) } : l)) }, d, v0, { th, gap: dt.labelGap, dsPad: DS_MARK_R }),
+      ...sc.caps.map((x): FitLabel => ({ at: toPlan(v0, x.at), off: [x.dir[0] * LABEL_FONT, x.dir[1] * LABEL_FONT], w: LABEL_FONT, h: LABEL_FONT })),
+    ] : [];
+    const marks: FitLabel[] = sc ? [
+      // a mark as wide as its words, with its knee; by a corner of a wall up the screen it stands outside, beside the corner's sign
+      ...sc.ds.flatMap((x): FitLabel[] => {
+        const own = d.downspouts.find((q) => q.id === x.id), run = own && d.runs.find((r) => r.id === own.runId), len = run && dsLenText(own, run.attrs);
+        if (!len || x.outlet) return [];
+        const w = textWidth(`${x.text} · ${len}`, LABEL_FONT, dt.labelGap), knee = x.elbows + x.offsets ? DS_MARK_R : 0, up = upright(run);
+        const byCorner = up && sc.corners.some((k) => Math.hypot(k.at[0] - x.at[0], k.at[1] - x.at[1]) < 2 * DS_MARK_R), out = byCorner ? (w + knee) / 2 + dt.dsR : 0;
+        return [{ at: toPlan(v0, x.at), off: [x.out[0] * out, x.out[1] * out], w: byCorner || !up ? w + (up ? knee : 0) : w + 2 * knee, h: 2 * DS_MARK_R + (up ? 0 : 2 * knee) }];
+      }),
+    ] : [];
     // #5149: a wall by the edge whose length has no room there («40′» left of the house at 390): its length alone is counted too, and the
     // margin (`space[8]`, the room of words nobody counted) gives way to it: the biggest house with the most lengths
-    const made = (more: number, add: readonly FitLabel[] = []) => clearOfCompass((m0) => { const m = { ...m0, l: m0.l + more, r: m0.r + more }, all = [...ls, ...add]; return all.length ? fitTurned(pts, s, m, th, all) : fitView(pts, s, m); }, pts, th, s);
-    const said = (v: PlanView) => new Set(fitSceneRef.current?.(d, v, s, th).labels.filter((l) => l.id.startsWith("len:")).map((l) => l.id));
-    let best = made(0), have = said(best);
-    if (have.size < d.runs.length && fitSceneRef.current) {
+    const made = (more: number, ls: readonly FitLabel[], add: readonly FitLabel[] = []) => clearOfCompass((m0) => { const m = { ...m0, l: m0.l + more, r: m0.r + more }, all = [...ls, ...add]; return all.length ? fitTurned(pts, s, m, th, all) : fitView(pts, s, m); }, pts, th, s);
+    // a view is judged by what it says: the walls' lengths, then what stands closer than `space[3]` to the edge, then the downspouts' lengths, then the bigger house
+    const judge = (v: PlanView) => {
+      const x = fitSceneRef.current?.(d, v, s, th), off = space[3] - 1;
+      const have = new Set(x?.labels.filter((l) => l.id.startsWith("len:")).map((l) => l.id));
+      const marked = x?.ds.filter((q) => { if (!q.pill) return false; const at = th ? toOuter(th, s.w / 2, s.h / 2, q.at[0], q.at[1]).x : q.at[0]; return at - DS_MARK_R - q.pill.more[0] >= off && at + DS_MARK_R + q.pill.more[1] <= s.w - off; }).length ?? 0;
+      const close = x?.labels.filter((l) => { const at = th ? toOuter(th, s.w / 2, s.h / 2, l.x, l.y).x : l.x; return at - l.w / 2 < off || at + l.w / 2 > s.w - off; }).length ?? 0;
+      return { v, have, marked, close };
+    };
+    const better = (a: ReturnType<typeof judge>, b: ReturnType<typeof judge>) => a.have.size - b.have.size || b.close - a.close || a.marked - b.marked || a.v.k - b.v.k * 1.001;
+    const tight = space[3] - space[8]; // the margin of words nobody counted: every word is counted now
+    let best = judge(made(tight, words));
+    const take = (v: PlanView) => { const x = judge(v); if (better(x, best) > 0) best = x; };
+    if (marks.length && fitSceneRef.current) take(made(tight, [...words, ...marks]));
+    // the words are counted at one scale, and a crowded house (one storey inside the other, 14 marks) moves them far off its walls there: the plain margins are tried too
+    if (best.have.size < d.runs.length && fitSceneRef.current) for (let step = tight; step <= space[8] && best.have.size < d.runs.length; step += space[2]) take(made(step, []));
+    if (best.have.size < d.runs.length && fitSceneRef.current) {
       // the same view on a sheet wider than the screen: what the edge hid stands there
-      const P = s.w, wide = { ...best, ox: best.ox + P, oy: best.oy + P };
-      const hid = fitSceneRef.current(d, wide, { w: s.w + 2 * P, h: s.h + 2 * P });
-      const len = new Map(d.runs.map((r) => [`len:${r.id}`, textWidth(fmtLen(runLengthIn(r), ch.lenFormat), LABEL_FONT, space[1])]));
-      const add = fitLabels({ ...hid, labels: hid.labels.filter((l) => len.has(l.id) && !have.has(l.id)).map((l) => ({ ...l, w: Math.min(l.w, len.get(l.id)!) })) }, d, wide, { th, gap: dt.labelGap, dsPad: DS_MARK_R });
-      for (const step of [-space[6], -space[4], -space[2], 0]) {
-        if (have.size >= d.runs.length) break;
-        const v = made(step, add), k = said(v);
-        if (k.size > have.size) [best, have] = [v, k];
-      }
+      const P = s.w, wide = { ...best.v, ox: best.v.ox + P, oy: best.v.oy + P };
+      const hid = fitSceneRef.current(d, wide, { w: s.w + 2 * P, h: s.h + 2 * P }), have = best.have;
+      const add = fitLabels({ ...hid, labels: hid.labels.filter((l) => long.has(l.id) && !have.has(l.id)).map((l) => ({ ...l, w: Math.min(l.w, long.get(l.id)!.w) })) }, d, wide, { th, gap: dt.labelGap, dsPad: DS_MARK_R });
+      for (const step of [tight, tight / 2, 0]) if (best.have.size < d.runs.length) take(made(step, words, add));
     }
-    return best;
-  }, [clearOfCompass, freeInsets, ch.lenFormat]);
+    return best.v;
+  }, [clearOfCompass, freeInsets, ch.lenFormat, dsLenText]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -962,6 +992,7 @@ function DrawCanvas() {
         const got = next.runs.some((r) => r.id === id) ? id : grown;
         setSelected(got ?? id);
         if (got) setQuickRun(got);
+        setAskCap(next.runs.some((r) => r.id === id) && sideGuessed(next, id) ? id : null);
         quickGrew.current = !!grown && got === grown;
       }
     },
@@ -979,6 +1010,18 @@ function DrawCanvas() {
       if (!holdIsTap(hold.current)) return; // a touch that picked something up (a hold) is not a tap: the release does not flip a cap or open a menu (#1272)
       const { drawing: d, tool: tl } = cur.current;
       const p = plan(...pt(e));
+      // «Где левый End Cap?»: the nearer end within a finger of the tap is the left one (not the lift of the stroke that drew it)
+      const ask = askRef.current;
+      if (ask && !liftTap.current && Date.now() - drawnAt.current.at > motion.doubleTapMs) {
+        const r = d.runs.find((x) => x.id === ask.id)!;
+        const [da, db] = [r.a, r.b].map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])) as [number, number];
+        if (Math.min(da, db) <= tolIn() * 2) {
+          lastTap.current = null;
+          ask.answer(da <= db ? 0 : 1);
+          return;
+        }
+        setAskCap(null);
+      }
       // a tap on a label opens what it says (founder 09.11): a length → its length, a corner → the corner, the
       // fittings word over a downspout → its menu
       const [ex, ey] = pt(e);
@@ -1096,6 +1139,8 @@ function DrawCanvas() {
   }, [canvas.pinch, canvas.pan, canvas.rot]));
   const fingers = useSimultaneousGestures(pan, tap);
 
+  const askFor = askCap && canSave && !quickRun && sideGuessed(drawing, askCap) ? askCap : null;
+  askRef.current = askFor ? { id: askFor, answer: (end) => answerCap(askFor, end) } : null;
   const scene = useMemo(
     () =>
       view && size.w > 0
@@ -1110,6 +1155,7 @@ function DrawCanvas() {
             padX: space[1],
             gap: dt.labelGap,
             selected,
+            askCap: askFor,
             pickedCorner,
             lift: lifted,
             // О3: the colour is never the only sign — every run's label says its storey
@@ -1132,7 +1178,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear],
+    [drawing, view, size, turnRad, selected, askFor, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear],
   );
   sceneRef.current = scene;
   // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
@@ -1540,6 +1586,16 @@ function DrawCanvas() {
    *  what the window changed before it stays (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the cap back as it was (rule 5) */
   /** «Сменить сторону лица» of the end cap's window (#3830 п.1, both reviewers 09.12): an action at once, as «Удалить End Cap» — the window
    *  has no fields, so no draft and no «Сохранить»: the window closes, the line's new face side is lit, the toast says the side, «Вернуть» 5 s */
+  /** the answer: this end is the left one; one step of «Назад», no second pass of the automatic downspouts (`placed`): only the caps change */
+  const answerCap = (id: string, end: 0 | 1) => {
+    const before = cur.current.drawing;
+    commit(leftCapAt(before, id, end), before, true);
+    haptics.medium();
+    setAskCap(null);
+    setPickedEnd(null);
+    setSelected(id);
+    toast.show(t("mod.gutters.ask.done"), localUndo(() => { const now = cur.current.drawing; commit(sideUnsaid(now, id), now, true); setAskCap(id); }));
+  };
   const flipNow = (id: string, end: 0 | 1) => {
     setEndSheet(null);
     const before = cur.current.drawing;
@@ -2161,6 +2217,12 @@ function DrawCanvas() {
   };
   /** the plate: the figures of the drawing, or what is picked — also on a phone on its side (#4819: the only way to the review there) */
   const showPlate = !!summary && !gripping;
+  /** the picked gutter's line has a free end with a cap: its «L» and «R» can be swapped */
+  const selCaps = useMemo(() => {
+    if (!canSave || !selected || !drawing.runs.some((r) => r.id === selected)) return null;
+    for (const id of [selected, ...chainOf(drawing, selected)]) for (const end of [0, 1] as const) if (hasCap(drawing, id, end)) return { id, end };
+    return null;
+  }, [canSave, selected, drawing]);
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.openViewA11y", { g: summary.gutterFt }) : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
@@ -2169,10 +2231,10 @@ function DrawCanvas() {
   // once the window is closed
   const movedHint = useRef(false);
   useEffect(() => {
-    if (movedHint.current || !canSave || !selected || quickRun || moreAfter.current || !drawing.runs.some((r) => r.id === selected)) return;
+    if (movedHint.current || !canSave || !selected || quickRun || askFor || moreAfter.current || !drawing.runs.some((r) => r.id === selected)) return;
     movedHint.current = true;
     setHint("move");
-  }, [selected, canSave, drawing.runs, quickRun]);
+  }, [selected, canSave, drawing.runs, quickRun, askFor]);
   // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
   const fine = useMemo(() => finePointer(), []);
   // «Как рисовать» speaks to the device (#4097): a phone — fingers only; the tablet app — fingers and its trackpad or mouse; a computer — the mouse
@@ -2300,7 +2362,7 @@ function DrawCanvas() {
       {/* the house in volume (the 3D trial): over the canvas, under the header; the panel on the right stays */}
       {three && threeSize.w > 0 && threeSize.h > 0 ? (
         <View testID="draw-3d" style={{ position: "absolute", left: 0, top: 0, width: size.w, height: size.h, paddingTop: threeTop, backgroundColor: c.bg }}>
-          <House3D drawing={settled} rules={elbowRules} look={three} onLook={(f) => setLook((l) => (l ? f(l === "home" ? home3 : l) : l))} size={threeSize} picked={picked3} onPick={setPicked3} textOf={text3} label={t("mod.gutters.three.a11y", { g: drawing.runs.length, d: drawing.downspouts.length })} />
+          <House3D drawing={settled} rules={elbowRules} look={three} onLook={(f) => setLook((l) => (l ? f(l === "home" ? home3 : l) : l))} size={threeSize} picked={picked3} onPick={setPicked3} textOf={text3} storyText={(n) => t("mod.gutters.story", { n })} label={t("mod.gutters.three.a11y", { g: drawing.runs.length, d: drawing.downspouts.length })} />
           <View pointerEvents="none" style={{ position: "absolute", left: ins.left + space[3], right: ins.right + space[3], bottom: ins.bottom + space[3], alignItems: "center", gap: space[2] }}>
             {/* the colours in words: the canvas's own plate, here only to read */}
             <SummaryPlate testID="draw-3d-legend" label={legendA11y}>{legend(gutterFeet(settled), settled.downspouts.length ? Math.round(pipeFeet(settledParts)) : null)}</SummaryPlate>
@@ -2326,7 +2388,7 @@ function DrawCanvas() {
                 <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} variant="ghost" size="phone" shrink onPress={() => router.push(head.href as never)} />
               </View>
             ) : demoHouseName(mId) ? (
-              <T v="caption" w="semibold" numberOfLines={2} style={{ flexShrink: 1 }}>{t(demoHouseName(mId)!)}</T>
+              <T v="caption" w="semibold" numberOfLines={2} style={{ flexShrink: 1, minWidth: 0 }}>{t(demoHouseName(mId)!)}</T>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
                 {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).
@@ -2339,8 +2401,9 @@ function DrawCanvas() {
             )}
             {/* «?» beside the name (DS §12.2): the same steps as on the empty canvas, any time (#2186); by the words — the mark 18,
                 not the round 40: at 390 the circle cut the client's name and «Привязать» (DS Б7 «место → размер», #4139) */}
-            {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
-            <View style={{ marginLeft: space[3] }}>
+            {/* the touch zones (44) of «?» and the camera do not overlap (rule 3; design review #5149): the name gives way; with «Привязать» a step
+                less — at 375 the word is whole (e2e 5234) */}
+            <View style={{ marginLeft: space[1], marginRight: demoHouseName(mId) ? space[3] : space[2] }}>
               {three ? <HelpButton title={t("mod.gutters.three.help.q")} text={t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help")} testID="draw-help" /> : <HelpButton title={t("mod.gutters.draw.help.q")} text={`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`} testID="draw-help" />}
             </View>
           </View>
@@ -2517,7 +2580,12 @@ function DrawCanvas() {
         ) : null}
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             what is picked, else «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
-        {showPlate || showChecks ? (
+        {askFor && !gripping && !ghost ? (
+          <View testID="draw-ask-cap" accessibilityLiveRegion="polite" pointerEvents="none" style={{ alignSelf: "flex-start", maxWidth: "100%", gap: space[1], paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
+            <T v="caption" w="semibold">{t("mod.gutters.ask.left")}</T>
+            <T v="caption" tone="mut">{t("mod.gutters.ask.hint")}</T>
+          </View>
+        ) : showPlate || showChecks ? (
           <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
             {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
@@ -2551,7 +2619,12 @@ function DrawCanvas() {
                 <PlateStat icon={loadable.code === "far_ds" ? dsIcon : "plus"} text={fixLabel} />
               </SummaryPlate>
             ) : null}
-            
+            {/* the face side of the picked gutter, changed later by one press (#5149): the same step as «Сменить сторону лица» of an end's window */}
+            {selCaps && !flat ? (
+              <SummaryPlate testID="draw-swap-lr" onPress={() => flipNow(selCaps.id, selCaps.end)} label={t("mod.gutters.ask.swap")}>
+                <PlateStat icon="repeat" text={t("mod.gutters.ask.swap")} />
+              </SummaryPlate>
+            ) : null}
           </View>
         ) : null}
         </View>

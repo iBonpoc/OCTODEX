@@ -44,7 +44,7 @@ describe("the gutter guard", () => {
     expect(keepFullGuards(d, setLength(d, "w1", 480)).runs[1]!.attrs.guardsIn).toBe(120);
   });
   it("its ticks go as far as the guard does", () => {
-    const n = (share?: number) => guardTicks([0, 0], [120, 0], share).split("M").length - 1;
+    const n = (share?: number) => guardTicks([0, 0], [240, 0], share).split("M").length - 1;
     expect([n(), n(0.5), n(0)]).toEqual([20, 10, 0]);
   });
 });

@@ -5,8 +5,10 @@
  * «Исходный вид» puts it back; the wheel zooms. «План» — the same drawing, not a byte changed. An L of two gutters — the note about its wall.
  * Two gutters across from each other (the founder: «а если дом с 2 гаттерсами двух уклонная крыша») — a gable roof, no note about an open line; the
  * demo's twelve houses are in the list by name, a link opens each in volume.
+ * A straight gutter just drawn asks where its left End Cap is (the founder: «указывал где левая энд капа а где правая»): a tap on an end puts L there, R on
+ * the other; the toast takes it back; an L of two does not ask.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, skipLength, pressUndo, pastDoubleTap } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -106,7 +108,7 @@ exports.run = async (h) => {
 
   await h.go("/module/gutters/draw?m=e2e3dgable&view=3d");
   await tid("draw-3d-note").first().waitFor({ timeout: 8000 });
-  h.expect((await tid("draw-3d-note").first().innerText()).trim() === "Схема: крыша условная.", `two gutters across from each other: a roof, nothing open (${await tid("draw-3d-note").first().innerText()})`);
+  h.expect((await tid("draw-3d-note").first().innerText()).trim() === "Схема: крыша условная. Пунктир — за домом.", `two gutters across from each other: a roof, nothing open (${await tid("draw-3d-note").first().innerText()})`);
   h.expect((await count("gutter")) === 2 && (await count("ds")) === 2, `its two gutters and two downspouts (${await count("gutter")}, ${await count("ds")})`);
   await h.shot("gable");
 
@@ -117,4 +119,33 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw?m=gm-demo-h10&view=3d");
   await tid("draw-3d-surface").first().waitFor({ timeout: 8000 });
   h.expect((await count("gutter")) === 4 && !/стена/.test(await tid("draw-3d-note").first().innerText()), "a house and its garage: both under a roof");
+
+  // where the left End Cap is
+  g.measurements = [...g.measurements, { id: "e2e3dcap", label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+  const now = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  now.db.moduleData.gutters.measurements.push(g.measurements[g.measurements.length - 1]);
+  await h.seed(KEY, now);
+  await h.go("/module/gutters/draw?m=e2e3dcap");
+  await tid("draw-surface").first().waitFor({ timeout: 8000 });
+  const b = await tid("draw-surface").first().boundingBox(), y = b.y + b.height * 0.5, A = [b.x + b.width * 0.25, y], B = [b.x + b.width * 0.7, y];
+  const stroke = async (from, to) => { await p.mouse.move(...from); await p.mouse.down(); for (let i = 1; i <= 10; i++) await p.mouse.move(from[0] + ((to[0] - from[0]) * i) / 10, from[1] + ((to[1] - from[1]) * i) / 10); await p.mouse.up(); await skipLength(p); };
+  const letters = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]')].map((e) => ({ s: e.textContent, x: e.getBoundingClientRect().x, sure: !e.querySelector("text").getAttribute("fill-opacity") || +e.querySelector("text").getAttribute("fill-opacity") === 1 })).sort((q, r) => q.x - r.x));
+  const say = (l) => l.map((x) => x.s + (x.sure ? "" : "?")).join(" ");
+  const until = (want) => waited(p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]')].map((e) => ({ s: e.textContent, x: e.getBoundingClientRect().x, o: e.querySelector("text").getAttribute("fill-opacity") })).sort((q, r) => q.x - r.x).map((e) => e.s + (!e.o || +e.o === 1 ? "" : "?")).join(" ") === w, want, { timeout: 5000 }));
+  await stroke(A, B);
+  h.expect(await waited(tid("draw-ask-cap").first().waitFor({ timeout: 5000 })), "a straight gutter: «Где левый End Cap?»");
+  const guess = say(await letters());
+  h.expect(/^[LR]\? [LR]\?$/.test(guess), `till the answer the letters are a guess (${guess})`);
+  await h.shot("ask-cap");
+  const [end, want] = guess.startsWith("L") ? [B, "R L"] : [A, "L R"];
+  await pastDoubleTap(p); // the lift of the stroke is not the answer
+  await p.mouse.click(...end);
+  h.expect(await until(want), `a tap on an end puts L there (${say(await letters())}, want ${want})`);
+  h.expect((await tid("draw-ask-cap").count()) === 0, "answered: the question is gone");
+  await pressUndo(p, "Левый End Cap указан");
+  h.expect(await until(guess), `«Вернуть» takes the answer back in one step (${say(await letters())})`);
+  // a second gutter from the end of the first: round a corner the shape says the side — no question
+  await stroke(B, [B[0], y + b.height * 0.15]);
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === "e2e3dcap" && !e.deletedAt).length === 2, KEY, { timeout: 5000 });
+  h.expect((await tid("draw-ask-cap").count()) === 0, "round a corner: not asked");
 };

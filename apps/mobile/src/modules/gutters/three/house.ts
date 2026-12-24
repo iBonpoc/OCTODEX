@@ -5,7 +5,7 @@
  * gutters — its wall only, no roof. Pure, plan inches, z up from the ground.
  */
 import { DS_PIECE_IN, dsStoryOf } from "@octo/estimating-engine";
-import { chainOf, faceOffsetIn, findCorners, houseSides, runEnds, pointOn, walkChain, type Drawing, type DrawnRun, type P } from "../geometry";
+import { capSide, chainOf, faceOffsetIn, findCorners, houseSides, runEnds, pointOn, walkChain, type Drawing, type DrawnRun, type P } from "../geometry";
 import { dsLabelFt } from "../canvas/dsLength";
 import { gableHouses, type GableHouse } from "./gable";
 import type { ElbowRules } from "../canvas/attrs";
@@ -31,7 +31,7 @@ export type Part =
   /** the fittings, `of` — whose they are: elbows (offsets) and a bare outlet of a downspout; a corner and an end cap of a gutter are signs at a point
    *  (both `pts` are it), `to` — where the gutter goes from it */
   | { kind: "elbow" | "outlet"; of: string; pts: P3[] }
-  | { kind: "corner" | "cap"; of: string; pts: P3[]; inside?: true; to: P3 };
+  | { kind: "corner" | "cap"; of: string; pts: P3[]; inside?: true; /** an end cap: the left or the right one */ side?: "L" | "R"; to: P3 };
 export interface House { parts: Part[]; /** a line of gutters that makes no house: no roof over it */ open: boolean; roof: boolean }
 
 const storyOf = (r: Pick<DrawnRun, "attrs">) => Number(r.attrs.story) || 1;
@@ -163,7 +163,7 @@ export function houseOf(d: Drawing, rules?: ElbowRules): House {
     if (!g || g.off || lines.get(y.id)?.off) continue; // a gutter there only comes off: no new corner is made
     parts.push({ kind: "corner", of: x.id, pts: [g.pts[x.end]!, g.pts[x.end]!], to: g.pts[1 - x.end]!, ...(k.kind === "in" ? { inside: true as const } : {}) });
   }
-  for (const [id, g] of lines) for (const e of [0, 1] as const) if (!g.off && ends[id]?.[e]?.kind === "cap") parts.push({ kind: "cap", of: id, pts: [g.pts[e]!, g.pts[e]!], to: g.pts[1 - e]! });
+  for (const [id, g] of lines) for (const e of [0, 1] as const) if (!g.off && ends[id]?.[e]?.kind === "cap") parts.push({ kind: "cap", of: id, pts: [g.pts[e]!, g.pts[e]!], side: capSide(e, side(d.runs.find((r) => r.id === id)!)), to: g.pts[1 - e]! });
   for (const ds of d.downspouts) {
     const r = hung.get(ds.runId);
     if (!r) continue;
