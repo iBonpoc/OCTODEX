@@ -212,8 +212,8 @@ function DrawCanvas() {
   /** #1974, #2664: the company's own defaults of the fittings — the marks over the downspouts say what the estimate counts */
   const elbowRules = useMemo(() => resolveGutterRules(rules.over), [rules.over]);
   /** #5149: «D5 · 20′» beside every downspout — the feet the estimate takes (its version's rule), in the company's format */
-  const dsLenText = useCallback((x: DrawnDownspout, runStory: number, n: number) => {
-    const ft = dsLabelFt(x, runStory, rules.over);
+  const dsLenText = useCallback((x: DrawnDownspout, run: DrawnRun["attrs"], n: number) => {
+    const ft = dsLabelFt(x, run, rules.over);
     return ft > 0 ? t("mod.gutters.dsLen", { n, len: fmtLen(ft * 12, ch.lenFormat) }) : "";
   }, [rules.over, t, ch.lenFormat]);
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */

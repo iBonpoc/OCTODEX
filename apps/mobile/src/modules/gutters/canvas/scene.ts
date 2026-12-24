@@ -6,7 +6,7 @@
 import { drawing as DT, font } from "@octo/design-tokens";
 import { dsCode, type ElbowRules } from "./attrs";
 import { dsMarkKind, type DsMarkKind } from "./dsMark";
-import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type P } from "../geometry";
+import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
 import { partNos } from "./partNo";
@@ -162,7 +162,7 @@ export interface SceneOpts {
   dsText: (n: number) => string;
   /** #5149 (the founder 23.12: «даунспоты должны быть туда подписаны длиной»): «D5 · 20′» beside the mark — the estimate's feet (`dsLabelFt`); "" or
    *  none — no length (the bench, a chain, an estimate of the old rule) */
-  dsLenText?: (ds: DrawnDownspout, runStory: Story, n: number) => string;
+  dsLenText?: (ds: DrawnDownspout, run: DrawnRun["attrs"], n: number) => string;
   /** «O1» beside an outlet's small mark (#4160): its own count (canvas/partNo.ts) */
   outletText?: (n: number) => string;
   storyText: (n: Story) => string;
@@ -360,11 +360,13 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       const reach = Math.abs(n[0]) * (w / 2) + Math.abs(n[1]) * (h / 2) + o.gap + (o.dsPad ?? 0);
       return [[at[0] + n[0] * reach, at[1] + n[1] * reach], [at[0] - n[0] * reach, at[1] - n[1] * reach]];
     } : undefined;
-    // #5149: the length first, the fittings after it where there is room («D5 · 20′ · AAA», else «D5 · 20′»); it is money — kept as a gutter's length is
-    const len = o.dsLenText?.(x, storyOf(rn?.story), nos.ds.get(s.id) ?? 1);
+    // #5149: the length first, the fittings after it where there is room («D5 · 20′ · AAA», else «D5 · 20′»); with no clear place it is hidden, never put
+    // over a line (#1185: a word on another gutter reads as that one's); it comes back when zoomed in, the window and the plate say it always
+    const run = byId.get(x.runId);
+    const len = run ? o.dsLenText?.(x, run.attrs, nos.ds.get(s.id) ?? 1) : undefined;
     if (len && code) lenOnly.set(`ds:${s.id}`, len);
     const word = [len, code].filter(Boolean).join(" · ");
-    if (word) add(`ds:${s.id}`, s.at, s.at, word, "ds", s.selected ? 1e6 : len ? 0 : -1, o.dsPad, s.selected || !!len, undefined, across); // the picked one's word stays, as its length does
+    if (word) add(`ds:${s.id}`, s.at, s.at, word, "ds", s.selected ? 1e6 : len ? 0 : -1, o.dsPad, s.selected, undefined, across); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {
     // the degrees sit on the bisector of the angle, just outside its arc (founder 12.11: «градус возле дуги, с той стороны, где угол», #1275)
@@ -407,8 +409,11 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     }
   }
   // #5149: the fittings' word never costs a downspout or a gutter its length: something is left out — the lengths alone
+  // (only of what is on the screen: a label past its edge is no reason to lay out again)
+  const seen = (w: LabelWant) => w.a[0] >= 0 && w.a[1] >= 0 && w.a[0] <= o.viewport.w && w.a[1] <= o.viewport.h;
   const said = (ps: readonly PlacedLabel[]) => ps.filter((p) => p.id.startsWith("len:") || p.id.startsWith("ds:")).length;
-  if (lenOnly.size && said(placed) < want.filter((w) => w.id.startsWith("len:") || w.id.startsWith("ds:")).length) {
+  const there = new Set(placed.map((p) => p.id));
+  if (lenOnly.size && want.some((w) => lenOnly.has(w.id) && !there.has(w.id) && seen(w))) {
     const short = layoutLabels(want.map((w) => { const x = lenOnly.get(w.id) ?? (numbered.has(w.id) ? texts.get(w.id)!.text : undefined); return x === undefined ? w : { ...w, w: labelWidth(x, o.fontSize, o.padX) }; }), o.viewport, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
     if (said(short) > said(placed) && lens(short) >= lens(placed)) {
       placed = short;

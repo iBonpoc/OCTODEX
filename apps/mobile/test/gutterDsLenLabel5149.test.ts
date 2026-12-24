@@ -8,8 +8,8 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 import { computeGutterParts, type GutterRulesOverride } from "@octo/estimating-engine";
 import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
-import { overlaps } from "../src/modules/gutters/canvas/labels";
-import { buildScene, fitView, type Story } from "../src/modules/gutters/canvas/scene";
+import { overlaps, segmentHitsBox } from "../src/modules/gutters/canvas/labels";
+import { buildScene, fitView, zoomAt, type Story } from "../src/modules/gutters/canvas/scene";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
 import { blueprint } from "../src/modules/gutters/view/blueprint";
 import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
@@ -27,12 +27,12 @@ const house: Drawing = {
     ds("o1", "c", ft(18), { outletOnly: true }),
   ],
 };
-const storyOfRun = (d: Drawing, x: DrawnDownspout) => Number(d.runs.find((r) => r.id === x.runId)!.attrs.story);
+const runOf = (d: Drawing, x: DrawnDownspout) => d.runs.find((r) => r.id === x.runId)!.attrs;
 const vp = { w: 390, h: 640 };
 const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1) => {
   const v = fitView(d.runs.flatMap((r) => [r.a, r.b]), vp, 60);
   return buildScene(d, {
-    view: { ...v, k: v.k * zoom }, viewport: vp, fontSize: 13, padX: 4, gap: 4, apart: 16, selected: null, dsPad: 12, lenWithStory: true,
+    view: zoomAt(v, zoom, vp.w / 2, vp.h / 2), viewport: vp, fontSize: 13, padX: 4, gap: 4, apart: 16, selected: null, dsPad: 12, lenWithStory: true,
     dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n: Story) => `${n}`, runText: (n, len) => `№ ${n} · ${len}`,
     dsLenText: (x, s, n) => { const f = dsLabelFt(x, s, over); return f > 0 ? `D${n} · ${f}′` : ""; },
   } as Parameters<typeof buildScene>[1]);
@@ -40,18 +40,19 @@ const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1) => {
 
 describe("unit:gutterDsLenLabel5149", () => {
   it("10 ft a storey to the ground, a storey less onto the lower roof, a typed length in 10 ft pieces; an outlet — none", () => {
-    expect(house.downspouts.map((x) => dsLabelFt(x, storyOfRun(house, x)))).toEqual([10, 20, 30, 10, 20, 0]);
-    expect(dsLabelFt(ds("x", "a", 0, { chain: true } as Partial<DrawnDownspout>), 2)).toBe(0);
-    expect(dsLabelFt(ds("x", "a", 0, { install: false } as Partial<DrawnDownspout>), 2)).toBe(0);
+    expect(house.downspouts.map((x) => dsLabelFt(x, runOf(house, x)))).toEqual([10, 20, 30, 10, 20, 0]);
+    expect(dsLabelFt(ds("x", "a", 0, { chain: true } as Partial<DrawnDownspout>), { story: 2 })).toBe(0);
+    expect(dsLabelFt(ds("x", "a", 0, { install: false } as Partial<DrawnDownspout>), { story: 2 })).toBe(0);
+    expect(dsLabelFt(ds("x", "a", 0), { story: 2, install: false })).toBe(0); // its gutter only comes off — it comes off with it
   });
   it("the labels add up to the downspout of the estimate", () => {
     const parts = computeGutterParts(toMeasurement(house, { method: "cut" } as never)).parts.filter((p) => p.key.startsWith("ds.") && p.unit === "ft" && p.kind === "material");
     expect(parts.length).toBeGreaterThan(0);
-    expect(parts.reduce((n, p) => n + Number(p.qty), 0)).toBe(house.downspouts.reduce((n, x) => n + dsLabelFt(x, storyOfRun(house, x)), 0));
+    expect(parts.reduce((n, p) => n + Number(p.qty), 0)).toBe(house.downspouts.reduce((n, x) => n + dsLabelFt(x, runOf(house, x)), 0));
   });
   it("an estimate sent before 10 ft a storey (version 15): no length, the word as it was", () => {
     const old = rulesOfVersion({}, "15");
-    expect(house.downspouts.map((x) => dsLabelFt(x, storyOfRun(house, x), old))).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(house.downspouts.map((x) => dsLabelFt(x, runOf(house, x), old))).toEqual([0, 0, 0, 0, 0, 0]);
     expect(scene(house, old).labels.filter((l) => l.id.startsWith("ds:")).some((l) => l.text.includes("′"))).toBe(false);
   });
   it("the canvas at 390: every downspout says its length, no word on another", () => {
@@ -65,10 +66,19 @@ describe("unit:gutterDsLenLabel5149", () => {
     const lens = (d: Drawing) => scene(d, {}, 0.5).labels.filter((l) => l.id.startsWith("len:")).length;
     expect(lens(house)).toBe(lens({ ...house, downspouts: [] }));
   });
+  it("a crowded drawing at 390: no downspout's word over a gutter's line (#1185); zoomed in, they are there", () => {
+    const n = 14;
+    const dense: Drawing = { runs: Array.from({ length: n }, (_, i) => run(`r${i}`, [0, i * 36], [ft(30), i * 36], 2)), downspouts: Array.from({ length: n }, (_, i) => ds(`d${i}`, `r${i}`, ft(15))) };
+    const s = scene(dense);
+    for (const l of s.labels.filter((x) => x.id.startsWith("ds:"))) for (const r of s.runs)
+      expect(segmentHitsBox(r.a, r.b, { x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 }), `${l.text} over ${r.id}`).toBe(false);
+    expect(scene(dense, {}, 6).labels.some((l) => l.id.startsWith("ds:") && l.text.startsWith("D"))).toBe(true);
+  });
   it("on paper, in the client's words; rules not named — the number alone, no length guessed", () => {
     const words = (rules?: GutterRulesOverride) => blueprint(house, tFor("en"), { rough: false, ...(rules ? { rules } : {}) }).items.flatMap((x) => (x.t === "x" ? [x.s] : []));
     for (const w of ["D1 · 10′", "D2 · 20′", "D3 · 30′", "D4 · 10′", "D5 · 20′"]) expect(words({})).toContain(w);
     expect(words({})).toContain("O1");
+    expect(words(rulesOfVersion({}, "15"))).toContain("D5"); // a paper of an estimate of the old rule: the number alone
     expect(words()).toContain("D5");
     expect(words().some((w) => /^D\d ·/.test(w))).toBe(false);
   });
