@@ -4671,6 +4671,7 @@ export const en: Dict = {
   "mod.gutters.sup.askMore": "and {n} more",
   "mod.gutters.sup.askAll": "Set for all",
   "mod.gutters.sup.askRest": "Only the rest",
+  "mod.gutters.sup.held": "Left as is: {n} — one price shared with a part of another supplier or tax",
   "mod.gutters.pr.bound": "Item linked",
   "mod.gutters.pr.labor": "Labor prices",
   "mod.gutters.pr.laborHint": "Labor goes on its own estimate lines: gutter install per foot by story, a downspout each by story, a cut corner, tear-off of the old one, tile roof.",

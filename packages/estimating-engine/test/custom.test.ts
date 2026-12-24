@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  computeCustomOption, computeAllOptional, catalogCost, catalogPrice, costWithoutTax, depositAmount, depositSettingFromRule, parseMoneyToCents, parsePctToBps, parseQty, partsCost, marginPctOf,
+  computeCustomOption, computeAllOptional, catalogCost, catalogPrice, costAtTax, costWithoutTax, depositAmount, depositSettingFromRule, parseMoneyToCents, parsePctToBps, parseQty, partsCost, marginPctOf,
   DEFAULT_TAX, type CustomLine, type CustomSettings,
 } from "../src/custom.js";
 
@@ -225,6 +225,11 @@ describe("computeAllOptional: the total if the client ticks every add-on", () =>
   });
 });
 
+describe("costAtTax (#5157)", () => {
+  it("another rate, the same paid in all: one rounding, half up; the same rate — the same cent", () => {
+    expect([costAtTax(10000, 0, 1025), costAtTax(10000, 800, 1025), costAtTax(10000, 1025, 0), costAtTax(777, 950, 950), costAtTax(0, 0, 1025)]).toEqual([9070, 9796, 11025, 777, 0]);
+  });
+});
 describe("costWithoutTax (#1835)", () => {
   it("$108.00 at 8 % → $100.00; one rounding, half up; back with the tax — the same give or take a cent", () => {
     expect(costWithoutTax(10800, 800)).toBe(10000);
