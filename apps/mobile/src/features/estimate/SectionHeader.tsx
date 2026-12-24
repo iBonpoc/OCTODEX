@@ -118,3 +118,54 @@ function SectionHeaderView(p: SectionHeaderProps) {
 const KIND_ICON: Partial<Record<string, IconKey>> = { material: "box", labor: "wrench", service: "toolbox" };
 
 export const SectionHeader = memo(SectionHeaderView);
+
+/**
+ * #5146 А13 (founder 23.12: «должна быть возможность переименовать»): the quiet heading «Без раздела» with «⋯ → Назвать раздел»,
+ * the title typed in place as a section's own. No «⋯» — a signed estimate, the limit of sections, only a module's lines in it.
+ */
+export function LooseHeader({ canName, onName }: { canName: boolean; onName: (title: string) => void }) {
+  const { t } = useI18n();
+  const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [draft, setDraft] = useState("");
+  const moreRef = useRef<ComponentRef<typeof View>>(null);
+  const commit = () => {
+    setNaming(false);
+    onName(draft);
+  };
+  if (naming && canName)
+    return (
+      <View style={{ gap: space[1] }}>
+        <TextField type="title" value={draft} onChangeText={setDraft} placeholder={t("est.sec.nameLabel")} label={t("est.sec.nameLabel")} autoFocus onSubmit={commit} onBlurText={commit} testID="est-sec-name-loose" />
+        <T v="caption" tone="mut">
+          {t("est.sec.nameHint")}
+        </T>
+      </View>
+    );
+  return (
+    <RowView>
+      <View style={{ flex: 1 }}>
+        <T v="caption" tone="mut" w="semibold">
+          {t("est.sec.loose")}
+        </T>
+      </View>
+      {canName ? (
+        <View ref={moreRef} collapsable={false} testID="est-sec-menu-loose" style={{ width: size.hitMin, alignItems: "center" }}>
+          <IconButton bare icon="more" label={t("est.sec.menu")} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }))} />
+        </View>
+      ) : null}
+      {/* the column of «⠿» (the loose lines are never carried as a whole): «⋯» stands under the sections' «⋯» */}
+      {canName ? <View style={{ width: size.hitMin }} /> : null}
+      <Menu
+        visible={!!anchor}
+        anchor={anchor}
+        items={[{ key: "name", label: t("est.sec.nameLoose"), icon: "pencil", testID: "est-sec-act-name-loose" }]}
+        onSelect={() => {
+          setDraft("");
+          setNaming(true);
+        }}
+        onClose={() => setAnchor(null)}
+      />
+    </RowView>
+  );
+}

@@ -1,0 +1,112 @@
+/**
+ * e2e 5360 — the technician does not see the prices of positions (#5146, founder 24.12), every view, by testID:
+ * a job's lines, the price list, an estimate the office made (never «$0»: «Сумма скрыта», «—»); what he takes on the visit and an
+ * estimate he made himself stay with their sums. The office sees everything as before.
+ */
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const seen = (id) => tid(id).waitFor({ timeout: 10000 });
+  const text = async (id) => (await seen(id), tid(id).innerText());
+  const line = "job-line-jl-j2-1";
+
+  // the office: the prices are there
+  await h.go("/job/j2");
+  h.expect(/× \$[\d,.]+/.test(await text(line)), `the office: a line has its price (${await tid(line).innerText()})`);
+  await h.go("/estimate/e5");
+  h.expect(/\$\d/.test(await text("est-client-doc")), "the office: the estimate's document has sums");
+  h.expect((await p.getByTestId("est-no-prices").count()) === 0, "the office: no word about hidden prices");
+
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/job/j2");
+  const l = await text(line);
+  h.expect(l.trim().length > 2 && !l.includes("$"), `the tech: the line without a price (${l})`);
+  await tid(line).scrollIntoViewIfNeeded();
+  await h.shot("job");
+
+  await h.go("/catalog");
+  await seen("catalog-list");
+  h.expect(!(await tid("catalog-list").innerText()).includes("$"), "the tech: no price in the price list");
+  await h.shot("catalog");
+
+  await h.go("/estimate/e5");
+  await seen("est-no-prices");
+  const doc = await text("est-client-doc");
+  h.expect(doc.length > 40 && !doc.includes("$") && !doc.includes("—\n"), `the tech: the office's estimate — what, no sums (${doc.slice(0, 160)})`);
+  h.expect((await p.getByTestId("est-act-pdf").locator("visible=true").count()) === 0, "the tech: no PDF of it (it has the sums)");
+  h.expect((await p.getByTestId("est-act-edit").locator("visible=true").count()) === 0, "the tech: no change of it");
+  await h.shot("estimate");
+
+  // the editor by its address: not his; the list: no sum of it
+  await h.go("/estimate/new?id=e5");
+  await seen("no-access");
+  h.expect((await p.getByTestId("ue-save").count()) === 0, "the tech: no editor of the office's estimate");
+
+  // the deposit stays: he takes it
+  const dep = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  Object.assign(dep.db.estimates.find((e) => e.id === "e5"), { depositCents: 50000, depositPaidAt: undefined });
+  await h.seed("octo.db.v5", dep);
+  await h.go("/estimate/e5");
+  h.expect((await text("est-deposit")).includes("$500"), "the tech: the deposit to take is on the card");
+  await h.shot("deposit");
+
+  // one sent by the office: no sums on the card; «Подпись клиента» opens the client's document with them (the client reads what they sign)
+  const sent = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  Object.assign(sent.db.estimates.find((e) => e.id === "e4"), { status: "sent", createdBy: "m-ivan" });
+  await h.seed("octo.db.v5", sent);
+  await h.go("/estimate/e4");
+  h.expect(!(await text("est-client-doc")).includes("$"), "the tech: a sent estimate of the office has no sums on the card");
+  h.expect((await p.getByTestId("onsite-sign").count()) === 0, "the tech: no signature under a document without its sums");
+  await h.shot("sent");
+  await tid("est-open-sign").click();
+  h.expect(/\$\d/.test(await text("sign-client-doc")), "the client reads the document with its sums before signing");
+  await seen("onsite-sign");
+  await h.shot("sign");
+
+  // the panel beside the list (1280): the same — no sums, the button opens the signature
+  if (p.viewportSize().width >= 1280) {
+    await h.go("/estimates?open=e4");
+    h.expect(!(await text("est-client-doc")).includes("$"), "1280, the panel: no sums");
+    h.expect(!(await text("est-row-e4")).includes("$"), "the list: no sum of the office's estimate");
+    await tid("est-open-sign").click();
+    await seen("onsite-sign");
+  }
+
+  // no right to sign: why there is no button
+  const noRight = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const me = noRight.db.members.find((m) => m.id === noRight.db.me);
+  me.canSignContracts = false;
+  await h.seed("octo.db.v5", noRight);
+  await h.go("/estimate/e4");
+  h.expect(/с правом подписывать/.test(await text("est-no-prices")), "the tech without the right to sign: the card says who signs");
+  h.expect((await p.getByTestId("est-open-sign").count()) === 0, "the tech without the right to sign: no button");
+  me.canSignContracts = true;
+  await h.seed("octo.db.v5", noRight);
+
+  // the company's signature: he signs for the company — opened the same way, with the sums of what he signs
+  const waits = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const e4 = waits.db.estimates.find((e) => e.id === "e4");
+  Object.assign(e4, { status: "awaiting_countersign", approval: { optionId: e4.doc.options[0].id, addonIds: [], signerName: "Linda Alvarez", at: new Date().toISOString(), totalCents: e4.totalCents, depositCents: 0 } });
+  await h.seed("octo.db.v5", waits);
+  await h.go("/estimate/e4");
+  h.expect(!(await text("est-client-doc")).includes("$"), "the tech: waiting for the company — no sums until he opens the signature");
+  await tid("est-open-sign").click();
+  await p.getByText(/\$\d/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect(/\$\d/.test(await text("est-client-doc")), "the tech signs for the company: the document has its sums");
+
+  // what he takes stays
+  const signed = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  signed.db.visits.find((v) => v.id === "v2").step = "signed";
+  await h.seed("octo.db.v5", signed);
+  await h.go("/visit/v2");
+  h.expect(/\$[1-9]/.test(await text("visit-amount-due")), "the tech: the sum to take on the visit stays");
+  await h.shot("pay");
+
+  // his own estimate keeps its prices
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw.db.estimates.find((e) => e.id === "e5").createdBy = raw.db.me;
+  await h.seed("octo.db.v5", raw);
+  await h.go("/estimate/e5");
+  h.expect(/\$\d/.test(await text("est-client-doc")), "the tech: his own estimate has its sums");
+  h.expect((await p.getByTestId("est-no-prices").count()) === 0, "the tech: nothing is said to be hidden in his own");
+};

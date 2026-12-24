@@ -24,7 +24,7 @@ import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, 
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
-import { DashedFrame } from "@/ui/dashedFrame";
+import { DashedFrame, HiddenMark } from "@/ui/dashedFrame";
 import { useRowHandle, useRowHead } from "@/features/SortableList";
 import { swipes } from "./swipeState";
 import { docMoney, rowQtyLine, rowSum } from "./rowLine";
@@ -238,14 +238,7 @@ function LineRowView(p: LineRowProps) {
   const chipsOf = (withOptional: boolean) => (
     <>
       {hidden ? (
-        <View testID={`est-hidden-${l.id}`}>
-          <RowView gap={space[1]}>
-            <Icon name="eyeOff" s={size.iconSm} color={c.mut} />
-            <T v="caption" tone="mut">
-              {t("est.row.hidden")}
-            </T>
-          </RowView>
-        </View>
+        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} />
       ) : null}
       {spend !== null ? (
         <View testID={`est-spend-${l.id}`}>

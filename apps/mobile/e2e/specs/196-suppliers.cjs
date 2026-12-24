@@ -20,6 +20,11 @@ exports.run = async (h) => {
     return db;
   };
   const field = (id) => p.getByTestId(id).locator("visible=true").first().locator("input, textarea").first();
+  // #5146: the client price is a field of the card
+  const price = async (v, what) => {
+    await p.waitForFunction((v) => [...document.querySelectorAll('[data-testid="catalog-price"] input')].some((e) => e.value === v), v, { timeout: 5000 }).catch(() => { throw new Error(what); });
+    h.expect(true, what);
+  };
   const tap = (id) => p.getByTestId(id).locator("visible=true").first().locator('[role="button"]').first().click();
 
   // the list
@@ -50,10 +55,10 @@ exports.run = async (h) => {
   await h.sheet().getByTestId(`sup-pick-${zed.id}`).locator('[role="button"]').first().click();
   await p.getByTestId("catalog-supplier").locator("visible=true").first().getByText("Zed Supply (test)").waitFor({ timeout: 5000 });
   await field("catalog-sku").fill("ZB-1");
-  await h.expectText(/Цена в смете: \$12\.13/, "the item counts with the copied tax: $10.00 + 10.25% + 10%");
+  await price("12.13", "the item counts with the copied tax: $10.00 + 10.25% + 10%");
   // a new cost: $11 → $11 + 10.25% = $12.13, + 10% = $13.34 (the engine rounds each step)
   await field("catalog-cost").fill("11");
-  await h.expectText(/Цена в смете: \$13\.34/, "the new cost counts");
+  await price("13.34", "the new cost counts");
   await tap("catalog-save");
   db = await dbWhen((d) => d.catalog.find((x) => x.id === ITEM)?.supplierId === zed.id && d.catalog.find((x) => x.id === ITEM)?.costCents === 1100);
   const item = db.catalog.find((x) => x.id === ITEM);

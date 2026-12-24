@@ -44,8 +44,8 @@ exports.run = async (h) => {
   await h.expectText(/Descargar PDF/, "the estimate's page is in Spanish");
 
   // the invoice has no lead — its language is the client's
-  await p.getByPlaceholder("Su nombre").last().fill(client.name);
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+  await p.getByPlaceholder("Su nombre").last().fill(client.name);
   const sig = p.getByLabel(/firma aquí/i).last();
   await sig.scrollIntoViewIfNeeded();
   await settle(p);
