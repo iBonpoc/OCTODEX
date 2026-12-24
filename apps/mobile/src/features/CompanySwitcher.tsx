@@ -71,12 +71,13 @@ export function CompanyLine() {
   );
 }
 
-/** «Главная» of a company never opened on this phone, without the network (§7.1): what to do, not an empty company */
+/** «Главная» of a company never opened on this phone, without the network (§7.1): what to do, not an empty company; «Повторить»
+ *  reads it again (#5132). A server that answers «not now» is not «no network» — then the content's place says it (`LoadFailed`) */
 export function CompanyWaiting() {
   const auth = useAuth();
   const { t } = useI18n();
-  const { companyLoaded, online, mode } = useStore();
-  if (mode !== "cloud" || companyLoaded || online) return null;
+  const { companyLoaded, link, mode, refresh } = useStore();
+  if (mode !== "cloud" || companyLoaded || link !== "offline") return null;
   const name = auth.company?.companyName ?? "";
   return (
     <View testID="company-waiting">
@@ -85,6 +86,9 @@ export function CompanyWaiting() {
         <T v="body" tone="mut">
           {t("people.switch.waitBody", { name })}
         </T>
+        <View testID="company-waiting-retry">
+          <Button label={t("load.failed.retry")} variant="secondary" full waits onPress={refresh} />
+        </View>
         {auth.memberships.length >= 2 ? <Button testID="company-waiting-switch" label={t("people.switch.title")} variant="secondary" full onPress={openCompanies} /> : null}
       </Card>
     </View>
