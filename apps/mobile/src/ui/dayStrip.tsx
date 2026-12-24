@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
-import { component, radius, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, statusIcon, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { addDays, addMonths, todayKey, type DayKey } from "@/features/calendar";
 import { DatePick } from "@/features/DatePick";
 import type { DayLoad } from "@/features/planFeed";
@@ -89,8 +89,14 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
           <T v="heading" w={look.bold ? "bold" : "semibold"} style={{ color: c[look.num] }} tabular capped>
             {Number(day.slice(8))}
           </T>
-          {/* the day has something: a dot (warn when a visit there has nobody on it); a day off is said to a screen reader */}
-          <View style={{ width: pill.dot, height: pill.dot, borderRadius: radius.round.dot, backgroundColor: dot === "none" ? "transparent" : dot === "warn" ? c.status.warn.text : c[dot] }} />
+          {/* the day has something: a dot; a visit with nobody on it — the warning icon (#5205); a day off is said to a screen reader */}
+          <View style={{ height: size.iconXs, alignItems: "center", justifyContent: "center" }}>
+            {dot === "warn" ? (
+              <Icon name={statusIcon.warn} s={size.iconXs} color={c.status.warn.text} />
+            ) : (
+              <View style={{ width: pill.dot, height: pill.dot, borderRadius: radius.round.dot, backgroundColor: dot === "none" ? "transparent" : c[dot] }} />
+            )}
+          </View>
         </>
       ) : (
         <>
