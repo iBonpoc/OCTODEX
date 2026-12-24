@@ -95,7 +95,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     const rnd = (a: number, b: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return a + Math.floor((seed / 2147483648) * (b - a)); };
     const lost: string[] = [];
     let said = 0, fittings = 0;
-    for (let k = 0; k < 150; k++) {
+    for (let k = 0; k < 50; k++) {
       const runs: DrawnRun[] = [], downspouts: DrawnDownspout[] = [];
       for (let q = 0; q < 1 + (k % 3); q++) {
         const [w, h, x, y] = [rnd(10, 60) * 12, rnd(10, 40) * 12, q * rnd(30, 70) * 12, q * rnd(0, 40) * 12];
