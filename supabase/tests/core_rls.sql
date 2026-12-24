@@ -27630,6 +27630,17 @@ do $$ declare c uuid; r jsonb; begin
   perform tst.ok((select name = 'Office typed' and customer_id = tst.i7('S') and is_primary from public.contacts where id = c) and (r ->> 'kept')::int = 1
                  and (select count(*) = 1 from public.contacts where customer_id = tst.i7('C') and lead_id = tst.i7('L23') and name = 'T789 L23' and deleted_at is null), 'T789 a person the office saved stays with the client, the lead has its own');
 end $$;
+:as_super
+do $$ begin perform tst.t789_client('T', null); perform tst.t789_lead('L31', '+13235557131'); end $$;
+:as_office_a
+do $$ declare c uuid; begin
+  perform tst.t789_link('L31', 'T');
+  select id into c from public.contacts where customer_id = tst.i7('T') and deleted_at is null;
+  perform public.save_customer_people(tst.i7('T'), jsonb_build_array(jsonb_build_object('id', c, 'name', 'T789 L31', 'role', 'main',
+    'phones', '[{"number":"+13235557131","primary":true}]'::jsonb, 'emails', '[]'::jsonb)));
+  perform tst.t789_move('L31', 'T', 'C');
+  perform tst.ok((select customer_id = tst.i7('T') from public.contacts where id = c), 'T789 …also when he was saved with the same words: the office has seen him');
+end $$;
 
 -- 5. a new client; the address the link made goes with it; without a client; from the Archive
 :as_super
