@@ -69,6 +69,6 @@ exports.run = async (h) => {
   // the tech sees no sums of the job (#5146): neither the parts nor the credit
   await h.seed("octo.role.v1", "tech");
   await h.go("/invoice/e2e-fin");
-  h.expect(await waited(p.getByText("INV-0902").locator("visible=true").first().waitFor({ timeout: 8000 })), "the tech opens the invoice");
+  h.expect(await waited(tid("invoice-balance").waitFor({ timeout: 8000 })), "the tech opens the invoice");
   for (const id of ["invoice-parts", "invoice-credit", "invoice-less-e2e-p1", "invoice-parts-total"]) h.expect((await p.getByTestId(id).count()) === 0, `the tech: no ${id}`);
 };
