@@ -1,7 +1,7 @@
 import { APP_NAME } from "@/config/product";
 import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { recordLine } from "@/ui/recordLine";
-import { keepCosts, seeCosts } from "./access";
+import { seeCosts } from "./access";
 import { cashOr, foreignJob, isForeign } from "./foreignDeal";
 import { officeEstimate } from "./techPrices";
 import { canPlan, visitWhen } from "@/features/schedule";
@@ -34,8 +34,8 @@ import { SignBlock } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
-import { clientDoc, issueCount, isUniversal, mainOption, marginView, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
-import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, toTemplateDoc } from "@/features/estimateTemplate";
+import { clientDoc, issueCount, isUniversal, mainOption, marginView, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
+import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, templateOfEstimate } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
 import { companyToday } from "@/features/zone";
@@ -1515,11 +1515,9 @@ function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onC
   const [name, setName] = useState(e.title);
   const [done, setDone] = useState(false);
   const save = () => {
-    if (!e.doc || done || !name.trim()) return;
-    // #1837: the template keeps the costs the phone holds unless the server said «no» (a write, not a view)
-    const costsSeen = keepCosts(store.db);
-    const exempt = !!store.db.customers.find((c) => c.id === e.customerId)?.taxExempt;
-    const tpl = { id: uid(), name, doc: toTemplateDoc(e.doc, costsSeen, exempt) };
+    if (done || !name.trim()) return;
+    const tpl = templateOfEstimate(store.db, e, name);
+    if (!tpl) return;
     // what the server would refuse is never queued: say so instead of «сохранён»
     if (!cleanEstimateTemplate(tpl)) {
       toast.show(t("est.tpl.cannot"));

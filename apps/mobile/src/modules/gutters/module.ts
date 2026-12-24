@@ -8,7 +8,7 @@
 import { moduleHref, type ModuleDef } from "../registry";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
-import { starterWant } from "./prices";
+import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { demoCatalog } from "./demoCatalog";
@@ -165,6 +165,7 @@ const gutters: ModuleDef = {
   // #2227 (spec 33-price-key §11.3.3): the core names an item's variant property by the module's word — the supplier order says
   // «Color code not set» in the order's language; the core itself never knows the word «color»
   variantWord: (attr, t) => (attr === "color" ? t("mod.gutters.attr.color") : undefined),
+  madeUpCost: sampleCostInLine,
   estimateTemplates: [
     {
       key: "clean",

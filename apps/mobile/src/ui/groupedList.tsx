@@ -26,7 +26,7 @@ import { SwipeRow, type SwipeAction } from "./swipeRow";
 import type { IconAction } from "./templates/types";
 import { leadIconTone, rowActions, rowLines, rowSaid } from "./groupedListLogic";
 
-/** A column of groups, `rhythm.blockGap` 20 apart (DS §12.12 «Поля и ритм»). */
+/** A column of groups, `rhythm.blockGap` apart (DS §12.12 «Поля и ритм»). */
 export function GroupedList({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
     <View style={{ gap: rhythm.blockGap }} testID={testID}>

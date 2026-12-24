@@ -10,7 +10,7 @@ import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { gridRows } from "./gridRules";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ColumnGapCtx, FORM_COLUMN_GAP, blockTop } from "./inBlock";
+import { ColumnGapCtx, FIELD_ROOM, FORM_COLUMN_GAP, blockTop } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
@@ -206,9 +206,10 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
 /** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`).
  * `required` (#5229) — the section's choice must be made and no field says it (two buttons «pick · new») */
 export function SectionTitle({ title, right, under, required }: { title: string; right?: ReactNode; under?: boolean; required?: boolean }) {
+  const columnGap = useContext(ColumnGapCtx);
   const requiredName = useRequiredName();
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : space[3] }}>
+    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : blockTop(columnGap) }}>
       <View {...(required ? { accessible: true, role: "group" as const, "aria-label": requiredName(title, true, "button") } : null)}>
         <T v="heading">
           {title}
@@ -251,7 +252,7 @@ export function FieldGroup({
 }) {
   const { c } = useTheme();
   const columnGap = useContext(ColumnGapCtx);
-  // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
+  // a group without a title (a form not moved yet) keeps `space[3]` of its own above it: groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
   // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
   const node = useRef<ComponentRef<typeof View>>(null);
@@ -260,7 +261,7 @@ export function FieldGroup({
   return (
     <FieldColumnCtx.Provider value>
       <FieldGroupAnchorCtx.Provider value={anchor}>
-        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) : title || under ? 0 : space[3], flexShrink: 0 }}>
+        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) + FIELD_ROOM : title || under ? 0 : space[3], flexShrink: 0 }}>
           {ownHead ?? (title ? (
             <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + (block ? rhythm.headGap : space[3]))}>
               {block ? (
