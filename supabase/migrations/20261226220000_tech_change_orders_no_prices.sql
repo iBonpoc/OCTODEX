@@ -5,6 +5,7 @@
 --     same rows as the policy gave), as (id, doc) by a WHITE list: no price of a line, no tax, no «taxable».
 --     The whole sum is there only while the client can sign it on his phone (#3744: the client signs a sum they see; offline
 --     too, so it comes with the record): a draft or a sent one of an open job, or one agreed by word and not signed yet.
+--     A draft he made himself and nobody else has saved since comes whole, with his own prices (`own`): he goes on with it.
 --     Otherwise the key is absent — «not known», never 0.
 --     `signed_via` — where the client signed (the approvals themselves stay the office's).
 --   * change_order_save: a technician's save changes only a change order of his own that nobody else saved since; else
@@ -42,17 +43,20 @@ returns table (id text, doc jsonb) language sql stable security definer set sear
            'id', c.id, 'job_id', c.job_id, 'number', c.number, 'seq', c.seq, 'reason', c.reason, 'status', c.status,
            'approval_method', c.approval_method, 'approved_at', c.approved_at, 'declined_at', c.declined_at,
            'declined_reason', c.declined_reason, 'billed_invoice_id', c.billed_invoice_id, 'row_version', c.row_version,
-           'signed_via', s.channel,
-           'amount_cents', case when (c.status in ('draft', 'sent') and m.status not in ('closed', 'cancelled'))
+           'signed_via', s.channel, 'own', nullif(o.own, false), 'tax_cents', case when o.own then c.tax_cents end,
+           'amount_cents', case when o.own or (c.status in ('draft', 'sent') and m.status not in ('closed', 'cancelled'))
                                   or (c.status = 'approved' and c.approval_method = 'manual' and s.channel is null and m.status <> 'cancelled')
                                 then c.amount_cents end))
          || jsonb_build_object('doc', jsonb_build_object('lines', coalesce((
               select jsonb_agg((select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(l.value) e
-                                 where e.key in ('id', 'name', 'quantity', 'unit', 'isOptional', 'selected', 'clientVisible')) order by l.ordinality)
+                                 where e.key in ('id', 'name', 'quantity', 'unit', 'isOptional', 'selected', 'clientVisible')
+                                    or (o.own and e.key in ('unitPriceCents', 'taxable'))) order by l.ordinality)
                 from jsonb_array_elements(case when jsonb_typeof(c.doc -> 'lines') = 'array' then c.doc -> 'lines' else '[]'::jsonb end) with ordinality l
                where jsonb_typeof(l.value) = 'object'), '[]'::jsonb)))
     from mine m
     join public.change_orders c on c.job_id = m.id and c.company_id = p_company_id and c.deleted_at is null
+    -- the very rule of change_order_save below: what he may save again is what he sees whole
+    cross join lateral (select c.status = 'draft' and coalesce(c.created_by = (select auth.uid()) and c.updated_by = (select auth.uid()), false) as own) o
     left join lateral (select x.channel from public.change_order_approvals x
                         where x.company_id = c.company_id and x.change_order_id = c.id and x.decision = 'approved'
                           and x.channel in ('on_site', 'portal') and x.signature_svg is not null

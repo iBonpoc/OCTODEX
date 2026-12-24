@@ -199,10 +199,12 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
 }
 
 /** #5146: a technician's change order (public.tech_change_orders): no price of a line, no tax; the sum only while the client can
- *  sign it — absent is «not known», never 0. Where the client signed comes with it (he reads no approvals) */
+ *  sign it — absent is «not known», never 0. Where the client signed comes with it (he reads no approvals).
+ *  `own` — his own draft nobody else has saved: it comes whole, with his prices */
 export function techChangeOrderFromRow(r: Row): ChangeOrder {
   const sigs = coSignaturesOf(r.signed_via ? [{ change_order_id: r.id, channel: r.signed_via }] : []);
-  return { ...changeOrderFromRow(r, [], sigs), priceHidden: true, ...(typeof r.amount_cents === "number" ? {} : { amountHidden: true as const }) };
+  const co = changeOrderFromRow(r, [], sigs);
+  return r.own === true ? co : { ...co, priceHidden: true, ...(typeof r.amount_cents === "number" ? {} : { amountHidden: true as const }) };
 }
 
 const activityRowsOf = (companyId: string, cols: string) =>
