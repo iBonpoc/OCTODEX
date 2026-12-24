@@ -5573,6 +5573,7 @@ export const ru = {
   "est.rej.notSent": "Смета не отправлена",
   "est.rej.countersignLost": "Подпись компании не записана на сервере",
   "est.rej.clientChanged.why": "Пока смета ждала связь, у неё сменили клиента. Откройте её и проверьте, кому она.",
+  "est.rej.clientChanged.sign": "У сметы сменили клиента — подпись не записана.",
   "est.rej.choice.open": "Сделать копию…",
   "est.rej.choice.title": "Клиент подписал смету {date} — до ваших правок",
   "est.rej.choice.titleNoDate": "Клиент подписал смету до ваших правок",

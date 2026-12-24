@@ -101,7 +101,7 @@ function scene(over: { estimate?: Any; visit?: Any; lead?: Any; a?: Any; b?: Any
     customers: [client("A", "+13235550001", over.a), client("B", "+13235550002", over.b)],
     properties: [place("Ap", "A"), place("Bp", "B")],
     leads: [{ ...d.leads[0]!, id: "L", name: "Lee Park", phone: "+13235550009", email: undefined, address: undefined, people: undefined, language: undefined, receivedAt: "2026-12-01T00:00:00.000Z", status: "booked", customerId: "A", propertyId: "Ap", ...over.lead }],
-    estimates: over.estimate === null ? [] : [{ ...est, id: "E", customerId: "A", propertyId: "Ap", leadId: "L", status: "draft", sentAt: undefined, lastSentAt: undefined, ...over.estimate }],
+    estimates: over.estimate === null ? [] : [{ ...est, id: "E", customerId: "A", propertyId: "Ap", leadId: "L", status: "draft", token: "first-client", sentAt: undefined, lastSentAt: undefined, ...over.estimate }],
     visits: [{ ...vis, id: "V", jobId: undefined, leadId: "L", propertyId: "Ap", step: "scheduled", closed: undefined, kind: "inspection", customerNotifiedAt: AT, ...over.visit }],
     jobs: [], invoices: [],
   } as unknown as DB;
@@ -141,7 +141,8 @@ describe("unit:leadMove — what the phone writes at once", () => {
     const d = scene({ lead: { language: "es" }, a: { people: [{ id: "A-m", name: "T A", role: "main", phones: [], emails: [], language: "es", languageSource: "request", languageSourceAt: AT }] }, b: { status: "archived", statusReason: "x" } });
     const n = leadMoveNext(d, "L", { customerId: "B", propertyId: "Bp" }, { activityId: "act", at: AT });
     expect(n.leads[0]).toMatchObject({ customerId: "B", propertyId: "Bp" });
-    expect(n.estimates[0]).toMatchObject({ customerId: "B", propertyId: "Bp" });
+    // #5243: the link made for A is not B's
+    expect(n.estimates[0]).toMatchObject({ customerId: "B", propertyId: "Bp", token: undefined });
     expect(n.visits[0]).toMatchObject({ propertyId: "Bp", customerNotifiedAt: undefined });
     expect(n.customers.find((c) => c.id === "A")!.people![0]).toEqual({ id: "A-m", name: "T A", role: "main", phones: [], emails: [] });
     const b = n.customers.find((c) => c.id === "B")!;

@@ -5573,6 +5573,7 @@ export const es: Dict = {
   "est.rej.notSent": "El presupuesto no se envió",
   "est.rej.countersignLost": "La firma de la empresa no se guardó en el servidor",
   "est.rej.clientChanged.why": "El cliente del presupuesto se cambió mientras esperaba conexión. Ábralo y revise de quién es.",
+  "est.rej.clientChanged.sign": "El cliente del presupuesto se cambió y la firma no se guardó.",
   "est.rej.choice.open": "Crear una copia…",
   "est.rej.choice.title": "El cliente firmó el presupuesto {date}, antes de sus cambios",
   "est.rej.choice.titleNoDate": "El cliente firmó el presupuesto antes de sus cambios",

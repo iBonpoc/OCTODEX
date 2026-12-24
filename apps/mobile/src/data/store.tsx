@@ -369,7 +369,7 @@ interface StoreCtx {
    * nothing). Called when the «Send» sheet opens. In the demo — a local token at once. In the cloud: online only; the estimate's own
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
-  publishEstimateLink: (id: ID, seen?: ID) => Promise<PublishLink>;
+  publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -520,14 +520,17 @@ interface StoreCtx {
   resetDemo: () => Undo;
   addLead: (l: Omit<Lead, "id" | "status" | "receivedAt">) => { id: ID; undo: Undo };
   addEstimate: (e: Omit<Estimate, "id">) => Undo;
-  /** `seen` (#5243) — the client the message went to: the estimate given to another one meanwhile is not sent (NO_UNDO); none — the present one */
-  sendEstimate: (id: ID, token?: string, seen?: ID) => Undo;
+  /** `seen` (#5243) — the client the message went to: the estimate given to another one meanwhile is not sent (NO_UNDO). Never the
+   *  store's client of that moment: a read may have brought another one while the message was being written */
+  sendEstimate: (id: ID, token: string | undefined, seen: ID) => Undo;
+  /** #5243: the estimate is still the client's the person saw (or of the card he was merged into) — asked of the store as it is now, also by a closed screen */
+  estimateStillOf: (id: ID, seen: ID) => boolean;
   payInvoice: (id: ID, method: PaymentMethod) => Undo;
   /** #1558 `receipt`: the picked receipt (`prepPicked`) — a «preparing» one stays on this phone and only its row goes */
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
   /** #2009: correct an expense — `edit` against what the screen opened with (`was`); nothing changed — nothing is written */
   updateExpense: (id: ID, edit: ExpenseEdit, was: ExpenseEdit) => Undo;
-  signEstimate: (id: ID, path: string, seen?: ID) => Undo;
+  signEstimate: (id: ID, path: string, seen: ID) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
   /** any amount up to the invoice balance; every payment is a receipt */
@@ -645,7 +648,7 @@ interface StoreCtx {
   addNote: (n: Omit<Note, "id" | "at" | "authorId" | "pinned">) => Undo;
   updateNote: (id: ID, patch: { pinned?: boolean; body?: string; deleted?: boolean }) => Undo;
   /** client's choice + signature (on site or on the client page) → awaiting the company's signature (S8, docs/specs/07 §4) */
-  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen?: ID) => Undo;
+  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID) => Undo;
   /* ---- wave E2a: the company signs (docs/specs/07 §2.2 А) ---- */
   /** an employee signs for the company in their own name (S8b): approved, lead won, client active, job, deposit invoice */
   countersignEstimate: (id: ID, signature: string | { savedId: ID }) => Undo;
@@ -1685,7 +1688,7 @@ export function StoreProvider({
 
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
-    (id: ID, seen?: ID): Promise<PublishLink> =>
+    (id: ID, seen: ID): Promise<PublishLink> =>
       publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
@@ -3395,6 +3398,7 @@ export function StoreProvider({
           { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },
+      estimateStillOf: (id, seen) => sameClient(dbRef.current, seen, dbRef.current.estimates.find((e) => e.id === id)?.customerId),
       sendEstimate: (id, tk, seen) => {
         // #1113: a tech never sends (the server's send_estimate is the office side's — T142): nothing «sent» on his phone,
         // no link made, nothing queued to be refused

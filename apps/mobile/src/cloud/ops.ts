@@ -483,7 +483,7 @@ async function rpcWithTotal(fn: string, args: Record<string, unknown>, totalCent
   return r.error?.code === "PGRST202" ? supabase.rpc(fn, args) : r;
 }
 
-/** #5243: the door that compares the client (`args` besides the estimate, the client and the op's id); a server before 20261226160000, or an op of an older build — `old` */
+/** #5243: the door that compares the client (`args` besides the estimate, the client and the op's id); a server before 20261226160000 (until #5246), or an op of an older build — `old` */
 async function forClient(fn: string, op: { id: string } & SeenClient, args: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>): Promise<RpcAnswer> {
   if (!op.customerId || !op.opId) return old();
   const r = await supabase.rpc(fn, { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, ...args });

@@ -5573,6 +5573,7 @@ export const en: Dict = {
   "est.rej.notSent": "The estimate is not sent",
   "est.rej.countersignLost": "The company's signature was not saved on the server",
   "est.rej.clientChanged.why": "The estimate's client was changed while it waited for a connection. Open it and check whose it is.",
+  "est.rej.clientChanged.sign": "The estimate's client was changed, so the signature was not saved.",
   "est.rej.choice.open": "Make a copy…",
   "est.rej.choice.title": "The client signed the estimate {date} — before your edits",
   "est.rej.choice.titleNoDate": "The client signed the estimate before your edits",

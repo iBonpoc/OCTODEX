@@ -57,6 +57,12 @@ describe("unit:estimateForClientOps — the doors", () => {
     await expect(go(approve)).rejects.toMatchObject({ hint: "estimate_client_changed" });
     expect(names()).toEqual(["send_estimate_to", "send_estimate_to"]);
   });
+  it("С3: a tech may not send (42501) — the client's signature still goes, by the door that compares", async () => {
+    answers.send_estimate_to = no("42501");
+    await go(approve);
+    await go({ ...sign, sent: true });
+    expect(names()).toEqual(["send_estimate_to", "accept_on_site_as", "send_estimate_to", "sign_estimate_on_site_as"]);
+  });
   it("С4: an op of an older build and a server before the migration — the old doors, all of them", async () => {
     await go({ k: "estimate.send", id: "e", token: "t" });
     await go({ ...counter, customerId: undefined, opId: undefined });
@@ -70,15 +76,15 @@ describe("unit:estimateForClientOps — the doors", () => {
     await go(deposit);
     expect(names().filter((n) => !/_(to|as)$/.test(n))).toEqual(["send_estimate", "sign_estimate_on_site", "send_estimate", "accept_on_site", "countersign_estimate", "record_estimate_deposit"]);
   });
-  it("С5: the link — for the client on the sheet; another one — said so; the old server — the old door", async () => {
+  it("С5: the link — for the client on the sheet; another one — said so; an old server — no link nobody compared", async () => {
     answers.publish_estimate_link_to = { data: "k".repeat(48), error: null };
     expect(await publishEstimateLinkRpc("e", "a")).toEqual({ ok: true, token: "k".repeat(48) });
     expect(rpc.mock.calls[0]).toEqual(["publish_estimate_link_to", { p_estimate_id: "e", p_customer_id: "a" }]);
     answers.publish_estimate_link_to = no("22023", "estimate_client_changed");
     expect(await publishEstimateLinkRpc("e", "a")).toEqual({ ok: false, reason: "client_changed" });
     answers.publish_estimate_link_to = no("PGRST202");
-    answers.publish_estimate_link = { data: "z".repeat(48), error: null };
-    expect(await publishEstimateLinkRpc("e", "a")).toEqual({ ok: true, token: "z".repeat(48) });
+    expect(await publishEstimateLinkRpc("e", "a")).toEqual({ ok: false, reason: "server" });
+    expect(names()).not.toContain("publish_estimate_link");
   });
 });
 

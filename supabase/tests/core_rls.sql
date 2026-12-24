@@ -28035,13 +28035,15 @@ end $$;
 select tst.t790_changed($q$select public.sign_estimate_on_site_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5s'), 'T790 A', 'M0 0 L7 7', 40000)$q$, 'T790 С3 A does not sign the estimate of B');
 select tst.t790_changed($q$select public.accept_on_site_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5s'), tst.i9('E5.o'), '{}', 'T790 A', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000)$q$, 'T790 С3 …nor accepts it');
 do $$ begin
-  perform public.accept_on_site_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5b'), tst.i9('E5.o'), '{}', 'T790 B', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000);
+  perform tst.ok(public.accept_on_site_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5b'), tst.i9('E5.o'), '{}', 'T790 B', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000)
+               = public.accept_on_site_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5b'), tst.i9('E5.o'), '{}', 'T790 B', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000), 'T790 С6 accepted again: the first answer');
   perform tst.ok(tst.t790_is('E5') = 'awaiting_countersign', 'T790 B signs');
 end $$;
 select tst.t790_changed($q$select public.countersign_estimate_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5c'), 'M1 1 L7 7')$q$, 'T790 С3 the company''s signature meant for A is not put under B''s contract');
 do $$ begin
   perform tst.ok(not exists (select 1 from public.jobs where estimate_id = tst.i9('E5')), 'T790 С3 no job is made');
-  perform public.countersign_estimate_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5c2'), 'M1 1 L7 7', null, tst.i9('E5.job'), tst.i9('E5.inv'));
+  perform tst.ok(public.countersign_estimate_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5c2'), 'M1 1 L7 7', null, tst.i9('E5.job'), tst.i9('E5.inv'))
+               = public.countersign_estimate_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5c2'), 'M1 1 L7 7', null, tst.i9('E5.job'), tst.i9('E5.inv')), 'T790 С6 countersigned again: the first answer');
   perform tst.ok(tst.t790_is('E5') = 'approved' and exists (select 1 from public.jobs where estimate_id = tst.i9('E5')), 'T790 the company signs for B: the job');
 end $$;
 select tst.t790_changed($q$select public.record_estimate_deposit_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5d'), tst.i9('pay5'), 'cash')$q$, 'T790 С3 A''s money is not put on B''s invoice');
@@ -28060,6 +28062,24 @@ do $$ begin
   perform tst.ok(tst.t790_is('E6') = 'awaiting_countersign' and (select count(*) = 1 from public.estimate_approvals where estimate_id = tst.i9('E6')), 'T790 signed without a total, once');
   perform public.accept_on_site_as(tst.i9('E7'), tst.i9('A2'), tst.i9('op7s'), tst.i9('E7.o'), '{}', 'T790 A', 'M0 0 L7 7', true);
   perform tst.ok(tst.t790_is('E7') = 'awaiting_countersign', 'T790 accepted without a total');
+end $$;
+
+-- a tech who reads the estimate and may sign contracts: he does not send, the client signs on his device
+:as_super
+update public.memberships set can_sign_contracts = true where user_id = 'a7900000-0000-4000-8000-000000000002';
+do $$ begin
+  perform tst.t790_draft('E8', 'A2');
+  set local session_replication_role = replica;
+  update public.estimates set created_by = 'a7900000-0000-4000-8000-000000000002' where id = tst.i9('E8');
+  set local session_replication_role = origin;
+end $$;
+:as_owner_a
+do $$ begin perform tst.t790_send('E8', 'A2', 'op8'); end $$;
+reset role; set request.jwt.claim.sub = 'a7900000-0000-4000-8000-000000000002'; set role authenticated;
+select tst.fails_like($q$select tst.t790_send('E8', 'A2', 'op8t')$q$, 'only the office or the director sends an estimate', 'T790 a tech does not send');
+do $$ begin
+  perform public.accept_on_site_as(tst.i9('E8'), tst.i9('A2'), tst.i9('op8t'), tst.i9('E8.o'), '{}', 'T790 A', 'M0 0 L7 7', true, null, null, 40000);
+  perform tst.ok(tst.t790_is('E8') = 'awaiting_countersign', 'T790 …the client signs on his device');
 end $$;
 
 -- the link of a draft given to another client opens nothing; the same client, a merge, a draft without a link — as they were

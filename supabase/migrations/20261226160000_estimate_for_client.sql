@@ -7,6 +7,7 @@
 --   * send_estimate_to moves the lead to «estimate sent» in the same transaction (the phone did it by a second request).
 --   * t28_estimate_link_client — a draft given to another client: the link prepared for the first one opens nothing.
 -- Known: an op of an older build names no client and goes as before; a link such a phone made by itself goes live with its send.
+--   The estimate, its client (the language), its lead — a link of that lead (the lead, then the client) may meet it: 40P01, the phone sends again.
 -- Rule 16: only new objects; the doors of the older builds are not changed. Rule 18: revokes, then grants.
 
 create table app.estimate_client_ops (

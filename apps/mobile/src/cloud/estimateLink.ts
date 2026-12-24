@@ -11,14 +11,11 @@ export const RPC_TIMEOUT_MS = 10_000;
 export type PublishLink = { ok: true; token: string } | { ok: false; reason: "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed" };
 
 /** `customerId` — whom the person sees on the sheet (#5243): the estimate given to another client meanwhile — no link, «client_changed» */
-export async function publishEstimateLinkRpc(id: string, customerId?: string): Promise<PublishLink> {
+export async function publishEstimateLinkRpc(id: string, customerId: string): Promise<PublishLink> {
   try {
     // the server does not answer in time — «slow» (the sheet says so), never a hang
-    const old = () => supabase.rpc("publish_estimate_link", { p_estimate_id: id }).abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS));
-    let r = customerId ? await supabase.rpc("publish_estimate_link_to", { p_estimate_id: id, p_customer_id: customerId }).abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS)) : await old();
-    // a server before 20261226160000
-    if (customerId && r.error?.code === "PGRST202") r = await old();
-    const { data, error } = r;
+    // a server before 20261226160000 — «server» («the link is not ready»), never a link nobody compared: nothing waits here, the person asks again
+    const { data, error } = await supabase.rpc("publish_estimate_link_to", { p_estimate_id: id, p_customer_id: customerId }).abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS));
     if (error) {
       const m = `${error.message ?? ""} ${(error as { hint?: string }).hint ?? ""}`;
       if (/estimate_client_changed/i.test(m)) return { ok: false, reason: "client_changed" };

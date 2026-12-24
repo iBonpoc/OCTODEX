@@ -47,6 +47,8 @@ vi.mock("@/cloud/ops", async (orig) => ({
   renewSession: async () => {},
   sendVisitPoint: () => new Promise(() => {}),
 }));
+const links: unknown[][] = [];
+vi.mock("@/cloud/estimateLink", () => ({ publishEstimateLinkRpc: async (...a: unknown[]) => (links.push(a), { ok: true, token: "k".repeat(48) }) }));
 vi.mock("@/cloud/outboxTiming", () => ({ SEND_AFTER_MS: 0, readyToSend: () => true }));
 vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: () => () => {} }));
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
@@ -76,6 +78,7 @@ beforeEach(() => {
   storage.clear();
   server.loads.length = 0;
   server.sends.length = 0;
+  links.length = 0;
   Object.assign(auth, { ready: true, session: null, company: null, userId: null });
 });
 afterEach(() => {
@@ -95,12 +98,13 @@ const queued = (k: string): Item["op"][] => {
   return out;
 };
 /** signed in: a draft of client A, another client B */
-async function cloud(): Promise<{ r: Root<P>; id: string; a: string; b: string; d: () => DB }> {
+async function cloud(role = "owner", over: (seed: DB, id: string) => void = () => {}): Promise<{ r: Root<P>; id: string; a: string; b: string; d: () => DB }> {
   const seed = makeSeed();
   const e = seed.estimates.find((x) => x.status === "draft" && x.doc) ?? seed.estimates.find((x) => x.doc)!;
   Object.assign(e, { status: "draft", sentAt: undefined, lastSentAt: undefined, token: undefined, approval: undefined });
   const b = seed.customers.find((c) => c.id !== e.customerId && !c.mergedIntoId)!;
-  Object.assign(auth, { session: {}, userId: seed.me, company: { companyId: "c1", role: "owner", companyName: "Co" } });
+  Object.assign(auth, { session: {}, userId: seed.me, company: { companyId: "c1", role, companyName: "Co" } });
+  over(seed, e.id);
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
   server.loads.splice(0).forEach((x) => x.resolve(seed));
@@ -135,6 +139,73 @@ describe("unit:estimateForClient — whom the person saw", () => {
     expect(d().estimates.find((x) => x.id === id)!.status).toBe("draft");
     expect([...queued("estimate.send"), ...queued("estimate.sign"), ...queued("estimate.approve")]).toEqual([]);
   });
+  /** what the store put into the queue (or gave to the sender already) */
+  const put = (k: string) => [...queued(k), ...server.sends.map((x) => x.op).filter((o) => o.k === k)][0];
+  const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
+  const named = (op: Item["op"] | undefined, customerId: string) => {
+    expect(op, "the op is queued").toBeTruthy();
+    expect(op!.customerId).toBe(customerId);
+    expect(String(op!.opId)).toMatch(UUID);
+  };
+  it("С3: every signature and the deposit name the client and their own id — without them the server does not compare", async () => {
+    const one = await cloud();
+    call(one.r, "signEstimate", one.id, "M0 0 L7 7", one.a);
+    await settle();
+    named(put("estimate.sign"), one.a);
+    root?.unmount?.(); storage.clear(); server.sends.length = 0;
+
+    const two = await cloud();
+    const doc = two.d().estimates.find((x) => x.id === two.id)!.doc!;
+    call(two.r, "approveEstimate", two.id, { optionId: doc.options[0]!.id, addonIds: [], signerName: "A", signature: "M0 0 L7 7", channel: "on_site" }, two.a);
+    await settle();
+    named(put("estimate.approve"), two.a);
+    call(two.r, "countersignEstimate", two.id, "M1 1 L7 7");
+    await settle();
+    named(put("estimate.countersign"), two.a);
+    root?.unmount?.(); storage.clear(); server.sends.length = 0;
+
+    const three = await cloud("owner", (seed, id) => {
+      Object.assign(seed.estimates.find((x) => x.id === id)!, { status: "approved", depositCents: 5000 });
+      seed.jobs = seed.jobs.filter((j) => j.estimateId !== id);
+    });
+    call(three.r, "payDeposit", three.id, "cash");
+    await settle();
+    named(put("estimate.deposit"), three.a);
+  });
+  it("С3: the deposit a salesman takes on the invoice names them too", async () => {
+    const { r, id, a, d } = await cloud("sales", (seed, est) => {
+      const e = seed.estimates.find((x) => x.id === est)!;
+      Object.assign(e, { status: "approved", depositCents: 5000, createdBy: seed.me });
+      const job = { ...seed.jobs[0]!, id: "job-5243", estimateId: est, customerId: e.customerId, propertyId: e.propertyId, moneyHidden: undefined };
+      seed.jobs = [...seed.jobs.filter((j) => j.estimateId !== est), job];
+      seed.invoices = [...seed.invoices, { ...seed.invoices[0]!, id: "inv-5243", jobId: job.id, customerId: e.customerId, kind: "deposit", totalCents: 5000, paidCents: 0, paidAt: undefined }];
+    });
+    expect(d().invoices.some((i) => i.id === "inv-5243")).toBe(true);
+    call(r, "payDeposit", id, "cash");
+    await settle();
+    named(put("estimate.deposit"), a);
+  });
+  it("С5: the link is asked for the client on the sheet, after the lead's move that waits in the queue", async () => {
+    const { r, id, b, d } = await cloud("owner", (seed, est) => {
+      const e = seed.estimates.find((x) => x.id === est)!;
+      const lead = seed.leads.find((l) => l.status !== "won")!;
+      Object.assign(lead, { customerId: e.customerId, propertyId: e.propertyId });
+      seed.estimates = seed.estimates.filter((x) => x.id === est || x.leadId !== lead.id);
+      seed.visits = seed.visits.filter((v) => v.leadId !== lead.id);
+      Object.assign(e, { leadId: lead.id });
+    });
+    const lead = d().estimates.find((x) => x.id === id)!.leadId!;
+    expect(call(r, "moveLeadClient", lead, { customerId: b })).not.toBe(NO_UNDO);
+    await settle();
+    const asked = call(r, "publishEstimateLink", id, b) as Promise<unknown>;
+    await settle();
+    expect(server.sends.map((x) => x.op.k)).toContain("lead.move");
+    expect(links).toEqual([]);
+    server.sends.splice(0).forEach((x) => x.d.resolve());
+    await settle();
+    await expect(asked).resolves.toEqual({ ok: true, token: "k".repeat(48) });
+    expect(links).toEqual([[id, b]]);
+  });
   it("С2: a card merged since is the same client — once, twice; a loop ends", () => {
     const c = (id: string, mergedIntoId?: string) => ({ id, mergedIntoId });
     const db = { customers: [c("a", "b"), c("b", "c"), c("c"), c("x", "y"), c("y", "x")] } as unknown as DB;
@@ -144,7 +215,7 @@ describe("unit:estimateForClient — whom the person saw", () => {
   it("the link of the first client leaves the draft with him", async () => {
     const { r, id, b, d } = await cloud();
     const e = d().estimates.find((x) => x.id === id)!;
-    call(r, "sendEstimate", id, "t".repeat(24));
+    call(r, "sendEstimate", id, "t".repeat(24), e.customerId);
     await settle();
     expect(d().estimates.find((x) => x.id === id)!.token).toBeTruthy();
     const place = d().properties.find((p) => p.customerId === b)?.id ?? e.propertyId;

@@ -28,7 +28,7 @@ import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "
 import { companyToday } from "@/features/zone";
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
-import { canServe, sameClient } from "@/features/clients";
+import { canServe } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { estimateLanguage, peopleOf } from "@/data/people";
@@ -846,6 +846,8 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
               onActive={onActive}
               onSign={(name, svg) => {
                 haptics.success();
+                // #5243: another client at the very moment — never «signed»
+                if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
                 const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" }, e.customerId);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
@@ -863,9 +865,6 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
  */
 function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const store = useStore();
-  // the store as it is when the SMS / mail window has closed, not as it was at the press
-  const live = useRef(store);
-  live.current = store;
   const { t } = useI18n();
   const toast = useToast();
   const customer = store.db.customers.find((c) => c.id === e.customerId);
@@ -890,10 +889,9 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
    *  re-saved first (04 §12) */
   const commit = (r: { token: string; seen: string; resave?: EstimateDoc }): GuardedUndo | null => {
     // #5243: while the SMS / mail window stood open the estimate may have got another client: neither saved back to the first one nor sent
-    const now = live.current.db.estimates.find((x) => x.id === e.id)?.customerId;
-    if (!sameClient(live.current.db, r.seen, now)) return null;
+    if (!store.estimateStillOf(e.id, r.seen)) return null;
     if (r.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: r.resave, leadId: e.leadId });
-    return live.current.sendEstimate(e.id, r.token, r.seen);
+    return store.sendEstimate(e.id, r.token, r.seen);
   };
   /** what goes to the client once the send is final: the SMS / mail with the link, or the link copied */
   const deliver = async (how: "sms" | "email" | "copy", url: string): Promise<boolean> => {
@@ -940,7 +938,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const [force, setForce] = useState(false);
   // #4828: the client's link is made LIVE on the server when the sheet opens; the ways to send wait for it (no dead link goes out)
   const needsPublish = e.status === "draft" || !!e.linkRevokedAt || !e.token;
-  const [link, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string; of?: string }>({ of: e.customerId, state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
+  const [made, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string; of?: string }>({ of: e.customerId, state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
   useEffect(() => {
     if (!visible || !needsPublish) return;
     let live = true;
@@ -957,6 +955,8 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, e.id, e.customerId, store.online]);
+  // #5243: a link is of the client it was made for — another one now: not ready, never his beside the other's name
+  const link: typeof made = made.of === e.customerId ? made : { state: "making" };
   const { customer, notes, issues, go: send } = useSendGo(e, force, link.state === "ready" ? link.token : undefined);
   const close = () => {
     setForce(false);
@@ -1191,6 +1191,7 @@ function LegacyBody({ e }: { e: Estimate }) {
                 consent="est.signConsent"
                 onConfirm={(path) => {
                   haptics.success();
+                  if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
                   toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
                 }}
               />

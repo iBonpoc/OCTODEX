@@ -211,7 +211,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
     setBusy(true);
     try {
       if (data.source === "local" && data.estimateId) {
-        store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" });
+        store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" }, store.db.estimates.find((x) => x.id === data.estimateId)?.customerId ?? "");
       } else {
         setRemote(await acceptPortal(token, { optionId: base.id, addonIds: addons, signer: name, svg }));
       }
