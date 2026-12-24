@@ -1,0 +1,141 @@
+/**
+ * Looking at the house from outside (the 3D trial): the turn, the tilt and what covers what. No perspective: equal lengths stay equal, as on the
+ * drawing. Pure.
+ */
+import type { P3 } from "./roof";
+import type { Part } from "./house";
+
+/** `turn` — the house about its own upright axis; `tilt` — 90° straight from above, 0 — from the ground; radians. `zoom` 1 — the whole house;
+ *  `dx`, `dy` — moved on the screen, px */
+export interface Look { turn: number; tilt: number; zoom: number; dx: number; dy: number }
+export const TILT_MIN = (8 * Math.PI) / 180;
+export const TILT_MAX = Math.PI / 2;
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 6;
+/** a swipe across this many px is half a turn */
+const HALF_TURN_PX = 360;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** the first look: the side that is at the bottom of the drawing in front, a little from the right, from above */
+export const firstLook = (canvasTurn = 0): Look => ({ turn: -canvasTurn - Math.PI / 6, tilt: (35 * Math.PI) / 180, zoom: 1, dx: 0, dy: 0 });
+
+/** a finger moved by dx, dy: the side facing us follows it — right goes right, down goes down (the founder: «я кручу, он в другую сторону крутится») */
+export const turned = (l: Look, dx: number, dy: number): Look => ({
+  ...l,
+  turn: l.turn + (dx / HALF_TURN_PX) * Math.PI,
+  tilt: clamp(l.tilt + (dy / HALF_TURN_PX) * Math.PI, TILT_MIN, TILT_MAX),
+});
+/** `fx`, `fy` — where the fingers are, from the middle of the picture: that place stays under them */
+export function zoomed(l: Look, by: number, fx = 0, fy = 0): Look {
+  const zoom = clamp(l.zoom * by, ZOOM_MIN, ZOOM_MAX);
+  const k = zoom / l.zoom;
+  return { ...l, zoom, dx: fx - (fx - l.dx) * k, dy: fy - (fy - l.dy) * k };
+}
+export const moved = (l: Look, dx: number, dy: number): Look => ({ ...l, dx: l.dx + dx, dy: l.dy + dy });
+
+export interface Lens { mid: P3; /** px per inch at zoom 1 */ k: number; w: number; h: number }
+
+/** the whole house in the picture from every side: turning never changes its size */
+export function lensFor(parts: readonly Part[], w: number, h: number, pad: number): Lens {
+  const lo: P3 = [Infinity, Infinity, Infinity], hi: P3 = [-Infinity, -Infinity, -Infinity];
+  for (const { pts } of parts) for (const p of pts) for (const i of [0, 1, 2] as const) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
+  if (!Number.isFinite(lo[0])) return { mid: [0, 0, 0], k: 1, w, h };
+  const plan = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+  const all = Math.hypot(plan, hi[2] - lo[2]) || 1;
+  return { mid: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], k: Math.max(0.001, Math.min((w - 2 * pad) / Math.max(plan, 1), (h - 2 * pad) / all)), w, h };
+}
+
+export function project(p: P3, l: Look, lens: Lens): [number, number] {
+  const x = p[0] - lens.mid[0], y = p[1] - lens.mid[1], z = p[2] - lens.mid[2];
+  const c = Math.cos(l.turn), s = Math.sin(l.turn);
+  const X = x * c - y * s, Y = x * s + y * c;
+  const k = lens.k * l.zoom;
+  return [lens.w / 2 + l.dx + X * k, lens.h / 2 + l.dy - (z * Math.cos(l.tilt) + Y * Math.sin(l.tilt)) * k];
+}
+/** from the house to the eye, in the house's own directions */
+export function toEye(l: Look): P3 {
+  const Y = -Math.cos(l.tilt), c = Math.cos(l.turn), s = Math.sin(l.turn);
+  return [Y * s, Y * c, Math.sin(l.tilt)];
+}
+
+/** the parts cut so that they can be put in order from any side: what is behind a plane, the plane, what is before it */
+export interface Tree { n: P3; d: number; on: Part[]; front: Tree | null; back: Tree | null }
+const NEAR = 0.05;
+
+function planeOf(pts: readonly P3[]): { n: P3; d: number } | null {
+  if (pts.length < 3) return null;
+  let n: P3 = [0, 0, 0];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!, b = pts[(i + 1) % pts.length]!;
+    n = [n[0] + (a[1] - b[1]) * (a[2] + b[2]), n[1] + (a[2] - b[2]) * (a[0] + b[0]), n[2] + (a[0] - b[0]) * (a[1] + b[1])];
+  }
+  const L = Math.hypot(...n);
+  if (L < 1e-6) return null;
+  n = [n[0] / L, n[1] / L, n[2] / L];
+  const p = pts[0]!;
+  return { n, d: n[0] * p[0] + n[1] * p[1] + n[2] * p[2] };
+}
+export const normalOf = (pts: readonly P3[]): P3 => planeOf(pts)?.n ?? [0, 0, 1];
+
+function cut(part: Part, n: P3, d: number): { front: Part | null; back: Part | null; on: boolean } {
+  const h = part.pts.map((p) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d);
+  if (h.every((x) => Math.abs(x) <= NEAR)) return { front: null, back: null, on: true };
+  if (h.every((x) => x >= -NEAR)) return { front: part, back: null, on: false };
+  if (h.every((x) => x <= NEAR)) return { front: null, back: part, on: false };
+  const F: P3[] = [], B: P3[] = [];
+  const line = part.pts.length === 2;
+  part.pts.forEach((p, i) => {
+    if (h[i]! >= -NEAR) F.push(p);
+    if (h[i]! <= NEAR) B.push(p);
+    const j = (i + 1) % part.pts.length;
+    if (line && i === 1) return;
+    if ((h[i]! > NEAR && h[j]! < -NEAR) || (h[i]! < -NEAR && h[j]! > NEAR)) {
+      const q = part.pts[j]!, t = h[i]! / (h[i]! - h[j]!);
+      const m: P3 = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+      F.push(m);
+      B.push(m);
+    }
+  });
+  const least = line ? 2 : 3;
+  return { front: F.length >= least ? { ...part, pts: F } : null, back: B.length >= least ? { ...part, pts: B } : null, on: false };
+}
+
+export function treeOf(parts: readonly Part[]): Tree | null {
+  if (!parts.length) return null;
+  // a face makes the plane; only lines left — a plane through the first line's end, upright across it: lines do not hide each other
+  const i = parts.findIndex((p) => planeOf(p.pts));
+  if (i < 0) return { n: [0, 0, 1], d: 0, on: [...parts], front: null, back: null };
+  const { n, d } = planeOf(parts[i]!.pts)!;
+  const on: Part[] = [], front: Part[] = [], back: Part[] = [];
+  parts.forEach((p, j) => {
+    if (j === i) return void on.push(p);
+    const c = cut(p, n, d);
+    if (c.on) on.push(p);
+    if (c.front) front.push(c.front);
+    if (c.back) back.push(c.back);
+  });
+  return { n, d, on, front: treeOf(front), back: treeOf(back) };
+}
+
+/** the farthest first: each next one is painted over what it covers */
+export function farToNear(t: Tree | null, eye: P3, out: Part[] = []): Part[] {
+  if (!t) return out;
+  const facing = t.n[0] * eye[0] + t.n[1] * eye[1] + t.n[2] * eye[2] >= 0;
+  farToNear(facing ? t.back : t.front, eye, out);
+  out.push(...t.on);
+  return farToNear(facing ? t.front : t.back, eye, out);
+}
+
+/** a colour between two of the theme's (#RRGGBB): one opaque colour — a see-through layer over a cut face showed every cut */
+export function mix(a: string, b: string, k: number): string {
+  const at = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * k).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** how much of the ink goes into a face, 0 (lit) … 1: the light stands still with the house, so its sides differ and stay the same while it turns */
+export function shadeOf(pts: readonly P3[], eye: P3): number {
+  let n = normalOf(pts);
+  if (n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2] < 0) n = [-n[0], -n[1], -n[2]];
+  const lit = n[0] * -0.42 + n[1] * -0.62 + n[2] * 0.66;
+  return clamp((1 - lit) / 2, 0, 1);
+}

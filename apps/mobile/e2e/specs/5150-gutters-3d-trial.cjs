@@ -1,0 +1,81 @@
+/**
+ * e2e 5150 (#5149, the 3D trial, the founder 24.12: «Чертёж сделай пробную копию с 3д»). Every view.
+ * A two-storey house with downspouts: «3D» beside the compass opens it in volume — each gutter and each downspout of the drawing, the note that the
+ * roof is not from the drawing. A drag to the right turns it to the right (the side facing us goes with the finger), down — tilts it from above;
+ * «Исходный вид» puts it back; the wheel zooms. «План» — the same drawing, not a byte changed. An open line — the note about its wall.
+ */
+const { enableGutters } = require("../gutters.cjs");
+const { pressEscUntilClosed, waited } = require("../sheet.cjs");
+const KEY = "octo.db.v5";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true");
+  await h.seed("octo.role.v1", "director");
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
+  await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.modules?.gutters?.enabled, KEY, { timeout: 5000 });
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const g = (st.db.moduleData = st.db.moduleData || {}).gutters || { measurements: [], elements: [] };
+  const ft = (l) => l.map(([x, y]) => [x * 12, y * 12]);
+  const low = ft([[0, 0], [56, 0], [56, 26], [64, 34], [64, 52], [30, 52], [30, 40], [0, 40]]), up = ft([[8, 8], [44, 8], [44, 32], [8, 32]]);
+  const add = (m, rings, ds, close) => {
+    g.measurements = [...g.measurements, { id: m, label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+    g.elements = [...g.elements,
+      ...rings.flatMap((r, s) => r.slice(0, close ? r.length : -1).map((a, i) => ({ id: `${m}-${s}-${i}`, measurementId: m, kind: "run", geom: { a, b: r[(i + 1) % r.length] }, attrs: { story: s + 1 }, confidence: "drawn" }))),
+      ...ds.map(([run, at, kind], i) => ({ id: `${m}-d${i}`, measurementId: m, kind: "downspout", geom: { runId: `${m}-${run}`, atIn: at }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind } }, confidence: "drawn" }))];
+  };
+  add("e2e3d", [low, up], [["0-0", 24, "none"], ["0-0", 648, "none"], ["0-7", 24, "none"], ["0-4", 24, "none"], ["1-0", 60, "lower_roof"], ["1-0", 400, "lower_roof"], ["1-2", 60, "none"]], true);
+  add("e2e3dopen", [low.slice(0, 4)], [["0-0", 24, "none"]], false);
+  st.db.moduleData.gutters = g;
+  await h.seed(KEY, st);
+  const stored = (m) => p.evaluate(([k, id]) => JSON.stringify(JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === id)), [KEY, m]);
+  const look = async () => tid("draw-3d-surface").first().evaluate((e) => ({ turn: +e.dataset.turn, tilt: +e.dataset.tilt, zoom: +e.dataset.zoom }));
+  const count = (kind) => p.evaluate((k) => new Set([...document.querySelectorAll(`[id^="three-${k}:"]`)].map((e) => e.id)).size, kind);
+
+  await h.go("/module/gutters/draw?m=e2e3d");
+  await tid("draw-3d-toggle").first().waitFor({ timeout: 8000 });
+  const before = await stored("e2e3d");
+  h.expect((await tid("draw-3d-toggle").first().innerText()).trim() === "3D", "the button says «3D»");
+  await tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
+  await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
+  h.expect((await count("gutter")) === 12 && (await count("ds")) === 7, `every gutter and downspout is there (${await count("gutter")}, ${await count("ds")})`);
+  h.expect(/Крыша условная/.test(await tid("draw-3d-note").first().innerText()), "the note: the roof is not from the drawing");
+  await h.shot("house");
+
+  const box = await tid("draw-3d-surface").first().boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const drag = async (dx, dy) => { await p.mouse.move(cx, cy); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(cx + (dx * i) / 8, cy + (dy * i) / 8); await p.mouse.up(); };
+  const l0 = await look();
+  /** where the downspout nearest to us stands on the screen */
+  const at = (id) => p.evaluate((i) => { const r = [...document.querySelectorAll(`[id="three-ds:${i}"]`)].pop()?.getBoundingClientRect(); return r ? r.x + r.width / 2 : null; }, id);
+  const x0 = await at("e2e3d-d1");
+  await drag(60, 0);
+  const l1 = await look();
+  h.expect(l1.turn > l0.turn && Math.abs(l1.tilt - l0.tilt) < 0.01, `a drag to the right turns it (${JSON.stringify([l0, l1])})`);
+  h.expect((await at("e2e3d-d1")) > x0, `the side facing us went to the right with the finger (${x0} → ${await at("e2e3d-d1")})`);
+  await drag(0, 60);
+  h.expect((await look()).tilt > l1.tilt, "a drag down — more from above");
+  await p.mouse.move(cx, cy);
+  await p.mouse.wheel(0, -100);
+  h.expect(await waited(p.waitForFunction(() => +document.querySelector('[data-testid="draw-3d-surface"]').dataset.zoom > 1.05, null, { timeout: 3000 })), "the wheel zooms in");
+  await h.shot("turned");
+  await tid("draw-3d-reset").first().locator('[role="button"], button').first().click();
+  const l2 = await look();
+  h.expect(l2.turn === l0.turn && l2.tilt === l0.tilt && l2.zoom === 1, `«Исходный вид» (${JSON.stringify(l2)})`);
+  await tid("draw-help").first().click();
+  h.expect(await waited(p.getByText("Крыша условная: она стоит там").first().waitFor({ timeout: 4000 })), "«?» tells about the 3D");
+  await pressEscUntilClosed(p);
+
+  await tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
+  await tid("draw-north").first().waitFor({ timeout: 4000 });
+  h.expect((await tid("draw-3d").count()) === 0, "«План» — back on the drawing");
+  h.expect((await stored("e2e3d")) === before, "the drawing did not change");
+
+  await h.go("/module/gutters/draw?m=e2e3dopen");
+  await tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
+  await tid("draw-3d-note").first().waitFor({ timeout: 5000 });
+  const note = await tid("draw-3d-note").first().innerText();
+  h.expect(/только стена/.test(note) && !/Крыша/.test(note), `an open line: its wall, no roof (${note})`);
+  await h.shot("open");
+};
