@@ -393,15 +393,16 @@ describe("design system: the showcase covers everything (#1093, Настройк
 });
 
 // #2350 (DS §12.14; the old screen tables docs/design/SCREEN-SPECS.md are removed, #3862): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase
+// (the section itself is in the appendix screens.md, #5111)
 describe("design system: the variants of the parts are written and shown (DS §12.14)", () => {
-  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
+  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "screens.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
   it("DS §12.14 exists and comes before §12.15", () => expect(sec.length).toBeGreaterThan(1000));
   it.each(PART_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
     const src = readFileSync(join(ROOT, v.src), "utf8");
     expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update PART_VARIANTS`).toBe(true);
     expect(new RegExp(`\\b${v.prop}\\b`).test(src), `${v.part}: prop «${v.prop}» is not in ${v.src} any more`).toBe(true);
-    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in GORIX-DS.md §12.14`).toBe(true);
+    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in design/gorix-ds/screens.md §12.14`).toBe(true);
     if (v.shown) expect(readFileSync(join(ROOT, "features", "showcase", v.shown), "utf8").includes(v.use), `show ${v.part} ${v.use.trim()} in features/showcase/${v.shown}`).toBe(true);
     else expect(v.why ?? "", "a variant not in the showcase says where it is seen").not.toBe("");
   });
