@@ -1,6 +1,6 @@
 /**
  * #4364 PR-Б: what «Создать позиции» made is said (supplier's price / sample), the sample prices left to set are found once each
- * in the rows' order, «Всё верно» keeps them by id. Pure rules of `modules/gutters/prices/makeMissing.ts`.
+ * in the rows' order, «Оставить так» keeps them by id. Pure rules of `modules/gutters/prices/makeMissing.ts`.
  */
 import { describe, expect, it } from "vitest";
 import type { PartQty } from "@octo/estimating-engine";
@@ -42,7 +42,7 @@ describe("sampleItems", () => {
 });
 
 describe("samplesKept", () => {
-  it("reads the ids kept by «Всё верно», ignores junk", () => {
+  it("reads the ids kept by «Оставить так», ignores junk", () => {
     expect([...samplesKept({ samplesOk: ["a", 3, "b"] })]).toEqual(["a", "b"]);
     expect(samplesKept(undefined).size).toBe(0);
     expect(samplesKept({ samplesOk: "a" }).size).toBe(0);

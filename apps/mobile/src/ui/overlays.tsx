@@ -13,7 +13,8 @@ import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
 import { exitDuration, scrimLevel, swipeCloses, swipeStart, swipeStep, type SwipeState } from "./sheetSwipe";
-import { enterOpacity, enterShift, sheetEntrance } from "./sheetEnter";
+import { enterOpacity, enterScale, enterShift, sheetEntrance } from "./sheetEnter";
+import { menuGrows, menuOrigin, menuScaleAt } from "./menuEnter";
 import { leaveBefore } from "./sheetLeave";
 import { focusBack } from "./sheetFocus";
 import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage } from "./sheetHelp";
@@ -180,6 +181,17 @@ export function Menu<K extends string>({
   if (anchor) last.current = anchor;
   const at = anchor ?? last.current;
   const fadeIn = useReducedFadeIn(visible && !!anchor);
+  // from 820 it grows out of its element (menuEnter.ts, #5132): a shared value, as the dissolves of dissolve.ts — no first frame hidden
+  const grows = menuGrows(wide, reduce);
+  const grow = useSharedValue(1);
+  useLayoutEffect(() => {
+    if (!grows || !isOpen) return;
+    grow.value = 0;
+    grow.value = withTiming(1, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
+    // only an opening: a window resized across 820 does not grow an open menu again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, grow]);
+  const growStyle = useAnimatedStyle(() => ({ opacity: grow.value, transform: [{ scale: menuScaleAt(grow.value) }] }));
   if (!at) return null;
   const open = visible && !!anchor;
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
@@ -211,14 +223,17 @@ export function Menu<K extends string>({
   const estH = Math.min(listH + (title || header ? size.hitMin : 0) + space[2] * 2, room);
   const gap = fit ? component.select.menuGap : space[1];
   const top = below + estH > winH - e.b ? Math.max(e.t, Math.min(at.y - estH - gap, winH - e.b - estH)) : below;
+  const rightAligned = fit && fitPlace.right !== undefined;
+  const menuLeft = fit ? (fitPlace.left ?? 0) : left;
+  const origin = menuOrigin({ rightAligned: !!rightAligned, anchorMid: at.x + at.w / 2, menuMid: menuLeft + w / 2, above: top < at.y });
   return (
     <Modal transparent visible={open} animationType="none" onRequestClose={onClose} onDismiss={picker.dismissed} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={title ?? a11yLabel ?? ""} />
       <Animated.View
         // reduced motion: it dissolves in and goes at once — a menu on its way out would still be there for the next press (§14.4)
-        entering={reduce ? undefined : FadeIn.duration(motion.durFast)}
+        entering={reduce || grows ? undefined : FadeIn.duration(motion.durFast)}
         exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
-        style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn]}
+        style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn, grows && { transformOrigin: origin }, grows && growStyle]}
         accessibilityRole="menu"
       >
         <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>
@@ -533,10 +548,13 @@ export function Sheet({
   // they are still there (it was going out; an iOS Modal not dismissed yet) it is in place at once
   const enter = useSharedValue(1);
   const arriving = useRef(true);
+  // read at the moment it comes in: the window crossing 820 under an open sheet must not arm the way in again (`panelLife` stays)
+  const wideNow = useRef(wide);
+  wideNow.current = wide;
   const arrive = useCallback(() => {
     if (!arriving.current) return;
     arriving.current = false;
-    const way = sheetEntrance(reduce);
+    const way = sheetEntrance(reduce, wideNow.current);
     enter.value = withTiming(0, { duration: way.duration, easing: Easing.bezier(...way.curve), reduceMotion: way.always ? ReduceMotion.Never : ReduceMotion.System });
   }, [enter, reduce]);
   const panelLife = useCallback(() => {
@@ -848,8 +866,8 @@ export function Sheet({
     if (visible) scrollTop.current = 0;
   }, [visible]);
   const follow = useAnimatedStyle(() => ({
-    transform: [{ translateY: drag.value + enterShift(enter.value, sheetH.value, winH, wide, reduce) }],
-    opacity: fade.value * enterOpacity(enter.value, reduce),
+    transform: [{ translateY: drag.value + enterShift(enter.value, sheetH.value, winH, wide, reduce) }, { scale: enterScale(enter.value, wide, reduce) }],
+    opacity: fade.value * enterOpacity(enter.value, reduce, wide),
   }));
   // the scrim goes out as the sheet goes down (1 → 0 over the sheet's height), and with the dissolve; reduced motion: it comes in
   // with the sheet's dissolve (its own FadeIn below is off)

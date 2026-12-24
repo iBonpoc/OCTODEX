@@ -26,7 +26,7 @@ import { quickAsksCost, quickChanged, quickGroupIds, quickNeed, quickNextOf, qui
 /**
  * #4766 (the founder 19.12: «соглашаюсь, что 25, — и меня не пропускает дальше»; «сохранить и продолжить или выход»): the sheet opened
  * from a banner of sample prices goes through them. `items` — the samples left (the open one among them); `onKeep` — «Сохранить» on an
- * untouched sample keeps it as it is (the owner's «Всё верно», `samplesOk`) instead of doing nothing; `onNext` — open the next one.
+ * untouched sample keeps it as it is (the owner's «Оставить так», `samplesOk`) instead of doing nothing; `onNext` — open the next one.
  */
 export interface QuickSeries {
   items: readonly CatalogItem[];

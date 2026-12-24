@@ -53,7 +53,7 @@ exports.run = async (h) => {
   h.expect(/Gutter разных видов/.test(said), `the finding (${said})`);
   h.expect(/5″ K-Style · 2 шт\., 6″ K-Style · 1 шт\./.test(said), `the kinds, the main one first (${said})`);
   h.expect(/Сделайте одинаковыми, если так не задумано/.test(said), `what to do (rule 33) (${said})`);
-  h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 0, "the row leads to the fix; «Всё верно» is in «Сделать одинаковыми»");
+  h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 0, "the row leads to the fix; «Оставить так» is in «Сделать одинаковыми»");
   await h.shot("sheet");
 
   // С5: the press → «Сделать одинаковыми» → 5″ K-Style → every gutter 5″, the hint gone
@@ -61,7 +61,7 @@ exports.run = async (h) => {
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   await tid("draw-same-sheet").waitFor({ timeout: 8000 });
   h.expect(/больше всего/.test(await tid("draw-same-k:5").innerText()), "the main kind first, «больше всего»");
-  h.expect((await tid("draw-same-ok").count()) === 1, "«Всё верно» — the second path");
+  h.expect((await tid("draw-same-ok").count()) === 1, "«Оставить так» — the second path");
   // #4541: no gutter item in the demo's list — each kind says so before it is picked (the director sees prices)
   h.expect(!/Нет цены/.test(await tid("draw-same-k:5").innerText()), `#4541: 5″ has its price — no «Нет цены» (${await tid("draw-same-k:5").innerText()})`);
   h.expect(/Нет цены/.test(await tid("draw-same-k:6").innerText()), `#4541: 6″ has none — «Нет цены» (${await tid("draw-same-k:6").innerText()})`);

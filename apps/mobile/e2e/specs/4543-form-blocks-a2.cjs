@@ -35,11 +35,11 @@ exports.run = async (h) => {
 
   // «Новый лид»
   await h.go("/lead/new");
-  await apart("lead", ["new-lead-fields", "new-lead-request"]);
+  await apart("lead", ["new-lead-fields", "new-lead-address", "new-lead-request"]);
   const name = await ownFrame("field-name");
   h.expect(name.frame && name.h >= FIELD_H && FIELD_H + 2 >= name.h && name.labelInside, `lead: a field in a block — its own frame ${FIELD_H}, the label inside (${JSON.stringify(name)})`);
-  const street = await tid("new-lead-fields").getByText(/^Улица/).first().boundingBox();
-  const city = await tid("new-lead-fields").getByText(/^Город/).first().boundingBox();
+  const street = await tid("new-lead-address").getByText(/^Улица/).first().boundingBox();
+  const city = await tid("new-lead-address").getByText(/^Город/).first().boundingBox();
   h.expect(street && city && city.y > street.y + street.height, "lead: the city is a row of its own, under the street");
   const st = await box("new-lead-state");
   h.expect(!!st, "lead: the state is there");

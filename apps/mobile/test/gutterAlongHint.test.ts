@@ -1,7 +1,7 @@
 /**
  * #1330 PR-2 (spec 33 П48 С7–С8; founder 17.12, #4584 «А»): two gutters of a storey lying along each other (an old drawing, or a length /
  * an angle typed in) — a hint of the drawing check «Gutter лежит вдоль другого — материал посчитан дважды», where (the two gutters, the
- * common stretch) and what to do; never «Всё верно»; the drawing and the estimate are not changed by it. Gone once the overlap is gone.
+ * common stretch) and what to do; never «Оставить так»; the drawing and the estimate are not changed by it. Gone once the overlap is gone.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
@@ -34,7 +34,7 @@ describe("#1330 «Gutter лежит вдоль другого» (С7–С8)", ()
     }
     // shown on the canvas and the measurement card the same way as every other hint
     expect(shownHints(d).some((h) => h.code === "along_run")).toBe(true);
-    // never «Всё верно»
+    // never «Оставить так»
     expect(NO_OK_CODES.has("along_run")).toBe(true);
   });
   it("С7: a typed length or a corner angle that lays a gutter along another is taken — and the hint says so", () => {
