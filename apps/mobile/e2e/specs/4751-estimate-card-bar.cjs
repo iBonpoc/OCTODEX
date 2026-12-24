@@ -34,7 +34,9 @@ exports.run = async (h) => {
     // С4 (#4822 п.Б, code review): the client turns the consent on — the phone is theirs: no office bar, no office step anywhere
     const consent = p.getByTestId("sign-consent").locator("visible=true").first();
     await consent.scrollIntoViewIfNeeded();
+    h.expect((await vis("signature-pad").count()) === 0, "С4 (#5146): on site too — no field before the consent");
     await consent.click();
+    await vis("signature-pad").first().waitFor({ timeout: 4000 });
     await vis("est-bar").first().waitFor({ state: "hidden", timeout: 4000 });
     h.expect((await vis("est-send").count()) === 0, "С4: while the client signs no «Напомнить» anywhere");
     await consent.click();

@@ -10,8 +10,8 @@ exports.run = async (h) => {
   const p = h.page;
   const phone = h.layout.width === 390;
   await h.go("/p/demo0handyman0estimate0000000001");
-  await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+  await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
   // the client page speaks the client's language (rule 7): the demo client may be English
   const expand = p.getByRole("button", { name: /^(Развернуть на весь экран|Full screen|Pantalla completa)$/ });
   if (!phone) {

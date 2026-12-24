@@ -8,8 +8,8 @@ exports.run = async (h) => {
   const p = h.page;
   // the client's page /p/: the estimate is long, the field sits low — the page can scroll
   await h.go("/p/demo0handyman0estimate0000000001");
-  await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+  await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
   const pad = p.getByLabel(/расписывается|signs here/i).last();
   await pad.scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);
