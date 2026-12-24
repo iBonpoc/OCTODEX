@@ -11,7 +11,7 @@ import { addDays, addMonths, todayKey, type DayKey } from "@/features/calendar";
 import { DatePick } from "@/features/DatePick";
 import type { DayLoad } from "@/features/planFeed";
 import { formatDayKey } from "@/features/zone";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Button, IconButton, StatusChip } from "./controls";
 import { fillStyle } from "./fill";
@@ -162,7 +162,7 @@ export function MonthHead({ date, onPick, step = 7, testID = "plan-month" }: { d
           </T>
           <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
-        {date !== today ? <Button testID={`${testID}-today`} label={t("common.today")} size="sm" variant="secondary" onPress={() => onPick(today)} /> : null}
+        {date !== today ? <TodayButton testID={`${testID}-today`} onPress={() => onPick(today)} /> : null}
         <IconButton testID={`${testID}-prev`} icon="chevronLeft" label={t("plan.prev")} onPress={() => go(-1)} />
         <IconButton testID={`${testID}-next`} icon="chevronRight" label={t("plan.next")} onPress={() => go(1)} />
       </RowView>
@@ -183,6 +183,15 @@ export function MonthHead({ date, onPick, step = 7, testID = "plan-month" }: { d
 
 /** the Plan looks back too: any past day can be picked from the month */
 const PAST: DayKey = "2000-01-01";
+
+/** «Сегодня»: the word from 820; on the phone the calendar icon — the word left no room for the month in the header (#5212), a screen
+ *  reader still says it */
+function TodayButton({ testID, size, onPress }: { testID: string; size?: "card"; onPress: () => void }) {
+  const { t } = useI18n();
+  const { wide } = useDevice();
+  if (!wide) return <IconButton testID={testID} icon="calendar" size={size} label={t("common.today")} onPress={onPress} />;
+  return <Button testID={testID} label={t("common.today")} size="sm" variant="secondary" onPress={onPress} />;
+}
 
 /**
  * The month head as the one header's big block (DS макет 2 «План»: «Ноябрь ⌄» 30 — a button that opens the month in place — and
@@ -212,7 +221,7 @@ export function MonthArrows({ head, testID = "plan-month" }: { head: ReturnType<
   const { t } = useI18n();
   return (
     <RowView style={{ gap: space[2] }}>
-      {head.toToday ? <Button testID={`${testID}-today`} label={t("common.today")} size="sm" variant="secondary" onPress={head.toToday} /> : null}
+      {head.toToday ? <TodayButton testID={`${testID}-today`} size="card" onPress={head.toToday} /> : null}
       <IconButton testID={`${testID}-prev`} icon="chevronLeft" size="card" label={t("plan.prev")} onPress={() => head.go(-1)} />
       <IconButton testID={`${testID}-next`} icon="chevronRight" size="card" label={t("plan.next")} onPress={() => head.go(1)} />
     </RowView>

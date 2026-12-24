@@ -65,16 +65,22 @@ exports.run = async (h) => {
     const read = () => p.getByTestId("screen-title").locator("visible=true").first().evaluate((box) => {
       const text = [...box.querySelectorAll("*")].filter((e) => !e.closest('[aria-hidden="true"]') && !e.children.length && e.textContent.trim()).pop();
       const cs = getComputedStyle(text);
-      return { text: text.textContent, lines: Math.round(text.offsetHeight / parseFloat(cs.lineHeight)), over: Math.round(text.getBoundingClientRect().right - box.getBoundingClientRect().right) };
+      return { text: text.textContent, cut: text.scrollWidth > text.clientWidth + 1, lines: Math.round(text.offsetHeight / parseFloat(cs.lineHeight)), over: Math.round(text.getBoundingClientRect().right - box.getBoundingClientRect().right) };
     });
     // the fit is measured over a frame or two: read after the layout has been quiet, a few times at most
     let title;
     for (let i = 0; i < 10; i++) {
       await settle(p, { quietMs: 150, maxMs: 600 });
       title = await read();
-      if (title.lines === 1 && title.over <= 1) break;
+      if (title.lines === 1 && title.over <= 1 && !title.cut) break;
     }
-    h.expect(title.lines === 1 && title.over <= 1, `the month in the header is one line, nothing over its end, ${when} (${JSON.stringify(title)})`);
+    h.expect(title.lines === 1 && title.over <= 1 && !title.cut, `the month in the header is one whole line, nothing over its end, ${when} (${JSON.stringify(title)})`);
+    // #5212: on the phone «Сегодня» is the calendar icon (the word took the month's room), a screen reader still says the word
+    const today = p.getByTestId("plan-month-today").locator("visible=true").first();
+    const said = await today.getAttribute("aria-label");
+    const words = (await today.innerText()).trim();
+    const phone = p.viewportSize().width < 820;
+    h.expect(phone ? words === "" && said === "Сегодня" : words === "Сегодня", `«Сегодня» ${phone ? "is an icon that says its word" : "is a word"} (${JSON.stringify({ words, said })})`);
   };
   await h.seed("octo.planMode.v1", "day");
   await h.go("/plan");
