@@ -1,8 +1,8 @@
 /**
  * e2e 5234 (#5149, the founder 24.12: «чтобы в процессе чертёж не был бы захламлён… и всё читалось нормально»). Every view, and 375 for the phone.
  * A two-storey house, one storey inside the other, 14 downspouts: «эт 1» is not written; a word stands by its own line or mark — else it is hidden,
- * and comes back when its part is tapped or the drawing is zoomed in; a downspout's length is in its mark's colour, a wall's is not; the text is
- * inside its plate. A picked downspout beside «Проверить N»: the word is whole on the screen.
+ * and comes back when its part is tapped or the drawing is zoomed in; a downspout's length is INSIDE its mark («D9 · 20′»), never a figure beside a
+ * line, and only by a wall that says its own; every wall says its length on the phone as the house opens; the text is inside its plate. A picked downspout beside «Проверить N»: the word is whole on the screen.
  */
 const { settle } = require("../settle.cjs");
 const { enableGutters } = require("../gutters.cjs");
@@ -34,16 +34,40 @@ exports.run = async (h) => {
     id: e.id.slice(4), text: e.textContent.replace(/\u00a0/g, " "), fill: e.querySelector("text").getAttribute("fill"),
     fits: Math.max(...[...e.querySelectorAll("text")].map((x) => x.getComputedTextLength())) <= +e.querySelector("rect").getAttribute("width"),
   })));
-  const has = (id) => waited(p.waitForFunction((i) => [...document.querySelectorAll(`[id="lbl-${i}"]`)].some((e) => e.getClientRects().length), id, { timeout: 4000 }));
+  // a mark with its length in it: «ds:<id>» as the words of the lines are «len:<id>»; its text is inside it
+  const pills = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"]')].filter((e) => e.getClientRects().length && / · /.test(e.textContent)).map((e) => {
+    const m = e.querySelector("path").getBoundingClientRect(), t = e.querySelector("text").getBoundingClientRect();
+    return { id: `ds:${e.id.slice(3)}`, text: e.textContent.replace(/\u00a0/g, " "), fits: t.left >= m.left && t.right <= m.right };
+  }));
+  const said = async () => [...(await labels()).filter((l) => l.id.startsWith("len:")), ...(await pills())];
+  const has = (id) => waited(p.waitForFunction((i) => [...document.querySelectorAll(`[id="ds-${i}"]`)].some((e) => e.getClientRects().length && / · \d+′/.test(e.textContent)), id.slice(3), { timeout: 4000 }));
+  /** a downspout's length by a wall that does not say its own (the designer's review of #5234) */
+  const stray = (ls) => ls.filter((l) => l.id.startsWith("ds:")).filter((l) => !ls.some((q) => q.id === `len:${M}-${ds[+l.id.split("-d")[1]][0]}`)).map((l) => l.id);
   const open = async (m) => { await h.go(`/module/gutters/draw?m=${m}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 }); };
 
   await open(M);
   const ls = await labels();
   h.expect(!ls.some((l) => /эт\s?1/.test(l.text)), `«эт 1» is not written (${ls.map((l) => l.text)})`);
   h.expect(ls.every((l) => l.fits), `every word is inside its plate (${ls.filter((l) => !l.fits).map((l) => l.text)})`);
-  const fills = (k) => new Set(ls.filter((l) => l.id.startsWith(k)).map((l) => l.fill));
-  h.expect(fills("len:").size === 1 && ![...fills("ds:")].some((f) => fills("len:").has(f)), `a downspout's length is not in the colour of a wall's (${[...fills("len:")]} / ${[...fills("ds:")]})`);
+  h.expect(!ls.some((l) => l.id.startsWith("ds:")), `no figure of a downspout beside a line (${ls.map((l) => l.text)})`);
+  const open0 = await said(), walls = [low, up].flatMap((r, s) => r.map((_, i) => `len:${M}-${s}-${i}`));
+  h.expect(open0.filter((l) => l.id.startsWith("ds:")).every((l) => l.fits && /^D\d+ · \d+′$/.test(l.text)), `a downspout says its length inside its mark (${JSON.stringify(open0.filter((l) => l.id.startsWith("ds:")))})`);
+  const mute = walls.filter((w) => !open0.some((l) => l.id === w));
+  h.expect(mute.length === 0, `every wall says its length as the house opens (${mute})`);
+  h.expect(stray(open0).length === 0, `no downspout's length by a wall that hides its own (${stray(open0)})`);
   await h.shot("two-storeys");
+  // a small iPhone: the header's word is whole, the storey is on one line, every wall still says its length (the designer's review of #5234)
+  if (p.viewportSize().width === 390) {
+    await p.setViewportSize({ width: 375, height: 667 });
+    await open(M);
+    const cut = await p.evaluate(() => ["draw-to-lead", "draw-story"].map((i) => { const t = [...[...document.querySelectorAll(`[data-testid="${i}"]`)].find((e) => e.getClientRects().length).querySelectorAll("*")].find((e) => !e.children.length && e.textContent); return { text: t.textContent, whole: t.scrollWidth <= t.clientWidth, lines: Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)) }; }));
+    h.expect(cut.every((x) => x.whole && x.lines === 1), `375: «Привязать» and «Эт 1» are whole, in one line (${JSON.stringify(cut)})`);
+    const small = await said();
+    h.expect(walls.every((w) => small.some((l) => l.id === w)) && stray(small).length === 0, `375: every wall says its length (${walls.filter((w) => !small.some((l) => l.id === w))} / ${stray(small)})`);
+    await h.shot("two-storeys-375");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await open(M);
+  }
 
   // hidden for want of room: said when its part is picked (its mark, or its line past the marks)
   const parts = [...ds.map((_, i) => ({ id: `ds:${M}-d${i}`, mark: `mark-${M}-d${i}` })), ...[low, up].flatMap((r, s) => r.map((_, i) => ({ id: `len:${M}-${s}-${i}` })))];
@@ -52,7 +76,7 @@ exports.run = async (h) => {
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const zoom = async (by, n) => { await p.keyboard.down("Control"); for (let i = 0; i < n; i++) { await p.mouse.wheel(0, by); await settle(p, { quietMs: 40, maxMs: 1000 }); } await p.keyboard.up("Control"); await settle(p); };
   let far = new Set();
-  for (let i = 0; i < 8; i++) { await zoom(60, 2); far = new Set((await labels()).map((l) => l.id)); if (parts.some((x) => !far.has(x.id))) break; }
+  for (let i = 0; i < 8; i++) { await zoom(60, 2); const now = await said(); h.expect(stray(now).length === 0, `zoomed out: no downspout's length by a wall that hides its own (${stray(now)})`); far = new Set(now.map((l) => l.id)); if (parts.some((x) => !far.has(x.id))) break; }
   const hidden = parts.filter((x) => !far.has(x.id));
   h.expect(hidden.length > 0, `zoomed out, some words are hidden (${parts.length - hidden.length} of ${parts.length} shown)`);
   await h.shot("far");
@@ -64,20 +88,23 @@ exports.run = async (h) => {
   const mk = await p.locator(`[id="${gone.mark}"]`).first().boundingBox();
   // (the first click after Ctrl + wheel may be the end of the zoom: the second one picks)
   for (let i = 0; i < 2 && !(await tid("draw-selected").count()); i++) { await p.mouse.click(mk.x + mk.width / 2, mk.y + mk.height / 2); await waited(tid("draw-selected").first().waitFor({ timeout: 1500 })); }
+  const own = `len:${M}-${ds[+gone.id.split("-d")[1]][0]}`;
+  h.expect(await waited(p.waitForFunction((i) => !!document.getElementById(`lbl-${i}`), own, { timeout: 4000 })), `…and its wall says its own (${own})`);
   h.expect(await has(gone.id), `picked, it says its length (${gone.id})`);
   await h.shot("far-picked");
   await open(M);
 
   // zoomed in on a part, its word is there
-  const seen0 = new Set((await labels()).map((l) => l.id));
+  const seen0 = new Set((await said()).map((l) => l.id));
   const small = parts.filter((x) => !seen0.has(x.id));
   // (nearer to a downspout on its wall: the middle of the screen may be empty)
   const spot = await p.evaluate((b) => [...document.querySelectorAll('[id^="mark-"]')].map((m) => m.getBoundingClientRect()).map((m) => ({ x: m.x + m.width / 2, y: m.y + m.height / 2 })).sort((q, r) => Math.hypot(q.x - b.x - b.width / 2, q.y - b.y - b.height / 2) - Math.hypot(r.x - b.x - b.width / 2, r.y - b.y - b.height / 2))[0], box);
   await p.mouse.move(spot.x, spot.y);
   await zoom(-60, 6);
-  const near = await labels();
+  const near = await said();
   h.expect(near.some((l) => l.id.startsWith("len:")), "zoomed in: the walls on the screen say their lengths");
-  const lost = await p.evaluate(({ ids, b }) => ids.filter((i) => { const m = document.getElementById(`mark-${i.slice(3)}`)?.getBoundingClientRect(); return m && m.x > b.x + 60 && m.right < b.x + b.width - 60 && m.y > b.y + 140 && m.bottom < b.y + b.height - 200 && !document.getElementById(`lbl-${i}`); }), { ids: parts.filter((x) => x.mark).map((x) => x.id), b: box });
+  h.expect(stray(near).length === 0, `zoomed in: the same (${stray(near)})`);
+  const lost = await p.evaluate(({ ids, b }) => ids.filter((i) => { const m = document.getElementById(`mark-${i.slice(3)}`)?.getBoundingClientRect(); return m && m.x > b.x + 60 && m.right < b.x + b.width - 60 && m.y > b.y + 140 && m.bottom < b.y + b.height - 200 && !/ · /.test(document.getElementById(`ds-${i.slice(3)}`).textContent); }), { ids: parts.filter((x) => x.mark).map((x) => x.id), b: box });
   h.expect(lost.length === 0, `zoomed in: every downspout on the screen says its length (${lost}; hidden before: ${small.map((x) => x.id)})`);
   await h.shot("near");
 

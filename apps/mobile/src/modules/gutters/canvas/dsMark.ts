@@ -62,8 +62,11 @@ export function teethPoints(cx: number, cy: number, r: number): [number, number]
  * The SVG path of the mark centred at (cx, cy) with the radius r. `alongX` — the gutter runs more across than up the screen: the notches
  * of a ribbed square go on the top and the bottom, the sides the gutter does not enter (on the left and the right the gutter's own line
  * filled them — the 820 shots of #4157, the crm-review's risk); a gutter up the screen — on the left and the right.
+ * `more` — the same mark made wider by so many px on the left and on the right (#5149: «D9 · 20′» inside it): the ends keep the shape of the kind.
  */
-export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false): string {
+export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false, more: readonly [number, number] = [0, 0]): string {
+  const [mL, mR] = more;
+  if (kind === "roundPlain" && mL + mR > 0) return `M${n(cx - mL)} ${n(cy - r)}H${n(cx + mR)}a${n(r)} ${n(r)} 0 0 1 0 ${n(2 * r)}H${n(cx - mL)}a${n(r)} ${n(r)} 0 0 1 0 ${n(-2 * r)}Z`;
   if (kind === "roundPlain") return `M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
   if (kind === "chain") {
     // two half-circles joined by the straight sides, clockwise from the top of the right side
@@ -71,10 +74,10 @@ export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, 
     const h = r * CHAIN_HALF_H - w;
     return `M${n(cx + w)} ${n(cy - h)}V${n(cy + h)}a${n(w)} ${n(w)} 0 0 1 ${n(-2 * w)} 0V${n(cy - h)}a${n(w)} ${n(w)} 0 0 1 ${n(2 * w)} 0Z`;
   }
-  if (kind === "roundRibbed") return "M" + teethPoints(cx, cy, r).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
+  if (kind === "roundRibbed") return "M" + (mL + mR > 0 ? teethPoints(cx, cy, r).flatMap(([x, y]) => (Math.abs(x - cx) < 0.01 ? (y > cy ? [[n(x + mR), y], [n(x - mL), y]] : [[n(x - mL), y], [n(x + mR), y]]) : [[n(x + (x > cx ? mR : -mL)), y]])) : teethPoints(cx, cy, r)).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
   const R = r * SQUARE;
   const q = R * SQUARE_ROUND;
-  const [x0, x1, y0, y1] = [cx - R, cx + R, cy - R, cy + R];
+  const [x0, x1, y0, y1] = [cx - R - mL, cx + R + mR, cy - R, cy + R];
   const rib = kind === "rectRibbed";
   const d = R * NOTCH_DEPTH;
   const h = R * NOTCH_HALF;

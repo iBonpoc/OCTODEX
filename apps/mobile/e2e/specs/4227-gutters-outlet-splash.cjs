@@ -1,10 +1,10 @@
 /**
  * e2e 4227 — «Splash guard на нижнем gutter» in the outlet's window (#4197 PR-2b, spec 79 §5.7, С28, С30).
- * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey with its pipe and Outlet № 1 over Gutter № 2 (1st storey);
- * Gutter № 3 on the 1st storey with Outlet № 2 — nothing under it.
- * - Outlet № 1's window: the switch «Splash guard на нижнем gutter», off; under it «Gutter № 2»; on and «Сохранить» — kept in the store;
- * - Outlet № 2's window: no such row (no gutter below).
- * - #4228: the crew's list — Outlet № 1 says «Splash guard на Gutter № 2», Outlet № 2 does not; since #4331 (founder 13.12) the overview has no
+ * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey with its pipe and Outlet O1 over Gutter № 2 (1st storey);
+ * Gutter № 3 on the 1st storey with Outlet O2 — nothing under it.
+ * - Outlet O1's window: the switch «Splash guard на нижнем gutter», off; under it «Gutter № 2»; on and «Сохранить» — kept in the store;
+ * - Outlet O2's window: no such row (no gutter below).
+ * - #4228: the crew's list — Outlet O1 says «Splash guard на Gutter № 2», Outlet O2 does not; since #4331 (founder 13.12) the overview has no
  *   outlets' list — it is checked in the crew's PDF («⋯ → Документы бригады»).
  * Every view. Finds things by testID; waits on what it checks.
  */
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
 
-  // С28: Outlet № 1 over Gutter № 2 — the switch, off, «Gutter № 2» under it
+  // С28: Outlet O1 over Gutter № 2 — the switch, off, «Gutter № 2» under it
   await openOutlet(O1);
   const sw = tid("attr-outlet-splash").first(); // the row is the switch (ToggleRow: role «switch», aria-checked)
   await sw.waitFor({ timeout: 5000 });
@@ -64,7 +64,7 @@ exports.run = async (h) => {
   await winSave(p);
   await splashKept(true).catch(() => h.expect(false, "С28: «Сохранить» keeps the splash guard on the outlet"));
 
-  // С30: Outlet № 2 has nothing below — no row
+  // С30: Outlet O2 has nothing below — no row
   await openOutlet(O2);
   await tid("attr-outlet-nowhere").waitFor({ timeout: 5000 });
   h.expect((await tid("attr-outlet-splash-row").count()) === 0, "С30: no gutter below — no splash guard row");

@@ -186,8 +186,9 @@ async function openProps(p, { force = false } = {}) {
   await pastDoubleTap(p);
   await pickTool(p, "line"); // #4793: a press on the CHOSEN tool would open «Для новых желобов»
   const at = await p.evaluate(() => {
-    const dots = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-    const clear = (q) => dots.every((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) > 24); // never a downspout's mark: that would open ITS menu
+    const dots = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; });
+    // never a downspout's mark: that would open ITS menu (#5234: the mark is wider with its length inside, «D1 · 10′»)
+    const clear = (q) => dots.every((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) > 12 + Math.max(12, d[2]));
     const halo = document.querySelector('[data-testid="draw-svg"] [id^="halo-"]');
     if (halo) {
       const r = halo.getBoundingClientRect();
