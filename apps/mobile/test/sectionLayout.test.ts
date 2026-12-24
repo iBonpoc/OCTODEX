@@ -251,7 +251,7 @@ describe("a long estimate (performance)", () => {
 const KINDS: CustomLine["group"][] = ["material", "labor", "service"];
 
 describe("«Назвать раздел» of «Без раздела» (#5146 А13)", () => {
-  const o = opt([L("a", "service", { sectionId: "s1" }), L("x", "labor"), L("y", "material"), L("m", "material", { source: { module: "gutters", docId: "d" } as CustomLine["source"] })], [{ id: "s1", title: "Roof" }]);
+  const o = opt([L("a", "service", { sectionId: "s1" }), L("x", "labor"), L("y", "material"), L("m", "material", { source: { module: "gutters", docId: "d" } as unknown as CustomLine["source"] })], [{ id: "s1", title: "Roof" }]);
   it("a section with the title, the loose lines in it; the module's line stays where it was", () => {
     const r = nameLoose(o, " Yard ", nid);
     const made = r.sections![1]!;
