@@ -27,6 +27,10 @@ describe("unit:outboxRejected — what is kept of a refused money change", () =>
     expect(of({ k: "invoice.pay", invoiceId: "i1", paymentId: "p", customerId: "c", amountCents: 300, method: "cash" })).toMatchObject({ what: "payment", href: "/invoice/i1", amountCents: 300 });
     expect(of({ k: "payment.record", id: "p", invoiceId: "i2", customerId: "c", amountCents: 200, method: "check" })).toMatchObject({ what: "payment", href: "/invoice/i2" });
     expect(of({ k: "visit.pay", visitId: "v1", jobId: "j", customerId: "c", invoiceId: "i", paymentId: "p", amountCents: 100, method: "card" })).toMatchObject({ what: "payment", href: "/visit/v1", labelKey: "visit.rej.moneyInHand" });
+    // #5303: a technician's payment from the invoice's card — the same words as the visit's; the office's has none
+    const rec = { k: "payment.record", id: "p", invoiceId: "i2", customerId: "c", amountCents: 200, method: "check" };
+    expect(of({ ...rec, visitId: "v1" })).toMatchObject({ href: "/invoice/i2", labelKey: "visit.rej.moneyInHand" });
+    expect(of(rec)).not.toHaveProperty("labelKey");
     expect(of({ k: "expense.add", id: "x", jobId: "j9", vendor: "HD", category: "materials", amountCents: 50 })).toMatchObject({ what: "expense", href: "/job/j9" });
     expect(of({ k: "expense.add", id: "x", jobId: null, vendor: "HD", category: "materials", amountCents: 50 })).toMatchObject({ href: "/settings/profile" });
   });

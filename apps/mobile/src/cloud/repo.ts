@@ -638,9 +638,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   for (const a of byTime) assignee.set(s(a.visit_id), [...(assignee.get(s(a.visit_id)) ?? []), s(a.user_id)]);
 
   const visitStep = (v: Row): VisitStep => {
-    // an inspection ends with "done" (no signature, no payment)
-    if (v.status === "completed" && v.kind === "inspection" && !paidVisit.has(s(v.id))) return "done";
-    if (paidVisit.has(s(v.id)) || v.status === "completed") return "paid";
+    // an inspection ends with "done" (no signature, no payment). Finished — by the server's word only: a payment into an invoice of the job
+    // (a technician's, from the invoice's card) goes with an open visit and does not end it (#5303)
+    if (v.status === "completed") return v.kind === "inspection" && !paidVisit.has(s(v.id)) ? "done" : "paid";
     if (v.signed_at) return "signed";
     if (v.work_started_at) return "working";
     if (v.status === "on_site") return "on_site";
