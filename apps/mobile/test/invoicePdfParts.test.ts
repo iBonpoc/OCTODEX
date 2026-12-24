@@ -35,11 +35,11 @@ describe("unit:invoicePdfParts", () => {
     const h = invoiceHtml(db, fin, company(db), { lang: "ru" });
     expect(h).toContain("Смета EST-0042");
     expect(h).toContain("$1,200.00");
-    expect(h).toContain("Доп. работы №1 · CO-0001");
+    expect(h).toContain("Изменение заказа №1 · CO-0001");
     expect(h).toContain("+$450.00");
-    expect(h).toContain("Смета + доп. работы");
+    expect(h).toContain("Новая цена");
     expect(h).toContain("$1,650.00");
-    expect(h).toContain("Изменён: +$450.00 (Доп. работы №1)");
+    expect(h).toContain("Изменён: +$450.00 (Изменение заказа №1)");
     expect(h).not.toContain(">Договор:");
   });
   it("на языке клиента: английский и испанский", () => {
@@ -50,7 +50,7 @@ describe("unit:invoicePdfParts", () => {
     expect(en).toContain("Changed: +$450.00 (Change order #1)");
     const es = invoiceHtml(db, fin, company(db), { lang: "es" });
     expect(es).toContain("Presupuesto EST-0042");
-    expect(es).toContain("Modificada: +$450.00 (Trabajo adicional n.º 1)");
+    expect(es).toContain("Modificada: +$450.00 (Orden de cambio n.º 1)");
   });
   it("доп. работы одобрены до отправки счёта — части есть, «Изменён» нет", () => {
     const { db, fin } = world("2026-11-30T18:00:00.000Z");

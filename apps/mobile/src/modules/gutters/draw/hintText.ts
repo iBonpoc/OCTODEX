@@ -5,6 +5,7 @@
 import type { DictKey } from "@/i18n";
 import { dsKindOf, dsKindOfDs } from "../canvas/attrs";
 import type { DrawingHint } from "../canvas/checks";
+import { dsLengthLine } from "../canvas/dsLength";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { partNos } from "../canvas/partNo";
 import { runLengthIn, type Drawing } from "../geometry";
@@ -13,7 +14,7 @@ import { sizeText } from "../sizeText";
 const k = (s: string) => `mod.gutters.check.${s}` as DictKey;
 
 /** what a hint says, in the app's language: the finding and where it is («Gutter 3 · 12′»); `est` — one more quiet line: what the estimate
- *  counts there (#4177: a corner of two kinds — «В смете — угол K‑Style 5″», or «Всё верно» reads as «counted right», crm and design review) */
+ *  counts there (#4177: a corner of two kinds — «В смете — угол K‑Style 5″», or «Оставить так» reads as «counted right», crm and design review) */
 export function hintText(t: (key: DictKey, p?: Record<string, string | number>) => string, h: DrawingHint, d: Pick<Drawing, "runs" | "downspouts">, fmt: LenFormat): { title: string; where: string; est?: string } {
   const len = (inches: number) => fmtLen(inches, fmt);
   // a drop and a gap are small: inches for feet-and-inches, the company's own metric unit otherwise
@@ -24,7 +25,9 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
   // code review #4177: every code says its own words — a new one never falls into another's («Downspout не стоит на gutter»)
   switch (h.code) {
     case "no_ds": return { title: t(k("no_ds")), where: whereOne };
-    case "far_ds": return { title: t(k("far_ds"), { len: len(h.lengthIn ?? 0), drop: small(h.dropIn ?? 0) }), where: whereOne };
+    case "far_ds": return { title: t(k("far_ds"), { len: len(h.lengthIn ?? 0), max: len(h.limitIn ?? 0) }), where: whereOne };
+    // #5149: the number is the whole joined line's — a line of several gutters says so, or «Gutter 1 · 54′ · 1 из 3» reads as a mistake
+    case "ds_short": return { title: t(k("ds_short"), { have: h.have ?? 0, need: h.need ?? 0 }), where: h.runIds.length > 1 && i >= 0 ? t(k("whereLine"), { n: i + 1, len: len(h.lengthIn ?? 0) }) : whereOne };
     case "near_corner": return { title: t(k("near_corner"), { gap: small(h.gapIn ?? 0) }), where: whereOne };
     case "ds_off_run": {
       // #4251: a downspout whose gutter is gone has no number (#4159: it is on no canvas and no paper) — it is told by its kind and size,
@@ -41,6 +44,15 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
         title: t(k("ds_bottom_no_len"), { b: x ? t(`mod.gutters.attr.b.${x.bottom.kind}` as DictKey) : "" }),
         where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
         est: t(k("ds_bottom_no_lenEst")),
+      };
+    }
+    case "ds_roof_first": {
+      const x = d.downspouts.find((y) => y.id === h.downspoutId);
+      const n = h.downspoutId ? partNos(d).ds.get(h.downspoutId) : undefined;
+      return {
+        title: t(k("ds_roof_first")),
+        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
+        est: t(k("ds_roof_firstEst"), { ft: x ? dsLengthLine(x, Number(d.runs[i]?.attrs.story) || 1).orderFt : 0 }),
       };
     }
     case "outlet_nowhere": {

@@ -49,7 +49,7 @@ exports.run = async (h) => {
   // С2: the same number in the job's «Договор» block and on the invoice its button issues
   await seen("client-next-bill").click();
   await p.waitForURL(/\/job\/j536/, { timeout: 8000 });
-  await seen("job-screen-sections-invoices").click();
+  await seen("job-screen-sections-money").click();
   await seen("statement-bill-balance").waitFor({ timeout: 8000 });
   const invoiced = (await seen("statement-invoiced").innerText()).replace(/\s+/g, " ");
   h.expect(/\$100(\.00)?(?!\d)/.test(invoiced) && !invoiced.includes("$300.00"), `С2 «Выставлено» — the contract's deposit $100.00 only: ${invoiced}`);

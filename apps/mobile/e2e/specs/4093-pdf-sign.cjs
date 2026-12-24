@@ -1,10 +1,10 @@
 /**
  * e2e 4093 — the PDF and «Подписать здесь» are found at once (#4093 п.б; founder 11.12: «нигде нет места, где я могу поставить
  * подпись… кнопка PDF… я не могу её найти. Как мне открыть PDF, когда я сделал подпись?»). Every view.
- * - the estimate: «Открыть PDF» is a cell of the row of actions (#4822 п.Б), not a «⋯» item; the invoice: the round «PDF» of its summary;
+ * - the estimate: «PDF» is a button under the name (#5105), not a «⋯» item; the invoice: the round «PDF» of its summary;
  * - a sent estimate, the director: the on-site signature stands at the end of the estimate;
  * - a draft on the technician's phone (no step of its own — the office sends): the signature's place still stands at the end, with the
- *   reason («…после того, как офис отправит смету»); «Открыть PDF» in the row.
+ *   reason («…после того, как офис отправит смету»); «PDF» under the name.
  * Finds things by testID; waits on what it checks.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -17,8 +17,8 @@ exports.run = async (h) => {
   // the estimate, sent, the director
   await h.go("/estimate/e6");
   await tid("est-act-pdf").waitFor({ timeout: 8000 });
-  // #4822 п.Б: «Открыть PDF» — a cell of the row of actions (its words under the circle)
-  h.expect(/PDF/.test((await tid("est-act-pdf").innerText()).trim()), "the estimate: the cell says «PDF» (one line)");
+  // #5105: the button «PDF» under the name; its name for VoiceOver is «Открыть PDF»
+  h.expect(/PDF/.test((await tid("est-act-pdf").innerText()).trim()), "the estimate: the button says «PDF» (one line)");
   h.expect((await tid("est-act-pdf").getAttribute("aria-label")) === "Открыть PDF", "VoiceOver: «Открыть PDF»");
   // the signature is always there: at the end of the estimate (no «Подписать здесь» button, no tab)
   h.expect((await count("onsite-sign")) === 1, "the on-site signature stands at the end of the estimate");
@@ -48,6 +48,6 @@ exports.run = async (h) => {
   // the signature's place is there, greyed with the reason (#4093 п.б: never hidden) — at the end of the estimate
   await tid("sign-after-send").waitFor({ timeout: 8000 });
   h.expect(/после того, как офис отправит смету/.test(await tid("sign-after-send").innerText()), "the reason at the signature's place");
-  h.expect((await count("est-act-pdf")) === 1, "the PDF in the row of actions");
+  h.expect((await count("est-act-pdf")) === 0, "#5146: no PDF for the technician — it has the prices");
   await h.shot("tech-draft");
 };

@@ -1,10 +1,10 @@
 /**
- * e2e 3849 — «Доп. работы» on the job's «Обзор» (#3849, decision #3848; spec 82 §14.4, С22), every view, by testID:
- * - none yet, the office may write: one quiet button «＋ Доп. работы» on «Обзор» opens the same sheet as «＋ → Доп. работы»;
+ * e2e 3849 — «Изменение заказа» on the job's «Обзор» (#3849, decision #3848; spec 82 §14.4, С22), every view, by testID:
+ * - none yet, the office may write: one quiet button «＋ Изменить заказ» on «Обзор» opens the same sheet as «＋ → Изменить заказ»;
  * - several: a row each, its own frame (rule 12), the declined one last and without a sum; the office sees up to 3 and
- *   «Все доп. работы · N» → «Сметы»; by the title the sum of the APPROVED ones with its sign (+$450 + $90 = «+$540»);
- *   «Черновик: 1 · Отправлены, ждут ответа: 1» apart; a row opens the change order's card;
- * - the job's «Смета + доп.» is said once — in «Сейчас», never in the section;
+ *   «Все изменения заказа · N» → «Сметы»; by the title the sum of the APPROVED ones with its sign (+$450 + $90 = «+$540»);
+ *   «Черновик: 1 · Отправлено, ждёт ответа: 1» apart; a row opens the change order's card;
+ * - the job's «Новая цена» is said once — in «Сейчас», never in the section;
  * - the tech: the same rows (he finds his own — «Сметы» is hidden from him), no «$» anywhere in the section;
  * - a completed job (j4, the demo's approved change order): the row is there and the button to add too (#3868, decision #3860);
  *   a closed one (the server's jobs.status 'closed', Job.closed): the row, no button to add (change_order_job_closed).
@@ -20,11 +20,11 @@ exports.run = async (h) => {
   // none yet: the button opens the sheet of this job
   await h.go("/job/j1");
   await tid("job-section-overview").waitFor({ timeout: 8000 });
-  h.expect(await waited(tid("job-ov-co-add").waitFor({ timeout: 4000 })), "no change order: «＋ Доп. работы» on «Обзор»");
+  h.expect(await waited(tid("job-ov-co-add").waitFor({ timeout: 4000 })), "no change order: «＋ Изменить заказ» on «Обзор»");
   h.expect((await count("job-ov-co")) === 0, "no change order: no section, the button only");
   await h.shot("none");
   await tid("job-ov-co-add").getByRole("button").first().click();
-  h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 4000 })), "the button opens the «Доп. работы» sheet");
+  h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 4000 })), "the button opens the «Изменение заказа» sheet");
   await tid("sheet-close").click();
   await sheetGone(p);
 
@@ -38,22 +38,22 @@ exports.run = async (h) => {
   }
   await h.go("/job/j1");
   await tid("job-ov-co").waitFor({ timeout: 8000 });
-  h.expect((await count("job-ov-co-add")) === 0, "with rows: no lonely button, the section has its own «＋ Доп. работы» under the rows");
+  h.expect((await count("job-ov-co-add")) === 0, "with rows: no lonely button, the section has its own «＋ Изменить заказ» under the rows");
   h.expect((await count("job-ov-co-more")) === 1, "the office may add more from the section");
   const ids = await p.getByTestId("job-ov-co-rows").locator("visible=true").first().locator('[data-testid^="job-ov-co-co-e2e-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
   h.expect(ids.length === 3 && !ids.includes("job-ov-co-co-e2e-d"), `the office: 3 rows, the declined one (last) under «Все» (${ids.join(",")})`);
-  h.expect((await tid("job-ov-co-all").innerText()).includes("Все доп. работы · 5"), "«Все доп. работы · 5»");
+  h.expect((await tid("job-ov-co-all").innerText()).includes("Все изменения заказа · 5"), "«Все изменения заказа · 5»");
   h.expect((await tid("job-ov-co-sum").innerText()).trim() === "+$540", `the sum of the approved ones: «+$540» (${await tid("job-ov-co-sum").innerText()})`);
   const marks = await tid("job-ov-co-marks").innerText();
-  h.expect(marks.includes("Черновик: 1") && marks.includes("Отправлены, ждут ответа: 1"), `the marks apart (${marks})`);
+  h.expect(marks.includes("Черновик: 1") && marks.includes("Отправлено, ждёт ответа: 1"), `the marks apart (${marks})`);
   const row = await tid("job-ov-co-co-e2e-a").innerText();
-  h.expect(/Доп\. работы №2/.test(row) && row.includes("CO-0020") && row.includes("+$450") && row.includes("Одобрены"), `the row: №, number, sum, status (${row})`);
-  h.expect(!(await tid("job-ov-co").innerText()).includes("Смета + доп."), "«Смета + доп.» is not repeated in the section");
-  h.expect((await tid("job-now").innerText()).includes("Смета + доп."), "«Смета + доп.» stays in «Сейчас»");
+  h.expect(/Изменение заказа №2/.test(row) && row.includes("CO-0020") && row.includes("+$450") && row.includes("Одобрено"), `the row: №, number, sum, status (${row})`);
+  h.expect(!(await tid("job-ov-co").innerText()).includes("Новая цена"), "«Новая цена» is not repeated in the section");
+  h.expect((await tid("job-now").innerText()).includes("Новая цена"), "«Новая цена» stays in «Сейчас»");
   await tid("job-ov-co").scrollIntoViewIfNeeded();
   await h.shot("several");
   await tid("job-ov-co-all").click();
-  h.expect(await waited(tid("job-co-co-e2e-d").waitFor({ timeout: 4000 })), "«Все доп. работы» opens «Сметы» with all of them");
+  h.expect(await waited(tid("job-co-co-e2e-d").waitFor({ timeout: 4000 })), "«Все изменения заказа» opens «Сметы» with all of them");
   await h.go("/job/j1");
   await tid("job-ov-co").waitFor({ timeout: 8000 });
   await tid("job-ov-co-co-e2e-a").click();

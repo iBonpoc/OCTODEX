@@ -205,7 +205,7 @@ export default function CompanySection() {
       {step === "profile" ? (
         <FieldGroup testID="co-group-profile">
           <Labeled label={t("co.name")}>
-            <TextField type="company" value={draft.name} onChangeText={(v) => set({ name: v })} placeholder="Acme Home Services" />
+            <TextField type="company" value={draft.name} onChangeText={(v) => set({ name: v })} placeholder="Acme Home Services" required />
           </Labeled>
           <Labeled label={t("co.legalName")}>
             <TextField type="company" value={draft.legalName ?? ""} onChangeText={(v) => set({ legalName: v })} placeholder="Acme Home Services LLC" />
@@ -445,25 +445,29 @@ function ContactsEditor() {
       {list.map((p) =>
         edit?.id === p.id ? null : (
           <Card key={p.id} onPress={() => setEdit({ ...p })} accessibilityLabel={p.name}>
-            <RowView style={{ alignItems: "flex-start" }}>
-              <View style={{ flex: 1, gap: space[1] }}>
-                <T v="body" w="semibold">
-                  {p.name}
-                  {p.title ? ` · ${p.title}` : ""}
-                </T>
-                <T v="caption" tone="mut">
-                  {[p.phone, p.email].filter(Boolean).join(" · ")}
-                </T>
-              </View>
-              {p.isPrimary ? <StatusChip status="ok" label={t("co.primary")} /> : null}
-              {p.onDocuments ? <StatusChip status="neutral" label={t("co.onDocs")} /> : null}
-            </RowView>
+            {/* #5230: the marks stand under the words — beside them they took the width and tore a phone and an email in two */}
+            <View style={{ gap: space[1] }}>
+              <T v="body" w="semibold">
+                {p.name}
+                {p.title ? ` · ${p.title}` : ""}
+              </T>
+              <T v="caption" tone="mut">
+                {[p.phone, p.email].filter(Boolean).join(" · ")}
+              </T>
+              {p.isPrimary || p.onDocuments ? (
+                // the chips' own side padding is taken off: one left edge with the words
+                <RowView style={{ flexWrap: "wrap", marginLeft: -component.chip.px }}>
+                  {p.isPrimary ? <StatusChip status="ok" label={t("co.primary")} /> : null}
+                  {p.onDocuments ? <StatusChip status="neutral" label={t("co.onDocs")} /> : null}
+                </RowView>
+              ) : null}
+            </View>
           </Card>
         ),
       )}
       {edit ? (
         <FieldGroup title={list.find((x) => x.id === edit.id)?.name ?? t("co.addPerson")} testID="co-contact-edit">
-          <TextField type="name" value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} placeholder={t("co.personName")} icon="user" />
+          <TextField type="name" value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} placeholder={t("co.personName")} icon="user" required />
           <TextField type="jobTitle" value={edit.title ?? ""} onChangeText={(v) => setEdit({ ...edit, title: v })} placeholder={t("co.personTitle")} />
           <TextField type="phone" value={edit.phone ?? ""} onChangeText={(v) => setEdit({ ...edit, phone: v })} placeholder={t("co.phone")} icon="phone" />
           <TextField type="email" value={edit.email ?? ""} onChangeText={(v) => setEdit({ ...edit, email: v })} placeholder={t("co.email")} icon="mail" />
@@ -551,7 +555,7 @@ function LicensesEditor() {
       {edit ? (
         <FieldGroup title={list.some((x) => x.id === edit.id) ? `${t(`co.lic.${edit.kind}` as DictKey)} #${list.find((x) => x.id === edit.id)!.number}` : t("co.addLicense")} testID="co-license-edit">
           <ChoiceChips value={edit.kind} onChange={(k) => setEdit({ ...edit, kind: k })} items={LIC.map((k) => ({ key: k, label: t(`co.lic.${k}` as DictKey) }))} />
-          <TextField type="identifier" value={edit.number} onChangeText={(v) => setEdit({ ...edit, number: v })} placeholder={t("co.licNumber")} />
+          <TextField type="identifier" value={edit.number} onChangeText={(v) => setEdit({ ...edit, number: v })} placeholder={t("co.licNumber")} required />
           <TextField type="identifier" value={edit.cls} onChangeText={(v) => setEdit({ ...edit, cls: v })} placeholder={t("co.classesHint")} />
           <TextField type="date" value={edit.exp} onChangeText={(v) => setEdit({ ...edit, exp: v })} placeholder={t("co.expiresHint")} />
           {edit.exp && !fromUs(edit.exp) ? (

@@ -8,20 +8,23 @@ import { useOpening } from "@/ui/heldSheet";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ContactWay, Lead, LostReason, Person, Task, Timeframe } from "@/data/types";
 import { peopleForLead } from "@/data/people";
-import { PeopleEditSheet } from "@/features/client/ClientSheets";
+import { PeopleEditSheet, type PeopleFocus } from "@/features/client/ClientSheets";
+import { useAgo } from "@/features/client/ClientSections";
+import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
+import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
 import { CatalogPicker } from "@/features/estimatePickers";
 import {
-  canSeeLeadCost, isOverdueTask, leadTimeline, openTasks, reasonsFor, sourceName, sourceOf, type TimelineEntry,
+  canSeeLeadCost, isClosedLead, isOverdueTask, leadTimeline, openTasks, reasonsFor, sourceName, sourceOf, type TimelineEntry,
   timelineText,
 } from "@/features/leads";
 import { SourceSheet, sourceKindLabel } from "./SourcePicker";
-import { InterestPicker, MissingBlock } from "./LeadSheets";
+import { InterestPicker } from "./LeadSheets";
 import { SelectField } from "@/ui/selectField";
 import { Avatar, Button, ChoiceChips, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
 import { ChoiceList } from "@/ui/choiceList";
@@ -36,6 +39,7 @@ import { TaskSheet } from "@/features/tasks/TaskSheet";
 import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const tel = (p?: string) => (p ?? "").replace(/[^\d+]/g, "");
@@ -80,108 +84,143 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
 }
 
 /* ======================= overview ======================= */
-type EditKind = "contact" | "address" | "request" | "cost" | "source" | "assignee" | null;
+export type LeadEditKind = "contact" | "address" | "request" | "cost" | "source" | "assignee" | "people" | "direction";
+/** what an edit sheet opens on: `people` — the phone, the email or a new person; `zip` — the address sheet in its ZIP (#4493) */
+export type LeadEdit = { kind: LeadEditKind; people?: PeopleFocus; zip?: boolean } | null;
 
 /**
- * The lead's overview (DS §12.11, object-cards «Лид» → Обзор): what is missing for an estimate, «Что нужно» with the client's
- * own words, «Контакт» (people, phones, the address), «Кто ведёт» (who works it, the source and the lead's price — not to a tech),
- * the owner's gut feeling. Grouped rows (GroupedList); «Изменить ›» of a group opens its sheet; every edit has «Отменить».
+ * The lead's edit sheets, held by the card: a row of «⌄» asks for one, and it opens in place of the panel (never a sheet in a
+ * sheet). Every edit has «Отменить».
  */
-export function LeadOverview({ l }: { l: Lead }) {
+export function LeadEditSheets({ l, edit, onExited, onClose }: { l: Lead; edit: LeadEdit; onExited?: () => void; onClose: () => void }) {
   const store = useStore();
-  const { db, role } = store;
-  const { t, money, day, time } = useI18n();
-  const [edit, setEdit] = useState<EditKind>(null);
+  const { db } = store;
+  const kind = edit?.kind;
   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
-  const openContact = useOpening(edit === "contact");
-  const openAddress = useOpening(edit === "address");
-  const openRequest = useOpening(edit === "request");
-  const [peopleOpen, setPeopleOpen] = useState(false);
-  // #4369: «＋ Email» of «Не хватает» opens the people sheet on a new email field (the plain open — on the phones, as before)
-  const [peopleFocus, setPeopleFocus] = useState<"email" | undefined>();
-  const openPeople = (focus?: "email") => {
-    setPeopleFocus(focus);
-    setPeopleOpen(true);
-  };
-  // #4493 (DS §13.2, rule 33): «⊕ ZIP» of «Не хватает» opens the address sheet with the keyboard in the ZIP field, not on the street
-  const [addrFocus, setAddrFocus] = useState<"zip" | undefined>();
-  // the lead's people, or the client's once the lead has one (S3); a tech who cannot open the client does not edit them
-  const people = peopleForLead(db, l);
-  const main = people[0];
-  const others = people.slice(1);
-  // the client's language for estimates and messages: the main person's (people sheet), else the lead's from before
-  const lang = main?.language ?? l.language;
-  const client = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
-  const canEditPeople = !l.customerId || (!!client && canSeeLeadCost(role));
+  const openContact = useOpening(kind === "contact");
+  const openAddress = useOpening(kind === "address");
+  const openRequest = useOpening(kind === "request");
+  const openCost = useOpening(kind === "cost");
+  const toast = useToast();
+  const { t } = useI18n();
+  return (
+    <>
+      <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={kind === "contact"} onClose={onClose} />
+      <AddressSheet key={`AddressSheet-${openAddress}`} l={l} focus={edit?.zip ? "zip" : undefined} visible={kind === "address"} onClose={onClose} />
+      <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={kind === "request"} onClose={onClose} />
+      <PeopleEditSheet visible={kind === "people"} focus={edit?.people} onExited={onExited} mainName={l.name} people={peopleForLead(db, l)} clientLang={l.customerId ? undefined : l.language} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={onClose} />
+      <CostSheet key={`CostSheet-${openCost}`} l={l} visible={kind === "cost"} onClose={onClose} />
+      <ServiceCategorySheet value={l.serviceCategoryId} visible={kind === "direction"} onExited={onExited} onClose={onClose} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
+      <AssigneeSheet l={l} visible={kind === "assignee"} onClose={onClose} />
+      <SourceSheet
+        visible={kind === "source"}
+        value={l.sourceId}
+        onClose={onClose}
+        onPick={(id) => {
+          onClose();
+          if (id !== l.sourceId) store.updateLead(l.id, { sourceId: id });
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * #5105 (lead1 / lead2): the request — the one card over the sections: what is asked, when and how much, the client's own words
+ * whole and where they were written. A press opens «Что нужно».
+ */
+export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }) {
+  const store = useStore();
+  const { db } = store;
+  const { t, moneyWhole, day, time } = useI18n();
+  const { c } = useTheme();
+  const ago = useAgo();
   const src = sourceOf(db, l.sourceId);
   const item = db.catalog.find((x) => x.id === l.serviceItemId);
-  const edit_ = (k: EditKind, label = t("common.edit")) => ({ label, onPress: () => setEdit(k), testID: `lead-edit-${k}` });
-  const what = item?.name ?? l.service;
+  // the client wrote but no service is chosen — the words below say what is needed; the title does not deny it
+  const what = item?.name ?? l.service ?? (l.message ? t("c5105.lead.noService") : t("lead.noRequest"));
   const when = l.timeframe ? (l.timeframe === "date" && l.timeframeDate ? day(l.timeframeDate) : t(`lead.tf.${l.timeframe}` as DictKey)) : undefined;
-  const phonesOf = (p?: Person) => (p ? [...p.phones.map((x) => x.number), ...p.emails.map((x) => x.address)].join(" · ") : "");
-  const ways = [l.preferredContact ? t("lead.prefers", { way: t(`lead.way.${l.preferredContact}` as DictKey) }) : "", lang ? t("lead.lang", { lang: lang.toUpperCase() }) : ""].filter(Boolean).join(" · ");
-  const ini = (n: string) => n.split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase() || "#";
-
+  // a closed lead has nothing to hurry to: the word stays, the status colour goes
+  const urgent = l.timeframe === "asap" && !isClosedLead(l) ? when : undefined;
+  const rest = [item && l.service ? l.service : undefined, urgent ? undefined : when, l.budgetCents ? t("proto.leads.upTo", { amount: moneyWhole(l.budgetCents) }) : undefined].filter(Boolean).join(" · ");
+  const minutes = Math.floor((Date.now() - Date.parse(l.receivedAt)) / 60000);
+  const at = minutes >= 1 && minutes < 60 ? t("c5105.lead.minAgo", { n: minutes }) : `${ago(l.receivedAt, true)} ${time(l.receivedAt)}`;
+  const quote = l.message ? t("c5105.lead.quote", { text: l.message }) : undefined;
+  const wrote = l.message ? `${t("proto.leads.wroteIn", { source: src?.name ?? "—" })} · ${at}` : undefined;
   return (
-    <View style={{ gap: space[6] }}>
-      <MissingBlock l={l} onAdd={(k, m) => (k === "contact" && canEditPeople ? openPeople(m === "email" ? "email" : undefined) : (setAddrFocus(m === "zip" ? "zip" : undefined), setEdit(k)))} />
-      <View style={{ gap: space[2] }}>
-        <ListGroup title={t("lead.sec.request")} all={edit_("request")} testID="lead-request">
-          <GroupRow
-            lead={{ icon: "wrench" }}
-            title={what || t("lead.noRequest")}
-            subtitle={[item && l.service ? l.service : undefined, when, l.budgetCents ? t("proto.leads.upTo", { amount: money(l.budgetCents) }) : undefined].filter(Boolean).join(" · ") || undefined}
-            onPress={() => setEdit("request")}
-            testID="lead-request-row"
-          />
-        </ListGroup>
-        {l.message ? (
-          // the client's own words — whole, not cut to a row (object-cards: «Что нужно» с цитатой)
-          <View testID="lead-quote">
-            <Card inner>
-              <T v="body">“{l.message}”</T>
+    <View testID="lead-request">
+      <Card onPress={onPress} accessibilityLabel={[what, urgent, rest, quote, wrote].filter(Boolean).join(". ")}>
+        <View testID="lead-request-row" style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T v="heading">{what}</T>
+            {urgent || rest ? (
               <T v="caption" tone="mut">
-                {[t("proto.leads.wroteIn", { source: src?.name ?? "—" }), `${day(l.receivedAt)} ${time(l.receivedAt)}`].join(" · ")}
+                {urgent ? <T v="caption" w="semibold" style={{ color: c.status.warn.text }}>{urgent}</T> : null}
+                {urgent && rest ? " · " : ""}
+                {rest}
               </T>
-            </Card>
+            ) : null}
+          </View>
+          <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+        </View>
+        {quote ? (
+          // the client's own words — whole, not cut to a row
+          <View testID="lead-quote" style={{ gap: space[2] }}>
+            <T v="body">{quote}</T>
+            <T v="caption" tone="mut">{wrote}</T>
           </View>
         ) : null}
-      </View>
+      </Card>
+    </View>
+  );
+}
 
-      <ListGroup title={t("lead.sec.contact")} all={canEditPeople ? { label: t("lead.addPerson"), onPress: () => setPeopleOpen(true), testID: "lead-add-person" } : undefined} testID="lead-contact">
+/**
+ * What stood in «Обзор» and lives in «⌄» now (#5105): how the client likes to be reached, who works the lead, the source and its
+ * price (not to a tech), the gut feeling and the direction. On the list's panel at 1280 (no head, no «⌄») — in its body.
+ */
+export function LeadFacts({ l, inFold, onEdit }: { l: Lead; inFold?: boolean; onEdit: (e: NonNullable<LeadEdit>) => void }) {
+  const store = useStore();
+  const { db, role } = store;
+  const { t, money } = useI18n();
+  const src = sourceOf(db, l.sourceId);
+  const assignee = db.members.find((m) => m.id === l.assigneeId);
+  const staff = canSeeLeadCost(role);
+  // the client's language for estimates and messages: the main person's (people sheet), else the lead's from before
+  const lang = peopleForLead(db, l)[0]?.language ?? l.language;
+  const client = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
+  const canEditPeople = !l.customerId || (!!client && staff);
+  const ways = [l.preferredContact ? t("lead.prefers", { way: t(`lead.way.${l.preferredContact}` as DictKey) }) : "", lang ? t("lead.lang", { lang: lang.toUpperCase() }) : "", l.customerId ? t("lead.peopleOfClient") : ""].filter(Boolean).join(" · ");
+  return (
+    <View style={{ gap: space[2] }}>
+      <ListGroup title={inFold ? undefined : t("lead.assignee")} testID="lead-work">
         <GroupRow
-          // the name is the header's: the row starts with how to reach him (#2350 «ничего не повторять», audit 2.4)
-          lead={{ icon: "phone" }}
-          title={phonesOf(main) || l.name}
-          subtitle={[ways, l.customerId ? t("lead.peopleOfClient") : ""].filter(Boolean).join(" · ") || undefined}
-          onPress={() => (canEditPeople ? setPeopleOpen(true) : setEdit("contact"))}
-          testID="lead-person-main"
+          lead={assignee ? { initials: assignee.initials } : { icon: "user" }}
+          title={assignee ? t("lead.worksOn", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")}
+          onPress={staff ? () => onEdit({ kind: "assignee" }) : undefined}
+          testID="lead-assignee-row"
         />
-        {others.map((p) => (
-          <GroupRow
-            key={p.id}
-            lead={{ initials: ini(p.name || "—") }}
-            title={p.name || "—"}
-            subtitle={[t(`person.role.${p.role}` as DictKey), phonesOf(p)].filter(Boolean).join(" · ")}
-            onPress={canEditPeople ? () => setPeopleOpen(true) : undefined}
-            testID={`lead-person-${p.id}`}
-          />
-        ))}
         <GroupRow
-          lead={{ icon: "pin" }}
-          title={l.address || l.city || t("lead.noAddress")}
-          subtitle={leadPlace(l).sub}
-          onPress={() => (setAddrFocus(undefined), setEdit("address"))}
-          testID="lead-address-row"
+          lead={{ icon: "star" }}
+          // #4368, rule 33 (DS §13.2): no source — what is wrong and the step right there («Указать» opens the source sheet)
+          title={src?.name ?? t("lead4368.noSource")}
+          subtitle={src ? t(sourceKindLabel(src.kind)) : undefined}
+          onPress={staff ? () => onEdit({ kind: "source" }) : undefined}
+          verb={!src && staff ? { label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => onEdit({ kind: "source" }), testID: "lead-source-set" } : undefined}
+          testID="lead-source-row"
+        />
+        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} subtitleLines={2} value={money(l.costCents ?? 0)} onPress={() => onEdit({ kind: "cost" })} testID="lead-cost-row" /> : null}
+        <GroupRow
+          lead={{ icon: "sms" }}
+          title={t("lead.prefersLabel")}
+          subtitle={ways || t("lead.any")}
+          onPress={() => onEdit({ kind: "contact" })}
+          testID="lead-prefers-row"
         />
       </ListGroup>
-
       <InterestPicker l={l} />
-
-      <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={edit === "contact"} onClose={() => setEdit(null)} />
-      <AddressSheet key={`AddressSheet-${openAddress}`} l={l} focus={addrFocus} visible={edit === "address"} onClose={() => setEdit(null)} />
-      <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={edit === "request"} onClose={() => setEdit(null)} />
-      <PeopleEditSheet visible={peopleOpen} focus={peopleFocus} mainName={l.name} people={people} clientLang={l.customerId ? undefined : l.language} onSave={(p, base) => store.saveLeadPeople(l.id, p, base)} onClose={() => setPeopleOpen(false)} />
+      {/* the list opens in place of «⌄», never over it (#743) */}
+      <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => store.updateLead(l.id, { serviceCategoryId: id })} onOpen={() => onEdit({ kind: "direction" })} />
     </View>
   );
 }
@@ -191,6 +230,8 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
+  // a lead with a client: the office renames the client, never the lead apart from it
+  const named = !l.customerId || !canSeeLeadCost(store.role);
   const [d, setD] = useState({ name: l.name, preferredContact: l.preferredContact });
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
   const [d0] = useState(d);
@@ -201,9 +242,11 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.sec.contact")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={ok ? save : undefined}>
-      <Labeled label={t("lead.name")}>
-        <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" />
-      </Labeled>
+      {named ? (
+        <Labeled label={t("lead.name")}>
+          <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" required />
+        </Labeled>
+      ) : null}
       <Labeled label={t("lead.prefersLabel")}>
         <ChoiceChips<ContactWay | "">
           value={d.preferredContact ?? ""}
@@ -336,57 +379,6 @@ const usToIso = (s: string) => {
   return m ? `${m[3]}-${m[1]}-${m[2]}` : undefined;
 };
 
-/**
- * «Кто ведёт» — who works the lead, where it came from, what it cost (the office's: the server refuses the source and the cost to a
- * tech, #2075). #4259 (DS §12.13.0 «Что в «⌄»»): the lead's «Сведения» — the group moved from «Обзор» into the one «⌄» panel whole,
- * with its sheets, not repeated in the body (as the visit's «Когда и кто», PR3).
- */
-/** `inFold` — the panel says «Сведения» over it: the group has no title of its own (one heading, not two) */
-export function LeadWho({ l, inFold }: { l: Lead; inFold?: boolean }) {
-  const store = useStore();
-  const { db, role } = store;
-  const { t, money } = useI18n();
-  const [edit, setEdit] = useState<EditKind>(null);
-  const openCost = useOpening(edit === "cost");
-  const src = sourceOf(db, l.sourceId);
-  const assignee = db.members.find((m) => m.id === l.assigneeId);
-  const staff = canSeeLeadCost(role);
-  return (
-    <>
-      <ListGroup title={inFold ? undefined : t("lead.assignee")} testID="lead-work">
-        <GroupRow
-          lead={assignee ? { initials: assignee.initials } : { icon: "user" }}
-          title={assignee ? t("lead.worksOn", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")}
-          onPress={staff ? () => setEdit("assignee") : undefined}
-          testID="lead-assignee-row"
-        />
-        <GroupRow
-          lead={{ icon: "star" }}
-          // #4368, rule 33 (DS §13.2): no source — what is wrong and the step right there («Указать» opens the source sheet)
-          title={src?.name ?? t("lead4368.noSource")}
-          subtitle={src ? t(sourceKindLabel(src.kind)) : undefined}
-          onPress={staff ? () => setEdit("source") : undefined}
-          verb={!src && staff ? { label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => setEdit("source"), testID: "lead-source-set" } : undefined}
-          testID="lead-source-row"
-        />
-        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} value={money(l.costCents ?? 0)} onPress={() => setEdit("cost")} testID="lead-cost-row" /> : null}
-      </ListGroup>
-
-      <CostSheet key={`CostSheet-${openCost}`} l={l} visible={edit === "cost"} onClose={() => setEdit(null)} />
-      <AssigneeSheet l={l} visible={edit === "assignee"} onClose={() => setEdit(null)} />
-      <SourceSheet
-        visible={edit === "source"}
-        value={l.sourceId}
-        onClose={() => setEdit(null)}
-        onPick={(id) => {
-          setEdit(null);
-          if (id !== l.sourceId) store.updateLead(l.id, { sourceId: id });
-        }}
-      />
-    </>
-  );
-}
-
 function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const { t } = useI18n();
@@ -442,7 +434,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.leadClose);
   const [close, setClose] = useState<"lost" | "declined">("lost");
   // #3603 (DS §9в, А1в; «Одна ДС» №4 02.12): the reason is chosen in a ChoiceList, none chosen at first; the red button stays
   // pressable and says what is missing under the group (§11 п.3); «своими словами» stands under the list only for «Другое» (§11 п.19)
@@ -466,7 +458,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
         ]}
       />
       <T v="caption" tone="mut">{close === "lost" ? t("lead.lostHint") : t("lead.declinedHint")}</T>
-      <Anchored field={form.field("closeReason")}>
+      <Anchored field={form.field("closeReason")} label={t("lead.closeReason")}>
         <ChoiceList<LostReason>
           testID="lead-close-reason"
           label={t("lead.closeReason")}

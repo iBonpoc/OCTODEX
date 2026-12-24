@@ -27,7 +27,7 @@ import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitLines, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -55,16 +55,20 @@ export type HeadSpec =
       /** #4822 (founder 19.12: the status «в одну строку… там, где написано смета Estimate 001»): the record's status in the kicker
        *  line after the kind and number — «Смета · EST-0001 · ◷ Отправлена»; DS §12.13.0 п.2 */
       kickerStatus?: ReactNode;
+      /** #5105 (the job): whose the record is — added after the kicker only when the row's «‹» does not say it already */
+      kickerOwner?: string;
+      kickerPress?: KickerPress;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
-      expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
+      expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #5105: `onToggle(true)` opens the screen's own sheet — from the folded row too */ sheet?: boolean; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
     }
   | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus };
 
 /** #4589 (audit v5 «статус без значка»): the editor's state line starts with a status word — its icon of the tone before the line */
 export type StateStatus = { status: StatusName; draft?: boolean };
 
+export type KickerPress = { onPress: () => void; label: string; testID?: string };
 export type TitlePress = { open: boolean; label: string; onPress: () => void; testID?: string };
 
 /* ---------- the page's scroll, handed down ---------- */
@@ -369,7 +373,8 @@ export function HeaderBar({
                     {parent.label}
                   </T>
                 </Press>
-                <DemoPlate />
+                {/* #5230: a root with a way back (the calendar from «Ещё») has its plate in the big block's small line — one, not two */}
+                {kind === "root" ? null : <DemoPlate />}
               </Animated.View>
             ) : null}
             <Animated.View
@@ -448,7 +453,7 @@ function FirstLine({ children }: { children: ReactNode }) {
  * scale) in the room it has; past `font.fitMinScale` it is cut with «…» at that scale. The room the title takes in the line is its
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
-export function FitTitle({ text, track }: { text: string; track?: number }) {
+export function FitTitle({ text, track, oneLine }: { text: string; track?: number; oneLine?: boolean }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
@@ -459,8 +464,9 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
   const nat = natFor(measured, key);
   const boxW = fitBoxWidth(measured, nat);
   const room = roomFor(fit, boxW);
-  // #4593 (DS §12.12): up to 2 lines at full size (3 with a large system text), then smaller down to fitMinScale, then «…»
-  const { lines, scale: s } = fitLines(nat, room, fontScale);
+  // #4593 (DS §12.12): an object's name — up to 2 lines at full size (3 with a large system text), then smaller down to
+  // fitMinScale, then «…»; a root tab's title (`oneLine`, #5212) — one line: smaller, then «…», never a word broken in two
+  const { lines, scale: s } = oneLine ? { lines: 1, scale: fitScale(nat, room) } : fitLines(nat, room, fontScale);
   const measuring = nat <= 0;
   const wrap = !measuring && lines > 1;
   // the wrapped block's own height (its lines at full size) — the box takes it times the scale, so what is under the title moves down
@@ -503,14 +509,16 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
  * (`titleY`, the hold); the title shrinks from its left and fades, the 13 line / the two lines fade first. It is cut at the pinned
  * row's bottom (`bigClip`): the clip window stays at the row's bottom while the block inside goes up, so nothing of it is drawn
  * over «←», the avatar or the small title — it goes UNDER the row (DS «уезжает под строку»). The title is the screen's heading
- * (`titleRef`, `screen-title`) — one line, `FitTitle`.
+ * (`titleRef`, `screen-title`) — `FitTitle`: a root's on one line, an object's name up to two.
  */
 export function HeaderBig({
   kind,
   title,
   titleRef,
-  kicker,
+  kicker: number,
+  kickerOwner,
   kickerStatus,
+  kickerPress,
   sub,
   expand,
   help,
@@ -521,8 +529,11 @@ export function HeaderBig({
   title: string;
   titleRef?: Ref<ComponentRef<typeof View>>;
   kicker?: string;
+  kickerOwner?: string;
   /** #4822: the object's status after the kind and number, in the same line (DS §12.13.0 п.2) */
   kickerStatus?: ReactNode;
+  /** #5105 (the visit): the kind line's words lead to the parent record — «Выезд 1 из 2 ›» in the accent */
+  kickerPress?: KickerPress;
   titlePress?: TitlePress;
   trailing?: ReactNode;
   sub?: { line1?: string; line2?: ReactNode };
@@ -532,6 +543,8 @@ export function HeaderBig({
 }) {
   const { c } = useTheme();
   const demo = useDemo();
+  const parent = useHeaderParent();
+  const kicker = kickerOwner && kickerOwner.trim() !== parent?.trim() ? [number, kickerOwner].filter(Boolean).join(" · ") : number;
   const kickLook = useLook((f) => {
     "worklet";
     return { opacity: f.kick };
@@ -563,7 +576,7 @@ export function HeaderBig({
   const helpRoom = (next: number) => Math.max(0, component.button.hit - component.help.visible - space[2] / 2 - next);
   const titleText = (
     <View ref={titleRef} role="heading" aria-level={1} aria-label={title} tabIndex={-1} style={[{ flexShrink: 1, minWidth: 0 }, noRing]} testID="screen-title">
-      <FitTitle text={title} track={H.titleTrack} />
+      <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} />
     </View>
   );
   const chevron = expand ? (
@@ -626,9 +639,18 @@ export function HeaderBig({
             <View testID="screen-head-kicker-line" style={{ flexDirection: "row", alignItems: "center", columnGap: space[1], flexWrap: "wrap" }}>
               {kicker ? (
                 <View testID="screen-head-kicker" style={{ flexShrink: 1 }}>
-                  <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
-                    {kicker}
-                  </T>
+                  {kickerPress ? (
+                    <Press testID={kickerPress.testID} onPress={kickerPress.onPress} accessibilityRole="link" accessibilityLabel={kickerPress.label} visibleHeight={component.help.visible} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.hair }}>
+                      <T v="caption" w="semibold" style={{ color: c.accText }} numberOfLines={1}>
+                        {kicker}
+                      </T>
+                      <Icon name="chevronRight" s={size.iconXs} color={c.accText} />
+                    </Press>
+                  ) : (
+                    <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+                      {kicker}
+                    </T>
+                  )}
                 </View>
               ) : null}
               {/* «· статус» wraps as one piece — a second line never starts with «·» (design review п.8) */}

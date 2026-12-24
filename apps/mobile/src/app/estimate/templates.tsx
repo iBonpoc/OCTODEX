@@ -4,7 +4,9 @@
  * 5 s, rule 5), copy them and edit their lines in the builder (/estimate/new?editTemplate=, §12 №10, №11). A template
  * is made from an estimate («Сохранить как шаблон») or added from a module's starters («Шаблоны модулей», §12, E3c).
  */
+import { CaptionField } from "@/features/fields";
 import { keepCosts } from "@/features/access";
+import { hidesPrices } from "@/features/techPrices";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -95,7 +97,8 @@ export default function EstimateTemplates() {
         lead={{ kind: "icon", icon: "copy" }}
         title={x.name}
         when={`${t("est.tpl.options", { n: x.doc.options.length })} · ${t("est.tpl.used", { n: x.uses ?? 0 })}`}
-        value={t("est.tpl.from", { sum: money(templateFromCents(x.doc, store.db.catalog)) })}
+        // #5146: no sum of the company's prices for the technician
+        value={hidesPrices(store.role) || x.hiddenPrices ? undefined : t("est.tpl.from", { sum: money(templateFromCents(x.doc, store.db.catalog)) })}
         status={x.archivedAt ? { tone: "neutral", label: t("est.tpl.archived") } : x.module ? { tone: "info", label: t("est.tpl.module", { m: moduleName(x.module) }) } : undefined}
         action={x.archivedAt ? undefined : { label: t("est.tpl.use"), icon: "plus", onPress: () => router.push(`/estimate/new?template=${x.id}`) }}
         onPress={() => {
@@ -150,10 +153,11 @@ export default function EstimateTemplates() {
             ) : null}
             {edit ? (
               <>
-                <T v="caption" tone="mut">{t("est.tpl.name")}</T>
-                <View testID="est-tpl-name">
-                  <TextField type="text" label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
-                </View>
+                <CaptionField label={t("est.tpl.name")} required>
+                  <View testID="est-tpl-name">
+                    <TextField type="text" required label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
+                  </View>
+                </CaptionField>
                 {!open.archivedAt ? (
                   <>
                     <View testID="est-tpl-edit">

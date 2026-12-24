@@ -4,7 +4,7 @@
  --fs-display:30px;--fs-title:22px;--fs-heading:17px;--fs-body:15px;--fs-btn:15px;--fs-caption:13px;--fs-micro:12px;--fs-input:16px;--fs-figure:26px;--fs-figure-sm:18px;--tracking-display:-0.02em;--tracking-figure:-0.01em;
  --lh-tight:1.15;--lh-body:1.45;--lh-snug:1.35;
  --fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;
- --space-hair:2px;--space-tight:6px;--rhythm-screen:16px;--rhythm-card-gap:8px;--rhythm-card-pad:16px;--rhythm-row-gap:12px;--rhythm-block-gap:20px;--rhythm-head-gap:10px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;
+ --space-hair:2px;--space-tight:6px;--rhythm-screen:16px;--rhythm-card-gap:8px;--rhythm-card-pad:16px;--rhythm-row-gap:12px;--rhythm-block-gap:12px;--rhythm-head-gap:8px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;
  --radius-button:12px;--radius-field:12px;--radius-icon-button:12px;--radius-fab:12px;--radius-toast:12px;--radius-filter:8px;--radius-tab:8px;--radius-segment:8px;--radius-badge:8px;--radius-tip:8px;--radius-checkbox:6px;--radius-canvas-label:4px;--radius-round:999px;--radius-pill:999px;--radius-chip:999px;--radius-nest-min:4px;
  /* визуальная высота контролов; зона нажатия всегда не меньше --hit-min (HIG 44pt) */
  --control-sm:28px;--control-md:32px;--control-lg:40px;--field:34px;--hit-min:44px;--hit-min-android:48px;
@@ -12,7 +12,7 @@
  --icon-xs:14px;--icon-sm:18px;--icon-md:25px;--icon-lg:28px;--icon-stroke:1.75;
  --statusbar-h:44px;--tabbar-h:56px;--safe-bottom:34px;--fab:52px;
  --dur-fast:160ms;--dur-base:220ms;--dur-slow:350ms;--dur-chart:900ms;--long-press-ms:500ms;--blink-steps:4;--blink-step-ms:125ms;--dur-press:80ms;
- --menu-scale:.96;--alert-scale:1.06;--fold-shift:12px;--fold-scale:.92;--skeleton-cycle:1800ms;
+ --menu-scale:.96;--alert-scale:1.06;--fold-shift:12px;--fold-scale:.92;--skeleton-cycle:1800ms;--skeleton-min-ms:500ms;
  --ease-out:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.4,0,1,1);--ease-spring:cubic-bezier(.3,1.25,.5,1);--ease-in-out:cubic-bezier(.45,0,.55,1);--ease-brand-way:cubic-bezier(.4,0,.6,1);--ease-brand-fold:cubic-bezier(.45,0,.35,1);
  --toast-info-ms:2600ms;--toast-undo-a11y-ms:10000ms;--spinner-delay-ms:300ms;--action-timeout-ms:10000ms;
  --scrim:rgba(0,0,0,.42);--scrim-strong:rgba(0,0,0,.5);--shadow-pop:0 20px 60px rgba(0,0,0,.45);--shadow-fab:0 8px 20px rgba(0,0,0,.35);--shadow-sheet:0 -10px 40px rgba(0,0,0,.4);

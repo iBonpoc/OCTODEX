@@ -141,8 +141,8 @@
 | `rhythm.cardGap` | 8 |
 | `rhythm.cardPad` | 16 |
 | `rhythm.rowGap` | 12 |
-| `rhythm.blockGap` | 20 |
-| `rhythm.headGap` | 10 |
+| `rhythm.blockGap` | 12 |
+| `rhythm.headGap` | 8 |
 
 ## Скругления (`radius`)
 
@@ -249,6 +249,7 @@
 | `motion.foldShift` | 12 |
 | `motion.foldScale` | 0.92 |
 | `motion.skeletonCycle` | 1800 |
+| `motion.skeletonMinMs` | 500 |
 | `motion.spring.damping` | 16 |
 | `motion.spring.stiffness` | 220 |
 | `motion.spring.mass` | 0.9 |
@@ -510,6 +511,8 @@
 | `component.tabBar.badge` | 18 |
 | `component.tabBar.badgeText` | 12 |
 | `component.queueLine.h` | 28 |
+| `component.actionStrip.w` | 300 |
+| `component.actionStrip.peek` | 66 |
 | `component.quickAction.row` | 44 |
 | `component.quickAction.inline` | 36 |
 | `component.quickAction.labelW` | 64 |

@@ -37,6 +37,9 @@ export default function CompanyModules() {
         testID={`module-row-${d.key}`}
         title={t(d.nameKey ?? d.titleKey)}
         subtitle={t(d.hintKey)}
+        // #5230: what the module does is read whole, not «Measure the hou…»; the status under it — the words keep the row's width
+        whole
+        statusBelow
         lead={{ icon: d.icon ?? "settings" }}
         status={{ status: v.status, label: t(v.label, { n: v.n ?? 0 }) }}
         chevron

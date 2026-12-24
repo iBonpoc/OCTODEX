@@ -90,7 +90,7 @@ exports.run = async (h) => {
       tick();
     }), null, { timeout: 6000 });
   const jump = async (kind, id, field, reduce) => {
-    await tid(`est-problem-${kind}`).scrollIntoViewIfNeeded();
+    await tid("est-problems").scrollIntoViewIfNeeded();
     await still();
     const from = await scrollTop();
     await p.evaluate(() => {
@@ -98,8 +98,7 @@ exports.run = async (h) => {
       window.__on = (e) => window.__ys.push(Math.round(e.target.scrollTop));
       document.addEventListener("scroll", window.__on, true);
     });
-    if (h.layout.width < 820) await tid(`est-problem-${kind}`).getByRole("button").click();
-    else await tid(`est-problem-${kind}`).click({ position: { x: 60, y: 22 } });
+    await tid("est-problems").click({ position: { x: 60, y: 22 } });
     await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), `est-${field}-${id}`, { timeout: 4000 });
     await still();
     const to = await scrollTop();
@@ -121,9 +120,12 @@ exports.run = async (h) => {
     await p.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
     await start();
     const noPrice = await add("No price", 0, 5);
+    // far from each other and from the end of the page: each jump has a way to go
+    for (let i = 0; i < 5; i++) await add(`Between ${i}`, 10, 4);
     const noCost = await add("No cost", 25);
     for (let i = 0; i < 7; i++) await add(`Line ${i}`, 10, 4);
     await jump("noPrice", noPrice, "price", reduce);
+    // the next press goes on to the line without a cost — the same glide
     await jump("noCost", noCost, "cost", reduce);
   }
 };

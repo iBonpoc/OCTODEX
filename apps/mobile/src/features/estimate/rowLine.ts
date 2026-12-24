@@ -7,9 +7,9 @@
 import { fmtUsd, type CustomLine } from "@octo/estimating-engine";
 import { isFeetUnit, shownQty, shownQtyUnit } from "@/features/estimateDoc";
 
-export function rowQtyLine(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">): string {
+export function rowQtyLine(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, noPrice = false): string {
   const qty = shownQtyUnit(l.quantity, l.unit).trim();
-  return shownQty(l.quantity) === "1" ? qty : `${qty} × ${fmtUsd(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+  return noPrice || shownQty(l.quantity) === "1" ? qty : `${qty} × ${fmtUsd(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
 }
 
 /**
@@ -18,5 +18,5 @@ export function rowQtyLine(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceC
  * with cents, #2672). A negative amount takes «−» (U+2212). Pure, the engine's `fmtUsd`.
  */
 export const docMoney = (cents: number): string => fmtUsd(cents);
-/** the row's sum on the right (the same, kept under its old name) */
-export const rowSum = docMoney;
+/** the row's sum on the right; `noPrice` — nobody has set a price (#5146): «—», never «$0.00» as if it were free */
+export const rowSum = (cents: number, noPrice = false): string => (noPrice ? "—" : docMoney(cents));

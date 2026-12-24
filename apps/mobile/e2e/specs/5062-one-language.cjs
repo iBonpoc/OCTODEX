@@ -44,8 +44,8 @@ exports.run = async (h) => {
   await h.expectText(/Descargar PDF/, "the estimate's page is in Spanish");
 
   // the invoice has no lead — its language is the client's
-  await p.getByPlaceholder("Su nombre").last().fill(client.name);
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+  await p.getByPlaceholder("Su nombre").last().fill(client.name);
   const sig = p.getByLabel(/firma aquí/i).last();
   await sig.scrollIntoViewIfNeeded();
   await settle(p);
@@ -93,7 +93,8 @@ exports.run = async (h) => {
 
   // «как у компании» by hand, then another estimate of the same Spanish lead: English, as the client's invoice
   await h.go(`/lead/${lead.id}`);
-  await tid("lead-person-main").click();
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await tid("lead-fold-phone-0").click();
   await h.sheet().getByTestId("people-0-lang").getByText(/Español/).first().waitFor({ timeout: 8000 });
   await h.sheet().getByTestId("people-0-lang-button").click();
   await p.getByTestId("people-0-lang-auto").click();

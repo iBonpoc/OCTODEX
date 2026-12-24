@@ -20,11 +20,12 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 const auth = { ready: true, session: null as object | null, company: null as object | null, userId: null as string | null };
 vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
-type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void };
+type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void };
 const deferred = <T,>(): Deferred<T> => {
   let resolve!: (v: T) => void;
-  const promise = new Promise<T>((a) => (resolve = a));
-  return { promise, resolve };
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)));
+  return { promise, resolve, reject };
 };
 const server = { loads: [] as Deferred<unknown>[], sends: [] as { op: { k: string } & Record<string, unknown>; d: Deferred<void> }[] };
 vi.mock("@/cloud/repo", async (orig) => ({
@@ -50,6 +51,7 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { TECH_PRICES } from "../src/data/techCache";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrderLine, DB } from "../src/data/types";
@@ -68,6 +70,8 @@ type Value = {
   declineChangeOrder: (id: string, reason?: string) => { ok: boolean; reason?: string; undo?: () => void };
   payVisit: (visitId: string, method: "cash") => unknown;
   queue: unknown[];
+  setOnline: (on: boolean) => void;
+  rejectedOps: { kind?: string; reason?: string; href?: string }[];
 };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
@@ -183,7 +187,7 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(fresh).toMatchObject({ jobId: job.id, kind: "progress", totalCents: 45000, paidCents: 0 });
     expect(fresh.sentAt).toBeTruthy();
     // the client's language (the demo's client — the company's en): «Extra work #N», never «CO-0001»; no estimate — no «to estimate»
-    expect(fresh.title).toMatch(/^Extra work #\d+$/);
+    expect(fresh.title).toMatch(/^Change order #\d+$/);
   });
   it("С16 (#3865). ДАНО итоговый не оплачен, но просрочен. КОГДА +$450.00. ТОГДА итоговый не растёт (не «вырос и сразу просрочен»), новый счёт", async () => {
     const r = await open((d) => {
@@ -283,6 +287,44 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 108000, paidCents: 108000 });
     // the approval goes to the server (it waits its turn in the queue) — the server makes the credit note
     expect([...server.sends.map((x) => x.op.k), ...(valueOf(r).queue as { label?: string }[]).map((q) => q.label)]).toContain("co.approve");
+  });
+
+  it("#5146. ДАНО свой черновик мастера с его ценами. КОГДА он правит его без сети, а офис тем временем поменял цену. ТОГДА правка уходит с его ценами, сервер отказывает, мастер видит карточку с причиной, черновик — как у офиса", async () => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "tech", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = withJob(makeSeed());
+    const job = seed.jobs[0]!;
+    const own = { id: "co-own", jobId: job.id, seq: 1, number: "CO-0001", lines: [line("1", 9000)], amountCents: 9000, taxCents: 0, status: "draft" as const, rowVersion: 1 };
+    const load = (co: object) => server.loads.splice(0).forEach((d) => d.resolve({ ...seed, me: "u1", techPrices: TECH_PRICES, changeOrders: [co] }));
+    load(own);
+    await settle();
+    valueOf(r).setOnline(false);
+    await settle();
+    expect(valueOf(r).saveChangeOrder({ id: "co-own", jobId: job.id, lines: [{ ...line("1", 9000), quantity: "2" }] })).toMatchObject({ ok: true });
+    await settle();
+    expect(valueOf(r).db.changeOrders![0]).toMatchObject({ amountCents: 18000 });
+    const before = server.sends.length;
+    valueOf(r).setOnline(true);
+    await settle();
+    const sent = server.sends.slice(before).find((x) => x.op.k === "co.save")!;
+    expect(sent.op).toMatchObject({ expectedCents: 18000, rowVersion: 1, lines: [{ quantity: "2", unitPriceCents: 9000 }] });
+    const { PermanentError } = await vi.importActual<typeof import("../src/cloud/ops")>("../src/cloud/ops");
+    // five tries of the queue, each refused the same; then the card
+    const refused = new Set<unknown>();
+    for (let i = 0; i < 12 && !valueOf(r).rejectedOps.length; i++) {
+      for (const x of server.sends.slice(before)) if (x.op.k === "co.save" && !refused.has(x)) { refused.add(x); x.d.reject(new PermanentError("change order: changed meanwhile", 400, "22023", "change_order_conflict")); }
+      await settle();
+      valueOf(r).setOnline(false);
+      await settle();
+      valueOf(r).setOnline(true);
+      await settle();
+    }
+    expect(valueOf(r).rejectedOps).toEqual([expect.objectContaining({ kind: "co.save", reason: "change_order_conflict" })]);
+    for (let i = 0; i < 40 && !server.loads.length; i++) { await settle(); await new Promise((res) => setTimeout(res, 20)); }
+    load({ ...own, lines: [line("1", 0)], amountCents: 12000, rowVersion: 2, priceHidden: true });
+    await settle();
+    expect(valueOf(r).db.changeOrders![0]).toMatchObject({ amountCents: 12000, priceHidden: true, lines: [{ quantity: "1" }] });
   });
 
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {

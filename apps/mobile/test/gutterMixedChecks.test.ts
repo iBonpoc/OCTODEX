@@ -68,7 +68,7 @@ describe("#4508: разные gutter / downspout в одном замере", ()
     // nothing to change — the same drawing (no empty «Назад»)
     expect(sameGutters(d, "k:5", ch)).toBe(d);
   });
-  it("С6: «Всё верно» хранится; появился третий вид — подсказка снова", () => {
+  it("С6: «Оставить так» хранится; появился третий вид — подсказка снова", () => {
     const [h] = mixed(BASE);
     const kept = markOk(BASE, h!);
     expect(mixed(kept)).toEqual([]);

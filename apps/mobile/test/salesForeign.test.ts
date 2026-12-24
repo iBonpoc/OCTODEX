@@ -24,7 +24,7 @@ vi.mock("../src/cloud/client", () => ({
     from: (t: string) => builder(t),
     rpc: (fn: string) => {
       called.push(fn);
-      return fn.startsWith("sales_foreign_") || fn === "estimate_links" ? builder(fn, true) : Promise.resolve({ data: null, error: null });
+      return /^(sales_foreign|tech)_/.test(fn) || fn === "estimate_links" ? builder(fn, true) : Promise.resolve({ data: null, error: null });
     },
   },
 }));

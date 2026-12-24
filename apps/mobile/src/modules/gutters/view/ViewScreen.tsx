@@ -60,6 +60,7 @@ import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
+import { estimateRules } from "../estimateVersion";
 import { LinkSheet } from "../draw/LinkSheet";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import type { LeadClientAnswer } from "@/features/leads";
@@ -125,12 +126,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const settings = store.db.company?.modules?.gutters?.settings;
   // #1092: the company's format of lengths — the sheet, the lists, the parts and the PDFs follow it
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
-  const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
+  // #5149: a sent or signed estimate — counted by its version here, on the crew's sheet and in the order
+  const { estimates: allEstimates, company: ownCompany } = store.db;
+  const rules = useMemo(
+    () => ({ over: (mid ? estimateRules({ estimates: allEstimates, company: ownCompany }, mid) : undefined) ?? toRulesOverride(settings), corner: readRules(settings).corner }),
+    [settings, mid, allEstimates, ownCompany],
+  );
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
-  const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
+  const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt, rules.over), [drawing, settings, rules]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
-  const calc = useMemo(() => (measured ? computeGutterParts(measured, rules.over) : null), [measured, rules]);
-  const parts = useMemo<PartQty[]>(() => calc?.parts ?? [], [calc]);
+  const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
   const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
@@ -192,7 +197,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const writeEstimate = (silent: boolean, link?: LinkDone, answer?: LeadClientAnswer) => {
     if (!m) return;
     // #4472: one way to make it — the canvas's way out makes it the same (estimateInput.ts)
-    const r = estimateFromDrawing(store, m, elements ?? [], parts, answer);
+    const r = estimateFromDrawing(store, m, elements ?? [], measured ? computeGutterParts(measured, toRulesOverride(settings)).parts : [], answer);
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
@@ -326,10 +331,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const tt = tFor(docLang);
     // whose and where — or «Черновик · без адреса» (#2159), in the document's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
+    // #5149: the client's paper says what their estimate says — a draft not updated yet too
+    const over = kind === "client" && measured ? estimateRules(store.db, m.id, true) : undefined;
     const html = drawingPdfHtml({
       kind,
       drawing,
-      spec,
+      spec: over && measured ? measureSpec(drawing, computeGutterParts(measured, over).parts, { rules: over, m: measured }) : spec,
       t: tt,
       opts: { lang: docLang },
       company,
@@ -417,7 +424,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // #4460 (founder 16.12, #4411: «Пусть поставщик с этим разбирается. Поставщик знает, для какого гаттерса какой нужен койл»): no banner
   // of the coil's blank width — the supplier picks it; one banner at a time (DS Б9): the estimate question → the checks → no price → samples
   // #4364 PR-В (crm review of PR-Б №3): the parts of THIS drawing priced by a sample — the estimate would go on example prices; who
-  // changes prices sets them here (DS §13.2: the price sheet right here), or keeps them («Всё верно» — the same `samplesOk` as «Цены и прайс»).
+  // changes prices sets them here (DS §13.2: the price sheet right here), or keeps them («Оставить так» — the same `samplesOk` as «Цены и прайс»).
   // The least urgent: after no price. Its buttons come `toastArmMs` after «Создать позиции» (the banner takes its place)
   const canPrice = store.role !== "tech" && moduleActive(store.db.company, KEY);
   const samples = useMemo(() => {
@@ -446,8 +453,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
     setQuickAt({ id: it.id, series: true });
   };
-  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
-  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Всё верно»), its whole price group */
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Оставить так»), its whole price group */
+  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Оставить так»), its whole price group */
   const keepIds = (ids: string[]) => {
     const undo = store.saveModuleSettings("gutters", withSamplesKept(settings, ids));
     if (undo) toast.show(store.online ? t("mod.gutters.pr.samplesOkDone") : t("offline.queued"), undo);
@@ -471,7 +478,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // #4791 (founder 19.12: «Назначить цены много раз дублируется и ведут в одно место»; decision of shift 59): ONE banner about prices (DS Б9) and
   // ONE button — «Поставить цены (N)»: the items this drawing has none of are made (supplier's price or a sample, rule 9) and the price sheet
   // opens one by one over THIS drawing's items only (`QuickPriceSheet` series, #4766) — never the whole price list. Only samples left (all
-  // priced) — the same words and series (design-review: one action, one word), «Всё верно» keeps them; the drawing's labour is made too. The technician — info, no button: the office sets prices
+  // priced) — the same words and series (design-review: one action, one word), «Оставить так» keeps them; the drawing's labour is made too. The technician — info, no button: the office sets prices
   useEffect(() => {
     // once the made items are in the list (nothing missing any more) AND the toast «Создано … · Вернуть» is gone (rule 5: «Вернуть» is never
     // under the sheet — design-/crm-review #4925): the series of what is left to price; «Вернуть» drops the flag, nothing opens

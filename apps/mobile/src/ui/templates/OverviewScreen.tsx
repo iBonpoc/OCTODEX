@@ -8,7 +8,8 @@
  */
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { rhythm } from "@octo/design-tokens";
+import { layout as pageLayout, rhythm } from "@octo/design-tokens";
+import { useDevice } from "@/theme/ThemeProvider";
 import { Collapsible } from "../collapsible";
 import { GroupedList, ListGroup } from "../groupedList";
 import { NowCard, type NowCardProps } from "../nowCard";
@@ -19,6 +20,11 @@ import { overviewHead } from "./overviewHead";
 import { attentionRows, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction, TemplateHelp } from "./types";
 import { usePullRefresh } from "../pullRefresh";
+import { useI18n } from "@/i18n";
+import { useStore } from "@/data/store";
+import { LoadFailed } from "../emptyStates";
+import { useFirstLoad } from "../firstLoad";
+import { Arrive, Skeleton } from "../skeleton";
 
 export interface OverviewScreenProps {
   /** the screen's name (the tests, VoiceOver, the tab) and its 30 title («Главная»), with or without `greeting` */
@@ -40,6 +46,9 @@ export interface OverviewScreenProps {
   summary?: SummaryItem[];
   details?: { title: string; children: ReactNode };
   children?: ReactNode;
+  /** #5124 (DS §12.10): the desktop's right column `layout.sidePanel` — «Сегодня у бригад» of the Home; the caller puts the same
+   *  block among its `children` below the desktop */
+  aside?: ReactNode;
   preview?: boolean;
   testID: string;
   /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
@@ -49,6 +58,13 @@ export interface OverviewScreenProps {
 export function OverviewScreen(p: OverviewScreenProps) {
   // #4557 (DS §14.6): «Главная» reads the server on a pull (phones), as the lists
   const onRefresh = usePullRefresh();
+  // #5132 (DS §13): the company is not read yet on this device — a skeleton (a low «Дальше» and one block), then the error with
+  // «Повторить»; never zero tiles and «настройте компанию». The desktop with the crews' column (#5124) keeps the column's place
+  const { t } = useI18n();
+  const load = useFirstLoad(p.preview);
+  // no network on «Главная»: the home line above says it, with its «Повторить» (`CompanyWaiting`) — one block, not two
+  const saidAbove = useStore().link === "offline" && (p.home ?? true);
+  const desktop = useDevice().device === "desktop";
   const layout = templateLayout("overview", {
     icons: !!p.headerIcons?.length,
     create: !!p.create,
@@ -63,9 +79,9 @@ export function OverviewScreen(p: OverviewScreenProps) {
   // the same head for the live screen and the showcase preview (#2922: the showcase showed the old big greeting)
   const head = overviewHead(p.title, g);
   const avatar = g ? (g.onAvatar ? { initials: g.initials, onPress: g.onAvatar, label: g.avatarLabel, testID: "home-profile" } : null) : undefined;
-  const body = (
+  const column = (
     // DS §12.12 «Поля и ритм»: between blocks 20
-    <View style={{ gap: rhythm.blockGap }}>
+    <View style={desktop && p.aside ? { gap: rhythm.blockGap, flex: 1, minWidth: 0 } : { gap: rhythm.blockGap }}>
       {p.next ? (
         <NowCard {...p.next} main={layout.body.includes("main") ? p.next.main : undefined} testID={`${p.testID}-next`} />
       ) : null}
@@ -84,6 +100,28 @@ export function OverviewScreen(p: OverviewScreenProps) {
       ) : null}
       {p.children}
     </View>
+  );
+  const content =
+    desktop && p.aside ? (
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: rhythm.blockGap }}>
+        {column}
+        <View testID={`${p.testID}-aside`} style={{ width: pageLayout.sidePanel, gap: rhythm.blockGap }}>
+          {p.aside}
+        </View>
+      </View>
+    ) : (
+      column
+    );
+  const body = (
+    <Arrive phase={load.phase} say={t("brand.boot.loading")}>
+      {load.phase === "content" ? (
+        content
+      ) : load.phase === "skeleton" ? (
+        <Skeleton shape="overview" columns={desktop && !!p.aside} label={t("brand.boot.loading")} testID={`${p.testID}-skeleton`} />
+      ) : load.phase === "failed" && !saidAbove ? (
+        <LoadFailed onRetry={load.retry} testID={`${p.testID}-load-failed`} />
+      ) : null}
+    </Arrive>
   );
   const tail = (
     <>

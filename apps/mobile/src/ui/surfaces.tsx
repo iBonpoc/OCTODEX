@@ -4,12 +4,13 @@ import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
 import { UpdateBar } from "@/features/UpdateBar";
 import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
+import { RequiredMark, useRequiredName } from "./requiredMark";
 import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { gridRows } from "./gridRules";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ColumnGapCtx, FORM_COLUMN_GAP, blockTop } from "./inBlock";
+import { ColumnGapCtx, FIELD_ROOM, FORM_COLUMN_GAP, blockTop } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
@@ -45,6 +46,7 @@ import { pullControl } from "./pullRefreshBox";
 import { useI18n, type DictKey } from "@/i18n";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { HelpButton, Menu, Scrim } from "./overlays";
+import { selectedFrame } from "./fill";
 import type { IconAction } from "./templates/types";
 import { backLabel, type BackKind } from "./templates/templateRules";
 import { useHints } from "./hints";
@@ -84,6 +86,7 @@ export function Card({
   accessibilityLabel,
   inner,
   record,
+  selected,
   containerStyle,
 }: {
   children: ReactNode;
@@ -97,6 +100,8 @@ export function Card({
   inner?: boolean;
   /** #4661 (DS §8.3а, «Дизайн-аудит GoRix»): a list's record — its own card `radius.inner` 14 (a block stays `radius.card` 22) */
   record?: boolean;
+  /** DS «Выделение выбранного» (#4890, #5146): the chosen record of a few — the frame `selectedFrame`, the ground unchanged */
+  selected?: boolean;
 }) {
   const { c } = useTheme();
   // DS §6.1а (#4045): a card inside another surface rounds by that one's nested radius; its nested ones — by its radius − its padding
@@ -120,6 +125,7 @@ export function Card({
     // #4661 (founder 18.12, «Дизайн-аудит GoRix»): a card lying on the flat ground has NO shadow — the shadow is only what floats
     // (a menu, a toast, a sheet, a lifted row); the card stands out by `surf` on `bg` and its `hl` top line
   };
+  if (selected) Object.assign(base, selectedFrame(c), { borderTopColor: c.acc });
   const edge =
     status && status !== "neutral" ? (
       <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: component.statusEdge, backgroundColor: c.status[status].fill }} />
@@ -197,10 +203,19 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   );
 }
 
-export function SectionTitle({ title, right }: { title: string; right?: ReactNode }) {
+/** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`).
+ * `required` (#5229) — the section's choice must be made and no field says it (two buttons «pick · new») */
+export function SectionTitle({ title, right, under, required }: { title: string; right?: ReactNode; under?: boolean; required?: boolean }) {
+  const columnGap = useContext(ColumnGapCtx);
+  const requiredName = useRequiredName();
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: space[3] }}>
-      <T v="heading">{title}</T>
+    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : blockTop(columnGap) }}>
+      <View {...(required ? { accessible: true, role: "group" as const, "aria-label": requiredName(title, true, "button") } : null)}>
+        <T v="heading">
+          {title}
+          <RequiredMark on={required} />
+        </T>
+      </View>
       {right}
     </RowView>
   );
@@ -237,7 +252,7 @@ export function FieldGroup({
 }) {
   const { c } = useTheme();
   const columnGap = useContext(ColumnGapCtx);
-  // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
+  // a group without a title (a form not moved yet) keeps `space[3]` of its own above it: groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
   // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
   const node = useRef<ComponentRef<typeof View>>(null);
@@ -246,7 +261,7 @@ export function FieldGroup({
   return (
     <FieldColumnCtx.Provider value>
       <FieldGroupAnchorCtx.Provider value={anchor}>
-        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) : title || under ? 0 : space[3], flexShrink: 0 }}>
+        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) + FIELD_ROOM : title || under ? 0 : space[3], flexShrink: 0 }}>
           {ownHead ?? (title ? (
             <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + (block ? rhythm.headGap : space[3]))}>
               {block ? (
@@ -614,6 +629,7 @@ export function Screen({
   footer,
   footerFlush,
   onScrollY,
+  place,
   onLeave,
   aside,
   side,
@@ -673,6 +689,8 @@ export function Screen({
   footerFlush?: boolean;
   /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» into a capsule by it (`totalFold`) */
   onScrollY?: (y: number, max: number) => void;
+  /** #5172: the page opens at `y` (as soon as it is tall enough) and tells where it goes — a list a tab press took off (useKeptPlace) */
+  place?: { y: number; onY: (y: number) => void };
   /** #2381: asked before the screen's own way up («×», «‹», Esc) goes — `proceed` leaves; not called, the screen stays (an editor with
    *  unsaved edits asks «Сохранить изменения?»). The trail's crumbs and the tabs leave as before (the edits stay on the phone) */
   onLeave?: (proceed: () => void) => void;
@@ -908,10 +926,13 @@ export function Screen({
       ) : backMore ? (
         <HeaderBack testID="back-more" onPress={toMore} label={t("nav.more")} />
       ) : null
+    ) : backMore ? (
+      // #5230: a root with its own head (the calendar) opened from «Ещё» goes back like every section, not to the avatar
+      <HeaderBack testID="back-more" onPress={toMore} label={t("nav.more")} />
     ) : avatar ? (
       <HeaderAvatar {...avatar} />
     ) : null;
-  const parent = kind === "object" ? (hasUp && upLabel ? { label: upLabel, onPress: goUp } : backMore ? { label: t("nav.more"), onPress: toMore } : undefined) : undefined;
+  const parent = kind === "object" && hasUp && upLabel ? { label: upLabel, onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
@@ -936,7 +957,9 @@ export function Screen({
       state={kind === "editor" ? (head?.kind === "editor" && head.state ? head.state : subtitle) : undefined}
       stateStatus={head?.kind === "editor" ? head.stateStatus : undefined}
       chevron={
-        objHead?.expand
+        objHead?.expand?.sheet
+          ? { open: false, label: objHead.expand.expandLabel, onPress: () => objHead.expand!.onToggle(true) }
+          : objHead?.expand
           ? {
               open: panelOpen,
               label: panelOpen ? objHead.expand.collapseLabel : objHead.expand.expandLabel,
@@ -960,6 +983,8 @@ export function Screen({
         titleRef={titleRef}
         kicker={head?.kind === "root" || head?.kind === "object" ? head.kicker : undefined}
         kickerStatus={head?.kind === "object" ? head.kickerStatus : undefined}
+        kickerOwner={head?.kind === "object" ? head.kickerOwner : undefined}
+        kickerPress={head?.kind === "object" ? head.kickerPress : undefined}
         titlePress={head?.kind === "root" ? head.titlePress : undefined}
         trailing={head?.kind === "root" ? head.trailing : undefined}
         sub={objHead?.sub}
@@ -1056,10 +1081,14 @@ export function Screen({
     const page = (scrollRef.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
     if (!page?.addEventListener) return;
     const mark = () => (userScrollAt.current = Date.now());
+    // #5172: a person who acts on the page before it grew tall enough is not thrown to the kept place afterwards
+    const stay = () => (toPlace.current = 0);
+    for (const k of ["pointerdown", "wheel", "keydown"] as const) page.addEventListener(k, stay, { passive: true });
     const kinds = ["wheel", "touchmove", "keydown"] as const;
     for (const k of kinds) page.addEventListener(k, mark, { passive: true });
     return () => {
       for (const k of kinds) page.removeEventListener(k, mark);
+      for (const k of ["pointerdown", "wheel", "keydown"] as const) page.removeEventListener(k, stay);
     };
   }, [scroll]);
   /** the veil under the open panel: where a finger went down on it; the web — its wheel scrolls the page on */
@@ -1093,6 +1122,14 @@ export function Screen({
   /** the last jump we made with scrollTo: scroll events of the jumps before it may still arrive and are older than it */
   const lastJump = useRef<{ y: number; at: number } | null>(null);
   const viewH = useRef(0);
+  /** #5172: the place still to go to; 0 — none, or the page was moved first */
+  const toPlace = useRef(place?.y ?? 0);
+  const goToPlace = () => {
+    const y = toPlace.current;
+    if (!y || !viewH.current || contentH.current - viewH.current < y - 1) return;
+    toPlace.current = 0;
+    scrollRef.current?.scrollTo({ y, animated: false });
+  };
   /** the browser's page: where it is scrolled to right now (a phone: unknown here — the scroll events tell) */
   const realTop = (): number | undefined => {
     if (Platform.OS !== "web") return undefined;
@@ -1177,6 +1214,8 @@ export function Screen({
   /** what the page's scroll tells JS: the place (fields, held rows), the clock's glass, the stuck strip */
   const onJsScroll = (y: number, max = Number.MAX_SAFE_INTEGER) => {
     onScrollY?.(y, max);
+    if (y > 0) toPlace.current = 0;
+    if (!toPlace.current) place?.onY(y);
     // a late event of an earlier jump (a held row's autoscroll makes one every 16 ms) is older than what we asked of the
     // scroll: the place is the last one asked, until the events catch up with it (else the held row lagged by a few steps)
     const jump = lastJump.current;
@@ -1216,14 +1255,20 @@ export function Screen({
   // the header then folds whole and never stays half folded; a page that does not scroll stays as it was
   const [foldPad, setFoldPad] = useState(0);
   const foldPadNow = useRef(0);
+  /** the room as it is drawn now (the state), for measuring the page as it is drawn */
+  const foldPadDrawn = useRef(0);
+  foldPadDrawn.current = foldPad;
   const fitFold = () => {
-    const r = settles && !kb ? foldRoom(kind, contentH.current, viewH.current, foldPadNow.current) : 0;
+    // #5105: the web tells a new content size by the content's box only — the bottom bar's room (padding) coming later was not told,
+    // and a page a little longer than the screen stayed without its fold's room (the header half folded). Measured as drawn there
+    const drawn = Platform.OS === "web" ? (scrollRef.current as unknown as { getScrollableNode?: () => { firstElementChild?: { offsetHeight?: number } } | null } | null)?.getScrollableNode?.()?.firstElementChild?.offsetHeight : undefined;
+    const r = settles && !kb ? foldRoom(kind, drawn ?? contentH.current, viewH.current, drawn === undefined ? foldPadNow.current : foldPadDrawn.current) : 0;
     if (r === foldPadNow.current) return;
     foldPadNow.current = r;
     setFoldPad(r);
   };  // the keyboard takes the room back (its own bottom); it gone — the room is fitted again
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(fitFold, [kb, settles]);
+  useEffect(fitFold, [kb, settles, footH]);
 
   const ease = Easing.bezier(...motion.easeOut);
   useAnimatedReaction(
@@ -1303,11 +1348,14 @@ export function Screen({
               onContentSizeChange={(_w, h) => {
                 contentH.current = h;
                 fitFold();
+                goToPlace();
               }}
               onLayout={(e) => {
                 viewH.current = e.nativeEvent.layout.height;
                 fitFold();
+                goToPlace();
               }}
+              onTouchStart={() => (toPlace.current = 0)}
               onScrollBeginDrag={() => {
                 // a finger takes the page: a settle on its way stops where it is
                 cancelAnimation(snapY);

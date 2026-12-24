@@ -13,8 +13,9 @@ exports.run = async (h) => {
   // a person's own language beats the company's: Tom Becker reads Russian
   const tom = db.leads.find((x) => x.name === "Tom Becker");
   await h.go(`/lead/${tom.id}`);
-  // DS (#2350): the lead's «Контакт» group — its main person's row opens the people sheet
-  await p.getByTestId("lead-person-main").locator("visible=true").first().click();
+  // #5105: a phone of the lead's «⌄» opens the people sheet
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await p.getByTestId("lead-fold-phone-0").locator("visible=true").first().click();
   // «Язык · Любой ⌄» — a row with a menu (spec 56 §3а.3)
   await h.sheet().getByTestId("people-0-lang-button").click();
   await p.getByTestId("people-0-lang-ru").click();
@@ -24,7 +25,8 @@ exports.run = async (h) => {
   db = await h.db();
   const t2 = db.leads.find((x) => x.id === tom.id);
   h.expect(t2.people && t2.people[0].language === "ru", "main person: Russian");
-  await h.expectText(/RU/, "language on the lead card");
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await h.expectText(/Язык: RU/, "language on the lead card");
   // the app itself stays in Russian
   await h.expectText(/Контакты клиента|Контакт/, "app language unchanged");
 };

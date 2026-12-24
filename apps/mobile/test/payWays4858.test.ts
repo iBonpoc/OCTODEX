@@ -136,6 +136,13 @@ describe("the queue sends the name", () => {
     expect(rows.map((r) => [r.method, r.method_label])).toEqual([["other", "Binance"], ["venmo", undefined], ["cash", undefined]]);
     expect(rows.every((r) => r.method !== "venmo" || !("method_label" in r))).toBe(true);
   });
+  it("#5303 payment.record: a technician's visit goes as visit_id; without one — no column (an older op, the office)", async () => {
+    const n = inserts.length;
+    for (const visitId of ["v1", undefined]) await applyOp({ k: "payment.record", id: "p9", invoiceId: "i1", customerId: "c1", amountCents: 1000, method: "cash", ...(visitId ? { visitId } : {}) }, "co", "u");
+    const rows = inserts.slice(n).map((x) => x.row);
+    expect(rows[0]).toMatchObject({ visit_id: "v1", received_by: "u" });
+    expect(rows[1]).not.toHaveProperty("visit_id");
+  });
   it("visit.pay / estimate.deposit: p_method_label only with a name (the six / three named arguments of an older op stay)", async () => {
     await applyOp({ k: "visit.pay", visitId: "v1", jobId: "j1", customerId: "c1", invoiceId: "i1", paymentId: "p1", amountCents: 500, method: "other", methodLabel: "Binance" }, "co", "u");
     await applyOp({ k: "visit.pay", visitId: "v1", jobId: "j1", customerId: "c1", invoiceId: "i1", paymentId: "p2", amountCents: 500, method: "paypal" }, "co", "u");

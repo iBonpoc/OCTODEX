@@ -10,6 +10,7 @@ import { LeadingMark, PickerSheet, type PickerItem } from "./pickerSheet";
 import { ChoiceList } from "./choiceList";
 import { selectWay, sheetRowScroll } from "./menuLayout";
 import { useFontScale } from "./fontScale";
+import { RequiredMark, useRequiredCtx, useRequiredName } from "./requiredMark";
 import { Icon, Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
 
@@ -34,6 +35,7 @@ export function SelectField<K extends string>({
   disabled,
   field,
   labelAbove,
+  labelHeight,
   bare,
   onOpen,
   expanded,
@@ -43,7 +45,10 @@ export function SelectField<K extends string>({
   lead,
   opens,
   more,
+  required: requiredProp,
 }: {
+  /** #5229: a choice must be made — the red «*» after the label, «обязательно» in the name */
+  required?: boolean;
   label: string;
   value: K | null | undefined;
   /** a picture / a sample / a line under the name, or a long name, open a list instead of the menu (DS §9б.2); `top` — its own group first */
@@ -60,6 +65,8 @@ export function SelectField<K extends string>({
   /** the label over the field, as a number field has it (a row of narrow fields, DS §8.3 «Кол-во · Ед. · Цена»); the
    *  field itself shows only the value */
   labelAbove?: boolean;
+  /** #5146: with `labelAbove` — the height of a neighbour's label that wrapped (`NumberField onLabelHeight`): the frames stay level */
+  labelHeight?: number;
   /** the field shows only its value and has no label of its own (the row names it: a part's count row «Elbow A · 75° ⌄ · − n +», DS §9б.2) —
    *  the label is still read aloud */
   bare?: boolean;
@@ -89,6 +96,9 @@ export function SelectField<K extends string>({
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const chosen = items.find((i) => i.key === value);
   const shownError = error ?? field?.error;
+  const inRequired = useRequiredCtx();
+  const required = !!(requiredProp || field?.required || inRequired);
+  const requiredName = useRequiredName();
   const shown = chosen?.label ?? placeholder ?? t("ui.select.choose");
   // «Ничего» and the like first, their own group — in the menu as in the list (DS §9б.2)
   // «Своя…» last, after a line, with the pencil (#3780)
@@ -118,9 +128,12 @@ export function SelectField<K extends string>({
       {/* a form field's label is `caption` (DS §4.1: «Подписи полей форм — caption, а не micro»): one size with NumberField / TextField
           beside it in a row, so their frames stand on one line (#2426) */}
       {labelAbove && !bare ? (
-        <T v="caption" tone="mut" numberOfLines={1}>
-          {label}
-        </T>
+        <View style={{ minHeight: labelHeight, justifyContent: "flex-end" }}>
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {label}
+            <RequiredMark on={required} />
+          </T>
+        </View>
       ) : null}
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
         <Press
@@ -130,7 +143,7 @@ export function SelectField<K extends string>({
           visibleHeight={size.fieldPhone}
           accessibilityRole="button"
           // the web reads the label instead of the button's text and ignores the value: the chosen one goes into the label
-          accessibilityLabel={Platform.OS === "web" ? `${label}, ${shown}${more ? ` ${more}` : ""}` : label}
+          accessibilityLabel={Platform.OS === "web" ? `${requiredName(label, required, "button")}, ${shown}${more ? ` ${more}` : ""}` : requiredName(label, required, "button")}
           accessibilityValue={{ text: more ? `${shown} ${more}` : shown }}
           accessibilityState={{ expanded: !!anchor || picker || !!expanded, disabled: !!(disabled || ro) }}
           // the web reads `aria-expanded` only when it is set on the element (as est-bar-total does)
@@ -154,6 +167,7 @@ export function SelectField<K extends string>({
             // a field with a person («Кто», «Бригада»): the label is short and always whole — the names give way (#3539 review)
             <T v="body" style={lead || more ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 }} numberOfLines={1}>
               {label}
+              <RequiredMark on={required} />
             </T>
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}

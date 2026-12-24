@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canStartExpense, expenseJobDefault, expenseJobOptions } from "../src/features/expenseJobs";
+import { canStartExpense, expenseJobDefault, expenseJobOptions, expenseJobAsked } from "../src/features/expenseJobs";
 import { expenseHolds } from "../src/features/expenseEdit";
+import { plural } from "../src/i18n/translate";
 
 const db = {
   jobs: [{ id: "j1", number: "JOB-0001", title: "Gutters", propertyId: "p1", status: "scheduled", amountCents: 0 }],
@@ -61,5 +62,42 @@ describe("#5079: a salesman's expense is not lost on another person's deal", () 
     // …and the next tap does not record another job's cost as «Общий расход» by itself
     expect(read("new.tsx")).not.toMatch(/setJobId\("none"\)/);
     expect(read("[id].tsx")).toMatch(/if \(undo === NO_UNDO && !expenseHolds\(x, edit\)\) \{[\s\S]{0,160}exp\.foreignEditRefused[\s\S]{0,40}return;[\s\S]*exp\.edited/);
+  });
+});
+
+describe("расход из карточки работы: ?jobId= (#5105)", () => {
+  const db = { jobs: [{ id: "a", number: "JOB-1", title: "A" }, { id: "b", number: "JOB-2", title: "B" }, { id: "f", number: "JOB-3", title: "F", moneyHidden: true }], properties: [], customers: [] } as never;
+  const today = expenseJobOptions(db, [{ jobId: "a" }], false);
+  it("работа без выезда сегодня стоит в списке и выбрана", () => {
+    const r = expenseJobAsked(db, today, "b", false);
+    expect(r.jobId).toBe("b");
+    expect(r.options.jobs.map((j) => j.key)).toEqual(["b", "a"]);
+  });
+  it("субподрядчик без выезда по запрошенной работе: отказ, сказано какой (#5208)", () => {
+    const r = expenseJobAsked(db, today, "b", true);
+    expect(r.jobId).toBeUndefined();
+    expect(r.refused).toBe("JOB-2");
+  });
+  it("субподрядчик и работа, которой нет на телефоне: тоже отказ, без подмены (#5208)", () => {
+    expect(expenseJobAsked(db, today, "zz", true).refused).toBe("");
+  });
+  it("«просрочен N дней» — с формой числа (#5208)", () => {
+    const at = (lang: "ru" | "en" | "es", d: number) => plural(lang, "c5105.overdueN", d, { num: "INV-1", d });
+    expect([at("ru", 1), at("ru", 2), at("ru", 5)]).toEqual(["Счёт INV-1 просрочен 1 день", "Счёт INV-1 просрочен 2 дня", "Счёт INV-1 просрочен 5 дней"]);
+    expect(at("en", 1)).toBe("Invoice INV-1 is 1 day overdue");
+    expect(at("es", 1)).toBe("Factura INV-1 vencida hace 1 día");
+  });
+  it("продавец по прямой ссылке на чужую сделку: отказ, другая работа сама не встаёт (ревью #5208)", () => {
+    const r = expenseJobAsked(db, today, "f", false);
+    expect(r.jobId).toBeUndefined();
+    expect(r.refused).toBe("JOB-3");
+    expect(r.foreign).toBe(true);
+  });
+  it("неизвестная работа и без ?jobId= — как обычно", () => {
+    for (const [id, sub] of [["zz", false], [undefined, false]] as const) {
+      const r = expenseJobAsked(db, today, id, sub);
+      expect(r.jobId).toBeUndefined();
+      expect(r.options).toBe(today);
+    }
   });
 });

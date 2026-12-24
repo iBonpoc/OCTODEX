@@ -37,8 +37,8 @@ describe("«⌄» panel (#4259)", () => {
     expect(seeCosts({ costsVisible: true }, "director", "demo")).toBe(true);
     const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
     expect(src).toMatch(/const margin = (!foreign && )?seeCosts\(db, store\.role, store\.mode\) \? marginView\(e\) : null;/);
-    // #4822 п.7: the margin is a word of the facts line under the title, from the gated `margin` only
-    expect(src).toMatch(/margin\?\.kind === "pct" \? t\("est\.margin", \{ p: margin\.pct \}\) : undefined,/);
+    // #5105: the margin is a line under the title, from the gated `margin` only — said nowhere else on the card's screen
+    expect(src).toMatch(/const marginWords = margin\?\.kind === "pct" \? t\("est\.margin", \{ p: margin\.pct \}\) : undefined;/);
   });
   it("«Маржа не посчитана ›» opens the first counted line with no cost (crm review PR1)", () => {
     const l = (id: string, x: Record<string, unknown> = {}) => ({ id, name: id, quantity: 1, unitPriceCents: 100, ...x }) as never;

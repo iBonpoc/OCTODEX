@@ -50,6 +50,7 @@ export function MainStep({
   foldAdd,
   aside,
   testIDBase,
+  above,
 }: {
   main: MainAction;
   placement: "top" | "bar";
@@ -74,6 +75,9 @@ export function MainStep({
   /** #2935: the bar's own ids (`<base>-bar`, `<base>-capsule`, `<base>-reason`) when the main one changes but the bar stays the
    *  same place (the estimate: «Отправить» became the main one, the bar is still `ue-save-bar`); default — `main.testID` */
   testIDBase?: string;
+  /** #5146: one line that stands over the step inside the pinned bar («Нет цены: N · поставить») — the bar grows upward, so nothing
+   *  on the page moves when it goes; it stays when the bar folds into the capsule */
+  above?: ReactNode;
 }) {
   const { c } = useTheme();
   const phase = useLoadPhase(!!loading);
@@ -125,8 +129,9 @@ export function MainStep({
       onPress={main.onPress}
       disabled={main.disabled || phase === "spinner" || phase === "wait"}
       variant={outline || main.outline ? (wholeBar ? "outline" : "secondary") : "primary"}
-      // rule 3 (#4669, #4804, DS §7.1): the main (primary) button is seen 44 high — on an object (`top`) too; an outlined one («not about selling») stays 40
-      size={wholeBar || (placement === "top" && !(outline || main.outline)) ? "bar" : undefined}
+      // rule 3 (#4669, #4804, DS §7.1): the main (primary) button is seen 44 high — on an object (`top`) and in the editor's bar with
+      // its sum too; an outlined one («not about selling») stays 40 outside the whole bar
+      size={wholeBar || !(outline || main.outline) ? "bar" : undefined}
       full={!byWords}
       grow={stackedMain}
     />
@@ -143,11 +148,14 @@ export function MainStep({
     return (
       // the SAME height as the open card (`figureRow.h`): the bar never changes its height — the page's end and the drag's edge stay put
       // #2405: it slides in from the right growing a little (foldMotion), the card it replaces fades out — never a jump
+      <View>
+      {above}
       <Animated.View entering={fold ? enter(fold.capsule.from, fold.capsule.ms) : undefined} exiting={fold ? FadeOut.duration(fold.outMs) : undefined} style={{ paddingBottom: rhythm.cardGap, height: component.figureRow.h + rhythm.cardGap, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: space[2] }}>
         {foldAdd ? <IconButton icon="plus" label={foldAdd.a11y} onPress={foldAdd.onPress} testID={foldAdd.testID} /> : null}
         {/* rule 29: the capsule is the Button itself (secondary 40, zone 44) — the sum and «˄» */}
         <Button testID={`${base}-capsule`} label={total.value} icon="chevronUp" variant="secondary" onPress={onUnfold} accessibilityLabel={`${total.label} ${total.value}`} />
       </Animated.View>
+      </View>
     );
   const card = {
     borderRadius: radius.card,
@@ -167,6 +175,7 @@ export function MainStep({
     return (
       <Animated.View entering={fold ? enter(fold.card.from, fold.card.ms) : undefined} exiting={fold ? FadeOut.duration(fold.outMs) : undefined} style={{ paddingBottom: rhythm.cardGap }}>
         <View testID={`${base}-bar`} style={{ ...card, minHeight: component.figureRow.h, paddingHorizontal: space[3], paddingVertical: space[2], justifyContent: "center", gap: component.mainStep.reasonGap }}>
+          {above}
           {reason}
           <View style={{ flexDirection: "row", alignItems: "stretch", gap: space[2] }}>
             {other ? (
@@ -192,8 +201,9 @@ export function MainStep({
     <Animated.View entering={fold ? enter(fold.card.from, fold.card.ms) : undefined} exiting={fold ? FadeOut.duration(fold.outMs) : undefined} style={{ paddingBottom: rhythm.cardGap }}>
       <View
         testID={`${base}-bar`}
-        style={{ ...card, minHeight: component.figureRow.h, paddingLeft: space[4], paddingRight: space[3], justifyContent: "center" }}
+        style={{ ...card, minHeight: component.figureRow.h, paddingLeft: space[4], paddingRight: space[3], paddingBottom: above ? space[2] : 0, justifyContent: "center", gap: above ? space[2] : 0 }}
       >
+        {above ? <View style={{ paddingTop: space[3], marginLeft: space[3] - space[4] }}>{above}</View> : null}
         <View
           onLayout={(e) => { const row = Math.round(e.nativeEvent.layout.width); setRoom((f) => (f.row === row ? f : { ...f, row })); }}
           style={stacked ? { gap: space[2], paddingVertical: space[3] } : { flexDirection: "row", alignItems: "center", gap: space[3], minHeight: component.button.phone }}

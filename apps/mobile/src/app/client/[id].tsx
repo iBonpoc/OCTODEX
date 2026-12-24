@@ -4,8 +4,12 @@ import { leadOfProspect, visibleClients } from "@/features/clients";
 import { mergedTarget } from "@/features/clientDuplicates";
 import { ClientObject } from "@/features/client/ClientCard";
 import { clientSectionOf, type ClientSectionKey } from "@/features/client/nextStep";
+import type { ReactNode } from "react";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
+import { LoadFailed } from "@/ui/emptyStates";
+import { useFirstLoad } from "@/ui/firstLoad";
+import { Arrive, Skeleton } from "@/ui/skeleton";
 import { Empty, Screen } from "@/ui/surfaces";
 
 /**
@@ -19,6 +23,20 @@ export default function ClientScreen() {
   const { t } = useI18n();
   const c = visibleClients(db, role).find((x) => x.id === id);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/clients"));
+  // #5132 (DS §13): the company is not read yet on this device — the same skeleton and error as «Главная», never «no client»
+  const load = useFirstLoad();
+  const wrap = (children: ReactNode) => (
+    <Arrive fill phase={load.phase} say={t("brand.boot.loading")}>
+      {children}
+    </Arrive>
+  );
+  if (load.phase !== "content")
+    return wrap(
+      <Screen title={t("clients.title")} back={back}>
+        {load.phase === "skeleton" ? <Skeleton shape="overview" label={t("brand.boot.loading")} testID="client-skeleton" /> : null}
+        {load.phase === "failed" ? <LoadFailed onRetry={load.retry} testID="client-load-failed" /> : null}
+      </Screen>,
+    );
   // step 17 C3: an old link to a card merged into another — say where everything went (docs/specs/04 §13)
   const kept = !c ? mergedTarget(db, id) : undefined;
   if (!c && kept && visibleClients(db, role).some((x) => x.id === kept.id))
@@ -44,5 +62,5 @@ export default function ClientScreen() {
   const section = clientSectionOf(tab ?? s);
   // the choice goes to `?tab=` (an old `?s=` is read and dropped): «назад» leaves the client, not the section
   const onSection = (k: ClientSectionKey) => router.setParams({ tab: k === "overview" ? undefined : k, s: undefined });
-  return <ClientObject key={c.id} c={c} section={section} onSection={onSection} back={back} />;
+  return wrap(<ClientObject key={c.id} c={c} section={section} onSection={onSection} back={back} />);
 }

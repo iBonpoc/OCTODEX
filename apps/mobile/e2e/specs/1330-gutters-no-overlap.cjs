@@ -3,7 +3,7 @@
  * Two gutters on one line with a gap; the left one's free end is taken by a long press and pulled far into the right one → the end stops
  * short of it (the last good frame stays), a toast says why; the drawing has no stretch counted twice. Every view.
  * PR-2 (С8, founder 17.12 #4584 «А»): an OLD drawing with two gutters along each other — the measurement card and the canvas say
- * «Gutter лежит вдоль другого — материал посчитан дважды»; the hint has no «Всё верно»; its press picks the gutter on the canvas.
+ * «Gutter лежит вдоль другого — материал посчитан дважды»; the hint has no «Оставить так»; its press picks the gutter on the canvas.
  * Finds things by testID / ids and the stored drawing; waits on what it checks.
  */
 const { skipLength, enableGutters } = require("../gutters.cjs");
@@ -84,7 +84,7 @@ exports.run = async (h) => {
   // the measurement card: the warn banner names it
   await h.go(`/module/gutters/view?m=${M}`);
   await tid("view-checks").filter({ hasText: TITLE }).first().waitFor({ timeout: 8000 });
-  // the canvas: «Проверить», the row — where (both gutters, the common 10′) and what to do; no «Всё верно»
+  // the canvas: «Проверить», the row — where (both gutters, the common 10′) and what to do; no «Оставить так»
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-checks").filter({ hasText: /Проверить/ }).first().waitFor({ timeout: 8000 });
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   await row.waitFor({ timeout: 5000 });
   const text = await row.innerText();
   h.expect(TITLE.test(text) && /Gutter 1 и gutter 2 · общий кусок 10′/.test(text) && /Удалите лишний или оттяните конец/.test(text), `С8: the finding, where and what to do (${text})`);
-  h.expect((await tid(`draw-check-ok-along_run:${A}:${B}`).count()) === 0, "С8: no «Всё верно» — counted twice is never right");
+  h.expect((await tid(`draw-check-ok-along_run:${A}:${B}`).count()) === 0, "С8: no «Оставить так» — counted twice is never right");
   await h.shot("along-hint");
   await row.click({ position: { x: 40, y: 12 } });
   await sheetGone(p);

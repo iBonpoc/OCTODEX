@@ -1,6 +1,6 @@
 /**
  * #3852 (spec 82 §14.4): the client's page of a signed estimate — what the job's sum is made of: «Смета EST-… $X ·
- * Доп. работы №N +$Y · Смета + доп. работы $Z», in the CLIENT's language (the page's own I18nOverride, rule 7). Only approved
+ * Изменение заказа №N +$Y · Новая цена $Z», in the CLIENT's language (the page's own I18nOverride, rule 7). Only approved
  * change orders (what the client agreed to); the estimate's part is what is left of the job's sum, so the rows add up to it.
  * #5161: under the sum — the credit billed again: the sum + it = the invoices below, which otherwise come to more than the job.
  */

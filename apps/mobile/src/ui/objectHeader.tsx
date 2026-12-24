@@ -31,6 +31,10 @@ export interface ObjectHeaderProps {
   title: string;
   /** #3850 (DS §12.13 «Строка вида»): what this record is and its number, over the name — `recordLine(t("rec.kind.job"), j.number)` */
   record?: string;
+  /** #5105: whose the record is («Sarah Mitchell») — after the number only when the row's «‹» does not say it already */
+  recordOwner?: string;
+  /** #5105 (the visit): the `record` words lead to the parent record (the job) */
+  recordPress?: { onPress: () => void; label: string; testID?: string };
   /** the tags after the status: «VIP · Regular» */
   meta?: MetaPart[];
   /** what the object is, first on the line right of the rule (DS «Клиент · VIP») */
@@ -51,6 +55,9 @@ export interface ObjectHeaderProps {
   actions?: IconRowItem[];
   /** the panel under the header: «Контакты · N», «Адреса · N», «Сведения» (Collapsible / ListRow of the screen) */
   details?: ReactNode;
+  /** #5105 (the client): `details` open as a sheet over the page — the screen under it does not move, «⌄» stays «⌄». `open` /
+   *  `onToggle` are the sheet's; `onExited` — it has left the screen (a form opens in its place, one sheet at a time) */
+  detailsSheet?: { title: string; onExited?: () => void };
   /** #4822 п.Б (the estimate): the panel opens from the screen's row of actions («Связано») — no «⌄» beside the big title */
   toggleInRow?: boolean;
   /** controlled: open + onToggle; else the header keeps its own state */
@@ -196,7 +203,7 @@ export function ObjectHeader(p: ObjectHeaderProps) {
   return (
     <GestureDetector gesture={pan}>
       {/* in the one header nothing of it shows while shut and without a link / address: no gap of its own then */}
-      <View testID={p.testID} style={{ gap: p.inHead && !open && !link && !p.address && !p.actions?.length ? 0 : space[2] }}>
+      <View testID={p.testID} style={{ gap: p.inHead && (!open || p.detailsSheet) && !link && !p.address && !p.actions?.length ? 0 : space[2] }}>
         {p.inHead ? null : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
           {p.avatar ? <Avatar initials={p.avatar} s={component.avatar.md} /> : null}
@@ -235,6 +242,7 @@ export function ObjectHeader(p: ObjectHeaderProps) {
           </View>
         ) : null}
         </HeaderFade>
+        {p.detailsSheet ? null : (
         <View
           style={inFlow ? { overflow: "hidden" } : { height: 0, overflow: "hidden" }}
           accessibilityElementsHidden={!open}
@@ -260,6 +268,7 @@ export function ObjectHeader(p: ObjectHeaderProps) {
             </View>
           </Animated.View>
         </View>
+        )}
       </View>
     </GestureDetector>
   );

@@ -220,8 +220,11 @@ export function ButtonsSection() {
             <GroupRow title={t("ds.btn.colC")} lead={{ icon: "note" }} chevron onPress={press} />
           </ListGroup>
           {/* the rare dangerous action — the last row of its own group, a red word (ActionRow inGroup) */}
+          {/* #5146: a row that leads on — «›», one look with the switch row above it */}
+          <ActionRow next label={t("est.row.openInCatalog")} onPress={press} />
           <ListGroup>
             <View testID="showcase-btn-column-danger">
+              <ActionRow inGroup tone="acc" icon="plus" label={t("chg.ov.add")} onPress={press} />
               <ActionRow inGroup tone="bad" label={t("mod.disable")} onPress={press} />
             </View>
           </ListGroup>
@@ -233,6 +236,7 @@ export function ButtonsSection() {
         {sample("secondary", t("ds.btn.secondaryNote"), <Button label={t("ds.btn.secondary")} variant="secondary" onPress={press} />)}
         {sample("outline", t("ds.btn.outlineNote"), <Button label={t("ds.btn.outline")} variant="outline" onPress={press} />)}
         {sample("ghost", t("ds.btn.ghostNote"), <Button label={t("ds.btn.ghost")} variant="ghost" onPress={press} />)}
+        {sample("ghost-acc", t("ds.btn.ghostAccNote"), <Button label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={press} />)}
         {sample("danger", t("ds.btn.dangerNote"), <Button label={t("ds.btn.danger")} variant="danger" onPress={press} />)}
         {sample("icon", t("ds.btn.iconNote", { n: b.glyph }), <Button label={t("ds.btn.withIcon")} icon="plus" variant="secondary" onPress={press} />)}
       </Card>

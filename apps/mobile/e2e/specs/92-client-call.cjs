@@ -5,6 +5,7 @@
  * #4259: the client's contact row ☎ · SMS · маршрут (it was the quick actions «Позвонить · SMS · Маршрут · Почта») — «SMS» goes
  * straight to the message; the mail is a row of the «⌄» panel — there for a client with an email, none for one without.
  */
+const { openClientInfo, closeClientInfo } = require("../objectScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/client/c1");
@@ -14,7 +15,7 @@ exports.run = async (h) => {
   await h.expectText(/Кому.*Sarah Mitchell/, "the call goes to the client");
   h.expect(await sheet.getByRole("button", { name: "Сохранить звонок" }).isDisabled(), "no save without an outcome");
   await sheet.getByText("Поговорили", { exact: true }).last().click();
-  await sheet.getByPlaceholder("О чём договорились (необязательно)").fill("Booked for Monday");
+  await sheet.getByPlaceholder("О чём договорились").fill("Booked for Monday");
   await h.shot("sheet");
   await sheet.getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   const db = await h.db();
@@ -64,11 +65,14 @@ exports.run = async (h) => {
   await h.shot("write");
   await require("../sheet.cjs").pressEscUntilClosed(p);
   const mailRows = () => p.evaluate(() => document.querySelectorAll('[data-testid^="client-mail-"]').length);
+  await openClientInfo(p);
   h.expect((await mailRows()) > 0, "Linda: her mail is a row of «⌄»");
   await h.go("/client/c2");
   // 390: the card's bottom bar (#4692) holds the circles; 820/1280: the client's row
   await p.locator('[data-testid="client-contact"], [data-testid="client-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
+  await openClientInfo(p);
   h.expect((await mailRows()) === 0, "David, no email: no mail row");
+  await closeClientInfo(p);
   await p.getByTestId("client-contact-sms").locator("visible=true").first().click();
   await p.getByTestId("msg-sheet").locator("visible=true").first().waitFor({ timeout: 4000 });
 };

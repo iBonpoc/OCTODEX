@@ -44,7 +44,6 @@
       "app/suppliers/[id].tsx": 1,
       "app/suppliers/index.tsx": 1,
       "app/team.tsx": 1,
-      "features/JobOrdersBlock.tsx": 1,
       "features/ServiceCategoryPicker.tsx": 1,
       "features/client/ClientDuplicates.tsx": 1,
       "features/client/PropertySections.tsx": 1,
@@ -76,7 +75,6 @@
     },
     "choiceControls.test.ts:CHECKED_LEGACY": {
       "features/LegalAgree.tsx": 2,
-      "features/estimate/OptionsCard.tsx": 2,
       "features/showcase/Rows.tsx": 1,
       "ui/controls.tsx": 4,
       "ui/filterBar.tsx": 2,
@@ -93,7 +91,6 @@
       "app/team.tsx": 1,
       "features/EstimateView.tsx": 1,
       "features/PushSettings.tsx": 2,
-      "features/estimate/LineRow.tsx": 1,
       "features/showcase/Haptics.tsx": 1
     },
     "nestedRadius.test.ts:ALLOWED": {
@@ -244,7 +241,7 @@
       "app/catalog/[id].tsx": 1,
       "app/company/[section].tsx": 1,
       "app/help.tsx": 1,
-      "app/job/[id].tsx": 2,
+      "app/job/[id].tsx": 1,
       "app/purchase-order/[id].tsx": 1,
       "app/team.tsx": 1,
       "app/visit/[id].tsx": 1,
@@ -262,22 +259,7 @@
       "features/payments/PaySheet.tsx": 1
     },
     "solutionNear.test.ts:HELP_NO_LINK": {
-      "app/(tabs)/triage.tsx": 1,
-      "app/catalog/index.tsx": 1,
-      "app/company/index.tsx": 1,
-      "app/company/payments.tsx": 1,
-      "app/estimate/signature.tsx": 1,
-      "app/jobs.tsx": 1,
-      "app/money.tsx": 1,
-      "app/purchase-orders/index.tsx": 1,
-      "app/reports/index.tsx": 1,
-      "app/suppliers/index.tsx": 1,
-      "app/team.tsx": 1,
-      "features/comms/CommsScreen.tsx": 1,
-      "features/comms/MessagesScreen.tsx": 1,
-      "modules/gutters/list/MeasurementsScreen.tsx": 1,
-      "modules/gutters/prices/PricesScreen.tsx": 1,
-      "modules/gutters/settings/SettingsScreen.tsx": 1
+      "app/estimate/signature.tsx": 1
     },
     "e2e/layoutWhitelist.json": {
       "hit home-attention-all": 1,
@@ -306,5 +288,41 @@
       "features/showcase/registry.ts": 1
     }
   },
-  "approved": []
+  "approved": [
+    {
+      "list": "solutionNear.test.ts:NO_ACTION",
+      "key": "features/estimate/LineProfit.tsx",
+      "count": 2,
+      "reason": "Основатель 23.12.2026, страница со снимками «Нет цены · Нет себестоимости» и «Убыток» без кнопки: «Мне этот вариант подходит… в списке оставляем, чтобы было написано нет себестоимости и там нет цены… только это в одну строку должно быть». Решение рядом — нажатие на саму позицию и строка-переход над кнопками.",
+      "task": 5146
+    },
+    {
+      "list": "solutionNear.test.ts:NO_ACTION",
+      "key": "app/estimate/new.tsx",
+      "count": 1,
+      "reason": "Без кнопки: выход уже на экране («Готово» в нижней панели); вторая кнопка с тем же действием — дубль (DS §12.2а). Решил оркестратор 23.12.2026 (вариант А, #5151); слова основателя по этой строке нет — подтверждается при приёмке PR.",
+      "task": 5151
+    },
+    {
+      "list": "solutionNear.test.ts:NO_ACTION",
+      "key": "app/f/[token].tsx",
+      "count": 1,
+      "reason": "Без кнопки: выход уже на экране («Отправить заявку»); вторая кнопка с тем же действием — дубль (DS §12.2а). Решил оркестратор 23.12.2026 (вариант А, #5151); слова основателя по этой строке нет — подтверждается при приёмке PR.",
+      "task": 5151
+    },
+    {
+      "list": "solutionNear.test.ts:NO_ACTION",
+      "key": "features/estimate/NotesTermsView.tsx",
+      "count": 1,
+      "reason": "Без кнопки: выход уже на экране (строка «Условия» над предупреждением; в окне условий и в настройках компании — само поле текста); вторая кнопка с тем же действием — дубль (DS §12.2а). Решил оркестратор 23.12.2026 (вариант А, #5151); слова основателя по этой строке нет — подтверждается при приёмке PR.",
+      "task": 5151
+    },
+    {
+      "list": "solutionNear.test.ts:NO_ACTION",
+      "key": "features/estimate/TotalsBreakdown.tsx",
+      "count": 1,
+      "reason": "Без кнопки: выход уже на экране (цены, себестоимость и скидка; подписанную смету не меняют); вторая кнопка с тем же действием — дубль (DS §12.2а). Решил оркестратор 23.12.2026 (вариант А, #5151); слова основателя по этой строке нет — подтверждается при приёмке PR.",
+      "task": 5151
+    }
+  ]
 }

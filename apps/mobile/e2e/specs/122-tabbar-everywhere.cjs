@@ -26,28 +26,33 @@ exports.run = async (h) => {
     // a card opened FROM a tab, then another tab: the card is closed (dismissTo), back never walks into it, the history
     // does not grow with every round (before: navigate pushed a new copy of the tabs, review #274)
     const len = () => p.evaluate(() => history.length);
-    // (#4692: the client's card has its own bottom bar now — a visit's card, opened from «Главная», keeps the tab bar)
-    await h.go("/today");
-    await p.getByTestId("crew-row").locator("visible=true").first().click();
-    await p.waitForTimeout(700);
-    h.expect(/^\/visit\//.test(new URL(p.url()).pathname), `a card from the tab (${p.url()})`);
+    // (#4692, #5105: the client's and the visit's cards have their own bottom bar — the card of an address, opened from the client,
+    // keeps the tab bar)
+    const openPlace = async () => {
+      await p.getByRole("tab", { name: "Клиенты", exact: true }).click();
+      await p.waitForTimeout(500);
+      if (!/^\/client\//.test(new URL(p.url()).pathname)) await p.getByTestId("client-row-c2").locator("visible=true").first().click();
+      await require("../objectScreen.cjs").openClientInfo(p);
+      await p.getByTestId("client-details").locator("visible=true").first().getByText(/^4512 Ventura/).first().click();
+      await p.waitForTimeout(600);
+    };
+    await h.go("/clients");
+    await openPlace();
+    h.expect(/^\/property\//.test(new URL(p.url()).pathname), `a card from the tab (${p.url()})`);
     h.expect((await bars()) === 1, "the card opened from the tab has the bar");
     await p.getByRole("tab", { name: "Календарь", exact: true }).click();
     await p.waitForTimeout(700);
     h.expect(new URL(p.url()).pathname === "/plan", `the tab from the card → /plan (${p.url()})`);
     const after1 = await len();
     for (let i = 0; i < 2; i++) {
-      await p.getByRole("tab", { name: "Главная", exact: true }).click();
-      await p.waitForTimeout(500);
-      await p.getByTestId("crew-row").locator("visible=true").first().click();
-      await p.waitForTimeout(600);
+      await openPlace();
       await p.getByRole("tab", { name: "Календарь", exact: true }).click();
       await p.waitForTimeout(600);
     }
     h.expect((await len()) <= after1 + 4, `the history does not grow without limit (${after1} → ${await len()})`);
     await p.goBack();
     await p.waitForTimeout(700);
-    h.expect(!/^\/visit\//.test(new URL(p.url()).pathname), `back from the tab does not return into the closed card (${p.url()})`);
+    h.expect(!/^\/property\//.test(new URL(p.url()).pathname), `back from the tab does not return into the closed card (${p.url()})`);
   }
   // forms and the signature: none
   const item = db.catalog?.[0]?.id ?? db.catalogItems?.[0]?.id;
@@ -70,7 +75,7 @@ exports.run = async (h) => {
     await p.getByTestId("visit-signature").locator("visible=true").first().waitFor({ timeout: 5000 });
     const pad = p.getByTestId("signature-pad").locator("visible=true").first();
     h.expect((await pad.count()) === 1, "the visit v1 at «Работа» shows the signature pad");
-    h.expect((await bars()) === 1, "the pad is there, nothing drawn yet: the bar stays (review #274)");
+    h.expect((await bars()) === 0, "the visit's card has no app bar (#5105): nothing to hide under the pad");
     // #3131 (DS §11 п.3): «Подтвердить подпись» is never pale — pressed with no stroke, it shows what is missing and signs nothing
     h.expect((await p.getByTestId("signature-clear").locator("visible=true").count()) === 0, "nothing drawn: no «Очистить» (it comes with the first stroke)");
     await p.getByTestId("signature-confirm").locator("visible=true").first().click();
@@ -90,7 +95,7 @@ exports.run = async (h) => {
     await p.getByTestId("signature-need").waitFor({ state: "detached", timeout: 3000 });
     await p.getByTestId("signature-clear").locator("visible=true").first().getByRole("button").click();
     await p.waitForTimeout(300);
-    h.expect((await bars()) === 1, "cleared: the bar is back");
+    h.expect((await bars()) === 0, "cleared: still no app bar on the card");
     await draw();
     h.expect((await bars()) === 0, "drawn again: away");
     // leaving the visit inside the app (no reload): the bar is back on the next screen
@@ -106,7 +111,7 @@ exports.run = async (h) => {
     await h.go("/lead/new");
     await p.getByPlaceholder("Имя", { exact: true }).last().fill("Typed Lead");
     await p.getByPlaceholder("(555) 555-0100").last().fill("6265550142"); // Sarah Mitchell (c1): the duplicate is a client
-    await h.expectText(/Этот номер уже есть/, "the duplicate warning");
+    await h.expectText(/Такой телефон уже есть у клиента/, "the duplicate warning");
     await p.locator('[data-testid^="new-lead-dup-client-"]').locator("visible=true").first().click();
     await p.waitForTimeout(700);
     h.expect(/^\/client\/(?!new)/.test(new URL(p.url()).pathname), `the duplicate client's card from the new lead (${p.url()})`);

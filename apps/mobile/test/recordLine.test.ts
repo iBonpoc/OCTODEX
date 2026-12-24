@@ -21,7 +21,7 @@ describe("recordOver — the kind word never twice", () => {
     expect(recordOver("Смета EST-0005", "Смета", "EST-0005")).toBeUndefined();
     expect(recordOver("Счёт INV-0004", "Счёт", "INV-0004")).toBeUndefined();
     expect(recordOver("Выезд · Fri, Nov 6", "Выезд")).toBeUndefined();
-    expect(recordOver("Доп. работы №1", "Доп. работы", "CO-0001")).toBeUndefined();
+    expect(recordOver("Изменение заказа №1", "Изменение заказа", "CO-0001")).toBeUndefined();
     expect(recordOver("Estimate EST-0005", "estimate", "EST-0005")).toBeUndefined();
   });
 });

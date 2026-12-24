@@ -59,6 +59,7 @@ export function NewDrawingAsk({ visible, draft, was, ch, story, onDraft, onStart
           <View testID="draw-ask-size" style={{ gap: space[2] }}>
             <SelectField
               labelAbove
+              required
               label={t("mod.gutters.draw.ask.size")}
               testID="draw-ask-size-pick"
               placeholder={t("mod.gutters.draw.ask.sizePick")}

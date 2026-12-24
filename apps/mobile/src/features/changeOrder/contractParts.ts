@@ -5,6 +5,7 @@
  * left of it, so the parts always add up to the job's sum (money through the engine, rule 8). Pure: test/contractParts.test.ts.
  */
 import { sumCents } from "@octo/estimating-engine";
+import { changeOrderSumHidden } from "@/data/changeOrders";
 import type { ChangeOrder, DB, ID, Invoice } from "@/data/types";
 
 export type ContractPart =
@@ -14,7 +15,9 @@ export type ContractPart =
 export function contractParts(d: Pick<DB, "jobs" | "estimates" | "changeOrders">, jobId: ID): ContractPart[] {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job) return [];
-  const cos = (d.changeOrders ?? [])
+  // #5146: one of the sums did not come (a technician) — the job's sum as one part, as without change orders: never «+$0», never
+  // a hidden sum put on the estimate
+  const cos = (changeOrderSumHidden(d, jobId) ? [] : (d.changeOrders ?? []))
     .filter((c) => c.jobId === jobId && c.status === "approved")
     .sort((a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity) || (a.approvedAt ?? "").localeCompare(b.approvedAt ?? "") || a.id.localeCompare(b.id));
   const est = job.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
@@ -30,26 +33,31 @@ export const hasChangeOrderParts = (parts: readonly ContractPart[]) => parts.som
 export const showsContractParts = (d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "kind">) =>
   (inv.kind === undefined || inv.kind === "final" || inv.kind === "progress") &&
   // the invoice a change order made for itself (Ф4/Ф5, a `progress` on the server) is that change order's, not the job's sum
-  !(d.changeOrders ?? []).some((c) => c.billedInvoiceId === inv.id);
+  // — never the final it grew, which the server names the same way (#5190)
+  !(inv.kind === "progress" && (d.changeOrders ?? []).some((c) => c.billedInvoiceId === inv.id));
 
 export type InvoiceChange = { id: ID; seq?: number; number?: string; cents: number; approvedAt: string };
 
 /**
  * #3852 (spec 82 §14.3 Ф3): the change orders that changed THIS invoice after it went to the client — an unpaid final grows
  * (or shrinks) by an approved change order under the same number. Not a change: a change order approved before the invoice
- * was sent (its sum was already in it), one that made its own invoice (`billedInvoiceId` — Ф4/Ф5), an invoice not counted
- * from the job's sum. Oldest first. Pure: test/contractParts.test.ts.
+ * was sent (its sum was already in it), one billed by another invoice (`billedInvoiceId` — Ф4/Ф5), an invoice not counted
+ * from the job's sum. What of a minus went to its credit note did not change the invoice (#5190). Oldest first. Pure: test/contractParts.test.ts.
  */
-export function invoiceChanges(d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt" | "paidAt">): InvoiceChange[] {
+export function invoiceChanges(d: Pick<DB, "changeOrders"> & Pick<Partial<DB>, "creditNotes" | "creditNotesPartial">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt" | "paidAt">): InvoiceChange[] {
   if (!inv.jobId || !inv.sentAt || !(inv.kind === undefined || inv.kind === "final")) return [];
   const sent = Date.parse(inv.sentAt);
   // paid in full before the approval: «оплаченные не меняются никогда» (§14.3) — the money went to a new invoice, even while
   // the phone does not know it yet (an approval on this phone: `billedInvoiceId` is the server's)
   const paid = inv.paidAt ? Date.parse(inv.paidAt) : Infinity;
+  // the part of a minus the final could not take is its credit note: the final itself moved by the rest
+  // (not said to who cannot know that part: nothing rather than a wrong sum)
+  const unknown = (c: ChangeOrder) => !!d.creditNotesPartial && c.amountCents < 0 && !!c.billedInvoiceId && !(d.creditNotes ?? []).some((n) => n.changeOrderId === c.id);
+  const moved = (c: ChangeOrder) => sumCents([c.amountCents, ...(d.creditNotes ?? []).filter((n) => n.changeOrderId === c.id).map((n) => n.amountCents)]);
   return (d.changeOrders ?? [])
-    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !c.billedInvoiceId && !!c.approvedAt && Date.parse(c.approvedAt) > sent && Date.parse(c.approvedAt) < paid && c.amountCents !== 0)
+    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !c.amountHidden && !!c.approvedAt && Date.parse(c.approvedAt) > sent && (c.billedInvoiceId ? c.billedInvoiceId === inv.id : Date.parse(c.approvedAt) < paid) && !unknown(c) && moved(c) !== 0)
     .sort((a, b) => a.approvedAt!.localeCompare(b.approvedAt!) || (a.seq ?? Infinity) - (b.seq ?? Infinity))
-    .map((c) => ({ id: c.id, seq: c.seq, number: c.number, cents: c.amountCents, approvedAt: c.approvedAt! }));
+    .map((c) => ({ id: c.id, seq: c.seq, number: c.number, cents: moved(c), approvedAt: c.approvedAt! }));
 }
 
 /**

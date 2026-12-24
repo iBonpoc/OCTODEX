@@ -4,6 +4,7 @@
  * sheet): the menu, then the reason with the button. No «Отменить» — the server never lets a void invoice back
  * (decision of the director 12.11). The store checks the same (voidRefusal) and the server too (tg_invoice_guard, db T197).
  */
+import { hidesPrices } from "@/features/techPrices";
 import { useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -20,6 +21,7 @@ import { CardGrid, ListCard } from "@/ui/listCard";
 import { router } from "expo-router";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { findJob } from "@/data/jobs";
+import { cashOr } from "@/features/foreignDeal";
 import { invoiceTitle } from "@/features/invoiceTitle";
 
 /** an action of the invoice's «⋯» besides «Аннулировать» (#1474: the card's row of pills moved here) */
@@ -99,7 +101,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
             {t("inv.void.body")}
           </T>
           <View testID="invoice-void-reason">
-            <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
+            <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} required label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
           </View>
         </View>
       </Sheet>
@@ -153,7 +155,7 @@ export function useVoidInvoice(inv: Invoice) {
           {t("inv.void.body")}
         </T>
         <View testID="invoice-void-reason">
-          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
+          <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, VOID_REASON_MAX))} required label={t("inv.void.reason")} placeholder={t("inv.void.reasonPh")} autoFocus />
         </View>
       </View>
     </Sheet>
@@ -164,7 +166,7 @@ export function useVoidInvoice(inv: Invoice) {
 /** a voided invoice's own screen: what it was, «Аннулирован» and why — no payment, reminder or PDF (the client never
  *  gets it: /p/ and the PDF show only live invoices) */
 export function VoidInvoiceBody({ inv }: { inv: Invoice }) {
-  const { db } = useStore();
+  const { db, role } = useStore();
   const { t, money, day } = useI18n();
   const job = findJob(db, inv.jobId);
   return (
@@ -184,14 +186,16 @@ export function VoidInvoiceBody({ inv }: { inv: Invoice }) {
             {job.title}
           </T>
         ) : null}
-        <RowView style={{ justifyContent: "space-between" }}>
-          <T v="body" tone="mut">
-            {t("inv.amount")}
-          </T>
-          <T v="body" tabular tone="mut">
-            {money(inv.totalCents)}
-          </T>
-        </RowView>
+        {hidesPrices(role) ? null : (
+          <RowView style={{ justifyContent: "space-between" }}>
+            <T v="body" tone="mut">
+              {t("inv.amount")}
+            </T>
+            <T v="body" tabular tone="mut">
+              {money(inv.totalCents)}
+            </T>
+          </RowView>
+        )}
         {inv.voidReason ? (
           <View testID="invoice-void-reason-line">
             <T v="body">{t("inv.void.reasonLine", { reason: inv.voidReason })}</T>
@@ -224,7 +228,8 @@ export function VoidInvoiceCards({ list, testPrefix }: { list: Invoice[]; testPr
             lead={{ kind: "icon", icon: "invoice" }}
             title={invoiceTitle(i, t)}
             when={[i.number, i.voidReason].filter(Boolean).join(" · ") || undefined}
-            value={money(i.totalCents)}
+            // #5146: a technician's phone has no sum of it — «—», never $0
+            value={cashOr(!!i.amountHidden, i.totalCents, money)}
             status={{ tone: "neutral", label: t("inv.void.status") }}
             onPress={() => router.push(`/invoice/${i.id}`)}
           />

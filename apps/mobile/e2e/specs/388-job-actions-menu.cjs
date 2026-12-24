@@ -88,7 +88,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("job-create-estimate").locator("visible=true").count()) === 1, "«＋» → «Создать смету»");
   await closeMenu();
   // «Заметки» → the note field
-  await objSection(p, "job-screen", "notes");
+  await objSection(p, "job-screen", "history");
   await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").first().waitFor({ timeout: 4000 });
 
   // the technician (#2995): one button «Начать выезд» (the visit's own screen holds «В путь»); «Выезжаю» in «⋯»

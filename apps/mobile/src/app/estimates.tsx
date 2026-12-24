@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n";
+import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useHelp } from "@/features/help/useHelp";
 import { useStore } from "@/data/store";
 import { canSeeEstimate } from "@/features/access";
@@ -20,7 +21,7 @@ import { ListScreen } from "@/ui/templates";
 export default function Estimates() {
   const { t } = useI18n();
   const help = useHelp("moneyEstimates");
-  const [q, setQ] = useState("");
+  const { q, setQ, place } = useKeptPlace("/estimates");
   const [allDone, setAllDone] = useState(false);
   const chips = useMoneyChips("estimates");
   const { create, onCreate } = useMoneyCreate();
@@ -50,6 +51,7 @@ export default function Estimates() {
       title={t("nav.money")}
       // #3018 (founder #3017): each estimate its own card
       separate
+      place={place}
       search={{ placeholder: t("card.filter.searchEstimates"), value: q, onChange: setQ }}
       chips={chips}
       chipsAs="segment"

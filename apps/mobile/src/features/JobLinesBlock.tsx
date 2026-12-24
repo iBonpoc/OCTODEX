@@ -5,21 +5,22 @@
  * reads (server: app.is_staff). A change below what is invoiced is refused here and on the server (db T69).
  */
 import { cashOr, foreignJob } from "@/features/foreignDeal";
+import { hidesPrices } from "@/features/techPrices";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { component, space } from "@octo/design-tokens";
 import { dec, roundCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
 import type { Job, JobLineItem, Role } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { jobClientExempt, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
+import { jobClientExempt, jobPricesHidden, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
+import { Divider, Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { whenLate, type GuardedUndo } from "@/data/undo";
 import { canEditJobMoney } from "@/features/billRights";
 
@@ -50,6 +51,10 @@ export function JobLinesBlock({ job }: { job: Job }) {
   // #4986 PR-3: another person's deal of a salesman — «—» for every sum, no change of a line
   const foreign = foreignJob(db, job.id);
   const money = (cents: number) => cashOr(foreign, cents, money0);
+  // #5146: the technician — what to do and how much of it, no price of a line
+  // (by the role, or by the lines: the server gave them without prices — a person made office before the first reload)
+  const hidden = jobPricesHidden(db, job.id);
+  const noPrice = foreign || hidden || hidesPrices(store.role);
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [orig, setOrig] = useState<Draft | null>(null);
@@ -59,7 +64,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
   useEffect(() => setRate(jobRateText(job)), [job.taxRateBps, job.taxRatePpm]);
   if (job.estimateId) return null;
   const lines = linesOf(db, job.id);
-  const editable = !foreign && linesEditable(job) && canEditJobMoney(store.role);
+  const editable = !foreign && !hidden && linesEditable(job) && canEditJobMoney(store.role);
   const exempt = jobClientExempt(db, job);
   const totals = totalOf(lines, job);
   // «Отменить» may be refused (an invoice went out meanwhile): then say why, nothing changes
@@ -110,20 +115,23 @@ export function JobLinesBlock({ job }: { job: Job }) {
 
   return (
     <View style={{ gap: space[2] }}>
-      <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" onPress={() => open()} /> : undefined} />
+      <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={() => open()} /> : undefined} />
       {lines.length ? (
         <Card>
           {lines.map((l) => (
             <View key={l.id} testID={`job-line-${l.id}`}>
               <ListRow
                 title={l.name}
-                subtitle={`${shownLineQty(l.quantity)}${foreign ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
-                right={foreign ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
+                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable || (noPrice && !foreign) ? "" : ` · ${t("job5.lines.noTax")}`}`}
+                right={noPrice ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
+                minHeight={component.rowCompact}
               />
             </View>
           ))}
-          {foreign ? null : (<>
+          {/* #5105: the technician reads the lines, never the job's totals */}
+          {noPrice ? null : (<>
+          <Divider />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
             <T v="body" tabular>{money(totals.subtotal)}</T>
@@ -145,7 +153,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
           </>)}
         </Card>
       ) : (
-        <T v="caption" tone="mut">{t("job5.lines.empty")}</T>
+        <T v="caption" tone="mut">{t(hidesPrices(store.role) ? "techPrice.noLines" : "job5.lines.empty")}</T>
       )}
       {editable && lines.length && exempt && !job.taxEnabled ? (
         <T v="caption" tone="mut">{t("job5.lines.exempt")}</T>

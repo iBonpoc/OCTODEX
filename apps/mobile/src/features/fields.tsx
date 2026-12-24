@@ -7,25 +7,51 @@ import { MAX_BPS, finished, needsResync, parseBps, parseBpsUpTo, parseCents, par
 import { useI18n } from "@/i18n";
 import { labelInside, registerFloatField, TextField } from "@/ui/controls";
 import { NumberBar } from "@/ui/numberField";
-import { withOptional } from "@/ui/floatLabelRule";
 import { T } from "@/ui/primitives";
 import type { FieldBinding } from "@/ui/requiredForm";
+import { requiredOf } from "@/ui/requiredLogic";
+import { CaptionedCtx } from "@/ui/requiredCtx";
+import { RequiredMark } from "@/ui/requiredMark";
 import { useFieldColumn } from "@/ui/surfaces";
 
-export function Labeled({ label: word, children, flex = 1, optional }: { label: string; children: ReactNode; flex?: number; /** #3760 (DS §11 п.4): « · необязательно» after the label (`isOptionalField`) */ optional?: boolean }) {
+export function Labeled({ label, children, flex = 1, required }: { label: string; children: ReactNode; flex?: number; /** #5229: for a control that cannot say it itself; a field with `required` / a form binding is seen */ required?: boolean }) {
   // in a column of fields (`FieldGroup`) the field takes its own height; in a row it shares the width (#1411)
   const column = useFieldColumn();
-  const { t } = useI18n();
-  const label = withOptional(word, optional, t("w3760.optional"));
   // #3760 wave 1 (DS §11 п.5): one text field — its label goes inside it and moves up (the floating label); no caption over it
-  const inside = labelInside(label, children);
+  const inside = labelInside(label, children, required);
   if (inside) return <View style={{ flex: column ? undefined : flex }}>{inside}</View>;
   return (
     <View style={{ flex: column ? undefined : flex, gap: space[1] }}>
+      <Captioned label={label} required={required}>
+        {children}
+      </Captioned>
+    </View>
+  );
+}
+
+/** the caption over a control with the «*» of a required one (DS §11 п.4, #5229) */
+function Captioned({ label, children, required }: { label: string; children: ReactNode; required?: boolean }) {
+  const star = required || requiredOf(children);
+  return (
+    <>
       <T v="caption" tone="mut">
         {label}
+        <RequiredMark on={star} />
       </T>
-      {children}
+      <CaptionedCtx.Provider value={star}>{children}</CaptionedCtx.Provider>
+    </>
+  );
+}
+
+/** a field of a sheet's form: as `Labeled`, but it takes its own height (no sharing of a row's width) */
+export function CaptionField({ label, children, required }: { label: string; children: ReactNode; required?: boolean }) {
+  const inside = labelInside(label, children, required);
+  if (inside) return inside;
+  return (
+    <View style={{ gap: space[1] }}>
+      <Captioned label={label} required={required}>
+        {children}
+      </Captioned>
     </View>
   );
 }
@@ -163,25 +189,25 @@ export function usePercentWords() {
   return (over: boolean, maxBps?: number) => (maxBps === undefined ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t("num.bad.percent")) : t(over ? "num.bad.over" : "num.bad.percentMax", { max: maxBps / 100 }));
 }
 
-export function MoneyField({ cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error }: { /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
+export function MoneyField({ cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
   const { t } = useI18n();
   const f = useParsedNumber({ value: cents, toText: centsToText, parse: parseCents, emptyValue: 0, onChange, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} />
+      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );
 }
 
-export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, unit, focusNow, onTyping, barNote, maxBps, onBad, onTyped, place, wordsBelow, testID, error }: { /** #5065: the screen's words for a right percent that does not fit, as `MoneyField` */ error?: string; bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: OnBad } & InRow) {
+export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, unit, focusNow, onTyping, barNote, maxBps, onBad, onTyped, place, wordsBelow, testID, error, required }: { required?: boolean; /** #5065: the screen's words for a right percent that does not fit, as `MoneyField` */ error?: string; bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: OnBad } & InRow) {
   const words = usePercentWords();
   const f = useParsedNumber({ value: bps, toText: bpsToText, parse: (s) => (maxBps === undefined ? parseBps(s) : parseBpsUpTo(s, maxBps)), emptyValue: 0, onChange, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );

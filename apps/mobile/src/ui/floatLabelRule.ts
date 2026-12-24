@@ -83,14 +83,6 @@ export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>
   return !p.big && !p.plate;
 }
 
-/**
- * #3760 (DS §11 п.4: «необязательно» в подписи у необязательных): with the examples gone, an optional field must say so in its own
- * label — «Фамилия · необязательно», inside the field and on the frame alike. A required one keeps its plain label.
- */
-export function withOptional(label: string, optional: boolean | undefined, word: string): string {
-  return optional ? `${label} · ${word}` : label;
-}
-
 export const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
 
 /** #5065: narrow fields side by side say what is wrong under the whole row — the words name their field: «Депозит: не больше 100 %» */

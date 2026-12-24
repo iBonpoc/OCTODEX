@@ -1,12 +1,12 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { docMoney } from "./rowLine";
 import { View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
-import type { CustomOption } from "@octo/estimating-engine";
+import { component, rhythm, space } from "@octo/design-tokens";
+import { priceGap, type CustomOption } from "@octo/estimating-engine";
 import { useI18n, type DictKey } from "@/i18n";
-import { useTheme } from "@/theme/ThemeProvider";
-import { Button, Segmented, TextField } from "@/ui/controls";
-import { Icon, Press, T } from "@/ui/primitives";
+import { Button, TextField } from "@/ui/controls";
+import { T } from "@/ui/primitives";
+import { GroupRow } from "@/ui/groupedList";
 import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
 import { MAX_OPTIONS, OPTION_NAME_MAX } from "@/features/estimateDoc";
@@ -17,10 +17,10 @@ export const OPTION_HELP_STEPS = [1, 2, 3, 4, 5] as const;
 type MoreKey = "recommend" | "rename" | "delete";
 
 /**
- * «Варианты для клиента» (DS §8.10, spec 39 §11.2.6, prototype v9): a heading and «?». One option — a line and «Добавить
- * вариант». Several — the segments, under them each option's total and «★ рекомендуем» (a press there picks it too, the
- * owner compares without switching), whose list is being edited, «Вариант — копия „…“» (pale at three: it says why) and
- * «Ещё» (recommend, rename, delete). The screen owns the document; this card only says what was asked.
+ * «Варианты для клиента» (DS §8.10, decisions of 23.12 in #5146): the heading with «?» right after it, a card per option — its
+ * name, sum and «⋯» (recommend, rename, delete), «★ рекомендуем · на $X дороже Good» under the name, the chosen one framed —
+ * and «＋ Добавить вариант» last. One option — the screen draws no block (the way in is its «⋯»).
+ * The screen owns the document; this block only says what was asked.
  */
 export function OptionsCard(p: {
   options: CustomOption[];
@@ -34,128 +34,100 @@ export function OptionsCard(p: {
   onPick: (id: string) => void;
   onCopy: () => void;
   onRecommend: (id: string, on: boolean) => void;
-  onRename: (name: string) => void;
-  onDelete: () => void;
+  onRename: (id: string, name: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const { t } = useI18n();
-  const { c } = useTheme();
   const toast = useToast();
   const [help, setHelp] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const moreRef = useRef<ComponentRef<typeof View>>(null);
-  const cur = p.options.find((o) => o.id === p.curId) ?? p.options[0]!;
-  const many = p.options.length > 1;
+  // whose menu it is — kept after it closes: the menu closes first and says what was picked a moment later (`menuPick`)
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const rowRefs = useRef(new Map<string, ComponentRef<typeof View>>());
   const full = p.options.length >= MAX_OPTIONS;
+  const first = p.options[0]!;
+  const of = p.options.find((o) => o.id === menuFor) ?? first;
 
   const items: MenuItem<MoreKey>[] = [
-    { key: "recommend", label: t(cur.recommended ? "est.var.recommendOff" : "est.var.recommend", { name: cur.name }), icon: "star", selected: !!cur.recommended, testID: "est-var-act-recommend" },
-    { key: "rename", label: t("est.var.rename", { name: cur.name }), icon: "pencil", testID: "est-var-act-rename" },
-    { key: "delete", label: t("est.var.delete", { name: cur.name }), icon: "trash", destructive: true, testID: "est-var-act-delete" },
+    { key: "recommend", label: t(of.recommended ? "est.var.recommendOff" : "est.var.recommend", { name: of.name }), icon: "star", selected: !!of.recommended, testID: "est-var-act-recommend" },
+    { key: "rename", label: t("est.var.rename", { name: of.name }), icon: "pencil", testID: "est-var-act-rename" },
+    { key: "delete", label: t("est.var.delete", { name: of.name }), icon: "trash", destructive: true, testID: "est-var-act-delete" },
   ];
   const onMore = (k: MoreKey) => {
+    // never another option: its own is gone (deleted meanwhile) — nothing is done
+    if (of.id !== menuFor) return;
+    const { id, name } = of;
+    const on = !of.recommended;
     setMenu(null);
     if (k === "recommend") {
-      p.onRecommend(cur.id, !cur.recommended);
-      if (!cur.recommended) toast.show(t("est.var.recommendedToast", { name: cur.name }));
-    } else if (k === "rename") setRenaming(cur.name);
-    else p.onDelete();
+      p.onRecommend(id, on);
+      if (on) toast.show(t("est.var.recommendedToast", { name }));
+    } else if (k === "rename") setRenaming({ id, name });
+    else p.onDelete(id);
   };
   // a name the client reads: not empty, not another option's (two «Good» side by side), at most OPTION_NAME_MAX characters
   const commitRename = () => {
-    const name = Array.from((renaming ?? "").trim()).slice(0, OPTION_NAME_MAX).join("").trim();
+    if (!renaming) return;
+    const name = Array.from(renaming.name.trim()).slice(0, OPTION_NAME_MAX).join("").trim();
     if (!name) return;
-    if (p.options.some((o) => o.id !== cur.id && o.name.trim().toLowerCase() === name.toLowerCase())) return void toast.show(t("est.var.nameTaken", { name }));
-    p.onRename(name);
+    if (p.options.some((o) => o.id !== renaming.id && o.name.trim().toLowerCase() === name.toLowerCase())) return void toast.show(t("est.var.nameTaken", { name }));
+    p.onRename(renaming.id, name);
     setRenaming(null);
+  };
+  /** the second line of a row: «★ рекомендуем · на $90.00 дороже Good» — each only where it is true */
+  const under = (o: CustomOption) => {
+    const gap = o.id === first.id ? null : priceGap(p.totals[o.id] ?? 0, p.totals[first.id] ?? 0);
+    const words = [o.recommended ? t("est.var.recommended") : null, gap ? t(gap.dearer ? "est5146.var.dearer" : "est5146.var.cheaper", { sum: docMoney(gap.cents), name: first.name }) : null].filter(Boolean).join(" · ");
+    return words ? [{ text: words, icon: o.recommended ? ("star" as const) : undefined, wrap: true, testID: o.recommended ? `est-var-rec-${o.id}` : `est-var-gap-${o.id}` }] : undefined;
   };
 
   return (
-    <View testID="est-variants">
-      <Card>
-        <RowView>
-          <T v="heading" style={{ flex: 1 }}>
-            {t("est.var.title")}
-          </T>
-          <HelpButton title={t("est.var.help")} onPress={() => setHelp(true)} testID="est-var-help" />
-        </RowView>
-        {!many ? (
-          <>
-            <T v="caption" tone="mut">
-              {t("est.var.one")}
-            </T>
-            {p.locked || p.clientScreen ? null : (
-              <View testID="est-var-add" style={{ alignSelf: "flex-start" }}>
-                <Button label={t("est.var.add")} icon="copy" variant="secondary" onPress={p.onCopy} />
-              </View>
-            )}
-          </>
-        ) : (
-          <>
-            <Segmented radio full equal label={t("est.var.pick")} testID="est-var-seg" value={cur.id} onChange={p.onPick} items={p.options.map((o) => ({ key: o.id, label: o.name || "—" }))} />
-            <RowView style={{ gap: space[1], alignItems: "stretch" }}>
-              {p.options.map((o) => (
-                <View key={o.id} style={{ flex: 1 }}>
-                  <Press
-                    onPress={() => p.onPick(o.id)}
-                    visibleHeight={size.hitMin}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${o.name}: ${docMoney(p.totals[o.id] ?? 0)}`}
-                    testID={`est-var-total-${o.id}`}
-                  >
-                    <View style={{ minHeight: size.hitMin, alignItems: "center", justifyContent: "center" }}>
-                      <T v="body" w={o.id === cur.id ? "semibold" : undefined} tone={o.id === cur.id ? "ink" : "mut"} tabular center>
-                        {docMoney(p.totals[o.id] ?? 0)}
-                      </T>
-                    </View>
-                  </Press>
-                  {o.recommended ? (
-                    // «★ рекомендуем» — a checkbox with the option's name (DS §8.10): a press takes the mark off
-                    <Press
-                      onPress={p.locked ? undefined : () => p.onRecommend(o.id, false)}
-                      visibleHeight={size.hitMin}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: true, disabled: !!p.locked }}
-                      accessibilityLabel={`${t("est.var.recommended")}: ${o.name}`}
-                      testID={`est-var-rec-${o.id}`}
-                    >
-                      <RowView style={{ gap: space[1], justifyContent: "center", minHeight: size.hitMin }}>
-                        <Icon name="star" s={size.iconXs} color={c.mut} />
-                        <T v="caption" tone="mut">
-                          {t("est.var.recommended")}
-                        </T>
-                      </RowView>
-                    </Press>
-                  ) : null}
-                </View>
-              ))}
-            </RowView>
-            {p.clientScreen ? null : (
-              <T v="caption" tone="mut">
-                {t("est.var.editing", { name: cur.name })}
-              </T>
-            )}
-            {p.locked || p.clientScreen ? null : (
-              <RowView style={{ flexWrap: "wrap" }}>
-                {full ? (
-                  // three already: the button is pale and does not copy; a press says why (DS §8.10)
-                  <View testID="est-var-copy-max" style={{ opacity: component.dimOpacity }}>
-                    <Button label={t("est.var.copy", { name: cur.name })} icon="copy" variant="ghost" accessibilityLabel={`${t("est.var.copy", { name: cur.name })}. ${t("est.var.max")}`} onPress={() => toast.show(t("est.var.max"))} />
-                  </View>
-                ) : (
-                  <View testID="est-var-copy">
-                    <Button label={t("est.var.copy", { name: cur.name })} icon="copy" variant="ghost" onPress={p.onCopy} />
-                  </View>
-                )}
-                <View ref={moreRef} collapsable={false} testID="est-var-more">
-                  <Button label={t("est.var.more")} icon="more" variant="ghost" accessibilityLabel={t("est.var.menu", { name: cur.name })} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMenu({ x, y, w, h }))} />
-                </View>
-              </RowView>
-            )}
-          </>
-        )}
-      </Card>
-      <Menu visible={!!menu} anchor={menu} items={items} title={t("est.var.menu", { name: cur.name })} onSelect={onMore} onClose={() => setMenu(null)} />
+    <View testID="est-variants" style={{ marginTop: space[3], gap: rhythm.headGap }}>
+      <RowView>
+        <View testID="est-var-title" style={{ flexShrink: 1 }}>
+          <T v="heading">{t("est.var.title")}</T>
+        </View>
+        {/* DS Б7: «?» right after the words it explains */}
+        <HelpButton title={t("est.var.help")} onPress={() => setHelp(true)} testID="est-var-help" />
+      </RowView>
+      <View style={{ gap: rhythm.cardGap }}>
+        {p.options.map((o) => (
+          <View
+            key={o.id}
+            testID={`est-var-row-${o.id}`}
+            collapsable={false}
+            ref={(el) => {
+              if (el) rowRefs.current.set(o.id, el);
+              else rowRefs.current.delete(o.id);
+            }}
+          >
+            <Card record selected={o.id === p.curId} style={{ padding: 0, gap: 0 }}>
+              <GroupRow
+                title={o.name || "—"}
+                value={docMoney(p.totals[o.id] ?? 0)}
+                lines={under(o)}
+                whole
+                onPress={() => p.onPick(o.id)}
+                testID={`est-var-total-${o.id}`}
+                current={o.id === p.curId}
+                actions={
+                  p.locked || p.clientScreen
+                    ? []
+                    : [{ icon: "more", a11y: t("est.var.menu", { name: o.name }), testID: `est-var-more-${o.id}`, onPress: () => rowRefs.current.get(o.id)?.measureInWindow((x: number, y: number, w: number, h: number) => { setMenuFor(o.id); setMenu({ x: x + w, y, w: 0, h }); }) }]
+                }
+              />
+            </Card>
+          </View>
+        ))}
+      </View>
+      {p.locked || p.clientScreen ? null : (
+        <View testID="est-var-copy" style={{ alignSelf: "flex-start", opacity: full ? component.dimOpacity : 1 }}>
+          {/* three already: pale, does not copy; a press says why (DS §8.10) */}
+          <Button label={t("est.var.add")} icon="plus" variant="ghost" accessibilityLabel={full ? `${t("est.var.add")}. ${t("est.var.max")}` : undefined} onPress={full ? () => toast.show(t("est.var.max")) : p.onCopy} />
+        </View>
+      )}
+      <Menu visible={!!menu} anchor={menu} items={items} title={t("est.var.menu", { name: of.name })} onSelect={onMore} onClose={() => setMenu(null)} />
       <Sheet visible={help} onClose={() => setHelp(false)} title={t("est.var.help")}>
         <View testID="est-var-help-sheet" style={{ gap: space[3] }}>
           {OPTION_HELP_STEPS.map((n) => (
@@ -181,9 +153,9 @@ export function OptionsCard(p: {
       </Sheet>
       <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} title={t("est.var.renameTitle")}>
         <View testID="est-var-rename" style={{ gap: space[3] }}>
-          <TextField type="title" value={renaming ?? ""} onChangeText={setRenaming} placeholder={t("est.var.renameTitle")} />
+          <TextField type="title" required value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} />
           <View testID="est-var-rename-done">
-            <Button label={t("ue.doneLine")} icon="check" full disabled={!(renaming ?? "").trim()} onPress={commitRename} />
+            <Button label={t("ue.doneLine")} icon="check" full disabled={!renaming?.name.trim()} onPress={commitRename} />
           </View>
         </View>
       </Sheet>

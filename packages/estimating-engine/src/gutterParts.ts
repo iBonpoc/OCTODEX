@@ -230,7 +230,8 @@ export interface GutterRules {
   splashCoilIn: number;
   /** downspouts are bought in sticks */
   dsStickIn: number;
-  /** offcuts of one downspout go into another of the same kind (first fit decreasing) */
+  /** an extension is cut from the offcuts of any downspout of its kind (first fit decreasing); off — only of its own. Never another downspout
+   *  (the founder 23.12: «из обрезков не красиво, только на экстендеры») */
   dsShareOffcuts: boolean;
   /** added to every downspout's length (PRD 06 ds_extension_ft) */
   dsExtensionIn: number;
@@ -313,8 +314,10 @@ export interface GutterRules {
   bendInBySize: Record<string, number>;
   /** …of a size not in the table */
   bendInDefault: number;
-  /** a downspout's estimate line is rounded up to this many feet, each downspout on its own; the sticks are not (Д1, Н8; 1 — whole
-   *  feet, 0 — as drawn) */
+  /** 10 ft a storey (version 16, #5149). `false` — a document of an estimate an older version wrote: its downspouts are counted as they were then
+   *  (the length with the bends rounded up, its sticks, joints and fasteners) — never a company's setting */
+  dsPerStory: boolean;
+  /** an OLD downspout's tear-off is rounded up to this many feet (Д1, Н8); a new one is counted by `downspoutOrderIn` (#5149) */
   dsRoundUpFt: number;
   /** offsets sold ready-made; others are marked custom */
   stdOffsetsIn: number[];
@@ -383,6 +386,7 @@ export const DEFAULT_GUTTER_RULES: GutterRules = {
   fieldBends: 3,
   bendInBySize: { "2x2": 6, "2x3": 6, "3x4": 6, "4x5": 6 },
   bendInDefault: 6,
+  dsPerStory: true,
   dsRoundUpFt: 10,
   stdOffsetsIn: [1, 2, 4],
   maxRunPerDownspoutIn: 480,
@@ -438,6 +442,7 @@ export function resolveGutterRules(over?: GutterRulesOverride): GutterRules {
   // the old single spacing a company set is its aluminum's (Н9: «старое expansionFt читается как шаг алюминия»), unless it set aluminum's own
   if (o.expansionJointIn !== undefined && o.expansionJointInByMetal?.aluminum === undefined) r.expansionJointInByMetal = { ...r.expansionJointInByMetal, aluminum: r.expansionJointIn };
   if (typeof r.hangerAtEnds !== "boolean") r.hangerAtEnds = d.hangerAtEnds;
+  if (typeof r.dsPerStory !== "boolean") r.dsPerStory = d.dsPerStory;
   if (!Number.isInteger(r.dsExtensionIn) || r.dsExtensionIn < 0) r.dsExtensionIn = 0;
   if (!Number.isInteger(r.wasteFt) || r.wasteFt < 0) r.wasteFt = d.wasteFt;
   if (!Number.isInteger(r.cutCornerAllowanceIn) || r.cutCornerAllowanceIn < 0) r.cutCornerAllowanceIn = d.cutCornerAllowanceIn;
@@ -500,7 +505,7 @@ export const WHY_RULES = [
   "sealant_points", "solder_points", "flux_per_solder", "gas_per_points", "abrasive_per_points", "soda_per_job",
   "rivets_per_joints", "ds_joint_screws", "ds_screws_per_ds", "joint_screws", "kit_screws", "kit_anchors", "hangers_spacing", "kit_per_hanger",
   "ds_straps_per_ds", "flat_coil_straps", "touch_up_per_color", "corner_allowance", "coil_reserve", "bend_in_place",
-  "ds_round_up", "ds_sticks", "slip_joints", "outlet_per_ds", "endcap_free_end", "splash_guard_inside", "splash_guard_outlet", "expansion_joint",
+  "ds_per_story", "ds_round_up", "ds_sticks", "slip_joints", "outlet_per_ds", "endcap_free_end", "splash_guard_inside", "splash_guard_outlet", "expansion_joint",
   "guard_pieces", "adapter_per_bottom", "soldering_kit", "solder_work",
 ] as const;
 export type WhyRule = (typeof WHY_RULES)[number];
@@ -525,6 +530,7 @@ export interface CoilBreakdown {
 }
 
 export type GutterAdvice =
+  /** a joined line (its first run's id, the whole line's length and downspouts) short of downspouts, #5149 */
   | { code: "run_long_for_downspouts"; runId: string; lengthIn: number; downspouts: number }
   | { code: "expansion_joint"; runId: string; joints: number }
   | { code: "downspout_without_run"; downspoutId: string }
@@ -660,13 +666,42 @@ class Acc {
   }
 }
 
-/** Downspout length (inches) by the rules. */
+/** the length a person typed, whole inches; none, an empty (`null`) or a 0 field — not typed: the downspout is counted by its storeys (#5149) */
+export function typedHeightIn(ds: { heightIn?: number | null }): number | undefined {
+  const w = typeof ds.heightIn === "number" && Number.isFinite(ds.heightIn) ? Math.round(ds.heightIn) : 0;
+  return w > 0 ? w : undefined;
+}
+
+/** Downspout length (inches) by the rules: what the wall fasteners and an old one's tear-off are counted by. */
 export function downspoutLengthIn(ds: MeasuredDownspout, story: number, rules: GutterRules): number {
-  if (ds.heightIn !== undefined) return ds.heightIn + rules.dsExtensionIn;
-  story = dsStoryOf(ds, story);
-  // onto the lower roof: from this eave down to the roof one story below
-  const stories = ds.bottom.kind === "lower_roof" ? Math.max(story - 1, 0) : story;
+  // before 10 ft a storey an empty or 0 length counted as 0 — an estimate of then stays as it was
+  const typed = rules.dsPerStory ? typedHeightIn(ds) : ds.heightIn;
+  if (typed !== undefined) return typed + rules.dsExtensionIn;
+  const st = dsStoryOf(ds, story);
+  const stories = rules.dsPerStory ? dsStoriesDown(ds, st) : ds.bottom.kind === "lower_roof" ? Math.max(st - 1, 0) : st;
   return stories * rules.storyHeightIn + rules.dsExtensionIn;
+}
+
+/** the piece a downspout is counted in — 10 ft (the founder 23.12) */
+export const DS_PIECE_IN = 120;
+/** what is cut for a downspout, inches: the length the person typed, else exactly 10 ft a storey — never the company's storey height, its extra
+ *  pipe or the bends */
+export function downspoutNeedIn(ds: MeasuredDownspout, runStory: number): number {
+  return typedHeightIn(ds) ?? dsStoriesDown(ds, dsStoryOf(ds, runStory)) * DS_PIECE_IN;
+}
+/**
+ * The downspout of the ESTIMATE, inches — the one number of the estimate, the drawing's review, the crew's sheet, the canvas and the window
+ * (#5149, the founder 23.12: «В смете считай 10 фит даунспота на этаж. Обычно он обрезается, но остаток редко используется»): 10 ft for every
+ * storey it goes down; a length the person typed (`heightIn`) — whole 10 ft pieces up (14 → 20).
+ */
+export function downspoutOrderIn(ds: MeasuredDownspout, runStory: number): number {
+  return Math.ceil(downspoutNeedIn(ds, runStory) / DS_PIECE_IN) * DS_PIECE_IN;
+}
+
+/** how many storeys a downspout from storey `story` goes down: to the ground — all of them, onto a lower roof — one less; from the 1st storey
+ *  there is no roof below — to the ground (said by the advice `lower_roof_from_first_story`) */
+export function dsStoriesDown(ds: Pick<MeasuredDownspout, "bottom">, story: number): number {
+  return ds.bottom.kind === "lower_roof" ? Math.max(story - 1, 1) : story;
 }
 
 /** a downspout's storey: its own (G2) when it is a whole number 1…4, else its gutter's */
@@ -675,10 +710,24 @@ export function dsStoryOf(ds: Pick<MeasuredDownspout, "story">, runStory: number
 }
 
 /**
- * Sticks to buy for downspouts of one kind: every downspout takes its full sticks, the remainders share
- * sticks first fit decreasing (an offcut serves only a shorter piece; pieces are never joined from offcuts).
+ * Sticks to buy for downspouts of one kind (#5149, the founder 23.12): each pipe — the whole sticks its length needs (`needIn`, 14 ft of 15 ft
+ * sticks — 1); what is cut off never goes into another pipe. An extension takes an offcut it fits in — of any pipe of the kind, or only of its
+ * own (`shareOffcuts` off) — else a cut of a new stick (#4190, as before).
  */
-export function downspoutSticks(lengthsIn: number[], stickIn: number, shareOffcuts = true): number {
+export function dsKindSticks(pipes: readonly { needIn: number; extIn: number }[], loose: readonly number[], stickIn: number, shareOffcuts = true): number {
+  if (!okPos(stickIn)) throw new Error("stick length must be whole inches > 0");
+  const of = (p: { needIn: number }) => Math.ceil(p.needIn / stickIn);
+  const off = (p: { needIn: number }) => of(p) * stickIn - p.needIn;
+  const sticks = pipes.reduce((n, p) => n + of(p), 0);
+  if (!shareOffcuts) return sticks + pipes.reduce((n, p) => n + (p.extIn > off(p) ? Math.ceil(p.extIn / stickIn) : 0), 0) + downspoutSticks([...loose], stickIn, false);
+  return sticks + downspoutSticks([...pipes.map((p) => p.extIn), ...loose], stickIn, true, pipes.map(off).filter((x) => x > 0));
+}
+
+/**
+ * Sticks to buy for cuts of one kind: every cut takes its full sticks, the remainders share sticks first fit decreasing (an offcut serves only a
+ * shorter cut; cuts are never joined from offcuts). `offcuts` — what is there already.
+ */
+export function downspoutSticks(lengthsIn: number[], stickIn: number, shareOffcuts = true, offcuts: readonly number[] = []): number {
   if (!okPos(stickIn)) throw new Error("stick length must be whole inches > 0");
   lengthsIn = lengthsIn.map((l) => Math.max(0, Math.round(l)));
   if (!shareOffcuts) return lengthsIn.reduce((n, l) => n + Math.ceil(l / stickIn), 0);
@@ -689,7 +738,7 @@ export function downspoutSticks(lengthsIn: number[], stickIn: number, shareOffcu
     const r = l % stickIn;
     if (r > 0) rest.push(r);
   }
-  const free: number[] = [];
+  const free: number[] = [...offcuts].sort((a, b) => a - b);
   for (const r of rest.sort((a, b) => b - a)) {
     const i = free.findIndex((f) => f >= r);
     if (i >= 0) free[i] = free[i]! - r;
@@ -722,7 +771,7 @@ export function outletSplashRun<R extends Pick<MeasuredRun, "id" | "size" | "ins
   return r && r.install !== false && r.size ? r : undefined;
 }
 
-export const GUTTER_PARTS_VERSION = "15"; // 15: #5149 (the founder 16.11, §2.14) — defaults: an end cap and a section joint no fasteners (were 2 and 4), an outlet 2 (was 4), a corner 1 sealant point (was 2; a copper or zinc one — 1 solder point), 20 points a tube (was 8); a downspout bent on site 1 point; #4622 — an old Rain Chain's tear-off; // 14: #4704 (the founder 19.12) — defaults: a corner 5 rivets (was 6 cut, 8 strip and prefab), no waste (was 10 ft), a downspout strap on any wall 2 wall screws + 2 anchors and 2 #8 screws of the downspout's colour; formulas unchanged; // 13: #4191 — a flex extension is one piece (ea, 1), not feet; its length is the crew's only; // 12: #4197 PR-2b — a splash guard on the gutter under an outlet only (`splashGuardOn`, rule `splash_guard_outlet`); a drawing without it counts as before; // 11: #4190 — an extension's length is bought as pipe: the downspout sticks (`dsstick`, the supplier's «Order materials» sheet) include it; the estimate, the joints and the extension's piece are as before; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
+export const GUTTER_PARTS_VERSION = "16"; // 16: #5149 (the founder 23.12) — a downspout is exactly 10 ft a storey, a typed length in whole 10 ft pieces (`downspoutOrderIn`); the bends on site, the storey's height and the extra pipe add no piece, an offcut goes into an extension only, a pipe onto a lower roof from the 1st storey goes to the ground; // 15: #5149 (the founder 16.11, §2.14) — defaults: an end cap and a section joint no fasteners (were 2 and 4), an outlet 2 (was 4), a corner 1 sealant point (was 2; a copper or zinc one — 1 solder point), 20 points a tube (was 8); a downspout bent on site 1 point; #4622 — an old Rain Chain's tear-off; // 14: #4704 (the founder 19.12) — defaults: a corner 5 rivets (was 6 cut, 8 strip and prefab), no waste (was 10 ft), a downspout strap on any wall 2 wall screws + 2 anchors and 2 #8 screws of the downspout's colour; formulas unchanged; // 13: #4191 — a flex extension is one piece (ea, 1), not feet; its length is the crew's only; // 12: #4197 PR-2b — a splash guard on the gutter under an outlet only (`splashGuardOn`, rule `splash_guard_outlet`); a drawing without it counts as before; // 11: #4190 — an extension's length is bought as pipe: the downspout sticks (`dsstick`, the supplier's «Order materials» sheet) include it; the estimate, the joints and the extension's piece are as before; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
 
 /**
  * How a downspout's elbows are made (spec 33-gutters-consumption §2.1 п.2, founder 16.11 «гнут по месту только гладкий
@@ -782,7 +831,7 @@ export function fieldElbowsOf(ds: Pick<MeasuredDownspout, "shape" | "dsStyle" | 
   return own.length ? own : defaultElbowsFor(ds, rules);
 }
 
-/** a downspout's estimate length: rounded up to the step, inches (Д1); a step of 0 or less — as it is */
+/** an old downspout's tear-off length: rounded up to the step, inches (Д1); a step of 0 or less — as it is */
 export function dsRoundedIn(lengthIn: number, stepFt: number): number {
   const step = stepFt * 12;
   return step > 0 ? Math.ceil(lengthIn / step) * step : lengthIn;
@@ -815,7 +864,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   input = {
     ...input,
     runs: input.runs.map((r) => ({ ...r, story: storey(r.id, r.story), lengthIn: whole(r.id, "lengthIn", r.lengthIn)!, guardsIn: whole(r.id, "guardsIn", r.guardsIn), hangerSpacingIn: spacingOrNone(r.id, r.hangerSpacingIn) })),
-    downspouts: input.downspouts.map((d) => ({ ...d, heightIn: whole(d.id, "heightIn", d.heightIn), bottom: { ...d.bottom, lengthIn: whole(d.id, "bottom.lengthIn", d.bottom.lengthIn) } })),
+    downspouts: input.downspouts.map((d) => ({ ...d, heightIn: rules.dsPerStory && !d.heightIn ? undefined : whole(d.id, "heightIn", d.heightIn), bottom: { ...d.bottom, lengthIn: whole(d.id, "bottom.lengthIn", d.bottom.lengthIn) } })),
     chains: input.chains?.map((c) => ({ ...c, story: storey(c.id, c.story), lengthIn: whole(c.id, "lengthIn", c.lengthIn) })),
   };
   // «Только снять» (spec 73): what only comes off leaves the measurement here — only its tear-off is counted (below). A corner with
@@ -1058,12 +1107,12 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   }
 
   const dsPerRun = new Map<string, number>();
-  // the sticks of a kind: each downspout's piece (its pipe + its extension, #4190), the downspouts counted apart from the extension's inches
-  const sticksByKind = new Map<string, { attrs: Record<string, string>; lengths: number[]; downspouts: number; extIn: number }>();
-  const addSticks = (key: string, attrs: Record<string, string>, pieceIn: number, downspouts: number, extIn: number) => {
-    const k = sticksByKind.get(key);
-    if (k) { k.lengths.push(pieceIn); k.downspouts += downspouts; k.extIn += extIn; }
-    else sticksByKind.set(key, { attrs: { ...attrs, stickIn: String(rules.dsStickIn) }, lengths: [pieceIn], downspouts, extIn });
+  // the sticks of a kind: each downspout's pipe to order with its extension (#4190), and the extensions of another downspout's colour (`loose`)
+  const sticksByKind = new Map<string, { attrs: Record<string, string>; pipes: { needIn: number; pipeIn: number; extIn: number }[]; loose: number[] }>();
+  const kindSticks = (key: string, attrs: Record<string, string>) => {
+    const k = sticksByKind.get(key) ?? { attrs: { ...attrs, stickIn: String(rules.dsStickIn) }, pipes: [], loose: [] };
+    sticksByKind.set(key, k);
+    return k;
   };
   const strips = new Map<string, { attrs: Record<string, string>; inches: Dec; straps: number; perStrapIn: number }>();
   for (const ds of input.downspouts) {
@@ -1098,27 +1147,29 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
       }
       continue;
     }
-    if (ds.bottom.kind === "lower_roof" && dsStoryOf(ds, run.story) <= 1 && ds.heightIn === undefined) advice.push({ code: "lower_roof_from_first_story", downspoutId: ds.id });
-    // the wall's length (fasteners) and the downspout's: bending on site eats downspout (§2.2), the estimate rounds it up (Д1)
+    if (ds.bottom.kind === "lower_roof" && dsStoryOf(ds, run.story) <= 1 && typedHeightIn(ds) === undefined) advice.push({ code: "lower_roof_from_first_story", downspoutId: ds.id });
+    // the wall's length (fasteners) and the downspout's: bending on site eats downspout (§2.2); what is billed — 10 ft a storey
     const lenIn = downspoutLengthIn(ds, run.story, rules);
     const fb = fieldBendOf(ds, rules);
     const pipeIn = lenIn + fb.addedIn;
-    const billIn = dsRoundedIn(pipeIn, rules.dsRoundUpFt);
+    const needIn = downspoutNeedIn(ds, run.story);
+    const orderIn = rules.dsPerStory ? downspoutOrderIn(ds, run.story) : dsRoundedIn(pipeIn, rules.dsRoundUpFt);
     const sz = [ds.shape, ds.size, ...(ds.dsStyle ? [ds.dsStyle] : [])].join(".");
     const color = ds.color ?? "-";
     const dsAttrs = { shape: ds.shape, size: ds.size, ...(ds.dsStyle ? { dsStyle: ds.dsStyle } : {}), material: ds.material, ...(ds.gauge ? { gauge: ds.gauge } : {}), ...(ds.finish ? { finish: ds.finish } : {}), ...(ds.color ? { color: ds.color } : {}) };
     const dsKey = [sz, ds.material, ...(ds.gauge ? [seg(ds.gauge)] : []), color].join(".");
-    acc.add({ key: `ds.${dsKey}`, section: "downspouts", unit: "ft", use: "estimate", kind: "material", attrs: dsAttrs }, ft(dec(billIn)),
+    acc.add({ key: `ds.${dsKey}`, section: "downspouts", unit: "ft", use: "estimate", kind: "material", attrs: dsAttrs }, ft(dec(orderIn)),
       // every downspout of the line says it (one that needed no rounding too): the reason's feet are always the line's (§2.13)
-      rules.dsRoundUpFt > 1 ? { rule: "ds_round_up", params: { downspouts: 1, lengthIn: pipeIn, stepFt: rules.dsRoundUpFt, ft: billIn / 12 }, setting: "dsRoundUpFt" } : undefined);
+      rules.dsPerStory ? { rule: "ds_per_story", params: { downspouts: 1, lengthIn: pipeIn, stepFt: DS_PIECE_IN / 12, ft: orderIn / 12 } }
+        : rules.dsRoundUpFt > 1 ? { rule: "ds_round_up", params: { downspouts: 1, lengthIn: pipeIn, stepFt: rules.dsRoundUpFt, ft: orderIn / 12 }, setting: "dsRoundUpFt" } : undefined);
     // #4190: an extension is the bottom elbow and a cut of the same pipe — its length is bought as pipe (the sticks only: the estimate,
     // the joints, the fasteners and the extension's own piece are as before). Of this downspout's colour — one piece with its pipe (bent on
     // site it goes on; «own offcuts» cuts it from its own); of another colour (set by hand) — a piece of the sticks of that colour
     const ext = ds.bottom.kind === "extension" && (ds.bottom.lengthIn ?? 0) > 0 ? ds.bottom.lengthIn! : 0;
     const extColor = ds.bottom.color;
     const extOwn = ext > 0 && (!extColor || extColor === ds.color);
-    addSticks(dsKey, dsAttrs, pipeIn + (extOwn ? ext : 0), 1, extOwn ? ext : 0);
-    if (ext > 0 && !extOwn) addSticks([sz, ds.material, ...(ds.gauge ? [seg(ds.gauge)] : []), extColor].join("."), { ...dsAttrs, color: extColor! }, ext, 0, ext);
+    kindSticks(dsKey, dsAttrs).pipes.push({ needIn, pipeIn, extIn: extOwn ? ext : 0 });
+    if (ext > 0 && !extOwn) kindSticks([sz, ds.material, ...(ds.gauge ? [seg(ds.gauge)] : []), extColor].join("."), { ...dsAttrs, color: extColor! }).loose.push(ext);
     if (fb.bends > 0 && rules.bentDsSealant > 0 && !soldered(ds.material)) seal(painted(ds) && ds.color ? ds.color : "-", "bentDownspouts", "perBentDownspout", 1, rules.bentDsSealant);
     if (fb.bends > 0)
       acc.add({ key: "labor.bend", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "bend" } }, fb.bends,
@@ -1136,7 +1187,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
 
     // downspout joints: every stick, elbow, offset, reducer and the bottom piece joins the one above; a bend on site is no piece
     // and no part (§2.1 п.3, п.5)
-    let pieces = Math.ceil(pipeIn / rules.dsStickIn);
+    let pieces = Math.ceil((rules.dsPerStory ? needIn : pipeIn) / rules.dsStickIn);
     const ready = bendOf(ds) === "ready";
     for (const e of (ready ? ds.elbows ?? defaultElbowsFor(ds, rules) : []) as NonNullable<MeasuredDownspout["elbows"]>) {
       if (e.qty <= 0) continue;
@@ -1214,10 +1265,13 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   if ((tornRuns.length || tornDs.length || tornChains.length) && rules.haulLine && input.haul !== false)
     acc.add({ key: "labor.haul", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "haul" } }, 1);
 
-  for (const { attrs, lengths, downspouts, extIn } of sticksByKind.values()) {
+  for (const { attrs, pipes, loose } of sticksByKind.values()) {
     const key = `dsstick.${[attrs.shape, attrs.size, ...(attrs.dsStyle ? [attrs.dsStyle] : []), attrs.material, ...(attrs.gauge ? [seg(attrs.gauge)] : []), attrs.color ?? "-"].join(".")}`;
-    const sticks = downspoutSticks(lengths, rules.dsStickIn, rules.dsShareOffcuts);
-    acc.add({ key, section: "downspouts", unit: "ea", use: "purchase", kind: "material", attrs }, sticks, { rule: "ds_sticks", params: { downspouts, lengthIn: lengths.reduce((a, b) => a + b, 0), stickIn: rules.dsStickIn, shared: rules.dsShareOffcuts ? 1 : 0, sticks, ...(extIn > 0 ? { extensionIn: extIn } : {}) }, setting: "dsStickIn" });
+    const sticks = rules.dsPerStory
+      ? dsKindSticks(pipes, loose, rules.dsStickIn, rules.dsShareOffcuts)
+      : downspoutSticks([...pipes.map((p) => p.pipeIn + p.extIn), ...loose], rules.dsStickIn, rules.dsShareOffcuts);
+    const extIn = [...pipes.map((p) => p.extIn), ...loose].reduce((a, b) => a + b, 0);
+    acc.add({ key, section: "downspouts", unit: "ea", use: "purchase", kind: "material", attrs }, sticks, { rule: "ds_sticks", params: { downspouts: pipes.length, lengthIn: pipes.reduce((a, p) => a + (rules.dsPerStory ? p.needIn : p.pipeIn), 0) + extIn, stickIn: rules.dsStickIn, shared: rules.dsShareOffcuts ? 1 : 0, sticks, ...(extIn > 0 ? { extensionIn: extIn } : {}) }, setting: "dsStickIn" });
   }
   for (const [key, { attrs, inches, straps, perStrapIn }] of strips) {
     const f = ft(inches).ceil();
@@ -1247,7 +1301,24 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   for (const r of input.runs) {
     const n = dsPerRun.get(r.id) ?? 0;
     if (n === 0 && !r.ends.some((e) => e.kind !== "cap")) advice.push({ code: "run_without_downspout", runId: r.id });
-    if (n > 0 && r.lengthIn > n * rules.maxRunPerDownspoutIn) advice.push({ code: "run_long_for_downspouts", runId: r.id, lengthIn: r.lengthIn, downspouts: n });
+  }
+  // #5149: the one rule of the number — a downspout for every started `maxRunPerDownspoutIn` of a JOINED line (the runs that share a corner; a
+  // corner is of one storey), as the drawing counts it (`checks.ts` `dsNeed`); not of each run on its own. A run ending in a straight join
+  // does not say whose end it meets — such a line's length is not known here, so nothing is said of it (the drawing's own check says)
+  const lineOf = new Map(input.runs.map((r) => [r.id, r.id]));
+  const headOf = (id: string): string => { let x = id; while (lineOf.get(x) !== x) x = lineOf.get(x)!; return x; };
+  const cornerRun = new Map<string, string>();
+  for (const r of input.runs) for (const e of r.ends) if (e.kind === "corner") {
+    const o = cornerRun.get(e.cornerId);
+    if (o === undefined) cornerRun.set(e.cornerId, r.id); else lineOf.set(headOf(r.id), headOf(o));
+  }
+  const lines = new Map<string, MeasuredRun[]>();
+  for (const r of input.runs) lines.set(headOf(r.id), [...(lines.get(headOf(r.id)) ?? []), r]);
+  for (const line of lines.values()) {
+    if (line.some((r) => r.ends.some((e) => e.kind === "join"))) continue;
+    const lengthIn = line.reduce((s, r) => s + r.lengthIn, 0);
+    const have = line.reduce((s, r) => s + (dsPerRun.get(r.id) ?? 0), 0);
+    if (have > 0 && have < Math.ceil(lengthIn / rules.maxRunPerDownspoutIn)) advice.push({ code: "run_long_for_downspouts", runId: line[0]!.id, lengthIn, downspouts: have });
   }
 
   // purchase: gutter stock with corner allowance and waste, whole feet (seamless coil) or sections.

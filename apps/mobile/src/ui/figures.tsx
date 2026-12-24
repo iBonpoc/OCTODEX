@@ -90,7 +90,7 @@ function TrioCell({ f }: { f: Fig }) {
 /** a value column on the right of a FigureRow; `tone` — a status word («Просрочен 9 дн» bad) */
 export type FigureCol = { label: string; value: string; tone?: StatusName };
 
-export function FigureRow({ title, line, icon, lead, cols, status, onPress, testID, tone, iconTone, avatar }: {
+export function FigureRow({ title, line, icon, lead, cols, value, status, onPress, testID, tone, iconTone, avatar }: {
   title: string;
   line?: string;
   /** the icon in the square 40 */
@@ -99,6 +99,8 @@ export function FigureRow({ title, line, icon, lead, cols, status, onPress, test
   lead?: string;
   /** the columns «word / value» on the right */
   cols?: FigureCol[];
+  /** #5105 (the visit's «Материалы»): a sum alone on the right, before the «›» — no word over it */
+  value?: string;
   status?: { status: StatusName; label: string };
   /** the row opens something: «›» on the right when there are no columns */
   onPress?: () => void;
@@ -113,7 +115,7 @@ export function FigureRow({ title, line, icon, lead, cols, status, onPress, test
   const { c, name: themeName } = useTheme();
   const k = component.figureRow;
   const warm = tone === "warn" ? c.status.warn : null;
-  const said = [title, line, ...(cols ?? []).map((x) => `${x.label} ${x.value}`), status?.label].filter(Boolean).join(", ");
+  const said = [title, line, ...(cols ?? []).map((x) => `${x.label} ${x.value}`), value, status?.label].filter(Boolean).join(", ");
   const body = (
     <View
       style={{
@@ -165,6 +167,11 @@ export function FigureRow({ title, line, icon, lead, cols, status, onPress, test
           </T>
         </View>
       ))}
+      {value ? (
+        <T v="body" w="bold" tabular numberOfLines={1} style={{ flexShrink: 0 }}>
+          {value}
+        </T>
+      ) : null}
       {status ? <StatusPill status={status.status} label={status.label} /> : null}
       {onPress && !cols?.length && !status && !warm ? <Icon name="chevronRight" s={size.iconMd} color={c.mut} /> : null}
     </View>

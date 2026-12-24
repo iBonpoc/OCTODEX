@@ -2,7 +2,7 @@ import type { Mode } from "@/data/store";
 import { estimateWaitOf } from "./estimateRemind";
 import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
-import { canCopyRejectedEstimate, seeCosts } from "./access";
+import { mayCopyRejected, seeCosts } from "./access";
 import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
 import { daysOverdue, daysSince, isOverdue, minutesSince, visitContext } from "@/data/selectors";
 import type { CancelledVisit, DB, ID, Role, Task } from "@/data/types";
@@ -20,7 +20,7 @@ import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
 import { foreignJob } from "./foreignDeal";
 import type { DictKey } from "@/i18n";
-import { rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
+import { copyMoves, rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
 import { canOpen } from "@/nav/roles";
 import { canReview, missedCount, visitMissed, visitSettings } from "./checklist";
 import { failedPhotos } from "@/data/photoUpload";
@@ -114,12 +114,15 @@ const SUBJECT_PATH: Record<Task["subjectType"], string> = { lead: "/lead", custo
 export const rejectedLabel = (r: Pick<RejectedOp, "what" | "labelKey">): DictKey => (r.labelKey ?? `att.rejected.${r.what}`) as DictKey;
 
 /** what to do about a refused change: «Открыть» → «Подключить» for who may open where it leads, else «ask the owner» */
-export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: RejectedOp["kind"]; reason?: RejectedOp["reason"]; estimateEdit?: RejectedOp["estimateEdit"] }, role: Role, mayCopy = true): DictKey =>
+export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: RejectedOp["kind"]; labelKey?: string; reason?: RejectedOp["reason"]; estimateEdit?: RejectedOp["estimateEdit"] }, role: Role, mayCopy = true): DictKey =>
   // #2657: the edits are kept right here — copy or reset them (not «open the estimate»: its edits are not there); who may not make the
   // copy (a tech where he is not assigned, #2674 Б2′) is told the office does
   r.reason === "estimate_signed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.choice.why" : "est.rej.choice.whyOffice") :
   // #795: another phone saved or sent it first — the edits kept here the same way
   r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.changed.why" : "est.rej.changed.whyOffice") :
+  // #5152: the estimate is not on the server, all of it is kept here; no client or address to put it to — how to get one
+  // #5245: …or it has another client there
+  copyMoves(r) && r.estimateEdit ? (mayCopy && r.reason === "estimate_client_changed" ? "est.rej.clientChanged.why" : mayCopy ? (r.labelKey === "est.rej.editsNotSaved" ? "est.rej.editsNotSaved.why" : "est.rej.notSaved.why") : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
   // a refusal we can explain: its own words (outboxRejected REJECT_REASONS)
   r.reason ? rejectReasonKey(r.reason, r.kind) :
   // settings changed by someone else first: not «the module is off» — read again, make the change again (review #374 №3)
@@ -158,6 +161,28 @@ export function noShowsToPlan(db: Pick<DB, "visits" | "cancelledVisits" | "jobs"
   });
 }
 
+/**
+ * #5124 (orchestrator 23.12, from the CRM review): the order of «Требует действия» — the Home's card and «Все» are one list.
+ * 0 money the server refused → 1 the client waits for our reply → 2 today's visit late or without a tech → 3 deposit and overdue
+ * → 4 estimates → 5 the rest; inside a tier — `score`.
+ */
+export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number {
+  switch (it.kind) {
+    case "rejected": return 0;
+    case "lead": return 1;
+    case "late": return 2;
+    case "unassigned": return it.label === "att.unassigned" ? 2 : 5;
+    case "deposit":
+    case "overdue": return 3;
+    case "estimate":
+    case "estimateSign":
+    case "estimateExpired":
+    case "estimateDeclined": return 4;
+    default: return 5;
+  }
+}
+export const byUrgency = (a: AttentionItem, b: AttentionItem): number => attentionTier(a) - attentionTier(b) || b.score - a.score;
+
 /** "Требует внимания" / triage queue: everything that needs a human decision now, most urgent first. */
 /** a refused money change is always first: above every other score (a lead waiting N minutes is 1000 + N, review #263 №1) */
 export const REJECTED_SCORE = Number.MAX_SAFE_INTEGER;
@@ -171,7 +196,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       // the right to copy is the role's alone (access.canCopyRejectedEstimate looks at the role and his visits, never at the mode), so «cloud» here
       // gives the same answer as the window's `store.mode` (#2674 Ж2)
       id: `rej-${r.id}`, kind: "rejected", refId: r.id, name: "", label: rejectedLabel(r), params: r.what === "module" ? { count: r.count ?? 0 } : {}, chip: "att.rejectedChip",
-      status: "bad", amountCents: r.amountCents, score: REJECTED_SCORE, href: r.href, ...(r.what === "module" || r.reason ? { hint: rejectedHint(r, role, r.estimateEdit ? canCopyRejectedEstimate(db, { role, mode: "cloud", me: db.me }, r.estimateEdit.propertyId, now) : true) } : {}),
+      status: "bad", amountCents: r.amountCents, score: REJECTED_SCORE, href: r.href, ...(r.what === "module" || r.reason ? { hint: rejectedHint(r, role, r.estimateEdit ? mayCopyRejected(db, { role, mode: "cloud", me: db.me }, r, now) : true) } : {}),
       ...(r.estimateEdit && rejectedKeepUntil(r.at) != null ? { hintUntil: rejectedKeepUntil(r.at)! } : {}),
     });
   }
@@ -380,7 +405,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // the client signed → «sign the contract», only for those who may sign for the company
     if (e.status === "awaiting_countersign") {
       if (canCountersign(db, db.me))
-        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.approval?.totalCents ?? e.totalCents, score: 960 });
+        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.pricesHidden ? undefined : e.approval?.totalCents ?? e.totalCents, score: 960 });
       continue;
     }
     // declined by the company after the client signed: change it or close the lead (the lead itself does not change)
@@ -454,7 +479,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
   // #4986 PR-3: a job of another person's deal of a salesman keeps its card (a visit, the plan) — without a sum (it is not real there)
   const shown = out.map((x) => (x.amountCents !== undefined && JOB_KINDS.has(x.kind) && foreignJob(db, x.refId) ? { ...x, amountCents: undefined } : x));
-  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort((a, b) => b.score - a.score);
+  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort(byUrgency);
 }
 
 /** the kinds whose refId is a job */

@@ -136,8 +136,8 @@ export default function Team() {
       {device === "phone" ? <CardList>{people.map(card)}</CardList> : <CardGrid>{people.map(card)}</CardGrid>}
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("team.invite")}>
         <View style={{ gap: space[3] }}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("co.personName")} icon="user" />
-          <TextField type="email" value={email} onChangeText={setEmail} placeholder={t("co.email")} icon="mail" />
+          <TextField type="name" value={name} onChangeText={setName} placeholder={t("co.personName")} icon="user" required />
+          <TextField type="email" value={email} onChangeText={setEmail} placeholder={t("co.email")} icon="mail" required />
           {!cloud ? <TextField type="phone" value={phone} onChangeText={setPhone} placeholder={t("co.phone")} icon="phone" /> : null}
           <ChoiceChips
             value={kind}
@@ -202,7 +202,7 @@ function LinkSheet({ link, onClose }: { link: LinkFor; onClose: () => void }) {
   );
 }
 
-/** a pending invitation: «Отправить ещё раз» (a new link, the old one stops) and «Отменить приглашение» (asks first) */
+/** a pending invitation: «Отправить ещё раз» (a new link, the old one stops) and «Отозвать приглашение» (asks first) */
 function InviteSheet({ member, onClose, onLink, origin }: { member: Member | null; onClose: () => void; onLink: (l: LinkFor) => void; origin: string }) {
   const store = useStore();
   const { t } = useI18n();

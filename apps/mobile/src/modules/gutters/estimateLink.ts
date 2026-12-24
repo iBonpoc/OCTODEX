@@ -19,11 +19,13 @@ import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
+import { madeUpCost } from "./prices";
 import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
 import { appendixIdOf } from "./docAppendix";
+import { lastWritten } from "./estimateVersion";
 import { uuidV5 } from "./uuid5";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
@@ -107,14 +109,7 @@ function withSection<O extends EstimateDoc["options"][number]>(o: O, measurement
 export function estimateOfMeasurement(db: Pick<DB, "estimates">, measurementId: string): Estimate | undefined {
   const mine = db.estimates.filter((e) => e.status !== "declined" && hasLinesOf(e, measurementId));
   const open = mine.filter((e) => !SIGNED.has(e.status));
-  // the one written last (the cloud lists estimates by id — a random order, review M8b №3); ties: the later in the list
-  const lastWrite = (e: Estimate) =>
-    (e.doc?.options ?? []).flatMap((o) => o.lines).filter((l) => ofMeasurement(l, measurementId)).reduce((m, l) => {
-      const a = sourceOf(l)?.at;
-      return typeof a === "string" && a > m ? a : m;
-    }, "");
-  const pool = open.length ? open : mine;
-  return pool.reduce<Estimate | undefined>((best, e) => (!best || lastWrite(e) >= lastWrite(best) ? e : best), undefined);
+  return lastWritten(open.length ? open : mine, measurementId);
 }
 
 /**
@@ -257,8 +252,11 @@ export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<P
     lines: o.lines.map((l) => {
       const m = ms.find((x) => ofMeasurement(l, x.id));
       const r = m ? repricedLine(l, m.now) : null;
-      if (r) changed = true;
-      return r ?? l;
+      if (!r) return l;
+      changed = true;
+      // #5146: the price moved, the item is still a sample — an older build's made-up cost does not stay beside the new price
+      if (madeUpCost(db.catalog ?? [], r)) delete r.unitCostCents;
+      return r;
     }),
   }));
   return changed ? { ...e.doc, options } : null;

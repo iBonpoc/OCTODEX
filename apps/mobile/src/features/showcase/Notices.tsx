@@ -3,11 +3,11 @@ import { View } from "react-native";
 import { motion, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { Button } from "@/ui/controls";
+import { Button, Segmented } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Empty, SectionTitle, SyncBadge } from "@/ui/surfaces";
-import { EmptyFilter, EmptySearch, NotFound, PageNotFound } from "@/ui/emptyStates";
+import { EmptyFilter, EmptySearch, LoadFailed, NotFound, PageNotFound } from "@/ui/emptyStates";
 import { DemoBadge } from "@/features/DemoBadgeView";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
@@ -15,6 +15,7 @@ import { CrashView } from "@/features/CrashScreen";
 import { SECTIONS } from "./registry";
 import { localUndo, TOO_LATE } from "@/data/undo";
 import { QueueLine } from "@/ui/queueLine";
+import { Skeleton, useSkeleton, type SkeletonShape } from "@/ui/skeleton";
 import { queueLine } from "@/ui/queueLineRules";
 import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -55,10 +56,13 @@ export function NoticesSection() {
         <EmptySearch testID="showcase-state-search-filter" q="Roof" inFilter={{ onShowAll: () => setPressed(t("ui.emptySearch.showAll")) }} />
         <NotFound testID="showcase-state-notfound" title={t("ds.state.notFoundTitle")} listLabel={t("ds.state.notFoundBtn")} onList={() => setPressed(t("ds.state.notFoundBtn"))} />
         <PageNotFound testID="showcase-state-page" />
+        <LoadFailed testID="showcase-state-load-failed" onRetry={async () => setPressed(t("load.failed.retry"))} />
         <View testID="showcase-state-pressed">
           <T v="caption">{pressed ? t("ds.state.pressed", { name: pressed }) : t("ds.hap.none")}</T>
         </View>
       </View>
+      {/* DS §13 «Скелетон» (#5132): the shapes, and the live clock — 300 ms of nothing, then at least 500 ms */}
+      <SkeletonSample />
       {/* DS Б9, §15.3 (#957): the screen's state — one banner, the tone's icon + words, one action; «✕» only on info */}
       {/* DS §13 «Экран сбоя» (#1555): what the root's ErrorBoundary draws when the app itself fails */}
       <Card>
@@ -74,15 +78,15 @@ export function NoticesSection() {
           <T v="caption" tone="mut">{t("ds.banner.hint")}</T>
           <Banner tone="warn" testID="showcase-banner-warn" title={t("ds.banner.warnTitle")} hint={t("ds.banner.warnHint")} action={{ label: t("ds.banner.warnBtn"), onPress: () => setPressed(t("ds.banner.warnBtn")) }} />
           {/* #4403 (§15.3): compact with `wordsInMenu` — the words in «⋯» at every width, a press on the line is the action: the title
-              with its count stays whole (the estimate editor's problem banners over «Итого» from 820) */}
+              with its count stays whole (the estimate editor's «Нет цены: 1 · себестоимости: 2», #5146: `facts` — each count keeps whole) */}
           <Banner
             tone="warn"
             compact
             wordsInMenu
             testID="showcase-banner-words-in-menu"
-            title={t("est.prob.noCostTitle", { n: 3 })}
-            hint={t("est.prob.noCostHint")}
-            action={{ label: t("est.prob.noCostAction"), onPress: () => setPressed(t("est.prob.noCostAction")) }}
+            title={`${t("est5146.noPrice", { n: 1 })} · ${t("est5146.noCost", { n: 2 })}`}
+            facts={[t("est5146.noPrice", { n: 1 }), t("est5146.noCostAfter", { n: 2 })]}
+            action={{ label: t("est.np.action"), onPress: () => setPressed(t("est.np.action")) }}
           />
           {/* #4028 (§15.3): one line 44 over a busy screen; the warn is put away by a decision («Так задумано»), on the phone in «⋯» */}
           {compactShown ? (
@@ -135,6 +139,7 @@ export function NoticesSection() {
           <StatusNote tone="info" testID="showcase-status-info">{t("ds.status.info")}</StatusNote>
           <StatusNote tone="warn" testID="showcase-status-warn">{t("ds.status.warn")}</StatusNote>
           <StatusNote tone="bad" v="body" testID="showcase-status-bad">{t("ds.status.bad")}</StatusNote>
+          <StatusNote tone="bad" v="body" action={{ label: t("c5105.open"), onPress: () => toast.show(t("ds.note.toastText")), testID: "showcase-status-action" }}>{t("ds.status.bad")}</StatusNote>
         </View>
       </Card>
       <Card>
@@ -220,6 +225,41 @@ export function NoticesSection() {
           <DemoBadge always />
         </View>
       </Card>
+    </View>
+  );
+}
+
+function SkeletonSample() {
+  const { t } = useI18n();
+  const [shape, setShape] = useState<SkeletonShape>("list");
+  const [waiting, setWaiting] = useState(false);
+  const phase = useSkeleton(waiting);
+  // the sample's «answer» comes after one pulse
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setWaiting(false), motion.skeletonCycle);
+    return () => clearTimeout(id);
+  }, [waiting]);
+  return (
+    <View testID="showcase-skeleton" style={{ gap: space[3] }}>
+      <T v="heading">{t("ds.skel.title")}</T>
+      <T v="caption" tone="mut">{t("ds.skel.hint")}</T>
+      <Segmented<SkeletonShape>
+        testID="showcase-skeleton-shape"
+        value={shape}
+        onChange={setShape}
+        items={[
+          { key: "list", label: t("ds.skel.list") },
+          { key: "overview", label: t("ds.skel.overview") },
+          { key: "page", label: t("ds.skel.page") },
+        ]}
+      />
+      <Button label={t("ds.skel.replay")} variant="secondary" onPress={() => setWaiting(true)} testID="showcase-skeleton-play" />
+      {phase === "content" ? (
+        <Skeleton shape={shape} label={t("brand.boot.loading")} testID="showcase-skeleton-still" />
+      ) : phase === "skeleton" ? (
+        <Skeleton shape={shape} label={t("brand.boot.loading")} testID="showcase-skeleton-live" />
+      ) : null}
     </View>
   );
 }

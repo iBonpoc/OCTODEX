@@ -35,6 +35,11 @@ export interface EditorScreenProps {
   /** unsaved changes: «назад» asks first */
   dirty: boolean;
   back: () => void;
+  /**
+   * #5119: the save may ask something first and stay (a question over the form). Then the guard is not lifted by the press: the screen
+   * calls `leave.current()` right before it goes. A form left without it still asks «Сохранить изменения?».
+   */
+  leave?: { current: (() => void) | null };
   /** a finger starts to scroll the page (passed to Screen: an open row of the estimate folds and keeps what is typed, DS §8.3) */
   onScrollBegin?: () => void;
   preview?: boolean;
@@ -49,9 +54,10 @@ export function EditorScreen(p: EditorScreenProps) {
   // #2853: every «back» with edits asks first (./useLeaveGuard.tsx)
   // #4661 PR-3: the question's «Сохранить» is the screen's own main step — a missing field still shows why and the screen stays
   const { back, lift, sheet } = useLeaveGuard({ dirty: p.dirty, back: p.back, preview: p.preview, save: () => doSave() });
+  if (p.leave) p.leave.current = lift;
   // a ready main step (a save) leaves the screen itself: the guard steps aside for it
   function doSave() {
-    if (stepLeaves(p.save)) lift();
+    if (!p.leave && stepLeaves(p.save)) lift();
     p.save.onPress();
   }
   const save: MainAction = { ...p.save, onPress: doSave };

@@ -1,3 +1,4 @@
+import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
@@ -7,10 +8,10 @@ import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
 import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
-import type { CatalogItem, EstimateBase, EstimateDoc, EstimateTemplate } from "@/data/types";
+import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -21,14 +22,14 @@ import { swipeHintDue, useSwipeHint } from "@/features/estimate/swipeHint";
 import { SortableList, type DropResult } from "@/features/SortableList";
 import { withLooseTarget, type Drop } from "@/features/sortable";
 import { swipes } from "@/features/estimate/swipeState";
-import { SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
+import { LooseHeader, SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
 import { OptionsCard } from "@/features/estimate/OptionsCard";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
 import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
-import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
+import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
 import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
@@ -52,7 +53,7 @@ import type { IconKey } from "@/ui/primitives";
 import { dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
-import { canServe, visibleClients } from "@/features/clients";
+import { canServe, sameClient, visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { foldByTap, foldStart, foldStep, type FoldState } from "@/ui/totalFold";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
@@ -62,15 +63,16 @@ import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays"
 import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
-import { draftCtx, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { clientOpened, clientToFollow } from "@/data/estimateClient";
+import { draftCtx, editClient, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
-import { barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "@/features/estimate/editSession";
+import { barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
-import { docProblems, nextProblem, type LineProblem } from "@/features/estimate/lineProblems";
+import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -89,7 +91,9 @@ export default function EstimateBuilderScreen() {
   const key = draftsKey(mode === "cloud", auth.company?.companyId, auth.userId);
   const drafts = useEstimateDrafts(key ?? `${"octo.drafts.v1."}unknown`);
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
-  if (id && db.estimates.some((e) => e.id === id) && !canSeeEstimate(db, { role, mode, me: db.me }, id))
+  // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
+  const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
+  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me })))
     return (
       <Screen title={t("ue.newTitle")}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
@@ -143,14 +147,17 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!draft || existing || !params.leadId) return draft;
     return draftTarget(draft, { customer: (id) => db.customers.some((c) => c.id === id && !c.mergedIntoId), property: (id, cid) => db.properties.some((p) => p.id === id && p.customerId === cid) }, { customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, leadClient: db.leads.find((l) => l.id === params.leadId)?.customerId });
   });
-  const [customerId, setCustomerId] = useState(fromEdit?.customerId ?? existing?.customerId ?? kept?.customerId ?? params.customerId ?? leadPlan?.customerId);
-  const [propertyId, setPropertyId] = useState(fromEdit?.propertyId ?? existing?.propertyId ?? kept?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
+  // #5245: whose estimate it is, and the client the edit began from (the save says whether the person changed him)
+  const [editAt] = useState(() => editClient(existing, fromEdit));
+  const [customerId, setCustomerId] = useState(editAt.customerId ?? kept?.customerId ?? params.customerId ?? leadPlan?.customerId);
+  const [propertyId, setPropertyId] = useState(editAt.propertyId ?? kept?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
   const picked = isPicked(pickedId, customerId, db.customers);
   /** #2381: the estimate's `savedAt` when its edit began (kept in the draft): the conflict is «the store's savedAt ≠ this» */
   const [baseSavedAt, setBaseSavedAt] = useState<string | undefined>(() => (existing ? (fromEdit ? fromEdit.baseSavedAt : markOf(existing)) : undefined));
   // #795: the server's version this edit began from (kept with the edit's draft) — the save carries it, the server refuses one made
   // from an older version (another phone saved meanwhile) instead of writing over it; it moves with baseSavedAt («Мои», «Сбросить»)
   const [baseServer, setBaseServer] = useState<EstimateBase | undefined>(() => (existing ? (fromEdit ? fromEdit.baseServer : existing.serverVersion) : undefined));
+  const [clientFrom, setClientFrom] = useState<EstimateClientOpened | undefined>(editAt.from);
   // E3 (S5t): a template to start from — given by the templates screen, or picked in «С чего начать?»
   const seeCosts = seesCosts(db, store.role, store.mode);
   // #1837: what a write carries — a template's costs the phone holds go into the estimate (and back) unless the server
@@ -161,7 +168,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // §12 №10: the builder edits a template's lines (no client; «Сохранить шаблон») — the director and the office only
   // fixed when the screen opens: a template archived meanwhile (a sync) must not turn this into a new estimate (security check №2)
   const [tplEdit] = useState(() => (!existing && !given && params.editTemplate && canEditEstimateTemplates(store.role) ? templates.find((x) => x.id === params.editTemplate) : undefined));
-  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module) : null));
+  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices) : null));
   const [templateId, setTemplateId] = useState<string | undefined>(draft ? draft.templateId : given?.id);
   const [checkPrice, setCheckPrice] = useState<string[]>(draft?.checkPrice ?? fromTpl?.checkPrice ?? []);
   // lines that were hidden and came priced (a template line took the catalog price): shown to the client again — the mark stays until the row is opened
@@ -270,9 +277,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [opened, setOpened] = useState(() => ({ snapshot: draftSnapshot(held), restored: !!draft }));
   useEffect(() => {
     if (!ctx) return;
-    const d: EstimateDraft = { ctx, at: new Date().toISOString(), estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, ...(notClients.length ? { notClients } : {}), ...(picked ? { picked } : {}), ...(leadClient ? { leadClient } : {}), ...(isEditCtx(ctx) ? { baseSavedAt, ...(baseServer ? { baseServer } : {}) } : {}) };
+    const d: EstimateDraft = { ctx, at: new Date().toISOString(), estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, ...(notClients.length ? { notClients } : {}), ...(picked ? { picked } : {}), ...(leadClient ? { leadClient } : {}), ...(isEditCtx(ctx) ? { baseSavedAt, ...(baseServer ? { baseServer } : {}), ...(clientFrom ? { clientFrom } : {}) } : {}) };
     setDrafts((list) => nextDrafts(list, d, opened, Date.now()), keyOfDrafts);
-  }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt, baseServer, notClients, leadClient, picked]);
+  }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt, baseServer, clientFrom, notClients, leadClient, picked]);
   /** #2381: there are edits not saved («Отменить» shows only then — founder 21.11): this place's draft is on the phone */
   const dirty = !!ctx && !tplEdit && drafts.list.some((x) => x.ctx === ctx);
   const [dialog, ask] = useConfirm();
@@ -311,7 +318,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // typed before stay (DS §8.13 «набранное не теряется»; code review: the empty editor replaced them)
     if (x && (inEditor || hasContent(doc))) return void addTemplate(x, hasContent(doc));
     if (x) {
-      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module);
+      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
       const ci = Math.max(0, r.doc.options.findIndex((o) => o.recommended));
       // the estimate's Terms stay: a template never carries them (spec 40 §7)
       setDoc(doc.terms !== undefined ? { ...r.doc, terms: doc.terms } : r.doc);
@@ -780,8 +787,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setFocusRow({ id: l.id, field: "name" });
     setOpenId(l.id);
   };
-  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove });
-  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove };
+  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: (_id: string) => {} });
+  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: latest.current.toNextProblem };
   const sectionApi = useMemo<SectionApi>(
     () => ({
       // folding a section closes the open row first: a wrong row speaks and stays, the section does not fold over it
@@ -816,6 +823,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       openInCatalog: (id) => latest.current.openInCatalog(id),
       nextQty: (id) => latest.current.nextQty(id),
       nextLine: (id) => latest.current.nextLine(id),
+      nextProblem: (id) => latest.current.toNextProblem(id),
       // «⋯ → Выше / Ниже»: the same move as the sheet's «Выше» / «Ниже» (its «Вернуть»)
       shift: (id, dir) => latest.current.doMove(id, dir < 0 ? "__up__" : "__down__"),
     }),
@@ -837,11 +845,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setCur(doc.options.length);
     toast.show(t("est.var.copied", { name, from: option.name }));
   };
-  const removeOption = () => {
+  // what stands on the screen now — «Вернуть» is pressed later than the deletion, the person may have gone on
+  const shown = useRef({ options: doc.options, chosen: option.id, open: !!openId });
+  shown.current = { options: doc.options, chosen: option.id, open: !!openId };
+  const removeOption = (id: string) => {
     if (doc.options.length < 2) return;
     if (!leaveRow()) return;
-    const id = option.id;
     const at = doc.options.findIndex((o) => o.id === id);
+    const wasChosen = option.id === id;
     // «Вернуть» puts back only this option at its place; the edits made since stay (DS §15.2)
     let removed: CustomOption | null = null;
     setDoc((d) => {
@@ -850,16 +861,20 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       removed = o;
       return { ...d, options: withoutOption(d.options, id).options };
     });
-    setCur(withoutOption(doc.options, id).cur);
-    toast.show(t("est.var.deleted"), localUndo(() => {
+    // the chosen one stays chosen; deleting the chosen one goes to its neighbour
+    const rest = withoutOption(doc.options, id);
+    const keep = rest.options.findIndex((o) => o.id === option.id);
+    setCur(keep < 0 ? rest.cur : keep);
+    // #5146: down to one — say what the client sees now
+    toast.show(t(rest.options.length < 2 ? "est5146.var.oneLeft" : "est.var.deleted"), localUndo(() => {
+      const now = shown.current;
+      // to the one put back — only when it was the chosen one; a line open meanwhile keeps the person where he types
+      const take = wasChosen && !now.open;
       const back = removed;
-      if (!back) return;
-      setDoc((d) => {
-        if (d.options.length >= MAX_OPTIONS || d.options.some((x) => x.id === back.id)) return d;
-        const i = Math.min(at, d.options.length);
-        return { ...d, options: [...d.options.slice(0, i), back, ...d.options.slice(i)] };
-      });
-      setCur(at);
+      const r = back && putOptionBack(now.options, back, at, now.chosen, take);
+      if (!r) return void toast.show(t("common.undoLate")); // three are there again: say so, never in silence
+      setDoc((d) => ({ ...d, options: putOptionBack(d.options, back, at, now.chosen, take)?.options ?? d.options }));
+      setCur(r.cur);
     }));
   };
   /** «Из шаблона…» (the empty editor) and «⋯ → Добавить из шаблона…»: the open row settles first, then the list of templates */
@@ -874,7 +889,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
    * number; «Добавлено позиций: N · Вернуть» takes out only what came (the edits since stay); «Кол-во» of the first that came
    */
   const addTemplate = (x: EstimateTemplate, typed: boolean) => {
-    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module);
+    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
     const a = appendTemplate(doc, r.doc, cur);
     const before = doc.options.length;
     setDoc(a.doc);
@@ -914,7 +929,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setCur(i);
   };
   const setRecommended = (id: string, on: boolean) => setDoc((d) => ({ ...d, options: recommend(d.options, id, on) }));
-  const renameOption = (name: string) => setOption((o) => ({ ...o, name }));
+  const renameOption = (id: string, name: string) => setDoc((d) => ({ ...d, options: d.options.map((o) => (o.id === id ? { ...o, name } : o)) }));
   /** «Экран для клиента» (DS §8.3): cost, profit, the spend of hidden lines and «Только для вас» go from the screen */
   const [clientScreen, setClientScreen] = useState(false);
   /** «Итого ˅» of the phone's panel: open or folded (the screen's own state, not remembered) */
@@ -923,48 +938,29 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [fold, setFold] = useState<FoldState>(foldStart);
   /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
   const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
-  // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one banner per kind here; the button opens the
+  // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
   // first such line at the field to fix, the next press the next one (round), in whichever option it stands
   const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
-  // the line each banner showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
-  const [probLast, setProbLast] = useState<Record<LineProblem, string | null>>({ noPrice: null, noCost: null });
+  const queue = useMemo(() => problemQueue(problems), [problems]);
+  // the stop it showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
+  const [probLast, setProbLast] = useState<{ lineId: string; kind: LineProblem } | null>(null);
   // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
   const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost" }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
-  const showProblem = (k: LineProblem) => {
-    const next = nextProblem(problems[k], probLast[k], docOrder);
-    if (!next) return;
-    const x = next.line;
-    setProbLast((s) => ({ ...s, [k]: x.lineId }));
+  const goProblem = (list = queue) => {
+    const x = nextProblem(list, probLast, docOrder);
+    if (!x) return;
+    // as a tap on another row: the open one settles first (its catalog save; a wrong number keeps it open and says why)
+    if (openId !== x.lineId && !leaveRow()) return;
+    setProbLast({ lineId: x.lineId, kind: x.kind });
     if (x.optionIndex !== cur) setCur(x.optionIndex);
     setOpenId(x.lineId);
     // #5146 п.9: not `focusRow` — the cursor at the mount started the keyboard together with the scroll; the row does both in turn
     setFocusRow(null);
-    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: k === "noPrice" ? "price" : "cost" }));
+    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: x.kind === "noPrice" ? "price" : "cost" }));
   };
-  const problemBanner = (k: LineProblem) => {
-    const n = problems[k].length;
-    if (!n || signed || clientScreen) return null;
-    const label = t(k === "noPrice" ? "est.np.action" : "est.prob.noCostAction");
-    return (
-      <Banner
-        key={k}
-        testID={`est-problem-${k}`}
-        tone="warn"
-        // from 820 (no bottom bar: the main step stands in the totals' column under them) — one line 44 each: two full banners pushed
-        // «Отправить» under the first screen (design review of #4403 №2: 1088 of 900 on 1280). The words go into «⋯» and a press on the
-        // line is the action (`wordsInMenu`): beside a button the title was cut to «Без себесто…», the number lost. The phone — full
-        compact={!barShown}
-        wordsInMenu
-        // «1 из 2» — which line the press opens (design review: the step's words live in the action, unseen in the compact line); the
-        // same dictionary words as the full banner's button, without the action's own words
-        count={!barShown && n > 1 ? t("est.prob.step", { label: "", i: nextProblem(problems[k], probLast[k], docOrder)!.place, n }).replace(/^\s*·\s*/, "") : undefined}
-        title={t(k === "noPrice" ? "est.prob.noPriceTitle" : "est.prob.noCostTitle", { n })}
-        hint={t(k === "noPrice" ? "est.prob.noPriceHint" : "est.prob.noCostHint")}
-        action={{ label: n > 1 ? t("est.prob.step", { label, i: nextProblem(problems[k], probLast[k], docOrder)!.place, n }) : label, onPress: () => showProblem(k) }}
-      />
-    );
-  };
+  /** #5146: «Далее» in the last field to fill of a line that line opened — the next one */
+  latest.current.toNextProblem = (id: string) => goProblem(queue.filter((x) => x.lineId !== id));
   const totalRows = totalsRows({ totals, allOptional, own: seeCosts && !clientScreen, costKnown: costComplete(option) });
   const toggleClientScreen = (on: boolean) => {
     setClientScreen(on);
@@ -975,6 +971,24 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // a signed estimate: its rows do not open (DS §8.3)
   // one rule with the card, /p/ and the PDF: a signature on it, or a status after signing (review of #1376)
   const signed = isSignedEstimate(existing);
+  // #5146 (founder 23.12): one line names both, only what is missing; only «no price» stops the
+  // send, who does not see costs has no word of them. The phone: in the bottom bar over the buttons, so nothing moves when it goes;
+  // from 820 — over «Итого».
+  // both at once — «Нет цены: 1 · себестоимости: 2», one line on a phone; the screen reader hears both whole
+  const problemSaid = [...(problems.noPrice.length ? [t("est5146.noPrice", { n: problems.noPrice.length })] : []), ...(problems.noCost.length ? [t("est5146.noCost", { n: problems.noCost.length })] : [])];
+  const problemFacts = problemSaid.length > 1 ? [problemSaid[0]!, t("est5146.noCostAfter", { n: problems.noCost.length })] : problemSaid;
+  const problemRow =
+    problemFacts.length && !signed && !clientScreen ? (
+      <Banner
+        testID="est-problems"
+        tone="warn"
+        compact
+        wordsInMenu
+        title={problemSaid.join(" · ")}
+        facts={problemFacts}
+        action={{ label: t(problems.noPrice.length ? "est.np.action" : "est5146.setCost"), onPress: () => goProblem() }}
+      />
+    ) : null;
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
   // #4499: the client's card this row opens — a client that is there (not a lead's one still to be made) and that this role sees
   // (a tech whose client is not his: no press — never a closed screen)
@@ -1008,6 +1022,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setOpened({ snapshot: draftSnapshot(fresh), restored: false });
     setBaseSavedAt(markOf(live));
     setBaseServer(live.serverVersion);
+    setClientFrom(clientOpened(live));
     setDoc(fresh.doc);
     setCur(Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
     setTitle(fresh.title);
@@ -1020,6 +1035,39 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** Р2: «Оставить черновик» of a signed estimate — the screen shows the estimate AS SAVED (signed: its lines and total), the edits
    *  stay on the phone and the line says so; nothing of the draft is drawn as if it were the estimate */
   const [keptAside, setKeptAside] = useState(false);
+  // #5245 С6: the estimate got another client (a moved lead, an edit on another phone) and nobody chose one here — the editor goes on with him,
+  // his address, his tax and Terms, and says so
+  const next = customerId && propertyId && existing?.status !== "approved" && !keptAside && !tplEdit ? clientToFollow(db, existing, { customerId, propertyId }, clientFrom, clientLocked) : undefined;
+  const nextClient = next ? db.customers.find((x) => x.id === next.customerId) : undefined;
+  /** the estimate's client as of the last render: what a question on the screen was opened over may be old by its answer */
+  const clientNow = useRef<EstimateClientAt | undefined>(undefined);
+  clientNow.current = existing;
+  const clientMoved = () => !!existing && !!clientNow.current && (clientNow.current.customerId !== existing.customerId || clientNow.current.propertyId !== existing.propertyId);
+  /** …and what the person pressed is not done: why (the screen shows him by then, the next press goes with him) */
+  const sayMoved = () => {
+    const his = db.customers.find((x) => x.id === clientNow.current?.customerId);
+    toast.show(his ? t("ue.clientChanged", { name: his.name }) : t("k1.conflictQ"));
+  };
+  useEffect(() => {
+    if (!next || !nextClient || !existing) return;
+    const other = !sameClient(db, customerId, next.customerId);
+    // no edits here and another save there: the whole estimate as it is now
+    if (!dirty && markOf(existing) !== baseSavedAt) resetToSaved();
+    else {
+      // Terms nobody touched follow him — of an estimate sent meanwhile too: this text is the first client's
+      const terms = other && doc.terms !== undefined ? store.estimateTermsOnClientChange(doc.terms, { from: { customerId, leadId: leadOf }, to: { customerId: next.customerId, leadId: leadOf } }) : doc.terms;
+      const his = terms === doc.terms ? doc : { ...doc, terms };
+      // only the client moved: that alone is no edit of the person's
+      if (!dirty) setOpened({ snapshot: draftSnapshot({ ...held, ...next, doc: his }), restored: false });
+      setDoc(his);
+      setCustomerId(next.customerId);
+      setPropertyId(next.propertyId);
+      setClientPicker(false);
+      setClientFrom(clientOpened(existing));
+    }
+    if (other) toast.show(t("ue.clientChanged", { name: nextClient.name }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next?.customerId, next?.propertyId, nextClient?.id]);
   const keepAside = () => {
     const live = db.estimates.find((e) => e.id === estimateId);
     if (!live) return;
@@ -1033,6 +1081,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setTitle(fresh.title);
     setCustomerId(fresh.customerId);
     setPropertyId(fresh.propertyId);
+    setClientFrom(clientOpened(live));
     setTemplateId(fresh.templateId);
     // (Б-1 of review 3: every part of the held state as in the snapshot — a «проверить цену» or «в каталог» of the edit left on the
     // screen made the screen differ from the snapshot, and the draft was overwritten with the signed estimate)
@@ -1079,6 +1128,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** «Сделать копию с правками» (#2381 §11 п.2): a NEW estimate from the edits — the same client and property, no lead (it is won),
    *  no template; the edit's draft goes only once the copy is in; «Отменить» on the toast takes the copy out and the draft back */
   const copyWithEdits = (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }) => {
+    // #5245: the client changed under the question — never a copy to the first one
+    if (clientMoved()) return void sayMoved();
     const id = uid();
     const was = drafts.list.find((x) => x.ctx === ctx);
     // Р8: the copy is a NEW estimate — the company's Terms in its client's language (termsForNew), not the signed one's
@@ -1105,7 +1156,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
   };
   /** what stands between «Готово» and the save — editSession.gateBeforeSave; "go" — save */
-  const checkBeforeSave = async (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }, answered?: "await"): Promise<"go" | "stop"> => {
+  const checkBeforeSave = async (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }, answered?: "await"): Promise<"go" | "mine" | "stop"> => {
     const live = db.estimates.find((e) => e.id === estimateId);
     const g = gateBeforeSave({ isEdit: isEditCtx(ctx), live, base: baseSavedAt, dirty, storeLoaded: store.companyLoaded });
     // the question answered already («Сохранить и снять подпись» at the opening): not asked a second time (review 3)
@@ -1130,7 +1181,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const k = await ask({ title: t("k1.conflictQ"), text: live?.savedAt ? t("k1.conflictText", { time: time(live.savedAt) }) : undefined, actions: [{ key: "mine", label: t("k1.mine"), tone: "primary", testID: "k1-conflict-mine" }, { key: "theirs", label: t("k1.theirs"), testID: "k1-conflict-theirs" }, { key: "back", label: t("k1.back"), tone: "cancel", testID: "k1-conflict-back" }], testID: "k1-conflict-ask" });
     if (k === "theirs") resetToSaved();
     // Р4: only «Мои правки» goes on; «Назад» and Esc stay with the edits, nothing saved
-    return takeMine(k) ? "go" : "stop";
+    return takeMine(k) ? "mine" : "stop";
   };
   /** #1832: «Готово» of an estimate in the red asks only when the loss is new or deeper than in the saved version (lossGrew); «Отправить»
    *  never asks (DS Б3: no dialog at the send) — the send sheet says it; who does not see costs — never */
@@ -1138,6 +1189,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (send) return "go";
     const loss = lossCheck(clean, seeCosts);
     if (!loss || !lossGrew(existing?.doc ? lossCheck(existing.doc, seeCosts) : null, loss)) return "go";
+    // #5146: the client looks at this screen — not a word and not a figure of the loss: first out of the mode, then the usual question
+    if (clientScreen) {
+      const out = await ask({
+        title: t("est5146.exit.q"),
+        actions: [{ key: "back", label: t("k1.back"), tone: "cancel", testID: "est-client-exit-back" }, { key: "exit", label: t("est5146.exit.go"), tone: "primary", testID: "est-client-exit-go" }],
+        testID: "est-client-exit-ask",
+      });
+      if (out !== "exit") return "stop";
+      toggleClientScreen(false);
+    }
     const k = await ask({
       title: t("est.loss.saveQ"),
       text: lossWords(loss, t, docMoney),
@@ -1152,7 +1213,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
-    const stale = !!existing?.doc && !!customer && JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc);
+    // (or its Terms went over to the client it got since — #5245)
+    const stale = !!existing?.doc && !!customer && (JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc) || (!keptAside && termsFollowed({ dirty, mark: baseSavedAt, live: existing, terms: doc.terms })));
     if (existing && (keptAside || doneAction({ existing: true, dirty, stale, status: existing.status }) === "close")) {
       if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
       return void back();
@@ -1198,7 +1260,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     savingRef.current = true;
     const clean: EstimateDoc = exemptDoc({ ...docWith(settled.option), options: docWith(settled.option).options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, customer.taxExempt);
     // #2381: signed meanwhile, or saved on another phone — asked first; nothing is lost («стоп» keeps the edits on the phone)
-    if ((await checkBeforeSave(clean, customer, property, answered)) === "stop") {
+    const gate = await checkBeforeSave(clean, customer, property, answered);
+    if (gate === "stop") {
       savingRef.current = false;
       return;
     }
@@ -1207,6 +1270,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if ((await askLoss(clean, send)) === "stop") {
       savingRef.current = false;
       return;
+    }
+    // #5245: the client changed while a question was open — the tax and Terms here are the first one's: said, the next press saves
+    if (clientMoved()) {
+      savingRef.current = false;
+      return void sayMoved();
     }
     haptics.success();
     const catalogUndos = writeCatalog(settled.newItems);
@@ -1224,7 +1292,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         : store.saveEstimate({
             id: estimateId, customerId: made?.customerId ?? customer.id, propertyId: made?.propertyId ?? property.id, doc: clean, leadId: params.leadId, templateId,
             // #795: the version this edit began from (none for a new estimate — then the store has none either)
-            ...(existing ? { base: baseServer ?? null } : {}),
+            ...(existing ? { base: baseOfSave({ base: baseServer, mark: baseSavedAt, live: existing, mine: gate === "mine" }) ?? null, ...(clientFrom ? { clientFrom } : {}) } : {}),
             title: title.trim() || estimateTitle(clean, t("ue.title")),
           });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
@@ -1246,8 +1314,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** #2381 §11 п.1: opened with the edits of an estimate that got signed meanwhile, saved on another phone or deleted — asked ONCE
    *  (the draft never hangs on for good); a store not loaded yet (Р5) — asked once it is */
   const askedAtOpen = useRef(false);
+  const [askAgain, setAskAgain] = useState(0);
   useEffect(() => {
-    if (askedAtOpen.current || !isEditCtx(ctx) || !draft) return;
+    // #5245: another client there — the screen goes over to him first, the question is about what it shows then
+    if (askedAtOpen.current || !isEditCtx(ctx) || !draft || (next && nextClient)) return;
     const live = db.estimates.find((e) => e.id === estimateId);
     const g = gateAtOpen({ hasEditDraft: true, live, base: draft.baseSavedAt, storeLoaded: store.companyLoaded });
     if (g === "wait") return; // the store comes: this runs again
@@ -1271,7 +1341,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           testID: "k1-open-signed",
         });
         if (k === "reset") resetToSaved();
-        else if (k === "copy" && cust && prop) copyWithEdits(clean(), cust, prop);
+        // the client changed under the question: it is asked again, with him
+        else if ((k === "copy" || k === "save") && clientMoved()) {
+          askedAtOpen.current = false;
+          setAskAgain((n) => n + 1);
+        } else if (k === "copy" && cust && prop) copyWithEdits(clean(), cust, prop);
         else if (k === "save") void save(false, "await");
         else keepAside();
         return;
@@ -1290,7 +1364,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.companyLoaded]);
+  }, [store.companyLoaded, !!(next && nextClient), askAgain]);
 
   const saveTemplate = () => {
     if (!tplEdit || stopTyped("save")) return;
@@ -1393,7 +1467,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
   const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
-  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold(foldByTap(Date.now()))} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} />;
+  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold(foldByTap(Date.now()))} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} above={barShown ? problemRow : null} />;
   const onAdd = (k: string) => {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
@@ -1515,12 +1589,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       {/* #2381: the phone refused to keep the edits (full storage) — said, with the way out («Готово» saves them) */}
       {drafts.writeFailed ? (
         <View testID="k1-write-failed">
-          <RowView>
-            <Icon name="alert" s={size.iconSm} color={c.status.warn.text} />
-            <T v="caption" tone="warn" style={{ flex: 1, minWidth: 0 }}>
-              {t("k1.writeFailed")}
-            </T>
-          </RowView>
+          <StatusNote tone="warn">{t("k1.writeFailed")}</StatusNote>
         </View>
       ) : null}
       {/* #2381: a saved estimate with edits on the phone — said in one line; «Отменить» takes them back (asked first) */}
@@ -1592,7 +1661,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <View testID="ue-title">
             {/* the label over the field (LAYOUT-RULES «Редактор»): «Название» */}
             <Labeled label={tplEdit ? t("est.tpl.name") : t("proto.est.titleLabel")}>
-              <TextField plate type="title" value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
+              <TextField plate type="title" required={!!tplEdit} value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
             </Labeled>
           </View>
 
@@ -1620,7 +1689,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               (GroupHead), the sections and a template as quiet icons on its right; under it «＋ Новая позиция · Из каталога» — a ButtonPair of
               two secondary 40 (the screen's one yellow stays «Готово» of the bar) */}
           <View testID="est-items-head" style={{ marginTop: space[3], gap: rhythm.headGap }}>
-            <GroupHead title={t("ue.items")} count={act.length ? act.length : undefined} countTestID="est-items-count" />
+            <GroupHead title={doc.options.length > 1 ? `${t("ue.items")} · ${option.name}` : t("ue.items")} count={act.length ? act.length : undefined} countTestID="est-items-count" />
           </View>
           <View ref={linesRef} collapsable={false} style={{ gap: space[1] }}>
           {option.lines.length === 0 ? (
@@ -1681,9 +1750,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               ) : r.type === "unsectioned" ? (
                 <View key="unsectioned" testID="est-sec-loose" style={hasGroups && i > 0 ? { paddingTop: space[3] } : undefined}>
                   {i > 0 && !hasGroups ? <Divider /> : null}
-                  <T v="caption" tone="mut" w="semibold">
-                    {t("est.sec.loose")}
-                  </T>
+                  <LooseHeader canName={!signed && canAddSection(option) && looseOwnLines(option).length > 0} onName={(title) => setOption((o) => nameLoose(o, title))} />
                 </View>
               ) : (
                 <View key={r.line.id} style={{ paddingLeft: r.depth === 1 ? space[4] : 0 }}>
@@ -1711,7 +1778,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}
-                    problemHints={!barShown}
+                    moreProblems={queue.some((x) => x.lineId !== r.line.id)}
                     stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
                   />
                 </View>
@@ -1726,7 +1793,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         <View style={{ gap: space[3] }}>
           {/* #4403: what is wrong with the lines — said once, over «Итого» (a phone: under the list; from 820: beside it), with the way
               to the first one. Under the lines, never over them: a banner that comes or goes never moves the row under the finger */}
-          {option.lines.length ? (["noPrice", "noCost"] as const).map(problemBanner) : null}
+          {barShown && stepRow ? null : problemRow}
           {/* #2387: the totals are a group of GroupRows (one look with Деньги and a client): the word, the figure on the right, «›» where it opens */}
           <ListGroup inset={space[4]} testID="est-totals">
             <GroupRow title={t("ue.subtotal")} value={docMoney(totals.subtotal)} />
@@ -1986,7 +2053,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               {pickOnly && i === 0 ? null : <Divider />}
               <ListRow
                 title={x.name}
-                subtitle={`${t("est.tpl.options", { n: x.doc.options.length })} · ${t("est.tpl.from", { sum: money(templateFromCents(x.doc, db.catalog)) })}`}
+                // #5146: no sum of the company's prices for the technician
+                subtitle={[t("est.tpl.options", { n: x.doc.options.length }), hidesPrices(store.role) || x.hiddenPrices ? null : t("est.tpl.from", { sum: money(templateFromCents(x.doc, db.catalog)) })].filter(Boolean).join(" · ")}
                 left={<Icon name="doc" />}
                 onPress={() => start(x)}
               />

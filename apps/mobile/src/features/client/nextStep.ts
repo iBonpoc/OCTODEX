@@ -30,6 +30,8 @@ export interface NextStepInput {
   /** #5074: the credit notes bill a job back — what is left to bill counts them (the jobs' own are picked by the rule) */
   creditNotes: CreditNote[] | undefined;
   role: Role;
+  /** #5303: the technician has a visit he may take this invoice's payment on (visitDue.ts techPayVisit) */
+  onVisit?: (i: Invoice) => boolean;
   /** «Новая смета» of this client's «＋» (role, «do not service»): its address, or none */
   newEstimateHref?: string;
   /** #4846: whose draft this role may send (sales — only the estimate of their own deal); none given — every one */
@@ -58,9 +60,9 @@ export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Inv
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
 
-export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
+export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, onVisit, newEstimateHref, maySend }: NextStepInput): NextStep | null {
   // 1) money waits: the invoice due first (the overdue ones are the earliest) that this role can take a payment of
-  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId }) !== "none");
+  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId, onVisit: onVisit?.(x.invoice) }) !== "none");
   if (unpaid[0]) return { kind: "pay", ...unpaid[0], href: `/invoice/${unpaid[0].invoice.id}` };
 
   // 2) a signed contract with something left to bill: the job's statement has «Выставить остаток» (ContractStatement)
@@ -101,50 +103,41 @@ export function clientCurrent(step: NextStep | null, estimates: Estimate[], jobs
 /* ---------- DS §12.11 (client-card.html, BUILD-SPEC §2.4): the five sections, «Сейчас», the tiles, the main step ---------- */
 
 /**
- * The client's sections (DS §12.12 «Клиент», #2350): Обзор · Работы · Сметы · Счета · Объекты · Журнал — one strip that scrolls
- * sideways. Contacts live in the header's «⌄» panel. «Сметы» and «Счета» are their own sections (DS), not chips inside «Работы».
+ * The client's sections (#5105, founder 23.12: one template for the six cards): Обзор · Работы · Сметы · Счета · История — five, one
+ * strip. «Выезды» are inside «Работы» (and the nearest in «Обзор»), «Объекты» are «Адреса» of «Обзор», «Журнал» is «История».
  */
-export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "visits" | "places" | "log";
+export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "log";
 
 /**
- * The sections a role sees: the tech — Обзор · Выезды · (Объекты) · Журнал (no money, no estimates, canSeeClientMoney); the office and
- * sales — Обзор · Работы · Сметы · (Счета, once there is money: an invoice, a payment, an advance or something left to bill) ·
- * Выезды · (Объекты) · Журнал. «Объекты» from ONE place (#3068, founder 27.11: «заходить в объекты и видеть объект 1, объект 2…»):
- * the access, the people, the notes and the jobs of a place live there and nowhere else, so a client with one place keeps them
- * (crm-review: one address only → no gate code anywhere); no place — no section.
+ * The sections a role sees: the tech — Обзор · Выезды · История (no money, no estimates, canSeeClientMoney); the office and sales —
+ * Обзор · Работы · Сметы · (Счета, once there is money: an invoice, a payment, an advance or something left to bill) · История.
  */
-export function clientSectionKeys(role: Role, hasMoney: boolean, placeCount = 1): ClientSectionKey[] {
-  const places: ClientSectionKey[] = placeCount > 0 ? ["places"] : [];
-  if (role === "tech") return ["overview", "work", ...places, "log"];
-  // #2363 q76 (founder 21.11: «А, Выезды»): the office sees the client's visits as their own section after «Счета» (DS §12.12 макет 3)
-  return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "visits", ...places, "log"];
+export function clientSectionKeys(role: Role, hasMoney: boolean): ClientSectionKey[] {
+  if (role === "tech") return ["overview", "work", "log"];
+  return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "log"];
 }
 
-/** An address of before (`?tab=` / `?s=` of the 11 sections) opens the section that holds it now. */
+/** An address of before (`?tab=` / `?s=` of the 11 and of the 7 sections) opens the section that holds it now. */
 export function clientSectionOf(v: unknown): ClientSectionKey {
   switch (v) {
     case "work":
     case "jobs":
     case "leads":
-      return "work";
-    // #2363 q76 made «Выезды» its own section: an address `?tab=visits` is that section, not «Работы» (#3060 п.3 — the chip opened «Работы»)
     case "visits":
-      return "visits";
+      return "work";
     case "estimates":
       return "estimates";
     case "money":
     case "invoices":
     case "billing":
       return "money";
-    case "places":
-    case "properties":
-      return "places";
     case "log":
     case "history":
     case "notes":
     case "tasks":
     case "files":
       return "log";
+    // «places», «properties» — «Адреса» of the overview
     default:
       return "overview";
   }
@@ -241,6 +234,18 @@ export interface ClientNowInput {
   leads: { id: string; status: string; service?: string; receivedAt: string; sourceId?: string }[];
   /** today's company day for «overdue» (YYYY-MM-DD) */
   today: string;
+}
+
+/** #5105: where «Маршрут» leads — one address: that one; several: the nearest visit's one, else «ask» */
+export function routeTargetOf<T extends { id: string }>(properties: T[], visitPropertyId: string | undefined): T | "ask" | undefined {
+  if (properties.length < 2) return properties[0];
+  return properties.find((p) => p.id === visitPropertyId) ?? "ask";
+}
+
+/** #5105: the one job every unpaid invoice is of — «К оплате» names it and opens it; several jobs or none — no name */
+export function dueJobOf(invoices: { jobId?: string }[]): string | undefined {
+  const first = invoices[0]?.jobId;
+  return first && invoices.every((i) => i.jobId === first) ? first : undefined;
 }
 
 /** the invoices still owed (void left out), the earliest due first (so the overdue ones), one with no due date last; the balance is

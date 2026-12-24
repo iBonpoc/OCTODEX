@@ -38,6 +38,11 @@ export const REJECT_REASONS = {
   // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
   // edits are kept on the card for «Сделать копию»; the server's hint is row_version_conflict (rejectedOf names it so)
   estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
+  // #5243 (migration 20261226160000): the estimate was given to another client while the send, the signature or the deposit waited
+  estimate_client_changed: "est.rej.clientChanged.why",
+  // #5152: any other refusal of an estimate's save (its client or address is not on the server: the lead's link was refused first) —
+  // what was typed is kept on the card. Our own name, no server hint
+  estimate_not_saved: "est.rej.notSaved.why",
   // #795 PR-2 (migration 20261118140000, update_customer_checked / save_*_people with a base): another phone changed the
   // client's fields or people (the lead's people) first — the edit is not written over theirs; the server's hint is
   // row_version_conflict (rejectedOf names it so)
@@ -57,6 +62,20 @@ export const REJECT_REASONS = {
   // #3162 (migration 20261117710000): a client who owes is not made inactive — the move the server refused (the phone thought he
   // owed nothing: an invoice came from another phone meanwhile); the client is back «Активный», the card says why
   client_owes: "clients.rej.owes",
+  // #4841 (migration 20261226150000, move_lead_client): the lead stays where the server has it; lead_client_changed — also what an old phone
+  // still writes for the client the lead has left
+  lead_client_changed: "leadMove.rej.changed",
+  lead_client_made_here: "leadMove.rej.madeHere",
+  lead_is_won: "leadMove.rej.won",
+  lead_estimate_sent: "leadMove.rej.sent",
+  lead_has_job: "leadMove.rej.job",
+  lead_visit_started: "leadMove.rej.visit",
+  lead_visit_office: "leadMove.rej.visitOffice",
+  lead_estimate_other_client: "leadMove.rej.otherClient",
+  lead_estimate_not_yours: "leadMove.rej.notYours",
+  lead_unlink_has_work: "leadMove.rej.unlinkWork",
+  lead_unlink_trash: "leadMove.rej.unlinkTrash",
+  lead_client_no_service: "leadMove.rej.noService",
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",
@@ -96,6 +115,8 @@ export type RejectReason = keyof typeof REJECT_REASONS;
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
   reason === "estimate_lines_mismatch" && kind && SIGNED_KINDS.includes(kind) ? ("sync.stuck.reason.estimateLinesSigned" as const) : REJECT_REASONS[reason];
+/** #5152, #5245: the copy of these edits goes to the client of the lead now, not to the one in the edits (copyPlaceOf) */
+export const copyMoves = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_not_saved" || r.reason === "estimate_client_changed";
 export const rejectReasonOf = (hint: unknown): RejectReason | undefined =>
   typeof hint === "string" && Object.prototype.hasOwnProperty.call(REJECT_REASONS, hint) ? (hint as RejectReason) : undefined;
 export interface RejectedOp {
@@ -149,15 +170,25 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
+  // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
+  if (reason === "estimate_client_changed" && op.k !== "estimate.save") {
+    if (op.k === "estimate.deposit") return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents, reason };
+    if (op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve" || op.k === "estimate.countersign")
+      return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: op.k === "estimate.send" ? "est.rej.notSent" : op.k === "estimate.countersign" ? "est.rej.countersignLost" : "est.rej.signatureLost", reason };
+  }
   // #2474: the client signed while the phone's edit waited — the signature stays, the card says the edit was not saved
   // #2478: the edits are kept for «Сделать копию» (rejectedEstimateCopy) — never lost with the refusal
   // #795: another phone saved or sent it first (row_version_conflict) — the same: the edits kept for «Сделать копию»
   const changed = op.k === "estimate.save" && hint === "row_version_conflict";
-  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed)) {
+  if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted" || reason === "lead_client_changed" || reason === "estimate_client_changed")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
     };
+    // #5245: another client there — the same card, its words say so
+    if (reason === "estimate_client_changed") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.editsNotSaved", reason, estimateEdit };
+    // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
+    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
     return changed
       ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
       : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };
@@ -177,11 +208,15 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if (op.k === "lead.people" && hint === "row_version_conflict") return { ...base, what: "change", href: `/lead/${op.id}`, labelKey: "client.rej.changedMeanwhileLead", reason: "lead_changed_meanwhile" };
   // #795 PR-3: another phone changed the job (its tax, type, tags, category) first — a card on the job, never a silent loss
   if ((op.k === "job.update" || op.k === "job.tags" || op.k === "job.category") && hint === "row_version_conflict") return { ...base, what: "job", href: `/job/${op.id}`, labelKey: "job.rej.changedMeanwhile", reason: "job_changed_meanwhile" };
+  // #4841: the move the server refused — the lead, its draft and visit are back at the first client: the card says why
+  if (op.k === "lead.move") return { ...base, what: "change", href: `/lead/${op.leadId}`, labelKey: "leadMove.rej.title", ...(reason ? { reason } : {}) };
+  // …and what this phone still wrote for the client the lead has left (a booking, an inspection)
+  if (reason === "lead_client_changed" && "leadId" in op && op.leadId) return { ...base, what: "change", href: `/lead/${op.leadId}`, reason };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
   // #3639: a tech's late estimate or measurement on a property deleted meanwhile (22023 property_deleted): a card says why
-  if ((op.k === "estimate.add" || op.k === "estimate.save") && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  if (op.k === "estimate.add" && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   if (op.k === "module.op" && reason === "property_deleted") return { ...base, what: "module", href: `/module/${op.module}/draw`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   // «Доп. работы» are money: any refusal is a card on the job, never dropped silently (rule 6); a known reason says why
   // (a delete of a change order the server never had — 42501 «no such change order» — is gone already: no card)
@@ -205,7 +240,8 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // #2015: the cancel of a job the server did not take — the job is back in its list; the card says why
     case "job.cancel": return { ...base, what: "job", href: `/job/${op.jobId}`, labelKey: "job.cancel.rej.title", ...(reason ? { reason } : {}) };
     case "invoice.pay": return { ...base, what: "payment", href: `/invoice/${op.invoiceId}`, amountCents: op.amountCents, ...(reason === "invoice_void" ? { reason } : {}) };
-    case "payment.record": return { ...base, what: "payment", href: `/invoice/${op.invoiceId}`, amountCents: op.amountCents, ...(reason === "invoice_void" ? { reason } : {}) };
+    // #5303: with a visit — the technician's: the money is in his hand, as visit.pay below
+    case "payment.record": return { ...base, what: "payment", href: `/invoice/${op.invoiceId}`, amountCents: op.amountCents, ...(reason === "invoice_void" ? { reason } : op.visitId ? { labelKey: "visit.rej.moneyInHand" } : {}) };
     // the money in the tech's hand the server did not take (more than due, the visit cancelled meanwhile…): say it in
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
@@ -237,7 +273,7 @@ export function changeHref(op: Op): string {
     case "lead.update": case "lead.people": return `/lead/${op.id}`;
     // a record that was never made on the server cannot open: the place it was made from (review №3)
     case "lead.add": return "/leads";
-    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect": case "lead.link":
+    case "lead.convert": case "lead.book": case "lead.visit": case "lead.prospect": case "lead.link": case "lead.move":
     case "lead.reply": case "lead.touch": case "lead.close": case "lead.reopen": case "lead.assign": case "lead.cost": case "lead.contactSave": return `/lead/${op.leadId}`;
     case "job.create": return `/client/${op.customerId}`;
     case "customer.create": return "/clients";
@@ -316,6 +352,11 @@ export const rejectedMine = (list: readonly RejectedOp[], who: Owner | null, now
 /** the account of `userId` is deleted: what stays — other people's (one without an owner goes, as in the outbox) */
 export const rejectedOthers = (list: readonly RejectedOp[], userId: string | null): RejectedOp[] =>
   list.filter((r) => !!r.owner && r.owner.userId !== userId);
+
+/** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
+ *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
+export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
+  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {
@@ -475,6 +516,10 @@ export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonl
 const tariffCardId = (who: Owner | null) => `tariff.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
 /** the tariff card of this person (its testID: `rejected-${id}`) */
 export const isTariffCard = (r: Pick<RejectedOp, "id">, who: Owner | null) => r.id === tariffCardId(who);
+
+/** #5152: a card about changes that are not gone — parked in the queue until the module or the plan is back (moduleRejected, tariffRejected) */
+export const waitsInQueue = (r: RejectedOp): boolean =>
+  r.kind === "module.op" && ((!!r.module && r.id === moduleCardId(r.module, r.owner ?? null)) || isTariffCard(r, r.owner ?? null));
 
 export function tariffRejected(prev: readonly RejectedOp[], count: number, error: string, now: number, who: Owner | null): RejectedOp[] {
   const id = tariffCardId(who);

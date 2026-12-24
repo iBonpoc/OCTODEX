@@ -7,9 +7,11 @@
  * truth for the order (§14.2 №3). The module's settings keep the choice so the items made later get it (С4); those settings
  * are the owner's and the admin's (server: module_save_settings), so the block is theirs to change.
  */
-import type { PartQty } from "@octo/estimating-engine";
+import { costAtTax, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, ID, Supplier } from "@/data/types";
 import { mergedInto } from "@/features/catalogMatch";
+import { priceGroupOf } from "@/data/priceGroup";
+import { catalogUnitPrice } from "@/features/estimateDoc";
 
 /** the groups in the order the estimate shows its sections; labor has no supplier (§14.3) */
 export const SUPPLIER_GROUPS = ["gutter", "downspouts", "corners_caps", "fasteners", "guards", "consumables", "adapters"] as const;
@@ -88,34 +90,58 @@ export function groupSupplier(items: readonly CatalogItem[], chosen: ID | undefi
 }
 
 /**
- * An item with the supplier `s` set: the link and its name into `vendor` (old phones read it), as the core's pick; the item's
- * purchase tax is NOT changed here (code review №6: a group's write never raises the client's price silently — the supplier's
- * card offers its tax to its items, `applySupplierTax`). null — the link goes, `vendor` stays as typed.
+ * An item with the supplier `s` set: the link, its name into `vendor` (old phones read it) and its purchase tax — the server puts that tax on the
+ * item whatever the phone says (t94 / t13 of 20261117350000), so the phone does the same at once (#5157). What is paid in all — the cost with its
+ * tax — stays, so the client's price stays too: a supplier chosen is no change of price, and nothing is asked (the founder 23.12.2026). The cost
+ * is whole cents (until #1926 on the phone): of the nearest ones the one that keeps the price. null — the link goes, `vendor` stays as typed.
  */
 export function withItemSupplier(it: CatalogItem, s: Supplier | null): CatalogItem {
   if (!s) return it.supplierId ? { ...it, supplierId: "" } : it;
-  return { ...it, supplierId: s.id, vendor: s.name };
+  const next: CatalogItem = { ...it, supplierId: s.id, vendor: s.name, ...(s.taxBps !== undefined ? { vendorTaxBps: s.taxBps } : {}) };
+  const was = it.vendorTaxBps ?? 0;
+  if (it.kind !== "material" || !it.costCents || s.taxBps === undefined || s.taxBps === was) return next;
+  const net = costAtTax(it.costCents, was, s.taxBps);
+  const off = (c: number) => Math.abs(catalogUnitPrice({ ...next, costCents: c }) - catalogUnitPrice(it));
+  return { ...next, costCents: [net, net + 1, net - 1].filter((c) => c > 0).reduce((a, b) => (off(b) < off(a) ? b : a)) };
 }
+
+/** the items of one price group (#1913: the same part in other colours) — the server keeps ONE cost for them, each with its own supplier's tax */
+const peersOf = (items: readonly CatalogItem[], it: CatalogItem): CatalogItem[] => {
+  const g = priceGroupOf(it);
+  return g ? items.filter((x) => priceGroupOf(x) === g) : [it];
+};
 
 /**
  * The group's items when the supplier `s` is chosen (С1, С3): those without a supplier and those with the group's one (`was`)
  * take it; an item with ANOTHER supplier is never moved silently — it is in `own` (С3), and only `all` («Поставить и им») moves
  * it. `s` null takes the supplier off the items that had the group's one, never off an item with its own.
+ * `held` (#5157) — the items that would take it but share one cost with a colour that stays, or that has another tax now: one cost cannot keep
+ * both prices, so they stay as they are, and the screen says so.
  */
-export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean } = {}): { write: CatalogItem[]; own: CatalogItem[] } {
-  const write: CatalogItem[] = [];
+export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean } = {}): { write: CatalogItem[]; own: CatalogItem[]; held: CatalogItem[] } {
+  const take: CatalogItem[] = [];
   const own: CatalogItem[] = [];
   for (const it of items) {
     const cur = it.supplierId || undefined;
     if (cur === s?.id) continue;
     if (!s) {
-      if (cur && cur === opts.was) write.push(withItemSupplier(it, null));
+      if (cur && cur === opts.was) take.push(it);
       continue;
     }
-    if (!cur || cur === opts.was || opts.all) write.push(withItemSupplier(it, s));
+    if (!cur || cur === opts.was || opts.all) take.push(it);
     else own.push(it);
   }
-  return { write, own };
+  if (!s) return { write: take.map((it) => withItemSupplier(it, null)), own, held: [] };
+  const ids = new Set(take.map((it) => it.id));
+  const tax = (it: CatalogItem) => it.vendorTaxBps ?? 0;
+  // the tax does not change on any of them — nothing to keep; else they move whole, from one and the same tax
+  const moves = (it: CatalogItem) => {
+    const taken = peersOf(items, it).filter((x) => ids.has(x.id));
+    if (s.taxBps === undefined || taken.every((x) => tax(x) === s.taxBps)) return true;
+    return peersOf(items, it).every((x) => ids.has(x.id) && tax(x) === tax(it));
+  };
+  const held = take.filter((it) => !moves(it));
+  return { write: take.filter((it) => !held.includes(it)).map((it) => withItemSupplier(it, s)), own, held };
 }
 
 /** the items of a group whose supplier is another one than the group's (the group's sheet lists them, С3) */

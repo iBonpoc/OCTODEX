@@ -6,12 +6,12 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
-import { component, radius, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, statusIcon, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { addDays, addMonths, todayKey, type DayKey } from "@/features/calendar";
 import { DatePick } from "@/features/DatePick";
 import type { DayLoad } from "@/features/planFeed";
 import { formatDayKey } from "@/features/zone";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Button, IconButton, StatusChip } from "./controls";
 import { fillStyle } from "./fill";
@@ -89,8 +89,14 @@ export function DayCell({ day, load, selected, dim, head, pill: asPill, onPress 
           <T v="heading" w={look.bold ? "bold" : "semibold"} style={{ color: c[look.num] }} tabular capped>
             {Number(day.slice(8))}
           </T>
-          {/* the day has something: a dot (warn when a visit there has nobody on it); a day off is said to a screen reader */}
-          <View style={{ width: pill.dot, height: pill.dot, borderRadius: radius.round.dot, backgroundColor: dot === "none" ? "transparent" : dot === "warn" ? c.status.warn.text : c[dot] }} />
+          {/* the day has something: a dot; a visit with nobody on it — the warning icon (#5205); a day off is said to a screen reader */}
+          <View style={{ height: size.iconXs, alignItems: "center", justifyContent: "center" }}>
+            {dot === "warn" ? (
+              <Icon name={statusIcon.warn} s={size.iconXs} color={c.status.warn.text} />
+            ) : (
+              <View style={{ width: pill.dot, height: pill.dot, borderRadius: radius.round.dot, backgroundColor: dot === "none" ? "transparent" : c[dot] }} />
+            )}
+          </View>
         </>
       ) : (
         <>
@@ -162,7 +168,7 @@ export function MonthHead({ date, onPick, step = 7, testID = "plan-month" }: { d
           </T>
           <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
-        {date !== today ? <Button testID={`${testID}-today`} label={t("common.today")} size="sm" variant="secondary" onPress={() => onPick(today)} /> : null}
+        {date !== today ? <TodayButton testID={`${testID}-today`} onPress={() => onPick(today)} /> : null}
         <IconButton testID={`${testID}-prev`} icon="chevronLeft" label={t("plan.prev")} onPress={() => go(-1)} />
         <IconButton testID={`${testID}-next`} icon="chevronRight" label={t("plan.next")} onPress={() => go(1)} />
       </RowView>
@@ -184,6 +190,15 @@ export function MonthHead({ date, onPick, step = 7, testID = "plan-month" }: { d
 /** the Plan looks back too: any past day can be picked from the month */
 const PAST: DayKey = "2000-01-01";
 
+/** «Сегодня»: the word from 820; on the phone the calendar icon — the word left no room for the month in the header (#5212), a screen
+ *  reader still says it */
+function TodayButton({ testID, size, onPress }: { testID: string; size?: "card"; onPress: () => void }) {
+  const { t } = useI18n();
+  const { wide } = useDevice();
+  if (!wide) return <IconButton testID={testID} icon="calendar" size={size} label={t("common.today")} onPress={onPress} />;
+  return <Button testID={testID} label={t("common.today")} size="sm" variant="secondary" onPress={onPress} />;
+}
+
 /**
  * The month head as the one header's big block (DS макет 2 «План»: «Ноябрь ⌄» 30 — a button that opens the month in place — and
  * the circles ‹ › 32 on the right; «Сегодня» before them when another day is picked). `useMonthHead` keeps its state; the screen
@@ -195,12 +210,16 @@ export function useMonthHead(date: DayKey, onPick: (k: DayKey) => void, step: 7 
   const loc = localeOf(lang);
   const today = todayKey();
   const [open, setOpen] = useState(false);
-  const month = date.slice(0, 4) === today.slice(0, 4) ? formatDayKey(date, { month: "long" }, loc) : formatDayKey(date, { month: "long", year: "numeric" }, loc);
-  const title = month.charAt(0).toUpperCase() + month.slice(1);
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  // #5212: the 30 title is the month alone — «Декабрь 2027» did not fit one line on the phone; the year of another year stands in the
+  // date line over it (`headDay`), in the folded title and in the screen reader's words (`full`)
+  const title = cap(formatDayKey(date, { month: "long" }, loc));
+  const full = date.slice(0, 4) === today.slice(0, 4) ? title : cap(formatDayKey(date, { month: "long", year: "numeric" }, loc));
   return {
     title,
+    full,
     open,
-    label: t("tpl.pickDay", { x: title }),
+    label: t("tpl.pickDay", { x: full }),
     toggle: () => setOpen((o) => !o),
     close: () => setOpen(false),
     go: (n: number) => onPick(step === "month" ? addMonths(date, n) : addDays(date, n * 7)),
@@ -212,7 +231,7 @@ export function MonthArrows({ head, testID = "plan-month" }: { head: ReturnType<
   const { t } = useI18n();
   return (
     <RowView style={{ gap: space[2] }}>
-      {head.toToday ? <Button testID={`${testID}-today`} label={t("common.today")} size="sm" variant="secondary" onPress={head.toToday} /> : null}
+      {head.toToday ? <TodayButton testID={`${testID}-today`} size="card" onPress={head.toToday} /> : null}
       <IconButton testID={`${testID}-prev`} icon="chevronLeft" size="card" label={t("plan.prev")} onPress={() => head.go(-1)} />
       <IconButton testID={`${testID}-next`} icon="chevronRight" size="card" label={t("plan.next")} onPress={() => head.go(1)} />
     </RowView>

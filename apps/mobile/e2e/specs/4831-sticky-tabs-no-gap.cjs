@@ -15,7 +15,7 @@ exports.run = async (h) => {
   for (let n = 0; n < 24; n++) raw.db.expenses.push({ ...one, id: `x4831-${n}` });
   await h.seed("octo.db.v5", raw);
   await h.go("/job/j1");
-  await objSection(p, "job-screen", "expenses");
+  await objSection(p, "job-screen", "money");
   await p.mouse.move(Math.round(h.layout.width / 2), 520);
   const seen = [];
   for (let i = 0; i < 24; i++) {

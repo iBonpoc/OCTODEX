@@ -14,7 +14,7 @@ import { visitContext, visitPropertyId } from "@/data/selectors";
 import type { CancelReason, ID, Visit } from "@/data/types";
 import { CANCEL_REASONS } from "@/data/types";
 import { tFor } from "@/i18n/translate";
-import { withOptional } from "@/ui/floatLabelRule";
+import { CaptionField as Field } from "@/features/fields";
 import { useI18n, type DictKey } from "@/i18n";
 import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { nearestWindows } from "@/features/visitWindows";
@@ -45,22 +45,6 @@ export type VisitFormValue = { start: string; durationMin: number; techId: ID | 
 const dayAt = (offset: number) => addDays(todayKey(), offset);
 
 /** a labelled block that keeps its own height (Labeled grows with flex: 1 and collapses inside a wide screen) */
-function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
-  const { t } = useI18n();
-  const label = withOptional(word, optional, t("w3760.optional"));
-  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
-  const inside = labelInside(label, children);
-  if (inside) return inside;
-  return (
-    <View style={{ gap: space[1] }}>
-      <T v="caption" tone="mut">
-        {label}
-      </T>
-      {children}
-    </View>
-  );
-}
-
 /** state of the form: day (0 = today), start minute, length, person, note; derived start and warnings */
 export function useVisitForm(init: { durationMin: number; techId?: ID | null; techIds?: ID[]; start?: string; day?: DayKey; exceptId?: ID; allDay?: boolean; allowAllDay?: boolean }) {
   const { db, role } = useStore();
@@ -183,7 +167,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
       </>)}
       {noteLabel ? (
-        <Field label={t("lead.book.note")} optional>
+        <Field label={t("lead.book.note")}>
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
         </Field>
       ) : null}
@@ -420,7 +404,7 @@ export function CancelVisitSheet({ visitId, onClose, onDone }: { visitId: ID | n
         value={reason}
         onChange={setReason}
       />
-      {reason === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("vc.otherPh")} /> : null}
+      {reason === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("vc.otherPh")} required /> : null}
       <Divider />
       {leadBack ? <T v="caption" tone="mut">{t("vc.leadBack")}</T> : null}
       {jobBack ? <T v="caption" tone="mut">{t("vc.jobBack")}</T> : null}
@@ -439,12 +423,17 @@ export function CancelVisitSheet({ visitId, onClose, onDone }: { visitId: ID | n
 /** «Когда и кто» on the visit card, for the office (§7.3): date, time – end, the person; «Перенести» · «Назначить»
  *  (only before the tech is on site); «Клиенту сообщили …» or «Сообщить клиенту». «Отменить выезд» is not here: a dangerous
  *  action never sits beside an ordinary one (K6) — the visit screen keeps it in its «⋯» menu (CancelVisitSheet). */
-export function WhenWho({ visitId }: { visitId: ID }) {
+/** `onDone` — one of its sheets has shut (#5105: the visit's «⌄» is a sheet too — it shuts with it, or the «Вернуть» toast lies under it) */
+export function WhenWho({ visitId, onDone }: { visitId: ID; onDone?: () => void }) {
   const store = useStore();
   const { db } = store;
   const { t, day, time } = useI18n();
   const toast = useToast();
   const [sheet, setSheet] = useState<"move" | "notify" | "assign" | null>(null);
+  const shut = () => {
+    setSheet(null);
+    onDone?.();
+  };
   const moveHeld = useHeldSheet(sheet === "move" ? true : null); // the sheet goes out before it is unmounted (#1163)
   const v = db.visits.find((x) => x.id === visitId);
   if (!v) return null;
@@ -470,7 +459,7 @@ export function WhenWho({ visitId }: { visitId: ID }) {
           key={moveHeld.opening}
           visible={moveHeld.visible}
           onExited={moveHeld.onExited}
-          onClose={() => setSheet(null)}
+          onClose={shut}
           title={t("vw.reschedule")}
           saveLabel={t("vw.reschedule")}
           withNote={false}
@@ -484,8 +473,8 @@ export function WhenWho({ visitId }: { visitId: ID }) {
           }}
         />
       ) : null}
-      <NotifySheet visitId={sheet === "notify" ? v.id : null} onClose={() => setSheet(null)} />
-      <AssignSheet visitId={sheet === "assign" ? v.id : null} onClose={() => setSheet(null)} />
+      <NotifySheet visitId={sheet === "notify" ? v.id : null} onClose={shut} />
+      <AssignSheet visitId={sheet === "assign" ? v.id : null} onClose={shut} />
     </Card>
   );
 }

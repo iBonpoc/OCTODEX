@@ -8,21 +8,22 @@
 import { useRef, type ReactNode } from "react";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
-import type { RejectedOp } from "@/data/outboxRejected";
-import { canCopyRejectedEstimate } from "@/features/access";
+import { copyMoves, type RejectedOp } from "@/data/outboxRejected";
+import { copyPlaceOf } from "@/data/rejectedEstimateCopy";
+import { mayCopyRejected } from "@/features/access";
 import { useI18n } from "@/i18n";
 import { useConfirm } from "@/ui/confirmDialog";
 import { useToast } from "@/ui/overlays";
 import { canChooseSignedMeanwhile, chooseSignedMeanwhile, signedMeanwhileAsk, type ChoiceDeps } from "./signedMeanwhileModel";
 
-export function useRejectedEstimateChoice(): { dialog: ReactNode; can: (r: RejectedOp) => boolean; mayCopy: (r: RejectedOp) => boolean; choose: (r: RejectedOp) => Promise<void> } {
+export function useRejectedEstimateChoice(): { dialog: ReactNode; can: (r: RejectedOp) => boolean; mayCopy: (r: RejectedOp) => boolean; /** the button that opens the window */ label: (r: RejectedOp) => string; choose: (r: RejectedOp) => Promise<void> } {
   const { t, day } = useI18n();
   const store = useStore();
   const { db, copyRejectedEstimate, dismissRejected, online } = store;
   const toast = useToast();
   const [dialog, ask] = useConfirm();
   const who = { role: store.role, mode: store.mode, me: db.me };
-  const mayCopy = (r: RejectedOp) => !r.estimateEdit || canCopyRejectedEstimate(db, who, r.estimateEdit.propertyId);
+  const mayCopy = (r: RejectedOp) => mayCopyRejected(db, who, r);
   const can = (r: RejectedOp) => canChooseSignedMeanwhile(r, mayCopy(r));
   // #2715 М4: what the answer acts on is read after it (the latest render), not from the render that opened the window
   const latest = useRef<() => ChoiceDeps>(null!); // set on every render, before any `choose`
@@ -38,8 +39,10 @@ export function useRejectedEstimateChoice(): { dialog: ReactNode; can: (r: Rejec
     // the estimate the card is about (href `/estimate/<id>`): the day the client signed, and its number for the copy's toast (Ж7)
     const est = db.estimates.find((e) => r.href.endsWith(`/${e.id}`));
     const at = est?.approval?.at;
-    const q = signedMeanwhileAsk((k, p) => t(k as never, p as never), at ? day(at) : "", r.reason === "estimate_changed_meanwhile");
+    const to = copyMoves(r) && r.estimateEdit ? copyPlaceOf(db, r.estimateEdit) : null;
+    const q = signedMeanwhileAsk((k, p) => t(k as never, p as never), at ? day(at) : "", r.reason === "estimate_changed_meanwhile", to ? { ...to, edits: r.labelKey === "est.rej.editsNotSaved" } : undefined);
     return chooseSignedMeanwhile(ask, q, r, () => ({ ...latest.current(), signedNumber: est?.number }));
   };
-  return { dialog, can, mayCopy, choose };
+  const label = (r: RejectedOp) => t(r.labelKey === "est.rej.notSaved" ? "est.rej.notSaved.open" : "est.rej.choice.open");
+  return { dialog, can, mayCopy, label, choose };
 }

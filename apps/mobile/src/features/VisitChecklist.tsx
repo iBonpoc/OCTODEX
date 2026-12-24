@@ -4,7 +4,7 @@
  * the list) or «Пропустить» (the items are marked skipped — still «not done» — and the step goes on).
  */
 import { useHeldSheet } from "@/ui/heldSheet";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -15,38 +15,34 @@ import { canAddItem, canAttachPhoto, canRemoveItem, canSetRequired, canTick, cle
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { DoneCircle, DoneMark } from "@/ui/doneCircle";
-import { ProgressWords } from "@/ui/figures";
-import { ChecklistProgress } from "@/ui/checklistProgress";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, ListRow, RowView } from "@/ui/surfaces";
+import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow } from "@/ui/groupedList";
 import { type GuardedUndo } from "@/data/undo";
+import { RequiredMark } from "@/ui/requiredMark";
 
 /** the checklist card of a visit at work (or an inspection on site) */
 /** `adding` — the «Свой пункт» field (the visit screen opens it from «⋯»: at work the card is just the ticks, K6) */
-export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, folded }: {
+export function ChecklistCard({ v, missing, adding = true, onAdded, list, folded }: {
   v: Visit;
   missing: Missing;
   adding?: boolean;
   onAdded?: () => void;
   /**
-   * DS §12.12 макет 4 «Выезд»: the list as a cell inside the work card — «Чек-лист выезда · 2 из 5 · 40 %» in words, the circles
-   * joined by one line, `foot` (the timer) under a hairline; `folded` — the items hidden (the timer's «⌃»). No «Свой пункт» field
-   * in the cell: while adding, the screen shows the plain card (a field never lies on a cell, DS §11 п.17)
+   * #5105 «Выезд»: «Чек-лист · 0 из 4» over the items, each item its own record (rule 12); `folded` — the items hidden (the
+   * timer's «⌃»). No «Свой пункт» field here: while adding, the screen shows the plain card
    */
-  cell?: boolean;
-  foot?: ReactNode;
+  list?: boolean;
   folded?: boolean;
 }) {
   const store = useStore();
-  const { t, tn } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const [extra, setExtra] = useState("");
   const queuedHint = () => (store.online ? undefined : t("offline.queued"));
   const left = missing.items.length;
-  const { c } = useTheme();
   const addItem = () => {
     const label = extra.trim();
     if (!label) return;
@@ -54,24 +50,19 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
     setExtra("");
     onAdded?.();
   };
-  if (cell) {
-    const doneN = v.checklist.filter((i) => itemDone(i, v.photos)).length;
-    const all = v.checklist.length;
+  if (list) {
+    const done = v.checklist.filter((i) => itemDone(i, v.photos)).length;
     return (
-      <Card inner>
+      <View style={{ gap: space[2] }} testID="chk-list">
         <View testID="chk-left">
-          {/* the header with progress (DS §9 А4, S41, #3480): «Сделано 1 из 4» and the bar; not begun — «4 пункта» (#2363 F38) */}
-          {all ? <ChecklistProgress caption={t("px2.cv.checklist")} done={doneN} total={all} idle={tn("r1.itemsN", all)} /> : <ProgressWords caption={t("px2.cv.checklist")} />}
+          <SectionTitle title={t("c5105.chkTitle", { done, total: v.checklist.length })} />
         </View>
-        {folded ? null : (
-          <View>
-            {v.checklist.map((item) => (
-              <ItemRow key={item.id} v={v} item={item} quiet />
-            ))}
-          </View>
-        )}
-        {foot ? <View style={{ borderTopWidth: component.hairline, borderTopColor: c.bd, paddingTop: space[2] }}>{foot}</View> : null}
-      </Card>
+        {folded ? null : v.checklist.map((item) => (
+          <Card key={item.id} record style={{ paddingVertical: 0, paddingHorizontal: space[4] }}>
+            <ItemRow v={v} item={item} quiet />
+          </Card>
+        ))}
+      </View>
     );
   }
   return (
@@ -99,7 +90,6 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   );
 }
 
-/** `quiet` — the cell of the work card (DS макет 4): no «необязательный» line under an item, the rows stay 34 along the line */
 function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: boolean }) {
   const store = useStore();
   const { t } = useI18n();
@@ -109,11 +99,6 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
   const skipped = itemSkipped(item, v.photos);
   const sub = (
     <>
-      {!itemRequired(item) && !quiet ? (
-        <T v="caption" tone="mut">
-          {t("chk.optional")}
-        </T>
-      ) : null}
       {item.hint ? (
         <T v="caption" tone="mut">
           {item.hint}
@@ -131,6 +116,7 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
           <DoneMark look="list" done={done} testID={`chk-item-${item.id}-circle`} />
           <T v="body" tone={done ? "mut" : "ink"} style={{ flex: 1, textDecorationLine: done ? "line-through" : "none" }}>
             {item.label}
+            <RequiredMark on={itemRequired(item)} />
           </T>
         </RowView>
         {/* the line under the name and the photo tile stand under the words, as under a tick item */}
@@ -152,7 +138,7 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
   // «сделано» of an item — the one done circle (spec 56 §6, DS §9 А4), not a square checkbox; what is under the label stays under it
   return (
     <View style={{ gap: space[1] }}>
-      <DoneCircle look="list" testID={`chk-item-${item.id}`} done={item.done} disabled={!may} label={item.label} title={item.label} onChange={() => store.toggleCheck(v.id, item.id)} />
+      <DoneCircle look="list" testID={`chk-item-${item.id}`} done={item.done} disabled={!may} label={item.label} title={item.label} required={itemRequired(item)} onChange={() => store.toggleCheck(v.id, item.id)} />
       {sub ? <View style={{ paddingLeft: component.checkList.dot + space[3] }}>{sub}</View> : null}
     </View>
   );
@@ -263,7 +249,7 @@ export function ChecklistEditor({ v, title }: { v: Visit; title?: string }) {
             <GroupRow
               testID={`chk-edit-${i}-open`}
               title={item.label}
-              subtitle={[itemRequired(item) ? t("chk3.requiredShort") : t("chk3.optional"), item.templateName ? t("chk3.from", { name: item.templateName }) : null].filter(Boolean).join(" · ")}
+              subtitle={[itemRequired(item) ? t("chk3.requiredShort") : null, item.templateName ? t("chk3.from", { name: item.templateName }) : null].filter(Boolean).join(" · ")}
               lead={itemKind(item) === "photo" ? { icon: "camera" } : undefined}
               onPress={() => setEditing(item)}
               actions={[

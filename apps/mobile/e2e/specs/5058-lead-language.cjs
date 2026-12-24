@@ -29,7 +29,8 @@ exports.run = async (h) => {
 
   // the request's language is the lead's own — the row says so
   await h.go(`/lead/${lead.id}`);
-  await tid("lead-person-main").click();
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await tid("lead-fold-phone-0").click();
   const field = h.sheet().getByTestId("people-0-lang");
   await field.waitFor({ timeout: 8000 });
   const said = await field.innerText();
@@ -43,7 +44,8 @@ exports.run = async (h) => {
   linked.customerId = client.id;
   await h.seed(KEY, state);
   await h.go(`/lead/${lead.id}`);
-  await tid("lead-person-main").click();
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await tid("lead-fold-phone-0").click();
   await field.waitFor({ timeout: 8000 });
   const withClient = await field.innerText();
   h.expect(/English · как у компании/.test(withClient), `#5058: a lead with a client says what the invoice goes with (${withClient.replace(/\n/g, " ")})`);
@@ -67,8 +69,8 @@ exports.run = async (h) => {
   await h.expectText(/Descargar PDF/, "the estimate's page is in Spanish");
 
   // the invoice has no lead — its language is the client's
-  await p.getByPlaceholder("Su nombre").last().fill(client.name);
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+  await p.getByPlaceholder("Su nombre").last().fill(client.name);
   const sig = p.getByLabel(/firma aquí/i).last();
   await sig.scrollIntoViewIfNeeded();
   await settle(p);

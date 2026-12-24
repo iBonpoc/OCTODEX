@@ -16,11 +16,11 @@ exports.run = async (h) => {
   /** the job's «Сметы» section (it is there for who sees the money) */
   const money = async () => {
     await tid("job-screen").waitFor({ timeout: 8000 });
-    await require("../objectScreen.cjs").objSection(p, "job-screen", "estimates");
+    await require("../objectScreen.cjs").objSection(p, "job-screen", "money");
   };
 
-  // 1) j2 has no estimate
-  await h.go("/job/j2");
+  // 1) j3 has no estimate and no invoice (#5105: with an invoice «Сметы нет» is not said — j2)
+  await h.go("/job/j3");
   await tid("job-screen").waitFor({ timeout: 8000 });
   // the head (LAYOUT-RULES §3, #2350): the client is one link with its name, the word only for the screen reader; the address is not
   // repeated in «Связано» (П7)
@@ -37,7 +37,10 @@ exports.run = async (h) => {
   h.expect((await vis("job-rel-new-estimate").count()) === 1, "one «Создать смету» on the screen");
   await h.shot("job-j2");
   await tid("job-rel-new-estimate").click();
-  await p.waitForURL(/\/estimate\/new\?customerId=c2&propertyId=p2/, { timeout: 8000 });
+  await p.waitForURL(/\/estimate\/new\?customerId=c3&propertyId=p3/, { timeout: 8000 });
+  await h.go("/job/j2");
+  await money();
+  h.expect((await vis("job-money-no-estimate").count()) === 0 && (await p.locator('[data-testid^="statement-invoice-"]').locator("visible=true").count()) > 0, "a job with an invoice and no estimate: its invoice, no «Сметы нет»");
   // j1 has one
   await h.go("/job/j1");
   await money();

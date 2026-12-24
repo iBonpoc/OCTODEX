@@ -7,7 +7,7 @@
  */
 import { outletOf } from "../draw/outletPick";
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, dsStoryOf, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, downspoutOrderIn, typedHeightIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasuredDownspout, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -59,6 +59,12 @@ export interface SpecDs {
   bottomIn?: number;
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
+  /** #5149: the downspout of the estimate (`downspoutOrderIn`, 10 ft a storey), inches; by the rule of an older estimate (`dsPerStory` off) — the
+   *  length, as its papers said it */
+  orderIn: number;
+  /** the length the person typed, when the estimate takes another (14 ft → 20): said beside it. By the storeys — nothing to say (coordinator 23.12:
+   *  «10′ · length 11′ 6″» reads as a pipe too short) */
+  typedIn?: number;
 }
 /** an outlet only (#4160): cut in its gutter, no pipe — the water goes into the gutter below; numbered on its own («O1») */
 export interface SpecOutlet {
@@ -122,6 +128,13 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   // #4159: a downspout whose gutter is gone is not drawn, not counted by the estimate (toMeasurement) and has no number — not listed
   // #495 а PR-2: a rain chain is no pipe — no size, elbows or bottom on the crew's list of downspouts (its mark stays on the drawing, its
   // Rain Chain and adapter are the estimate's lines)
+  const ordered = (md: MeasuredDownspout, runStory: number): Pick<SpecDs, "orderIn" | "typedIn"> => {
+    // before 10 ft a storey the papers said the length with the bends — they still do
+    if (!rules.dsPerStory) return { orderIn: downspoutLengthIn(md, runStory, rules) + fieldBendOf(md, rules).addedIn };
+    const orderIn = downspoutOrderIn(md, runStory);
+    const typed = typedHeightIn(md);
+    return { orderIn, ...(typed !== undefined && typed !== orderIn ? { typedIn: typed } : {}) };
+  };
   const ds = d.downspouts.filter((s) => nos.ds.has(s.id) && !s.chain).map((s): SpecDs => {
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
     const md = mDs.get(s.id);
@@ -142,6 +155,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       ...(bottomLenIn(s.bottom) ? { bottomIn: bottomLenIn(s.bottom) } : {}),
       // the downspout the engine counts: the wall's length and what bending on site eats (§2.2), before the estimate rounds it
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
+      ...(md ? ordered(md, mRun.get(md.runId)?.story ?? story) : { orderIn: 0 }),
     };
   });
   // #4228: the engine's own rule (`outletSplashRun`) — the crew is told exactly what the estimate counts
@@ -164,7 +178,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   // #495 а PR-2: as the engine counts a chain (`toMeasurement` → `chains`): its own length, else its storey × the storey height
   const chains = d.downspouts.filter((s) => s.chain && nos.ds.has(s.id) && s.install !== false).map((s): SpecChain => {
     const story = dsStoryOf(s, storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story));
-    return { n: nos.ds.get(s.id)!, id: s.id, story, lengthIn: s.heightIn ?? story * rules.storyHeightIn };
+    return { n: nos.ds.get(s.id)!, id: s.id, story, lengthIn: typedHeightIn(s) ?? story * rules.storyHeightIn };
   });
   return { runs, corners, ds, outlets, ...(chains.length ? { chains } : {}), parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }
@@ -191,6 +205,10 @@ export interface DsKindTotal {
   material?: string;
   color?: string;
   lengthIn: number;
+  /** #5149: them all — the estimate's feet */
+  orderIn: number;
+  /** the lengths the person typed that the estimate takes as another, and how many of each (`SpecDs.typedIn`) */
+  typed: { lengthIn: number; qty: number }[];
   elbows: { style: string; qty: number }[];
   offsets: { lengthIn: number; qty: number }[];
   /** bent on site: a kind of its own (the same pipe with ready elbows is another row) */
@@ -231,10 +249,12 @@ export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
   };
   for (const d of ds) {
     const key = [d.shape, d.size, d.dsStyle ?? "", d.material ?? "", d.color ?? "", d.bent ? "bent" : "", d.outlet ?? ""].join("|");
-    const g = out.get(key) ?? { key, ns: [], shape: d.shape, size: d.size, ...(d.dsStyle ? { dsStyle: d.dsStyle } : {}), ...(d.outlet ? { outlet: d.outlet } : {}), ...(d.bent ? { bent: true as const } : {}), ...(d.material ? { material: d.material } : {}), ...(d.color ? { color: d.color } : {}), lengthIn: 0, elbows: [], offsets: [], bottoms: [] };
+    const g = out.get(key) ?? { key, ns: [], shape: d.shape, size: d.size, ...(d.dsStyle ? { dsStyle: d.dsStyle } : {}), ...(d.outlet ? { outlet: d.outlet } : {}), ...(d.bent ? { bent: true as const } : {}), ...(d.material ? { material: d.material } : {}), ...(d.color ? { color: d.color } : {}), lengthIn: 0, orderIn: 0, typed: [], elbows: [], offsets: [], bottoms: [] };
     out.set(key, g);
     g.ns.push(d.n);
     g.lengthIn += d.lengthIn;
+    g.orderIn += d.orderIn;
+    if (d.typedIn !== undefined) add(g.typed, (x) => x.lengthIn === d.typedIn, { lengthIn: d.typedIn, qty: 1 });
     for (const e of d.elbows) add(g.elbows, (x) => x.style === e.style, { style: e.style, qty: e.qty });
     for (const o of d.offsets) add(g.offsets, (x) => x.lengthIn === o.lengthIn, { lengthIn: o.lengthIn, qty: o.qty });
     if (d.bottom !== "none") add(g.bottoms, (x) => x.kind === d.bottom && x.lengthIn === d.bottomIn, { kind: d.bottom, ...(d.bottomIn ? { lengthIn: d.bottomIn } : {}), qty: 1 });
@@ -290,6 +310,16 @@ export const stickKey = (a: Record<string, string>) => JSON.stringify(Object.ent
 
 export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
+  // #5149: said only when they make exactly the pipe's feet (as the client's line, `lineDescribe`) or the rest is said beside them («под extension»);
+  // «4 × 20′ lengths» at 40′ contradict it. An estimate before 10 ft a storey says what it said
+  const feet = new Map<string, Dec>();
+  const free = new Set<string>();
+  for (const p of parts) if (!p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part) {
+    const key = stickKey(p.attrs);
+    feet.set(key, (feet.get(key) ?? dec(0)).add(p.qty));
+    if (p.why?.rule !== "ds_per_story") free.add(key);
+  }
+  const fits = (key: string, st: { n: Dec; stickIn: string; extIn: number }) => free.has(key) || st.extIn > 0 || st.n.mul(st.stickIn).toString() === (feet.get(key) ?? dec(0)).mul(12).toString();
   const sticks = new Map<string, { n: Dec; stickIn: string; extIn: number }>();
   for (const p of parts) if (p.attrs.stickIn && p.section === "downspouts") {
     const key = stickKey(p.attrs);
@@ -305,9 +335,10 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     const g = GROUP_OF[p.section] ?? "fix";
     const v = partView(t, p, fmt, { side: true });
     const st = !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part ? sticks.get(stickKey(p.attrs)) : undefined;
+    const said = st && fits(stickKey(p.attrs), st);
     const props = [
       ...v.props,
-      ...(st ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
+      ...(said ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
       // #4190: the sticks buy the extension's pipe too — said, or the pipe's feet and its sticks would not agree
       ...((st ? st.extIn : p.attrs.stickIn ? extInOf(p) : 0) > 0 ? [stickExtText(t, st ? st.extIn : extInOf(p))] : []),
       ...(p.use === "purchase" ? [t("mod.gutters.view.buy")] : []),

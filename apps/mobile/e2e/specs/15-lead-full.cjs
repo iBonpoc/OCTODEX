@@ -12,7 +12,7 @@ exports.run = async (h) => {
   await h.go("/lead/new");
   // the same phone as an existing lead → warning before saving
   await p.getByPlaceholder("(555) 555-0100").last().fill("8185550170");
-  await h.expectText(/Этот номер уже есть/, "duplicate warning");
+  await p.locator('[data-testid^="new-lead-dup-lead-"]').locator("visible=true").first().waitFor({ timeout: 5000 });
   await h.expectText(/Kevin Brooks/, "the existing lead is shown");
   await p.getByPlaceholder("(555) 555-0100").last().fill("");
   await p.getByPlaceholder("(555) 555-0100").last().pressSequentially("6265550111");
@@ -107,9 +107,10 @@ exports.run = async (h) => {
   await rowMove();
   await doneIs(true);
 
-  // edit the contact: email + second phone (people sheet, L2 part 2) — the contact row opens it
+  // edit the contact: email + second phone (people sheet, L2 part 2) — a phone of «⌄» opens it (#5105)
   await objSection(p, "lead-screen", "overview");
-  await tid("lead-person-main").click();
+  await objOpenHead(p, "lead-header");
+  await tid("lead-fold-phone-0").click();
   await h.sheet().getByTestId("people-0-emails-add").click();
   await h.sheet().getByPlaceholder("Email", { exact: true }).first().fill("maria@example.com");
   await h.sheet().getByTestId("people-0-phones-add").click();

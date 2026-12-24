@@ -6,6 +6,7 @@
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
+import { dsStoriesDown } from "@octo/estimating-engine";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
 import { deg1 } from "./cornerAngle";
@@ -822,9 +823,15 @@ const closeEnd = (r: DrawnRun, end: 0 | 1): DrawnRun => {
 /** the drawing as the finger sees it: with the downspouts layer off the downspouts are not there to pick, move or tap (#930 review) */
 export const withoutDs = (d: Drawing, hidden: boolean): Drawing => (hidden && d.downspouts.length ? { ...d, downspouts: [] } : d);
 
-/** a downspout on the nearest line under the finger (none if no line is near) */
-export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">, ch?: Choices): Drawing {
-  const n = nearestRun(d, p, tolIn);
+/**
+ * A downspout on the line under the finger (none if no line is near). #5149: two storeys over one wall lie on each other in the plan — the
+ * caller says whose it is: `runId` (the program: exactly that gutter) or `story` (the finger: the storey the canvas works on comes first;
+ * none of its lines is near — the nearest of the others, a tap on a gutter is never dead).
+ */
+export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">, ch?: Choices, on: { runId?: string; story?: number } = {}): Drawing {
+  const of = (keep: (r: DrawnRun) => boolean) => nearestRun({ runs: d.runs.filter(keep) }, p, tolIn);
+  const n = on.runId !== undefined ? of((r) => r.id === on.runId)
+    : (on.story !== undefined ? of((r) => (Number(r.attrs.story) || 1) === on.story) : null) ?? of(() => true);
   if (!n) return d;
   const r = d.runs.find((x) => x.id === n.runId)!;
   // a 6″ gutter takes a 3×4 downspout by default (founder 11.11, #767); the default 2×3 only — a size the company set itself (even 2×3) stays; 5″ is the company's size
@@ -920,7 +927,7 @@ export function restoreStories(now: Drawing, before: Drawing, after: Drawing): D
 export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   const runStory = (d: Drawing, runId: string) => Number(d.runs.find((r) => r.id === runId)?.attrs.story) || 1;
   const stories = (d: Drawing, s: DrawnDownspout) =>
-    s.heightIn !== undefined ? -1 : ((st) => (s.bottom?.kind === "lower_roof" ? Math.max(st - 1, 0) : st))(Number(s.story) || runStory(d, s.runId));
+    s.heightIn !== undefined ? -1 : dsStoriesDown({ bottom: s.bottom ?? { kind: "none" } }, Number(s.story) || runStory(d, s.runId));
   return after.downspouts.filter((s) => {
     const was = before.downspouts.find((x) => x.id === s.id);
     return !!was && stories(before, was) !== stories(after, s);

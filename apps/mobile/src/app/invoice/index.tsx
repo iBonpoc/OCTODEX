@@ -1,10 +1,11 @@
-import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
+import { NO_MONEY } from "@/features/foreignDeal";
 import { shortAddress } from "@/features/shortAddress";
 import { telHref } from "@/features/contactLinks";
 import { openContact } from "@/ui/listCard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useHelp } from "@/features/help/useHelp";
 import type { DB, Invoice } from "@/data/types";
 import { asInvoiceFilter, canSeeInvoiceList, invoiceList, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
@@ -59,7 +60,8 @@ export default function Invoices() {
   // the filter lives in the address (a link, «Все ›», «back» keep it); none — the debts
   const f: InvoiceFilter = asInvoiceFilter(fParam);
   const tile: MoneyTile | undefined = gParam === "waiting" || gParam === "overdue" ? gParam : undefined;
-  const [q, setQ] = useState("");
+  // one client's invoices (from the client's card) are another list: it keeps nothing of, and takes nothing from, «Счета»
+  const { q, setQ, place } = useKeptPlace(customer ? `/invoice?customer=${customer}` : "/invoice");
   const client = customer ? db.customers.find((c) => c.id === customer) : undefined;
   const now = Date.now();
   const tz = getZone();
@@ -106,7 +108,7 @@ export default function Invoices() {
     // #3018: line 3 — the sign, «из $2,000.00» when part is paid, when; the number is in the name's line, the address under it
     const job = db.jobs.find((j) => j.id === i.jobId);
     const prop = db.properties.find((x) => x.id === job?.propertyId) ?? db.properties.find((x) => x.customerId === i.customerId);
-    const partOf = owes > 0 && i.paidCents > 0 ? t("lst.ofTotal", { amount: moneyWhole(i.totalCents) }) : undefined;
+    const partOf = owes > 0 && i.paidCents > 0 && !i.amountHidden ? t("lst.ofTotal", { amount: moneyWhole(i.totalCents) }) : undefined;
     // #4639: one mark in a row — no icon by the sum, the state is said once, in line 3 (it was red twice, and VoiceOver said it twice); #4589 (DS §3.1 п.10): as its icon and the coloured word —
     // «⊗ Просрочен 12 дн», «△ Срок сегодня», «ⓘ Срок 3 дн», «✓ Оплачен пт, 20 нояб.» (it was grey words, the audit v5 «статус без значка»)
     const state: { status: StatusName; label: string } | undefined = owes > 0 && sign ? { status: sign.tone, label: t(sign.key, sign.params) } : when ? { status: owes > 0 ? "info" : "ok", label: when } : undefined;
@@ -125,7 +127,8 @@ export default function Invoices() {
       actions: telHref(c?.phone) ? [{ icon: "phone" as const, a11y: `${t("client.call")} ${c?.name ?? ""}`, onPress: () => openContact({ kind: "call", icon: "phone", url: telHref(c?.phone)!, value: c?.phone ?? "" }), testID: `invoice-call-${i.id}` }] : undefined,
       lead: { initials: initialsOf(c?.name) },
       // the rest to pay, big on the right (Jobber, HCP: the office calls by the balance)
-      value: moneyWhole(owes > 0 ? owes : i.paidCents),
+      // (#5146: an office person's phone before its first read — a paid one's sum did not come)
+      value: owes === 0 && i.amountHidden ? NO_MONEY : moneyWhole(owes > 0 ? owes : i.paidCents),
       onPress: () => panel.open(i.id),
       selected: i.id === panel.openId,
       swipe:
@@ -151,6 +154,7 @@ export default function Invoices() {
       separate
       title={client ? client.name : t("nav.money")}
       back={client ? () => (router.canGoBack() ? router.back() : router.setParams({ customer: "" })) : undefined}
+      place={place}
       search={{ placeholder: t("card.filter.searchInvoices"), value: q, onChange: setQ }}
       chips={client ? undefined : chips}
       chipsAs="segment"

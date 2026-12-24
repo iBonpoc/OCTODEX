@@ -18,7 +18,7 @@ exports.run = async (h) => {
   // ---- С1: a lead
   await h.go("/lead/new");
   await vis("new-lead-source").waitFor({ timeout: 5000 });
-  h.expect(/Выбрать/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
+  h.expect(/Выберите источник/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
   await input("field-phone").fill("(555) 203-4368");
   await input("field-name").fill("Lena Park");
   await vis("lead-save").click();
@@ -50,9 +50,8 @@ exports.run = async (h) => {
   h.expect(!!client && !client.sourceId, `the client is saved without a source (${JSON.stringify(client?.sourceId)})`);
   await p.waitForURL(/\/client\/(?!edit)/, { timeout: 8000 });
   // the facts are in the header's «⌄» panel (#4259)
-  // a shut panel is clipped to 0 but still «visible» to the locator: open it by its «⌄», then wait for it to say «hide»
   await vis("client-header-toggle").click();
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="client-header-toggle"]')].some((e) => e.offsetParent !== null && /Скрыть/.test(e.getAttribute("aria-label") ?? "")), null, { timeout: 5000 });
+  await vis("client-details").waitFor({ timeout: 5000 });
   await vis("client-source-none").waitFor({ timeout: 8000 });
   h.expect(/Источник не указан/.test(await vis("client-source-none").innerText()), "the client's card says «Источник не указан»");
   await h.shot("client-no-source");

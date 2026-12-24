@@ -44,8 +44,8 @@
   --rhythm-card-gap: 8px;
   --rhythm-card-pad: 16px;
   --rhythm-row-gap: 12px;
-  --rhythm-block-gap: 20px;
-  --rhythm-head-gap: 10px;
+  --rhythm-block-gap: 12px;
+  --rhythm-head-gap: 8px;
   --radius-button: 12px;
   --radius-field: 12px;
   --radius-icon-button: 12px;
@@ -137,6 +137,7 @@
   --motion-fold-shift: 12;
   --motion-fold-scale: 0.92;
   --motion-skeleton-cycle: 1800;
+  --motion-skeleton-min-ms: 500ms;
   --motion-spring-damping: 16;
   --motion-spring-stiffness: 220;
   --motion-spring-mass: 0.9;
@@ -378,6 +379,8 @@
   --component-tab-bar-badge: 18px;
   --component-tab-bar-badge-text: 12px;
   --component-queue-line-h: 28px;
+  --component-action-strip-w: 300px;
+  --component-action-strip-peek: 66;
   --component-quick-action-row: 44px;
   --component-quick-action-inline: 36;
   --component-quick-action-label-w: 64px;

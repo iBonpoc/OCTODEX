@@ -1,3 +1,4 @@
+import { HiddenMark } from "@/ui/dashedFrame";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 import { radius, size, space } from "@octo/design-tokens";
@@ -20,7 +21,7 @@ import { RatePctField } from "@/features/fields";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { haptics } from "@/ui/haptics";
 import { fillStyle } from "@/ui/fill";
-import { Icon, Press, T } from "@/ui/primitives";
+import { Press, T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -84,10 +85,7 @@ function FillSample() {
         <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
           <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
         </View>
-        <RowView>
-          <Icon name="eyeOff" s={size.iconMd} />
-          <T v="caption" tone="mut">{t("ds.rows.eyeOff")}</T>
-        </RowView>
+        <HiddenMark testID="showcase-hidden-mark" label={t("est.row.hidden")} />
         <View testID="showcase-fill-chosen">
           <T v="caption">{t("ds.rows.fillChosen", { name: items.find((x) => x.key === sel)!.label })}</T>
         </View>
@@ -107,7 +105,7 @@ function LineSample() {
   const [lines, setLines] = useState<CustomLine[]>(() => [
     { id: "ds-l1", name: t("ds.rows.lineA"), description: t("ds.rows.lineADesc"), group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, unitCostCents: 540 },
     { id: "ds-l2", name: t("ds.rows.lineB"), group: "service", quantity: "2", unit: "hr", unitPriceCents: 0, unitCostCents: 14000, clientVisible: false },
-    // #4403: a line with a problem — «Без цены» and «Нет себестоимости» chips, no frame (DS §8.3)
+    // #4403, #5146: a line with neither a price nor a cost — «Нет цены · Нет себестоимости» in one line, no frame (DS §8.3)
     { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0 },
   ]);
   const api: RowApi = {

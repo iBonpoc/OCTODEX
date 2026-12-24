@@ -25,10 +25,14 @@ import { localUndo, type GuardedUndo } from "@/data/undo";
 const ROLES: PersonRole[] = ["main", "spouse", "assistant", "tenant", "property_manager", "accountant", "other"];
 const LABELS: PhoneLabel[] = ["mobile", "home", "work", "other"];
 
-export function PeopleSheet({ visible, customer, onClose }: { visible: boolean; customer: Customer; onClose: () => void }) {
+export type PeopleFocus = "email" | "phone" | "person";
+
+export function PeopleSheet({ visible, customer, focus, onExited, onClose }: { visible: boolean; customer: Customer; focus?: PeopleFocus; onExited?: () => void; onClose: () => void }) {
   const store = useStore();
-  return <PeopleEditSheet visible={visible} mainName={customer.name} people={peopleOf(customer)} onSave={(p, base) => store.saveCustomerPeople(customer.id, p, base)} onClose={onClose} />;
+  return <PeopleEditSheet visible={visible} focus={focus} onExited={onExited} mainName={customer.name} people={peopleOf(customer)} onSave={(p, base) => store.saveCustomerPeople(customer.id, p, base)} onClose={onClose} />;
 }
+
+const newPerson = (): EdPerson => ({ id: Crypto.randomUUID(), name: "", role: "spouse", phones: [{ k: rowKey(), number: "", label: "mobile" }], emails: [] });
 
 type PhoneRow = { k: string; number: string; label: PhoneLabel };
 type EmailRow = { k: string; address: string };
@@ -52,6 +56,7 @@ const fromEd = (people: EdPerson[]): Person[] =>
 export function PeopleEditSheet({
   visible,
   focus,
+  onExited,
   mainName,
   people: initial,
   clientLang,
@@ -59,8 +64,11 @@ export function PeopleEditSheet({
   onClose,
 }: {
   visible: boolean;
-  /** #4369: «＋ Email» — the sheet opens on an email field of the main person (a new empty one when it has none), keyboard up */
-  focus?: "email";
+  /** #4369: «＋ Email» — the sheet opens on an email field of the main person (a new empty one when it has none), keyboard up.
+   *  #5105: «phone» — the same for a phone; «person» — on the name of a new contact person at the end */
+  focus?: PeopleFocus;
+  /** #5105: the sheet has left the screen */
+  onExited?: () => void;
   mainName: string;
   people: Person[];
   /** #5046: the lead's own language (from the request) — it goes when the main person has none. #5058: only while the lead has
@@ -92,6 +100,15 @@ export function PeopleEditSheet({
         const row = empty ?? { k: rowKey(), address: "" };
         if (!empty) fresh[0] = { ...fresh[0], emails: [...fresh[0].emails, row] };
         setFocusRow(row.k);
+      } else if (focus === "phone" && fresh[0]) {
+        const empty = fresh[0].phones.find((x) => !x.number.trim());
+        const row = empty ?? { k: rowKey(), number: "", label: "mobile" as PhoneLabel };
+        if (!empty) fresh[0] = { ...fresh[0], phones: [...fresh[0].phones, row] };
+        setFocusRow(row.k);
+      } else if (focus === "person") {
+        const p = newPerson();
+        fresh.push(p);
+        setFocusRow(p.id);
       } else setFocusRow(undefined);
       setPeople(fresh);
       setDirty(false);
@@ -124,6 +141,7 @@ export function PeopleEditSheet({
         rows={p.phones.map((x) => ({ id: x.k, label: x.label, value: x.number }))}
         labels={labels}
         valueType="phone"
+        autoFocusId={focusRow}
         noteFor={(_r, k) => (k === 0 && p.phones.length > 1 ? t("person.primary") : undefined)}
         placeholder={t("person.phone")}
         fieldLabel={t("co.phone")}
@@ -174,6 +192,7 @@ export function PeopleEditSheet({
       title={t("client.contacts")}
       dirty={dirty}
       onSave={save}
+      onExited={onExited}
       footer={<Button testID="people-save" label={t("ue.save")} icon="check" full onPress={save} idle={!dirty} />}
     >
       <View testID="people-sheet" style={{ gap: space[3] }}>
@@ -197,7 +216,7 @@ export function PeopleEditSheet({
           return (
             <View key={p.id} testID={`people-${i}`}>
               <FieldGroup under title={p.name.trim() || t(`person.role.${p.role}` as DictKey)}>
-                <TextField type="name" value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
+                <TextField type="name" testID={`people-${i}-name`} autoFocus={focusRow === p.id} value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
                 <SelectField<PersonRole>
                   testID={`people-${i}-role`}
                   label={t("cw4.who")}
@@ -216,7 +235,7 @@ export function PeopleEditSheet({
           icon="plusCircle"
           label={t("client.addContact")}
           onPress={() => {
-            setPeople((ps) => [...ps, { id: Crypto.randomUUID(), name: "", role: "spouse", phones: [{ k: rowKey(), number: "", label: "mobile" }], emails: [] }]);
+            setPeople((ps) => [...ps, newPerson()]);
             setDirty(true);
           }}
         />
@@ -309,7 +328,7 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
       <T v="caption" tone="mut">
         {t(`client.stHint.${st}` as DictKey)}
       </T>
-      {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("client.reasonPlaceholder")} /> : null}
+      {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("client.reasonPlaceholder")} required /> : null}
       <Button label={t("ue.save")} icon="check" onPress={save} idle={!dirty} disabled={!ok} />
     </Sheet>
   );

@@ -6,6 +6,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { TextField } from "./controls";
 import { Press, T, Icon } from "./primitives";
 import type { FieldBinding } from "./requiredForm";
+import { CaptionedCtx } from "./requiredCtx";
+import { RequiredMark } from "./requiredMark";
 import {
   formatBps,
   formatCents,
@@ -30,12 +32,16 @@ import {
  */
 type Common = {
   label: string;
+  /** #5146: the label may wrap (a narrow column) and says its height — a `SelectField labelAbove` beside it takes it as `labelHeight` */
+  onLabelHeight?: (h: number) => void;
   /** the sign inside the field: «ft», «ea» for a quantity; money and percent have theirs */
   unit?: string;
   /** read aloud with the label: «Цена, долларов» */
   unitWord?: string;
   placeholder?: string;
   field?: FieldBinding;
+  /** #5229: empty is not taken — the red «*» after the label */
+  required?: boolean;
   testID?: string;
   /** the bar's «‹» and «›» and Enter on the web: the neighbours in the form; none — the arrow is off */
   onPrev?: () => void;
@@ -50,6 +56,8 @@ type Common = {
   onBad?: (bad: boolean, over: boolean) => void;
   /** no «$» / «%» inside the field: the unit is shown by the switch beside it (`PctUsdField`, DS §9 А1е — not twice); `unit` stays */
   bare?: boolean;
+  /** #5146: the field waits for a number — the warn frame, the triangle; the words — for the screen reader (`TextField attention`, DS §11 п.2а) */
+  attention?: string;
 };
 export type NumberFieldProps = Common &
   (
@@ -60,6 +68,8 @@ export type NumberFieldProps = Common &
         onChange: (cents: number) => void;
         /** the field may stand empty and then the value is none, not $0 (a cost); without it an empty field is $0 */
         onClear?: () => void;
+        /** #5146: here $0 means «none» (a price not set) — the field stands empty, «$», as an unknown cost does; «0» typed goes on blur */
+        zeroEmpty?: boolean;
       }
     | { kind: "percent"; bps: number; onChange: (bps: number) => void }
     | { kind: "qty"; qty: string; onChange: (qty: string) => void }
@@ -77,7 +87,7 @@ type Spec = {
 function specOf(p: NumberFieldProps): Spec {
   switch (p.kind) {
     case "money":
-      return { value: p.cents as number, parse: parseCents, toText: (v) => (v === undefined ? "" : formatCents(v as number)), empty: p.onClear ? undefined : 0, emit: (v) => p.onChange(v as number) };
+      return { value: p.cents as number, parse: parseCents, toText: (v) => (v === undefined || (p.zeroEmpty && v === 0) ? "" : formatCents(v as number)), empty: p.onClear ? undefined : 0, emit: (v) => p.onChange(v as number) };
     case "percent":
       return { value: p.bps, parse: parseBps, toText: (v) => formatBps(v as number), empty: 0, emit: (v) => p.onChange(v as number) };
     case "qty":
@@ -126,13 +136,19 @@ export function NumberField(props: NumberFieldProps) {
   }, [off, over]);
   const sign: { before?: string; after?: string } = props.bare ? {} : SIGN[props.kind];
   const unit = props.unit ?? sign.after;
+  const required = !!(props.required || props.field?.required);
   return (
     <View style={{ gap: space[1] }}>
       {/* one line (#2426): a label in two lines would push its frame below the row's other frames — a long word is cut, the
-          screen reader reads the whole label from the field */}
-      <T v="caption" tone="mut" numberOfLines={1}>
-        {props.label}
-      </T>
+          screen reader reads the whole label from the field. `onLabelHeight` (#5146): it wraps, and the row gives its height to the
+          neighbours' labels, so the frames stay level */}
+      <View onLayout={props.onLabelHeight ? (e) => props.onLabelHeight?.(e.nativeEvent.layout.height) : undefined}>
+        <T v="caption" tone="mut" numberOfLines={props.onLabelHeight ? undefined : 1}>
+          {props.label}
+          <RequiredMark on={required} />
+        </T>
+      </View>
+      <CaptionedCtx.Provider value>
       <TextField
         type={props.kind === "money" ? "money" : props.kind === "percent" ? "percent" : props.kind === "integer" ? "integer" : "number"}
         value={text}
@@ -151,12 +167,13 @@ export function NumberField(props: NumberFieldProps) {
           if (back) put(back.v);
         }}
         onFocus={() => from.enter(spec.value)}
-        placeholder={props.placeholder ?? "0"}
+        placeholder={props.placeholder ?? (props.kind === "money" && props.zeroEmpty ? "" : "0")}
         label={props.label}
         a11yLabel={props.unitWord ? `${props.label}, ${props.unitWord}` : props.label}
         prefix={sign.before}
         suffix={unit}
         error={needed ? t("num.need.qty") : bad ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t(ERROR_KEY[props.kind])) : undefined}
+        attention={props.attention}
         field={props.field}
         testID={props.testID}
         autoFocus={props.autoFocus}
@@ -169,7 +186,9 @@ export function NumberField(props: NumberFieldProps) {
           if (p.state !== "ok") return;
           setText(spec.toText(p.value));
         }}
+        required={required}
       />
+      </CaptionedCtx.Provider>
       {Platform.OS === "ios" ? <NumberBar id={accessoryID} onPrev={props.onPrev} onNext={props.nextLabel ? undefined : props.onNext} action={props.nextLabel && props.onNext ? { label: props.nextLabel, onPress: props.onNext } : undefined} /> : null}
     </View>
   );

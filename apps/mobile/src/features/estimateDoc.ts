@@ -25,7 +25,7 @@ import {
 import type { CatalogItem, Estimate, EstimateDoc } from "@/data/types";
 import { clientPages, pagesProblem } from "./docPages";
 import { cleanTerms } from "./estimateTerms";
-import { taxModeFor } from "@octo/estimating-engine";
+import { costUnknown, taxModeFor } from "@octo/estimating-engine";
 
 /** UUID: Web Crypto when present (web, Node tests), expo-crypto on the phone. */
 export const uid = (): string => {
@@ -66,10 +66,10 @@ export function newDoc(defaultDepositBps?: number | null): EstimateDoc {
 
 /** The name a new option takes: the first of Good / Better / Best no other option has, else «Option N». */
 export function nextOptionName(options: Pick<CustomOption, "name">[]): string {
-  const taken = new Set(options.map((o) => o.name.trim()));
-  const free = OPTION_NAMES.find((n) => !taken.has(n));
+  const taken = new Set(options.map((o) => o.name.trim().toLowerCase())); // as the rename asks: «good» and «Good» are one name
+  const free = OPTION_NAMES.find((n) => !taken.has(n.toLowerCase()));
   if (free) return free;
-  for (let i = options.length + 1; ; i++) if (!taken.has(`Option ${i}`)) return `Option ${i}`;
+  for (let i = options.length + 1; ; i++) if (!taken.has(`option ${i}`)) return `Option ${i}`;
 }
 
 /**
@@ -96,6 +96,21 @@ export function withoutOption(options: CustomOption[], id: string): { options: C
   if (i < 0 || options.length < 2) return { options, cur: Math.max(0, i) };
   const next = options.filter((o) => o.id !== id);
   return { options: next, cur: Math.max(0, i - 1) };
+}
+
+/**
+ * «Вернуть» of a deleted option (#5146): it goes back to its place `at`; the chosen one stays chosen — the one put back is chosen only
+ * when it was the chosen one that was deleted (`take`). null — nothing to put back (it is there, or three are there already).
+ */
+export function putOptionBack(options: CustomOption[], back: CustomOption, at: number, chosen: string, take: boolean): { options: CustomOption[]; cur: number } | null {
+  if (options.length >= MAX_OPTIONS || options.some((o) => o.id === back.id)) return null;
+  const i = Math.min(at, options.length);
+  // what was done meanwhile stands: another one recommended — the mark stays there (the server takes one only); its name taken — a free one
+  const { recommended, ...plain } = back;
+  const taken = options.some((o) => o.name.trim().toLowerCase() === back.name.trim().toLowerCase());
+  const put: CustomOption = { ...plain, ...(taken ? { name: nextOptionName(options) } : {}), ...(recommended && !options.some((o) => o.recommended) ? { recommended } : {}) };
+  const next = [...options.slice(0, i), put, ...options.slice(i)];
+  return { options: next, cur: Math.max(0, next.findIndex((o) => o.id === (take ? back.id : chosen))) };
 }
 
 /** «★ рекомендуем» on one option (at most one); off again — none. */
@@ -213,7 +228,8 @@ export function catalogUnitPrice(it: CatalogItem): number {
 /** Our cost per unit incl. supplier tax (hidden from the client). */
 export function catalogUnitCost(it: CatalogItem): number | undefined {
   if (it.costCents === undefined) return undefined;
-  return catalogPrice(it.costCents, it.vendorTaxBps ?? 0, 0);
+  // #5146: the supplier's tax is a material's — one left on an item that became a labour or a service is not added
+  return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
 /** Lines from a catalog item; a kit expands into its components (each lands in its own group). */
@@ -267,7 +283,7 @@ export const optionTotals = (doc: EstimateDoc, o: CustomOption): CustomTotals =>
 
 /** Margin is meaningful only when every counted line has a cost (typed lines often have none). */
 export const costComplete = (o: CustomOption): boolean =>
-  activeLines(o.lines).filter((l) => !l.optional || l.selected).every((l) => l.unitCostCents !== undefined);
+  activeLines(o.lines).filter((l) => !l.optional || l.selected).every((l) => !costUnknown(l));
 
 /** Option shown by default: recommended, else the first. */
 export const mainOption = (doc: EstimateDoc): CustomOption => doc.options.find((o) => o.recommended) ?? doc.options[0]!;
@@ -418,7 +434,7 @@ export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n
  * cost (the same lines `marginView` counts); none — null.
  */
 export function firstNoCostLine(o: Pick<CustomOption, "lines">): string | null {
-  return activeLines(o.lines).find((l) => (!l.optional || l.selected) && !zeroQty(l) && l.unitCostCents === undefined)?.id ?? null;
+  return activeLines(o.lines).find((l) => (!l.optional || l.selected) && !zeroQty(l) && costUnknown(l))?.id ?? null;
 }
 
 /**
@@ -434,7 +450,7 @@ export function marginView(e: { marginPct?: string | null; doc?: EstimateDoc; ap
   const base = (e.approval && e.doc.options.find((o) => o.id === e.approval!.optionId)) || mainOption(e.doc);
   const o = e.approval ? withAddons(base, e.approval.addonIds) : base;
   const counted = activeLines(o.lines).filter((l) => (!l.optional || l.selected) && !zeroQty(l));
-  const missing = counted.filter((l) => l.unitCostCents === undefined).length;
+  const missing = counted.filter(costUnknown).length;
   if (missing) return { kind: "missing", lines: missing };
   const pct = counted.length ? optionTotals(e.doc, o).marginPct : null;
   return pct ? { kind: "pct", pct } : null;
@@ -502,9 +518,10 @@ export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } =
  * not signed, several options → «from» the cheapest option; otherwise → the estimate total. Money through the engine.
  * Another person's deal of a salesman (moneyHidden) — 0: no sum of it counts anywhere.
  */
-export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden">>): { cents: number; from: boolean; option?: string } {
+export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden" | "pricesHidden">>): { cents: number; from: boolean; option?: string } {
   // #4986 PR-3: another person's deal of a salesman — its sums are not real here: nothing in any total (the list shows «—»)
-  if (e.moneyHidden) return { cents: 0, from: false };
+  // (#5146: the same with one that came without prices)
+  if (e.moneyHidden || e.pricesHidden) return { cents: 0, from: false };
   if ((e.status === "awaiting_countersign" || e.status === "approved") && e.approval) {
     return { cents: e.approval.totalCents, from: false, option: e.doc?.options.find((o) => o.id === e.approval!.optionId)?.name };
   }

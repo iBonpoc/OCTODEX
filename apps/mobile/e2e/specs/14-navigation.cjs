@@ -8,7 +8,9 @@ exports.run = async (h) => {
 
   // opened directly (deep link / notification): the parent is still known
   await h.go(`/estimate/${est.id}`);
-  await h.expectText(/Смета/, "kind at the end of the trail");
+  // a phone has no trail: the number over the title says which estimate it is, no kind word (#5105, est1)
+  if (h.layout.width >= 820) await h.expectText(/Смета/, "kind at the end of the trail");
+  else await h.expectText(new RegExp(est.number), "the estimate's number over its title");
   const parentName = lead ? lead.name : db0.customers.find((c) => c.id === est.customerId).name;
   await back(parentName).click();
   await p.waitForTimeout(700);

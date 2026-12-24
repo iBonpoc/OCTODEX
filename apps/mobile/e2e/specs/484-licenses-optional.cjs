@@ -5,7 +5,7 @@
  *    логотип, а не лицензии или страховка; в мастере «Пропустить» на страховке ведёт дальше.
  * С2 ДАНО у компании нет лицензии CSLB; КОГДА открываю отправку сметы; ТОГДА предупреждения о лицензии нет.
  * С3 ДАНО компания в TX; КОГДА добавляю объект клиенту; ТОГДА штат — TX, а не CA.
- * С4 ДАНО «Настройки компании»; ТОГДА у «Лицензии» и «Страховка» — «Необязательно», не «Нужно».
+ * С4 ДАНО «Настройки компании»; ТОГДА у «Лицензии» и «Страховка» нет ни «Нужно», ни пометки «по желанию» (#5229).
  */
 const KEY = "octo.db.v5";
 const { objCreate } = require("../objectScreen.cjs");
@@ -27,10 +27,11 @@ exports.run = async (h) => {
   draft.sentAt = undefined;
   await h.seed(KEY, raw);
 
-  // С4 + С1: the company settings — optional, not «Нужно»; the main button does not lead to them
+  // С4 + С1: the company settings — an optional step carries no mark (#5229), not «Нужно»; the main button does not lead to them
   await h.go("/company");
-  await p.getByText("Необязательно").locator("visible=true").first().waitFor({ timeout: 8000 });
-  h.expect((await p.getByText("Необязательно", { exact: true }).locator("visible=true").count()) === 2, "С4 «Лицензии» and «Страховка» read «Необязательно»");
+  const card = (name) => p.getByRole("button", { name, exact: true }).locator("visible=true").first();
+  await card("Лицензии").waitFor({ timeout: 8000 });
+  for (const name of ["Лицензии", "Страховка и отказ от договора"]) h.expect(!/Нужно|бязательно/.test(await card(name).innerText()), `С4 «${name}» asks for nothing`);
   await h.shot("company");
   await p.getByRole("button", { name: /Продолжить/ }).locator("visible=true").first().click();
   await p.waitForURL((u) => u.pathname.startsWith("/company/"), { timeout: 8000 });

@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { offerNewClient, splitTyped } from "@/features/estimate/newClientHandoff";
+import { useNewClientMatch } from "@/features/client/useNewClientMatch";
+import type { TypedClient } from "@/features/newClientMatch";
 import { useStore } from "@/data/store";
 import { companyState } from "@/features/companySetup";
 import type { BillingAddress, PhoneLabel } from "@/data/types";
@@ -26,13 +28,13 @@ import {
 } from "@/features/clientForm";
 import { TextField } from "@/ui/controls";
 import { MultiValueField } from "@/ui/multiValueField";
-import { isOptionalField } from "@/features/requiredFields";
+import { requiredIds } from "@/features/requiredFields";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { FieldRow } from "@/ui/pairs";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { Anchored, useRequiredForm, oneOfHint } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 
 /**
@@ -47,9 +49,6 @@ import { EditorScreen } from "@/ui/templates";
  * «Язык документов» (#2897, a new client only); «Без налога» and «Счета на другой адрес» — switches with their fields right under them (DS §11 п.19).
  * Without `id` — a new client entered by hand (repeat customer, neighbor, phone call); it is active at once.
  */
-/** #3760 (DS §11 п.4): a field of this form that is not in the registry of its required fields is optional — its label says so */
-const opt = (id?: string) => isOptionalField("client/edit.tsx", id);
-
 export default function EditClient() {
   // `for` (#2887): opened from an estimate's client sheet — once made, the client goes back to that estimate
   // `name`: what was typed in that sheet's search — a name goes to the name, digits to the phone (#2887, crm-reviewer №2)
@@ -87,7 +86,14 @@ export default function EditClient() {
   const snap = JSON.stringify([name, phones.map((x) => [x.number, x.label]), emails.map((e) => e.address), address, city, sourceId, billingOwn, billing, taxExempt, taxNote, lang]);
   const [first] = useState(snap);
   const dirty = snap !== first;
-  const form = useRequiredForm();
+  const form = useRequiredForm(requiredIds("client/edit.tsx"), {
+    clientName: oneOfHint(t("form.oneOf.name"), name.first, name.last, name.company),
+    ...(creating ? { reach: oneOfHint(t("form.oneOf.reach"), ...phones.map((x) => x.number), ...emails.map((e) => e.address)), address: oneOfHint(t("form.oneOf.address"), address, city) } : null),
+  });
+  // #5119: a client who may be there already is asked about before a new one is made; the form is left only after the answer
+  const match = useNewClientMatch();
+  const leave = useRef<(() => void) | null>(null);
+  const busy = useRef(false);
   // the form is the office's: the tech has no «Изменить» and the server refuses his customers update (customers_update).
   // #4503 (founder 16.12, #4440): a NEW client the tech may add — add_customer takes the name, one phone, one email, the
   // source, the address and the documents' language (#5046), nothing more (#4515: name parts, company and people), so his form is that much
@@ -118,34 +124,60 @@ export default function EditClient() {
   ];
   const reach = form.field("reach");
 
-  const save = () => {
-    const parts = { firstName: name.first, lastName: name.last, companyName: name.company };
-    if (creating) {
-      const r = store.addCustomer({ name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, address: address.trim(), city: city.trim(), ...(tech && lang ? { language: lang } : {}) });
-      // #4503: the tech's client is add_customer alone — his customers update (name parts) and people would be refused (#4515)
-      const undos = tech ? [r.undo] : [r.undo, store.updateCustomer(r.id, parts, null)];
-      // more than one phone or email, or a label other than «Мобильный»: the main person gets them all (the first is the primary)
-      const lines = phones.filter((x) => x.number.trim());
-      if (!tech && (lang || lines.length > 1 || lines.some((x) => x.label !== "mobile") || emails.filter((e) => e.address.trim()).length > 1)) {
-        const made = { id: r.id, name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, balanceCents: 0 };
-        const [main, ...others] = withMainContactsAll(made, lines, emails.map((e) => e.address));
-        undos.push(store.saveCustomerPeople(r.id, [{ ...main!, language: lang }, ...others], null));
-      }
-      // all or nothing (DS §15.2): the client and its name parts go back together, or neither
-      // #2887: made from an estimate — back to it (it takes the client and its property). No «Вернуть» there (crm-reviewer №1):
-      // the estimate holds the client at once, and an undo would leave it on a client that is gone; a creation is not
-      // irreversible (rule 5) — the client is deleted from its card. With no estimate under the form — the client's card.
-      const toEstimate = !!forKey && router.canGoBack() && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
-      const said = store.online ? t("clients.created", { name: shown }) : t("offline.queued");
-      if (toEstimate) {
-        toast.show(said);
-        router.back();
-      } else {
-        toast.show(said, store.undoTogether(undos));
-        router.replace(`/client/${r.id}`);
-      }
+  /** a new client: the question first; closed — nothing is written and the form stays */
+  const create = async () => {
+    // one press — one client: open again only when the form stays
+    if (busy.current) return;
+    busy.current = true;
+    const who: TypedClient = { names: [shown, name.company], phones: filled, emails: emails.map((e) => e.address), address: address.trim(), city: city.trim() };
+    const goes = !!forKey && router.canGoBack();
+    const r = await match.ask(who, goes);
+    if (r.go === "no") {
+      busy.current = false;
       return;
     }
+    if (r.go === "new") return made();
+    const said = r.said ?? t("leadMatch.client", { name: r.name });
+    leave.current?.();
+    // the estimate or the measurement holds him at once: no «Вернуть» there, as for a client just made (#2887)
+    if (goes && r.propertyId && offerNewClient(forKey, { customerId: r.customerId, propertyId: r.propertyId })) {
+      toast.show(said);
+      return router.back();
+    }
+    toast.show(said, r.undo);
+    router.replace(`/client/${r.customerId}`);
+  };
+  const save = () => (creating ? void create() : keep());
+  const parts = { firstName: name.first, lastName: name.last, companyName: name.company };
+  const made = () => {
+    leave.current?.();
+    const r = store.addCustomer({ name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, address: address.trim(), city: city.trim(), ...(tech && lang ? { language: lang } : {}) });
+    // #4503: the tech's client is add_customer alone — his customers update (name parts) and people would be refused (#4515)
+    const undos = tech ? [r.undo] : [r.undo, store.updateCustomer(r.id, parts, null)];
+    // more than one phone or email, or a label other than «Мобильный»: the main person gets them all (the first is the primary)
+    const lines = phones.filter((x) => x.number.trim());
+    if (!tech && (lang || lines.length > 1 || lines.some((x) => x.label !== "mobile") || emails.filter((e) => e.address.trim()).length > 1)) {
+      const made = { id: r.id, name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, balanceCents: 0 };
+      const [main, ...others] = withMainContactsAll(made, lines, emails.map((e) => e.address));
+      undos.push(store.saveCustomerPeople(r.id, [{ ...main!, language: lang }, ...others], null));
+    }
+    // all or nothing (DS §15.2): the client and its name parts go back together, or neither
+    // #2887: made from an estimate — back to it (it takes the client and its property). No «Вернуть» there (crm-reviewer №1):
+    // the estimate holds the client at once, and an undo would leave it on a client that is gone; a creation is not
+    // irreversible (rule 5) — the client is deleted from its card. With no estimate under the form — the client's card.
+    const toEstimate = !!forKey && router.canGoBack() && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
+    const said = store.online ? t("clients.created", { name: shown }) : t("offline.queued");
+    if (toEstimate) {
+      toast.show(said);
+      router.back();
+    } else {
+      toast.show(said, store.undoTogether(undos));
+      router.replace(`/client/${r.id}`);
+    }
+  };
+  /** the edit of an existing client */
+  const keep = () => {
+    leave.current?.();
     // «Без налога» (П-2a): only when it changed — a signed document never changes, new ones get the exempt profile
     const taxPatch =
       taxExempt !== !!c!.taxExempt || (taxExempt && taxNote.trim() !== (c!.taxExemptNote ?? "")) ? { taxExempt, taxExemptNote: taxExempt ? taxNote : "" } : {};
@@ -168,6 +200,7 @@ export default function EditClient() {
       title={creating ? t("clients.new") : t("client.editTitle")}
       back={back}
       dirty={dirty}
+      leave={leave}
       // the step stays pressable (DS §11 п.3): the first thing missing is said over it once something is typed; a press shows them all
       save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), reason: dirty ? missing[0]?.text : undefined, onPress: () => form.submit(missing, save) }}
     >
@@ -177,7 +210,7 @@ export default function EditClient() {
         <Labeled label={t("client.f.first")}>
           <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
         </Labeled>
-        <Labeled label={t("client.f.last")} optional={opt()}>
+        <Labeled label={t("client.f.last")}>
           <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
         </Labeled>
         {!tech ? (
@@ -252,7 +285,7 @@ export default function EditClient() {
             <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
           {/* #3772: the example is not shown in a field with a floating label (#3478) — the label says the format */}
-          <Labeled label={t("w3772.cityStateZip")} optional={opt()}>
+          <Labeled label={t("w3772.cityStateZip")}>
             <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
@@ -280,7 +313,7 @@ export default function EditClient() {
       {!creating ? (
         <FieldGroup block>
           <ToggleRow testID="client-tax-exempt" label={t("client.f.taxExempt")} caption={t("client.f.taxExemptHint")} value={taxExempt} onChange={setTaxExempt}>
-            <Labeled label={t("client.f.taxExemptNote")} optional={opt()}>
+            <Labeled label={t("client.f.taxExemptNote")}>
               <TextField type="text" value={taxNote} onChangeText={setTaxNote} placeholder={t("client.f.taxExemptNoteHint")} label={t("client.f.taxExemptNote")} />
             </Labeled>
           </ToggleRow>
@@ -293,19 +326,19 @@ export default function EditClient() {
             <ToggleRow testID="client-billing-own" label={t("cw4.billingOther")} caption={billingOwn ? t("client.f.billingHint") : t("cw4.billingOff")} value={billingOwn} onChange={setBillingOwn}>
               <FieldGroup under>
                 <Labeled label={t("prop.street")}>
-                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={form.field("billing")} />
+                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={creating ? undefined : form.field("billing")} />
                 </Labeled>
-                <Labeled label={t("prop.unit")} optional={opt()}>
+                <Labeled label={t("prop.unit")}>
                   <TextField type="unit" value={billing.unit ?? ""} onChangeText={setB("unit")} placeholder={t("prop.unit")} />
                 </Labeled>
-                <Labeled label={t("co.city")} optional={opt("billing")}>
-                  <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
+                <Labeled label={t("co.city")}>
+                  <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} required={!creating} />
                 </Labeled>
                 <FieldRow>
-                  <Labeled label={t("co.state")} optional={opt()}>
+                  <Labeled label={t("co.state")}>
                     <TextField type="state" value={billing.state ?? ""} onChangeText={setB("state")} placeholder={companyState(store.db.company) || t("co.state")} label={t("co.state")} />
                   </Labeled>
-                  <Labeled label={t("lead.missing.zip")} optional={opt()}>
+                  <Labeled label={t("lead.missing.zip")}>
                     <TextField type="zip" value={billing.zip ?? ""} onChangeText={setB("zip")} placeholder="91103" label={t("lead.missing.zip")} />
                   </Labeled>
                 </FieldRow>
@@ -313,6 +346,7 @@ export default function EditClient() {
             </ToggleRow>
           </FieldGroup>
       ) : null}
+      {match.sheet}
     </EditorScreen>
   );
 }

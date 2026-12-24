@@ -217,22 +217,25 @@ export function MultiValueField<L extends string>({
  * the words in `ink` (green is a status colour, never an action, rule 2); «Удалить контакт» — `tone="bad"`, the words in
  * `status.bad.text`, no icon (iOS Contacts' red row). The zone is 44; it is a `button`.
  */
-export function ActionRow({ label, onPress, icon, tone, inGroup, hint, hintTestID, testID }: {
+export function ActionRow({ label, onPress, icon, tone, inGroup, next, hint, hintTestID, testID }: {
   label: string;
   onPress: () => void;
   icon?: IconKey;
-  tone?: "bad";
+  /** «acc» (#5105): the words and the icon `accText` — the one way to add on a card («＋ Доп. работы», «Выставить остаток») */
+  tone?: "bad" | "acc";
   /** #3995 (DS §7.5): what the action means, `caption` `mut` under the words — on the words' left edge, not under the icon; read aloud as
    *  the button's hint. Not a second action */
   hint?: string;
   hintTestID?: string;
   /** #3065 (DS §7.5): a row of a ListGroup — the group's own side inset `space[4]` («Отключить», «Новая ссылка» — the last red row) */
   inGroup?: boolean;
+  /** #5146: the row leads somewhere — «›» at its end (one look with the switch row beside it) */
+  next?: boolean;
   testID?: string;
 }) {
   const { c } = useTheme();
   const ro = useReadOnly();
-  const color = tone === "bad" ? c.status.bad.text : c.ink;
+  const color = tone === "bad" ? c.status.bad.text : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}
@@ -253,6 +256,7 @@ export function ActionRow({ label, onPress, icon, tone, inGroup, hint, hintTestI
         {/* #3995: the hint under the words, on their edge (the icon's width and the gap are the row's, not the caller's) */}
         {hint ? <View testID={hintTestID}><T v="caption" tone="mut">{hint}</T></View> : null}
       </View>
+      {next ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
     </Press>
   );
 }

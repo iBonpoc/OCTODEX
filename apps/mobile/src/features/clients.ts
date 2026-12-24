@@ -33,6 +33,16 @@ export const leadOfProspect = (db: Pick<DB, "leads">, c: Customer) => {
 
 export const statusOf = (c: Customer): CustomerStatus => c.status ?? "active";
 
+/** #5243: the client a person saw is still this one — the same card, or one it was merged into since */
+export function sameClient(db: Pick<DB, "customers">, seen: ID | undefined, now: ID | undefined): boolean {
+  let id = seen;
+  for (let i = 0; id && i < 10; i++) {
+    if (id === now) return true;
+    id = db.customers.find((c) => c.id === id)?.mergedIntoId;
+  }
+  return false;
+}
+
 /**
  * «Do not service» (docs/specs/04 §12): nothing new for the client — no job, estimate, visit, no sending of an old draft.
  * The server refuses the same (trigger t44_no_service_guard, db T44); the open stays. No client (a new lead) = can serve.
@@ -180,8 +190,8 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
     out.push({ id: `lead-${l.id}`, at: l.receivedAt, kind: "talk", icon: "inbox", title: "client.h.lead", detail: l.service ?? l.number, href: `/lead/${l.id}` });
   }
   for (const e of db.estimates.filter((x) => x.customerId === customerId)) {
-    if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden ? e.totalCents : undefined });
-    if (e.approvedAt) out.push({ id: `est-ok-${e.id}`, at: e.approvedAt, kind: "docs", icon: "signature", title: "client.h.estimateSigned", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden ? e.totalCents : undefined });
+    if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? e.totalCents : undefined });
+    if (e.approvedAt) out.push({ id: `est-ok-${e.id}`, at: e.approvedAt, kind: "docs", icon: "signature", title: "client.h.estimateSigned", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? e.totalCents : undefined });
   }
   const propIds = new Set(db.properties.filter((p) => p.customerId === customerId).map((p) => p.id));
   for (const v of db.visits.filter((x) => propIds.has(visitPropertyId(db, x) ?? ""))) {

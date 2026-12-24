@@ -42,8 +42,8 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
 /** half steps (foundation.css --space-hair / --space-tight): label↔value inside a tile, gap in a chip */
 export const spaceHalf = { hair: 2, tight: 6 } as const;
 /** the rhythm of a screen (DS §12.12, founder 21.11): the screen's side padding 16, between cards 8, inside a card 16 (its rows 12),
- *  between blocks 20, a block's title → its content 10 */
-export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 20, headGap: 10 } as const;
+ *  between blocks 12, a block's title → its content 8 (#5113: less than between blocks, so a title stays with its own block) */
+export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 12, headGap: 8 } as const;
 
 /** #4694, #4710 (founder 18–19.12.2026: «одна форма», «весь дизайн в токенах по ролям, меняется в одном месте»): a corner is the
  *  token of its ROLE, never a number, a pill or a height / 2 in a component — the shape changes here, once. One radius per role,
@@ -161,6 +161,8 @@ export const motion = {
   foldScale: 0.92,
   /** DS §14.2 (Н-26): one pulse of a skeleton, ms */
   skeletonCycle: 1800,
+  /** DS §13 (#5132): a skeleton once shown stays at least this long, ms — data that comes right after does not blink it */
+  skeletonMinMs: 500,
   /** Reanimated spring roughly equal to the CSS spring curve above. */
   spring: { damping: 16, stiffness: 220, mass: 0.9 },
   toastUndoMs: 5000,
@@ -433,6 +435,9 @@ export const component = {
   tabBar: { icon: 26, fade: 18, badge: 18, badgeText: 12 },
   /** app-only (#2214, DS §15.3б): the offline queue's thin line over the tab bar — its height (the hit area grows to 44 by Press) */
   queueLine: { h: 28 },
+  /** app-only (#5124, DS §12.12 «Очередь дел»): the Home's strip of cards — a card `w` wide on the phone; wider screens fit two and
+   *  leave `peek` of the third */
+  actionStrip: { w: 300, peek: 66 },
   /** QuickActions / IconRow: `row` — a circle 44 with a 12 label under it, the cell `labelW` 64, between cells `gap` 8; `inline` — a circle 36 (zone 44) in the address line */
   quickAction: { row: 44, inline: 36, labelW: 64, gap: 8 },
   /** IconRow (BUILD-PLAN поток Б): between the icon buttons */

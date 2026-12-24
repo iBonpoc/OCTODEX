@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
-import { findDuplicates, phoneKey, zipBad } from "@/features/leads";
-import { isOptionalField } from "@/features/requiredFields";
+import { phoneKey, zipBad } from "@/features/leads";
+import { requiredIds } from "@/features/requiredFields";
 import { statusOf } from "@/features/clients";
 import { companyState } from "@/features/companySetup";
 import { emailBad } from "@/features/suppliers";
+import { FoundClientRow } from "@/features/lead/matchQuestion";
+import { matchReason, whyText } from "@/features/lead/matchReason";
+import { byAddressOnly, newLeadFound } from "@/features/lead/newLeadFound";
 import { SourceField } from "@/features/lead/SourcePicker";
 import { TextField } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -20,16 +23,16 @@ import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
 
 /**
- * Новый лид — шаблон «Редактор» (DS §12.11, LAYOUT-RULES §3): the fields in two groups «Кто · Что нужно», the street and the city
+ * Новый лид — шаблон «Редактор» (DS §12.11, LAYOUT-RULES §3): the fields in three groups «Кто · Адрес работ · Что нужно», the street and the city
  * in a row, ONE step «Сохранить лид» pinned at the bottom (EditorScreen) with what is still missing over it; «назад» with something
- * typed asks «Выйти без сохранения?» (rule 5). The same phone / email → «уже ваш клиент / открытый лид» rows before saving.
+ * typed asks «Выйти без сохранения?» (rule 5). Who is there already (phone, email, address, name — #4841) → the rows of the lead's card before saving.
  * New lead in ~10 seconds, during the call: phone (paste), name, address, source, what they need.
- * Everything else is filled later on the lead card. Same phone / email → "already your client / open lead" before saving.
+ * Everything else is filled later on the lead card.
  */
 export default function NewLead() {
   const { t, day } = useI18n();
   const store = useStore();
-  const { db } = store;
+  const { db, role } = store;
   const toast = useToast();
   // made from a module's thing (S1b «Сделать заявкой», spec 33 П21): the module links it to the new lead
   const from = useLocalSearchParams<{ module?: string; ref?: string }>();
@@ -45,8 +48,13 @@ export default function NewLead() {
   // without one and its card asks «Источник не указан → Указать» (rule 33)
   const [sourceId, setSourceId] = useState("");
   const [message, setMessage] = useState("");
-  const dup = phoneKey(phone).length === 10 ? findDuplicates(db, { phone }) : { customers: [], leads: [] };
-  const form = useRequiredForm();
+  // #4841: by the phone, the email, the address and the name — the rule of the lead's card. Deferred: with thousands of clients the
+  // typing does not wait for the search
+  const now = useMemo(() => ({ phone, name, email, address, city, zip }), [phone, name, email, address, city, zip]);
+  const typed = useDeferredValue(now);
+  const found = useMemo(() => newLeadFound(db, role, typed), [db, role, typed]);
+  const reason = found.asks ? matchReason(found.lead, found.ask) : undefined;
+  const form = useRequiredForm(requiredIds("lead/new.tsx"));
   const missing = [
     ...(phoneKey(phone).length === 10 ? [] : [{ id: "phone", text: t("form.req.phone") }]),
     ...(name.trim().length > 1 ? [] : [{ id: "name", text: t("form.req.name") }]),
@@ -80,6 +88,41 @@ export default function NewLead() {
     toast.show(store.online ? t("lead.saved", { name: name.trim() }) : t("offline.queued"), undo);
     router.replace(`/lead/${r.id}`);
   };
+  // beside what was typed: found by the address alone — under the address, else under «Кто»
+  const atAddress = byAddressOnly(found);
+  const foundBlock = found.clients.length || found.leads.length ? (
+    // #4841: right under «Кто», so it is seen while the call goes on (the founder 23.12), not under the address behind the pinned button.
+    // The same rows and words as on the lead's card; the lead is still saved (04 §4), the answer is given on its card
+    <ListGroup title={t(found.asks ? "leadMatch.title" : "proto.leads.dups")} note={reason ? `${whyText(reason, undefined, t)} ${t("lead.newAsk")}` : undefined} testID="new-lead-dups">
+      {found.clients.map((f) => {
+        const c = f.customer;
+        const asked = found.ask.some((x) => x.customer.id === c.id);
+        return (
+          <FoundClientRow
+            key={c.id}
+            f={f}
+            whole={asked}
+            noAnswer
+            said={[...(asked && reason ? reason.said : []), ...(typed.name.trim() ? [] : (["name"] as const))]}
+            note={found.linked === c.id ? t("lead.alreadyClientHint") : undefined}
+            testID={statusOf(c) === "do_not_service" ? `new-lead-noservice-${c.id}` : `new-lead-dup-client-${c.id}`}
+            onOpen={() => router.push(`/client/${c.id}`)}
+          />
+        );
+      })}
+      {found.leads.map((l) => (
+        <GroupRow
+          key={l.id}
+          testID={`new-lead-dup-lead-${l.id}`}
+          lead={{ icon: "inbox" }}
+          title={l.name}
+          subtitle={t("lead.dupLead", { date: day(l.receivedAt) })}
+          status={{ status: "warn", label: t("proto.leads.dupSign") }}
+          onPress={() => router.push(`/lead/${l.id}`)}
+        />
+      ))}
+    </ListGroup>
+  ) : null;
   return (
     <EditorScreen
       testID="new-lead"
@@ -106,9 +149,14 @@ export default function NewLead() {
         <Labeled label={t("lead.name")}>
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
         </Labeled>
-        <Labeled label={t("co.email")} optional={isOptionalField("lead/new.tsx", "email")}>
+        <Labeled label={t("co.email")}>
           <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         </Labeled>
+      </FieldGroup>
+
+      {atAddress ? null : foundBlock}
+
+      <FieldGroup block title={t("lead.sec.address")} testID="new-lead-address">
         <Labeled label={t("co.street")}>
           <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
         </Labeled>
@@ -116,44 +164,18 @@ export default function NewLead() {
           <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
         </Labeled>
         {/* #4740 (design review): «Штат · необязательно» did not fit half a row in RU — each its own row (DS §11 п.4, as «Имя», «Фамилия») */}
-        <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
+        <Labeled label={t("co.state")}>
           <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
         </Labeled>
-        <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
+        <Labeled label={t("lead.missing.zip")}>
           <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
         </Labeled>
       </FieldGroup>
 
-      {dup.customers.length || dup.leads.length ? (
-        // the clients / leads found by the phone: the lead is still saved (04 §4) — the mark is a warning, the decision is the director's
-        <ListGroup title={t("lead.dupTitle")} testID="new-lead-dups">
-          {dup.customers.map((c) => (
-            <GroupRow
-              key={c.id}
-              testID={statusOf(c) === "do_not_service" ? `new-lead-noservice-${c.id}` : `new-lead-dup-client-${c.id}`}
-              lead={{ icon: statusOf(c) === "do_not_service" ? "alert" : "user" }}
-              title={statusOf(c) === "do_not_service" ? t("lead.noService", { name: c.name }) : c.name}
-              subtitle={statusOf(c) === "do_not_service" ? t("lead.noServiceHint") : t("lead.dupClient")}
-              status={statusOf(c) === "do_not_service" ? { status: "bad", label: t("client.st.doNotService") } : { status: "warn", label: t("proto.leads.dupSign") }}
-              onPress={() => router.push(`/client/${c.id}`)}
-            />
-          ))}
-          {dup.leads.map((l) => (
-            <GroupRow
-              key={l.id}
-              testID={`new-lead-dup-lead-${l.id}`}
-              lead={{ icon: "inbox" }}
-              title={l.name}
-              subtitle={t("lead.dupLead", { date: day(l.receivedAt) })}
-              status={{ status: "warn", label: t("proto.leads.dupSign") }}
-              onPress={() => router.push(`/lead/${l.id}`)}
-            />
-          ))}
-        </ListGroup>
-      ) : null}
+      {atAddress ? foundBlock : null}
 
       <FieldGroup block title={t("lead.sec.request")} testID="new-lead-request">
-        <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
+        <SourceField value={sourceId} onChange={setSourceId} testID="new-lead-source" />
         <Labeled label={t("lead.message")}>
           <TextField type="note" value={message} onChangeText={setMessage} placeholder={t("lead.messagePh")} />
         </Labeled>

@@ -115,10 +115,10 @@ exports.run = async (h) => {
     }
     await p.evaluate((r) => localStorage.setItem("octo.role.v1", JSON.stringify(r)), role);
     await h.go(`/visit/${ID}`);
-    // DS: the checklist cell of the work card («Чек-лист выезда · 0 из 5»)
+    // #5105: the checklist under its own heading («Чек-лист · 0 из 5»)
     const cell = p.getByTestId("chk-left").locator("visible=true").first();
     await cell.waitFor();
-    h.expect(/5 пунктов/.test(await cell.innerText()), `${role}: the checklist is read («5 пунктов», #2363 F38): ${await cell.innerText()}`);
+    h.expect(/Чек-лист · 0 из 5/.test(await cell.innerText()), `${role}: the checklist is read («Чек-лист · 0 из 5»): ${await cell.innerText()}`);
     h.expect(!(await visitHas(p, "visit-act-checklist")), `${role}: no «Изменить чек-лист» in «⋯»`);
     h.expect((await p.getByTestId("chk-editor").count()) === 0, `${role}: no editor`);
   }

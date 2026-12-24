@@ -7,8 +7,10 @@
  * only after that window, so Undo simply drops it from the outbox.
  */
 import { clientPropertyFor, leadClientMatch, type LeadClientAnswer } from "@/features/leads";
+import { leadMoveBlock, leadMoveNext, type LeadMovePlan, type LeadMoveTo } from "@/data/leadMove";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
+import { paidAtIn } from "@/features/invoicePaidAt";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
@@ -22,13 +24,15 @@ import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
+import { laterOrderOps } from "./purchaseOrderVersion";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
-import { canArchive, canServe } from "@/features/clients";
+import { canArchive, canServe, sameClient } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
@@ -46,7 +50,7 @@ import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
-import { visitDueCents, visitDueParts } from "@/features/visitDue";
+import { techPayVisit, visitDueCents, visitDueParts } from "@/features/visitDue";
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
@@ -55,7 +59,7 @@ import { statusAfterManualWin } from "@/features/clientRows";
 import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
-import { docForSave, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
+import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -63,7 +67,7 @@ import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
+  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -74,7 +78,7 @@ import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsew
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
-import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, releaseOpsOf, waitingFor } from "./outboxDeps";
+import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
@@ -82,13 +86,13 @@ import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
-import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
+import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
+import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -104,6 +108,7 @@ import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
 import { opOnForeignDeal } from "@/data/salesForeign";
+import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
@@ -172,6 +177,7 @@ import {
   type CreditApplication,
   type CreditNote,
   EstimateBase,
+  EstimateClientOpened,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -367,7 +373,7 @@ interface StoreCtx {
    * nothing). Called when the «Send» sheet opens. In the demo — a local token at once. In the cloud: online only; the estimate's own
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
-  publishEstimateLink: (id: ID) => Promise<PublishLink>;
+  publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -501,6 +507,8 @@ interface StoreCtx {
   bookLead: (id: ID, at: BookAt, answer?: LeadClientAnswer) => Undo;
   /** #4841 «Тот же клиент»: a lead without a client goes to the chosen existing client (no new one); «Вернуть» takes it back */
   linkLeadToClient: (leadId: ID, customerId: ID, byRule?: boolean) => Undo;
+  /** #4841 «Не тот клиент?»: the lead with its draft and visit goes to another client, a new one or none; NO_UNDO — it may not (`leadMoveBlock` says why) */
+  moveLeadClient: (leadId: ID, to: LeadMoveTo) => Undo;
   /** the office cancels a visit before the tech is on site; S4a / S9a roll the lead / job back (docs/specs/03 §4) */
   cancelVisit: (id: ID, reason: CancelReason, text?: string) => Undo;
   /** #2066 «Клиента нет дома»: the visit's own tech (or the office), at the door — before the work; no undo after it is sent */
@@ -516,13 +524,17 @@ interface StoreCtx {
   resetDemo: () => Undo;
   addLead: (l: Omit<Lead, "id" | "status" | "receivedAt">) => { id: ID; undo: Undo };
   addEstimate: (e: Omit<Estimate, "id">) => Undo;
-  sendEstimate: (id: ID, token?: string) => Undo;
+  /** `seen` (#5243) — the client the message went to: the estimate given to another one meanwhile is not sent (NO_UNDO). Never the
+   *  store's client of that moment: a read may have brought another one while the message was being written */
+  sendEstimate: (id: ID, token: string | undefined, seen: ID) => Undo;
+  /** #5243: the estimate is still the client's the person saw (or of the card he was merged into) — asked of the store as it is now, also by a closed screen */
+  estimateStillOf: (id: ID, seen: ID) => boolean;
   payInvoice: (id: ID, method: PaymentMethod) => Undo;
   /** #1558 `receipt`: the picked receipt (`prepPicked`) — a «preparing» one stays on this phone and only its row goes */
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
   /** #2009: correct an expense — `edit` against what the screen opened with (`was`); nothing changed — nothing is written */
   updateExpense: (id: ID, edit: ExpenseEdit, was: ExpenseEdit) => Undo;
-  signEstimate: (id: ID, path: string) => Undo;
+  signEstimate: (id: ID, path: string, seen: ID) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
   /** any amount up to the invoice balance; every payment is a receipt */
@@ -582,8 +594,9 @@ interface StoreCtx {
   estimateTermsOnClientChange: (current: string | undefined, at: { from: TermsFor; to: TermsFor }) => string;
   /** create or update a universal estimate (draft); a new one without `doc.terms` gets estimateTerms (#1304) */
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
-   *  absent — the estimate's version in the store now (a save made at once: a module, a resave) */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null }) => Undo;
+   *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
+   *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened }) => Undo;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
@@ -640,7 +653,7 @@ interface StoreCtx {
   addNote: (n: Omit<Note, "id" | "at" | "authorId" | "pinned">) => Undo;
   updateNote: (id: ID, patch: { pinned?: boolean; body?: string; deleted?: boolean }) => Undo;
   /** client's choice + signature (on site or on the client page) → awaiting the company's signature (S8, docs/specs/07 §4) */
-  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">) => Undo;
+  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID) => Undo;
   /* ---- wave E2a: the company signs (docs/specs/07 §2.2 А) ---- */
   /** an employee signs for the company in their own name (S8b): approved, lead won, client active, job, deposit invoice */
   countersignEstimate: (id: ID, signature: string | { savedId: ID }) => Undo;
@@ -733,7 +746,8 @@ function withPayment(d: DB, p: Payment, demo: boolean): DB {
       if (i.id !== p.invoiceId) return i;
       // the sum through the engine (rule 8)
       const paid = sumCents([i.paidCents, p.amountCents]);
-      return { ...i, paidCents: paid, method: p.method, paidAt: paid >= i.totalCents ? p.at : i.paidAt };
+      // #5190: the latest of the money and the credit, not this payment's own time (it may be written with an earlier day)
+      return { ...i, paidCents: paid, method: p.method, paidAt: paidAtIn({ payments: [pay, ...d.payments], creditApplications: d.creditApplications }, { ...i, paidCents: paid }) };
     }),
   };
 }
@@ -838,9 +852,11 @@ export function StoreProvider({
       .catch(() => {}); // not removed now: the next sign-in tries again
   }, [dbReady, mode, auth.userId, cacheKey]);
   const db = useMemo(() => {
-    const d = withoutTermWhere(normalizeDB(saved.db, mode), mode);
+    // #5146: the prices a technician's copy still holds are not shown even before the clean copy is written (below)
+    const d = withoutTechPrices(withoutTermWhere(normalizeDB(saved.db, mode), mode), roleRef.current);
     return mode === "cloud" ? withGateCodes(d, gateCodes) : d;
-  }, [saved.db, mode, gateCodes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved.db, mode, gateCodes, company?.role]);
   // the company's time zone for the whole app (docs/specs/03 П4b): set during render, before any screen reads a day
   setZone(db.company?.timezone);
   const setDb = useCallback(
@@ -855,6 +871,11 @@ export function StoreProvider({
     },
     [setSaved, mode, cacheKey],
   );
+  // #5146: …and the copy on the device is cleaned at once, before any read (without the network too); what waits to be sent is another record
+  useEffect(() => {
+    if (mode !== "cloud" || !dbReady || (saved.db.techPrices ?? 0) === (db.techPrices ?? 0)) return;
+    setDb(db);
+  }, [mode, dbReady, saved.db, db, setDb]);
   // #4680: once per start, the demo's untouched records take today's dates (never in the middle of a day's work)
   const demoDated = useRef(false);
   useEffect(() => {
@@ -952,6 +973,15 @@ export function StoreProvider({
     const ids = forgetRejectedOnLoad.current;
     forgetRejectedOnLoad.current = null;
     setRejected((prev) => ids.reduce((l, id) => rejectedOthers(l, id), prev));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectedReady]);
+  // #5152: a card older than 30 days is not only hidden — it leaves the device on start, whoever's it is
+  useEffect(() => {
+    if (!rejectedReady) return;
+    setRejected((prev) => {
+      const fresh = freshRejected(prev, Date.now());
+      return fresh.length === prev.length ? prev : fresh;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rejectedReady]);
   const outboxReadyRef = useRef(outboxReady);
@@ -1186,6 +1216,27 @@ export function StoreProvider({
   // the repeat on start that only filters the shared outbox (#911): nothing else of the person signed in now changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onSharedForget(dropPersonOps), []);
+  // #5152: a sign-out that erases — the refused changes the person was asked about, the queue stays. Kept for the run: «Вернуть» of a card
+  // or a list still loading never brings them back
+  const erasedRejected = useRef<{ userId: string; until: number }[]>([]);
+  const dropErased = () =>
+    setRejected((prev) => {
+      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until), prev);
+      return kept.length === prev.length ? prev : kept;
+    });
+  useEffect(
+    () =>
+      onForgetRejected((userId, until) => {
+        erasedRejected.current.push({ userId, until });
+        dropErased();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  useEffect(() => {
+    if (rejectedReady && erasedRejected.current.length) dropErased();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectedReady, rejected]);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {
@@ -1327,7 +1378,10 @@ export function StoreProvider({
           // only saves made from that one follow (code-reviewer №2)
           const movesEst = movesEstimateVersion(item.op);
           const before = movesEst && savesWaiting(outboxRef.current, w, movesEst) ? await estimateBaseNow(movesEst) : null;
-          const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId);
+          // #5257: an order's op also gets this person's later ops on the same order (a repeat tells its own writes from another's)
+          const mine = mineOf(outboxRef.current, w);
+          const later = laterOrderOps(item.op, mine.slice(mine.findIndex((x) => x.id === item.id) + 1).map((x) => x.op));
+          const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId, later);
           inFlight.current = null;
           unmark();
           markSending(null);
@@ -1361,6 +1415,12 @@ export function StoreProvider({
               dbRef.current = marked;
               setDb(marked);
             }
+          }
+          // #5245: the chosen client is there: he is the one the server knows
+          const given = withSentClient(dbRef.current, item.op);
+          if (given !== dbRef.current && !stale(gen)) {
+            dbRef.current = given;
+            setDb(given);
           }
           // #795: the estimate's version on the server now — the estimate on the phone and this person's saves still waiting
           // take it (their own edits are no conflict); after another op on it (a send locks the version) it is read, but only
@@ -1503,6 +1563,29 @@ export function StoreProvider({
             void rereadSettings(mod, w?.companyId);
             continue;
           }
+          // #5245: a save that changed the client, refused for good (another client there, another version, the client himself) — the later
+          // saves counted for him go with it: one card, the phone has the first client again at once
+          const hintOf = (e as { hint?: unknown } | null)?.hint;
+          if (changesClient(item.op) && (isRowConflict(e) || hintOf === "estimate_client_changed" || item.tries + 1 >= MAX_TRIES)) {
+            const left = dropClientSave(outboxRef.current, w, item, dbRef.current);
+            for (const g of left.gone) {
+              opPause.current.delete(g.id);
+              deadOps.current.add(g.id);
+            }
+            outboxRef.current = left.items;
+            dropped = true;
+            // gone back to the first client since: that save is the last word and still goes — nothing is lost, no card. Its «Вернуть» would
+            // put back the refused client's lines with nothing in the queue: it does nothing now
+            if (left.back) deadOps.current.add(left.back);
+            else {
+              const rej = rejectedOf(left.card, msg, Date.now(), w, hintOf);
+              if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+              dbRef.current = withFirstClient(dbRef.current, item.op);
+              setDb(dbRef.current);
+            }
+            setOutbox(outboxRef.current);
+            continue;
+          }
           // an estimate template changed on another phone first (spec 07 §12.7): this save and the later ones of the same
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
@@ -1513,6 +1596,17 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            setOutbox(outboxRef.current);
+            continue;
+          }
+          // #5243: another client's estimate — a refusal the same every time: the card now, not after five tries
+          if ((e as { hint?: unknown } | null)?.hint === "estimate_client_changed") {
+            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+            opPause.current.delete(item.id);
+            deadOps.current.add(item.id);
+            dropped = true;
+            const rej = rejectedOf(item, msg, Date.now(), w, "estimate_client_changed");
             if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
@@ -1638,7 +1732,7 @@ export function StoreProvider({
 
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
-    (id: ID): Promise<PublishLink> =>
+    (id: ID, seen: ID): Promise<PublishLink> =>
       publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
@@ -1648,16 +1742,16 @@ export function StoreProvider({
         },
         // the estimate's own changes go now (not after the «Отменить» window); the other tabs see it at once (outboxTabs)
         release: () => {
-          setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id)));
+          setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id, clientOpsOf(dbRef.current, id))));
           nextTry.current = 0;
           void outboxTabs.commit(outboxRef.current);
         },
         waiting: () => {
-          const w = opsAbout(outboxRef.current, whoRef.current, id);
+          const w = opsAbout(outboxRef.current, whoRef.current, id, clientOpsOf(dbRef.current, id));
           return { count: w.length, stuck: w.some((o) => !!o.stuck) };
         },
         nudge: () => void flush(),
-        rpc: () => publishEstimateLinkRpc(id),
+        rpc: () => publishEstimateLinkRpc(id, seen),
         now: () => Date.now(),
         sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
         waitMs: PUBLISH_WAIT_MS,
@@ -1886,6 +1980,8 @@ export function StoreProvider({
     const now = new Date().toISOString();
     // who took it (wave 8): the person recording it; a client paying on /p/ is nobody on the team
     const payment: Payment = { id: uid(), invoiceId, customerId: inv.customerId, amountCents: amount, method, ...(methodLabel ? { methodLabel } : {}), at: goesAt(d0, inv.customerId, now), reference: reference?.trim() || undefined, receivedBy: fromClient ? undefined : d0.me };
+    // #5303: the server takes a technician's payment only with his visit of the job
+    const visitId = role === "tech" && !fromClient ? techPayVisit(d0, inv)?.id : undefined;
     const job = findJob(d0, inv.jobId);
     const est = inv.kind === "deposit" && job?.estimateId ? d0.estimates.find((e) => e.id === job.estimateId) : undefined;
     const fullyPaid = inv.paidCents + amount >= inv.totalCents;
@@ -1893,6 +1989,8 @@ export function StoreProvider({
       "payment.record",
       (d) => {
         let next = withPayment(d, payment, modeRef.current === "demo");
+        // #5303: the money of a visit — all its payments together, as the server gives it (repo.ts visitMoneyOf); the visit goes on
+        if (visitId) next = patchVisit(next, visitId, (v) => ({ ...v, payment: { method, ...(methodLabel ? { methodLabel } : {}), amountCents: sumCents([v.payment?.amountCents ?? 0, amount]), at: now } }));
         if (fromClient && !est) {
           next = {
             ...next,
@@ -1919,10 +2017,10 @@ export function StoreProvider({
       // payment.record (its reference, a part of the deposit)
       est && fullyPaid && job && role === "sales"
         ? {
-            k: "estimate.deposit", id: est.id, jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
+            k: "estimate.deposit", id: est.id, opId: uid(), jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
             title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           }
-        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}) },
+        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}), ...(visitId ? { visitId } : {}) },
     );
   };
 
@@ -1949,7 +2047,7 @@ export function StoreProvider({
             kind: o.op.k,
             since: o.failSince ?? o.at,
             waiting: waitingFor(outbox, who, o.id),
-            ...leavingOf(o, dependentsOf(outbox, who, o.id)),
+            ...leavingOf(o, dependentsOf(outbox, who, o.id, db)),
             sending: sendingId === o.id,
           }))
       : [];
@@ -1962,12 +2060,20 @@ export function StoreProvider({
     void flush();
   };
   const discardOp = (id: ID): boolean => {
-    const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id).map((o) => o.id)]);
+    const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id, dbRef.current).map((o) => o.id)]);
+    const item = outboxRef.current.find((x) => x.id === id);
     // one of them is on its way to the server: it would get there although the card says it will not (review #259 №5)
     // — sent by this window or another (#4367)
     const busy = sendingNow();
     if (busy && gone.has(busy)) return false;
-    outboxRef.current = outboxRef.current.filter((x) => !gone.has(x.id));
+    // #5245: a later return to the first client goes on from him, not from the discarded one; no return — the phone shows him at once, and
+    // nothing is saved from the discarded lines until the estimate is read again (offline the read below does not come)
+    const left = item && changesClient(item.op) ? dropClientSave(outboxRef.current, whoRef.current, item, dbRef.current) : null;
+    outboxRef.current = (left?.items ?? outboxRef.current).filter((x) => !gone.has(x.id));
+    if (left && !left.back && item && changesClient(item.op)) {
+      dbRef.current = withFirstClient(dbRef.current, item.op);
+      setDb(dbRef.current);
+    }
     setOutbox(outboxRef.current);
     // #4367: on the device now, not after the render — the window that sends reads it right before each send
     void outboxTabs.commit(outboxRef.current);
@@ -2028,7 +2134,7 @@ export function StoreProvider({
 
   /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
   const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
-    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) } as Customer,
+    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", createdAt: new Date().toISOString(), people: clientPeopleFromLead(l, ids.contactId) } as Customer,
     // #4369: the lead's state and ZIP go to the property (S3), as its «City, ST zip» line and its place
     property: { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 } as Property,
   });
@@ -2059,24 +2165,15 @@ export function StoreProvider({
 
   /** #4841: write the link — `lead.link`, one «Вернуть» (the lead is back without a client, the made property is gone) */
   const writeLeadLink = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand = false): Undo => {
-    const undoLink = writeLeadLinkOnly(l, plan, byHand);
-    // an archived client the person chose is a client again: a new request has come from it
-    if (!byHand || plan.customer.status !== "archived") return undoLink;
-    const undoActive = mutate(
-      "customer.status",
-      (d) => ({ ...d, customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...c, status: "active" as const, statusReason: undefined } : c)) }),
-      { k: "customer.status", id: plan.customer.id, status: "active", from: "archived" },
-    );
-    return undoTogether([undoLink, undoActive]);
-  };
-  const writeLeadLinkOnly = (l: Lead, plan: NonNullable<ReturnType<typeof leadLinkPlan>>, byHand: boolean): Undo => {
     const now = new Date().toISOString();
     const language = requestLanguage(l);
+    // an archived client the person chose is a client again: a new request has come from it. One op with the link (#5152): refused — he stays archived
+    const activate = byHand && plan.customer.status === "archived";
     return mutate(
       "lead.link",
       (d) => ({
         ...d,
-        customers: d.customers.map((c) => (c.id === plan.customer.id ? withRequestLanguage(c, language, now) : c)),
+        customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...withRequestLanguage(c, language, now), ...(activate ? { status: "active" as const, statusReason: undefined } : {}) } : c)),
         properties: plan.property ? [...d.properties, plan.property] : d.properties,
         leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId: plan.customer.id, propertyId: plan.propertyId, lastActivityAt: now } : x)),
       }),
@@ -2084,6 +2181,7 @@ export function StoreProvider({
         k: "lead.link", leadId: l.id, customerId: plan.customer.id, propertyId: plan.propertyId,
         ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
         ...(byHand ? { byHand: true } : {}),
+        ...(activate ? { activate: true } : {}),
       },
     );
   };
@@ -2095,6 +2193,26 @@ export function StoreProvider({
     if (!l) return NO_UNDO;
     const plan = leadLinkPlan(d0, l, undefined, { link: customerId });
     return plan ? writeLeadLink(l, plan, !byRule) : NO_UNDO;
+  };
+
+  const moveLeadClient = (leadId: ID, to: LeadMoveTo): Undo => {
+    const d0 = dbRef.current;
+    const l = d0.leads.find((x) => x.id === leadId);
+    // only the office and sales (the server: app.is_staff); a lead without a client is linked, not moved
+    if (!l?.customerId || role === "tech" || leadMoveBlock(d0, l, to)) return NO_UNDO;
+    const chosen = to && to !== "new" ? d0.customers.find((c) => c.id === to.customerId && !c.mergedIntoId) : undefined;
+    if (to && to !== "new" && (!chosen || chosen.id === l.customerId)) return NO_UNDO;
+    const own = chosen ? clientPropertyFor(d0, chosen.id, l) : undefined;
+    const ids = { customerId: chosen?.id ?? uid(), contactId: uid(), propertyId: own?.id ?? uid() };
+    const made = leadProspect(l, ids, d0);
+    const plan: LeadMovePlan = to ? { customerId: ids.customerId, propertyId: ids.propertyId, ...(to === "new" ? { customer: made.customer } : {}), ...(own ? {} : { property: made.property }) } : {};
+    const at = { activityId: uid(), at: new Date().toISOString() };
+    return mutate("lead.move", (d) => leadMoveNext(d, l.id, plan, at), {
+      k: "lead.move", leadId: l.id, moveId: uid(), fromCustomerId: l.customerId,
+      ...(to ? { toCustomerId: ids.customerId, propertyId: ids.propertyId } : {}),
+      ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
+      ...(plan.customer ? { newClient: true } : {}),
+    });
   };
 
   /**
@@ -2326,9 +2444,22 @@ export function StoreProvider({
         const rec = rejectedOps.find((x) => x.id === rid);
         const store = valueRef.current;
         if (!rec?.estimateEdit || !store) return null;
-        const copy = copyOfRejectedEstimate(rec.estimateEdit, uid);
+        // #5152: the client or the address of the edits may not be on the server (a refused link of a lead) — where the copy goes instead
+        const moves = copyMoves(rec);
+        const place = moves ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
+        if (!place) return null;
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid);
+        // #5245: another client — the tax and the Terms by the rule of the editor when the client is changed there
+        if (moves) {
+          const leadId = rec.estimateEdit.leadId;
+          copy.doc = exemptDoc(copy.doc, dbRef.current.customers.find((c) => c.id === place.customerId)?.taxExempt);
+          if (copy.doc.terms !== undefined && place.customerId !== rec.estimateEdit.customerId)
+            copy.doc = { ...copy.doc, terms: termsOnClientChange(dbRef.current, copy.doc.terms, { customerId: rec.estimateEdit.customerId, leadId }, { customerId: place.customerId, leadId }) };
+        }
         const estimateId = uid();
         const saved = store.saveEstimate({ id: estimateId, ...copy });
+        // not made (no right here): the card stays, it is the only place the edits are
+        if (!dbRef.current.estimates.some((e) => e.id === estimateId)) return null;
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
       },
@@ -2523,8 +2654,7 @@ export function StoreProvider({
       applyCompanyMarkup: (ids) => {
         const d0 = dbRef.current;
         if (!sees(d0)) return { n: 0, undo: noop };
-        const want = ids ? new Set(ids) : null;
-        const todo = markupCandidates(d0.catalog).filter((it) => !want || want.has(it.id));
+        const todo = markupCandidates(d0.catalog, ids ? new Set(ids) : undefined);
         if (!todo.length) return { n: 0, undo: noop };
         const bps = companyMarkupBps(d0.company);
         const set = new Set(todo.map((it) => it.id));
@@ -2615,7 +2745,7 @@ export function StoreProvider({
         return mutate(
           "visit.pay",
           (d) => {
-            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents, at: now } }));
+            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents: sumCents([x.payment?.amountCents ?? 0, amountCents]), at: now } }));
             // paying does not close the job: «Работа выполнена?» goes to the office (S10, 17-job §4). The money is a
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
@@ -2634,8 +2764,9 @@ export function StoreProvider({
           },
         );
       },
-      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»)
-      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: undefined })), { k: "visit.step", visitId, to: "done" }),
+      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»);
+      // money taken on it before, from the invoice's card, stays (#5303)
+      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid" })), { k: "visit.step", visitId, to: "done" }),
       replyLead: (id) => touchLead(id, { kind: "reply" }),
       touchLead: (id, kind) => touchLead(id, { kind }),
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),
@@ -3191,7 +3322,14 @@ export function StoreProvider({
           pendingCents: sumCents((d0.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
         }));
         const priorCredit = sumCents((d0.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => n.amountCents));
-        const money = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        const counted = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        // #5146: the job's sum is not on this phone (a technician) — a minus larger than what is left to take is the server's to judge, never
+        // a refusal here: nothing is left to take, the final too
+        const finalOpen = invoices.find((i) => i.kind === "final" && i.paidCents < i.totalCents);
+        const money: typeof counted =
+          !counted.ok && job.amountHidden
+            ? { ok: true, contractCents: 0, bill: finalOpen ? { kind: "final", totalCents: sumCents([finalOpen.paidCents, finalOpen.pendingCents]) } : { kind: "none" }, creditCents: 0, autoApplied: [] }
+            : counted;
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
         // the credit note: the cloud's is the server's (change_order_approve_as — it comes with the next load); the demo makes
@@ -3218,6 +3356,11 @@ export function StoreProvider({
           ? money.autoApplied.map((a) => ({ id: uid(), creditNoteId: cn.id, invoiceId: invoices[a.index]!.id, amountCents: a.cents, createdAt: at }))
           : [];
         const creditOf = (invoiceId: ID) => sumCents(credits.filter((c) => c.invoiceId === invoiceId).map((c) => c.amountCents));
+        // the credit pays the invoice; one it closes is paid on this day (#5190)
+        const credited = (d: DB, i: DB["invoices"][number]): DB["invoices"][number] => {
+          const next = { ...i, paidCents: sumCents([i.paidCents, creditOf(i.id)]), creditedCents: sumCents([i.creditedCents ?? 0, creditOf(i.id)]) };
+          return { ...next, paidAt: paidAtIn({ payments: d.payments, creditApplications: [...(d.creditApplications ?? []), ...credits] }, next) };
+        };
         const fin = money.bill.kind === "final" ? invoices.find((i) => i.kind === "final") : undefined;
         const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
         // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
@@ -3237,7 +3380,7 @@ export function StoreProvider({
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
             invoices: [
               ...(fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices).map((i) =>
-                creditOf(i.id) > 0 ? { ...i, paidCents: i.paidCents + creditOf(i.id), creditedCents: (i.creditedCents ?? 0) + creditOf(i.id) } : i,
+                creditOf(i.id) > 0 ? credited(d, i) : i,
               ),
               ...(fresh ? [fresh] : []),
             ],
@@ -3249,7 +3392,7 @@ export function StoreProvider({
       },
       deleteChangeOrder: (id) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (!co || co.status !== "draft") return NO_UNDO;
+        if (!co || co.status !== "draft" || changeOrderNotHis(co)) return NO_UNDO;
         // change_order_delete: only the right is checked (a draft of a closed job may go); without it — nothing queued
         if (!changeOrderWriter(dbRef.current, role, co.jobId)) return NO_UNDO;
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
@@ -3326,11 +3469,15 @@ export function StoreProvider({
           { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },
-      sendEstimate: (id, tk) => {
+      estimateStillOf: (id, seen) => sameClient(dbRef.current, seen, dbRef.current.estimates.find((e) => e.id === id)?.customerId),
+      sendEstimate: (id, tk, seen) => {
         // #1113: a tech never sends (the server's send_estimate is the office side's — T142): nothing «sent» on his phone,
         // no link made, nothing queued to be refused
         if (role === "tech") return noop;
         const cur = dbRef.current.estimates.find((e) => e.id === id);
+        // #5243: the message went to `seen`; the estimate is another client's by now
+        if (seen && cur && !sameClient(dbRef.current, seen, cur.customerId)) return NO_UNDO;
+        const customerId = seen ?? cur?.customerId;
         // a revoked token never comes back (the server refuses it too and makes its own)
         const token = (cur?.linkRevokedAt ? undefined : cur?.token) ?? tk ?? newToken();
         return mutate(
@@ -3359,7 +3506,7 @@ export function StoreProvider({
                 : d.leads,
             };
           },
-          { k: "estimate.send", id, token },
+          { k: "estimate.send", id, token, ...(customerId ? { customerId, opId: uid() } : {}) },
         );
       },
       saveEstimateTemplate: (t, opts) => {
@@ -3393,13 +3540,14 @@ export function StoreProvider({
       },
       estimateTerms: (at) => termsForNew(dbRef.current, at),
       estimateTermsOnClientChange: (current, at) => termsOnClientChange(dbRef.current, current, at.from, at.to),
-      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0 }) => {
+      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0 }) => {
         const prev = dbRef.current.estimates.find((e) => e.id === id);
         if (prev?.status === "approved") return NO_UNDO;
         // #2406: the client of an estimate that went out is not changed by a save (the screen does not offer it; this is the other way in)
-        const keep = !!prev && !canChangeEstimateClient(prev.status);
-        const customerId = keep ? prev.customerId : customerId0;
-        const propertyId = keep ? prev.propertyId : propertyId0;
+        const { customerId, propertyId, from: clientFrom } = clientOfSave(
+          dbRef.current, prev, { customerId: customerId0, propertyId: propertyId0, ...(clientFrom0 ? { from: clientFrom0 } : {}) },
+          !!prev && !canChangeEstimateClient(prev.status),
+        );
         // #1138: a tech makes a new estimate only where the server lets him (estimates_insert — a property he works at);
         // elsewhere it would vanish behind «нет доступа» after saving (demo) or be refused (cloud)
         if (!prev && !canMakeEstimateAt(dbRef.current, { role, mode, me: dbRef.current.me }, propertyId)) return NO_UNDO;
@@ -3421,7 +3569,9 @@ export function StoreProvider({
           (d) => {
             const next: Estimate = {
               ...(prev ?? {}),
-              id, customerId, propertyId, title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
+              // #5243: the link made for the first client is not the second one's (the server: t28_estimate_link_client)
+              ...(prev && prev.customerId !== customerId ? { token: undefined } : {}),
+              id, customerId, propertyId, clientUnsent: unsentClient(prev, { customerId, propertyId }, clientFrom), title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
               // who made it (the server's created_by: a tech keeps seeing his own, estimates_select — #1138)
               createdBy: prev ? prev.createdBy : d.me,
               savedAt,
@@ -3442,11 +3592,12 @@ export function StoreProvider({
             // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
-          { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
-      approveEstimate: (id, a) => {
+      approveEstimate: (id, a, seen) => {
         const e = dbRef.current.estimates.find((x) => x.id === id);
+        if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
         // on site the client signs on an employee's device: only someone who may sign contracts (server: the same)
         if (a.channel === "on_site" && !canCountersign(dbRef.current, dbRef.current.me)) return NO_UNDO;
@@ -3455,7 +3606,7 @@ export function StoreProvider({
         const ids = { jobId: jobOfEstimate(dbRef.current, id)?.id ?? uid(), invoiceId: uid() };
         const now = new Date().toISOString();
         return mutate("estimate.approve", (d) => withTaxSplit(clientSigned(withFrozenTerms(d, id), id, a, ids, now, token), ids.invoiceId), {
-          k: "estimate.approve", id, token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId,
+          k: "estimate.approve", id, customerId: seen ?? e.customerId, opId: uid(), token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId,
           // #1147: on site, the total the client saw (the option with its add-ons, as summarize counts it — the server the same)
           ...(a.channel === "on_site" ? { totalCents: summarize(e.doc, a).totalCents } : {}),
         });
@@ -3474,7 +3625,7 @@ export function StoreProvider({
         return mutate(
           "estimate.countersign",
           (d) => withTaxSplit(companySigned(d, id, { userId: d.me, signature: svg, method: saved ? "saved" : "drawn", title: saved?.title }, ids, now, (x) => (modeRef.current === "demo" ? nextInvoiceNumber(x) : undefined), (x) => (modeRef.current === "demo" ? nextJobNumber(x) : undefined)), ids.invoiceId),
-          { k: "estimate.countersign", id, svg: saved ? undefined : svg, memberSignatureId: saved?.id, jobId: ids.jobId, invoiceId: ids.invoiceId },
+          { k: "estimate.countersign", id, customerId: e.customerId, opId: uid(), svg: saved ? undefined : svg, memberSignatureId: saved?.id, jobId: ids.jobId, invoiceId: ids.invoiceId },
         );
       },
       saveMySignature: (svg, name, title) => {
@@ -3523,6 +3674,7 @@ export function StoreProvider({
       },
       leadEstimateTarget: (leadId, want, answer) => leadTarget(leadId, want, answer),
       linkLeadToClient,
+      moveLeadClient,
       leadEstimatePlan: (leadId, want, answer) => leadPlan(leadId, want, answer),
       // #1138: may the person make a new estimate at this property (a tech: where he works — estimates_insert); a module
       // asks before it writes anything for an estimate (review of #1169 Б1)
@@ -3587,7 +3739,12 @@ export function StoreProvider({
           : mutate(
           "customer.status",
           (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, status, statusReason: status === "do_not_service" ? reason : undefined } : c)) }),
-          { k: "customer.status", id, status, reason: status === "do_not_service" ? reason : undefined },
+          {
+            k: "customer.status", id, status, reason: status === "do_not_service" ? reason : undefined,
+            // #5119: out of the archive only — a «do not service» another phone has set meanwhile is never lifted by it.
+            // His own change still waits here: the server may hold another status yet, so this one goes unconditioned, as before
+            ...(status === "active" && dbRef.current.customers.find((c) => c.id === id)?.status === "archived" && !outboxRef.current.some((o) => o.op.k === "customer.status" && o.op.id === id) ? { from: "archived" as const } : {}),
+          },
         ),
       // a repeat (a double tap, the pair already merged / marked) queues nothing: a second op would outlive its «Отменить»
       mergeCustomers: (keepId, dropId) => {
@@ -4125,7 +4282,9 @@ export function StoreProvider({
         if (!ids.length) return;
         mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => (n.read ? n : { ...n, read: true })) }), { k: "notice.read", ids }); // #5001: only the unread ones change (touched)
       },
-      signEstimate: (id, path) =>
+      signEstimate: (id, path, seen) =>
+        // #5243: another client's by now — the one who signed is not under it
+        (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",
@@ -4142,7 +4301,7 @@ export function StoreProvider({
             };
           },
           {
-            k: "estimate.sign", id, svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
+            k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",
             // #1147: the total the client saw on the phone — the server refuses another (the office changed it meanwhile).
             // Not while this phone's own estimate.add of it is still queued: that op writes its lines' prices as
@@ -4172,7 +4331,7 @@ export function StoreProvider({
               { id: uid(), kind: "deposit.paid", estimateId: id, invoiceId, customer: d.customers.find((c) => c.id === e.customerId)?.name ?? "", depositCents: e.depositCents, at: now, read: !fromClient },
               ...d.notices,
             ],
-            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", amountCents: e.totalCents, estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
+            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", ...(e.pricesHidden ? { amountCents: e.depositCents!, amountHidden: true as const } : { amountCents: e.totalCents }), estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
             invoices: [
               ...d.invoices,
               // В1-7б (rule 7): what goes to the client is named in the client's language, not the app's and not English
@@ -4184,7 +4343,7 @@ export function StoreProvider({
             ],
           }),
           {
-            k: "estimate.deposit", id, jobId, invoiceId, paymentId, method, customerId: e.customerId, propertyId: e.propertyId,
+            k: "estimate.deposit", id, opId: uid(), jobId, invoiceId, paymentId, method, customerId: e.customerId, propertyId: e.propertyId,
             title: e.title, totalCents: e.totalCents, depositCents: e.depositCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           },
         );
