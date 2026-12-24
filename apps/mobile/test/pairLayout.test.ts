@@ -154,8 +154,7 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
     // #4892: the estimate's four ways to add are ONE `ButtonRow`; what stays a pair is #4590's quiet «＋ Позиция · Каталог» of each group
     expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(1);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
-    // #4015 PR 7б: the visit's pair is the head's summary now — the visit says `outline`, the summary's rule makes it «equal»
-    expect(read("app/visit/[id].tsx")).toMatch(/outline: step\.outline/);
+    // #5105: the visit's step is one button in the card's bar — no pair there
     expect(read("ui/headSummaryRule.ts")).toMatch(/equal: !!p\.main\?\.outline && steps === "pair"/);
     expect(read("ui/headSummary.tsx")).toMatch(/equal=\{parts\.equal\}/);
   });

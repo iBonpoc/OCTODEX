@@ -235,8 +235,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const statusLabel = t(chip.l, chip.p);
   // DS §12.13.0 part 2: the status says the state, the one fact says what next — never the state twice («Просрочен 9 дн · напоминаний не было»)
   const lastPayment = [...pays].sort((a, b) => a.at.localeCompare(b.at)).pop();
-  const lastPay = lastPayment?.at;
-  const fact = invoiceHeadFact(inv, { reminded: lastReminder ? day(lastReminder.at) : undefined, due: day(inv.dueDate), paidOn: lastPay ? day(lastPay) : undefined });
+  const fact = invoiceHeadFact(inv, { reminded: lastReminder ? day(lastReminder.at) : undefined, due: day(inv.dueDate), paidOn: inv.paidAt ? day(inv.paidAt) : undefined });
   // DS §12.13.0 part 4: the sum once — what is owed now, or (paid in full) what came in; under it what it is for and, only when they
   // differ from it, the total, what came in, the tax (П7: no sum twice); the steps as a pair, never with the sum on the button
   // the hint (rule 34: one place — the bar on a phone, the summary's step from 820): the due date as the news in the status tone, else the step's reason

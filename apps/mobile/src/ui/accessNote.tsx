@@ -7,8 +7,8 @@ import { accessNoteSaid, accessNoteShown } from "./accessNoteRules";
 
 /**
  * AccessNote — how to get to the object (BUILD-SPEC §1; the visit screen, the job's and the client's Обзор): ALWAYS the first line of
- * the content. Fill `status.warn.fill`, `radius.inner`, padding 12; on top «ключ» 20 and the label 12 semibold in capitals
- * `status.warn.text` («ДОСТУП»); the note 15 `ink`; the code 17 bold tabular («#4471»). A code not open yet (`locked`) is not drawn —
+ * the content. Fill `status.warn.fill`, `radius.inner`, padding 12; on top «ключ» 20 and the word 15 semibold
+ * `status.warn.text` («Доступ», #5105: the approved pictures); the note 15 `ink`; the code 17 bold tabular («#4471»). A code not open yet (`locked`) is not drawn —
  * the line 13 `mut` says when it opens («Код откроется в день выезда»). A pinned note (`pinned`, «видят мастера») stands under it with
  * the pin. Nothing to say — nothing drawn (`accessNoteShown`). Not pressable: it is read, not done (the code is said digit by digit).
  * testIDs: `<testID>`, `-code`, `-locked`, `-pinned`.
@@ -41,7 +41,7 @@ export function AccessNote({ label, text, code, codeWord, locked, pinned, testID
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
         <Icon name="key" s={size.iconMd} color={tone.text} />
-        <T v="micro" w="semibold" style={{ color: tone.text, textTransform: "uppercase", flex: 1 }} numberOfLines={1}>
+        <T v="body" w="semibold" style={{ color: tone.text, flex: 1 }} numberOfLines={1}>
           {label}
         </T>
       </View>

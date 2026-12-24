@@ -101,18 +101,21 @@ exports.run = async (h) => {
   // PR3 — the visit (director)
   await h.seed("octo.role.v1", "director");
   await h.go("/visit/v1");
-  await tid("visit-contact").waitFor({ timeout: 8000 });
-  h.expect(/Oak Grove/.test(await tid("visit-contact").innerText()), "the visit: the street stays under the name");
+  // #5105: the street is in the bar's hint on a phone, in the client's row on a wide screen
+  const at = h.layout.width === 390 ? "visit-bar-hint" : "visit-contact";
+  await tid(at).waitFor({ timeout: 8000 });
+  h.expect(/Oak Grove/.test(await tid(at).innerText()), "the visit: the street stays on the screen");
   await tid("visit-head-toggle").click();
   await tid("visit-fold").waitFor({ timeout: 5000 });
   for (const g of ["people", "places", "facts"]) h.expect((await count(`visit-fold-${g}`)) === 1, `the visit's «⌄»: ${g}`);
   // the office: «Когда и кто» (its sheets) is the panel's «Сведения» — moved, not repeated in the body (design review PR3)
   h.expect(/Когда и кто/.test(await tid("visit-fold-facts").innerText()), "the office's «Когда и кто» in «⌄»");
   const body = await tid("visit-screen").evaluate((el) => (el.innerText.match(/Когда и кто/g) || []).length);
-  h.expect(body === 1, `«Когда и кто» once on the screen (${body})`);
+  h.expect(body === 0, `«Когда и кто» not repeated in the body — the «⌄» is a sheet over it (${body})`);
   // «Связано»: the job and the job's estimate (design- and crm-review PR3)
   h.expect((await count("related-job")) === 1 && (await count("related-estimate")) === 1, "the visit's «Связано»: the job and its estimate");
   await h.shot("visit-fold");
+  await require("../sheet.cjs").pressEscUntilClosed(p, p.getByTestId("visit-head-details").locator("visible=true").first()); // the «⌄» sheet shut before «⋯»
   // main red after #4275 (CHECKS §9 №167): «Перенести» is never only in the folded «⌄» — the office has it as the step or in «⋯»
   {
     const { visitHas } = require("../visitScreen.cjs");

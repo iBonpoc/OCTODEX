@@ -246,7 +246,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
         ) : null}
         {payLink ? (
           <ListGroup inset={space[4]}>
-            <GroupRow compact testID="pay-link-sms" title={`${t("proto.money.pay.link")} ›`} onPress={payLink} />
+            <GroupRow compact testID="pay-link-sms" title={t("proto.money.pay.link")} chevron onPress={payLink} />
           </ListGroup>
         ) : null}
         {amount > balanceCents ? <StatusNote tone="warn">{t("inv.capped", { max: money(balanceCents) })}</StatusNote> : null}

@@ -423,12 +423,17 @@ export function CancelVisitSheet({ visitId, onClose, onDone }: { visitId: ID | n
 /** «Когда и кто» on the visit card, for the office (§7.3): date, time – end, the person; «Перенести» · «Назначить»
  *  (only before the tech is on site); «Клиенту сообщили …» or «Сообщить клиенту». «Отменить выезд» is not here: a dangerous
  *  action never sits beside an ordinary one (K6) — the visit screen keeps it in its «⋯» menu (CancelVisitSheet). */
-export function WhenWho({ visitId }: { visitId: ID }) {
+/** `onDone` — one of its sheets has shut (#5105: the visit's «⌄» is a sheet too — it shuts with it, or the «Вернуть» toast lies under it) */
+export function WhenWho({ visitId, onDone }: { visitId: ID; onDone?: () => void }) {
   const store = useStore();
   const { db } = store;
   const { t, day, time } = useI18n();
   const toast = useToast();
   const [sheet, setSheet] = useState<"move" | "notify" | "assign" | null>(null);
+  const shut = () => {
+    setSheet(null);
+    onDone?.();
+  };
   const moveHeld = useHeldSheet(sheet === "move" ? true : null); // the sheet goes out before it is unmounted (#1163)
   const v = db.visits.find((x) => x.id === visitId);
   if (!v) return null;
@@ -454,7 +459,7 @@ export function WhenWho({ visitId }: { visitId: ID }) {
           key={moveHeld.opening}
           visible={moveHeld.visible}
           onExited={moveHeld.onExited}
-          onClose={() => setSheet(null)}
+          onClose={shut}
           title={t("vw.reschedule")}
           saveLabel={t("vw.reschedule")}
           withNote={false}
@@ -468,8 +473,8 @@ export function WhenWho({ visitId }: { visitId: ID }) {
           }}
         />
       ) : null}
-      <NotifySheet visitId={sheet === "notify" ? v.id : null} onClose={() => setSheet(null)} />
-      <AssignSheet visitId={sheet === "assign" ? v.id : null} onClose={() => setSheet(null)} />
+      <NotifySheet visitId={sheet === "notify" ? v.id : null} onClose={shut} />
+      <AssignSheet visitId={sheet === "assign" ? v.id : null} onClose={shut} />
     </Card>
   );
 }
