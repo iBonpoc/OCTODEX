@@ -2,6 +2,23 @@
 -- the service typed in it were lost, and the contractor never knew. They are kept in the event's meta (address, city, state, zip, service;
 -- other_address = '1' — not the lead's address); the phone shows them in the lead's feed. The lead itself does not change.
 -- One function (the body of 20261222120000), no column: an older phone shows the words as before (rule 16).
+
+-- one place typed twice: the street's words are the same, or one goes on after the other («… Apt 4», the whole address in one line — from three
+-- words, «12 Oak» is not «12 Oak Grove»); the ZIP against the ZIP, else the city against the city, each only when both are there.
+-- No street in either — not the same.
+create function app.same_place(p_street_a text, p_city_a text, p_zip_a text, p_street_b text, p_city_b text, p_zip_b text)
+returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(
+    a <> '' and b <> ''
+    and (a = b or (starts_with(b, a || ' ') and a ~ '^\S+ \S+ \S') or (starts_with(a, b || ' ') and b ~ '^\S+ \S+ \S'))
+    and case when za <> '' and zb <> '' then za = zb when ca <> '' and cb <> '' then ca = cb else true end, false)
+  from (select app.address_words(p_street_a) as a, app.address_words(p_street_b) as b,
+               left(btrim(coalesce(p_zip_a, '')), 5) as za, left(btrim(coalesce(p_zip_b, '')), 5) as zb,
+               app.address_words(p_city_a) as ca, app.address_words(p_city_b) as cb) x;
+$$;
+-- called only by the definer function below
+revoke all on function app.same_place(text, text, text, text, text, text) from public, anon, authenticated;
+
 create or replace function app.intake_make_lead(p_ep public.intake_endpoints, p_event uuid, p_payload jsonb, p_consent boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -13,7 +30,7 @@ declare
   v_provider text := lower(app.intake_text(p_payload, 'provider', 30));
   -- #5290: a repeat request — where and what this time
   v_street text := app.intake_text(p_payload, 'address', 200);
-  v_ask jsonb; v_other boolean := false; v_fresh boolean; v_today int;
+  v_ask jsonb; v_other boolean := false; v_fresh boolean := false; v_today int;
 begin
   if v_email is not null and v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then v_email := null; end if;
   if app.phone_key(v_phone) is null then v_phone := null; end if;
@@ -54,16 +71,19 @@ begin
       'service', coalesce(app.intake_text(p_payload, 'service', 120), (select s.name from public.service_categories s
          where s.company_id = p_ep.company_id and s.archived_at is null and s.id::text = app.intake_text(p_payload, 'category_id', 36)))));
     if v_street is not null then
-      select app.address_words(x.street) is distinct from app.address_words(v_street)
-             or coalesce(app.address_key(x.street, null, x.city, x.zip) <> app.address_key(v_street, null, v_ask ->> 'city', v_ask ->> 'zip'), false)
-        into v_other
-        from (select coalesce(p.address_line1, l.address_line1) as street, case when p.id is null then l.address_city else p.address_city end as city,
-                     case when p.id is null then l.address_zip else p.address_zip end as zip
+      -- the lead's own place: its property's, else as first typed. None known — not «another», but still not heard before
+      select l_street is not null and not v_same, not v_same
+        into v_other, v_fresh
+        from (select nullif(app.address_words(coalesce(p.address_line1, l.address_line1)), '') as l_street,
+                     app.same_place(coalesce(p.address_line1, l.address_line1),
+                                    case when p.id is null then l.address_city else p.address_city end,
+                                    case when p.id is null then l.address_zip else p.address_zip end,
+                                    v_street, v_ask ->> 'city', v_ask ->> 'zip') as v_same
                 from public.leads l left join public.properties p on p.id = l.property_id and p.company_id = l.company_id
                where l.id = v_open) x;
     end if;
-    select count(*), v_other and not coalesce(bool_or(coalesce(app.address_key(a.meta ->> 'address', null, a.meta ->> 'city', a.meta ->> 'zip'), app.address_words(a.meta ->> 'address'))
-                                               = coalesce(app.address_key(v_street, null, v_ask ->> 'city', v_ask ->> 'zip'), app.address_words(v_street))), false)
+    select count(*), v_fresh and not coalesce(bool_or(app.same_place(a.meta ->> 'address', a.meta ->> 'city', a.meta ->> 'zip',
+                                                                     v_street, v_ask ->> 'city', v_ask ->> 'zip')), false)
       into v_today, v_fresh
       from public.activities a where a.company_id = p_ep.company_id and a.subject_type = 'lead'
        and a.subject_id = v_open and a.kind = 'intake' and a.at > now() - interval '1 day';

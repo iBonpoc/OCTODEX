@@ -31,5 +31,19 @@ exports.run = async (h) => {
   await h.expectText(/Повторная заявка \(не подтверждено\)/, "the feed line says it is a repeat, unconfirmed");
   await h.clickText("Переписка");
   await h.expectText(/Second request: also the downspouts/, "the feed («Переписка») has the person's words");
+  // #5290: another address and the service of this request — in the title and under the words
+  await p.evaluate(() => {
+    const k = "octo.db.v5";
+    const s = JSON.parse(localStorage.getItem(k));
+    s.db.activities.push({ id: "act-intake-5290", subjectType: "lead", subjectId: "l1", kind: "intake", direction: "in", body: "Please call me",
+      at: new Date().toISOString(), actorId: "",
+      meta: { unconfirmed: "1", address: "900 Pine Ave", city: "Glendale", state: "CA", zip: "91203", service: "New gutters", other_address: "1" } });
+    localStorage.setItem(k, JSON.stringify(s));
+  });
+  await h.go("/lead/l1");
+  await h.clickText("Переписка");
+  await h.expectText(/Повторная заявка на другой адрес/, "the title says it is another address");
+  await h.expectText(/900 Pine Ave, Glendale, CA 91203/, "the address typed in the request");
+  await h.expectText(/New gutters/, "the service typed in the request");
   await h.shot("lead-feed");
 };
