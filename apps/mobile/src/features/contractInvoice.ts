@@ -10,7 +10,7 @@ import { optionTotals, withAddons } from "@/features/estimateDoc";
 import { jobPricesHidden, linesOf, totalOf } from "@/features/jobLines";
 
 type D = Pick<DB, "estimates" | "jobLines" | "invoices"> & Pick<Partial<DB>, "changeOrders" | "creditNotes">;
-type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">;
+type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "amountHidden" | "taxEnabled" | "taxRateBps" | "contractTaxCents">;
 
 /**
  * #3851: the contract's tax with the approved change orders (server app.job_contract_tax: the base's tax + co_tax_cents)
@@ -33,7 +33,8 @@ function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contra
 
 /** the contract's tax: the client's signed choice (as the server's app.job_contract_tax), else the job's own lines; null —
  *  the lines came without prices (#5146, a technician): unknown, not 0 */
-export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">): number | null {
+export function contractTaxOf(d: D, job: ContractJob): number | null {
+  if (job.amountHidden) return null; // #5146: a technician — neither the sum nor its tax came
   let tax = 0;
   // the server's own reading of the signed tax (repo: the approval of the job's approved version, party customer)
   if (job.contractTaxCents != null) tax = job.contractTaxCents;

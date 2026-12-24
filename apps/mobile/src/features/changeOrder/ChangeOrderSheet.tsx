@@ -42,6 +42,7 @@ import {
   toChangeOrderLine,
   type ChangeOrderWay,
   newInvoiceCents,
+  overWholeJob,
 } from "./changeOrderSheetRule";
 
 export function ChangeOrderSheet({
@@ -120,8 +121,9 @@ export function ChangeOrderSheet({
   // разницу»). Only a minus larger than the whole job is refused (the server's below_billed) — said under the lines, as before
   const limit = removeLimitCents(db, jobId);
   const credit = ready && overRemoveLimit(amountCents, limit) ? -amountCents - limit : 0;
-  const jobCents = db.jobs.find((j) => j.id === jobId)?.amountCents ?? 0;
-  const over = amountCents < 0 && -amountCents > jobCents;
+  const wholeJob = db.jobs.find((j) => j.id === jobId);
+  const jobCents = wholeJob?.amountCents ?? 0;
+  const over = overWholeJob(wholeJob, amountCents);
   const creditNote = credit > 0 && !over ? (showMoney ? t("chg.creditNote", { amount: money(credit) }) : t("chg.creditNoteNoSum")) : undefined;
   // DS §11 п.3: the main button is always on — pressed with no line it says so under «Из каталога», scrolls there, vibrates
   const linesField = form.field("chg-lines");

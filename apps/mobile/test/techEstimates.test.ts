@@ -178,7 +178,7 @@ describe("Gutters: the parts of a sent or signed estimate are counted by the rul
     // what the server's reader keeps of the mark (T795 — exactly these keys)
     const { name: _n, ...kept } = line({}).source;
     const read = signed(docWithoutPrices({ ...bare, options: [{ id: "o1", name: "Good", lines: [{ ...line({}), source: kept }] }] }).doc);
-    const cleaned = signed(withoutTechPrices({ ...whole, me: ME, members: [], jobs: [], activities: [], notices: [], catalog: [], estimates: whole.estimates.map((x) => ({ ...x, createdBy: "u-office" })) } as unknown as DB, "tech").estimates[0]!.doc);
+    const cleaned = signed(withoutTechPrices({ ...whole, me: ME, members: [], jobs: [], invoices: [], activities: [], notices: [], catalog: [], estimates: whole.estimates.map((x) => ({ ...x, createdBy: "u-office" })) } as unknown as DB, "tech").estimates[0]!.doc);
     expect(estimateRules(whole, "m-1")).toBeTruthy();
     expect(estimateRules(read, "m-1")).toEqual(estimateRules(whole, "m-1"));
     expect(estimateRules(cleaned, "m-1")).toEqual(estimateRules(whole, "m-1"));
@@ -229,6 +229,8 @@ describe("the phone's old copy", () => {
     expect(d.changeOrders).toMatchObject([{ amountHidden: true, amountCents: 0 }, { priceHidden: true, amountCents: 770 }, { local: true, amountCents: 100 }]);
     expect(d.activities[0]!.meta).toEqual({ number: "CO-1" });
     expect(contractTaxOf(d, d.jobs[0]!)).toBeNull();
+    // the job's sum: only what is still to take, never shown (techJobs.test.ts)
+    expect(d.jobs[0]).toMatchObject({ amountHidden: true });
     expect(d.notices).toEqual([{ id: "n", kind: "estimate.approved", estimateId: "e-1", customer: "C", at: "", read: false }]);
     // what the client signs has its prices, never our cost
     expect(JSON.stringify(by("e-sign"))).not.toMatch(/unitCostCents|marginPct/);
