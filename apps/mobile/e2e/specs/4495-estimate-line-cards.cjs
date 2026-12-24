@@ -1,7 +1,7 @@
 /**
  * e2e 4495 — the estimate's lines as cards that open (#4495, founder 16.12: «каша, не читается… каждая позиция — отдельная карточка…
  * понятно, что на них можно нажимать и они раскрываются»; #4496 «А»: one list, no «Materials» in the estimate). Every view; by testID.
- * - the estimate screen: each line its own card (a gap between them); shut — the title and «кол-во × цена», no details; a tap opens it
+ * - the estimate screen: each line stands alone at the block's edge, a hairline between (#5105; cards of their own — on `/p/`, 5357); shut — the title and «кол-во × цена», no details; a tap opens it
  *   in place (`aria-expanded`), the details in full; a second tap on another closes the first (one open);
  * - one section: its subtotal is not said (the total is), no «Сумма» without a discount or tax;
  * - «Подпись на месте»: the same cards in the CLIENT's language (es: «Detalles»);
@@ -45,10 +45,10 @@ exports.run = async (h) => {
   await h.go(`/estimate/${EID}`);
   await tid("est-client-line-cap").waitFor({ timeout: 8000 });
 
-  // each line its own card: a gap between the two
+  // #5105 (est1): inside the block «Документ клиенту» the lines are not cards of their own — only the hairline between them
   const a = await tid("est-client-line-cap").boundingBox();
   const b = await tid("est-client-line-haul").boundingBox();
-  h.expect(b.y - (a.y + a.height) >= 4, `two cards, a gap between them (${Math.round(b.y - (a.y + a.height))})`);
+  h.expect(b.y >= a.y + a.height && b.y - (a.y + a.height) <= 2, `two lines, a hairline between them (${Math.round(b.y - (a.y + a.height))})`);
 
   // shut: the title and «кол-во × цена», the sum; no details
   const shut = flat(await tid("est-client-line-cap").innerText());

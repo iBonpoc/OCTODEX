@@ -13,7 +13,7 @@ import { ChoiceChips } from "@/ui/controls";
 import { DayStrip } from "@/ui/dayStrip";
 import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { HeaderIcons } from "@/ui/templates/parts";
-import { RowView } from "@/ui/surfaces";
+import { Card, RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { ModeRow } from "@/ui/modeRow";
@@ -169,6 +169,25 @@ export function PartsLists() {
           {/* #5027: a row that does not open beside rows that do — its figure stands in their column (the chevron's place is kept) */}
           <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} value={DEMO[2]!.cents} testID="showcase-fold-plain" />
         </ListGroup>
+        {/* DS §8.3а (#5105): the same lines inside a block's card — no card in a card: at the block's edge, a hairline over each */}
+        <Card>
+          <ListGroup separate flush testID="showcase-group-fold-flush">
+            {DEMO.slice(0, 2).map((d, i) => (
+              <FoldRow
+                key={d.id}
+                testID={`showcase-fold-flush-${i + 1}`}
+                title={d.name}
+                qty={d.line}
+                figure={d.cents}
+                open={fold === `b${i + 1}`}
+                onToggle={() => setFold(fold === `b${i + 1}` ? null : `b${i + 1}`)}
+                hint={t(fold === `b${i + 1}` ? "estc.close" : "estc.open")}
+              >
+                <FoldFact numeric label={t("estc.price")} value={d.cents} />
+              </FoldRow>
+            ))}
+          </ListGroup>
+        </Card>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a
             row that only opens its screen — «›» */}

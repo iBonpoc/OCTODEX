@@ -11,7 +11,7 @@ import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { component, motion, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
-import { GroupRowBody } from "./groupedList";
+import { GroupRowBody, useFlushRows } from "./groupedList";
 import { Icon, Press, T } from "./primitives";
 import { RowView } from "./surfaces";
 
@@ -73,6 +73,11 @@ export function FoldRow({
 }) {
   const { c } = useTheme();
   const { wide } = useDevice();
+  // #5105: a row at the block's edge (`ListGroup flush`) — no side padding; a row with its own control beside it keeps the name's
+  // room and drops «⌄» (the picture est1: «Deep clean after work» stands in one line)
+  const flush = useFlushRows();
+  const edge = flush ? 0 : space[4];
+  const chevron = !(flush && aside);
   const said = [title, qtyNote, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
   const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join(" · ") || undefined;
   const sum = figure ? (
@@ -100,11 +105,12 @@ export function FoldRow({
           {...({ "aria-expanded": open } as object)}
           containerStyle={{ flex: 1, minWidth: 0 }}
         >
-          <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : space[4] }}>
+          <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : edge }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
-              {/* #5105 (est1): «Optional extras · 1 room × $90.00» — never cut, it takes a second line */}
-              <GroupRowBody title={title} subtitle={under} subtitleLines={qtyNote ? 2 : undefined} wrap quiet={quiet} padRight={0} />
+              {/* #5146 А11 (founder 23.12: «в свернутом виде… все троеточием заканчивается»), #5105 (est1): an add-on is read whole —
+                  its name and «Optional extras · 1 room × $90.00» take the lines they need, never «…» */}
+              <GroupRowBody title={title} subtitle={under} whole={!!qtyNote} wrap quiet={quiet} padRight={0} />
             </View>
             {wide && qty ? (
               <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>
@@ -114,17 +120,19 @@ export function FoldRow({
               </View>
             ) : null}
             <View style={{ paddingTop: space[3], flexShrink: 0 }}>{sum}</View>
-            <View style={{ paddingTop: space[3], flexShrink: 0 }}>
-              <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
-            </View>
+            {chevron ? (
+              <View style={{ paddingTop: space[3], flexShrink: 0 }}>
+                <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
+              </View>
+            ) : null}
           </RowView>
         </Press>
         {/* the control's first line stands with the sum's (design review #4495 №3) */}
-        {aside ? <View style={{ paddingTop: space[3], paddingLeft: space[3], paddingRight: space[4], flexShrink: 0 }}>{aside}</View> : null}
+        {aside ? <View style={{ paddingTop: space[3], paddingLeft: space[3], paddingRight: edge, flexShrink: 0 }}>{aside}</View> : null}
       </RowView>
       {open && children ? (
         <Animated.View entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(motion.durFast).reduceMotion(ReduceMotion.System)}>
-          <View testID={testID ? `${testID}-open` : undefined} accessibilityLiveRegion="polite" style={{ paddingHorizontal: space[4], paddingBottom: space[3], gap: space[1] }}>
+          <View testID={testID ? `${testID}-open` : undefined} accessibilityLiveRegion="polite" style={{ paddingHorizontal: edge, paddingBottom: space[3], gap: space[1] }}>
             {children}
           </View>
         </Animated.View>
