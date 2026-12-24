@@ -329,6 +329,20 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: 
  * price (or $0) as its cost, and anything a person types takes the mark off. Labor and services — as the core counts them.
  */
 export const knownUnitCost = (it: CatalogItem): number | undefined => (it.kind === "material" && it.placeholder ? undefined : catalogUnitCost(it));
+/** #5288: the section of a part with a sample price — for a line that lost its `source` (one made from a template); as migration 20261226190000 */
+const SAMPLE_SECTION: Readonly<Record<string, PartQty["section"]>> = Object.fromEntries(
+  (
+    [
+      ["gutter", ["gutter"]],
+      ["corners_caps", ["end_cap", "miter", "strip_miter", "slip_joint", "expansion_joint"]],
+      ["downspouts", ["downspout", "rain_chain", "elbow", "offset"]],
+      ["adapters", ["splash_guard", "end_outlet", "outlet", "reducer", "funnel", "conductor_head", "y_funnel", "leader_head", "diverter", "eave_box", "wye", "rain_chain_adapter"]],
+      ["guards", ["guard_run", "guard"]],
+      ["ds_bottom", ["drain", "extension", "splash_block", "flex", "drain_adapter", "splash_pan"]],
+    ] as [PartQty["section"], string[]][]
+  ).flatMap(([section, parts]) => parts.map((p) => [p, section])),
+);
+
 /**
  * #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line. The item may
  * have lost it already (migration 20261226180000): then the part's own sample price tells it, with the item's supplier tax. $0 on such an
@@ -339,8 +353,10 @@ export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?:
   const it = catalog.find((c) => c.id === l.catalogItemId);
   if (!it || l.unitCostCents === undefined || knownUnitCost(it) !== undefined || it.kind !== "material") return false;
   if (it.costCents !== undefined) return catalogUnitCost(it) === l.unitCostCents;
-  const sample = testPriceCents({ section: (l.source as { section?: PartQty["section"] } | undefined)?.section ?? ("" as PartQty["section"]), unit: it.unit as PartQty["unit"], attrs: it.attributes });
-  return sample > 0 && catalogPrice(sample, it.vendorTaxBps ?? 0, 0) === l.unitCostCents;
+  const section = (l.source as { section?: PartQty["section"] } | undefined)?.section ?? SAMPLE_SECTION[it.attributes?.part ?? ""] ?? ("" as PartQty["section"]);
+  const sample = testPriceCents({ section, unit: it.unit as PartQty["unit"], attrs: it.attributes });
+  // with the supplier's tax of now, or before the company set one (#5288)
+  return sample > 0 && (sample === l.unitCostCents || catalogPrice(sample, it.vendorTaxBps ?? 0, 0) === l.unitCostCents);
 };
 
 /**
