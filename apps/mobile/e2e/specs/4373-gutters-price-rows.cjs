@@ -5,7 +5,7 @@
  * С3 КОГДА «Цены и прайс» → «Создать позиции сразу» ТОГДА «Всё есть в прайсе» (баннер gpr-all-found) — только теперь, не раньше.
  * С4 (#4364) КОГДА «Создать позиции» ТОГДА тост говорит, сколько с ценой поставщика / с образцом и где они («ниже в списке»).
  * С5 (#4364) КОГДА баннер «цена-образец» → «Поставить цены» ТОГДА шторка цены первой позиции-образца.
- * С6 (#4364) КОГДА «Всё верно» ТОГДА баннер уходит («Всё есть»), «Вернуть» — снова «цена-образец».
+ * С6 (#4364) КОГДА «Оставить так» ТОГДА баннер уходит («Всё есть»), «Вернуть» — снова «цена-образец».
  * С7 (#4766, основатель 19.12: «соглашаюсь, что 25, — и не пропускает дальше»; «сохранить и продолжить или выход») КОГДА «Поставить цены» →
  *    «Сохранить и дальше» без правки ТОГДА образец оставлен, открыта следующая позиция; «Сохранить и выйти» — шторка ушла, образцов меньше.
  * By testID (rule 19): `draw-surface`, `draw-done`, `view-noprice`, `gpr-missing-n`, `gpr-all-found`, `gpr-miss-*`.
@@ -91,14 +91,14 @@ exports.run = async (h) => {
   await tid("sheet-close").click();
   await sheetGone(p);
 
-  // С6: «Всё верно» keeps the samples; «Вернуть» asks again
+  // С6: «Оставить так» keeps the samples; «Вернуть» asks again
   if (await p.getByTestId("gpr-samples-dismiss").locator("visible=true").count()) await tid("gpr-samples-dismiss").getByRole("button").click();
   else {
     await tid("gpr-samples-more").click();
     await tid("gpr-samples-dismiss").click();
   }
   await tid("gpr-all-found").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("gpr-samples").locator("visible=true").count()) === 0, "С6: «Всё верно» — the banner is gone");
+  h.expect((await p.getByTestId("gpr-samples").locator("visible=true").count()) === 0, "С6: «Оставить так» — the banner is gone");
   await pressUndo(p);
   await tid("gpr-samples").waitFor({ timeout: 8000 });
   h.expect(true, "С6: «Вернуть» — the samples banner is back");

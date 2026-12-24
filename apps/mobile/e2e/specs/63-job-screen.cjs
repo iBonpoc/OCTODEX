@@ -1,9 +1,9 @@
 /**
  * Wave 3a → the «Объект» template (LAYOUT-RULES §3, #2350): «Работа JOB-0001», the head, one next step, the sections' line
- * «Обзор · Выезды · Сметы · Счета · Расходы · Заказы · Фото · Заметки».
+ * «Обзор · Выезды · Деньги · Файлы · История» (#5105).
  * - the main step goes by the next open visit (Начать выезд → the visit, its reason «Ближайший выезд» under it; the rest in «⋯»);
- * - Расходы: the office sees «Прибыль»; Счета: the technician sees «К оплате» and no profit (no «Расходы» for him);
- * - Заметки: a note added in the field shows under «Заметки», not under «Звонки».
+ * - the office sees «Прибыль сейчас» on «Обзор» and the expenses on «Деньги»; the technician's «Деньги» is «К оплате» and his invoices;
+ * - «История»: a note added in the field shows under «Заметки», not under «Звонки».
  */
 const { atMinute, todayKey } = require("../companyTime.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
@@ -25,21 +25,21 @@ exports.run = async (h) => {
   // #4102 п.2: the job's number stands over its name («Работа · JOB-…»), not in «⋯» (it was cut there); the title is the job's name
   const num = await p.getByTestId("screen-head-kicker").locator("visible=true").first().innerText();
   h.expect(num.includes(job.number), `the line over the name says «${job.number}» (${num})`);
-  for (const key of ["overview", "visits", "estimates", "invoices", "expenses", "photos", "notes"]) h.expect((await p.getByTestId(`job-screen-sections-${key}`).locator("visible=true").count()) === 1, `section «${key}» in the line`);
+  for (const key of ["overview", "visits", "money", "files", "history"]) h.expect((await p.getByTestId(`job-screen-sections-${key}`).locator("visible=true").count()) === 1, `section «${key}» in the line`);
   // the «Сейчас» card: «Ближайший выезд» over the visit, the one main step «Начать выезд» inside
-  // #4015 PR 6 (DS §12.13.0): the next visit is the one fact under the name; the step is in the summary `job-now`
-  const now = await p.getByTestId("job-screen-subtitle").locator("visible=true").first().innerText();
-  h.expect(/Ближайший выезд/i.test(now), `the next visit is the fact under the name (${now.replace(/\n/g, " | ")})`);
+  // #5105: the next visit is the first block of «Обзор»; under the name — how many visits and who
+  h.expect((await p.getByTestId("job-ov-next-e2e63").locator("visible=true").count()) === 1, "«Ближайший выезд» on «Обзор»");
   h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step «шаг выезда»");
   await h.shot("details");
 
-  // Расходы: the office sees the profit
-  await p.getByTestId("job-screen-sections-expenses").locator("visible=true").click();
-  await h.expectText(/Прибыль/, "office: profit on «Расходы»");
+  // the office sees the profit on «Обзор», the expenses on «Деньги»
+  await h.expectText(/Прибыль/, "office: the profit on «Обзор»");
+  await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
+  await p.getByTestId("job-add-expense").locator("visible=true").first().waitFor({ timeout: 3000 });
   await h.shot("money");
 
   // Заметки: add a note → it is under «Заметки», not under «Звонки»
-  await p.getByTestId("job-screen-sections-notes").locator("visible=true").click();
+  await p.getByTestId("job-screen-sections-history").locator("visible=true").click();
   await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").fill("Ключ у соседа");
   await p.getByRole("button", { name: "Добавить заметку", exact: true }).locator("visible=true").first().click();
   await p.getByTestId("job-history-filter").locator("visible=true").first().getByRole("radio", { name: "Заметки", exact: true }).click(); // the list's lane (spec 56 wave 5а)
@@ -53,8 +53,8 @@ exports.run = async (h) => {
   // the technician: «К оплате», no profit; «Начать выезд» opens his visit
   await setRole(h, "tech");
   await h.go(`/job/${job.id}`);
-  h.expect((await p.getByTestId("job-screen-sections-expenses").count()) === 0, "tech: no «Расходы»");
-  await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
+  await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
+  h.expect((await p.getByTestId("job-add-expense").count()) === 0, "tech: no expenses");
   await h.expectText(/К оплате/, "tech: «К оплате»");
   h.expect(!/Прибыль/.test(await h.text()), "tech: no profit");
   // B4: each invoice of his job is a compact card with what is left to collect — not the invoice total

@@ -30,7 +30,7 @@ describe("unit:gutterWaterRemoved — the drawing's checks (С21, С22)", () => 
   it("С21: the water's path is to the downspout put up, not to the one that only comes off", () => {
     // 50 ft: a new downspout at the start, the old one (only off) at the far end — the water runs 50 ft
     const d: Drawing = { runs: [run("r1", [0, 0], [600, 0])], downspouts: [ds("d1", "r1", 0), ds("d2", "r1", 600, off)] };
-    expect(drawingChecks(d)).toEqual([expect.objectContaining({ code: "far_ds", lengthIn: 600 })]);
+    expect(drawingChecks(d)).toEqual([expect.objectContaining({ code: "ds_short", lengthIn: 600 })]);
   });
   it("С21: the same with the old one put up — no hint (the path is 25 ft)", () => {
     const d: Drawing = { runs: [run("r1", [0, 0], [600, 0])], downspouts: [ds("d1", "r1", 0), ds("d2", "r1", 600)] };

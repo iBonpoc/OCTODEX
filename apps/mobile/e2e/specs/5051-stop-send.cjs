@@ -183,7 +183,7 @@ exports.run = async (h) => {
   raw.db.invoices = raw.db.invoices.filter((i) => i.jobId !== "j3");
   await h.seed(DB, raw);
   await h.go("/job/j3");
-  await tid("job-screen-sections-invoices").click();
+  await tid("job-screen-sections-money").click();
   await p.getByTestId("statement-progress").click();
   await tid("statement-progress-amount").waitFor({ timeout: 5000 });
   await typeOver("statement-progress-amount", "150");

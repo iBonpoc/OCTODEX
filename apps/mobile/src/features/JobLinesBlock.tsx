@@ -7,7 +7,7 @@
 import { cashOr, foreignJob } from "@/features/foreignDeal";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { component, space } from "@octo/design-tokens";
 import { dec, roundCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
@@ -19,7 +19,7 @@ import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
+import { Divider, Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { whenLate, type GuardedUndo } from "@/data/undo";
 import { canEditJobMoney } from "@/features/billRights";
 
@@ -110,7 +110,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
 
   return (
     <View style={{ gap: space[2] }}>
-      <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" onPress={() => open()} /> : undefined} />
+      <SectionTitle title={t("job5.lines.title")} right={editable ? <Button testID="job-lines-add" label={t("job5.lines.add")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={() => open()} /> : undefined} />
       {lines.length ? (
         <Card>
           {lines.map((l) => (
@@ -120,10 +120,13 @@ export function JobLinesBlock({ job }: { job: Job }) {
                 subtitle={`${shownLineQty(l.quantity)}${foreign ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
                 right={foreign ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
+                minHeight={component.rowCompact}
               />
             </View>
           ))}
-          {foreign ? null : (<>
+          {/* #5105: the technician reads the lines, never the job's totals */}
+          {foreign || store.role === "tech" ? null : (<>
+          <Divider />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
             <T v="body" tabular>{money(totals.subtotal)}</T>

@@ -1,5 +1,5 @@
 /**
- * e2e 4255 — «Проверка чертежа» with many hints (#4255, design-review #4251): the sheet scrolls — the last hint and its «Всё верно» are
+ * e2e 4255 — «Проверка чертежа» with many hints (#4255, design-review #4251): the sheet scrolls — the last hint and its «Оставить так» are
  * reached and seen whole on every view;
  * its last line (the last two words stay together). Finds things by testID; waits on what it checks.
  */
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await sheet.waitFor({ timeout: 5000 });
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="draw-check-ok-"]').length === 7, null, { timeout: 5000 });
 
-  // the last hint: reached by the sheet's own scroll and seen whole (its frame and its «Всё верно» inside the screen)
+  // the last hint: reached by the sheet's own scroll and seen whole (its frame and its «Оставить так» inside the screen)
   const last = p.locator('[data-testid^="draw-check-ok-"]').last();
   await last.scrollIntoViewIfNeeded();
   await p.waitForFunction(() => {
@@ -46,7 +46,7 @@ exports.run = async (h) => {
     const r = (row || ok).getBoundingClientRect(), b = ok.getBoundingClientRect();
     return { row: [Math.round(r.top), Math.round(r.bottom)], ok: [Math.round(b.top), Math.round(b.bottom)], h: innerHeight };
   });
-  h.expect(seen.ok[0] >= 0 && seen.ok[1] <= seen.h, `the last hint's «Всё верно» is reached and seen whole (${JSON.stringify(seen)})`);
+  h.expect(seen.ok[0] >= 0 && seen.ok[1] <= seen.h, `the last hint's «Оставить так» is reached and seen whole (${JSON.stringify(seen)})`);
   h.expect(seen.row[1] <= seen.h + 1, `the last hint's frame is seen whole (${JSON.stringify(seen)})`);
   await h.shot("last");
 };

@@ -66,7 +66,7 @@ describe("unit:gutterDsLoad — «Воды больше — поставьте d
     const shortOwn: Drawing = { ...base({ dsAuto: true }), runs: [run("up", [0, 0], [360, 0], { story: 2 }), run("low", [0, 120], [1020, 120], { dsAuto: true })] };
     expect(load(shortOwn)).toEqual([]);
   });
-  it("С45: «Всё верно» keeps it; more water (a need that grew) — a new place, said again", () => {
+  it("С45: «Оставить так» keeps it; more water (a need that grew) — a new place, said again", () => {
     const d = base();
     const kept = markOk(d, load(d)[0]!);
     expect(load(kept)).toEqual([]);

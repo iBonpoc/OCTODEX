@@ -1,4 +1,5 @@
 const { objOpenHead } = require("../objectScreen.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 /**
  * 3b-2 (docs/specs/17-job.md §11.1): the CA written-contract warning (a CA company, a home, no estimate, the lines over
  * $500.00 — engine caWrittenContractRequired; a commercial property — none); «Тип работы» and «Метки» on «Обзор».
@@ -65,6 +66,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   h.expect(((await h.db()).jobs.find((j) => j.id === "j3").tagIds || []).includes("tag-vip"), "the tag is on the job");
   await h.shot("type-tags");
+  await pressEscUntilClosed(p, p.getByTestId("job-head-details").locator("visible=true").first()); // «⌄» is a sheet over the card (#5105)
 
   // the technician on his job without an estimate (j3, his visit v3): sees it and its lines, changes nothing
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
@@ -81,6 +83,7 @@ exports.run = async (h) => {
   await p.getByText("Тип работы", { exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(300);
   h.expect((await p.getByText("Обслуживание", { exact: true }).count()) === 0, "the technician does not get the type sheet");
   await h.shot("tech");
+  await pressEscUntilClosed(p, p.getByTestId("job-head-details").locator("visible=true").first());
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
 
   // sales change the type and tags too (the server's is_staff, S17); the lines and the tax are the office's (#2075, spec 494)
