@@ -1,4 +1,4 @@
-import { officeEstimate } from "@/features/techPrices";
+import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
@@ -168,7 +168,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // §12 №10: the builder edits a template's lines (no client; «Сохранить шаблон») — the director and the office only
   // fixed when the screen opens: a template archived meanwhile (a sync) must not turn this into a new estimate (security check №2)
   const [tplEdit] = useState(() => (!existing && !given && params.editTemplate && canEditEstimateTemplates(store.role) ? templates.find((x) => x.id === params.editTemplate) : undefined));
-  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module) : null));
+  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices) : null));
   const [templateId, setTemplateId] = useState<string | undefined>(draft ? draft.templateId : given?.id);
   const [checkPrice, setCheckPrice] = useState<string[]>(draft?.checkPrice ?? fromTpl?.checkPrice ?? []);
   // lines that were hidden and came priced (a template line took the catalog price): shown to the client again — the mark stays until the row is opened
@@ -318,7 +318,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // typed before stay (DS §8.13 «набранное не теряется»; code review: the empty editor replaced them)
     if (x && (inEditor || hasContent(doc))) return void addTemplate(x, hasContent(doc));
     if (x) {
-      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module);
+      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
       const ci = Math.max(0, r.doc.options.findIndex((o) => o.recommended));
       // the estimate's Terms stay: a template never carries them (spec 40 §7)
       setDoc(doc.terms !== undefined ? { ...r.doc, terms: doc.terms } : r.doc);
@@ -889,7 +889,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
    * number; «Добавлено позиций: N · Вернуть» takes out only what came (the edits since stay); «Кол-во» of the first that came
    */
   const addTemplate = (x: EstimateTemplate, typed: boolean) => {
-    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module);
+    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
     const a = appendTemplate(doc, r.doc, cur);
     const before = doc.options.length;
     setDoc(a.doc);
@@ -2053,7 +2053,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               {pickOnly && i === 0 ? null : <Divider />}
               <ListRow
                 title={x.name}
-                subtitle={`${t("est.tpl.options", { n: x.doc.options.length })} · ${t("est.tpl.from", { sum: money(templateFromCents(x.doc, db.catalog)) })}`}
+                // #5146: no sum of the company's prices for the technician
+                subtitle={[t("est.tpl.options", { n: x.doc.options.length }), hidesPrices(store.role) || x.hiddenPrices ? null : t("est.tpl.from", { sum: money(templateFromCents(x.doc, db.catalog)) })].filter(Boolean).join(" · ")}
                 left={<Icon name="doc" />}
                 onPress={() => start(x)}
               />

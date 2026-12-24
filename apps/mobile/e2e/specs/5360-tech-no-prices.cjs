@@ -81,6 +81,42 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.seed("octo.db.v5", db0);
 
+  // PR 4: the office's estimate as the server gives it to a technician — marked, without prices, the deposit real; never «$0»
+  const es = JSON.parse(JSON.stringify(db0));
+  const bare = (e, more) => Object.assign(e, { createdBy: "m-ivan", pricesHidden: true, totalCents: 0, lines: (e.lines ?? []).map((l) => ({ ...l, totalCents: 0 })),
+    doc: { ...e.doc, options: e.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, unitPriceCents: 0, unitCostCents: undefined, catalogItemId: undefined })) })), settings: { ...e.doc.settings, discount: null, deposit: { kind: "none" } } } }, more);
+  bare(es.db.estimates.find((e) => e.id === "e5"), { depositCents: 50000, depositPaidAt: undefined });
+  bare(es.db.estimates.find((e) => e.id === "e4"), { status: "sent", depositCents: undefined });
+  es.db.estimateTemplates = [{ id: "t-5360", name: "Six inch", hiddenPrices: ["tl"], doc: { options: [{ id: "o", name: "A", lines: [{ id: "tl", name: "Typed line", group: "labor", quantity: "1", unit: "ea", unitPriceCents: 0 }] }], settings: { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } }, deposit: { kind: "none" } } } }];
+  // two drafts of extra work: the office's and his own — only his own can be deleted
+  es.db.changeOrders = [...es.db.changeOrders, co("co-5360-c", 3, { status: "draft", amountCents: 10800 }), co("co-5360-d", 4, { status: "draft", amountCents: 10800, mine: true })];
+  await h.seed("octo.db.v5", es);
+  await h.go("/estimate/e5");
+  await seen("est-no-prices");
+  const hdoc = await text("est-client-doc");
+  h.expect(hdoc.length > 40 && !hdoc.includes("$"), `the tech: an estimate the server gave without prices — what, no sums (${hdoc.slice(0, 160)})`);
+  h.expect((await text("est-deposit")).includes("$500"), "the tech: its deposit to take is there");
+  await h.shot("estimate-hidden");
+  await h.go("/estimate/e4");
+  await seen("est-no-prices");
+  h.expect((await p.getByTestId("est-open-sign").count()) === 0 && (await p.getByTestId("onsite-sign").count()) === 0, "the tech: no signature under sums that did not come");
+  await h.go("/estimates");
+  h.expect(!/\$0\b/.test(await text("est-row-e4")), "the list: hidden, not «$0»");
+  await h.go("/estimate/templates");
+  h.expect(!(await text("est-tpl-t-5360")).includes("$"), "the tech: a template without its sum");
+  await h.shot("templates");
+  for (const [id, may] of [["co-5360-c", false], ["co-5360-d", true]]) {
+    await h.go(`/change-order/${id}`);
+    await seen("co-screen");
+    h.expect((await objMoreHas(p, "co-screen", "co-act-delete")) === may, `the tech: «Удалить» of ${id} — ${may ? "his own" : "not his"}`);
+  }
+  // the office before its first reload: no «$0» for what did not come
+  await h.seed("octo.role.v1", "director");
+  await h.go("/estimate/e5");
+  h.expect(!/\$0\b/.test(await text("est-client-doc")), "the office with an estimate not reloaded yet: no «$0»");
+  await h.seed("octo.role.v1", "tech");
+  await h.seed("octo.db.v5", db0);
+
   await h.go("/catalog");
   await seen("catalog-list");
   h.expect(!(await tid("catalog-list").innerText()).includes("$"), "the tech: no price in the price list");

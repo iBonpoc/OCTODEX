@@ -135,8 +135,9 @@ export interface FromTemplate {
  * A new estimate's document from a template (S5t): fresh ids; a line linked to the catalog takes the CURRENT catalog
  * price (PRD 05 EST-02) and cost; a line without a link keeps the template's price and cost (`costs`: the template's
  * side table, empty for who does not see costs). Costs never reach a phone that may not see them.
+ * `hidden` (#5146, a technician) — the template's lines whose price the server did not give: 0 is «not known», the price is to be checked.
  */
-export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false): FromTemplate {
+export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = []): FromTemplate {
   const checkPrice: string[] = [];
   const options: CustomOption[] = tpl.options.map((o) => ({
     ...o,
@@ -154,7 +155,7 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
           return line;
         }
         checkPrice.push(id);
-      } else if (fromModule && !l.unitPriceCents) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
+      } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id)) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
       const cost = costs[l.id];
       if (costsVisible && cost !== undefined) line.unitCostCents = cost;
       return line;
