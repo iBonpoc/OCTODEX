@@ -16,7 +16,7 @@ import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLin
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
-import { openInPart, openStockLine } from "./canvas/undecided";
+import { countable, openInPart } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -79,10 +79,8 @@ export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(
  */
 export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
-  for (const p of parts) {
+  for (const p of countable(parts)) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
-    // #5314: a stock not chosen yet is ONE line, its feet; its fittings (their number and price are the choice's) come with it
-    if (p.kind === "material" && openInPart(p).length && !openStockLine(p)) continue;
     const key = matchKey(p);
     const was = byKey.get(key);
     if (was) {

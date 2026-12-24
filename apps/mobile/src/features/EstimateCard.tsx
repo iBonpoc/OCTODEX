@@ -302,7 +302,10 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
       </Card>
 
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
-      {notes.map((n) => (
+      {notes.filter((n) => n.hold).map((n) => (
+        <Banner key={`${n.module}-${n.id}`} tone={n.hold!.stops ? "warn" : "info"} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={hidden ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }} />
+      ))}
+      {notes.filter((n) => !n.hold).map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
       ))}
 
@@ -508,7 +511,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // there) is the card's one step — never two
   const openJobStep: MainAction | undefined =
     job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), reason: planned, onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
-  const step: MainAction | undefined = openSign ? openSign :
+  const choose = canSend && canEdit && !hidden && (e.status === "draft" || e.status === "sent") ? notes.find((n) => n.hold?.stops)?.hold : undefined; // #5314
+  const chooseStep: MainAction | undefined = choose ? { label: choose.step(t), onPress: () => router.push(choose.href as never), reason: sendStep?.reason, testID: "est-choose" } : undefined;
+  const step: MainAction | undefined = openSign ? openSign : chooseStep ? chooseStep :
     rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : rule?.key === "open_job" ? openJobStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
   const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
@@ -594,6 +599,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const held = !!np && np.all > 0;
   const openN = e.doc ? openIds(e.doc).size : 0; // #5314
   const onlyOpen = openN > 0 && openN >= (np?.all ?? 0);
+  // #5314: the price waits for a choice — no sum, no deposit, no margin; the one step is the choice
+  const wait = !hidden && (e.status === "draft" || e.status === "sent") ? notes.find((n) => n.hold?.stops)?.hold : undefined;
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   // #5105 (est1/est2): the sum lives in its card — what the client still owes once the work goes on, else the estimate's sum with
   // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
@@ -637,14 +644,14 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   ) : (
     <HeadSummary
       testID="est-money"
-      label={t("c5105.estSum")}
-      figure={shown?.kind === "noPrice" ? t("est.np.total") : moneyWhole(e.totalCents)}
-      aside={shown?.kind === "noPrice" ? undefined : [depositLine, tax ? t("c5105.tax", { sum: moneyWhole(tax) }) : undefined].filter((x): x is string => !!x)}
-      note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
+      label={wait ? undefined : t("c5105.estSum")}
+      figure={wait ? t("est.open.sum") : shown?.kind === "noPrice" ? t("est.np.total") : moneyWhole(e.totalCents)}
+      aside={wait || shown?.kind === "noPrice" ? undefined : [depositLine, tax ? t("c5105.tax", { sum: moneyWhole(tax) }) : undefined].filter((x): x is string => !!x)}
+      note={[wait ? wait.unsummed(t) : shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
     />
   );
   const marginMissing =
-    margin?.kind === "missing" ? (
+    margin?.kind === "missing" && !wait ? (
       <View testID="est-facts">
         <ListGroup>
           <GroupRow
@@ -715,7 +722,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           testID={`module-${n.module}-${n.id}`}
           title={t(n.hold!.titleKey, { what: n.hold!.what(t) })}
           hint={t(n.hintKey)}
-          action={hidden ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }}
+          action={hidden || (n.hold!.stops && step?.testID === "est-choose") ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }}
         />
       ))}
       {held && !onlyOpen ? (
@@ -1002,7 +1009,10 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
         <View testID="onsite-sign">
           <SectionTitle title={t("est.signOnSite")} />
         </View>
-        {issues ? (
+        {openMarks?.size ? (
+          // #5314: the choice first — said above with its button, never «Нет цены» here
+          <View testID="sign-after-choice"><T v="body" tone="mut">{t("est.open.sign")}</T></View>
+        ) : issues ? (
           <SendCheck
             id="sign-check"
             issues={issues.issues}

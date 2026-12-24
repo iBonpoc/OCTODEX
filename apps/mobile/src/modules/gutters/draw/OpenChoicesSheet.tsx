@@ -9,16 +9,19 @@ import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { useRequiredForm } from "@/ui/requiredForm";
 import type { OpenChoices } from "../canvas/undecided";
 import type { Choices } from "../settings";
 import { AttrBody } from "./AttrPanel";
-import { anyAnswer, NO_ANSWERS, type MaterialAnswers } from "./materialAnswers";
+import { anyAnswer, NO_ANSWERS, onlyColoured, type MaterialAnswers } from "./materialAnswers";
 import { MaterialQuestions } from "./MaterialQuestions";
 
-export function OpenChoicesSheet({ visible, open, ch, dsNow, onPick, onClose }: { visible: boolean; open: OpenChoices; ch: Choices; dsNow: { shape: string; dsStyle?: string }; onPick: (a: MaterialAnswers) => void; onClose: () => void }) {
+export function OpenChoicesSheet({ visible, open, ch, dsNow, matNow, onPick, onClose }: { visible: boolean; open: OpenChoices; ch: Choices; dsNow: { shape: string; dsStyle?: string }; matNow: { run: string; ds: string }; onPick: (a: MaterialAnswers) => void; onClose: () => void }) {
   const { t } = useI18n();
   const [a, setA] = useState<MaterialAnswers>(NO_ANSWERS);
   useEffect(() => { if (visible) setA(NO_ANSWERS); }, [visible]);
+  const form = useRequiredForm();
+  const asked = onlyColoured(open, a, matNow);
   const save = () => { if (anyAnswer(a)) onPick(a); };
   return (
     <Sheet
@@ -33,7 +36,7 @@ export function OpenChoicesSheet({ visible, open, ch, dsNow, onPick, onClose }: 
       <AttrBody inSheet>
         <View testID="open-sheet" style={{ gap: space[4] }}>
           <T v="caption" tone="mut">{t("mod.gutters.open.sheetHint")}</T>
-          <MaterialQuestions later={false} asked={open} a={a} onAnswer={setA} ch={ch} dsNow={dsNow} />
+          <MaterialQuestions later={false} asked={asked} a={a} onAnswer={setA} ch={ch} dsNow={dsNow} form={form} />
         </View>
       </AttrBody>
     </Sheet>

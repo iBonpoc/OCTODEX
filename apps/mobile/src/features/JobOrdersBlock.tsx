@@ -4,7 +4,7 @@
  * orders as compact cards (the tech: where to pick up, no prices). The order itself — /purchase-order/[id].
  */
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
@@ -33,6 +33,8 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   const make = () => {
     const { ids, made, undo } = store.makeJobOrders(job.id);
     if (!ids.length) {
+      // #5314: the drawing's material waits for a choice — something else is ordered by hand, for this job
+      if (hold) return router.push(`/purchase-order/new?job=${job.id}` as Href);
       toast.show(t("po.jobNone"));
       return;
     }
@@ -44,7 +46,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
     <View style={{ gap: space[2] }} testID="job-orders">
       <SectionTitle
         title={t("po.jobBlock")}
-        right={office && job.status !== "done" && !hold ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={make} /></View> : undefined}
+        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={make} /></View> : undefined}
       />
       {hold ? <Banner tone="info" testID="job-orders-hold" title={t(hold.titleKey, { what: hold.what(t) })} hint={t("po.holdHint")} action={{ label: t("po.holdChoose"), onPress: () => router.push(hold.href as never) }} /> : null}
       {orders.length ? (

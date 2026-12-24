@@ -16,13 +16,25 @@ export const AS_RUN = "@run";
 export interface MaterialAnswers { run: Partial<Record<RunOpen, string>>; ds: Partial<Record<DsOpen, string>> }
 export const NO_ANSWERS: MaterialAnswers = { run: {}, ds: {} };
 export const ALL: OpenChoices = { run: [...RUN_OPEN], ds: [...DS_OPEN] };
-export const ALL_LATER: MaterialAnswers = { run: { profile: LATER, size: LATER, color: LATER }, ds: { kind: LATER, size: LATER, color: LATER } };
+export const ALL_LATER: MaterialAnswers = { run: { profile: LATER, material: LATER, size: LATER, color: LATER }, ds: { kind: LATER, material: LATER, size: LATER, color: LATER } };
 
-/** bare metal has no colour to ask */
-export const askedOf = (ch: Choices): OpenChoices => ({ run: RUN_OPEN.filter((k) => k !== "color" || !MILL_ONLY.has(ch.run.material)), ds: DS_OPEN.filter((k) => k !== "color" || !MILL_ONLY.has(ch.ds.material)) });
-export const complete = (a: MaterialAnswers, asked: OpenChoices) => asked.run.every((k) => a.run[k]) && asked.ds.every((k) => a.ds[k]);
+const bareOf = (v: string | undefined, own: string) => MILL_ONLY.has(v && v !== LATER ? v : own) && v !== LATER;
+/** what a new drawing asks: the material — only when the company has more than one; the colour — not of bare metal */
+export function askedOf(ch: Choices, a: MaterialAnswers = NO_ANSWERS): OpenChoices {
+  const many = ch.offer.materials.length > 1;
+  return onlyColoured({ run: RUN_OPEN.filter((k) => k !== "material" || many), ds: DS_OPEN.filter((k) => k !== "material" || many) }, a, { run: ch.run.material, ds: ch.ds.material });
+}
+/** the colour is not asked of a material that has none (picked just now, or the drawing's own) */
+export function onlyColoured(o: OpenChoices, a: MaterialAnswers, own: { run: string; ds: string }): OpenChoices {
+  const run = bareOf(a.run.material, own.run);
+  const ds = a.ds.material === AS_RUN ? run : bareOf(a.ds.material, own.ds);
+  return { run: o.run.filter((k) => k !== "color" || !run), ds: o.ds.filter((k) => k !== "color" || !ds) };
+}
+/** the questions with no answer, in the order they stand: «run.profile» */
+export const missing = (a: MaterialAnswers, asked: OpenChoices): string[] => [...asked.run.filter((k) => !a.run[k]).map((k) => `run.${k}`), ...asked.ds.filter((k) => !a.ds[k]).map((k) => `ds.${k}`)];
+/** «Решить всё позже»: only what is empty — an answer given stays */
+export const laterRest = (a: MaterialAnswers, asked: OpenChoices): MaterialAnswers => ({ run: { ...Object.fromEntries(asked.run.map((k) => [k, LATER])), ...a.run }, ds: { ...Object.fromEntries(asked.ds.map((k) => [k, LATER])), ...a.ds } });
 export const anyAnswer = (a: MaterialAnswers) => Object.keys(a.run).length + Object.keys(a.ds).length > 0;
-export const allLater = (a: MaterialAnswers, asked: OpenChoices) => asked.run.every((k) => a.run[k] === LATER) && asked.ds.every((k) => a.ds[k] === LATER);
 export const kindOfAnswer = (v: string | undefined): DsKind | undefined => DS_KINDS.find((x) => x.key === v);
 
 /** an answer changed; the kind of a downspout takes its size with it (the sizes are the kind's): not known — the size is not either */
@@ -37,20 +49,24 @@ export function answer(a: MaterialAnswers, part: "run" | "ds", key: string, v: s
 }
 
 const real = (v: string | undefined) => (v && v !== LATER ? v : undefined);
+/** a value picked — not «later» and not «as the gutter» */
+export const picked = (v: string | undefined) => (real(v) && v !== AS_RUN ? v : undefined);
 const paint = (v: string | undefined) => (!real(v) || v === AS_RUN ? {} : v === MILL ? { finish: "mill" as const } : { finish: "painted" as const, color: v });
-export const runPatch = (a: MaterialAnswers["run"]): Partial<RunAttrs> => ({ ...(real(a.profile) ? { profile: a.profile as RunAttrs["profile"] } : {}), ...(real(a.size) ? { size: a.size! } : {}), ...paint(a.color) });
-export const dsPatch = (a: MaterialAnswers["ds"], run?: Pick<RunAttrs, "finish" | "color">): Partial<DsAttrs> => {
+export const runPatch = (a: MaterialAnswers["run"]): Partial<RunAttrs> => ({ ...(real(a.profile) ? { profile: a.profile as RunAttrs["profile"] } : {}), ...(real(a.size) ? { size: a.size! } : {}), ...(real(a.material) ? { material: a.material! } : {}), ...paint(a.color) });
+export const dsPatch = (a: MaterialAnswers["ds"], run?: Pick<RunAttrs, "finish" | "color" | "material">): Partial<DsAttrs> => {
   const k = kindOfAnswer(a.kind);
-  return { ...(k ? { shape: k.shape, dsStyle: k.style } : {}), ...(real(a.size) ? { size: a.size! } : {}), ...(a.color === AS_RUN && run ? { finish: run.finish, ...(run.color ? { color: run.color } : {}) } : paint(a.color)) };
+  return { ...(k ? { shape: k.shape, dsStyle: k.style } : {}), ...(real(a.size) ? { size: a.size! } : {}), ...(picked(a.material) ? { material: a.material! } : a.material === AS_RUN && run ? { material: run.material } : {}), ...(a.color === AS_RUN && run ? { finish: run.finish, ...(run.color ? { color: run.color } : {}) } : paint(a.color)) };
 };
 
 /** «Начать»: this drawing's «Для новых» — the values picked, the company's working ones under «Решим позже» with their mark */
 export function answersToDefaults(ch: Choices, a: MaterialAnswers): NewDefaults {
   let nd = patchRun(ch, {}, runPatch(a.run));
-  const run = runFor(ch, 1, nd);
-  nd = { ...nd, run: withMark(run, openWord(RUN_OPEN.filter((k) => a.run[k] === LATER))) };
+  const asked = askedOf(ch, a);
+  const run = withMark(runFor(ch, 1, nd), openWord(asked.run.filter((k) => a.run[k] === LATER)));
+  nd = { ...nd, run };
   nd = patchDs(ch, nd, dsPatch(a.ds, run));
-  const dsLater = DS_OPEN.filter((k) => a.ds[k] === LATER || (k === "color" && a.ds.color === AS_RUN && a.run.color === LATER));
+  // «как у gutter», and the gutter's own is for later — the downspout's is too
+  const dsLater = asked.ds.filter((k) => a.ds[k] === LATER || (a.ds[k] === AS_RUN && (k === "color" || k === "material") && a.run[k] === LATER));
   return { ...nd, ds: withMark(dsFor(ch, nd), openWord(dsLater)) };
 }
 function withMark<A extends { tbd?: string }>(a: A, tbd: string | undefined): A {

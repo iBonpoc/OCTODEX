@@ -161,7 +161,13 @@ export interface ModuleHold {
 }
 export interface ModuleNote {
   /** #5314: an open choice — a banner in place of the card; `stops` — the price waits for it: the estimate is not sent */
-  hold?: ModuleHold & { stops: boolean };
+  hold?: ModuleHold & {
+    stops: boolean;
+    /** the estimate's one step while the price waits: «Выбрать профиль» */
+    step: (t: (k: DictKey, p?: Record<string, string | number>) => string) => string;
+    /** under «Сумма не посчитана»: what waits — «не выбран профиль: gutter 56′» */
+    unsummed: (t: (k: DictKey, p?: Record<string, string | number>) => string) => string;
+  };
   /** unique within the module; testID `module-<key>-<id>` */
   id: string;
   labelKey: DictKey;
@@ -529,13 +535,13 @@ export function modulePurchaseLines(db: import("@/data/types").DB, jobId: string
 }
 
 /** #5314: what holds a job's supplier order — the first active module that says it (one that fails says nothing) */
-export function modulePurchaseHold(db: import("@/data/types").DB, jobId: string, now = Date.now()): ModuleHold | null {
+export function modulePurchaseHold(db: import("@/data/types").DB, jobId: string, now = Date.now()): (ModuleHold & { module: string }) | null {
   const job = db.jobs.find((j) => j.id === jobId);
   if (!job) return null;
   for (const d of activeModules(db.company, now)) {
     try {
       const h = d.purchaseHold?.(job, db);
-      if (h) return h;
+      if (h) return { ...h, module: d.key };
     } catch {
       // as purchaseLines
     }

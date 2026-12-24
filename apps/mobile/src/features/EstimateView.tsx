@@ -222,15 +222,15 @@ export function EstimateView({
       {/* no sums to add up: no empty «Total —» (#5146) */}
       {noMoney ? null : (
         <DocBlock flush={inBlock}>
-          {shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
-          {tot.discount ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
-          {tot.tax ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
+          {openMarks?.size || shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
+          {tot.discount && !openMarks?.size ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
+          {tot.tax && !openMarks?.size ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
           <RowView style={{ justifyContent: "space-between" }}>
             <T v={inBlock ? "heading" : "title"}>{totalLabel ?? t("ue.total")}</T>
             <View testID="est-client-total">
-              {shown?.kind === "noPrice" ? (
+              {openMarks?.size || shown?.kind === "noPrice" ? (
                 <T v="title" tone="mut">
-                  {t("est.np.total")}
+                  {t(openMarks?.size ? "est.open.total" : "est.np.total")}
                 </T>
               ) : (
                 <T v={inBlock ? "title" : "display"} tabular>
@@ -239,14 +239,14 @@ export function EstimateView({
               )}
             </View>
           </RowView>
-          {shown?.kind === "sum" && shown.noPrice > 0 ? (
+          {shown?.kind === "sum" && shown.noPrice > 0 && !openMarks?.size ? (
             <View testID="est-client-total-noprice" style={{ alignItems: "flex-end" }}>
               <T v="caption" tone="mut">
                 {t("est.np.part", { n: shown.noPrice })}
               </T>
             </View>
           ) : null}
-          {tot.deposit ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
+          {tot.deposit && !openMarks?.size ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
         </DocBlock>
       )}
       {/* #1304: Notes and Terms under their headings, in the body font — the client reads them before signing */}

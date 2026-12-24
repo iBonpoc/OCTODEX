@@ -15,7 +15,7 @@ import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
-import { openForCount } from "./canvas/undecided";
+import { anyOpen, openOf } from "./canvas/undecided";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { findPriced, partView } from "./prices";
@@ -105,7 +105,8 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   return ids.flatMap((id) => {
     const d = fromElements(g.elements.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
-    const m = toMeasurement(openForCount(d), { method });
+    if (anyOpen(openOf(d))) return []; // #5314: not ordered until chosen
+    const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
     return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0);
   });

@@ -189,7 +189,7 @@ function DrawCanvas() {
   const store = useStore();
   /** who deletes a measurement (#2013: a tech changes only the estimates he made) */
   const who = { role: store.role, me: store.db.me };
-  const params = useLocalSearchParams<{ m?: string; lead?: string; property?: string; estimate?: string; choose?: string }>();
+  const params = useLocalSearchParams<{ m?: string; lead?: string; property?: string; estimate?: string; choose?: string; from?: string }>();
   const ins = useSafeAreaInsets();
   const access = moduleState(store.db.company?.modules?.gutters).access;
   // the «not saved» banner (#3583): #3808 — «Подключить» is the director's alone, the others are told who turns it on; #2166 — the
@@ -231,6 +231,7 @@ function DrawCanvas() {
   }, [canSave, settings]);
   // #5314: «Не выбрано» — the open choices of the drawing; `?choose=1` (the estimate's and the order's «Выбрать») opens them at once
   const [openSheet, setOpenSheet] = useState(params.choose === "1");
+  const fromDoc = params.from === "doc";
 
   const [drawing, setDrawingRaw] = useState<Drawing>(EMPTY);
   /** #4230 Б: every drawing the canvas shows has its parts numbered — a new part gets the next ordinal, a part brought back keeps its own,
@@ -1844,9 +1845,9 @@ function DrawCanvas() {
   // changed by itself — its step «Обновить смету» stands in «Сейчас» of the lead and of the measurement's card (view/exitStep.ts; the
   // director's call 16.12 on the reviews: no question on the way out, DS Б3, §12.2а п.1). The web's browser «назад» is not held: holding it there asks «leave the page?» on
   // every reload of a drawing.
-  const [exiting, setExiting] = useState<{ go: () => void; estimate?: true } | null>(null);
+  const [exiting, setExiting] = useState<{ go: () => void; estimate?: true; chosen?: { before: Drawing; nd: NewDefaults } } | null>(null);
   const leaving = useRef(false);
-  const leaveBy = async (go: () => void, estimate?: true) => {
+  const leaveBy = async (go: () => void, estimate?: true, chosen?: { before: Drawing; nd: NewDefaults }) => {
     if (leaving.current) return;
     leaving.current = true;
     if (timer.current) clearTimeout(timer.current);
@@ -1855,7 +1856,7 @@ function DrawCanvas() {
       if (mm && cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
     } finally {
       // crm-review №6: a write that throws never leaves «‹» dead — the step runs with what the store has
-      setExiting(estimate ? { go, estimate } : { go });
+      setExiting({ go, ...(estimate ? { estimate } : {}), ...(chosen ? { chosen } : {}) });
     }
   };
   const money$ = canSeeClientMoney(store.role);
@@ -1897,6 +1898,19 @@ function DrawCanvas() {
       const lead = leadToAsk(store.db, row.m);
       if (!lead) return makeNow(row.m.id);
       return void match.ask(lead).then((x) => (x.go ? makeRef.current(row.m.id, x.answer) : undefined));
+    }
+    // #5314 (founder's order by the coordinator 24.12): chosen from the estimate — its draft is counted again at once; «Вернуть» takes both back
+    if (exiting.chosen) {
+      const { before, nd } = exiting.chosen;
+      const mm = m!;
+      const has = row ? estimateAction(store.db, row.m, true) : null;
+      const r = row && has && (has.kind === "update" || (has.kind === "open" && !has.signed)) ? estimateFromDrawing(store, row.m, row.elements) : null;
+      toast.show(t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), localUndo(() => {
+        if (r?.ok) r.undo?.();
+        setNewDefaults(storeRef.current, mm.id, nd);
+        void saver.flush(mm, toElements(before, mm.id));
+      }));
+      return go();
     }
     // by itself on the way out: never with a question over the screen left — then the lead's step «Сделать смету» asks (#4841)
     const asks = row ? leadToAsk(store.db, row.m) : null;
@@ -2009,7 +2023,7 @@ function DrawCanvas() {
   const grow = !side && !wide && !flat;
   // the tools show what is chosen (#1274): the gutter's profile, the downspout's kind
   const open = openOf(drawing);
-  const lineIcon = runOpen(runFor(ch, story, newDef)).includes("profile") ? "channel" : PROFILE_ICON[(runFor(ch, story, newDef).profile as GutterProfile)] ?? "channel";
+  const lineIcon = runOpen(runFor(ch, story, newDef)).includes("profile") ? ("xsOpen" as const) : PROFILE_ICON[(runFor(ch, story, newDef).profile as GutterProfile)] ?? "channel";
   const dsIcon = (() => { const a = dsFor(ch, newDef); return dsOpen(a).includes("kind") ? ("downspout" as const) : dsKindOf(a.shape, a.dsStyle).icon; })(); // never a chain: «Новые» do not carry it
   const tools = (
     // #4615 design-review: while the measurement is read nothing on the toolbar works — it looks off (DS §7 «Недоступно»), as the panel under a window
@@ -2321,7 +2335,7 @@ function DrawCanvas() {
         ) : null}
         {/* #5314: what the client has not chosen — one line; away while a line is drawn; «Не хватает downspout» wins (one banner, DS Б9) */}
         {canSave && !flat && anyOpen(open) && !shortShown && !markShown(mark) && !gripping && !ghost ? (
-          <Banner tone="info" compact testID="draw-open" title={openShort(t, open)} hint={openList(t, open)} action={{ label: t("mod.gutters.open.choose"), onPress: () => setOpenSheet(true), icon: "pencil" }} />
+          <Banner tone="info" compact wordBeside testID="draw-open" title={openShort(t, open)} hint={openList(t, open)} action={{ label: t("mod.gutters.open.choose"), onPress: () => setOpenSheet(true) }} />
         ) : null}
         {/* the toolbar stuck to the top (founder 09.11): under the header */}
         {at === "top" && !flat ? <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View> : null}
@@ -2562,7 +2576,8 @@ function DrawCanvas() {
         open={open}
         ch={ch}
         dsNow={drawing.downspouts[0] ?? ch.ds}
-        onClose={() => setOpenSheet(false)}
+        matNow={{ run: drawing.runs[0]?.attrs.material ?? ch.run.material, ds: drawing.downspouts[0]?.material ?? ch.ds.material }}
+        onClose={() => { setOpenSheet(false); if (fromDoc) back(); }}
         onPick={(a) => {
           setOpenSheet(false);
           const before = cur.current.drawing;
@@ -2572,6 +2587,8 @@ function DrawCanvas() {
           commit(next);
           // the next ones drawn take the choice too
           setNewDef((x) => chooseInDefaults(x, a, ch));
+          // opened from the estimate or the order: back there, the draft counted again at once (no «Обновить смету»)
+          if (fromDoc) return void leaveBy(() => { lift(); if (router.canGoBack()) router.back(); else router.replace("/estimates" as Href); }, undefined, { before, nd: ndBefore });
           toast.show(t("mod.gutters.open.done"), localUndo(() => { commit(before, cur.current.drawing, true); setNewDef(ndBefore); }));
         }}
       />

@@ -7,8 +7,8 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { Drawing } from "../geometry";
 
-export const RUN_OPEN = ["profile", "size", "color"] as const;
-export const DS_OPEN = ["kind", "size", "color"] as const;
+export const RUN_OPEN = ["profile", "material", "size", "color"] as const;
+export const DS_OPEN = ["kind", "material", "size", "color"] as const;
 export type RunOpen = (typeof RUN_OPEN)[number];
 export type DsOpen = (typeof DS_OPEN)[number];
 
@@ -27,8 +27,8 @@ export function closePicked<A extends { tbd?: string }>(n: A, patch: object, key
   const { tbd: _t, ...rest } = n;
   return (left ? { ...rest, tbd: left } : rest) as A;
 }
-export const RUN_KEYS = { profile: "profile", size: "size", color: "color", finish: "color" } as const;
-export const DS_KEYS = { shape: "kind", dsStyle: "kind", size: "size", color: "color", finish: "color" } as const;
+export const RUN_KEYS = { profile: "profile", material: "material", size: "size", color: "color", finish: "color" } as const;
+export const DS_KEYS = { shape: "kind", dsStyle: "kind", material: "material", size: "size", color: "color", finish: "color" } as const;
 
 /** what is open in the whole drawing, in the order it is asked */
 export interface OpenChoices { run: RunOpen[]; ds: DsOpen[] }
@@ -75,3 +75,21 @@ export function openInPart(p: Pick<PartQty, "attrs">): string[] {
 }
 /** the one line an open stock has in the estimate — its feet; its fittings come with the choice (their number depends on it) */
 export const openStockLine = (p: Pick<PartQty, "key" | "unit">) => p.unit === "ft" && /^(gutter|ds)\./.test(p.key);
+
+/** what counts by the choice though it carries none in its properties: sealant, screws, a cut corner of the gutter; an anchor, a bend of the pipe */
+const BY_RUN = /^(sealant|soldering_kit|screw\.|rivet\.|paint\.|labor\.(corner_cut|solder|outlet_cut)$)/;
+const BY_DS = /^(sealant|screw\.|rivet\.|anchor\.|labor\.(bend|outlet_cut)$)/;
+/** the parts the estimate may write: of an open stock its feet alone, and nothing whose number depends on the choice (they come with it) */
+export function countable(parts: readonly PartQty[]): PartQty[] {
+  const run = parts.some((p) => p.key.startsWith("gutter.") && openInPart(p).length);
+  const ds = parts.some((p) => p.key.startsWith("ds.") && openInPart(p).length);
+  if (!run && !ds) return [...parts];
+  return parts.filter((p) => (openInPart(p).length ? openStockLine(p) : !(run && BY_RUN.test(p.key)) && !(ds && BY_DS.test(p.key))));
+}
+/** bare metal has no colour: nothing to choose */
+export function noColorOpen<A extends { tbd?: string }>(n: A, bare: boolean): A {
+  if (!bare || !n.tbd) return n;
+  const { tbd, ...rest } = n;
+  const left = openWord(tbd.split(" ").filter((k) => k !== "color" && k));
+  return (left ? { ...rest, tbd: left } : rest) as A;
+}

@@ -213,7 +213,7 @@ const gutters: ModuleDef = {
     const notes: ModuleNote[] = [];
     // #5314: what the client has not chosen — the price waits for it (the estimate is held), or only the supplier's order does (a colour)
     const op = openOfEstimate(db, e);
-    if (op) notes.push(openNote(op));
+    if (op) notes.push(openNote(op, e));
     if (m) notes.push({ id: "stale", labelKey: "mod.gutters.est.stale" as const, hintKey: "mod.gutters.est.staleHint" as const, action: { id: "stale-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` } });
     // #1165: the engine's rule changed since the estimate was computed → «Обновить» (a signed estimate is not offered notes at all)
     if (eng) notes.push({ id: "engine", labelKey: "mod.gutters.est.engine" as const, hintKey: "mod.gutters.est.engineHint" as const, action: { id: "engine-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(eng.id)}&estimate=1` } });
