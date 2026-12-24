@@ -57,6 +57,35 @@ exports.run = async (h) => {
   h.expect(await p.getByText("Свободен").first().isVisible().catch(() => false) || todays.length > 0, "day view opened");
   await h.shot("plan-day");
 
+  // #5212: a root tab's title is ONE whole line (DS §12.12) — «Сегодня» in the same line neither breaks the month mid-word
+  // nor lets the icons after it cover its end.
+  const oneLine = async (when) => {
+    await p.getByTestId("plan-month-today").locator("visible=true").first().waitFor({ timeout: 3000 });
+    const read = () => p.getByTestId("screen-title").locator("visible=true").first().evaluate((box) => {
+      const text = [...box.querySelectorAll("*")].filter((e) => !e.closest('[aria-hidden="true"]') && !e.children.length && e.textContent.trim()).pop();
+      const cs = getComputedStyle(text);
+      return { text: text.textContent, lines: Math.round(text.offsetHeight / parseFloat(cs.lineHeight)), over: Math.round(text.getBoundingClientRect().right - box.getBoundingClientRect().right), cut: text.scrollWidth > text.clientWidth + 1 };
+    });
+    await p.waitForTimeout(400);
+    const title = await read();
+    h.expect(title.lines === 1 && title.over <= 1 && !title.cut, `the month in the header is one whole line, ${when} (${JSON.stringify(title)})`);
+  };
+  await p.evaluate(() => localStorage.setItem("octo.planMode.v1", JSON.stringify("day")));
+  await h.go("/plan");
+  // another day of the shown week: the words stay, «Сегодня» takes their room
+  const other = (await p.locator(`[data-testid^="plan-strip-"], [data-testid^="plan-day-"]`).locator("visible=true").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace(/^plan-(strip|day)-/, "")))).find((k) => /^\d{4}-\d\d-\d\d$/.test(k) && k !== today);
+  await p.locator(`[data-testid="plan-strip-${other}"], [data-testid="plan-day-${other}"]`).locator("visible=true").first().click();
+  await oneLine("another day of this week");
+  await h.shot("plan-title-other-day");
+  // another month from the picker, the longest name of the year: the words change while the room is already short
+  const titleDay = `${today.slice(0, 4)}-09-15`;
+  await p.getByTestId("plan-month-title").locator("visible=true").first().click();
+  const steps = 9 - Number(today.slice(5, 7));
+  for (let i = 0; i < Math.abs(steps); i++) await p.getByTestId(steps < 0 ? "plan-month-pick-prev" : "plan-month-pick-next").locator("visible=true").first().click();
+  await p.getByTestId(`plan-month-pick-${titleDay}`).locator("visible=true").first().click();
+  await oneLine("another month from the picker");
+  await h.shot("plan-title-other-month");
+
   // Tech: only own visits in the week.
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/plan");
