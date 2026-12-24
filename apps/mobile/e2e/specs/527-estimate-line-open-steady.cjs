@@ -34,16 +34,21 @@ exports.run = async (h) => {
   h.expect(name.y >= t1.y + t1.height, "the name field comes under the head");
 
   // one grid: «Вид» = «Кол-во» … «Ед.»; the cost = the price
-  const [q, u, pr, k, c] = [await box(`est-qty-${id}`), await box(`est-unit-${id}-button`), await box(`est-price-${id}`), await box(`est-kind-${id}-button`), await box(`est-cost-${id}`)];
-  h.expect(near(k.x, q.x) && near(k.x + k.width, u.x + u.width), `«Вид» under «Кол-во · Ед.» (${Math.round(k.x)}…${Math.round(k.x + k.width)} vs ${Math.round(q.x)}…${Math.round(u.x + u.width)})`);
-  h.expect(near(c.x, pr.x) && near(c.x + c.width, pr.x + pr.width), `the cost under the price (${Math.round(c.x)}…${Math.round(c.x + c.width)} vs ${Math.round(pr.x)}…${Math.round(pr.x + pr.width)})`);
-  // the frames of a row on one line: the unit's frame with the quantity's input, the kind's with the cost's
-  const [qi, ci] = [await vis(`[data-testid="est-qty-${id}"] input`).boundingBox(), await vis(`[data-testid="est-cost-${id}"] input`).boundingBox()];
+  // «Себестоимость за ед.» wraps in the narrow column and «Вид» takes its height a layout later (onLayout → state): on a slow
+  // machine that is after the fields appear. Wait for the two frames to meet, then assert them as strictly as before.
   const frameTop = async (sel) => vis(sel).evaluate((el) => {
     let n = el;
     while (n && n.parentElement && n.getBoundingClientRect().height < 40) n = n.parentElement;
     return n.getBoundingClientRect().top;
   });
+  const kindY = async () => (await box(`est-kind-${id}-button`)).y;
+  const costTop = () => frameTop(`[data-testid="est-cost-${id}"] input`);
+  for (let i = 0; i < 20 && !near(await kindY(), await costTop()); i++) await p.waitForTimeout(250);
+  const [q, u, pr, k, c] = [await box(`est-qty-${id}`), await box(`est-unit-${id}-button`), await box(`est-price-${id}`), await box(`est-kind-${id}-button`), await box(`est-cost-${id}`)];
+  h.expect(near(k.x, q.x) && near(k.x + k.width, u.x + u.width), `«Вид» under «Кол-во · Ед.» (${Math.round(k.x)}…${Math.round(k.x + k.width)} vs ${Math.round(q.x)}…${Math.round(u.x + u.width)})`);
+  h.expect(near(c.x, pr.x) && near(c.x + c.width, pr.x + pr.width), `the cost under the price (${Math.round(c.x)}…${Math.round(c.x + c.width)} vs ${Math.round(pr.x)}…${Math.round(pr.x + pr.width)})`);
+  // the frames of a row on one line: the unit's frame with the quantity's input, the kind's with the cost's
+  const [qi, ci] = [await vis(`[data-testid="est-qty-${id}"] input`).boundingBox(), await vis(`[data-testid="est-cost-${id}"] input`).boundingBox()];
   const [qTop, cTop] = [await frameTop(`[data-testid="est-qty-${id}"] input`), await frameTop(`[data-testid="est-cost-${id}"] input`)];
   h.expect(qi && ci && near(u.y, qTop) && near(k.y, cTop), `the frames of a row on one line (Ед. ${Math.round(u.y)} / Кол-во ${Math.round(qTop)}; Вид ${Math.round(k.y)} / Себест. ${Math.round(cTop)})`);
   await h.shot("open");
