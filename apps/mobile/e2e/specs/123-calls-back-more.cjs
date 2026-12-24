@@ -12,7 +12,7 @@ exports.run = async (h) => {
   await h.go("/more");
   await p.locator('[data-testid="more-messages"]:visible').click();
   await p.waitForTimeout(700);
-  await p.getByTestId("messages-view").locator("visible=true").getByText("Звонки", { exact: true }).click();
+  await p.getByTestId("messages-view-calls").locator("visible=true").click();
   await p.waitForTimeout(500);
   h.expect(path(h) === "/messages", `the calls are a view of /messages (${p.url()})`);
   // the system back (the swipe on the phone): to «Ещё», not out of the app — the switch is not a step of the history

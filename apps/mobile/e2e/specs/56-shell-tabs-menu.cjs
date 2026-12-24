@@ -136,7 +136,7 @@ exports.run = async (h) => {
     await menu().getByRole("button", { name: "Сообщения", exact: true }).click();
   } else await place("Сообщения").click();
   await p.waitForTimeout(600);
-  await p.getByTestId("messages-view").locator("visible=true").getByText("Звонки", { exact: true }).click();
+  await p.getByTestId("messages-view-calls").locator("visible=true").click();
   await p.waitForTimeout(600);
   h.expect(path(h) === "/messages", `«Звонки» is a view of «Сообщения» (${path(h)})`);
   await h.expectText(new RegExp(lead.name), "the call is listed by the lead's name");

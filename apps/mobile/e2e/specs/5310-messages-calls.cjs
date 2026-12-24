@@ -6,15 +6,15 @@ exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width >= 820;
   const url = () => new URL(p.url());
-  const view = () => p.getByTestId("messages-view").locator("visible=true").first();
+  const view = (k) => p.getByTestId(`messages-view-${k}`).locator("visible=true").first();
   const calls = () => p.getByTestId("calllog-list").locator("visible=true");
 
   await h.go("/more");
   h.expect((await p.locator('[data-testid="more-calls"], [data-testid="side-calls"]').count()) === 0, "no row of its own for the calls");
   await p.locator(`[data-testid="${wide ? "side" : "more"}-messages"]:visible`).first().click();
-  await view().waitFor({ timeout: 8000 });
+  await view("calls").waitFor({ timeout: 8000 });
   h.expect((await calls().count()) === 0, "it opens on the conversations");
-  await view().getByText("Звонки", { exact: true }).click();
+  await view("calls").click();
   await calls().first().waitFor({ timeout: 5000 });
   h.expect(url().pathname === "/messages" && url().searchParams.get("view") === "calls", `the address keeps the view (${p.url()})`);
   await h.shot("calls");
@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await calls().first().waitFor({ timeout: 8000 });
   h.expect(url().pathname === "/messages" && url().searchParams.get("view") === "calls", `/calls opens the calls view (${p.url()})`);
   if (!wide) h.expect((await p.getByTestId("back-more").locator("visible=true").count()) === 1, "«‹ Ещё» on the old address too");
-  await view().getByText("Переписка", { exact: true }).click();
+  await view("threads").click();
   await p.getByTestId("messages-empty-new").or(p.getByTestId("messages-threads")).locator("visible=true").first().waitFor({ timeout: 5000 });
   await h.shot("threads");
 };
