@@ -848,6 +848,7 @@ export const es: Dict = {
   "ue.save": "Guardar",
   "ue.saveSend": "Guardar y enviar",
   "ue.saved": "Presupuesto guardado: {name}",
+  "ue.clientChanged": "Cambió el cliente del presupuesto: {name}",
   "ue.savedLinked": "Presupuesto guardado: {name} · lead vinculado al cliente",
   "ue.empty": "Añada al menos una línea con nombre",
   "ue.catalogSearch": "Buscar en el catálogo",
