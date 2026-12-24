@@ -5543,6 +5543,7 @@ export const es: Dict = {
   "intake.set.accept": "Aceptar — crear cliente potencial",
   "intake.set.reject": "Rechazar",
   "tl.intake": "Solicitud repetida (sin confirmar)",
+  "tl.intakeOther": "Solicitud repetida para otra dirección (sin confirmar)",
   // «Шаблоны чек-листов» CH2b: «Не сделано» in «Требует внимания» (docs/specs/08 §8)
   // step 14 CH3 (чек-листы): the office edits a visit's checklist
   // step 14 CH3b: starter checklist templates of a module
