@@ -40,7 +40,7 @@ exports.run = async (h) => {
   const bills = async () => (await db()).invoices.filter((i) => i.jobId === "j3");
   const noBill = async (what) => h.expect((await bills()).length === 0, `${what}: nothing is billed`);
   await h.go("/job/j3");
-  await tid("job-screen-sections-invoices").click();
+  await tid("job-screen-sections-money").click();
   await tid("statement-progress").click();
   await field("statement-progress-pct").waitFor({ timeout: 5000 });
   await stops("statement-progress-issue", "statement-progress-pct", ["150", "12x", "", "0"], noBill, "the bill, %");
@@ -100,7 +100,7 @@ exports.run = async (h) => {
     d.invoices = d.invoices.map((i) => (i.jobId === "j3" ? { ...i, totalCents: 150000, subtotalCents: 150000, taxCents: 0 } : i));
   });
   await h.go("/job/j3");
-  await tid("job-screen-sections-invoices").click();
+  await tid("job-screen-sections-money").click();
   await tid("statement-progress").click();
   await field("statement-progress-pct").waitFor({ timeout: 5000 });
   const one = async (what) => h.expect((await bills()).length === 1, `${what}: nothing is billed`);
@@ -122,7 +122,7 @@ exports.run = async (h) => {
     d.invoices = d.invoices.filter((i) => i.jobId !== "j3" || i.id === first.id).map((i) => (i.id === first.id ? { ...i, totalCents: 200000, subtotalCents: 200000, taxCents: 0 } : i));
   });
   await h.go("/job/j3");
-  await tid("job-screen-sections-invoices").click();
+  await tid("job-screen-sections-money").click();
   await tid("statement-progress").click();
   await field("statement-progress-usd").waitFor({ timeout: 5000 });
   await sum("$1,000.00", "the rest");

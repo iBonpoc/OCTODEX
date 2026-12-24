@@ -6,6 +6,9 @@ import { component, space } from "@octo/design-tokens";
  */
 type Box = { x: number; w: number };
 
+/** a hair: rounded places and widths are not «more» of the row */
+const SLACK = 2;
+
 /** the selected pill to the middle of what is seen, never past either end */
 export function centerOffset(tab: Box, view: number, content: number): number {
   const max = Math.max(0, content - view);
@@ -36,15 +39,14 @@ export function tailRoom(tabs: Box[], view: number): number {
   const lead = Math.min(...tabs.map((b) => b.x));
   const last = tabs.reduce((a, b) => (b.x > a.x ? b : a));
   const end = last.x + last.w + lead; // the row's end with its right inset
-  if (end <= view) return 0;
+  if (end <= view + SLACK) return 0; // #5200: a rounded place and a rounded width make a row that fits a pixel longer
   const stop = tabs.map((b) => b.x - lead).filter((x) => x >= end - view).sort((a, b) => a - b)[0];
   return stop === undefined ? 0 : Math.max(0, Math.round(stop + view - end));
 }
 
 /** an edge fades only where more tabs lie past it (a hair of slack: a rounded offset is not «more») */
 export function fadedEdges(offset: number, view: number, content: number): { left: boolean; right: boolean } {
-  const slack = 2;
-  return { left: offset > slack, right: offset + view < content - slack };
+  return { left: offset > SLACK, right: offset + view < content - SLACK };
 }
 
 /** the one nudge on the first open shows the row scrolls: as far as a fade and a step past it, or less if the row is shorter; none when it fits */
