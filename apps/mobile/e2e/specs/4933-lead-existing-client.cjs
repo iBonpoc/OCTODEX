@@ -33,6 +33,19 @@ exports.run = async (h) => {
   await typedIn("Pasadena").fill(home.place?.city ?? home.city.split(",")[0]);
   await row.waitFor({ timeout: 5000 });
   await h.expectText(/Тот же адрес/, "the address alone: the row says why");
+  // found by the address — shown under the address; the ZIP typed key by key moves nothing
+  const zipField = typedIn("91103");
+  await zipField.click();
+  await p.waitForTimeout(300); // the screen has brought the field into view
+  const y0 = (await zipField.boundingBox()).y;
+  for (const d of (home.place?.zip ?? home.city.match(/\d{5}/)?.[0] ?? "")) {
+    await p.keyboard.type(d);
+    await p.waitForTimeout(120);
+    h.expect(await row.isVisible(), "the block stays while the ZIP is typed");
+  }
+  h.expect(Math.abs((await zipField.boundingBox()).y - y0) <= 1, "the field in hand does not move");
+  h.expect((await tid("new-lead-dups").boundingBox()).y >= (await tid("new-lead-address").boundingBox()).y, "found by the address: under the address");
+  await zipField.fill("");
   await typedIn("Улица, дом, офис").fill("");
   await typedIn("Pasadena").fill("");
   await row.waitFor({ state: "hidden", timeout: 5000 });

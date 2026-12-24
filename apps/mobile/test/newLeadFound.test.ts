@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Customer, DB, Lead, Property } from "../src/data/types";
 import { CROWD } from "../src/features/clientDuplicates";
-import { newLeadFound, type TypedLead } from "../src/features/lead/newLeadFound";
+import { byAddressOnly, newLeadFound, type TypedLead } from "../src/features/lead/newLeadFound";
 
 const NOW = Date.parse("2026-12-20T12:00:00Z");
 const c = (id: string, name: string, x: Partial<Customer> = {}): Customer => ({ id, name, phone: "", balanceCents: 0, status: "active", ...x }) as Customer;
@@ -23,6 +23,19 @@ describe("the form finds by every sign", () => {
   it("the address alone and the name alone are hints", () => {
     const d = db({ customers: [c("a", "Bob Stone"), c("b", "Maria Lopez")], properties: [home] });
     expect(run(d, { name: "Maria Lopez", address: "12 Oak Street", city: "Pasadena", zip: "91101" })).toMatchObject({ linked: undefined, asks: false, clients: [["a", "address"], ["b", "name"]] });
+  });
+  it("the ZIP typed digit by digit: the block does not go and come (review of #5207); another whole ZIP — another address", () => {
+    const d = db({ customers: [c("a", "Bob Stone")], properties: [home] });
+    const at = (zip: string) => run(d, { address: "12 Oak St", city: "Pasadena", zip }).clients;
+    for (const zip of ["", "9", "91", "9110", "91101", "91101-", "91101-12", "91101-1234"]) expect(at(zip), zip).toEqual([["a", "address"]]);
+    expect(at("90210")).toEqual([]);
+  });
+  it("where the block stands: found by the address alone — under the address; anything else — under «Кто»", () => {
+    const d = db({ customers: [c("a", "Bob Stone", { phone: "6265550101" })], properties: [home], leads: [other({ phone: "(626) 555-0199" })] });
+    const at = (x: Partial<TypedLead>) => byAddressOnly(newLeadFound(d, "director", typed(x), NOW));
+    const street = { address: "12 Oak St", city: "Pasadena" };
+    expect(at(street)).toBe(true);
+    expect([at({}), at({ phone: "6265550101" }), at({ ...street, name: "Bob Stone" }), at({ ...street, phone: "6265550199" })]).toEqual([false, false, false, false]);
   });
   it("«do not service» goes first, each client once", () => {
     const d = db({ customers: [c("a", "Maria Lopez", { phone: "6265550101" }), c("x", "Maria Lopez", { phone: "6265550101", status: "do_not_service" })] });

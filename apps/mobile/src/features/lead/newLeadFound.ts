@@ -29,10 +29,17 @@ export interface NewLeadFound {
   ask: FoundClient[];
 }
 
+/** a ZIP being typed is no ZIP yet: «9» is not «another address» than 91101 — the block would go and come under the finger */
+const wholeZip = (z: string) => (/^\d{5}(-\d{4})?$/.test(z.trim()) ? z.trim() : z.trim().match(/^(\d{5})-\d{0,3}$/)?.[1]);
+
+/** found by the address alone: such a client is shown under the address, the others under «Кто» — beside what was typed, so the field in
+ *  hand never moves */
+export const byAddressOnly = (x: NewLeadFound): boolean => !x.leads.length && x.clients.length > 0 && x.clients.every((f) => f.signs.length > 0 && f.signs.every((s) => s === "address"));
+
 export function newLeadFound(db: DB, role: Role, x: TypedLead, now = Date.now()): NewLeadFound {
   const lead: Lead = {
     id: "new-lead", name: x.name.trim(), phone: x.phone.trim(), email: x.email.trim() || undefined, address: x.address.trim() || undefined,
-    city: x.city.trim(), zip: x.zip.trim() || undefined, sourceId: "", message: "", status: "new", receivedAt: new Date(now).toISOString(),
+    city: x.city.trim(), zip: wholeZip(x.zip), sourceId: "", message: "", status: "new", receivedAt: new Date(now).toISOString(),
   } as Lead;
   const dups = leadDuplicatesFor(db, role, lead, now);
   // a tech is asked nothing and gets no hint, as on the card

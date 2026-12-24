@@ -11,7 +11,7 @@ import { companyState } from "@/features/companySetup";
 import { emailBad } from "@/features/suppliers";
 import { FoundClientRow } from "@/features/lead/matchQuestion";
 import { matchReason, whyText } from "@/features/lead/matchReason";
-import { newLeadFound } from "@/features/lead/newLeadFound";
+import { byAddressOnly, newLeadFound } from "@/features/lead/newLeadFound";
 import { SourceField } from "@/features/lead/SourcePicker";
 import { TextField } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -88,6 +88,41 @@ export default function NewLead() {
     toast.show(store.online ? t("lead.saved", { name: name.trim() }) : t("offline.queued"), undo);
     router.replace(`/lead/${r.id}`);
   };
+  // beside what was typed: found by the address alone — under the address, else under «Кто»
+  const atAddress = byAddressOnly(found);
+  const foundBlock = found.clients.length || found.leads.length ? (
+    // #4841: right under «Кто», so it is seen while the call goes on (the founder 23.12), not under the address behind the pinned button.
+    // The same rows and words as on the lead's card; the lead is still saved (04 §4), the answer is given on its card
+    <ListGroup title={t(found.asks ? "leadMatch.title" : "proto.leads.dups")} note={reason ? `${whyText(reason, undefined, t)} ${t("lead.newAsk")}` : undefined} testID="new-lead-dups">
+      {found.clients.map((f) => {
+        const c = f.customer;
+        const asked = found.ask.some((x) => x.customer.id === c.id);
+        return (
+          <FoundClientRow
+            key={c.id}
+            f={f}
+            whole={asked}
+            noAnswer
+            said={[...(asked && reason ? reason.said : []), ...(typed.name.trim() ? [] : (["name"] as const))]}
+            note={found.linked === c.id ? t("lead.alreadyClientHint") : undefined}
+            testID={statusOf(c) === "do_not_service" ? `new-lead-noservice-${c.id}` : `new-lead-dup-client-${c.id}`}
+            onOpen={() => router.push(`/client/${c.id}`)}
+          />
+        );
+      })}
+      {found.leads.map((l) => (
+        <GroupRow
+          key={l.id}
+          testID={`new-lead-dup-lead-${l.id}`}
+          lead={{ icon: "inbox" }}
+          title={l.name}
+          subtitle={t("lead.dupLead", { date: day(l.receivedAt) })}
+          status={{ status: "warn", label: t("proto.leads.dupSign") }}
+          onPress={() => router.push(`/lead/${l.id}`)}
+        />
+      ))}
+    </ListGroup>
+  ) : null;
   return (
     <EditorScreen
       testID="new-lead"
@@ -119,39 +154,7 @@ export default function NewLead() {
         </Labeled>
       </FieldGroup>
 
-      {found.clients.length || found.leads.length ? (
-        // #4841: right under «Кто», so it is seen while the call goes on (the founder 23.12), not under the address behind the pinned button.
-        // The same rows and words as on the lead's card; the lead is still saved (04 §4), the answer is given on its card
-        <ListGroup title={t(found.asks ? "leadMatch.title" : "proto.leads.dups")} note={reason ? `${whyText(reason, undefined, t)} ${t("lead.newAsk")}` : undefined} testID="new-lead-dups">
-          {found.clients.map((f) => {
-            const c = f.customer;
-            const asked = found.ask.some((x) => x.customer.id === c.id);
-            return (
-              <FoundClientRow
-                key={c.id}
-                f={f}
-                whole={asked}
-                noAnswer
-                said={[...(asked && reason ? reason.said : []), ...(typed.name.trim() ? [] : (["name"] as const))]}
-                note={found.linked === c.id ? t("lead.alreadyClientHint") : undefined}
-                testID={statusOf(c) === "do_not_service" ? `new-lead-noservice-${c.id}` : `new-lead-dup-client-${c.id}`}
-                onOpen={() => router.push(`/client/${c.id}`)}
-              />
-            );
-          })}
-          {found.leads.map((l) => (
-            <GroupRow
-              key={l.id}
-              testID={`new-lead-dup-lead-${l.id}`}
-              lead={{ icon: "inbox" }}
-              title={l.name}
-              subtitle={t("lead.dupLead", { date: day(l.receivedAt) })}
-              status={{ status: "warn", label: t("proto.leads.dupSign") }}
-              onPress={() => router.push(`/lead/${l.id}`)}
-            />
-          ))}
-        </ListGroup>
-      ) : null}
+      {atAddress ? null : foundBlock}
 
       <FieldGroup block title={t("lead.sec.address")} testID="new-lead-address">
         <Labeled label={t("co.street")}>
@@ -168,6 +171,8 @@ export default function NewLead() {
           <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
         </Labeled>
       </FieldGroup>
+
+      {atAddress ? foundBlock : null}
 
       <FieldGroup block title={t("lead.sec.request")} testID="new-lead-request">
         <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
