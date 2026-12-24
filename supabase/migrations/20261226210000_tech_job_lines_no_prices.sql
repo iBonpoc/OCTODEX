@@ -1,20 +1,20 @@
 -- #5146 (founder 24.12.2026: «Прятать от мастера цены — решай сам»; decided: hidden). A technician reads the lines of his jobs —
 -- what to do and how much of it — without prices, and the journal of his jobs without sums. Server side of the screens (#5294).
 --   * job_line_items_select: the table is for the office side (app.is_staff; a salesman's foreign job stays closed by jobs_select,
---     #4986). Written as a permission: a role added later gets no price by itself.
+--     #4986). Written as a permission: a role added later gets no price by itself. The role is asked inside the subquery — once per
+--     job, not once per line (review: 40 000 lines read by the office — 0.6 s against 3 s).
 --   * public.tech_job_line_items(company): the lines of the jobs of the caller's visits (the same jobs as jobs_select gives a
 --     technician, the set of public.visit_dues), as (id, doc) by a WHITE list. Not the catalog item: its unit and «material» are
 --     given instead («Наряд» prints them) — of a deleted item too (a job keeps its line).
 --   * activities_select: an entry with a sum in meta leaves the technician's branch; public.tech_activities(company) gives it with
 --     the meta cleaned (app.meta_without_money). The office, sales and the lead branch — as in 20261220210000.
 -- What a technician takes on a visit is counted from the job and its invoices (public.visit_dues): unchanged.
--- An app without these readers gets no lines of a job (an empty list), its sums and the payment are as before.
+-- An app without these readers gets no lines of a job (an empty list) until it is updated; the payment on a visit is as before.
 -- Rule 16: two policies altered in place, new functions only; nothing is dropped or renamed.
 -- Rule 18: revoke all from public, anon; execute to authenticated.
 
 alter policy job_line_items_select on public.job_line_items
-  using (app.is_staff(company_id)
-         and exists (select 1 from public.jobs j where j.id = job_id and j.company_id = job_line_items.company_id));
+  using (exists (select 1 from public.jobs j where j.id = job_id and j.company_id = job_line_items.company_id and app.is_staff(j.company_id)));
 
 create function public.tech_job_line_items(p_company_id uuid)
 returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$

@@ -245,7 +245,7 @@ export interface JobLineItem {
   /** #5146: the server gave this line without its price (a technician). The two sums above are then NOT $0: never shown, counted
    *  or sent (features/jobLines.ts jobPricesHidden); the job's own sum is the server's */
   priceHidden?: true;
-  /** with priceHidden: what «Наряд» takes from the catalog item, which is not given either (its price is in the price list) */
+  /** with priceHidden: what «Наряд» takes from the catalog item, which is not given either */
   unit?: string;
   material?: true;
 }

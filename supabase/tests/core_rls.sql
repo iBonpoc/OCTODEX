@@ -28322,6 +28322,26 @@ insert into public.memberships (company_id, user_id, role, status) values
   ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000003', 'office', 'active'),
   ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000004', 'sales', 'active');
 set session_replication_role = replica;
+-- two companies: a technician of B only; an office person of A who is a technician of B
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7930000-0000-4000-8000-000000000005', 'techb793@a.test', '{"full_name":"T793 Tech of B"}'),
+  ('a7930000-0000-4000-8000-000000000006', 'both793@a.test', '{"full_name":"T793 Both"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('cb000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000005', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000006', 'office', 'active'),
+  ('cb000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000006', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values ('c7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'T793 Client of B');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'c7930000-0000-4000-8000-0000000000b1', '2 T793 St', 'Pasadena');
+insert into public.jobs (id, company_id, number, customer_id, property_id, status, title) values
+  ('e7930000-0000-4000-8000-0000000000fb', 'cb000000-0000-0000-0000-000000000000', 'T793-B', 'c7930000-0000-4000-8000-0000000000b1', 'd7930000-0000-4000-8000-0000000000b1', 'scheduled', 'T793 job of B');
+insert into public.visits (id, company_id, job_id, property_id, kind, starts_at) values
+  ('e7930000-0000-4000-8000-0000000000eb', 'cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000fb', 'd7930000-0000-4000-8000-0000000000b1', 'install', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000eb', 'a7930000-0000-4000-8000-000000000005'),
+  ('cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000eb', 'a7930000-0000-4000-8000-000000000006');
+insert into public.job_line_items (id, company_id, job_id, name, quantity, unit_price_cents) values
+  ('f7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000fb', 'T793 line of B', 1, 900);
 insert into public.customers (id, company_id, display_name) values ('c7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T793 Client');
 insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
   ('d7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c7930000-0000-4000-8000-000000000001', '1 T793 St', 'Pasadena');
@@ -28353,7 +28373,8 @@ insert into public.job_line_items (id, company_id, job_id, position, name, descr
 insert into public.activities (id, company_id, subject_type, subject_id, kind, body, meta) values
   ('ac793000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_approved', '{"number": "CO-1", "amount_cents": 5555, "nested": {"total": 5555, "by": "client"}}'),
   ('ac793000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_declined', '{"number": "CO-1"}'),
-  ('ac793000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f2', 'edited', 'change_order_approved', '{"number": "CO-2", "amount_cents": 5555}');
+  ('ac793000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f2', 'edited', 'change_order_approved', '{"number": "CO-2", "amount_cents": 5555}'),
+  ('ac793000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c7930000-0000-4000-8000-000000000001', 'edited', 'T793 client', '{"number": "R-1", "paid": 5555}');
 set session_replication_role = default;
 \set as_tech793   'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000001''; set role authenticated;'
 \set as_office793 'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000003''; set role authenticated;'
@@ -28370,9 +28391,11 @@ select tst.ok((select doc = '{"id": "f7930000-0000-4000-8000-000000000001", "job
 select tst.ok((select array_agg(coalesce(doc ->> 'unit', '-') || ' ' || (doc ->> 'material') order by id) from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000'))
               = array['ft true', 'hr false', '- false'], 'T793 the unit of a deleted item too; a line typed by hand has none');
 select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'e7930000-0000-4000-8000-0000000000f1'$q$) = 1, 'T793 the journal table: only the entry without a sum');
-select tst.ok((select array_agg(id) = array['ac793000-0000-4000-8000-000000000001'] and bool_and(doc -> 'meta' = '{"number": "CO-1", "nested": {"by": "client"}}'::jsonb and doc ->> 'body' = 'change_order_approved')
-                 from public.tech_activities('ca000000-0000-0000-0000-000000000000')),
-  'T793 the reader: the entry of his job without the sum at any depth; another''s job — not');
+select tst.ok((select array_agg(id || ' ' || (doc ->> 'body') || ' ' || (doc -> 'meta')::text order by id) from public.tech_activities('ca000000-0000-0000-0000-000000000000'))
+              = array['ac793000-0000-4000-8000-000000000001 change_order_approved {"nested": {"by": "client"}, "number": "CO-1"}',
+                      'ac793000-0000-4000-8000-000000000004 T793 client {"number": "R-1"}'],
+  'T793 the reader: the entries of his job and its client without a sum at any depth; another''s job — not');
+select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'c7930000-0000-4000-8000-000000000001'$q$) = 0, 'T793 …nor does the table give the client''s entry with a sum');
 -- his own writes to the journal go on (on conflict do nothing asks the select policy too)
 insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
   ('ac793000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'call', 'out', 'a7930000-0000-4000-8000-000000000001', '{"outcome": "answered", "duration_min": 3}')
@@ -28395,6 +28418,16 @@ select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
           and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …another company — nothing');
+-- a technician of B asks for A — nothing; the office of A who is a technician of B: A's table as the office, B's lines without prices
+reset role; set request.jwt.claim.sub = 'a7930000-0000-4000-8000-000000000005'; set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_job_line_items('cb000000-0000-0000-0000-000000000000')$q$) = 1, 'T793 …a technician of another company — only his own');
+reset role; set request.jwt.claim.sub = 'a7930000-0000-4000-8000-000000000006'; set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_job_line_items('cb000000-0000-0000-0000-000000000000')$q$) = 1
+          and tst.cnt($q$select 1 from public.job_line_items where company_id = 'ca000000-0000-0000-0000-000000000000' and job_id = 'e7930000-0000-4000-8000-0000000000f1'$q$) = 4
+          and tst.cnt($q$select 1 from public.job_line_items where company_id = 'cb000000-0000-0000-0000-000000000000'$q$) = 0, 'T793 office in A, technician in B: each company by its own role');
 :as_super
 set session_replication_role = replica;
 update public.memberships set status = 'disabled' where user_id = 'a7930000-0000-4000-8000-000000000001';
@@ -28409,6 +28442,9 @@ select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T793 anon has n
 select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'job_line_items')
               = 'catalog_item_id,company_id,created_at,created_at_device,created_by,deleted_at,description,id,job_id,line_total_cents,name,origin_device_id,position,quantity,row_version,synced_at,taxable,unit_price_cents,updated_at,updated_by',
   'T793 the columns of job_line_items');
+-- the journal's reader gives the whole entry but the money of meta: a new column is decided here too
+select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'activities')
+              = 'actor_id,at,body,company_id,contact_id,created_at,created_by,deleted_at,direction,id,kind,meta,row_version,subject_id,subject_type,updated_at,updated_by', 'T793 the columns of activities: ' || (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'activities'));
 rollback;
 \echo 'T793 a technician reads the lines of his jobs without prices and the journal without sums ok'
 
