@@ -130,7 +130,7 @@ export function farToNear(t: Tree | null, eye: P3, out: Part[] = []): Part[] {
 }
 
 /** what is under a finger: a downspout first, then a gutter — each within `reach` px and not behind a wall; else the gutter of the wall there.
- *  `order` — far to near. Null — the roof or the ground. */
+ *  `order` — far to near. Null — the roof, a wall with no gutter or the ground. */
 export interface Picked { kind: "gutter" | "ds"; id: string }
 export function pickAt(order: readonly Part[], l: Look, lens: Lens, x: number, y: number, reach: number): Picked | null {
   let ds: Picked | null = null, gutter: Picked | null = null, dsD = reach, gD = reach, wall: Picked | null = null;
@@ -152,7 +152,7 @@ export function pickAt(order: readonly Part[], l: Look, lens: Lens, x: number, y
       if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
     }
     if (!inside) continue;
-    if (p.kind === "wall") wall = { kind: "gutter", id: p.run };
+    if (p.kind === "wall" && p.run) wall = { kind: "gutter", id: p.run };
     break; // what is behind this face is not seen
   }
   return ds ?? gutter ?? wall;

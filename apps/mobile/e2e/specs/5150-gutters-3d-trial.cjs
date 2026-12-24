@@ -2,11 +2,15 @@
  * e2e 5150 (#5149, the 3D trial, the founder 24.12: «Чертёж сделай пробную копию с 3д»). Every view.
  * A two-storey house with downspouts: «3D» beside the compass opens it in volume — each gutter and each downspout of the drawing, the note that the
  * roof is not from the drawing. A drag to the right turns it to the right (the side facing us goes with the finger), down — tilts it from above;
- * «Исходный вид» puts it back; the wheel zooms. «План» — the same drawing, not a byte changed. An open line — the note about its wall.
+ * «Исходный вид» puts it back; the wheel zooms. «План» — the same drawing, not a byte changed. An L of two gutters — the note about its wall.
+ * Two gutters across from each other (the founder: «а если дом с 2 гаттерсами двух уклонная крыша») — a gable roof, no note about an open line; the
+ * demo's twelve houses are in the list by name, a link opens each in volume.
  */
 const { enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
+
+exports.moduleDemo = "on";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -26,7 +30,9 @@ exports.run = async (h) => {
       ...ds.map(([run, at, kind], i) => ({ id: `${m}-d${i}`, measurementId: m, kind: "downspout", geom: { runId: `${m}-${run}`, atIn: at }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind } }, confidence: "drawn" }))];
   };
   add("e2e3d", [low, up], [["0-0", 24, "none"], ["0-0", 648, "none"], ["0-7", 24, "none"], ["0-4", 24, "none"], ["1-0", 60, "lower_roof"], ["1-0", 400, "lower_roof"], ["1-2", 60, "none"]], true);
-  add("e2e3dopen", [low.slice(0, 4)], [["0-0", 24, "none"]], false);
+  add("e2e3dopen", [low.slice(0, 3)], [["0-0", 24, "none"]], false);
+  add("e2e3dgable", [ft([[0, 0], [40, 0]])], [["0-0", 24, "none"], ["0-1", 24, "none"]], false);
+  g.elements = [...g.elements, { ...g.elements.find((e) => e.id === "e2e3dgable-0-0"), id: "e2e3dgable-0-1", geom: { a: [480, 336], b: [0, 336] } }];
   st.db.moduleData.gutters = g;
   await h.seed(KEY, st);
   const stored = (m) => p.evaluate(([k, id]) => JSON.stringify(JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === id)), [KEY, m]);
@@ -97,4 +103,18 @@ exports.run = async (h) => {
   const note = await tid("draw-3d-note").first().innerText();
   h.expect(/только стена/.test(note) && !/крыша/i.test(note), `an open line: its wall, no roof (${note})`);
   await h.shot("open");
+
+  await h.go("/module/gutters/draw?m=e2e3dgable&view=3d");
+  await tid("draw-3d-note").first().waitFor({ timeout: 8000 });
+  h.expect((await tid("draw-3d-note").first().innerText()).trim() === "Схема: крыша условная.", `two gutters across from each other: a roof, nothing open (${await tid("draw-3d-note").first().innerText()})`);
+  h.expect((await count("gutter")) === 2 && (await count("ds")) === 2, `its two gutters and two downspouts (${await count("gutter")}, ${await count("ds")})`);
+  await h.shot("gable");
+
+  await h.go("/module/gutters/list");
+  const row = tid("measurement-gm-demo-h01").first();
+  await row.waitFor({ timeout: 8000 });
+  h.expect(/Двускатная, 2 gutters/.test(await row.innerText()), `the set of houses goes by name (${await row.innerText()})`);
+  await h.go("/module/gutters/draw?m=gm-demo-h10&view=3d");
+  await tid("draw-3d-surface").first().waitFor({ timeout: 8000 });
+  h.expect((await count("gutter")) === 4 && !/стена/.test(await tid("draw-3d-note").first().innerText()), "a house and its garage: both under a roof");
 };

@@ -112,6 +112,7 @@ import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
 import { House3D } from "../three/House3D";
+import { demoHouseName } from "../three/demoHouses";
 import { houseOf } from "../three/house";
 import { firstLook, sameLook, type Look, type Picked } from "../three/view3";
 import { partName } from "../prices";
@@ -2288,6 +2289,8 @@ function DrawCanvas() {
               <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
                 <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} variant="ghost" size="phone" shrink onPress={() => router.push(head.href as never)} />
               </View>
+            ) : demoHouseName(mId) ? (
+              <T v="caption" w="semibold" numberOfLines={2} style={{ flexShrink: 1 }}>{t(demoHouseName(mId)!)}</T>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
                 {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).

@@ -9,6 +9,7 @@ import type { DB } from "@/data/types";
 import type { Drawing } from "./geometry";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, toElements, type MeasurementRow } from "./canvas/model";
 import type { GutterData } from "./data";
+import { DEMO_HOUSES, demoHouseId, demoHouseOf } from "./three/demoHouses";
 
 export const DEMO_MEASUREMENT_ID = "gm-demo-1";
 /** the demo's first client's house (seed: customer c1, property p1) */
@@ -41,5 +42,6 @@ export function demoExample(db: Pick<DB, "properties">): GutterData {
   if (!db.properties.some((p) => p.id === DEMO_PROPERTY)) return { measurements: [], elements: [] };
   const m: MeasurementRow = { id: DEMO_MEASUREMENT_ID, label: null, status: "draft", propertyId: DEMO_PROPERTY, leadId: null, accuracy: "tape" };
   const house: MeasurementRow[] = db.properties.some((p) => p.id === DEMO_3D_PROPERTY) ? [{ ...m, id: DEMO_3D_ID, propertyId: DEMO_3D_PROPERTY }] : [];
-  return { measurements: [m, ...house], elements: [...toElements(demoDrawing(), DEMO_MEASUREMENT_ID), ...(house.length ? toElements(demoHouse(), DEMO_3D_ID) : [])] };
+  const set = DEMO_HOUSES.map((h) => ({ row: { ...m, id: demoHouseId(h), propertyId: null }, elements: toElements(demoHouseOf(h), demoHouseId(h)) }));
+  return { measurements: [m, ...house, ...set.map((h) => h.row)], elements: [...toElements(demoDrawing(), DEMO_MEASUREMENT_ID), ...(house.length ? toElements(demoHouse(), DEMO_3D_ID) : []), ...set.flatMap((h) => h.elements)] };
 }
