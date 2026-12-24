@@ -32,10 +32,23 @@ exports.run = async (h) => {
   await h.go("/estimate/e5");
   await seen("est-no-prices");
   const doc = await text("est-client-doc");
-  h.expect(doc.includes("—") && !doc.includes("$"), `the tech: the office's estimate — what, no sums (${doc.slice(0, 160)})`);
+  h.expect(doc.length > 40 && !doc.includes("$") && !doc.includes("—\n"), `the tech: the office's estimate — what, no sums (${doc.slice(0, 160)})`);
   h.expect((await p.getByTestId("est-act-pdf").locator("visible=true").count()) === 0, "the tech: no PDF of it (it has the sums)");
   h.expect((await p.getByTestId("est-act-edit").locator("visible=true").count()) === 0, "the tech: no change of it");
   await h.shot("estimate");
+
+  // the editor by its address: not his; the list: no sum of it
+  await h.go("/estimate/new?id=e5");
+  await seen("no-access");
+  h.expect((await p.getByTestId("ue-save").count()) === 0, "the tech: no editor of the office's estimate");
+
+  // the deposit stays: he takes it
+  const dep = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  Object.assign(dep.db.estimates.find((e) => e.id === "e5"), { depositCents: 50000, depositPaidAt: undefined });
+  await h.seed("octo.db.v5", dep);
+  await h.go("/estimate/e5");
+  h.expect((await text("est-deposit")).includes("$500"), "the tech: the deposit to take is on the card");
+  await h.shot("deposit");
 
   // one sent by the office: no sums on the card; «Подпись клиента» opens the client's document with them (the client reads what they sign)
   const sent = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
@@ -49,6 +62,17 @@ exports.run = async (h) => {
   h.expect(/\$\d/.test(await text("sign-client-doc")), "the client reads the document with its sums before signing");
   await seen("onsite-sign");
   await h.shot("sign");
+
+  // no right to sign: why there is no button
+  const noRight = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const me = noRight.db.members.find((m) => m.id === noRight.db.me);
+  me.canSignContracts = false;
+  await h.seed("octo.db.v5", noRight);
+  await h.go("/estimate/e4");
+  h.expect(/с правом подписывать/.test(await text("est-no-prices")), "the tech without the right to sign: the card says who signs");
+  h.expect((await p.getByTestId("est-open-sign").count()) === 0, "the tech without the right to sign: no button");
+  me.canSignContracts = true;
+  await h.seed("octo.db.v5", noRight);
 
   // the company's signature: he signs for the company — opened the same way, with the sums of what he signs
   const waits = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));

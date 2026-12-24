@@ -7328,7 +7328,9 @@ export const en: Dict = {
   "foreign.handOffWhy": "The office takes the payment for this job by its invoice",
   "foreign.visitNote": "Another salesperson's job: its author and the office take the client's signature and the payment",
   // #5146: the technician does not see the prices
-  "techPrice.estimate": "The office made this estimate, its prices are hidden. The visit shows how much to collect",
+  "techPrice.estimate": "The office made this estimate, its prices are hidden.",
+  "techPrice.sign": "Prices are hidden. The client sees them when you press “{button}”.",
+  "techPrice.due": "The visit shows the amount to collect at the payment step.",
   // #890 PR-3 (волна 1): «?» вкладок — где я · для чего · что делать (DS Б7)
   "helpscr.home": "Your working day: the most urgent item, where the crews work today, and the money. Swipe the items or use the arrows; “All” is the whole list. The full schedule is in Calendar.",
   "helpscr.visits": "Your day: the next visit, then today’s queue. When you set off, tap “On the way”; the button then becomes the next step of the visit. “Route” opens the map, the phone icon calls the client (both are on the next visit).",

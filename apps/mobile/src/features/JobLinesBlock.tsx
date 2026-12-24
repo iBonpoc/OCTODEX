@@ -120,7 +120,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
             <View key={l.id} testID={`job-line-${l.id}`}>
               <ListRow
                 title={l.name}
-                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
+                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable || (noPrice && !foreign) ? "" : ` · ${t("job5.lines.noTax")}`}`}
                 right={noPrice ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
                 minHeight={component.rowCompact}

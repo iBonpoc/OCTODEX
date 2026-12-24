@@ -279,7 +279,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       reasonTone={!barMode && hint && (hint.tone === "warn" || hint.tone === "bad") ? hint.tone : undefined}
       second={second && !barMode ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
       // the list panel has no head for «PDF» under the name (#4093 п.б: the square at the pair's end)
-      square={frame ? pdfSquare : null}
+      square={frame && !noPrice ? pdfSquare : null}
     />
   );
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -488,7 +488,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         }}
         subtitle={job?.title ? who : what}
         statusLine
-        subtitleAside={<Button testID="invoice-pdf" label={t("c5105.pdf")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} />}
+        subtitleAside={noPrice ? undefined : <Button testID="invoice-pdf" label={t("c5105.pdf")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} />}
         contact={barMode ? undefined : contact}
         cardBar={cardBar}
         summary={barMode ? (

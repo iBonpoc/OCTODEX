@@ -122,6 +122,16 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   // what is under the sum: read without prices, until the signature is opened
   const closed = hidden && !(office && maySign && signOpen);
   const money = (cents: number) => cashOr(hidden, cents, money0);
+  // rule 33: what is hidden and where it is seen — the client's signature opens the sums; no right to sign — who has it; signed — the visit
+  const hiddenWords = foreign
+    ? t("foreign.note")
+    : openSign
+      ? t("techPrice.sign", { button: openSign.label })
+      : (e.status === "sent" || e.status === "awaiting_countersign") && !maySign
+        ? `${t("techPrice.estimate")} ${t("est.countersign.noRightOnSite")}`
+        : e.status === "approved"
+          ? `${t("techPrice.estimate")} ${t("techPrice.due")}`
+          : t("techPrice.estimate");
   const toast = useToast();
   // #1113: who may send — the office side (a tech with the link could sign as the client, spec 35 §4д п.10); `?send=1`
   // opens the sheet only for them
@@ -211,11 +221,11 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { foreign, hidden, closed, openSign, store, db, t, tn, money, money0, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, money0, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
-  const { foreign, hidden, closed, openSign, store, db, t, money, money0, day, toast, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, money, money0, day, toast, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   // #4858 PR3б-2: «Способ ⌄» of the deposit; #4573: none picked beforehand — the button leads to the field
   const depForm = useRequiredForm();
   const depWay = usePayWay(db.company?.payment, depForm);
@@ -283,15 +293,15 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         ) : null}
       </Card>
 
-      {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{t(foreign ? "foreign.note" : "techPrice.estimate")}</StatusNote></View> : null}
+      {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
       {notes.map((n) => (
-        <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} />
+        <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
       ))}
 
       {/* T2 (S16): the direction of the business; read-only once the client signed — the job keeps its own */}
       <ServiceCategoryRow
         value={e.serviceCategoryId}
-        readOnly={foreign || !canChangeEstimateCategory(e.status, store.role)}
+        readOnly={hidden || !canChangeEstimateCategory(e.status, store.role)}
         onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))}
       />
 
@@ -301,10 +311,13 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? <View testID="est-send-office"><T v="caption" tone="mut">{t("est.tech.officeSends")}</T></View> : null}
           {e.status === "approved" && e.approval ? (
             <ApprovedCard e={e} jobId={job?.id} />
-          ) : closed && e.doc ? (
+          ) : closed && e.doc && e.status !== "declined" ? (
             <ClientDocSheet e={e} optionId={e.approval?.optionId ?? mainOption(e.doc).id} addonIds={e.approval?.addonIds ?? []} />
           ) : e.status === "awaiting_countersign" ? (
-            <CountersignCard e={e} />
+            <>
+              <CountersignCard e={e} />
+              {office && e.doc ? <ClientDocSheet priced e={e} optionId={e.approval?.optionId ?? mainOption(e.doc).id} addonIds={e.approval?.addonIds ?? []} /> : null}
+            </>
           ) : e.status === "declined" ? (
             <DeclinedCard e={e} />
           ) : (
@@ -387,7 +400,7 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
  * «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { foreign, hidden, closed, openSign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   const help = useHelp("estimate");
   const { moneyWhole } = useI18n();
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
@@ -556,7 +569,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         db.serviceCategories.length || validShown ? (
           <ListGroup>
             {db.serviceCategories.length ? (
-              <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={foreign || !canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onOpen={() => leaveRel(() => setPickDir(true))} />
+              <ServiceCategoryRow group value={e.serviceCategoryId} readOnly={hidden || !canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onOpen={() => leaveRel(() => setPickDir(true))} />
             ) : null}
             {validShown ? <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil!)} subtitle={t("card.fact.valid")} /> : null}
           </ListGroup>
@@ -588,6 +601,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const streetTown = rowAddress(property ?? undefined) ?? addr;
   const twoLines = streetTown?.replace(/, /, "\n");
   const subtitle = (figs ? [depositLine, marginLine] : [twoLines, marginLine]).filter(Boolean).join("\n");
+  const depositInvoice = job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
   const moneyCard = figs ? (
     <HeadSummary
       testID="est-money"
@@ -601,7 +615,17 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       note={owed && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
       open={canOpen(store.role, `/job/${job!.id}`) ? { onPress: () => router.push(`/job/${job!.id}?tab=money` as Href), testID: "est-money-open" } : null}
     />
-  ) : hidden ? null : (
+  ) : hidden ? (
+    // #5146: the technician takes the deposit — its sum stays, with the way to its invoice
+    office && e.status === "approved" && e.depositCents && !e.depositPaidAt ? (
+      <HeadSummary
+        testID="est-deposit"
+        label={t("inv.kind.deposit")}
+        figure={moneyWhole(e.depositCents)}
+        open={depositInvoice ? { onPress: () => router.push(`/invoice/${depositInvoice.id}`), testID: "est-deposit-open" } : null}
+      />
+    ) : null
+  ) : (
     <HeadSummary
       testID="est-money"
       label={t("c5105.estSum")}
@@ -635,6 +659,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     if (closed)
       return (
         <>
+          {e.status === "declined" ? <DeclinedCard e={e} /> : null}
           <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />
           {/* #4093 п.б: the signature's place is never silent — the technician's draft is signed after the office sends it */}
           {!foreign && e.status === "draft" ? (
@@ -672,7 +697,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const body = (
     <>
       {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
-      {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{t(foreign ? "foreign.note" : "techPrice.estimate")}</StatusNote></View> : null}
+      {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
@@ -682,7 +707,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         )
       ) : null}
       {notes.map((n) => (
-        <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} />
+        <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
       ))}
       {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? (
         <View testID="est-send-office">
@@ -964,7 +989,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
             notes={notes}
             canForce={issues.canForce}
             optionName={optionNameOf(doc)}
-            onEdit={isEstimateEditable(e.status) ? () => router.push(`/estimate/new?id=${e.id}`) : undefined}
+            onEdit={isEstimateEditable(e.status) && !officeEstimate(e, { role: store.role, me: store.db.me }) ? () => router.push(`/estimate/new?id=${e.id}`) : undefined}
             onForce={() => setForce(true)}
           />
         ) : !canCountersign(store.db, store.db.me) ? (
@@ -1181,12 +1206,12 @@ function linesOrNotes(check: ReturnType<typeof beforeSend>, notes: readonly Modu
 }
 
 /** C5b: a module's word on the estimate — warn, icon + word (rule 2), the module's way out (e.g. «Обновить из замера») */
-function ModuleNoteCard({ n }: { n: ModuleNote & { module: string } }) {
+function ModuleNoteCard({ n, readOnly }: { n: ModuleNote & { module: string }; /** not this person's to change (#5146): the word without its button */ readOnly?: boolean }) {
   const { t } = useI18n();
   const store = useStore();
   const toast = useToast();
   // #537: a module's way out in place (`run`, one press + «Вернуть») or its address (`action`)
-  const btn = n.run ?? n.action;
+  const btn = readOnly ? undefined : (n.run ?? n.action);
   const press = () => {
     const r = pressNote(n, store as unknown as ModuleEstimateStore);
     if (!r) return;
