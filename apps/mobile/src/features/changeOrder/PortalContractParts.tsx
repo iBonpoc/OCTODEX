@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { sumCents } from "@octo/estimating-engine";
 import { space } from "@octo/design-tokens";
 import type { PortalData } from "@/cloud/portal";
-import { billedAgainCents, creditText, creditWord, invoicedInTotal } from "@/features/contractKind";
+import { billedAgainCents, creditText, invoicedInTotal } from "@/features/contractKind";
 import { useI18n } from "@/i18n";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
@@ -55,7 +55,7 @@ export function PortalContractParts({ contract, estimateNumber, invoices }: { co
             </T>
           </RowView>
         </View>
-        {credit > 0 ? row(t(creditWord(-credit, "client")), creditText(-credit, money), "portal-part-credit") : null}
+        {credit > 0 ? row(t("c5161.takenAfter"), creditText(-credit, money), "portal-part-credit") : null}
         {/* what the two come to — the invoices below; said only when it is so */}
         {invoiced !== null ? (
           <>
