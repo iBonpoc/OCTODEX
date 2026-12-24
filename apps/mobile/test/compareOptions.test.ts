@@ -14,12 +14,12 @@ describe("#5146 Б1: what a variant has against the first", () => {
     const d = compareOptions(good, better);
     expect(d.added).toEqual(["Splash blocks"]);
     expect(d.removed).toEqual(["Reseal corners"]);
-    expect(d.changed.map((x) => [x.kind, x.name])).toEqual([["qty", "Downspout"]]);
+    expect(d.changed.map((x) => [x.name, !!x.qty, !!x.price])).toEqual([["Downspout", true, false]]);
     expect(includedNames(good)).toEqual(["Downspout", "Reseal corners"]);
   });
   it("a changed price is said, the same line is not", () => {
     const dear = { ...good, id: "x", lines: [line("x1", "Downspout", "3", 9500), good.lines[1]!] };
-    expect(compareOptions(good, dear).changed.map((x) => x.kind)).toEqual(["price"]);
+    expect(compareOptions(good, dear).changed.map((x) => !!x.price)).toEqual([true]);
     expect(compareOptions(good, good)).toEqual({ added: [], removed: [], changed: [] });
   });
 });
@@ -36,6 +36,19 @@ describe("#5146 Б1: a chosen add-on goes with the client to the other variant",
     const there = carryAddons(["g3"], good, better);
     const off = there.filter((id) => id !== "b3");
     expect(addonsOn(off, better, good)).toEqual([]);
+  });
+  it("a dearer namesake is never switched on for the client", () => {
+    const steel = { ...better, lines: [line("b4", "Leaf guard · Steel", "1", 120000, { optional: true }), line("b5", "Leaf guard", "1", 30000, { optional: true })] };
+    expect(addonsOn(["g3"], good, steel)).toEqual([]);
+  });
+  it("quantity and price changed — both are said", () => {
+    const both = { ...good, id: "y", lines: [line("y1", "Downspout", "4", 9500), good.lines[1]!] };
+    expect(compareOptions(good, both).changed.map((x) => [!!x.qty, !!x.price])).toEqual([[true, true]]);
+  });
+  it("an add-on only one variant has stays picked there and back", () => {
+    const solo = { ...good, lines: [...good.lines, line("g9", "Heat cable", "1", 5000, { optional: true })] };
+    const there = carryAddons(["g9"], solo, better);
+    expect(addonsOn(there, better, solo)).toContain("g9");
   });
   it("only the signed variant's ids are signed", () => {
     expect(ownAddons(better, carryAddons(["g3"], good, better))).toEqual(["b3"]);

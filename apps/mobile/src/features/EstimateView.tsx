@@ -86,8 +86,14 @@ export function EstimateView({
     onOption?.(o.id);
   };
   const price = (l: (typeof act)[number]) => `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
-  const changeText = (x: LineChange) =>
-    x.kind === "qty" ? `${x.name} ${x.from.quantity} → ${shownQtyUnit(x.to.quantity, x.to.unit)}` : x.kind === "price" && !noMoney ? `${x.name} ${price(x.from)} → ${price(x.to)}` : x.kind === "details" && x.details ? `${x.name}: ${x.details}` : x.name;
+  const changeText = (x: LineChange) => {
+    const parts = [
+      x.qty ? `${shownQtyUnit(x.qty.from.quantity, x.qty.from.unit)} → ${shownQtyUnit(x.qty.to.quantity, x.qty.to.unit)}` : "",
+      x.price && !noMoney ? `${price(x.price.from)} → ${price(x.price.to)}` : "",
+      x.details ?? "",
+    ].filter(Boolean);
+    return parts.length ? `${x.name}: ${parts.join(", ")}` : x.name;
+  };
   const bullets = (items: string[], head?: string) =>
     items.length ? (
       <View style={{ gap: space[1] }}>
@@ -107,7 +113,9 @@ export function EstimateView({
     const sel = o.id === base.id;
     const total = variantTotal(o);
     const d = o.id === first.id ? null : compareOptions(first, o);
-    const more = total - variantTotal(first);
+    // signed or read-only: the difference is of the variants themselves — the chosen add-ons of one side only would inflate it
+    const plain = (v: CustomOption) => (readOnly ? optionTotals(doc, withAddons(v, [])).total : variantTotal(v));
+    const more = plain(o) - plain(first);
     return (
       <View key={o.id} testID={`est-client-option-${o.id}`}>
         <Card selected={sel}>
@@ -329,8 +337,8 @@ export function EstimateView({
 }
 
 /** #5146 Б1: «Better · $2,824.00 · Deposit due $282.40» — by the signature and after it (only when there was a choice); the sums are
- *  the engine's, as the total above; `depositCents` — the signed estimate's own stored deposit */
-export function ChosenVariant({ doc, optionId, addonIds, depositCents, testID }: { doc: EstimateDoc; optionId: string; addonIds: string[]; depositCents?: number; testID: string }) {
+ *  the engine's, as the total above; after the signature — the stored ones (`totalCents`, `depositCents`) */
+export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCents, testID }: { doc: EstimateDoc; optionId: string; addonIds: string[]; totalCents?: number; depositCents?: number; testID: string }) {
   const { t, money } = useI18n();
   const o = doc.options.find((x) => x.id === optionId);
   if (!o || doc.options.length < 2) return null;
@@ -339,7 +347,7 @@ export function ChosenVariant({ doc, optionId, addonIds, depositCents, testID }:
   return (
     <View testID={testID}>
       <T v="body" w="semibold">
-        {[o.name, money(tot.total), deposit > 0 ? `${t("portal.depositDue")} ${money(deposit)}` : ""].filter(Boolean).join(" · ")}
+        {[o.name, money(totalCents ?? tot.total), deposit > 0 ? `${t("portal.depositDue")} ${money(deposit)}` : ""].filter(Boolean).join(" · ")}
       </T>
     </View>
   );

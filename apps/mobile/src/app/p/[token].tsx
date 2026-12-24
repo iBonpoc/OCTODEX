@@ -276,12 +276,12 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
         <Empty icon="pencil" title={t("portal.draft")} />
       ) : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
+          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">
               <StatusChip status="ok" label={t("portal.approved")} />
-              <ChosenVariant testID="portal-chosen-signed" doc={doc} optionId={base.id} addonIds={addons} depositCents={deposit} />
+              <ChosenVariant testID="portal-chosen-signed" doc={doc} optionId={data.approval!.optionId} addonIds={addons} totalCents={data.approval!.totalCents} depositCents={deposit} />
               <T v="body">{t("ue.approvedBy", { name: data.approval!.signerName, date: day(data.approval!.signedAt) })}</T>
               <T v="body" tone="mut">
                 {t("portal.thanks", { company: data.company.name || APP_NAME })}
