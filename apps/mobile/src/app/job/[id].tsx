@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
-import { space } from "@octo/design-tokens";
+import { rhythm, space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
 import type { Estimate, Visit } from "@/data/types";
@@ -658,7 +658,7 @@ export default function JobScreen() {
       {access}
       {/* «Впереди» — every visit still to do, the nearest first */}
       {ahead.length ? (
-        <View style={{ gap: space[2] }} testID="job-ov-next">
+        <View style={{ gap: rhythm.headGap }} testID="job-ov-next">
           <SectionTitle title={t("c5105.ahead")} />
           <ListGroup separate>{ahead.map((v) => visitLine(v, `job-ov-next-${v.id}`))}</ListGroup>
         </View>
@@ -936,7 +936,7 @@ export default function JobScreen() {
         {look === "line" ? (
           <JobLine jobId={j.id} showMoney={showMoney} main={footerOn ? undefined : step?.main} add={create?.items ?? []} onAdd={onCreate} />
         ) : (
-          <View testID={`job-section-${current}`} style={{ gap: space[2] }}>
+          <View testID={`job-section-${current}`} style={{ gap: rhythm.blockGap }}>
             {body}
           </View>
         )}
