@@ -6998,6 +6998,7 @@ export const es: Dict = {
   "inv.parts.changed": "Modificada: {amount} (Trabajo adicional n.º {n})",
   "inv.parts.resend": "Enviar de nuevo",
   "inv.parts.resendReason": "El importe cambió después del envío; el cliente vio el anterior",
+  "inv.techPayOnVisit": "Puede recibir el pago en la visita, cuando haya llegado. Su visita es {date}.",
   "inv.techOfficePays": "La oficina recibe el pago de esta factura. Si ya tiene el dinero, entréguelo a la oficina.",
   "inv.parts.resent": "Enviada de nuevo",
   "inv.parts.resendText": "La factura {number} de {company} se modificó: {changes}. Importe a pagar {amount}.",

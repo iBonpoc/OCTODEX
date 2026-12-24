@@ -1989,6 +1989,8 @@ export function StoreProvider({
       "payment.record",
       (d) => {
         let next = withPayment(d, payment, modeRef.current === "demo");
+        // #5303: the money of a visit — all its payments together, as the server gives it (repo.ts visitMoneyOf); the visit goes on
+        if (visitId) next = patchVisit(next, visitId, (v) => ({ ...v, payment: { method, ...(methodLabel ? { methodLabel } : {}), amountCents: sumCents([v.payment?.amountCents ?? 0, amount]), at: now } }));
         if (fromClient && !est) {
           next = {
             ...next,
@@ -2743,7 +2745,7 @@ export function StoreProvider({
         return mutate(
           "visit.pay",
           (d) => {
-            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents, at: now } }));
+            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents: sumCents([x.payment?.amountCents ?? 0, amountCents]), at: now } }));
             // paying does not close the job: «Работа выполнена?» goes to the office (S10, 17-job §4). The money is a
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
@@ -2762,8 +2764,9 @@ export function StoreProvider({
           },
         );
       },
-      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»)
-      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: undefined })), { k: "visit.step", visitId, to: "done" }),
+      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»);
+      // money taken on it before, from the invoice's card, stays (#5303)
+      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid" })), { k: "visit.step", visitId, to: "done" }),
       replyLead: (id) => touchLead(id, { kind: "reply" }),
       touchLead: (id, kind) => touchLead(id, { kind }),
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),

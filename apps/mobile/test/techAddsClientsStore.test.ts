@@ -176,6 +176,18 @@ describe("#5303: a technician takes a payment on the invoice's card", () => {
   it("the op carries his visit of the job: the server takes no payment of his without one", async () => {
     expect(await payOp("tech", "on_site")).toMatchObject({ invoiceId: "i1", amountCents: 100, visitId: "v2" });
   }, 30_000);
+  it("the money is on the visit at once (before the next read), the visit goes on; two payments add up", async () => {
+    const r = await signedIn("tech", withVisit("on_site"));
+    call(r, "recordPayment", "i1", 100, "cash");
+    await settle();
+    call(r, "recordPayment", "i1", 250, "check");
+    await settle();
+    expect(valueOf(r).db.visits.find((v) => v.id === "v2")).toMatchObject({ step: "on_site", payment: { amountCents: 350, method: "check" } });
+    // …and finishing it keeps them: with what is taken now, and with nothing left to take
+    call(r, "closeVisit", "v2");
+    await settle();
+    expect(valueOf(r).db.visits.find((v) => v.id === "v2")).toMatchObject({ step: "paid", payment: { amountCents: 350 } });
+  }, 30_000);
   it("the office's payment goes as before, with no visit", async () => {
     expect(await payOp("office", "on_site")).not.toHaveProperty("visitId");
   }, 30_000);

@@ -144,6 +144,7 @@ exports.run = async (h) => {
   await h.go("/invoice/i1");
   await seen("invoice-open-visit");
   h.expect((await p.getByTestId("invoice-take-payment").count()) === 0, "#5303 the visit not started: no payment the server would refuse");
+  h.expect(/когда вы на месте/.test(await text("invoice-pay-on-visit")), "#5303 …and why");
   await h.shot("invoice-visit-ahead");
   await tid("invoice-open-visit").click();
   await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
