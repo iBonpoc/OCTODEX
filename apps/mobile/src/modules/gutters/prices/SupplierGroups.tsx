@@ -67,7 +67,7 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
     const said = s ? t(k(write.length ? "set" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
     // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said
     const kept = held.length ? `. ${t(k("held"), { n: held.length })}` : "";
-    toast.show(store.online ? `${said}${kept}` : t("offline.queued"), undo);
+    toast.show(`${store.online ? said : t("offline.queued")}${kept}`, undo);
   };
 
   const done = SUPPLIER_GROUPS.filter((g) => now(g)).length;
