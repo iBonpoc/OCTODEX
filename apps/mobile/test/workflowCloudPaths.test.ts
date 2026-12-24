@@ -23,15 +23,15 @@ describe("cloud.yml: which PRs start the cloud scenarios", () => {
 describe("the nightly Checks and the cloud scenarios", () => {
   const checks = readFileSync(join(__dirname, "../../../.github/workflows/checks.yml"), "utf8");
   const job = (name: string) => checks.match(new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}[a-z][\\w-]*:\\n|(?![\\s\\S]))`, "m"))?.[1] ?? "";
-  const nightly = "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)";
+  const full = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'";
 
-  it("the night calls cloud.yml (same commit: a called workflow runs on the caller's)", () => {
+  it("the night and a run by hand call cloud.yml (same commit: a called workflow runs on the caller's)", () => {
     expect(job("cloud")).toContain("uses: ./.github/workflows/cloud.yml");
-    expect(job("cloud")).toContain(`if: needs.pause.outputs.light != 'true' && (${nightly})`);
+    expect(job("cloud")).toContain(`if: needs.pause.outputs.light != 'true' && (${full})`);
   });
-  it("«checks» is green at night only with a green cloud run — skipped or cancelled is red", () => {
+  it("«checks» of a full run is green only with a green cloud run — skipped or cancelled is red", () => {
     expect(job("checks")).toMatch(/needs: \[[^\]]*\bcloud\b[^\]]*\]/);
-    expect(job("checks")).toContain(`if [ "\${{ ${nightly} }}" = "true" ]; then`);
+    expect(job("checks")).toContain(`if [ "\${{ ${full} }}" = "true" ]; then`);
     expect(job("checks")).toContain('[ "${{ needs.cloud.result }}" = "success" ] ||');
   });
 });

@@ -546,12 +546,13 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: node scripts/flakyIssue.cjs flaky-in
 
-  # The night also runs the app against a real Supabase (cloud.yml) on this very commit: the phone batch (release.yml) starts
-  # only from a green nightly «Checks», so it never goes out with a red or missing cloud run (CHECKS §9).
+  # The night and a run by hand also run the app against a real Supabase (cloud.yml) on this very commit: the phone batch
+  # (release.yml) starts from a green nightly «Checks», a store build (eas-build.yml, scripts/fullRunGate.cjs) from a green full
+  # run — neither goes out with a red or missing cloud run (CHECKS §9).
   cloud:
-    name: Cloud scenarios (the night)
+    name: Cloud scenarios (the full run)
     needs: pause
-    if: needs.pause.outputs.light != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
+    if: needs.pause.outputs.light != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     uses: ./.github/workflows/cloud.yml
 
   checks:
@@ -614,9 +615,9 @@ jobs:
           [ "${{ needs.scenarios.result }}" != "failure" ] && [ "${{ needs.scenarios.result }}" != "cancelled" ] || { echo "::error::scenarios=${{ needs.scenarios.result }}"; exit 1; }
           # numbers (#2099) runs on pull requests only, like rule22
           [ "${{ needs.numbers.result }}" != "failure" ] && [ "${{ needs.numbers.result }}" != "cancelled" ] || { echo "::error::numbers=${{ needs.numbers.result }}"; exit 1; }
-          # the night (the phone batch starts from it): the cloud scenarios of this commit must be green, not just «not red»
-          if [ "${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly) }}" = "true" ]; then
-            [ "${{ needs.cloud.result }}" = "success" ] || { echo "::error::cloud=${{ needs.cloud.result }}: без зелёных облачных спек ночь красная и на телефон ничего не уходит"; exit 1; }
+          # the full run (the phone batch and the store build start from it): the cloud scenarios of this commit must be green, not just «not red»
+          if [ "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}" = "true" ]; then
+            [ "${{ needs.cloud.result }}" = "success" ] || { echo "::error::cloud=${{ needs.cloud.result }}: без зелёных облачных спек полный прогон красный и на телефон ничего не уходит"; exit 1; }
           fi
           [ "${{ needs.fast.result }}" = "success" ] && [ "${{ needs.unit.result }}" = "success" ] && [ "$e2e" = "success" ] && [ "$bundle" = "success" ] || { echo "::error::changes=${{ needs.changes.result }} fast=${{ needs.fast.result }} unit=${{ needs.unit.result }} bundle=${{ needs.bundle.result }} build-web=${{ needs.build-web.result }} e2e=${{ needs.e2e.result }}"; exit 1; }
 
@@ -640,4 +641,4 @@ jobs:
           else gh label create nightly-red -R "${{ github.repository }}" --color B60205 2>/dev/null || true
                # fast mode (#3220): the nightly is the day's only full matrix — the issue says so and who fixes it
                gh issue create -R "${{ github.repository }}" --label nightly-red --label ошибка --label проверки --title "Ночная полная матрица красная на main" \
-                 --body "Полный прогон (3 ширины × 2 темы) упал: $url. Быстрый режим до запуска (#3220): это единственная полная матрица за сутки — руководитель утром назначает чинящего, одна правка под одну причину (правило 30)."; fi
+                 --body "Полный прогон (3 ширины × 2 темы и облачные спеки, задача cloud) упал: $url. Быстрый режим до запуска (#3220): это единственная полная матрица за сутки — руководитель утром назначает чинящего, одна правка под одну причину (правило 30)."; fi
