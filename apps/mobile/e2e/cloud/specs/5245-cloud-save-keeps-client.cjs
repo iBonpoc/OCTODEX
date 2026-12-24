@@ -12,6 +12,8 @@ const { signIn, waitRows } = require("../signIn.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 const OUTBOX_KEY = "octo.outbox.v1";
+// the refused save is a 4xx in the browser's console: here it is the test's own
+exports.allowConsole = [/status of 40\d/, /Failed to load resource/];
 
 exports.run = async (h, { seed, admin }) => {
   const p = h.page;
