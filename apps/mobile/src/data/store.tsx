@@ -50,7 +50,7 @@ import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
-import { visitDueCents, visitDueParts } from "@/features/visitDue";
+import { techPayVisit, visitDueCents, visitDueParts } from "@/features/visitDue";
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
@@ -1980,6 +1980,8 @@ export function StoreProvider({
     const now = new Date().toISOString();
     // who took it (wave 8): the person recording it; a client paying on /p/ is nobody on the team
     const payment: Payment = { id: uid(), invoiceId, customerId: inv.customerId, amountCents: amount, method, ...(methodLabel ? { methodLabel } : {}), at: goesAt(d0, inv.customerId, now), reference: reference?.trim() || undefined, receivedBy: fromClient ? undefined : d0.me };
+    // #5303: the server takes a technician's payment only with his visit of the job
+    const visitId = role === "tech" && !fromClient ? techPayVisit(d0, inv)?.id : undefined;
     const job = findJob(d0, inv.jobId);
     const est = inv.kind === "deposit" && job?.estimateId ? d0.estimates.find((e) => e.id === job.estimateId) : undefined;
     const fullyPaid = inv.paidCents + amount >= inv.totalCents;
@@ -2016,7 +2018,7 @@ export function StoreProvider({
             k: "estimate.deposit", id: est.id, opId: uid(), jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
             title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           }
-        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}) },
+        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}), ...(visitId ? { visitId } : {}) },
     );
   };
 

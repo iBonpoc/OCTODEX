@@ -137,6 +137,17 @@ exports.run = async (h) => {
   const card = await text("invoice-balance");
   h.expect(/\$[1-9]/.test(card) && (card.match(/\$/g) ?? []).length === 1, `the tech: an invoice — what to take, no total, nothing about what came in (${card})`);
   await h.shot("invoice-hidden");
+  // #5303: on his visit he takes the money from the invoice's card too; the visit not started — the step leads to it, no «Принять»
+  await seen("invoice-take-payment");
+  h.expect((await p.getByTestId("invoice-open-visit").count()) === 0, "#5303 the tech on site: the step is the payment");
+  await h.seed("octo.db.v5", db0);
+  await h.go("/invoice/i1");
+  await seen("invoice-open-visit");
+  h.expect((await p.getByTestId("invoice-take-payment").count()) === 0, "#5303 the visit not started: no payment the server would refuse");
+  await h.shot("invoice-visit-ahead");
+  await tid("invoice-open-visit").click();
+  await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
+  await h.seed("octo.db.v5", j2);
   await h.go("/invoice/p1");
   const paidCard = await text("invoice-balance");
   h.expect(!paidCard.includes("$") && /Сумма скрыта/.test(paidCard), `the tech: a paid invoice — paid, its sum hidden (${paidCard})`);

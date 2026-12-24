@@ -70,11 +70,11 @@ let root: Root<P> | null = null;
 type Fn = (...a: unknown[]) => unknown;
 const call = (r: Root<P>, name: string, ...a: unknown[]) => (valueOf(r)[name] as Fn)(...a);
 
-async function signedIn(role: string): Promise<Root<P>> {
+async function signedIn(role: string, patch: (d: DB) => DB = (d) => d): Promise<Root<P>> {
   Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role, companyName: "Co" } });
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
-  server.loads.splice(0).forEach((d) => d.resolve({ ...makeSeed(), me: "u1" }));
+  server.loads.splice(0).forEach((d) => d.resolve(patch({ ...makeSeed(), me: "u1" })));
   await settle();
   expect(valueOf(r).mode).toBe("cloud");
   return r;
@@ -162,5 +162,21 @@ describe("unit:techAddsClientsStore — #4503: who added the client and the addr
     expect(after.createdAt).toBe(made.createdAt);
     const second = (await sent()).find((o) => o.k === "property.save")!;
     expect(second.isNew).toBeUndefined();
+  }, 30_000);
+});
+
+describe("#5303: a technician takes a payment on the invoice's card", () => {
+  const withVisit = (step: string) => (d: DB): DB => ({ ...d, visits: d.visits.map((v) => (v.id === "v2" ? { ...v, techId: "u1", assigneeIds: ["u1"], step } : v)) as DB["visits"] });
+  const payOp = async (role: string, step: string) => {
+    const r = await signedIn(role, withVisit(step));
+    call(r, "recordPayment", "i1", 100, "cash");
+    await settle();
+    return (await sent()).find((o) => o.k === "payment.record")!;
+  };
+  it("the op carries his visit of the job: the server takes no payment of his without one", async () => {
+    expect(await payOp("tech", "on_site")).toMatchObject({ invoiceId: "i1", amountCents: 100, visitId: "v2" });
+  }, 30_000);
+  it("the office's payment goes as before, with no visit", async () => {
+    expect(await payOp("office", "on_site")).not.toHaveProperty("visitId");
   }, 30_000);
 });

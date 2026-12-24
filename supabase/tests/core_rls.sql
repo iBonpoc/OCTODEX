@@ -28944,4 +28944,39 @@ select tst.ok(md5((select string_agg(table_name || '.' || column_name, ',' order
 rollback;
 \echo 'T796 a technician reads his jobs and invoices without sums, takes the money as before ok'
 
+-- ---------------------------------------------------------------- T797 (20261226250000, #5303): the refusal of a visit's payment is words;
+-- a technician's payment into an invoice of the job (from the invoice's card) goes with his visit, on site or done — never without one.
+begin;
+select tst.co_fix('797', true, 120000);
+reset role; select tst.co_inv('797', 'deposit', 30000, 10000) as t797_dep \gset
+create function tst.t797_said(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end; $$;
+grant execute on function tst.t797_said(text) to authenticated;
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.t797_said(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 987654321)', tst.co_id('797', '41'), tst.co_id('797', '74'), tst.co_id('797', '75')))
+              = '22023 visit payment: more in hand than due', 'T797 above the rest of the job: refused, the code as before, no number in the words');
+select tst.ok(tst.t797_said(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 987654321, null, %L)', tst.co_id('797', '41'), tst.co_id('797', '74'), tst.co_id('797', '75'),
+                                   jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('797', '75'), 'invoice_id', :'t797_dep', 'amount_cents', 987654321))))
+              = '22023 visit payment: more in hand than due', 'T797 a part above its invoice: the same');
+select tst.ok(tst.cnt('select 1 from public.payments') = 0, 'T797 …nothing written');
+-- the phone's own insert (cloud/ops.ts payment.record)
+create temporary table t797 on commit drop as select format('insert into public.payments (id, company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%%L, %L, %L, %L, %%L, ''cash'', 5000, ''succeeded'', %%L, %L)',
+  tst.co_id('797', '01'), :'t797_dep', tst.co_id('797', '21'), tst.co_id('797', '13')) as q;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '81'), null, 'k81')) like '42501%', 'T797 a payment into the invoice without a visit: refused');
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '82'), tst.co_id('797', '41'), 'k82')) = 'ok', 'T797 …with his visit on site: taken');
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select paid_cents = 15000 from public.invoices where id = :'t797_dep') and (select status = 'on_site' from public.visits where id = tst.co_id('797', '41')),
+              'T797 …the invoice has it, the visit stays as it was');
+update public.visits set status = 'completed' where id = tst.co_id('797', '41');
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '83'), tst.co_id('797', '41'), 'k83')) = 'ok', 'T797 …with the visit done: taken');
+reset role; reset request.jwt.claim.sub;
+insert into public.visits (id, company_id, job_id, starts_at) values (tst.co_id('797', '42'), tst.co_id('797', '01'), tst.co_id('797', '31'), now() + interval '1 day');
+insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('797', '01'), tst.co_id('797', '42'), tst.co_id('797', '13'));
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '84'), tst.co_id('797', '42'), 'k84')) like '42501%', 'T797 …with a visit not started: refused');
+reset role; reset request.jwt.claim.sub;
+rollback;
+\echo 'T797 a visit''s payment is refused in words; a technician pays an invoice of the job with his visit ok'
+
 \echo 'ALL TESTS PASSED'
