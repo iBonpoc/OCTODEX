@@ -5,6 +5,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, T } from "@/ui/primitives";
 import { Divider, RowView } from "@/ui/surfaces";
+import { StatusNote } from "@/ui/statusNote";
 import { profitText, type TotalsRow } from "./totalsRows";
 
 const LABEL: Record<TotalsRow["key"], DictKey> = {
@@ -20,7 +21,6 @@ const LABEL: Record<TotalsRow["key"], DictKey> = {
 
 function Row({ r }: { r: TotalsRow }) {
   const { t } = useI18n();
-  const { c } = useTheme();
   const big = r.key === "total";
   // a loss reads «в минус $200.00 · −20.0%» — the word carries the loss, the percent its minus (#3698, profitText)
   const loss = r.key === "profit" && r.loss;
@@ -33,12 +33,7 @@ function Row({ r }: { r: TotalsRow }) {
         </T>
         {/* profit in the red — the icon and the word, `bad` (rule 2); a profit above zero has no colour */}
         {loss ? (
-          <RowView style={{ gap: space[1] }}>
-            <Icon name="alert" s={size.iconSm} color={c.status.bad.text} />
-            <T v="caption" tone="bad" tabular>
-              {`${t("est.row.loss")} ${value}`}
-            </T>
-          </RowView>
+          <StatusNote tone="bad">{`${t("est.row.loss")} ${value}`}</StatusNote>
         ) : (
           <T v={big ? "body" : "caption"} w={big ? "semibold" : undefined} tabular>
             {value}

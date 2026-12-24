@@ -27340,4 +27340,71 @@ end $$;
 rollback;
 \echo 'T4841 the link of a lead: the rights of the table, the fast search ok'
 
+-- ================================================================ T5139 (spec 82 §15.9а): the day of payment of a partly credited invoice
+-- T5139: a credit in part and money in part do not make the invoice paid.
+begin;
+select tst.co_fix('739', true, 200000);
+select tst.co_inv('739', 'progress', 100000, 100000) as t5139_p \gset
+select tst.co_inv('739', 'final', 100000, 100000) as t5139_f \gset
+select tst.co_as('739', '12'); set role authenticated;
+select tst.cn_approve('739', 'a1', -30000) ->> 'credit_note_id' as t5139_cn \gset
+select public.change_order_save(tst.co_id('739', 'a2'), tst.co_id('739', '31'), tst.co_doc(tst.co_line('b', '1', -10000)), 'Took off more', -10000);
+select public.send_change_order(tst.co_id('739', 'a2')) ->> 'token' as t5139_tok \gset
+reset role;
+-- a plus after the paid final makes its own invoice of $300.00: $50.00 of money, $150.00 of the note
+select tst.co_as('739', '12'); set role authenticated;
+select tst.cn_approve('739', 'a3', 30000);
+reset role;
+select i.id as t5139_i, i.number as t5139_n from public.change_orders c join public.invoices i on i.id = c.billed_invoice_id where c.id = tst.co_id('739', 'a3') \gset
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('739', '01'), :'t5139_i', tst.co_id('739', '21'), 'cash', 5000, 'succeeded', 'k-t5139');
+select tst.co_as('739', '12'); set role authenticated;
+select public.credit_note_apply(:'t5139_cn', :'t5139_i', 15000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t5139_tok') -> 'job_total' as t5139_jt \gset
+reset role;
+select tst.ok((select paid_cents = 20000 and credited_cents = 15000 from public.invoices where id = :'t5139_i'), 'T5139 the invoice $300.00: $50.00 of money + $150.00 of credit, $100.00 still owed');
+select tst.ok((select x ->> 'paid_at' is null from jsonb_array_elements(:'t5139_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5139_n'),
+              'T5139 a partly credited invoice has no day of payment (the credit was counted twice)');
+select tst.ok((select count(*) = 2 and bool_and(x ->> 'paid_at' is not null) from jsonb_array_elements(:'t5139_jt'::jsonb -> 'invoices') x where (x ->> 'total_cents')::bigint = 100000),
+              'T5139 the invoices paid in full keep theirs');
+rollback;
+\echo 'T5139 the day of payment of a partly credited invoice ok'
+
+-- ---------------------------------------------------------------- T788 (#5157): a supplier with a tax set to a group of parts
+-- The phone's queue as it goes (cloud/ops.ts catalog.save with costsSeen): the item's supplier, then its costs over what the phone saw.
+-- Two colours of one part share a price group: the first one's write spreads to the second, the second is no conflict.
+\echo 'T788 a group of parts gets a supplier with a tax'
+:as_super
+begin;
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values
+  ('78800000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'T788 Supplier', 1025);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  ('78800000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 with white', 'ea', 10000, '{"priceGroup":"t788:with"}'),
+  ('78800000-0000-4000-8000-0000000000b2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 with brown', 'ea', 10000, '{"priceGroup":"t788:with"}'),
+  ('78800000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 other tax', 'ea', 10800, '{}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps)
+select id, company_id, 10000, case when name = 'T788 other tax' then 800 else 0 end, 0 from public.catalog_items where name like 'T788 %' on conflict (item_id) do nothing;
+:as_owner_a
+-- the phone keeps what is paid in all: the cost without the tax ($100.00 / 1.1025 = $90.70), the client's price stays
+do $t$
+declare i uuid;
+begin
+  foreach i in array array['78800000-0000-4000-8000-0000000000b1', '78800000-0000-4000-8000-0000000000b2']::uuid[] loop
+    update public.catalog_items set supplier_id = '78800000-0000-4000-8000-0000000000a1' where id = i;
+    perform public.catalog_set_item_costs(i, '{"unit_cost_cents": 9070, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 10000, "vendor_tax_bps": 0}');
+  end loop;
+  -- another tax before (8 %): $108.00 in all, $97.96 + 10.25 %
+  update public.catalog_items set supplier_id = '78800000-0000-4000-8000-0000000000a1' where id = '78800000-0000-4000-8000-0000000000b3';
+  perform public.catalog_set_item_costs('78800000-0000-4000-8000-0000000000b3', '{"unit_cost_cents": 9796, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 10000, "vendor_tax_bps": 800}');
+end $t$;
+:as_super
+select tst.ok((select count(*) = 2 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+                where i.name like 'T788 with %' and c.unit_cost_cents = 9070 and c.vendor_tax_bps = 1025 and i.unit_price_cents between 9999 and 10001),
+  'T788 no tax before: both colours at the net cost, the client''s price the same');
+select tst.ok((select i.unit_price_cents between 10799 and 10801 and c.unit_cost_cents = 9796 and c.vendor_tax_bps = 1025 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+                where i.name = 'T788 other tax'), 'T788 another tax before: the client''s price $108.00 as it was, on the server as on the phone');
+rollback;
+\echo 'T788 ok'
+
 \echo 'ALL TESTS PASSED'

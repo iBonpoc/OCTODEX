@@ -111,7 +111,7 @@ exports.run = async (h) => {
     await h.go("/lead/new");
     await p.getByPlaceholder("Имя", { exact: true }).last().fill("Typed Lead");
     await p.getByPlaceholder("(555) 555-0100").last().fill("6265550142"); // Sarah Mitchell (c1): the duplicate is a client
-    await h.expectText(/Этот номер уже есть/, "the duplicate warning");
+    await h.expectText(/Такой телефон уже есть у клиента/, "the duplicate warning");
     await p.locator('[data-testid^="new-lead-dup-client-"]').locator("visible=true").first().click();
     await p.waitForTimeout(700);
     h.expect(/^\/client\/(?!new)/.test(new URL(p.url()).pathname), `the duplicate client's card from the new lead (${p.url()})`);

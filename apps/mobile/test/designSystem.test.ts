@@ -393,15 +393,16 @@ describe("design system: the showcase covers everything (#1093, Настройк
 });
 
 // #2350 (DS §12.14; the old screen tables docs/design/SCREEN-SPECS.md are removed, #3862): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase
+// (the section itself is in the appendix screens.md, #5111)
 describe("design system: the variants of the parts are written and shown (DS §12.14)", () => {
-  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
+  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "screens.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
   it("DS §12.14 exists and comes before §12.15", () => expect(sec.length).toBeGreaterThan(1000));
   it.each(PART_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
     const src = readFileSync(join(ROOT, v.src), "utf8");
     expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update PART_VARIANTS`).toBe(true);
     expect(new RegExp(`\\b${v.prop}\\b`).test(src), `${v.part}: prop «${v.prop}» is not in ${v.src} any more`).toBe(true);
-    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in GORIX-DS.md §12.14`).toBe(true);
+    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in design/gorix-ds/screens.md §12.14`).toBe(true);
     if (v.shown) expect(readFileSync(join(ROOT, "features", "showcase", v.shown), "utf8").includes(v.use), `show ${v.part} ${v.use.trim()} in features/showcase/${v.shown}`).toBe(true);
     else expect(v.why ?? "", "a variant not in the showcase says where it is seen").not.toBe("");
   });
@@ -457,6 +458,15 @@ describe("design system: tokens only", () => {
     expect(bad, `colour without its icon — use <StatusNote tone=…>:\n${bad.join("\n")}`).toEqual([]);
     const stale = Object.entries(PENDING).filter(([k, n]) => (found[k]?.length ?? 0) < n).map(([k, n]) => `${k}: ${found[k]?.length ?? 0} < ${n}`);
     expect(stale, `fixed — lower its number in PENDING:\n${stale.join("\n")}`).toEqual([]);
+  });
+
+  // rule 29 (#5151 п.4): in the estimate and on the request page a warning line — the icon and the words in a status tone — is
+  // <StatusNote>, never put together by hand (the icon, the gap and where it stands drift from screen to screen)
+  it("the estimate and the request page put no warning line together by hand", () => {
+    const own = outsideUi.filter((f) => /^(features\/estimate\/|app\/estimate\/|app\/f\/)/.test(relative(ROOT, f)));
+    expect(own.length).toBeGreaterThan(0);
+    const bad = own.filter((f) => /<Icon name="alert"[^>]*\/>\s*(?:<\/?View[^>]*>\s*)?<T\b[^<>]*?\btone="(?:warn|bad)"/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
+    expect(bad, "use <StatusNote tone=…>").toEqual([]);
   });
 
   // 06 «Серия B» (B4): the old one-row ItemCard is gone — a list of objects is ListCard (compact for related objects),

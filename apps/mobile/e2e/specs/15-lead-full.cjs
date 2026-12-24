@@ -12,7 +12,7 @@ exports.run = async (h) => {
   await h.go("/lead/new");
   // the same phone as an existing lead → warning before saving
   await p.getByPlaceholder("(555) 555-0100").last().fill("8185550170");
-  await h.expectText(/Этот номер уже есть/, "duplicate warning");
+  await p.locator('[data-testid^="new-lead-dup-lead-"]').locator("visible=true").first().waitFor({ timeout: 5000 });
   await h.expectText(/Kevin Brooks/, "the existing lead is shown");
   await p.getByPlaceholder("(555) 555-0100").last().fill("");
   await p.getByPlaceholder("(555) 555-0100").last().pressSequentially("6265550111");
