@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { motion, space } from "@octo/design-tokens";
 import { progressShare } from "@octo/estimating-engine";
 import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { contractInvoices, creditText, creditWord } from "@/features/contractKind";
-import { jobStatement, owedByJob } from "@/features/client/nextStep";
+import { jobFigures, jobStatement, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
 import { useRequiredForm } from "@/ui/requiredForm";
@@ -79,10 +79,16 @@ export function ContractStatement({
   const taken = useRef(false);
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
+  // #5208: billing the rest takes its row away and the list moves up under the finger — the second tap of a double one is not a press
+  const billedAt = useRef(0);
   const job = db.jobs.find((j) => j.id === jobId);
   // the one-press guard of «Выставить остаток» lets go once the job's invoices changed — billed, or taken back by «Вернуть»
   const billed = db.invoices.filter((i) => i.jobId === jobId).length;
-  useEffect(() => setBalanceSent(false), [billed]);
+  useEffect(() => {
+    setBalanceSent(false);
+    // #5208: the pause counts from the moment the list has moved, not from the press (a slow phone redraws later)
+    if (billedAt.current) billedAt.current = Date.now();
+  }, [billed]);
   // #4986 PR-3: another person's deal of a salesman — its contract, invoices and parts are not his (no sums, nothing to bill); #5093: nor the tech's
   if (!job || !seesJobMoney(db, store.role, jobId)) return null;
   const invoices = db.invoices.filter((i) => i.jobId === jobId).sort((a, b) => (a.sentAt ?? a.dueDate).localeCompare(b.sentAt ?? b.dueDate));
@@ -137,6 +143,10 @@ export function ContractStatement({
 
   // the button «Выставить остаток $…» says the rest itself
   const buttonSays = !!split && canBill(store.role) && !hasFinal && st.toInvoice > 0 && st.toInvoice === st.remaining;
+  // #5208: the sum's card says what is left in whole dollars — where that is not the exact sum, the row says it to the cent
+  const head = jobFigures(job, { ...db, invoices });
+  const shown = head ? wholeFigures(head) : null;
+  const headRest = shown ? (shown.exact || shown.remaining < 100 ? shown.remaining : Math.round(shown.remaining / 100) * 100) : st.remaining;
   const words = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso: string) => day(iso), time };
   const detailed =
     split && invoices.length ? (
@@ -149,7 +159,7 @@ export function ContractStatement({
           // #5105: «INV-0105 · $342», and how it was paid beside the date («Оплачен 15 дек. · карта»)
           const way = i.paidCents >= i.totalCents ? db.payments.filter((x) => x.invoiceId === i.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
           const lines = way ? row.lines?.map((l, n) => (n === 0 ? { ...l, text: `${l.text} · ${way.method === "card" || way.method === "cash" || way.method === "check" ? paymentWayName(way, t).toLocaleLowerCase() : paymentWayName(way, t)}` } : l)) : row.lines;
-          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => router.push(`/invoice/${i.id}`)} />;
+          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => (Date.now() - billedAt.current < motion.toastArmMs ? undefined : router.push(`/invoice/${i.id}`))} />;
         })}
       </ListGroup>
     ) : null;
@@ -192,7 +202,7 @@ export function ContractStatement({
         {split ? (st.toInvoice > 0 ? row(t("c5105.notBilled"), st.toInvoice, false, "statement-to-invoice") : null) : null}
         {split || buttonSays ? null : <Divider />}
         {/* #5105: the job card's sum says what is left in whole dollars — the row stands only for cents it cannot say */}
-        {buttonSays || (split && (st.toInvoice === st.remaining || st.remaining % 100 === 0)) ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {buttonSays || (split && headRest === st.remaining) ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}
         {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
         {/* #5105: said once — not under the button that says it, nor under «Остаток» of the same sum */}
@@ -237,6 +247,7 @@ export function ContractStatement({
             onPress={() => {
               if (balanceSent) return;
               setBalanceSent(true);
+              billedAt.current = Date.now();
               if (!issue("final", st.toInvoice, "Final balance")) setBalanceSent(false);
             }}
           />

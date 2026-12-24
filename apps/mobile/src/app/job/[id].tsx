@@ -536,7 +536,7 @@ export default function JobScreen() {
   const lateCard = late ? (
     <Card>
       <StatusNote tone="bad" v="body" testID="job-overdue" action={{ label: t("c5105.open"), onPress: () => router.push(`/invoice/${late.id}`), testID: "job-overdue-open" }}>
-        {t("c5105.overdue", { n: late.number ?? "", d: daysOverdue(late.dueDate) })}
+        {tn("c5105.overdueN", daysOverdue(late.dueDate), { num: late.number ?? "", d: daysOverdue(late.dueDate) })}
       </StatusNote>
     </Card>
   ) : null;
@@ -782,6 +782,8 @@ export default function JobScreen() {
           ) : null}
           {j.amountCents > 0 || expenses.length > 0 ? (
             <ListGroup separate testID="job-money-profit">
+              {/* #5208: the sum of the receipts — only where there is more than one to add */}
+              {expenses.length > 1 ? <GroupRow testID="job-expenses-total" title={t("c5105.expTotal")} value={moneyWhole(sumCents(expenses.map((x) => x.amountCents)))} /> : null}
               <GroupRow title={t("c5105.profit")} value={profitWords} />
             </ListGroup>
           ) : null}

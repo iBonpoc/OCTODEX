@@ -3,7 +3,7 @@
  * estimate EST-0005 approved) of the demo:
  * A) «JOB-0001» over the name (the client is «‹» — else after the number), the tail of the name and «N выездов · имя» under it with
  *    «Наряд»; the sum's card «Осталось получить · Смета · Оплачено», a tap opens «Деньги»; «⌄» — a sheet «Контакты и адрес»;
- * B) five tabs «Обзор · Выезды · Деньги · Файлы · История», no counts, all seen whole at 390;
+ * B) five tabs «Обзор · Выезды · Деньги · Файлы · История», a count only on «Выезды», all seen whole at 390;
  * C) «Обзор» — «Доступ», «Впереди» (every visit to do, detailed rows), «Прибыль сейчас» → «Деньги»;
  * D) «Деньги» — the estimate, the invoices, «＋ Расход по чеку», «＋ Заказ»; «Выставлено · оплачено», «Ещё не выставлено»;
  * E) an old `?tab=` opens the new place;
@@ -233,6 +233,64 @@ async function review(h, { db, tid, vis, p, w }) {
   await open("/job/j1?tab=files");
   await tid("job-files-add").click();
   await p.waitForURL(/\/visit\//, { timeout: 8000 });
+
+  // #5208 1: «Выставить остаток» pressed twice — one invoice, and the second press does not open the row that came under it
+  await open("/job/j1?tab=money");
+  const before2 = (await h.db()).invoices.filter((i) => i.jobId === "j1").length;
+  const at = await tid("statement-bill-balance").boundingBox();
+  await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await p.waitForFunction(([k, n]) => JSON.parse(localStorage.getItem(k)).db.invoices.filter((i) => i.jobId === "j1").length === n, [KEY, before2 + 1], { timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === "/job/j1", `${w}: two presses — still on the job (${p.url()})`);
+  h.expect((await h.db()).invoices.filter((i) => i.jobId === "j1").length === before2 + 1, `${w}: one invoice`);
+  await restore();
+
+  // #5208 3: «Всего расходов» — with two receipts and more, none with one
+  await patch((d) => {
+    const x = { id: "e5208", jobId: "j1", memberId: d.me, category: "materials", vendor: "ABC Supply", amountCents: 1600, at: new Date().toISOString() };
+    d.expenses = [...d.expenses.filter((e) => e.jobId !== "j1"), x];
+  });
+  await open("/job/j1?tab=money");
+  await tid("job-money-profit").waitFor({ timeout: 5000 });
+  h.expect((await vis("job-expenses-total").count()) === 0, `${w}: one receipt — no total`);
+  await patch((d) => {
+    d.expenses = [...d.expenses, { id: "e5208b", jobId: "j1", memberId: d.me, category: "fuel", vendor: "Shell", amountCents: 2400, at: new Date().toISOString() }];
+  });
+  await open("/job/j1?tab=money");
+  h.expect((await tid("job-expenses-total").innerText()).includes("$40"), `${w}: two receipts — their sum`);
+  await restore();
+
+  // #5208 6: the card says «$201» (whole dollars) where $200.00 is left — the statement says it to the cent
+  await patch((d) => {
+    d.jobs = d.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 20050 } : j));
+    d.invoices = d.invoices.map((i) => (i.jobId === "j1" ? { ...i, kind: "final", totalCents: 50, paidCents: 50 } : i));
+  });
+  await open("/job/j1?tab=money");
+  h.expect((await tid("job-now-figure").innerText()).includes("$201"), `${w}: the card says whole dollars`);
+  h.expect((await tid("statement-remaining").innerText()).includes("$200.00"), `${w}: …and the statement the exact rest`);
+  await restore();
+
+  // #5208 7: a part paid — «Ещё не выставлено» is not «Осталось получить»
+  await patch((d) => {
+    d.invoices = d.invoices.map((i) => (i.jobId === "j1" ? { ...i, paidCents: 10000 } : i));
+  });
+  await open("/job/j1?tab=money");
+  h.expect((await tid("statement-to-invoice").innerText()).includes("$3,078"), `${w}: not billed yet`);
+  h.expect((await tid("job-now-figure").innerText()).includes("$3,320"), `${w}: left to collect — more, the part not paid`);
+  await restore();
+
+  // #5208 7: another person's deal of a salesman — an old `?tab=` shows him no sums, invoices or expenses
+  await patch((d) => {
+    d.jobs = d.jobs.map((j) => (j.id === "j1" ? { ...j, moneyHidden: true, amountCents: 0 } : j));
+  });
+  await h.seed("octo.role.v1", "sales");
+  for (const tab of ["money", "invoices", "expenses"]) {
+    await open(`/job/j1?tab=${tab}`);
+    await tid("job-screen").waitFor({ timeout: 8000 });
+    h.expect((await vis("statement-invoices").count()) + (await vis("job-expenses").count()) + (await vis("job-money-profit").count()) + (await vis("job-now-figure").count()) === 0, `${w}: sales, ?tab=${tab} — no money of another's deal`);
+  }
+  await h.seed("octo.role.v1", "director");
+  await restore();
 
   // 6) every visit over: the tail of the name stays under it
   await patch((d) => {

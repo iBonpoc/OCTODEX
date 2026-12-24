@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canStartExpense, expenseJobDefault, expenseJobOptions, expenseJobAsked } from "../src/features/expenseJobs";
 import { expenseHolds } from "../src/features/expenseEdit";
+import { plural } from "../src/i18n/translate";
 
 const db = {
   jobs: [{ id: "j1", number: "JOB-0001", title: "Gutters", propertyId: "p1", status: "scheduled", amountCents: 0 }],
@@ -72,8 +73,22 @@ describe("расход из карточки работы: ?jobId= (#5105)", () 
     expect(r.jobId).toBe("b");
     expect(r.options.jobs.map((j) => j.key)).toEqual(["b", "a"]);
   });
-  it("чужая сделка, неизвестная работа и субподрядчик без выезда там — как без ?jobId=", () => {
-    for (const [id, sub] of [["f", false], ["zz", false], ["b", true], [undefined, false]] as const) {
+  it("субподрядчик без выезда по запрошенной работе: отказ, сказано какой (#5208)", () => {
+    const r = expenseJobAsked(db, today, "b", true);
+    expect(r.jobId).toBeUndefined();
+    expect(r.refused).toBe("JOB-2");
+  });
+  it("субподрядчик и работа, которой нет на телефоне: тоже отказ, без подмены (#5208)", () => {
+    expect(expenseJobAsked(db, today, "zz", true).refused).toBe("");
+  });
+  it("«просрочен N дней» — с формой числа (#5208)", () => {
+    const at = (lang: "ru" | "en" | "es", d: number) => plural(lang, "c5105.overdueN", d, { num: "INV-1", d });
+    expect([at("ru", 1), at("ru", 2), at("ru", 5)]).toEqual(["Счёт INV-1 просрочен 1 день", "Счёт INV-1 просрочен 2 дня", "Счёт INV-1 просрочен 5 дней"]);
+    expect(at("en", 1)).toBe("Invoice INV-1 is 1 day overdue");
+    expect(at("es", 1)).toBe("Factura INV-1 vencida hace 1 día");
+  });
+  it("чужая сделка и неизвестная работа — как без ?jobId=", () => {
+    for (const [id, sub] of [["f", false], ["zz", false], [undefined, false]] as const) {
       const r = expenseJobAsked(db, today, id, sub);
       expect(r.jobId).toBeUndefined();
       expect(r.options).toBe(today);
