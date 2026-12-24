@@ -1938,9 +1938,9 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   const saveTx = async (doc: unknown) => {
     const a = txArgs(doc);
     if (newClient) {
-      const { p_version_id, ...rest } = a;
       return supabase.rpc("save_estimate_for_client", {
-        ...rest, p_op_id: op.versionId, p_from_customer_id: newClient.customerId, p_customer_id: op.customerId, p_property_id: op.propertyId, p_new_version_id: p_version_id,
+        p_estimate_id: a.p_estimate_id, p_op_id: op.versionId, p_from_customer_id: newClient.customerId, p_customer_id: op.customerId, p_property_id: op.propertyId,
+        p_new_version_id: a.p_version_id, p_title: a.p_title, p_version: a.p_version, p_options: a.p_options, p_lines: a.p_lines, p_costs: a.p_costs,
         p_base_version_id: base?.versionId ?? null, p_base_row_version: base?.rowVersion ?? null,
       });
     }
