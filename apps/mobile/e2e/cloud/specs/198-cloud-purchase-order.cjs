@@ -9,7 +9,7 @@ const { signIn, waitRows } = require("../signIn.cjs");
 const { openedDoc, closeDoc } = require("../../docView.cjs");
 
 // #5257: the answer this spec itself cuts off (route.abort) — only that exact line, any other console error still fails it
-exports.allowConsole = [/^console: Failed to load resource: net::ERR_FAILED$/];
+exports.allowConsole = [/^Failed to load resource: net::ERR_FAILED$/];
 
 exports.run = async (h, { seed, admin }) => {
   const p = h.page;
