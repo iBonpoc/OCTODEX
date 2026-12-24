@@ -39,8 +39,8 @@ describe("unit:invoiceCreditLine5161 — the final's rows", () => {
     const fin = final();
     const own = inv({ id: "own", kind: "standalone", totalCents: 9_900 });
     expect(finalLess({ invoices: [inv({}), own, fin], creditNotes: [note(50_000)] }, fin, job).prior.map((i) => i.id)).toEqual(["p1"]);
-    expect(finalLess({ invoices: [inv({}), fin], creditNotes: [note(50_000)] }, inv({}), job)).toEqual({ prior: [], creditCents: 0, adds: false });
-    expect(finalLess({ invoices: [inv({ kind: "deposit" }), fin], creditNotes: [note(50_000)] }, inv({ kind: "deposit" }), job)).toEqual({ prior: [], creditCents: 0, adds: false });
+    expect(finalLess({ invoices: [inv({}), fin], creditNotes: [note(50_000)] }, inv({}), job)).toMatchObject({ prior: [], creditCents: 0, adds: false });
+    expect(finalLess({ invoices: [inv({ kind: "deposit" }), fin], creditNotes: [note(50_000)] }, inv({ kind: "deposit" }), job)).toMatchObject({ prior: [], creditCents: 0, adds: false });
   });
 });
 
@@ -73,6 +73,19 @@ describe("unit:invoiceCreditLine5161 — change orders after the final", () => {
     const two = finalLess({ invoices: [inv({}), final({ totalCents: 90_000 })], creditNotes: [note(50_000), note(10_000)] }, final({ totalCents: 90_000 }), job);
     expect([two.creditCents, two.adds]).toEqual([60_000, true]);
     expect(finalLess({ invoices: [dep, fin], changeOrders: [co({})] }, fin, J(130_000)).adds).toBe(false);
+  });
+});
+
+describe("unit:invoiceCreditLine5161 — the word of the credit's row", () => {
+  const at = (x: string) => ({ ...note(20_000), createdAt: x }) as CreditNote;
+  it("the reduction came before this invoice — «taken off earlier invoices»; after it, or with no invoice before it — «reduced after payment»", () => {
+    const fin = final();
+    expect(finalLess({ invoices: [inv({}), fin], creditNotes: [at("2026-11-20T00:00:00Z")] }, fin, job).word).toBe("c5161.takenOff");
+    expect(finalLess({ invoices: [inv({}), fin], creditNotes: [at("2026-12-20T00:00:00Z")] }, fin, job).word).toBe("c5161.takenAfter");
+    // the only invoice, $1,000 paid, then −$200: $800 + $200 = $1,000 — there is no earlier invoice to name
+    const only = final({ totalCents: 100_000 });
+    const r = finalLess({ invoices: [only], creditNotes: [at("2026-12-20T00:00:00Z")] }, only, { id: "j", amountCents: 80_000 });
+    expect(r).toMatchObject({ prior: [], creditCents: 20_000, adds: true, word: "c5161.takenAfter" });
   });
 });
 

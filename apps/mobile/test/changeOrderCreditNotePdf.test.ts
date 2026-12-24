@@ -302,7 +302,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 how the difference is paid (th
     expect(changeOrderPayWay(db, { ...co, billedInvoiceId: "n" })).toMatchObject({ kind: "new", number: "INV-0011" });
     db.creditNotes = [{ id: "cn", number: "CN-0002", customerId: cust, jobId: co.jobId, changeOrderId: co.id, amountCents: 100, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: "2026-12-02T20:00:00Z" }];
     expect(changeOrderPayWay(db, co)).toMatchObject({ kind: "credit", number: "CN-0002" });
-    expect(text(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" }))).toContain("como reembolso a usted (CN-0002)");
+    expect(text(changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "es" }))).toContain("se descuenta de sus facturas o se le reembolsa (CN-0002)");
     expect(changeOrderPayWay(db, { ...co, status: "declined" })).toBeNull();
     expect(changeOrderPayWay(db, { ...co, amountCents: 0 })).toBeNull();
   });

@@ -55,7 +55,7 @@ export function PortalContractParts({ contract, estimateNumber, invoices }: { co
             </T>
           </RowView>
         </View>
-        {credit > 0 ? row(t("c5161.takenOff"), creditText(-credit, money), "portal-part-credit") : null}
+        {credit > 0 ? row(t("c5161.takenAfter"), creditText(-credit, money), "portal-part-credit") : null}
         {/* what the two come to — the invoices below; said only when it is so */}
         {invoiced !== null ? (
           <>

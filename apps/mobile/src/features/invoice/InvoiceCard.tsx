@@ -398,7 +398,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
           {(hasLess ? less!.prior : []).map((i) => (
             <GroupRow key={i.id} wrap testID={`invoice-less-${i.id}`} lead={{ icon: "invoice" }} title={`${t("inv.less")} ${i.number ?? ""}`.trim()} subtitle={invoiceTitle(i, t)} value={signedMoney(-i.totalCents)} chevron onPress={() => router.push(`/invoice/${i.id}`)} />
           ))}
-          {hasLess && less!.creditCents > 0 ? <GroupRow wrap testID="invoice-credit" lead={{ icon: "receipt" }} title={t("c5161.takenOff")} value={creditText(-less!.creditCents, money)} /> : null}
+          {hasLess && less!.creditCents > 0 ? <GroupRow wrap testID="invoice-credit" lead={{ icon: "receipt" }} title={t(less!.word)} value={creditText(-less!.creditCents, money)} /> : null}
           {/* the total of the rows: «К оплате» above is what is left, not this, once a part is paid (design review) */}
           {hasLess ? <GroupRow testID="invoice-parts-total" lead={{ icon: "dollar" }} title={t("doc.invoiceTotal")} value={money(inv.totalCents)} /> : null}
         </ListGroup>

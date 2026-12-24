@@ -96,7 +96,7 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
 }
 
 /** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
-export const creditThen = (v: JobTotalView): boolean => !!v.pay && !v.pay.next && v.pay.leftCents > 0 && (v.pay.back?.openCents ?? v.pay.creditDueCents) > 0;
+export const creditThen = (v: JobTotalView): boolean => !!v.pay && !(v.pay.back?.next ?? v.pay.next) && v.pay.leftCents > 0 && (v.pay.back?.openCents ?? v.pay.creditDueCents) > 0;
 
 /**
  * The credit's lines on a change order: what is issued or applied already, and — while it waits — what its approval would add («Переплата,
@@ -125,7 +125,7 @@ export function payRows(v: JobTotalView, reader: JobTotalReader, money: (c: numb
   const pre = reader === "office" ? "chg.tot" : "chg.p";
   const If = v.pending ? "If" : "";
   const due = p.back ? p.back.openCents : p.creditDueCents;
-  const dueWord = p.back && !(p.next && due === p.creditDueCents) ? (`${pre}.creditDue${If}` as DictKey) : creditDueKey({ pending: v.pending, pay: p }, reader);
+  const dueWord = p.back && !p.back.next ? (`${pre}.creditDue${If}` as DictKey) : creditDueKey({ pending: v.pending, pay: p.back ? { ...p, next: true } : p }, reader);
   const showDue = due > 0 && !(hideDue && due === p.creditDueCents);
   const done: { word: DictKey; cents: number; text: string }[] = p.back
     ? backRows(p.back, reader).map((x) => ({ ...x, text: money(x.cents) }))

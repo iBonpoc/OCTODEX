@@ -92,9 +92,9 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
     // #5161: with the parts above and rows that do not give this invoice (a change order's own invoice was voided) — the parts alone, as the
     // screen: never an arithmetic that comes to another sum
     const less = finalLess(db, inv, job);
-    const { prior, creditCents: credit } = less.adds || !hasChangeOrderParts(parts) ? less : { prior: [], creditCents: 0 };
+    const { prior, creditCents: credit } = less.adds || !hasChangeOrderParts(parts) ? less : { ...less, prior: [], creditCents: 0 };
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
-    if (credit > 0) rows.push({ cells: [esc(t("c5161.takenOff")), creditText(-credit, money)] });
+    if (credit > 0) rows.push({ cells: [esc(t(less.word)), creditText(-credit, money)] });
   }
   if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
   return rows;

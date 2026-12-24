@@ -198,7 +198,7 @@ export function ContractStatement({
             ))
           : null}
         {/* #5093: with a credit the rows must add up here, so the sum stands first even where the head says it */}
-        {hideContract ? (st.credit !== 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
+        {hideContract ? (st.credit !== 0 || (back && backRows(back, "office").length > 0) || owed.cents > 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
         {split ? (
           <View testID="statement-paid">{row(t("c5105.invPaid"), `${money(st.invoiced)} · ${money(st.paid)}`, false, "statement-invoiced")}</View>
         ) : (
@@ -208,7 +208,7 @@ export function ContractStatement({
           </>
         )}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
-        {st.credit === 0 ? null : back ? backRows(back, "office").map((x) => <View key={x.word}>{row(t(x.word), x.cents, false, "statement-credit")}</View>) : row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit")}
+        {back ? backRows(back, "office").map((x) => <View key={x.word}>{row(t(x.word), x.cents, false, "statement-credit")}</View>) : st.credit === 0 ? null : row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit")}
         {split ? (st.toInvoice > 0 ? row(t("c5105.notBilled"), st.toInvoice, false, "statement-to-invoice") : null) : null}
         {split || buttonSays ? null : <Divider />}
         {/* #5105: the job card's sum says what is left in whole dollars — the row stands only for cents it cannot say */}

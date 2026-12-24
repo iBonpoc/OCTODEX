@@ -11,9 +11,9 @@ import { approveChangeOrderCredit } from "@octo/estimating-engine";
 import { companyForPortal } from "../src/cloud/portal";
 import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
 import { makeSeed } from "../src/data/seed";
-import type { ChangeOrder, CreditNote, DB, Invoice, Job } from "../src/data/types";
+import type { ChangeOrder, CreditApplication, CreditNote, DB, Invoice, Job } from "../src/data/types";
 import { ru as ruDict } from "../src/i18n/ru";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payRows } from "../src/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payRows, payWayText } from "../src/features/changeOrder/jobTotal";
 import { coBillInvoices, seesJobMoney } from "../src/features/changeOrder/changeOrderSheetRule";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { jobFigures, jobStatement, owedByJob, wholeFigures } from "../src/features/client/nextStep";
@@ -55,7 +55,7 @@ function everywhere(db: DB, co: ChangeOrder, waiting = false, withPage = true) {
   const four = { contract: total, paid: card.pay!.paidCents, credit: card.pay!.creditCents, remaining: card.pay!.leftCents };
   expect(four.contract - four.paid - four.credit).toBe(four.remaining);
   // #5161: the lines as read: the price − paid + given back + put on another invoice = left to pay − left to give back
-  if (back) expect(four.contract - four.paid + back.returnedCents + back.movedCents).toBe(four.remaining - back.openCents);
+  if (back) expect(four.contract - four.paid + back.returnedCents + back.outCents - back.inCents).toBe(four.remaining - back.openCents);
   else explained.not++;
   if (back && four.credit !== 0) explained.yes++;
   if (!waiting) {
@@ -188,18 +188,18 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     const two = change({ id: "co2", seq: 2, amountCents: -10_000, approvedAt: "2026-11-21T00:00:00Z" });
     const want = { paidCents: 100_000, creditCents: -30_000, leftCents: 0, creditDueCents: 10_000, earlierCredit: true, next: false };
     const off = world({ jobs: [job({ amountCents: 70_000 })], invoices: [fin], changeOrders: [one, two] });
-    expect(payOf(off, two)).toEqual({ ...want, back: { returnedCents: 0, movedCents: 0, openCents: 30_000 } });
+    expect(payOf(off, two)).toEqual({ ...want, back: { returnedCents: 0, outCents: 0, inCents: 0, openCents: 30_000, next: false } });
     everywhere(off, two);
     // the first one's page says «as credit» too
     expect(changeOrderJobTotal(off, one, en, "office", TODAY)!.way).toMatchObject({ kind: "credit" });
     const wait = waitOf({ id: "co2", seq: 2, amountCents: -10_000 });
-    expect(payOf(world({ jobs: [job({ amountCents: 80_000 })], invoices: [fin], changeOrders: [one, wait] }), wait)).toEqual({ ...want, back: { returnedCents: 0, movedCents: 0, openCents: 30_000 } });
+    expect(payOf(world({ jobs: [job({ amountCents: 80_000 })], invoices: [fin], changeOrders: [one, wait] }), wait)).toEqual({ ...want, back: { returnedCents: 0, outCents: 0, inCents: 0, openCents: 30_000, next: false } });
   });
   it("С42. минус $200 и потом плюс $200 без сети, итоговый $1,000 оплачен раньше: кредит −$200 и остаток $200 — счёт плюса тоже в пути", () => {
     const fin = inv({ kind: "final", totalCents: 100_000, paidCents: 100_000, paidAt: "2026-11-10T00:00:00Z" });
     const plus = change({ id: "co2", seq: 2, amountCents: 20_000, approvedAt: "2026-11-21T00:00:00Z" });
     const off = world({ jobs: [job({ amountCents: 100_000 })], invoices: [fin], changeOrders: [change({ amountCents: -20_000 }), plus] });
-    expect(payOf(off, plus)).toEqual({ paidCents: 100_000, creditCents: -20_000, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, next: false, back: { returnedCents: 0, movedCents: 0, openCents: 20_000 } });
+    expect(payOf(off, plus)).toEqual({ paidCents: 100_000, creditCents: -20_000, leftCents: 20_000, creditDueCents: 0, earlierCredit: true, next: false, back: { returnedCents: 0, outCents: 0, inCents: 0, openCents: 20_000, next: false } });
     // С42: the minus' own card: as credit, not «taken off what is not billed yet»
     expect(changeOrderJobTotal(off, off.changeOrders![0]!, en, "office", TODAY)!.way).toMatchObject({ kind: "credit" });
     expect(jobFigures(off.jobs[0]!, off)).toMatchObject({ credit: -20_000, remaining: 20_000, coming: 20_000 });
@@ -318,8 +318,37 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
     expect(rows({ creditNotes: [note({ refundedCents: 20_000 })] })).toEqual(["Возврат клиенту $200", "Осталось оплатить $800", "Осталось вернуть $300"]);
     const i2 = (o: Partial<Invoice>) => inv({ id: "i2", totalCents: 50_000, paidCents: 50_000, creditedCents: 50_000, ...o });
     expect(rows({ creditNotes: [note({ appliedCents: 50_000 })], invoices: [inv(), i2({ kind: "standalone" })] })).toEqual(["Зачли в другой счёт $500", "Осталось оплатить $800"]);
-    expect(rows({ creditNotes: [note({ appliedCents: 50_000 })], invoices: [inv(), i2({})] })).toEqual(["Осталось оплатить $300"]);
+    const app = (o: Partial<CreditApplication> = {}) => ({ id: "a1", creditNoteId: "n1", invoiceId: "i2", amountCents: 50_000, createdAt: "", ...o }) as CreditApplication;
+    expect(rows({ creditNotes: [note({ appliedCents: 50_000 })], creditApplications: [app()], invoices: [inv(), i2({})] })).toEqual(["Осталось оплатить $300"]);
+    // credits both ways never cancel out in words: $300 of this note went to another job, $100 came from one
+    const other = i2({ id: "x", jobId: "j9", creditedCents: 30_000 });
+    const both = { creditNotes: [note({ amountCents: 30_000, appliedCents: 30_000 })], invoices: [inv(), i2({ totalCents: 10_000, paidCents: 10_000, creditedCents: 10_000 }), other] };
+    const apps = [app({ invoiceId: "x", amountCents: 30_000 }), app({ id: "a2", creditNoteId: "n9", amountCents: 10_000 })];
+    expect(rows({ ...both, creditApplications: apps })).toEqual(["Зачли в другой счёт $300", "Зачли с другой работы $100", "Осталось оплатить $500"]);
+    // the rows that say which are not here — the neutral line, no guess
+    expect(rows(both)).toEqual(["Переплата клиента +$200", "Осталось оплатить $500"]);
     expect(rows({ creditNotes: [], invoices: [i2({})], jobs: [job({ amountCents: 90_000 })], changeOrders: [change({ amountCents: 10_000, billedInvoiceId: "i2" })] })).toEqual(["Зачли с другой работы $500", "Осталось оплатить $400"]);
+  });
+  it("С55. #5161: все открытые ноты «в следующий счёт» — так и сказано, без «вернут или зачтут»; хоть одна ждёт — «осталось вернуть»", () => {
+    const two = change({ id: "co2", seq: 2, amountCents: -10_000, approvedAt: "2026-11-21T00:00:00Z" });
+    const d = (second: boolean) => world({ jobs: [job({ amountCents: 70_000 })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 })], changeOrders: [change({ amountCents: -20_000 }), two], creditNotes: [note({ amountCents: 20_000, autoCredit: true }), note({ id: "n2", changeOrderId: "co2", amountCents: 10_000, autoCredit: second })] });
+    const last = (x: DB) => { const v = changeOrderJobTotal(x, two, tFor("ru"), "office", TODAY)!; return [payRows(v, "office", (c) => `$${c / 100}`).map((q) => `${tFor("ru")(q.word)} ${q.text}`).at(-1), creditThen(v)]; };
+    expect(last(d(true))).toEqual(["Зачтём в следующий счёт $300", false]);
+    expect(owedByJob(d(true), d(true).jobs[0]!)).toEqual({ cents: 30_000, word: "c5093.next" });
+    expect(last(d(false))[0]).toBe("Осталось вернуть $300");
+  });
+  it("С56. #5161: нота сама погасит неоплаченный этап — клиенту не обещан возврат, которого не будет (ru / en / es)", () => {
+    const wait = waitOf({ amountCents: -40_000 });
+    const d = world({ jobs: [job({ amountCents: 100_000 })], invoices: [inv({ totalCents: 100_000, paidCents: 0 })], changeOrders: [wait] });
+    const v = changeOrderJobTotal(d, wait, en, "client", TODAY)!;
+    expect(v.pay).toMatchObject({ leftCents: 60_000, creditDueCents: 0 });
+    expect(payRows(v, "client", (c) => `$${c / 100}`).some((x) => x.key === "due")).toBe(false);
+    expect(v.way!.kind).toBe("credit");
+    expect((["ru", "en", "es"] as const).map((l) => payWayText(v.way!, tFor(l), "", "client"))).toEqual([
+      "Если согласуете, разница будет учтена вычетом из счетов или возвратом вам",
+      "If approved, the difference is paid: taken off your invoices or refunded to you",
+      "Si lo aprueba, la diferencia se paga: se descuenta de sus facturas o se le reembolsa",
+    ]);
   });
   it("С54. #5161: цифры не объяснить нотами (оплачено больше цены, ноты нет) — слов «вернули / зачли» нет", () => {
     const d = world({ creditNotes: [], changeOrders: [], jobs: [job({ amountCents: 200_000 })] });
@@ -383,6 +412,8 @@ describe("unit:creditRemaining5093 — a random walk", () => {
         const i = db.invoices.find((x) => x.id === list[a.index]!.id)!;
         i.paidCents += a.cents;
         i.creditedCents = (i.creditedCents ?? 0) + a.cents;
+        // as the store and the server: each credit is a row of its own
+        db.creditApplications.push({ id: id("a"), creditNoteId: db.creditNotes.at(-1)!.id, invoiceId: i.id, amountCents: a.cents, createdAt: "x" });
       }
     }
     db.changeOrders = [...db.changeOrders.filter((c) => c.id !== co.id), { ...co, status: "approved", approvedAt: clock(), ...(made ? { billedInvoiceId: made } : {}) }];
@@ -430,6 +461,7 @@ describe("unit:creditRemaining5093 — a random walk", () => {
     }
   }
   it("С36. каждое достижимое состояние: цифры складываются, остаток = долг + не выставлено, везде одно и то же; ждущие доп. работы обещают ровно то, что станет", () => {
+    Object.assign(explained, { yes: 0, not: 0 });
     const seen = { notes: 0, foreign: 0, promised: 0, promisedCredit: 0, promisedPending: 0, offline: 0, offlineCredit: 0, offlinePlus: 0 };
     for (let r = 0; r < 10_000; r++) {
       const db = world({ jobs: [1, 2].map((k) => job({ id: `j${k}`, amountCents: 100 * (1 + ri(50)) + ri(100) })), invoices: [], changeOrders: [] }) as W;
