@@ -1,5 +1,5 @@
 /**
- * e2e 5230 (docs/specs/87 §3, §5 п.4) — «Сообщения» and «Звонки» are one screen with a switch «Переписка · Звонки»:
+ * e2e 5310 (#5230; docs/specs/87 §3, §5 п.4) — «Сообщения» and «Звонки» are one screen with a switch «Переписка · Звонки»:
  * one row in «Ещё» and in the side menu, the view stays after a reload, the old /calls address opens the calls.
  */
 exports.run = async (h) => {
