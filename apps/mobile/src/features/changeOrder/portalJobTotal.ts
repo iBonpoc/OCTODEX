@@ -4,6 +4,7 @@
  * data the one model reads, then the same `changeOrderJobTotal` as the PDF and the card, in the client's words. The server
  * gives no ids: change orders are told by their seq, invoices by their place. Pure: test/portalJobTotal.test.ts.
  */
+import { sumCents } from "@octo/estimating-engine";
 import type { ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import type { ChangeOrder, DB } from "@/data/types";
 import type { DictKey } from "@/i18n";
@@ -49,12 +50,26 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
     ...(d.status === "approved" && (mine?.approvedAt ?? d.approvedAt) ? { approvedAt: mine?.approvedAt ?? d.approvedAt } : {}),
     ...(ownInvoice ? { billedInvoiceId: ownInvoice } : {}),
   };
+  // #5161: what became of the notes — the earlier ones by their sums (when the server gives them), this one by its own
+  const was = raw.creditNotesWas;
+  const own = d.status === "approved" ? d.creditNote : undefined;
   const credit = [
     // the earlier credit notes of the job — one sum is all the approval rule reads of them
-    ...(raw.creditNotesCents ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, refundedCents: 0, appliedCents: 0, autoCredit: false }] : []),
+    ...(raw.creditNotesCents
+      ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, refundedCents: was?.refundedCents ?? 0, refundSentCents: was ? was.sentCents : undefined, appliedCents: was?.appliedCents ?? 0, outCents: was?.appliedOutCents, autoCredit: was?.leftNext ?? false }]
+      : []),
     // this change order's own (the page's `creditNote`); #5093: what is left of it is the server's `remaining_cents`
-    ...(d.status === "approved" && d.creditNote ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: d.creditNote.number, amountCents: d.creditNote.amountCents, refundedCents: d.creditNote.refundedCents, appliedCents: d.creditNote.amountCents - d.creditNote.remainingCents - d.creditNote.refundedCents, autoCredit: d.creditNote.autoCredit }] : []),
+    ...(own ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: own.number, amountCents: own.amountCents, refundedCents: own.refundedCents, refundSentCents: own.refundSentCents, appliedCents: own.amountCents - own.remainingCents - own.refundedCents, outCents: own.appliedOutCents, autoCredit: own.autoCredit }] : []),
   ];
+  // where each note's credit went: to an invoice outside the job's sum, or to one of its own (the model asks only that)
+  const creditApplications = credit.flatMap((n) =>
+    n.outCents === undefined
+      ? []
+      : [
+          { id: `${n.id}-out`, creditNoteId: n.id, invoiceId: "portal-outside", amountCents: n.outCents, createdAt: "" },
+          { id: `${n.id}-in`, creditNoteId: n.id, invoiceId: invoices[0]?.id ?? "portal-outside", amountCents: sumCents([n.appliedCents, -n.outCents]), createdAt: "" },
+        ].filter((a) => a.amountCents > 0),
+  );
   const db = {
     jobs: [{ id: JOB, title: "", status: "scheduled", amountCents: raw.contractTotalCents, ...(d.estimateNumber ? { estimateId: EST } : {}) }],
     estimates: d.estimateNumber ? [{ id: EST, number: d.estimateNumber }] : [],
@@ -71,12 +86,13 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
       ...(i.dueDate ? { dueDate: i.dueDate } : {}),
       ...(i.paidAt ? { paidAt: i.paidAt } : {}),
     })),
-    creditNotes: credit.map((n) => ({ ...n, customerId: "", taxCents: 0, status: "open", createdAt: "" })),
+    creditNotes: credit.map(({ outCents: _out, ...n }) => ({ ...n, customerId: "", taxCents: 0, status: "open", createdAt: "" })),
+    creditApplications,
     pendingPayments: invoices.filter((i) => i.pendingCents > 0).map((i) => ({ id: `portal-pp-${i.id}`, invoiceId: i.id, amountCents: i.pendingCents })),
   } as unknown as DB;
   const v = changeOrderJobTotal(db, co, t, "client", raw.companyToday);
-  // #5161: of the earlier notes the server gives only the total — what became of them is not known here, so nothing is said of it
-  if (v?.pay && raw.creditNotesCents) delete v.pay.back;
+  // #5161: a server that gives only the total of the earlier notes — what became of them is not known here, so nothing is said of it
+  if (v?.pay && raw.creditNotesCents && !was) delete v.pay.back;
   // its own invoice not on the list: the number the server named
   if (v?.way && v.way.kind === "new" && !v.way.pending && !v.way.number && raw.billedInvoiceNumber) return { ...v, way: { ...v.way, number: raw.billedInvoiceNumber } };
   return v;

@@ -25,12 +25,14 @@ export function useCreditChoice(n: CreditNote | undefined) {
   const sources = canRefund ? creditRefundSources(store.db, n) : [];
   const credit = canCredit && (targets.length > 0 || !n.autoCredit);
   const refund = sources.length > 0;
+  // #5161: «Вернём деньгами» — the main step opens on «Вернуть»
+  const invoice = n.payBack && refund ? undefined : targets[0]?.invoice.number;
   return {
     canCredit,
     canRefund,
     chooses: credit || refund,
     // the main step names what opens first (§15.7: «Зачесть в INV-0042» when the client has an open invoice, else «Вернуть $X»)
-    main: targets[0]?.invoice.number ? targets[0].invoice.number : refund ? "refund" : credit ? "next" : null,
+    main: invoice ? invoice : refund ? "refund" : credit ? "next" : null,
   };
 }
 
@@ -48,7 +50,7 @@ export function CreditNoteChoice({ note, visible, onClose }: { note: CreditNote;
       const a = { creditNoteId: note.id, paymentId: c.paymentId, amountCents: c.amountCents, reason: null, key: c.key, online: store.online };
       if (c.stripe) {
         const r = await creditNoteRefundStripe(a);
-        return r.ok ? { ok: true, pending: r.status === "pending" } : r;
+        return r.ok ? { ok: true } : r;
       }
       const r = await creditNoteRefund(a);
       return r.ok ? { ok: true } : r;
@@ -59,13 +61,14 @@ export function CreditNoteChoice({ note, visible, onClose }: { note: CreditNote;
         : await creditNoteAuto({ creditNoteId: note.id, on: true, online: store.online });
     return r.ok ? { ok: true } : r;
   };
-  const done = (c: CreditChoice, a: { pending?: boolean }) => {
+  const done = (c: CreditChoice) => {
     onClose();
     haptics.success();
     if (store.mode === "cloud") void store.refresh();
     const text =
       c.kind === "refund"
-        ? t(a.pending ? "cn.done.refundPending" : "cn.done.refund", { amount: money(c.amountCents) })
+        ? // #5161: through Stripe the money is «sent» whatever its status says; a record — handed over
+          t(c.stripe ? "c5161.done.sent" : "cn.done.refund", { amount: money(c.amountCents) })
         : c.kind === "apply"
           ? t("cn.done.apply", { amount: money(c.amountCents) })
           : t("cn.done.next");

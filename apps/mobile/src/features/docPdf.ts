@@ -10,7 +10,7 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
 import { changeOrderJobTotal, creditThen, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -427,16 +427,17 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
       [
         // the sum starts from the credit: credit − refunded − applied = remaining, read down the column
         { label: t("cn.doc.amount"), value: docMoney(n.amountCents) },
-        ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
+        // #5161: handed over and sent apart, when known
+        ...backRows(noteBack(n), "client").map((x) => ({ label: t(x.word), value: docMoney(x.cents) })),
         ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
         { label: t("doc.cn.left"), value: docMoney(left), grand: true },
       ],
-      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"))}</div>` : "",
+      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : n.payBack ? t("c5161.doc.payBack") : t("cn.doc.owed"))}</div>` : "",
     ),
   );
   return sheetPage({
     lang: opts.lang,
-    kind: t("cn.title"),
+    kind: t("cn.doc.title"),
     number: n.number,
     dateLine: t("doc.cn.issuedOn", { date: docDay(n.createdAt) }),
     company,
@@ -449,15 +450,16 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
 export function creditNoteMessage(n: CreditNote, company: PortalData["company"], lang: DocLang): { text: string; subject: string } {
   const t = tFor(lang);
   const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
+  const refund = backRows(noteBack(n), "client").map((x) => `. ${t(x.word)} ${docMoney(x.cents)}`).join("");
   return {
     text: t("cn.sendText", {
       company: company.name,
       number: n.number,
       amount: docMoney(n.amountCents),
-      refunded: docMoney(n.refundedCents),
+      refund,
       applied: docMoney(n.appliedCents),
       left: docMoney(left),
-    }),
-    subject: `${t("cn.title")} ${n.number}`.trim(),
+    }) + (left && n.payBack && !n.autoCredit ? ` ${t("c5161.doc.payBack")}.` : ""),
+    subject: `${t("cn.doc.title")} ${n.number}`.trim(),
   };
 }

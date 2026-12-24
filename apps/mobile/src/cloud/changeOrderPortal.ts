@@ -29,6 +29,10 @@ export interface PortalCreditNote {
   appliedCents: number;
   remainingCents: number;
   autoCredit: boolean;
+  /** #5161: of the refund — sent by Stripe; of the credit — to an invoice outside this job's sum; given back as money. Absent — an older server */
+  refundSentCents?: number;
+  appliedOutCents?: number;
+  payBack?: boolean;
   /** the numbers of the client's invoices it was credited to */
   appliedTo: string[];
 }
@@ -49,6 +53,8 @@ export interface PortalJobTotalRaw {
   invoices: { number?: string; kind: string; totalCents: number; paidCents: number; creditedCents: number; pendingCents: number; dueDate?: string; paidAt?: string; sent: boolean }[];
   /** Σ the job's credit notes but this change order's own (that one is `creditNote`) */
   creditNotesCents: number;
+  /** #5161: what became of those; absent — not known (an older server): the page does not say it */
+  creditNotesWas?: { refundedCents: number; sentCents?: number; appliedCents: number; appliedOutCents: number; leftNext: boolean };
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
   /** #5190: it went to an invoice of its own (not the final), standing or voided since; absent — a server before that migration */
@@ -167,11 +173,23 @@ export function jobTotalFrom(x: unknown): Pick<ChangeOrderPortalData, "jobTotal"
       changeOrders,
       invoices,
       creditNotesCents: whole(r.credit_notes_cents) ? r.credit_notes_cents : 0,
+      ...notesWas(r),
       billedInvoiceNumber: str(r.billed_invoice_number),
       ...(typeof r.billed_separately === "boolean" ? { billedSeparately: r.billed_separately } : {}),
       ...(typeof r.company_today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.company_today) ? { companyToday: r.company_today } : {}),
     },
   };
+}
+
+/** #5161: a sum of the new keys: a whole number of cents, not below zero — else not given */
+const cents = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
+
+/** #5161: what became of the earlier notes — only whole sums that hold together */
+function notesWas(r: Record<string, unknown>): Pick<PortalJobTotalRaw, "creditNotesWas"> {
+  const total = cents(r.credit_notes_cents) ? r.credit_notes_cents : 0;
+  const { credit_notes_refunded_cents: back, credit_notes_sent_cents: sent, credit_notes_applied_cents: applied, credit_notes_applied_out_cents: out } = r;
+  if (!cents(back) || !cents(applied) || !cents(out) || sumCents([back, applied]) > total || out > applied) return {};
+  return { creditNotesWas: { refundedCents: back, ...(cents(sent) && sent <= back ? { sentCents: sent } : {}), appliedCents: applied, appliedOutCents: out, leftNext: r.credit_notes_left_next === true } };
 }
 
 /** the server's `credit_note` → the page's (junk — none) */
@@ -189,6 +207,9 @@ function creditNoteFrom(x: unknown): Pick<ChangeOrderPortalData, "creditNote"> {
       appliedCents: num(r.applied_cents),
       remainingCents: num(r.remaining_cents),
       autoCredit: r.auto_credit === true,
+      ...(cents(r.refund_sent_cents) && r.refund_sent_cents <= num(r.refunded_cents) ? { refundSentCents: r.refund_sent_cents } : {}),
+      ...(cents(r.applied_out_cents) && r.applied_out_cents <= num(r.applied_cents) ? { appliedOutCents: r.applied_out_cents } : {}),
+      ...(r.pay_back === true ? { payBack: true } : {}),
       appliedTo: to,
     },
   };
@@ -268,8 +289,34 @@ function localJobTotal(db: DB, co: ChangeOrder, job: DB["jobs"][number]): Portal
       sent: !!i.sentAt,
     })),
     creditNotesCents: sumCents((db.creditNotes ?? []).filter((n) => n.jobId === job.id && n.changeOrderId !== co.id).map((n) => n.amountCents)),
+    ...((was) => (was ? { creditNotesWas: was } : {}))(localNotesWas(db, job.id, co.id)),
     ...(billed ? { billedInvoiceNumber: billed } : {}),
     billedSeparately: co.status === "approved" && !!co.billedInvoiceId && !billedByFinal(db, co),
+  };
+}
+
+/** #5161: of a note — what went to an invoice outside its job's sum, as app.credit_note_out_cents; this device's rows do not give
+ *  what the note applied — not known */
+function localOutCents(db: DB, n: NonNullable<DB["creditNotes"]>[number]): number | undefined {
+  const own = new Set(contractInvoices({ invoices: db.invoices ?? [] }, n.jobId).filter((i) => i.status !== "void").map((i) => i.id));
+  const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
+  if (sumCents(apps.map((a) => a.amountCents)) !== n.appliedCents) return undefined;
+  return sumCents(apps.filter((a) => !own.has(a.invoiceId)).map((a) => a.amountCents));
+}
+
+/** #5161: the demo's sums of the job's other notes, as the server's */
+function localNotesWas(db: DB, jobId: string, coId: string): PortalJobTotalRaw["creditNotesWas"] {
+  const notes = (db.creditNotes ?? []).filter((n) => n.jobId === jobId && n.changeOrderId !== coId);
+  const open = notes.filter((n) => n.amountCents - n.refundedCents - n.appliedCents > 0);
+  const known = notes.every((n) => n.refundedCents === 0 || n.refundSentCents !== undefined);
+  const out = notes.map((n) => localOutCents(db, n));
+  if (out.includes(undefined)) return undefined;
+  return {
+    refundedCents: sumCents(notes.map((n) => n.refundedCents)),
+    ...(known ? { sentCents: sumCents(notes.map((n) => n.refundSentCents ?? 0)) } : {}),
+    appliedCents: sumCents(notes.map((n) => n.appliedCents)),
+    appliedOutCents: sumCents(out.map((x) => x ?? 0)),
+    leftNext: open.length > 0 && open.every((n) => n.autoCredit),
   };
 }
 
@@ -313,6 +360,9 @@ function localCreditNote(db: DB, co: ChangeOrder): Pick<ChangeOrderPortalData, "
       appliedCents: n.appliedCents,
       remainingCents: Math.max(0, n.amountCents - n.refundedCents - n.appliedCents),
       autoCredit: n.autoCredit,
+      ...(n.refundSentCents === undefined ? {} : { refundSentCents: n.refundSentCents }),
+      ...((out) => (out === undefined ? {} : { appliedOutCents: out }))(localOutCents(db, n)),
+      ...(n.payBack ? { payBack: true } : {}),
       appliedTo: to,
     },
   };

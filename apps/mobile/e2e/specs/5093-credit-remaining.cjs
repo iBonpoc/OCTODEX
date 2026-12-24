@@ -118,7 +118,8 @@ exports.run = async (h) => {
   has(page, ["Refund to you $500.00", "Left to pay $800.00"], "refunded, the client's page");
   h.expect(!page.includes("Left to refund"), `refunded: nothing due (${page})`);
   await h.go("/p/demo-co-5093-w");
-  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit issued +$500.00", "Credit if you approve +$100.00", "Left to pay, if approved $0.00", "Credit due to you for this change order, if approved $100.00"], "waiting, the client's page");
+  // #5161: what became of the earlier note is told now: given back, then what would be left to give back
+  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Refund to you $500.00", "Left to refund to you, if approved $100.00"], "waiting, the client's page");
   await h.shot("waiting-page");
   await h.go("/change-order/co-5093-w");
   has(await flat("co-job-credit"), ["Останется вернуть, если согласуют", "$100.00"], "waiting, the office's card");

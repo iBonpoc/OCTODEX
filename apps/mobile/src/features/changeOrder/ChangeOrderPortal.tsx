@@ -20,6 +20,7 @@ import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditThen, payRows, payWayText, showsPay } from "./jobTotal";
+import { backRows, noteBack } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
@@ -262,17 +263,18 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       {approved && data.creditNote ? (
         <View testID="cop-credit">
           <Card status={data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? "info" : "ok"}>
-            <T v="caption" tone="mut">{`${t("cn.title")} ${data.creditNote.number}`}</T>
+            <T v="caption" tone="mut">{`${t("cn.doc.title")} ${data.creditNote.number}`}</T>
             {data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? (
               <View testID="cop-credit-owed">
-                <T v="body" w="semibold">{t("chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
+                <T v="body" w="semibold">{t(data.creditNote.payBack ? "c5161.p.payBack" : "chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
               </View>
             ) : null}
-            {data.creditNote.refundedCents > 0 ? (
-              <View testID="cop-credit-refunded">
-                <T v="body">{`${t("cn.doc.refunded")}: ${money(data.creditNote.refundedCents)}`}</T>
+            {/* #5161: handed over and sent apart, when the server tells it */}
+            {backRows(noteBack(data.creditNote), "client").map((x) => (
+              <View key={x.word} testID={`cop-credit-${x.word.split(".")[1] === "back" ? "refunded" : x.word.split(".")[1]}`}>
+                <T v="body">{`${t(x.word)}: ${money(x.cents)}`}</T>
               </View>
-            ) : null}
+            ))}
             {data.creditNote.appliedCents > 0 ? (
               <View testID="cop-credit-applied">
                 <T v="body">{`${t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") })}: ${money(data.creditNote.appliedCents)}`}</T>

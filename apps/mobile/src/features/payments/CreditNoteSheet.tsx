@@ -5,7 +5,7 @@
  * where it goes (the client's open invoices and «в следующий счёт»;
  * the job's payments — card •••• 4242 · cash · check · Zelle), `MoneyField` (in parts); then the confirmation — money that
  * left or a credit cannot be taken back from the phone (rule 5: a confirmation, no «Вернуть» toast). The main way is «Зачесть»
- * when the client has an open invoice, else «Вернуть». Offline — the actions are inactive with words why (rule 6; the doors
+ * when the client has an open invoice, else «Вернуть»; «Вернём деньгами» (#5161) — «Вернуть». Offline — the actions are inactive with words why (rule 6; the doors
  * are the server's only). The server decides; the sheet shows our words for its answer (cn.err.*).
  */
 import { paymentWayName } from "@/features/payments/payWays";
@@ -30,7 +30,7 @@ export type CreditChoice =
   | { kind: "refund"; paymentId: ID; amountCents: number; key: string; stripe: boolean }
   | { kind: "apply"; invoiceId: ID; amountCents: number }
   | { kind: "auto" };
-export type CreditAnswer = { ok: true; pending?: boolean } | { ok: false; error: CreditNoteError };
+export type CreditAnswer = { ok: true } | { ok: false; error: CreditNoteError };
 
 const NEXT = "next";
 /** each way of paying its own picture in one list (rule 32) */
@@ -56,7 +56,7 @@ export function CreditNoteSheet({
   canRefund: boolean;
   canCredit: boolean;
   send: (c: CreditChoice) => Promise<CreditAnswer>;
-  onDone: (c: CreditChoice, a: { pending?: boolean }) => void;
+  onDone: (c: CreditChoice) => void;
 }) {
   const { t, money, day } = useI18n();
   const left = creditLeft(note);
@@ -64,7 +64,8 @@ export function CreditNoteSheet({
   const sources = canRefund ? creditRefundSources(db, note) : [];
   const ways = [...(canCredit ? (["apply"] as const) : []), ...(canRefund && sources.length ? (["refund"] as const) : [])];
   // the main way: «Зачесть» when the client has an open invoice (or no refund is possible), else «Вернуть» (§15.7)
-  const first = (): "apply" | "refund" => (targets.length || !ways.includes("refund") ? "apply" : "refund");
+  // #5161: «Вернём деньгами» — «Вернуть» first
+  const first = (): "apply" | "refund" => (ways.includes("refund") && (note.payBack || !targets.length) ? "refund" : "apply");
   const [way, setWay] = useState<"apply" | "refund">(first);
   const [target, setTarget] = useState<string>(targets[0]?.invoice.id ?? NEXT);
   const [source, setSource] = useState<string | undefined>(sources[0]?.payment.id);
@@ -129,7 +130,7 @@ export function CreditNoteSheet({
     const r = await send(c);
     sending.current = false;
     setBusy(false);
-    if (r.ok) onDone(c, { pending: r.pending });
+    if (r.ok) onDone(c);
     else {
       setErr(r.error);
       // a final «no»: nothing kept under this key — the next try is a new refund; anything else resumes the same one

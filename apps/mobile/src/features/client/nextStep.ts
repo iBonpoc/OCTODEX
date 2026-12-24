@@ -174,7 +174,9 @@ export function owedByJob(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): 
 export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }, back?: MoneyBack | null): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
   const round = (c: number) => dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber();
   const credit = f.credit ?? 0;
-  const parts = back ? sumCents([round(back.returnedCents), round(back.outCents), -round(back.inCents), round(back.openCents)]) : -round(credit);
+  // #5161: «отдали» and «отправили» are two lines — each rounded by itself
+  const given = back ? (back.sentCents === undefined ? round(back.returnedCents) : sumCents([round(sumCents([back.returnedCents, -back.sentCents])), round(back.sentCents)])) : 0;
+  const parts = back ? sumCents([given, round(back.outCents), -round(back.inCents), round(back.openCents)]) : -round(credit);
   const cents = { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
   if (credit !== 0) {
     const w = { contract: round(f.contract), paid: round(f.paid), credit: round(credit) };

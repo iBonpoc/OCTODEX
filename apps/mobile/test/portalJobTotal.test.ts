@@ -32,6 +32,11 @@ function serverJson(raw: NonNullable<ReturnType<typeof localChangeOrderPortal>>[
     credit_notes_cents: raw!.creditNotesCents,
     billed_invoice_number: raw!.billedInvoiceNumber ?? null,
     billed_separately: raw!.billedSeparately,
+    credit_notes_refunded_cents: raw!.creditNotesWas?.refundedCents,
+    credit_notes_sent_cents: raw!.creditNotesWas?.sentCents,
+    credit_notes_applied_cents: raw!.creditNotesWas?.appliedCents,
+    credit_notes_applied_out_cents: raw!.creditNotesWas?.appliedOutCents,
+    credit_notes_left_next: raw!.creditNotesWas?.leftNext,
   };
 }
 
@@ -63,7 +68,7 @@ describe("unit:portalJobTotal", () => {
     expect(b.rows.map((r) => [r.label, r.cents])).toEqual(a.rows.map((r) => [r.label, r.cents]));
     // #5093: the credit applied ($50.00, another job's) has its own figure and is not left to pay
     const sum = b.rows.at(-1)!.cents;
-    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, outCents: 0, inCents: 5000, openCents: 0, next: false } });
+    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, sentCents: 0, outCents: 0, inCents: 5000, openCents: 0, next: false } });
     // and the PDF's model on the whole data says the same — rows, payments, how (code review)
     const pdf = changeOrderJobTotal(db, sent, en)!;
     expect(b.rows.map((r) => [r.kind, r.label, r.cents])).toEqual(pdf.rows.map((r) => [r.kind, r.label, r.cents]));
