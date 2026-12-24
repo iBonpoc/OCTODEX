@@ -160,6 +160,30 @@ describe("unit:gutterDsUndo5159 — a refusal is remembered as one taken off by 
     const back = takeBackDs(short, { was, next }, O.spacingIn);
     expect([back.downspouts.length, off(back)]).toEqual([1, 0]);
   });
+  it("a length typed wrong, «Вернуть», the right length again: the only downspout stays (the count never takes off one that stands)", () => {
+    const c = new Canvas().add(run("a", [0, 0], [ft(36), 0]));
+    const own = c.now.downspouts[0]!.id;
+    c.len("a", ft(60)).back();
+    expect([c.now.downspouts.length, off(c.now)]).toEqual([1, 1]);
+    for (const l of [36, 35, 20]) expect(c.len("a", ft(l)).now.downspouts.map((x) => x.id)).toEqual([own]);
+    // longer again than one is enough for: the refusal still holds, nothing is put
+    expect(c.len("a", ft(60)).now.downspouts).toHaveLength(1);
+    // more than the refused one is wanted: the rest is put
+    expect(c.len("a", ft(100)).now.downspouts).toHaveLength(2);
+  });
+  it("three walls drawn, «Вернуть», the exact lengths typed: never without a downspout, no more than the length wants", () => {
+    const c = new Canvas().add(run("a", [0, 0], [ft(36), 0])).add(run("b", [ft(36), 0], [ft(36), ft(26)])).add(run("c", [ft(36), ft(26)], [0, ft(26)]));
+    c.back();
+    expect([c.now.downspouts.length, off(c.now)]).toEqual([1, 2]);
+    for (const [id, l] of [["a", 30], ["b", 20], ["c", 28], ["a", 5], ["c", 5]] as const) expect(c.len(id, ft(l)).now.downspouts).toHaveLength(1);
+  });
+  it("taken off by hand, then made shorter: what stands stays while the length wants it; more than it wants — comes off", () => {
+    const c = new Canvas().add(run("a", [0, 0], [ft(110), 0]));
+    c.edit(removeElement(c.now, c.now.downspouts[0]!.id));
+    expect([c.now.downspouts.length, off(c.now)]).toEqual([2, 1]);
+    expect(c.len("a", ft(70)).now.downspouts).toHaveLength(2);
+    expect(c.len("a", ft(36)).now.downspouts).toHaveLength(1);
+  });
   it("lines joined (the counts of the old lines go to 0): «Вернуть» brings the counts back, not twice", () => {
     const c = new Canvas().add(run("a", [0, 0], [ft(36), 0])).add(run("b", [ft(56), 0], [ft(92), 0]));
     for (const id of ["a", "b"]) c.edit(removeElement(c.now, c.now.downspouts.find((x) => x.runId === id)!.id));

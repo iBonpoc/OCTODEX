@@ -112,7 +112,7 @@ function atFreeEnd(d: Drawing, s: DrawnDownspout, edgeIn: number): boolean {
 
 /**
  * Put the downspouts of the chains a change touched (`before`: the drawing before the change; none — every chain). A chain wants
- * ⌈length ÷ spacing⌉ − (those by hand) − (the removed ones, counted on its gutters). Its automatic downspouts: the ones that stand
+ * ⌈length ÷ spacing⌉ − (those by hand) − (the removed ones, counted on its gutters), but never fewer than stand while the length needs them. Its automatic downspouts: the ones that stand
  * where they belong (a free end, or the evenly spread places) stay as they are, id and all; the others move to the places that are
  * lacking; the missing ones are put; taken off — only when the chain wants FEWER than it has (shorter, joined, split), the ones that
  * do not stand at a free end and nearest the middle first. No place for one is never a reason to take one off. Nothing is put in a
@@ -143,7 +143,10 @@ export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, f
     const manual = here.filter((s) => !s.auto);
     const autos = here.filter((s) => s.auto);
     const removed = removedOf(runs);
-    const want = Math.max(0, dsNeed(total, o.spacingIn) - manual.length - removed);
+    // the count keeps the program from PUTTING one again; it never takes off one that stands: a line made shorter needs fewer, and the
+    // refused one is the first of those — «36′ → 60′ → «Вернуть» → 36′» keeps its only downspout (review of #5159)
+    const lacks = Math.max(0, dsNeed(total, o.spacingIn) - manual.length);
+    const want = Math.max(lacks - removed, Math.min(autos.length, lacks));
     const slots = placesFor(next, runs, want, o, manual);
     const onSlot = (s: DrawnDownspout) => slots.some((sl) => sl.runId === s.runId && Math.abs(sl.atIn - s.atIn) <= 1);
     // the ones that stand right stay; when the water still runs too far with a downspout left at its old free end, only the places count
