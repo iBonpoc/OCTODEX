@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { changesClient, clientOfSave, clientOpened, dropClientSave, unsentClient, withFirstClient, withSentClient } from "../src/data/estimateClient";
+import { changesClient, clientOfSave, clientToFollow, clientOpened, dropClientSave, unsentClient, withFirstClient, withSentClient } from "../src/data/estimateClient";
 import { withEstimateBase } from "../src/data/estimateBase";
 import { dependentsOf } from "../src/data/outboxDeps";
 import type { OwnedItem } from "../src/data/outboxOwner";
@@ -45,6 +45,25 @@ describe("unit:estimateClient — what a save says", () => {
     expect(clientOfSave(db, at("A"), { ...second, from: { ...second, unsent: at("A") } }, false)).toEqual({ ...second, from: at("A") });
     // …the same client given by another phone and read here: nothing is unsent, a later change elsewhere stays
     expect(clientOfSave(db, at("A"), { ...at("V"), from: at("V") }, false)).toEqual({ ...at("A"), from: at("A") });
+  });
+  it("С6: the open editor takes the estimate's new client only while the person chose none himself", () => {
+    const follow = (live: string, shown: string, from: string, locked = false) => clientToFollow(db, at(live), at(shown), at(from), locked);
+    expect(follow("B", "A", "A")).toEqual(at("B"));
+    expect(follow("A", "A", "A")).toBeUndefined();
+    // chosen here: kept, the server decides at the save
+    expect(follow("B", "V", "A")).toBeUndefined();
+    // chosen here and saved elsewhere the same: nothing to change
+    expect(follow("V", "V", "A")).toBeUndefined();
+    // one that went out keeps its client whatever the editor shows
+    expect(follow("B", "V", "A", true)).toEqual(at("B"));
+    // another address of the same client
+    expect(clientToFollow(db, { customerId: "A", propertyId: "A-second" }, at("A"), at("A"), false)).toEqual({ customerId: "A", propertyId: "A-second" });
+    // a new estimate, or an editor that does not know what it began from
+    expect(clientToFollow(db, undefined, at("A"), at("A"), false)).toBeUndefined();
+    expect(clientToFollow(db, at("B"), at("A"), undefined, false)).toBeUndefined();
+  });
+  it("С10: opened with a client the server refused — the lines are his: the editor does not pass them to another one", () => {
+    expect(clientToFollow(db, at("B"), at("V"), { ...at("V"), unsent: at("A") }, false)).toBeUndefined();
   });
   it("the estimate remembers the client the server knows, through several changes, until it is his again", () => {
     expect(unsentClient(at("A"), at("V"), at("A"))).toEqual(at("A"));

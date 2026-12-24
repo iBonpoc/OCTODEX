@@ -5,6 +5,7 @@
  * - С4: the client chosen here (nobody changed him there) and his lines — saved together;
  * - С2: another client chosen here and one there — the server keeps its own, the lines of the chosen one are not there, ONE card with the last edit;
  *   the estimate's screen opens from it.
+ * - С6: an open editor nobody edited in — the client changed there: the new one on the screen, said once, no edit made of it.
  * The data is this run's own (rule 19, CHECKS §9 п.6), made through psql (DB_URL, as 2657).
  */
 const { execFileSync } = require("node:child_process");
@@ -76,4 +77,16 @@ exports.run = async (h, { seed, admin }) => {
   const left = await p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]").length, OUTBOX_KEY);
   h.expect(left === 0, `the queue is empty (${left})`);
   await h.shot("card");
+
+  // С6: the editor is open with nothing edited, another phone gives the estimate to another client
+  await h.go(`/estimate/new?id=${est.chosen.id}`);
+  const client = p.getByTestId("est-client-card").locator("visible=true").first();
+  await client.filter({ hasText: `Nightly 5245 mine ${run}` }).waitFor({ timeout: 20000 });
+  psql(`update public.estimates set customer_id = '${who.theirs.customerId}', property_id = '${who.theirs.propertyId}' where id = '${est.chosen.id}';`);
+  await p.evaluate(() => window.dispatchEvent(new Event("online")));
+  await client.filter({ hasText: `Nightly 5245 theirs ${run}` }).waitFor({ timeout: 30000 });
+  await p.getByTestId("toast-text").filter({ hasText: "У сметы сменили клиента" }).locator("visible=true").first().waitFor({ timeout: 5000 });
+  const edits = await p.evaluate((id) => Object.keys(localStorage).filter((k) => k.startsWith("octo.drafts.") && (localStorage.getItem(k) ?? "").includes(`edit|${id}`)), est.chosen.id);
+  h.expect(edits.length === 0, `С6: no edit is made of it (${edits.join(",")})`);
+  await h.shot("client-changed");
 };

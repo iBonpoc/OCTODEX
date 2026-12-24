@@ -847,6 +847,7 @@ export const ru = {
   "ue.save": "Сохранить",
   "ue.saveSend": "Сохранить и отправить",
   "ue.saved": "Смета сохранена: {name}",
+  "ue.clientChanged": "У сметы сменили клиента: {name}",
   "ue.savedLinked": "Смета сохранена: {name} · лид привязан к клиенту",
   "ue.empty": "Добавьте хотя бы одну позицию с названием",
   "ue.catalogSearch": "Поиск в каталоге",

@@ -2,7 +2,8 @@
  * #2381 (К1, «сессия правки»; ревью 2): what the estimate editor does with an edit of a SAVED estimate — pure, unit-tested
  * (test/editSession.test.ts); the screen (app/estimate/new.tsx) only asks and acts. Spec: notes/review-v2/k1-2381-stage0.md §4, §10–11.
  */
-import type { Estimate } from "@/data/types";
+import { isStaleVersion } from "@/data/estimateClient";
+import type { Estimate, EstimateBase } from "@/data/types";
 
 /**
  * Р6: an estimate's own save mark — `doc.savedAt` (the document carries it: `saveEstimate` writes it; the server keeps it in
@@ -68,6 +69,17 @@ export const gateBeforeSave = (p: { isEdit: boolean; live?: Live; base?: string;
 
 /** at the opening, when this estimate's edits are on the phone (asked once) */
 export const gateAtOpen = (p: { hasEditDraft: boolean; live?: Live; base?: string; storeLoaded: boolean }): Gate => (p.hasEditDraft ? gate(p.live, p.base, p.storeLoaded) : "go");
+
+/**
+ * #795, #5245: the server's version a save says it was made from. The one now on the phone when the person was asked about that very save and
+ * answered «Мои правки» (`mine`), or when it is still the save the edit began from (the same mark, a draft) and only its version moved — this
+ * phone's own save sent after the editor opened. Not a draft any more — someone sent it meanwhile: a conflict, as before. Else the one the edit began from: the server decides. Lines the server refused have no version of theirs.
+ */
+export function baseOfSave(p: { base?: EstimateBase; mark?: string; live?: Pick<Estimate, "doc" | "serverVersion" | "status">; mine: boolean }): EstimateBase | undefined {
+  const now = p.live?.serverVersion;
+  if (!now || isStaleVersion(p.live)) return p.base;
+  return p.mine || (p.live?.status === "draft" && !!p.mark && p.mark === markOf(p.live)) ? now : p.base;
+}
 
 /** Р4: the conflict's answer — only «Мои правки» is mine; «Назад», Esc (null) and «Их версию» are not */
 export const takeMine = (k: string | null): boolean => k === "mine";

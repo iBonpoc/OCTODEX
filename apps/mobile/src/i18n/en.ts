@@ -848,6 +848,7 @@ export const en: Dict = {
   "ue.save": "Save",
   "ue.saveSend": "Save and send",
   "ue.saved": "Estimate saved: {name}",
+  "ue.clientChanged": "Estimate client changed: {name}",
   "ue.savedLinked": "Estimate saved: {name} · lead linked to the client",
   "ue.empty": "Add at least one line with a name",
   "ue.catalogSearch": "Search the catalog",
