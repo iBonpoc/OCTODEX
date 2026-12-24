@@ -40,6 +40,17 @@ export function clientOfSave(
   return samePair(from, given) ? { ...now, from: now } : { customerId: given.customerId, propertyId: given.propertyId, from };
 }
 
+/**
+ * #5245 С6: the client an open editor goes over to. The estimate has another one now (a moved lead, an edit on another phone) and the person
+ * chose none here — the save would leave the estimate's own (clientOfSave), so the screen, the tax and the Terms are his already. Undefined —
+ * nothing to change, or the choice is the person's.
+ */
+export function clientToFollow(db: Pick<DB, "customers">, live: EstimateClientAt | undefined, shown: EstimateClientAt, from: EstimateClientOpened | undefined, locked: boolean): EstimateClientAt | undefined {
+  if (!live || !from || samePair(live, shown)) return undefined;
+  const now = { customerId: live.customerId, propertyId: live.propertyId };
+  return samePair(clientOfSave(db, live, { ...shown, from }, locked), now) ? now : undefined;
+}
+
 /** the client the server knows, while the phone shows another one chosen here (none — they are the same) */
 export function unsentClient(prev: Pick<Estimate, "customerId" | "propertyId" | "clientUnsent"> | undefined, at: EstimateClientAt, from: EstimateClientAt | undefined): EstimateClientAt | undefined {
   if (!prev || !from) return undefined;
