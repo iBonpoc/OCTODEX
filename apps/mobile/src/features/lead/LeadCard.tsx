@@ -226,6 +226,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
       onContact={onFoldContact}
       onMail={(url) => touch("email", url)}
+      onEditPeople={canEditPeople ? () => open_({ kind: "people" }) : undefined}
       onAdd={canEditPeople ? (what) => { backToInfo.current = true; open_({ kind: "people", people: what }); } : undefined}
       facts={<LeadFacts l={l} inFold onEdit={open_} />}
     />
@@ -595,9 +596,15 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         statusLine
         // #5105 (lead1): the source, its price and who works it — one line under the name; the request — one card over the sections
         subtitle={[src?.name, office && l.costCents ? t("c5105.lead.cost", { v: moneyWhole(l.costCents) }) : undefined, assignee ? t("c5105.lead.works", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")].filter(Boolean).join(" · ")}
-        summary={<LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} />}
         edit={{ a11y: t("common.edit"), icon: "pencil", testID: "lead-edit", onPress: () => open_({ kind: "request" }) }}
-        now={nowCard}
+        // the step's card (820/1280), then the request — both over the sections, in the left column (not `summary`: at 1280 that
+        // takes the right column with the person's row, and the number is cut)
+        now={
+          <View style={{ gap: space[3] }}>
+            {nowCard}
+            <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} />
+          </View>
+        }
         sections={sections}
         section={section}
         onSection={onSection}

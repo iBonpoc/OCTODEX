@@ -40,8 +40,11 @@ export function ObjectFold({
   onAdd,
   plainPeople,
   onPlace,
+  onEditPeople,
   testID,
 }: {
+  /** #5105 (the lead): a press on a phone, the mail or a person opens the people's sheet */
+  onEditPeople?: () => void;
   /** #5105 (the lead): a press on an address opens it for editing */
   onPlace?: (id: string) => void;
   /** #5105 (the job): «Контакты · 2», «Адрес» in place of the common words */
@@ -105,6 +108,7 @@ export function ObjectFold({
                 testID={`${testID}-phone-${i}`}
                 title={ph.number}
                 subtitle={t(PHONE_KEY[ph.label] ?? "phone.other")}
+                onPress={onEditPeople}
                 actions={[
                   { icon: "phone", a11y: `${t("client.call")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-call`, onPress: () => open(w.find((a) => a.kind === "call"), ph.personId) },
                   ...(ph.sms ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-sms`, onPress: () => open(w.find((a) => a.kind === "sms"), ph.personId) }] : []),
@@ -117,6 +121,7 @@ export function ObjectFold({
               testID={`${testID}-mail`}
               title={p.email}
               subtitle={t("co.email")}
+              onPress={onEditPeople}
               // #4283 (design review): the mail as the client's panel — its circle on the right, the same action as the phones'
               actions={[{ icon: "mail", a11y: `${t("cl6.writeMail")}: ${p.email}`, testID: `${testID}-mail-send`, onPress: () => { const m = contactActions({ email: p.email }, os).find((a) => a.kind === "email"); if (m && onMail) onMail(m.url); else open(m); } }]}
             />
@@ -130,6 +135,7 @@ export function ObjectFold({
                 lead={plainPeople ? undefined : { initials: initials(o.name) }}
                 title={o.name}
                 subtitle={[t(`person.role.${o.role}` as DictKey), ph?.number].filter(Boolean).join(" · ")}
+                onPress={onEditPeople}
                 subtitleLines={2}
                 // #4283 (design review): another person's mobile gets the SMS circle too — as in the client's panel
                 actions={ph ? [

@@ -106,6 +106,7 @@ exports.run = async (h) => {
   const txt = await estimates();
   h.expect(!/\$\d/.test(txt), `technician: no lead cost, no estimate sums (${txt.slice(0, 200)})`);
   await h.go(`/lead/${est.leadId}`);
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
   await p.getByTestId("lead-work").locator("visible=true").first().waitFor();
   h.expect(!/\$\d/.test(await p.getByTestId("lead-work").locator("visible=true").first().innerText()), "technician: no lead cost in «Кто ведёт»");
   await h.shot("lead-tech");

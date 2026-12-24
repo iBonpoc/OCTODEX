@@ -173,24 +173,26 @@ exports.run = async (h) => {
     const hd = await objHead(p, "lead-screen", "lead-header");
     h.expect(/Новый/.test(hd.status) && hd.row && hd.above && !hd.statusUnder, `the lead's status in the kind line over the name (${JSON.stringify(hd)})`);
   }
-  {
-    const w = await inFold("lead-work", "lead-fold");
-    h.expect(w.all === 1 && w.fold === 1, `«Кто ведёт» left «Обзор» — only in «⌄» (${JSON.stringify(w)})`);
-  }
+  h.expect((await count("lead-work")) === 0, "«Кто ведёт» is not in «Обзор»");
   await tid("lead-header-toggle").click();
   await tid("lead-fold").waitFor({ timeout: 5000 });
   for (const g of ["people", "places", "facts"]) h.expect((await count(`lead-fold-${g}`)) === 1, `the lead's «⌄»: ${g}`);
+  {
+    const w = await inFold("lead-work", "lead-fold");
+    h.expect(w.all === 1 && w.fold === 1, `«Кто ведёт» — once, in «⌄» (${JSON.stringify(w)})`);
+  }
   h.expect((await count("lead-fold-mail")) === 1 && (await count("lead-fold-phone-0-call")) === 1, "the lead's phone and mail in «⌄»");
   h.expect(/Ventura/.test(await tid("lead-fold-places").innerText()), "the lead's address in «⌄»");
   h.expect(/Thumbtack/.test(await tid("lead-fold-facts").innerText()), "«Сведения»: the source");
   h.expect(!/Water heater is leaking/.test(await tid("lead-fold").innerText()), "the request is not in «⌄»");
   await h.shot("lead-fold");
-  // #4283: 1280 — no summary, so the right 360 is kept empty: the lead's contact row and «⌄» end where the other screens' left column ends
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-fold"));
+  // #4283: 1280 — no summary, so the right 360 is kept empty: the lead's contact row ends where the other screens' left column ends
   if (h.layout.width >= 1280) {
     const room = await tid("lead-screen-room").boundingBox();
-    const fold = await tid("lead-fold").boundingBox();
+    const card = await tid("lead-request").boundingBox();
     const row = await tid("lead").boundingBox(); // 1280: the contact row (the bar is a phone's)
-    h.expect(room && room.width >= 359 && fold.x + fold.width <= room.x + 0.5 && row.x + row.width <= room.x + 0.5, `the lead at 1280: «⌄» and the row left of the empty 360 (${JSON.stringify({ room, fold: fold.x + fold.width, row: row.x + row.width })})`);
+    h.expect(room && room.width >= 359 && card.x + card.width <= room.x + 0.5 && row.x + row.width <= room.x + 0.5, `the lead at 1280: the request and the row left of the empty 360 (${JSON.stringify({ room, card: card.x + card.width, row: row.x + row.width })})`);
   } else h.expect((await p.getByTestId("lead-screen-room").count()) === 0, "390 / 820: no empty room on the right");
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
