@@ -24,6 +24,7 @@ import { foldGroups, foldPeople } from "./rule";
 const PHONE_KEY: Record<string, DictKey> = { mobile: "phone.mobile", home: "phone.home", work: "phone.work", other: "phone.other" };
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
+/** `addr` empty — «no address yet»: no route circle; the row is there to be pressed (`onPlace`) */
 export type FoldPlace = { id: string; title: string; sub?: string; addr: string };
 
 export function ObjectFold({
@@ -38,8 +39,11 @@ export function ObjectFold({
   placesTitle,
   onAdd,
   plainPeople,
+  onPlace,
   testID,
 }: {
+  /** #5105 (the lead): a press on an address opens it for editing */
+  onPlace?: (id: string) => void;
   /** #5105 (the job): «Контакты · 2», «Адрес» in place of the common words */
   peopleTitle?: string;
   placesTitle?: string;
@@ -151,7 +155,8 @@ export function ObjectFold({
               title={pl.title}
               subtitle={pl.sub}
               subtitleLines={2}
-              actions={[{ icon: "route", a11y: `${t("client.route")}: ${pl.addr}`, testID: `${testID}-place-${pl.id}-route`, onPress: () => open(contactActions({ addr: pl.addr }, os).find((a) => a.kind === "map")) }]}
+              onPress={onPlace ? () => onPlace(pl.id) : undefined}
+              actions={!pl.addr ? [] : [{ icon: "route", a11y: `${t("client.route")}: ${pl.addr}`, testID: `${testID}-place-${pl.id}-route`, onPress: () => open(contactActions({ addr: pl.addr }, os).find((a) => a.kind === "map")) }]}
             />
           ))}
         </ListGroup>
