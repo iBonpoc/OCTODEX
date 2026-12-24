@@ -9,6 +9,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { sheetGone } = require("../sheet.cjs");
+const { pressUndo } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -51,7 +52,7 @@ exports.run = async (h) => {
   await marked(true);
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="expense-row-x2"]')].some((e) => e.offsetParent && /−\$88(?!\d)/.test(e.innerText)), null, { timeout: 5000 });
   // С1б: «Вернуть» puts the old sum back
-  await p.getByText("Вернуть", { exact: true }).locator("visible=true").first().click();
+  await pressUndo(p); // not before the toast takes a press (CHECKS §9 №31, 64, 211)
   await saved({ amountCents: 88400 });
   await marked(false);
 

@@ -28,6 +28,8 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [] }: { sub
   // #3072 (design + crm review): pin and delete — one «⋯» per note (no trash beside the pin to miss); «Удалить» red and last, «Вернуть»
   const moreRefs = useRef<Record<string, React.ComponentRef<typeof View> | null>>({});
   const [moreAt, setMoreAt] = useState<{ id: string; box: { x: number; y: number; w: number; h: number } } | null>(null);
+  // the pick runs after the menu has closed and reset `moreAt` (#743, menuPick): the note is kept here (#5189)
+  const menuFor = useRef<string | null>(null);
   const subjects = [{ type: subjectType, id: subjectId }, ...extraSubjects];
   const notes = db.notes
     .filter((n) => subjects.some((s) => s.type === n.subjectType && s.id === n.subjectId))
@@ -85,7 +87,10 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [] }: { sub
                 <IconButton
                   icon="more"
                   label={`${t("lead.more")}: ${n.body.slice(0, 40)}`}
-                  onPress={() => moreRefs.current[n.id]?.measureInWindow((x: number, y: number, w: number, h: number) => setMoreAt({ id: n.id, box: { x, y, w, h } }))}
+                  onPress={() => {
+                    menuFor.current = n.id;
+                    moreRefs.current[n.id]?.measureInWindow((x: number, y: number, w: number, h: number) => setMoreAt({ id: n.id, box: { x, y, w, h } }));
+                  }}
                 />
               </View>
             </RowView>
@@ -107,8 +112,7 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [] }: { sub
           ];
         })()}
         onSelect={(k) => {
-          const n = notes.find((x) => x.id === moreAt?.id);
-          setMoreAt(null);
+          const n = notes.find((x) => x.id === menuFor.current);
           if (!n) return;
           if (k === "pin") store.updateNote(n.id, { pinned: !n.pinned });
           else toast.show(t("notes.deleted"), store.updateNote(n.id, { deleted: true }));
