@@ -333,6 +333,7 @@ export const knownUnitCost = (it: CatalogItem): number | undefined => (it.kind =
  * #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line. The item may
  * have lost it already (migration 20261226180000): then the part's own sample price tells it, with the item's supplier tax. $0 on such an
  * item stays: a person may have typed it, and it can not be told from the made-up one.
+ * A typed cost that is exactly the part's sample price is taken for the made-up one: the line says «нет себестоимости» again, never a wrong sum.
  */
 export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number; unit: string; source?: object }): boolean => {
   const it = catalog.find((c) => c.id === l.catalogItemId);

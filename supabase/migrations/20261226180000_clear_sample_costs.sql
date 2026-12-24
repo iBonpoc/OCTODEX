@@ -7,16 +7,24 @@
 --    signed or locked estimate is not touched; no price of a line changes. The line's item is read from the document (`calc_inputs`): the app
 --    never fills estimate_line_items.catalog_item_id.
 -- Data only: no column, no function (rule 16 — an older phone reads «no cost», as for any item without one).
--- rule16: small (an update of the sample items only — tens per company; both price list tables are locked first, in the phones' order, to the
--- end of the transaction: a cost typed at the same moment is seen or waits, never wiped; the phones' writes wait for it; not taken in 5 s —
--- the migration fails whole and is run again; one block — all or nothing)
+-- rule16: small (an update of the sample items only — tens per company; both price list tables are locked first, to the end of the
+-- transaction: a cost typed at the same moment is seen or waits, never wiped. The phones write the two in either order, so both are taken at
+-- once or not at all (nowait, again in 0.2 s, up to 10 s): no deadlock. Not taken — the migration fails whole and is run again)
 do $$
 declare
   v_items int;
   v_lines int;
 begin
   perform set_config('lock_timeout', '5s', true);
-  lock table public.catalog_items, public.catalog_item_costs in share row exclusive mode;
+  for n in 1..50 loop
+    begin
+      lock table public.catalog_items, public.catalog_item_costs in share row exclusive mode nowait;
+      exit;
+    exception when lock_not_available then -- what was taken of the two is given back
+      if n = 50 then raise; end if;
+      perform pg_sleep(0.2);
+    end;
+  end loop;
   create temporary table made_up on commit drop as
   select i.id as item_id, i.company_id,
          app.item_price_millicents(c.unit_cost_millicents, c.vendor_tax_bps, 0) as line_cost_cents
