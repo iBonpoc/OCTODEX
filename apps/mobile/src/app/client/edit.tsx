@@ -28,13 +28,13 @@ import {
 } from "@/features/clientForm";
 import { TextField } from "@/ui/controls";
 import { MultiValueField } from "@/ui/multiValueField";
-import { isOptionalField } from "@/features/requiredFields";
+import { requiredIds } from "@/features/requiredFields";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { FieldRow } from "@/ui/pairs";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { Anchored, useRequiredForm, oneOfHint } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 
 /**
@@ -49,9 +49,6 @@ import { EditorScreen } from "@/ui/templates";
  * «Язык документов» (#2897, a new client only); «Без налога» and «Счета на другой адрес» — switches with their fields right under them (DS §11 п.19).
  * Without `id` — a new client entered by hand (repeat customer, neighbor, phone call); it is active at once.
  */
-/** #3760 (DS §11 п.4): a field of this form that is not in the registry of its required fields is optional — its label says so */
-const opt = (id?: string) => isOptionalField("client/edit.tsx", id);
-
 export default function EditClient() {
   // `for` (#2887): opened from an estimate's client sheet — once made, the client goes back to that estimate
   // `name`: what was typed in that sheet's search — a name goes to the name, digits to the phone (#2887, crm-reviewer №2)
@@ -89,7 +86,10 @@ export default function EditClient() {
   const snap = JSON.stringify([name, phones.map((x) => [x.number, x.label]), emails.map((e) => e.address), address, city, sourceId, billingOwn, billing, taxExempt, taxNote, lang]);
   const [first] = useState(snap);
   const dirty = snap !== first;
-  const form = useRequiredForm();
+  const form = useRequiredForm(requiredIds("client/edit.tsx"), {
+    clientName: oneOfHint(t("form.oneOf.name"), name.first, name.last, name.company),
+    ...(creating ? { reach: oneOfHint(t("form.oneOf.reach"), ...phones.map((x) => x.number), ...emails.map((e) => e.address)), address: oneOfHint(t("form.oneOf.address"), address, city) } : null),
+  });
   // #5119: a client who may be there already is asked about before a new one is made; the form is left only after the answer
   const match = useNewClientMatch();
   const leave = useRef<(() => void) | null>(null);
@@ -210,7 +210,7 @@ export default function EditClient() {
         <Labeled label={t("client.f.first")}>
           <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
         </Labeled>
-        <Labeled label={t("client.f.last")} optional={opt()}>
+        <Labeled label={t("client.f.last")}>
           <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
         </Labeled>
         {!tech ? (
@@ -285,7 +285,7 @@ export default function EditClient() {
             <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
           {/* #3772: the example is not shown in a field with a floating label (#3478) — the label says the format */}
-          <Labeled label={t("w3772.cityStateZip")} optional={opt()}>
+          <Labeled label={t("w3772.cityStateZip")}>
             <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
@@ -313,7 +313,7 @@ export default function EditClient() {
       {!creating ? (
         <FieldGroup block>
           <ToggleRow testID="client-tax-exempt" label={t("client.f.taxExempt")} caption={t("client.f.taxExemptHint")} value={taxExempt} onChange={setTaxExempt}>
-            <Labeled label={t("client.f.taxExemptNote")} optional={opt()}>
+            <Labeled label={t("client.f.taxExemptNote")}>
               <TextField type="text" value={taxNote} onChangeText={setTaxNote} placeholder={t("client.f.taxExemptNoteHint")} label={t("client.f.taxExemptNote")} />
             </Labeled>
           </ToggleRow>
@@ -326,19 +326,19 @@ export default function EditClient() {
             <ToggleRow testID="client-billing-own" label={t("cw4.billingOther")} caption={billingOwn ? t("client.f.billingHint") : t("cw4.billingOff")} value={billingOwn} onChange={setBillingOwn}>
               <FieldGroup under>
                 <Labeled label={t("prop.street")}>
-                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={form.field("billing")} />
+                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={creating ? undefined : form.field("billing")} />
                 </Labeled>
-                <Labeled label={t("prop.unit")} optional={opt()}>
+                <Labeled label={t("prop.unit")}>
                   <TextField type="unit" value={billing.unit ?? ""} onChangeText={setB("unit")} placeholder={t("prop.unit")} />
                 </Labeled>
-                <Labeled label={t("co.city")} optional={opt("billing")}>
-                  <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
+                <Labeled label={t("co.city")}>
+                  <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} required={!creating} />
                 </Labeled>
                 <FieldRow>
-                  <Labeled label={t("co.state")} optional={opt()}>
+                  <Labeled label={t("co.state")}>
                     <TextField type="state" value={billing.state ?? ""} onChangeText={setB("state")} placeholder={companyState(store.db.company) || t("co.state")} label={t("co.state")} />
                   </Labeled>
-                  <Labeled label={t("lead.missing.zip")} optional={opt()}>
+                  <Labeled label={t("lead.missing.zip")}>
                     <TextField type="zip" value={billing.zip ?? ""} onChangeText={setB("zip")} placeholder="91103" label={t("lead.missing.zip")} />
                   </Labeled>
                 </FieldRow>

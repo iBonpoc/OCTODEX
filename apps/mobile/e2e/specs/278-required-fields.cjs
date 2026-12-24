@@ -28,6 +28,11 @@ exports.run = async (h) => {
   // ---- lead: phone and name wrong, the button is at the bottom, the phone is above it
   await h.go("/lead/new");
   await vis("field-phone").waitFor({ timeout: 5000 });
+  // #5229: the required ones carry «*» and «aria-required», the others nothing
+  for (const [id, req] of [["field-phone", true], ["field-name", true], ["field-email", false]]) {
+    h.expect((await vis(id).innerText()).includes("*") === req, `lead: «*» on ${id} — ${req}`);
+    h.expect(((await input(id).getAttribute("aria-required")) === "true") === req, `lead: aria-required on ${id} — ${req}`);
+  }
   const leadsBefore = ((await h.db()).leads ?? []).length;
   const save = vis("lead-save");
   h.expect(!(await save.isDisabled()), "lead: the main button is on with an empty form");
@@ -92,6 +97,11 @@ exports.run = async (h) => {
   await p.getByTestId("field-clientName-error").waitFor({ state: "detached", timeout: 3000 });
   h.expect((await vis("field-address-error").count()) === 1, "client: the address error stays while it is empty");
   await h.shot("client-required");
+  // #5229: the words of a «one of» group are gone once any of its fields is filled
+  h.expect((await p.getByTestId("field-clientName-hint").count()) === 0, "client: a name is typed — no «one of» words");
+  await input("field-address").fill("1 Test St");
+  await p.getByTestId("field-address-error").waitFor({ state: "detached", timeout: 3000 });
+  h.expect((await p.getByTestId("field-address-hint").count()) === 0, "client: a street is typed — no «one of» words");
   // an existing client, «Счета на другой адрес» on with no street: the error under that street, nothing saved
   await h.go("/client/edit?id=c2");
   await vis("client-save").waitFor({ timeout: 5000 });

@@ -51,6 +51,7 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { TECH_PRICES } from "../src/data/techCache";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrderLine, DB } from "../src/data/types";
@@ -295,7 +296,7 @@ describe("unit:changeOrderStore — #3131", () => {
     const seed = withJob(makeSeed());
     const job = seed.jobs[0]!;
     const own = { id: "co-own", jobId: job.id, seq: 1, number: "CO-0001", lines: [line("1", 9000)], amountCents: 9000, taxCents: 0, status: "draft" as const, rowVersion: 1 };
-    const load = (co: object) => server.loads.splice(0).forEach((d) => d.resolve({ ...seed, me: "u1", changeOrders: [co] }));
+    const load = (co: object) => server.loads.splice(0).forEach((d) => d.resolve({ ...seed, me: "u1", techPrices: TECH_PRICES, changeOrders: [co] }));
     load(own);
     await settle();
     valueOf(r).setOnline(false);

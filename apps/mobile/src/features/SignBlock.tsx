@@ -32,7 +32,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
       {/* #5146 (founder 23.12): the name, the field and the button come only after «I agree»; the consent taken back — the stroke goes, the name stays */}
       {consent ? (
         <Animated.View testID="sign-form" entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} style={{ gap: space[3] }}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" />
+          <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" required />
           {/* stays while the form is open: the field does not jump under the finger as the name is typed */}
           <Next text={t("portal.needName")} />
           <StackBackGestureOff />

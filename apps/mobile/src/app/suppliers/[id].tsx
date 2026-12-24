@@ -26,6 +26,7 @@ import { useLeaveGuard } from "@/ui/templates";
 import { ListCard } from "@/ui/listCard";
 import { NotFound } from "@/ui/emptyStates";
 import { type GuardedUndo } from "@/data/undo";
+import { requiredIds } from "@/features/requiredFields";
 
 type TermsKey = PaymentTerms | "none";
 
@@ -52,7 +53,7 @@ export default function SupplierScreen() {
     guard.lift();
     back();
   };
-  const form = useRequiredForm();
+  const form = useRequiredForm(requiredIds("suppliers/[id].tsx"));
   /** what is wrong with the rate as typed; none — it is a rate (or empty: not set) */
   const taxWrong = (v: string): string | undefined => {
     const r = readSupplierTax(v);

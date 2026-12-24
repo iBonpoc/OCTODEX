@@ -62,3 +62,15 @@ export function coveredBottomOf(o: { keyboard: boolean; keyboardMargin: number; 
 export function mayFocusFirst<T>(atSubmit: T | null, now: T | null): boolean {
   return now === null || now === atSubmit;
 }
+
+/** #5229: the words of a «one of» group are said only while ALL its fields are empty */
+export const oneOfHint = (text: string, ...values: string[]): string | undefined => (values.some((v) => v.trim()) ? undefined : text);
+
+/** #5229: does the content under a caption hold a required field? (`required`, or the form's binding `field` / `place`) */
+export function requiredOf(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(requiredOf);
+  if (node === null || typeof node !== "object") return false;
+  const props = (node as { props?: { required?: boolean; field?: { required?: boolean }; place?: { required?: boolean }; children?: unknown } }).props;
+  if (!props) return false;
+  return !!(props.required || props.field?.required || props.place?.required) || requiredOf(props.children);
+}

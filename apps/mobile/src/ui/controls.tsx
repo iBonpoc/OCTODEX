@@ -1,5 +1,7 @@
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
+import { FieldHint, useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
+import { CaptionedCtx } from "./requiredCtx";
+import { RequiredMark, useRequiredName } from "./requiredMark";
 import { ActivityIndicator, Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   type SharedValue,
@@ -771,6 +773,8 @@ export function TextField({
   float,
   invalid,
   attention,
+  required: requiredProp,
+  hint,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -831,6 +835,10 @@ export function TextField({
    *  the screen reader, after the field's name («Просто значок оставить, надпись убрать»). Not an error: nothing is refused; an error
    *  wins. The caller gives it only while the field is empty, so it goes with the first digit */
   attention?: string;
+  /** #5229: empty is not taken — a red «*» after the label (or at the right end of a field without one); a form gives it through `field` */
+  required?: boolean;
+  /** #5229: a quiet line under the field (a «one of» group: «Нужно одно из двух…»); a form gives it through `field`; an error replaces it */
+  hint?: string;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
@@ -861,6 +869,9 @@ export function TextField({
     (input.current as unknown as { select?: () => void } | null)?.select?.();
   };
   const shownError = error ?? field?.error;
+  const required = !!(requiredProp || field?.required);
+  const captioned = useContext(CaptionedCtx);
+  const requiredName = useRequiredName();
   const badFrame = !!shownError || !!invalid;
   const asks = badFrame || ro ? undefined : attention;
   const toned = badFrame ? c.status.bad.text : asks ? c.status.warn.text : undefined;
@@ -983,6 +994,7 @@ export function TextField({
           ]}
         >
           {label}
+          <RequiredMark on={required} />
         </Animated.Text>
       ) : null}
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
@@ -1047,7 +1059,8 @@ export function TextField({
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
-        accessibilityLabel={[a11yLabel ?? label ?? placeholder, asks].filter(Boolean).join(". ")}
+        accessibilityLabel={[requiredName(a11yLabel ?? label ?? placeholder, required, "input"), asks].filter(Boolean).join(". ")}
+        {...((required ? { "aria-required": true } : null) as object)}
         aria-invalid={badFrame ? true : undefined}
         style={{
           flex: 1,
@@ -1067,6 +1080,12 @@ export function TextField({
         } as object}
       />
       {suffix ? <T tone="mut">{suffix}</T> : null}
+      {/* #5229: no label inside and no caption over the field — the «*» stands inside it, at the right end */}
+      {required && !isFloat && !captioned ? (
+        <View testID={tid ? `${tid}-required` : undefined} aria-hidden style={{ alignSelf: multi ? "flex-start" : "center" }}>
+          <T tone="bad">*</T>
+        </View>
+      ) : null}
       {/* its own place in the row: the input ends before it, a long number never runs under it */}
       {asks ? (
         <View testID={tid ? `${tid}-attention` : undefined} aria-hidden style={{ alignSelf: multi ? "flex-start" : "center" }}>
@@ -1108,6 +1127,7 @@ export function TextField({
         </T>
       </View>
     ) : null}
+    <FieldHint text={shownError ? undefined : (hint ?? field?.hint)} testID={tid ? `${tid}-hint` : undefined} />
     </View>
   );
 }
@@ -1124,9 +1144,9 @@ export function registerFloatField(...fields: unknown[]) {
  * floating label (`float`). Returns the field with its label inside, or null: the caller then draws the caption above as before
  * (chips, a select, a date, a stepper, a row, a field in a `View`, several children; `floatsInside`).
  */
-export function labelInside(label: string, children: ReactNode): ReactElement | null {
+export function labelInside(label: string, children: ReactNode, required?: boolean): ReactElement | null {
   if (!floatsInside(children, FLOAT_FIELDS)) return null;
-  return cloneElement(children as ReactElement<{ float?: boolean; label?: string }>, { float: true, label });
+  return cloneElement(children as ReactElement<{ float?: boolean; label?: string; required?: boolean }>, { float: true, label, ...(required ? { required } : null) });
 }
 
 /* ---------- Stepper: − value + (buttons 36, hit 44) ---------- */

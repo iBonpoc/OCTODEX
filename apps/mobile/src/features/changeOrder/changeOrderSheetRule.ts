@@ -153,6 +153,8 @@ export function cardSteps(a: {
   showMoney: boolean;
   /** #5146: the sum did not come to this phone — nobody agrees to it or signs it here (#3744: the client sees what they sign) */
   sumUnknown?: boolean;
+  /** #5146: not his to delete — a technician's phone, a draft the office made or saved after him (the server refuses it) */
+  notHis?: boolean;
 }): { main: CardStep | null; more: CardStep[] } {
   const office = a.role === "director" || a.role === "dispatcher";
   const open = a.status === "draft" || a.status === "sent";
@@ -176,7 +178,7 @@ export function cardSteps(a: {
   if (open && a.canWrite && known && main !== "agree") more.push("agree");
   if (main !== "sign" && ((open && a.canWrite && known) || signLater)) more.push("sign");
   if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");
-  if (a.canWrite && a.status === "draft") more.push("delete");
+  if (a.canWrite && a.status === "draft" && !a.notHis) more.push("delete");
   return { main, more };
 }
 

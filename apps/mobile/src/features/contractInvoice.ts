@@ -42,6 +42,7 @@ export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amount
     const doc = e?.doc;
     const base = doc && e?.approval ? doc.options.find((o) => o.id === e.approval!.optionId) : undefined;
     if (e?.approval?.taxCents != null) tax = e.approval.taxCents;
+    else if (e?.pricesHidden) return null; // #5146: the estimate came without its sums
     else if (doc && base && e?.approval) tax = optionTotals(doc, withAddons(base, e.approval.addonIds)).tax;
   } else if (jobPricesHidden(d, job.id)) {
     if (job.taxEnabled) return null;

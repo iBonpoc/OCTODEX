@@ -65,7 +65,8 @@ exports.run = async (h) => {
   h.expect((await dirButton(h).count()) === 0, "client signed: the direction is read-only");
 
   // a tech: not in a sent estimate, yes in a draft
-  await patchEstimate(h, "e6", { status: "sent" });
+  // #5294: the editor and the direction are his only on an estimate he made himself
+  await patchEstimate(h, "e6", { status: "sent", createdBy: (await h.db()).me });
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/estimate/e6");
   await estDetails(p);
