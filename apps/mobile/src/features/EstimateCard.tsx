@@ -67,7 +67,6 @@ import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { MainStep } from "@/ui/mainStep";
 import { useDevice } from "@/theme/ThemeProvider";
-import { estimateHeadTitle } from "@/features/estimateHeadTitle";
 import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { Banner } from "@/ui/banner";

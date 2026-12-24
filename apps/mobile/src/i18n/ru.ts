@@ -7123,7 +7123,7 @@ export const ru = {
   "e4590.pickMany": "Выбрать несколько",
 
   // #4692 card template (features/card/mainAction): the main step, the hint above the bar, the bar's side buttons
-  "card.main.book_visit": "Записать на замер",
+  "card.main.book_visit": "На замер",
   "card.main.call_back": "Перезвонить",
   "card.main.tell_time": "Сообщить время",
   "lead.call.missed.one": "Пропущенный звонок — перезвоните",
