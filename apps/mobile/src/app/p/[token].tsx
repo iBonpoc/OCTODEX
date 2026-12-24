@@ -27,6 +27,7 @@ import { useToast } from "@/ui/overlays";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
 import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
+import { payFirstId } from "@/features/portalPayFirst";
 
 /**
  * Client page: opened from the SMS / email link in a phone browser, no app and no sign-in.
@@ -273,6 +274,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
               <SectionTitle title={t("portal.invoices")} />
               <CardList>
                 {data.invoices.map((inv) => {
+                  const first = inv.id === payFirstId(data.invoices, (x) => invoiceOwes(x) - x.pendingCents > 0 && !outcome[x.id]);
                   const bal = invoiceOwes(inv);
                   // ACH on its way is not money yet, but the client must not be asked for it again
                   const toPay = Math.max(0, bal - inv.pendingCents);
@@ -309,7 +311,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
                         ) : null}
                         {toPay > 0 && !sent && canOnline && online !== inv.id ? (
                           <View testID={`portal-pay-online-${inv.id}`}>
-                            <Button label={t("pay.online.button")} icon="wallet" full onPress={() => setOnline(inv.id)} />
+                            <Button label={t("pay.online.button")} icon="wallet" variant={first ? "primary" : "secondary"} full onPress={() => setOnline(inv.id)} />
                           </View>
                         ) : toPay > 0 && !sent && data.onlinePay && Platform.OS !== "web" ? (
                           <T v="caption" tone="mut">
@@ -318,10 +320,10 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
                         ) : toPay > 0 && !sent && data.preview ? (
                           // the office's preview: the button is where the client will see it, but does not pay
                           <View testID={`portal-pay-preview-${inv.id}`}>
-                            <Button label={t("pay.payByCard")} icon="wallet" full disabled onPress={() => {}} />
+                            <Button label={t("pay.payByCard")} icon="wallet" variant={first ? "primary" : "secondary"} full disabled onPress={() => {}} />
                           </View>
                         ) : toPay > 0 && !sent && !data.onlinePay && data.simulatedPay ? (
-                          <Button label={t("pay.payByCard")} icon="wallet" full onPress={() => setPaying(inv.id)} />
+                          <Button label={t("pay.payByCard")} icon="wallet" variant={first ? "primary" : "secondary"} full onPress={() => setPaying(inv.id)} />
                         ) : null}
                       </Card>
                       {online === inv.id ? (
