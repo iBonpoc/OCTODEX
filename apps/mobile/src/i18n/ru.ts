@@ -7371,6 +7371,7 @@ export const ru = {
   "c5105.lead.cost": "цена лида {v}",
   "c5105.lead.works": "ведёт {name}",
   "c5105.lead.task": "Задача",
+  "c5105.lead.noService": "Услуга не выбрана",
   "c5105.add": "Добавить",
   "c5105.person": "Контактное лицо",
   "c5105.addAddress": "Адрес",

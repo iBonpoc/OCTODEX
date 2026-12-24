@@ -20,7 +20,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
 import { CatalogPicker } from "@/features/estimatePickers";
 import {
-  canSeeLeadCost, isOverdueTask, leadTimeline, openTasks, reasonsFor, sourceName, sourceOf, type TimelineEntry,
+  canSeeLeadCost, isClosedLead, isOverdueTask, leadTimeline, openTasks, reasonsFor, sourceName, sourceOf, type TimelineEntry,
   timelineText,
 } from "@/features/leads";
 import { SourceSheet, sourceKindLabel } from "./SourcePicker";
@@ -136,10 +136,12 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
   const ago = useAgo();
   const src = sourceOf(db, l.sourceId);
   const item = db.catalog.find((x) => x.id === l.serviceItemId);
-  const what = item?.name ?? l.service ?? t("lead.noRequest");
+  // the client wrote but no service is chosen — the words below say what is needed; the title does not deny it
+  const what = item?.name ?? l.service ?? (l.message ? t("c5105.lead.noService") : t("lead.noRequest"));
   const when = l.timeframe ? (l.timeframe === "date" && l.timeframeDate ? day(l.timeframeDate) : t(`lead.tf.${l.timeframe}` as DictKey)) : undefined;
-  const rest = [item && l.service ? l.service : undefined, l.timeframe === "asap" ? undefined : when, l.budgetCents ? t("proto.leads.upTo", { amount: moneyWhole(l.budgetCents) }) : undefined].filter(Boolean).join(" · ");
-  const urgent = l.timeframe === "asap" ? when : undefined;
+  // a closed lead has nothing to hurry to: the word stays, the status colour goes
+  const urgent = l.timeframe === "asap" && !isClosedLead(l) ? when : undefined;
+  const rest = [item && l.service ? l.service : undefined, urgent ? undefined : when, l.budgetCents ? t("proto.leads.upTo", { amount: moneyWhole(l.budgetCents) }) : undefined].filter(Boolean).join(" · ");
   const minutes = Math.floor((Date.now() - Date.parse(l.receivedAt)) / 60000);
   const at = minutes >= 1 && minutes < 60 ? t("c5105.lead.minAgo", { n: minutes }) : `${ago(l.receivedAt, true)} ${time(l.receivedAt)}`;
   const quote = l.message ? t("c5105.lead.quote", { text: l.message }) : undefined;
@@ -206,7 +208,7 @@ export function LeadFacts({ l, inFold, onEdit }: { l: Lead; inFold?: boolean; on
           verb={!src && staff ? { label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => onEdit({ kind: "source" }), testID: "lead-source-set" } : undefined}
           testID="lead-source-row"
         />
-        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} value={money(l.costCents ?? 0)} onPress={() => onEdit({ kind: "cost" })} testID="lead-cost-row" /> : null}
+        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} subtitleLines={2} value={money(l.costCents ?? 0)} onPress={() => onEdit({ kind: "cost" })} testID="lead-cost-row" /> : null}
         <GroupRow
           lead={{ icon: "sms" }}
           title={t("lead.prefersLabel")}

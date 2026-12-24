@@ -7370,6 +7370,7 @@ export const en: Dict = {
   "c5105.lead.cost": "lead price {v}",
   "c5105.lead.works": "{name} works it",
   "c5105.lead.task": "Task",
+  "c5105.lead.noService": "No service chosen",
   "c5105.add": "Add",
   "c5105.person": "Contact person",
   "c5105.addAddress": "Address",

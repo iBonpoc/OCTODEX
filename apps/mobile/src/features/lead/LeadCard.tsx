@@ -498,8 +498,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           ? { icon: "text", label: t("card.bar.text"), onPress: () => setSheet("reply"), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
           : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
         where.kind === "go"
-          ? { icon: "directions", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
-          : { icon: "directions", label: t("card.bar.route"), onPress: () => open_({ kind: "address" }), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
+          ? { icon: "route", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
+          : { icon: "route", label: t("card.bar.route"), onPress: () => open_({ kind: "address" }), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
       ]}
       main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined}
     />
@@ -708,6 +708,7 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
       status={isOverdueTask(x) ? { status: "bad", label: t("task.overdue") } : undefined}
       swipe={{ left: [{ key: "done", label: t(x.doneAt ? "swipe.reopen" : "swipe.done"), icon: x.doneAt ? "undo" : "check", tone: x.doneAt ? undefined : "ok", full: true, onPress: () => toggle(x), testID: `lead-task-done-${x.id}` }] }}
       onPress={() => onEdit(x)}
+      chevron
     />
   );
   return (
