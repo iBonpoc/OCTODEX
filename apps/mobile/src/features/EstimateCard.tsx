@@ -245,12 +245,19 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
       />
     </View>
   ) : null;
+  // the panel's one filled button: the technician — opens the signature (#5146), else the send
   const sendButton = (bar: boolean) =>
-    canSend ? (
-      <View testID="est-send" style={bar ? undefined : { alignSelf: "flex-start" }}>
+    canSend || openSign ? (
+      <View testID={openSign?.testID ?? "est-send"} style={bar ? undefined : { alignSelf: "flex-start" }}>
         {/* a sent estimate is sent again (not «Отправить клиенту» — it reads as not sent yet); a draft that went out — «Отправить
             изменения» (#3160, as the object's step); from 820 as wide as its words */}
-        <Button label={t(e.status === "sent" ? "est.view.sendAgain" : draftSendKey(e))} icon="send" size={bar ? "bar" : undefined} full={bar} onPress={() => setSendOpen(true)} />
+        <Button
+          label={openSign?.label ?? t(e.status === "sent" ? "est.view.sendAgain" : draftSendKey(e))}
+          icon={openSign ? "signature" : "send"}
+          size={bar ? "bar" : undefined}
+          full={bar}
+          onPress={openSign?.onPress ?? (() => setSendOpen(true))}
+        />
       </View>
     ) : null;
 
@@ -305,7 +312,6 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))}
       />
 
-      {openSign ? <Button testID={openSign.testID} label={openSign.label} icon="signature" full onPress={openSign.onPress} /> : null}
       {universal ? (
         <>
           {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? <View testID="est-send-office"><T v="caption" tone="mut">{t("est.tech.officeSends")}</T></View> : null}

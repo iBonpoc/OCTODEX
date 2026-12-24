@@ -63,6 +63,15 @@ exports.run = async (h) => {
   await seen("onsite-sign");
   await h.shot("sign");
 
+  // the panel beside the list (1280): the same — no sums, the button opens the signature
+  if (p.viewportSize().width >= 1280) {
+    await h.go("/estimates?open=e4");
+    h.expect(!(await text("est-client-doc")).includes("$"), "1280, the panel: no sums");
+    h.expect(!(await text("est-row-e4")).includes("$"), "the list: no sum of the office's estimate");
+    await tid("est-open-sign").click();
+    await seen("onsite-sign");
+  }
+
   // no right to sign: why there is no button
   const noRight = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   const me = noRight.db.members.find((m) => m.id === noRight.db.me);
