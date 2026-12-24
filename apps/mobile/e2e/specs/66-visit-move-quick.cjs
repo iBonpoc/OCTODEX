@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await p.waitForTimeout(600);
   await h.go(`/job/${job.id}`);
   // DS: the job's history is its section «Заметки»
-  await objSection(p, "job-screen", "notes");
+  await objSection(p, "job-screen", "history");
   await h.expectText(/Выезд отменён[\s\S]*Клиент отменил/, "the cancelled visit with its reason in the job's history");
   const d2 = await h.db();
   h.expect(d2.jobs.find((j) => j.id === job.id).status === "unscheduled", "the last visit cancelled → the job waits for a date (S9a)");

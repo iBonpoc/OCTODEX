@@ -356,7 +356,7 @@ jobs:
     if: needs.changes.outputs.app == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: ubuntu-24.04
     # a part takes ~10 min; the limit only catches a hung run. View «all» (a PR's own specs × 6 views in one job) gets more.
-    timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 45 }}
+    timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -398,7 +398,7 @@ jobs:
           E2E_LAYOUT_STRICT: ${{ github.event_name == 'pull_request' && '' || 'hscroll,underbar,field' }}
           # CHECKS §9 №87: a failed run of these specs keeps a Playwright trace in the artifact (e2e/traceOnFail.cjs); only the
           # specs whose red is not understood yet — tracing costs CPU. Take a spec off once its cause is found
-          E2E_TRACE_SPECS: 37-service-categories.cjs 480-gutters-done-slow-network.cjs 12-tech-day.cjs 284-invoice-void.cjs 283-contract-invoices-tax.cjs 164-estimate-send-check.cjs 304-estimate-editor-drag.cjs
+          E2E_TRACE_SPECS: 37-service-categories.cjs 480-gutters-done-slow-network.cjs 12-tech-day.cjs 284-invoice-void.cjs 283-contract-invoices-tax.cjs 164-estimate-send-check.cjs 304-estimate-editor-drag.cjs 70-client-rows.cjs
         run: |
           bash ../../scripts/aptRetries.sh
           bash ../../scripts/playwrightInstall.sh

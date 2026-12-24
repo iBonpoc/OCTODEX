@@ -24,14 +24,16 @@ exports.run = async (h) => {
   const j1 = db.jobs.find((j) => j.id === "j1");
   h.expect(await kicker().count() === 1, "the job: one line over its name");
   const jl = (await kicker().first().innerText()).trim();
-  h.expect(jl === (j1.number ? `Работа · ${j1.number}` : "Работа"), `the job: «Работа · ${j1.number}» (${jl})`);
+  // #5105 (the card template): «JOB-0001» — the number, no kind word; the client is «‹ Sarah Mitchell» (opened otherwise — after it)
+  h.expect(jl === j1.number, `the job: «${j1.number}» (${jl})`);
   await h.shot("job");
 
   const c = db.customers[0];
   await open(`/client/${c.id}`, "client-screen");
   if (c.number) {
     const cl = (await kicker().first().innerText()).trim();
-    h.expect(cl === c.number, `the client: the number only «${c.number}» (${cl})`);
+    // #5105: «CLT-0001 · VIP» — the number and the first tag, still no kind word
+    h.expect(cl.startsWith(c.number) && /^(\s·\s.+)?$/.test(cl.slice(c.number.length)), `the client: the number «${c.number}» first (${cl})`);
     h.expect(!/Клиент/.test(cl), "the client: the kind word is not said twice (#3023)");
   } else h.expect((await kicker().count()) === 0, "the client without a number: no line");
   await h.shot("client");
@@ -96,7 +98,7 @@ exports.run = async (h) => {
   for (let n = 0; n < 24; n++) raw.db.expenses.push({ ...one, id: `x3850-${n}` });
   await h.seed("octo.db.v5", raw);
   await open("/job/j1", "job-screen");
-  await objSection(p, "job-screen", "expenses");
+  await objSection(p, "job-screen", "money");
   await p.mouse.move(195, 500);
   await p.mouse.wheel(0, 400);
   await p.waitForFunction(() => {

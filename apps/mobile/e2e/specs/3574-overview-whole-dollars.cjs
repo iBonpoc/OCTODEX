@@ -1,5 +1,5 @@
 /**
- * #3574 (audit #3565, rule 31, #3029): an overview shows whole dollars — «Требует внимания» (the debt and the amount of a card),
+ * #3574 (audit #3565, rule 31, #3029): an overview shows whole dollars — «Требует действия» (the debt and the amount of a card),
  * the Plan's visit card (1280: «$3,078», not «$3,078.00») and the job's «Сейчас» (the trio «договор · оплачено · осталось» and
  * «Прибыль сейчас»). Cents stay only under a dollar («$0.45») and in documents. Before: `money` (with cents) in all three places.
  * Then the job's «Счета» (its rows; also «Расходы», history and «К оплате» on the job). Read by testID; any «$N.NN» of a dollar or more on these blocks is the old format.
@@ -9,12 +9,12 @@ exports.run = async (h) => {
   const cents = /\$(?!0\.)[\d,]+\.\d\d/; // a sum of a dollar or more with its cents
   const text = async (id) => (await p.getByTestId(id).locator("visible=true").allInnerTexts()).join(" | ");
 
-  // «Требует внимания» on «Главная»: the cards of the office
+  // «Требует действия» on «Главная»: the cards of the office
   await h.go("/today");
-  await p.getByTestId("today-attention").locator("visible=true").first().waitFor({ timeout: 8000 });
-  const att = await text("today-attention");
-  h.expect(/\$\d/.test(att), `«Требует внимания» shows sums: ${att.slice(0, 200)}`);
-  h.expect(!cents.test(att), `«Требует внимания»: whole dollars, no cents: ${att.match(cents)?.[0]}`);
+  await p.getByTestId("today-money").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const att = `${await text("today-attention")} | ${await text("today-money")}`;
+  h.expect(/\$\d/.test(att), `«Требует действия» shows sums: ${att.slice(0, 200)}`);
+  h.expect(!cents.test(att), `«Требует действия»: whole dollars, no cents: ${att.match(cents)?.[0]}`);
 
   // «Разобрать» (/triage): the top card and the cards of the queue (a refused money change keeps its cents — none in the demo)
   await h.go("/triage");
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect(!!owing, "the demo has a job of mine with an invoice owing a dollar or more");
   await h.seed("octo.role.v1", "tech"); // from a page without the app (CHECKS §9 №12), as spec 468
   await h.go(`/job/${owing.jobId}`);
-  await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
+  await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
   const inv = p.locator('[data-testid^="job-invoice-"]').locator("visible=true");
   await inv.first().waitFor({ timeout: 8000 });
   const invText = (await inv.allInnerTexts()).join(" | ");

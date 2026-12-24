@@ -86,6 +86,7 @@ exports.run = async (h) => {
   h.expect((await inFold("job-team", "job-fold")).fold === 1 && (await inFold("job-kind", "job-fold")).fold === 1, "the team and «Тип работы · Метки · Направление» in «⌄»");
   h.expect(!/Bathroom remodel/.test(await tid("job-fold").innerText()), "the job's title is not repeated in «⌄»");
   await h.shot("job-fold");
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("job-head-details")); // the job's «⌄» is a sheet (#5105)
   await tid("job-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
   h.expect(!/JOB-0001|Номер/.test(await tid("menu-items").innerText()), "the job's «⋯» has no number (#4259)");

@@ -39,6 +39,11 @@ export interface EstimateDraft {
   baseSavedAt?: string;
   /** #795: the server's version the edit began from (Estimate.serverVersion) — the save is checked against it; absent in older drafts */
   baseServer?: EstimateBase;
+  /** #4841: a lead's estimate — the clients the person said «no» to («Новый клиент»): not asked about again */
+  notClients?: string[];
+  /** #4841: the person chose the client («Тот же клиент», the client's sheet), and the lead's client at that moment (none — it had none) */
+  picked?: boolean;
+  leadClient?: string;
 }
 export const MAX_DRAFTS = 10;
 export const DRAFT_DAYS = 30;
@@ -48,7 +53,36 @@ export function draftCtx(p: { id?: string; editTemplate?: string; leadId?: strin
   if (p.editTemplate) return null;
   // #2381: a saved estimate's edit lives on the phone until «Готово» (an app closed by chance loses nothing)
   if (p.id) return `edit|${p.id}`;
-  return `new|${p.leadId ?? ""}|${p.customerId ?? ""}|${p.propertyId ?? ""}|${p.template ?? ""}`;
+  // #4841: a lead's estimate is found by the lead alone — the lead may get its client while the draft waits, and the draft is still its
+  if (p.leadId) return `new|${p.leadId}|||${p.template ?? ""}`;
+  return `new||${p.customerId ?? ""}|${p.propertyId ?? ""}|${p.template ?? ""}`;
+}
+
+/** a lead's draft kept by an older build under the client it had then (#4841) — the lead alone now */
+const leadCtx = (ctx: string) => ctx.replace(/^new\|([^|]+)\|[^|]*\|[^|]*\|/, "new|$1|||");
+
+/** the client on the screen is the one the person chose (`pickedId`), and he is still there (not merged on another phone) */
+export const isPicked = (pickedId: string | undefined, customerId: string | undefined, customers: readonly { id: string; mergedIntoId?: string }[]): boolean =>
+  !!pickedId && pickedId === customerId && customers.some((c) => c.id === pickedId && !c.mergedIntoId);
+
+/** the estimate's client beside the lead's client of now: the same, none yet, or another one the person chose knowing about it */
+export const choiceStands = (d: Pick<EstimateDraft, "customerId" | "leadClient" | "picked">, leadClient: string | undefined): boolean =>
+  !leadClient || leadClient === d.customerId || (!!d.picked && d.leadClient === leadClient);
+
+/**
+ * #4841: whose estimate a lead's draft is when it is opened again. The client it names, while there is one (chosen by hand too). The lead's
+ * client of now (`now`) instead: when that one was only to be made with the estimate, or when the lead has got another client since the
+ * draft was last touched — an estimate never goes to one client while its lead is another's.
+ */
+export function draftTarget(
+  d: Pick<EstimateDraft, "customerId" | "propertyId" | "leadClient" | "picked">,
+  has: { customer: (id: string) => boolean; property: (id: string, customerId: string) => boolean },
+  { leadClient, ...now }: { customerId?: string; propertyId?: string; leadClient?: string },
+): { customerId?: string; propertyId?: string } {
+  if (!d.customerId || !has.customer(d.customerId)) return now;
+  if (!choiceStands(d, leadClient)) return now;
+  const own = !!d.propertyId && has.property(d.propertyId, d.customerId);
+  return { customerId: d.customerId, propertyId: own || now.customerId !== d.customerId ? d.propertyId : now.propertyId };
 }
 
 /** worth keeping: a line or a title (an untouched builder leaves nothing behind) */
@@ -108,12 +142,15 @@ export function cleanDraft(x: unknown): EstimateDraft | null {
   if (!options.length) return null;
   const base = newDoc();
   return {
-    ctx: d.ctx, at: d.at, estimateId: d.estimateId, customerId: d.customerId, propertyId: d.propertyId,
+    ctx: leadCtx(d.ctx), at: d.at, estimateId: d.estimateId, customerId: d.customerId, propertyId: d.propertyId,
     title: typeof d.title === "string" ? d.title : "",
     doc: normalizeDoc({ ...base, ...d.doc, options, settings: { ...base.settings, ...(d.doc?.settings ?? {}) } }).doc,
     templateId: d.templateId,
     checkPrice: Array.isArray(d.checkPrice) ? d.checkPrice.filter((c) => typeof c === "string") : [],
     ...(Array.isArray(d.wantCatalog) && d.wantCatalog.some((c) => typeof c === "string") ? { wantCatalog: d.wantCatalog.filter((c) => typeof c === "string") } : {}),
+    ...(Array.isArray(d.notClients) && d.notClients.some((c) => typeof c === "string") ? { notClients: d.notClients.filter((c) => typeof c === "string") } : {}),
+    ...(d.picked === true ? { picked: true } : {}),
+    ...(typeof d.leadClient === "string" ? { leadClient: d.leadClient } : {}),
     ...(typeof d.baseSavedAt === "string" ? { baseSavedAt: d.baseSavedAt } : {}),
     ...(d.baseServer && typeof d.baseServer.versionId === "string" && typeof d.baseServer.rowVersion === "number"
       ? { baseServer: { versionId: d.baseServer.versionId, rowVersion: d.baseServer.rowVersion } } : {}),

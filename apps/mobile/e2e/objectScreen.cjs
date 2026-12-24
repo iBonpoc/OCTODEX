@@ -73,11 +73,12 @@ async function objCreate(p, screen, itemId) {
 async function objOpenHead(p, head) {
   const t = vis(p, `${head}-toggle`);
   await t.waitFor({ timeout: 8000 });
-  const open = p.locator(`[data-testid="${head}-toggle"][aria-label="Свернуть"]`).locator("visible=true").first();
+  // a panel unfolds in the page («Свернуть») or, on the client and the job, opens as a sheet (`<head>-details`; «⌄» stays «⌄»)
+  const open = p.locator(`[data-testid="${head}-toggle"][aria-label="Свернуть"], [data-testid="${head}-details"]`).locator("visible=true").first();
   // a press while the screen is still coming in (1280: «Открыть» from the list's panel on a slow runner) can be lost — the panel
   // stays shut (full matrix on main 3ff7721, spec 16 @1280): press again until it says «Свернуть», at most three times
   for (let i = 0; i < 3; i++) {
-    if ((await t.getAttribute("aria-label")) === "Раскрыть") await t.click();
+    if (!(await open.isVisible()) && (await t.getAttribute("aria-label")) === "Раскрыть") await t.click();
     if (await open.waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
   }
   await open.waitFor({ timeout: 3000 });
@@ -131,3 +132,17 @@ async function objHead(p, screen, head) {
 }
 
 module.exports = { objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead, objHead };
+
+/** #5105: the client's «⌄» is a sheet — open it (contacts, addresses, facts are drawn only while it is open) */
+async function openClientInfo(p) {
+  await p.getByTestId("client-header-toggle").locator("visible=true").first().click();
+  await p.getByTestId("client-details").locator("visible=true").first().waitFor({ timeout: 8000 });
+}
+
+/** … and close it (Esc), waiting until it has left */
+async function closeClientInfo(p) {
+  await require("./sheet.cjs").pressEscUntilClosed(p);
+  await p.waitForFunction(() => !document.querySelector('[data-testid="client-details"]'), null, { timeout: 8000 });
+}
+module.exports.openClientInfo = openClientInfo;
+module.exports.closeClientInfo = closeClientInfo;

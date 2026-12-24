@@ -1,7 +1,7 @@
 /**
  * Wave 7-2 — «Команда» и приглашение (story map S21; docs/specs/13 §3.13, 19 §2 п.3–4). Demo mode; the server side is db T48.
  * - «Пригласить»: name, email, ONE role (Мастер · Продажи · Диспетчер · Администратор) or «Субподрядчик» → a card «Приглашён»;
- * - the invited card: «Отправить ещё раз», «Отменить приглашение» (asks first) → the card is gone;
+ * - the invited card: «Отправить ещё раз», «Отозвать приглашение» (asks first) → the card is gone;
  * - a person (a subcontractor too): «Отключить» (asks first) → «Отключён», last in the list, out of the pickers; «Включить снова» brings them back;
  * - the invitation link page /auth/invite: no link → «не найдена»; signed out → «Войдите…» (demo explains).
  */
@@ -55,9 +55,9 @@ exports.run = async (h) => {
   await p.waitForTimeout(400);
   await cardOf("Nina Invite").click();
   await sheet("invite-sheet").waitFor({ timeout: 3000 });
-  await sheet("invite-sheet").getByRole("button", { name: "Отменить приглашение" }).click();
+  await sheet("invite-sheet").getByRole("button", { name: "Отозвать приглашение" }).click();
   await h.expectText(/Ссылка перестанет работать/, "asks first");
-  await sheet("invite-sheet").getByRole("button", { name: "Да, отменить" }).click();
+  await sheet("invite-sheet").getByRole("button", { name: "Да, отозвать" }).click();
   await p.waitForTimeout(600);
   h.expect((await cards().filter({ hasText: "Nina Invite" }).count()) === 0, "the cancelled invitation is gone");
 

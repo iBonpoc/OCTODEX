@@ -6,7 +6,7 @@
  * - the plate: Gutter № 2 gets its downspouts by the company's rule (one «Назад»), the finding gone, no plate.
  * Finds things by testID; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pressUndo } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4874";
 const [R1, R2] = [`${M}-r1`, `${M}-r2`];
@@ -68,7 +68,7 @@ exports.run = async (h) => {
   else await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   h.expect(true, "Gutter № 2 has its downspout, «Проверить» one less, the plate gone");
   await h.shot("put");
-  await tid("toast").getByRole("button", { name: "Вернуть" }).first().click();
+  await pressUndo(p);
   await p.waitForFunction(([k, r2]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout" && e.geom?.runId === r2).length === 0, [KEY, R2], { timeout: 8000 });
   h.expect(true, "«Вернуть»: Gutter № 2 has no downspout again");
 };

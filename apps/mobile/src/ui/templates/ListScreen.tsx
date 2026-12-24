@@ -49,6 +49,8 @@ export interface ListScreenProps<T> {
   /** nothing yet: Empty with one button (a search that found nothing — the template says «Ничего не нашлось по „…“» itself) */
   empty: ReactNode;
   back?: () => void;
+  /** #5172: the place in the list kept over a tab press (Screen `place`) */
+  place?: { y: number; onY: (y: number) => void };
   preview?: boolean;
   testID: string;
   /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
@@ -65,7 +67,9 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const aside = device === "desktop" && p.aside ? p.aside : undefined;
   const [opened, setOpened] = useState(false);
   const always = !!p.search.open;
-  const searchOpen = always || opened || p.search.value !== "";
+  // #5172: a search the list came back with keeps its field while it is erased — without the keyboard jumping up on entry
+  const [held, setHeld] = useState(() => p.search.value !== "");
+  const searchOpen = always || opened || held || p.search.value !== "";
   const groups = shownGroups(p.groups);
   const layout = templateLayout("list", { back: !!p.back, icons: !!p.headerIcons?.length, create: !!p.create, more: !!p.more?.length, chips: !!p.chips, filters: !!p.filters, searchOpen, empty: groups.length === 0 });
   // a filter chip (not a view segment): its first item is «Все» — a search under another chip may miss what is in «Все»
@@ -74,7 +78,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
     filterChip: p.chips && p.chipsAs !== "segment" && p.chips.items.length ? { value: p.chips.value, first: p.chips.items[0].key } : undefined,
   });
   const title = p.title;
-  const searchIcon: IconAction = { icon: "search", a11y: t("tpl.searchIn", { x: p.title }), onPress: () => setOpened((o) => !o || p.search.value !== ""), testID: `${p.testID}-search` };
+  const searchIcon: IconAction = { icon: "search", a11y: t("tpl.searchIn", { x: p.title }), onPress: () => { setHeld(false); setOpened(!(opened || held) || p.search.value !== ""); }, testID: `${p.testID}-search` };
   const icons = always ? (p.headerIcons ?? []) : [searchIcon, ...(p.headerIcons ?? [])];
   const chips =
     layout.under.includes("chips") && p.chips ? (
@@ -166,6 +170,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
       subtitle={p.subtitle}
       onRefresh={onRefresh}
       back={p.back}
+      place={p.place}
       headerIcons={icons}
       right={tail}
       aside={aside}

@@ -1,5 +1,5 @@
 /**
- * e2e 162 — «Не сделано» in «Требует внимания» (docs/specs/08 §8, В4; step 14 CH2b; S15).
+ * e2e 162 — «Не сделано» in «Требует действия» (docs/specs/08 §8, В4; step 14 CH2b; S15).
  * A signed visit with a required item left open: one warn card «{client} · выезд {date}: не сделано 1». «Просмотрено»
  * takes it away (the item stays «not done» in the visit), «Отменить» brings it back. The item done later — the card
  * goes by itself.
@@ -40,7 +40,7 @@ exports.run = async (h) => {
   h.expect(!(await h.db()).visits.find((x) => x.id === id).checklistReviewedAt, "«Отменить»: not reviewed again");
   await reviewed.waitFor();
 
-  // who sees it (the office only, not a tech or sales): unit attentionChecklist — a tech has no «Требует внимания» screen
+  // who sees it (the office only, not a tech or sales): unit attentionChecklist — a tech has no «Требует действия» screen
 
   // the item done later (the tech finishes it): the card goes by itself
   await p.evaluate((vid) => {

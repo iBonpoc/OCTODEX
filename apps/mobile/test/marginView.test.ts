@@ -1,7 +1,7 @@
 /** Debt 5 of «Сметы» №1: after a tech's change the server has no margin; the office sees it counted from its document,
  *  or «not counted» with how many lines have no cost — never an empty place. */
 import { describe, expect, it } from "vitest";
-import { marginView } from "../src/features/estimateDoc";
+import { costComplete, firstNoCostLine, marginView } from "../src/features/estimateDoc";
 import type { EstimateDoc } from "../src/data/types";
 
 const settings = { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: false, labor: false, material: false } }, deposit: { kind: "none" } };
@@ -26,5 +26,12 @@ describe("marginView", () => {
   it("nothing to count: no document, no lines", () => {
     expect(marginView({ marginPct: null })).toBeNull();
     expect(marginView({ marginPct: null, doc: doc([]) })).toBeNull();
+  });
+  it("a discount row (a price below zero, no cost) costs $0 — one rule everywhere (#5146, #5156): the margin, «first with no cost», the saved margin", () => {
+    const d = doc([{ unitPriceCents: 10000, unitCostCents: 5000 }, { unitPriceCents: -2000 }]);
+    expect(marginView({ marginPct: null, doc: d })).toEqual({ kind: "pct", pct: "37.5" });
+    expect(firstNoCostLine(d.options[0]!)).toBeNull();
+    expect(costComplete(d.options[0]!)).toBe(true);
+    expect(costComplete(doc([{ unitPriceCents: 0 }]).options[0]!)).toBe(false);
   });
 });

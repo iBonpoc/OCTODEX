@@ -55,10 +55,12 @@ export type HeadSpec =
       /** #4822 (founder 19.12: the status «в одну строку… там, где написано смета Estimate 001»): the record's status in the kicker
        *  line after the kind and number — «Смета · EST-0001 · ◷ Отправлена»; DS §12.13.0 п.2 */
       kickerStatus?: ReactNode;
+      /** #5105 (the job): whose the record is — added after the kicker only when the row's «‹» does not say it already */
+      kickerOwner?: string;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
-      expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
+      expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #5105: `onToggle(true)` opens the screen's own sheet — from the folded row too */ sheet?: boolean; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
     }
   | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus };
 
@@ -509,7 +511,8 @@ export function HeaderBig({
   kind,
   title,
   titleRef,
-  kicker,
+  kicker: number,
+  kickerOwner,
   kickerStatus,
   sub,
   expand,
@@ -521,6 +524,7 @@ export function HeaderBig({
   title: string;
   titleRef?: Ref<ComponentRef<typeof View>>;
   kicker?: string;
+  kickerOwner?: string;
   /** #4822: the object's status after the kind and number, in the same line (DS §12.13.0 п.2) */
   kickerStatus?: ReactNode;
   titlePress?: TitlePress;
@@ -532,6 +536,8 @@ export function HeaderBig({
 }) {
   const { c } = useTheme();
   const demo = useDemo();
+  const parent = useHeaderParent();
+  const kicker = kickerOwner && kickerOwner.trim() !== parent?.trim() ? [number, kickerOwner].filter(Boolean).join(" · ") : number;
   const kickLook = useLook((f) => {
     "worklet";
     return { opacity: f.kick };

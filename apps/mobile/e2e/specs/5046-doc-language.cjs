@@ -14,15 +14,15 @@ exports.run = async (h) => {
     p.waitForFunction((n) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.customers?.find((x) => x.name === n), name, { timeout: 8000 }).then((x) => x.jsonValue());
 
   // «Новая работа» → a new client, the second form
-  const newJob = async (name) => {
+  const newJob = async (name, phone) => {
     await h.go("/job/new");
     await h.click("Новый клиент");
     await p.getByPlaceholder("Имя", { exact: true }).locator("visible=true").first().fill(name);
-    await p.getByPlaceholder("(555) 555-0100").locator("visible=true").first().fill("(818) 555-0146");
+    await p.getByPlaceholder("(555) 555-0100").locator("visible=true").first().fill(phone);
     await p.getByPlaceholder("Улица, дом, офис").locator("visible=true").first().fill("5 Oak St");
     await p.getByTestId("job-new-title").locator("input").fill("Gutter cleaning");
   };
-  await newJob("Rosa Diaz");
+  await newJob("Rosa Diaz", "(818) 555-0146");
   h.expect((await tid("job-new-lang").innerText()).includes("English · как у компании"), "«Новая работа»: whose language it is");
   await pick("job-new-lang", "es");
   await h.shot("job-new");
@@ -32,7 +32,8 @@ exports.run = async (h) => {
   h.expect(rosa.people[0].phones[0]?.number === "(818) 555-0146", "the phone stays");
 
   // not picked — no language on the person, in both forms
-  await newJob("Nina Park");
+  // her own phone: the same one would ask «Похоже, клиент уже есть» (#5119)
+  await newJob("Nina Park", "(818) 555-0149");
   await h.click("Создать работу");
   const nina = await customer("Nina Park");
   h.expect(!nina.people?.some((x) => x.language), `«Новая работа», not picked: ${JSON.stringify(nina.people)}`);

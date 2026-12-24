@@ -9,6 +9,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { sheetGone } = require("../sheet.cjs");
+const { pressUndo } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -51,13 +52,13 @@ exports.run = async (h) => {
   await marked(true);
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="expense-row-x2"]')].some((e) => e.offsetParent && /−\$88(?!\d)/.test(e.innerText)), null, { timeout: 5000 });
   // С1б: «Вернуть» puts the old sum back
-  await p.getByText("Вернуть", { exact: true }).locator("visible=true").first().click();
+  await pressUndo(p); // not before the toast takes a press (CHECKS §9 №31, 64, 211)
   await saved({ amountCents: 88400 });
   await marked(false);
 
   // the job's expenses: the row opens it; the place typed by hand, another kind, a job without a visit today
   await h.go("/job/j1");
-  await vis("job-screen-sections-expenses").click();
+  await vis("job-screen-sections-money").click();
   await vis("job-expense-x2").click();
   await vis("expense-screen").waitFor({ timeout: 8000 });
   await pick("expense-vendor", "__own__");
@@ -82,7 +83,7 @@ exports.run = async (h) => {
   await saved({ amountCents: 88400, vendor: "Corner Hardware", category: "tools", jobId: other.id });
   // the job no longer counts it, the other one does
   await h.go(`/job/${other.id}`);
-  await vis("job-screen-sections-expenses").click();
+  await vis("job-screen-sections-money").click();
   await vis("job-expense-x2").waitFor({ timeout: 8000 });
   // who corrected it, under who entered it
   await vis("job-expense-x2").click();
@@ -91,8 +92,8 @@ exports.run = async (h) => {
   h.expect(/Кто исправил: \S/.test(await vis("expense-changed-by").innerText()), "who corrected it");
   await h.shot("expense-corrected");
   await h.go("/job/j1");
-  await vis("job-screen-sections-expenses").click();
-  await vis("job-expense-sum").waitFor({ timeout: 8000 });
+  await vis("job-screen-sections-money").click();
+  await vis("job-section-money").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-expense-x2").locator("visible=true").count()) === 0, "the first job does not have it any more");
 
   // С4: the technician — another person's expense: no such screen; from the visit — its job

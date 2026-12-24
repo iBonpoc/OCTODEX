@@ -1,16 +1,16 @@
 import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { motion, space } from "@octo/design-tokens";
 import { progressShare } from "@octo/estimating-engine";
 import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { contractInvoices, creditText, creditWord } from "@/features/contractKind";
-import { jobStatement, owedByJob } from "@/features/client/nextStep";
+import { jobFigures, jobStatement, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
 import { useRequiredForm } from "@/ui/requiredForm";
@@ -20,8 +20,11 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { ActionRow } from "@/ui/multiValueField";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { invoiceTitle } from "@/features/invoiceTitle";
+import { paymentWayName } from "@/features/payments/payWays";
+import { invoiceRow, type RowWords } from "@/features/recordRows";
 
 /**
  * One word of an invoice's status everywhere it is shown — its card, the list, the job's statement, the client's and the
@@ -42,16 +45,21 @@ export function ContractStatement({
   jobId,
   hideContract,
   quiet,
+  split,
 }: {
   jobId: string;
   /** the screen shows the contract sum already (its head, LAYOUT-RULES П7) */
   hideContract?: boolean;
   /** the screen has its own one main button (LAYOUT-RULES П2): «Выставить остаток» here is secondary */
   quiet?: boolean;
+  /** #5105, the job card's «Деньги»: the invoices first as the detailed rows of every list, under the screen's own title, their sums
+   *  to the cent; «Остаток» is not said a third time (the sum's card over the tabs, the button that bills it) — but where no button
+   *  says it to the cent, its row stays */
+  split?: boolean;
 }) {
   const store = useStore();
   const { db } = store;
-  const { t, money, day } = useI18n();
+  const { t, tn, money, day, time } = useI18n();
   const toast = useToast();
   const [sheet, setSheet] = useState(false);
   const [mode, setMode] = useState<"pct" | "fixed">("pct");
@@ -71,7 +79,16 @@ export function ContractStatement({
   const taken = useRef(false);
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
+  // #5208: billing the rest takes its row away and the list moves up under the finger — the second tap of a double one is not a press
+  const billedAt = useRef(0);
   const job = db.jobs.find((j) => j.id === jobId);
+  // the one-press guard of «Выставить остаток» lets go once the job's invoices changed — billed, or taken back by «Вернуть»
+  const billed = db.invoices.filter((i) => i.jobId === jobId).length;
+  useEffect(() => {
+    setBalanceSent(false);
+    // #5208: the pause counts from the moment the list has moved, not from the press (a slow phone redraws later)
+    if (billedAt.current) billedAt.current = Date.now();
+  }, [billed]);
   // #4986 PR-3: another person's deal of a salesman — its contract, invoices and parts are not his (no sums, nothing to bill); #5093: nor the tech's
   if (!job || !seesJobMoney(db, store.role, jobId)) return null;
   const invoices = db.invoices.filter((i) => i.jobId === jobId).sort((a, b) => (a.sentAt ?? a.dueDate).localeCompare(b.sentAt ?? b.dueDate));
@@ -124,9 +141,40 @@ export function ContractStatement({
     </View>
   );
 
+  // the button «Выставить остаток $…» says the rest itself
+  const buttonSays = !!split && canBill(store.role) && !hasFinal && st.toInvoice > 0 && st.toInvoice === st.remaining;
+  // #5208: the sum's card says what is left in whole dollars — where that is not the exact sum, the row says it to the cent
+  const head = jobFigures(job, { ...db, invoices });
+  const shown = head ? wholeFigures(head) : null;
+  const headRest = shown ? (shown.exact || shown.remaining < 100 ? shown.remaining : Math.round(shown.remaining / 100) * 100) : st.remaining;
+  const words = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso: string) => day(iso), time };
+  const detailed =
+    split && invoices.length ? (
+      <ListGroup separate testID="statement-invoices">
+        {invoices.map((i) => {
+          const chip = invoiceChip(i);
+          const what = [invoiceTitle(i, t), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : null].filter(Boolean).join(" · ");
+          const sum = money(i.totalCents).replace(/\.00$/, "");
+          const row = invoiceRow(i, what, sum, { status: chip.s, label: t(chip.l, chip.p) }, words);
+          // #5105: «INV-0105 · $342», and how it was paid beside the date («Оплачен 15 дек. · карта»)
+          const way = i.paidCents >= i.totalCents ? db.payments.filter((x) => x.invoiceId === i.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
+          const lines = way ? row.lines?.map((l, n) => (n === 0 ? { ...l, text: `${l.text} · ${way.method === "card" || way.method === "cash" || way.method === "check" ? paymentWayName(way, t).toLocaleLowerCase() : paymentWayName(way, t)}` } : l)) : row.lines;
+          return <GroupRow key={i.id} testID={`statement-invoice-${i.id}`} {...row} lines={lines} title={[i.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => (Date.now() - billedAt.current < motion.toastArmMs ? undefined : router.push(`/invoice/${i.id}`))} />;
+        })}
+      </ListGroup>
+    ) : null;
+
+  const billable = st.toInvoice > 0 && canBill(store.role);
   return (
     <View style={{ gap: space[2] }}>
-      <SectionTitle title={t("inv.statement")} />
+      {split ? (
+        // #5105: «Счета» with «＋ Счёт на этап» at the right; the sums, the button that bills the rest, then the invoices
+        <SectionTitle title={t("client.invoices")} right={billable ? <Button testID={progressButton.testID} label={progressButton.label} icon="plus" size="sm" variant="ghost" tone="acc" onPress={progressButton.onPress} /> : undefined} />
+      ) : (
+        <SectionTitle title={t("inv.statement")} />
+      )}
+      {/* #5105: no contract money at all (a standalone invoice only) — no card of zeros over its row */}
+      {split && st.contract === 0 && st.invoiced === 0 && st.credit === 0 && owed.cents === 0 ? null : (
       <Card>
         {/* #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — above the figures */}
         {/* hidden with the sum (the job screen: its head says the sum, its «Сметы» lists the change orders — not twice) */}
@@ -141,21 +189,31 @@ export function ContractStatement({
           : null}
         {/* #5093: with a credit the rows must add up here, so the sum stands first even where the head says it */}
         {hideContract ? (st.credit !== 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
-        {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
-        {row(t("inv.paid"), st.paid, false, "statement-paid")}
+        {split ? (
+          <View testID="statement-paid">{row(t("c5105.invPaid"), `${money(st.invoiced)} · ${money(st.paid)}`, false, "statement-invoiced")}</View>
+        ) : (
+          <>
+            {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
+            {row(t("inv.paid"), st.paid, false, "statement-paid")}
+          </>
+        )}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
         {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
-        <Divider />
-        {row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
+        {split ? (st.toInvoice > 0 ? row(t("c5105.notBilled"), st.toInvoice, false, "statement-to-invoice") : null) : null}
+        {split || buttonSays ? null : <Divider />}
+        {/* #5105: the job card's sum says what is left in whole dollars — the row stands only for cents it cannot say */}
+        {buttonSays || (split && headRest === st.remaining) ? null : row(t("inv.remaining"), st.remaining, true, "statement-remaining")}
         {/* what the client is owed by the credit notes: beside what is left, never out of it */}
         {owed.cents > 0 ? row(t(owed.word), owed.cents, false, "statement-owed") : null}
-        {st.toInvoice > 0 ? (
+        {/* #5105: said once — not under the button that says it, nor under «Остаток» of the same sum */}
+        {st.toInvoice > 0 && !split ? (
           <T v="caption" tone="mut">
             {t("inv.toInvoice", { amount: money(st.toInvoice) })}
           </T>
         ) : null}
       </Card>
-      {invoices.length ? (
+      )}
+      {invoices.length && !split ? (
         // #3022: the contract's invoices — each its own frame, the lists' row (#3017): «Депозит INV-0105 / Срок … / $342.00 · ✓ Оплачено»
         <ListGroup separate testID="statement-invoices">
           {invoices.map((i) => {
@@ -178,7 +236,25 @@ export function ContractStatement({
         </ListGroup>
       ) : null}
       <VoidInvoiceCards list={(db.voidInvoices ?? []).filter((i) => i.jobId === jobId)} testPrefix="statement" />
-      {st.toInvoice > 0 && canBill(store.role) ? (
+      {split && billable && !hasFinal ? (
+        <ListGroup>
+          <ActionRow
+            testID="statement-bill-balance"
+            label={t("inv.billBalance", { amount: money(st.toInvoice) })}
+            icon="invoice"
+            tone="acc"
+            inGroup
+            onPress={() => {
+              if (balanceSent) return;
+              setBalanceSent(true);
+              billedAt.current = Date.now();
+              if (!issue("final", st.toInvoice, "Final balance")) setBalanceSent(false);
+            }}
+          />
+        </ListGroup>
+      ) : null}
+      {split ? detailed : null}
+      {!split && st.toInvoice > 0 && canBill(store.role) ? (
         // two buttons in a row when they fit (DS §7.4, #2350): «Промежуточный» on the left, «Выставить остаток» on the right
         <ButtonPair
           main={

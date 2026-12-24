@@ -24,11 +24,11 @@ exports.run = async (h) => {
       await p.waitForURL(/\/today/);
     }
   }
-  // money tile: «Должны» (DS tile `tile-owed`) is the one path to debts (18 §1): the invoices list on what is owed, the same sum
+  // «Деньги», the row «Должны» (`money-owed`, #5124) is the one path to debts (18 §1): the invoices list on what is owed, the same sum
   await h.go("/today");
-  const tile = vis(p, "tile-owed");
-  const owed = ((await tile.getAttribute("aria-label")) ?? "").match(/\$[\d,]+/)?.[0];
-  h.expect(!!owed, `the owed tile has a sum (${await tile.getAttribute("aria-label")})`);
+  const tile = vis(p, "money-owed");
+  const owed = (await tile.innerText()).match(/\$[\d,]+/)?.[0];
+  h.expect(!!owed, `the owed row has a sum (${await tile.innerText()})`);
   await tile.click();
   await p.waitForURL(/\/invoice/);
   h.expect(new URL(p.url()).pathname === "/invoice" && p.url().includes("f=owed"), `owed opens unpaid invoices (${p.url()})`);

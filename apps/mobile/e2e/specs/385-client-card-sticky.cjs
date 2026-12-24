@@ -1,7 +1,7 @@
 /**
  * e2e 385 — the client's card in the DS Object template (#2350; was PR-3 #1416, #1343), Sarah Mitchell (c1) as the director,
  * every view, by testID:
- * - the sections strip «chips» (DS макет 3): every pill has its plate, the selected one its own (lighter) fill;
+ * - the sections strip (#5105, `look="fit"`): the five words seen whole, only the selected one framed;
  * - scrolled down, the strip sticks to the top under the one header's row, and the header folds: «＋» leaves the row and its items
  *   go to the top of «⋯» (ObjectScreen `ObjectRight`); another section keeps the strip stuck (no jump back to the page's top);
  * - «Журнал»: no filter strip under the sections (#2350 «не больше одного ряда чипов»);
@@ -16,7 +16,7 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await tid(`${S}-sections`).waitFor({ timeout: 8000 });
 
-  // every pill has a plate; the selected one is framed in the accent (#4890 «Е»), the others are not
+  // the selected pill is framed in the accent (#4890 «Е»), the others have no plate
   const plates = await p.evaluate((S) => {
     const row = [...document.querySelectorAll(`[data-testid="${S}-sections"]`)].find((e) => e.offsetParent !== null);
     const tabs = [...(row?.querySelectorAll('[role="tab"]') ?? [])];
@@ -24,8 +24,14 @@ exports.run = async (h) => {
     const frame = (t) => [t, ...t.querySelectorAll("div")].map((e) => getComputedStyle(e)).find((st) => parseFloat(st.borderTopWidth) >= 2)?.borderTopColor ?? null;
     return tabs.map((t) => ({ sel: t.getAttribute("aria-selected") === "true", bg: bg(t), frame: frame(t) }));
   }, S);
-  h.expect(plates.length >= 5, `the sections are there (${plates.length})`);
-  h.expect(plates.every((x) => x.bg), `every pill has its plate (${JSON.stringify(plates)})`);
+  h.expect(plates.length === 5, `five sections (${plates.length})`);
+  // every word whole without scrolling the strip (#5105: «на 390 все видны»)
+  const outside = await p.evaluate((S) => {
+    const row = [...document.querySelectorAll(`[data-testid="${S}-sections"]`)].find((e) => e.offsetParent !== null);
+    const box = row.getBoundingClientRect();
+    return [...row.querySelectorAll('[role="tab"]')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < box.left - 0.5 || b.right > box.right + 0.5; }).map((t) => t.textContent);
+  }, S);
+  h.expect(outside.length === 0, `all five tabs are seen whole (${outside.join()})`);
   h.expect(plates.find((x) => x.sel)?.frame === "rgb(226, 193, 94)" && plates.filter((x) => !x.sel).every((x) => !x.frame), `the selected pill has the accent frame, the others none (${JSON.stringify(plates)})`);
 
   // «Обзор»: the visits ahead, each its own row

@@ -9,11 +9,13 @@
  * «＋» makes from the client (estimate, job, task, property, note); «⋯» holds the rare: «Изменить», status, tags, people.
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
-import { useMemo, useState } from "react";
-import { Linking } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
+import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
+import { visitPropertyId } from "@/data/selectors";
 import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
@@ -22,7 +24,7 @@ import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
 import { callPlaceForClient } from "@/features/comms/comms";
-import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
+import { PeopleSheet, StatusSheet, TagsSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { centsIfAny, mainLabel } from "@/features/card/barStep";
 import { invoiceSigns } from "@/features/listSigns";
@@ -30,23 +32,25 @@ import { remindersOf } from "@/features/invoiceRemind";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
-import { clientSectionKeys, jobChain, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { clientSectionKeys, jobChain, routeTargetOf, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
-import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
+import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientOverview, ClientSum, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
-import { propertyMapQuery } from "@/features/properties";
+import { propertyMapQuery, propertyTitle } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
-import { useToast } from "@/ui/overlays";
+import { Sheet, useToast } from "@/ui/overlays";
+import { MetaTag } from "@/ui/controls";
+import { Icon, Press } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
-import { useFooterShown } from "@/ui/surfaces";
+import { ListRow, useFooterShown } from "@/ui/surfaces";
 import { ContactRow } from "@/ui/contactRow";
 import type { ContactAction } from "@/ui/listCardLayout";
 
@@ -55,15 +59,10 @@ const SECTION_LABEL: Record<ClientSectionKey, DictKey> = {
   work: "proto.client.sec.work",
   estimates: "cl6.tab.estimates",
   money: "cl6.tab.invoices",
-  visits: "jobs.visits",
-  places: "proto.client.sec.places",
-  log: "proto.client.sec.log",
+  log: "c5105.history",
 };
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-
-/** the header's tags: the first one, the rest as «+N» */
-export const headTags = (all: { id: string; label: string }[]) => (all.length > 1 ? [all[0]!, { id: "more", label: `+${all.length - 1}` }] : all);
 
 /** the testID of the main step: the old «Создать смету» keeps its id (e2e), the rest `client-next-<kind>` */
 export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" ? "client-make-estimate" : `client-next-${s?.kind ?? "none"}`);
@@ -71,7 +70,7 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t, money, moneyWhole } = useI18n();
+  const { t, tn, money, moneyWhole } = useI18n();
   const help = useHelp("client");
   const toast = useToast();
   const f = useClientFacts(c);
@@ -85,6 +84,33 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   const [newProp, setNewProp] = useState<Property | null>(null);
+  const [addFocus, setAddFocus] = useState<PeopleFocus | undefined>();
+  // #5105: «⌄» is a sheet over the page. One sheet at a time: a form (or another screen) opens once it has left; a form opened from
+  // it gives the sheet back on the way out
+  const [info, setInfoState] = useState(false);
+  const infoOpen = useRef(false);
+  const afterInfo = useRef<(() => void) | null>(null);
+  const backToInfo = useRef(false);
+  const setInfo = (v: boolean) => {
+    infoOpen.current = v;
+    setInfoState(v);
+  };
+  const leaveInfo = (then: () => void) => {
+    if (!infoOpen.current) return then();
+    afterInfo.current = then;
+    setInfo(false);
+  };
+  const infoGone = () => {
+    const then = afterInfo.current;
+    afterInfo.current = null;
+    then?.();
+  };
+  const formGone = () => {
+    if (!backToInfo.current) return;
+    backToInfo.current = false;
+    setAddFocus(undefined);
+    setInfo(true);
+  };
   // #3124 В1: «Обычный» (the card as it is) or «Линия работы» — one value on the device, switched in «⋯»
   const [look, setLook] = useClientLook();
   const [panel, setPanel] = useState<ClientLinePanel>(null);
@@ -93,7 +119,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const tags = tagsOf(db, c);
   const tel = cleanPhone(c.phone);
   const mail = mailtoHref(c.email);
-  const place = r.properties[0];
+  // «Маршрут»: one address — that one; several — the nearest visit's one, none ahead — the question «which»
+  const target = routeTargetOf(r.properties, f.nextVisit ? visitPropertyId(db, f.nextVisit) : undefined);
+  const place = target === "ask" ? undefined : target;
+  const [routing, setRouting] = useState(false);
+  const goRoute = () => (place ? route(place) : target === "ask" ? setRouting(true) : undefined);
+  // what the button says it leads to
+  const routeTo = place ? propertyMapQuery(place) : target === "ask" ? t("c5105.routeWhich") : undefined;
 
   /* ---------- contact ---------- */
   const callDone = (p?: Person) => setCalling({ ...(callPlaceForClient(db, role, c.id) ?? {}), customerId: c.id, contactId: (p ?? main)?.id });
@@ -107,7 +139,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const measure = useModulePress(measureActs);
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of five words-and-icons became the contact row — the phone
   // (the name is the big title) and the circles ☎ · SMS · route; the mail and the addresses are in «⌄», «Замер» is in «＋»
-  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : place ? route(place) : undefined);
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : goRoute());
   const contact = (
     <ContactRow
       testID="client-contact"
@@ -115,7 +147,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       title={c.phone || main?.phones[0]?.number || c.email || t("w2b.client.noPhone")}
       initials={initials(c.name)}
       kind="person"
-      contact={{ phone: tel || undefined, addr: place ? propertyMapQuery(place) : undefined }}
+      contact={{ phone: tel || undefined, addr: routeTo }}
       onContact={onContact}
       onAddPhone={office ? () => router.push(`/client/edit?id=${c.id}`) : undefined}
     />
@@ -137,6 +169,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const estimateItem = fabItems("client", role, { customerId: c.id }).find((i) => i.id === "estimate");
   const step = clientStepOf(f, estimateItem && canServe(db, c.id) ? estimateItem.href : undefined);
   const docNo = (x: { number?: string; title?: string }) => x.number || x.title || "";
+  // the job going now — the money card's and the «bill» step's «deposit paid»
   const nowJob = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.job : undefined;
   const nowEst = nowJob ? r.estimates.find((e) => e.id === nowJob.estimateId) : undefined;
   const depositPaid = !!nowJob && jobChain(nowJob, nowEst, r.invoices).some((x) => x.key === "deposit" && x.done);
@@ -147,10 +180,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [notifyId, setNotifyId] = useState<string | null>(null);
   // ONE source of the step's kind (clientMain: the ladder → the template's action); the words are the template's (card.main.*)
   const act = clientMain(step);
-  // #3400: the invoice the «Сейчас» card already names — the step that pays it needs no line of reason. #5053: «Линия работы»
-  // has no such card, so there the line stays
   const debtId = f.now?.kind === "unpaid" || f.now?.kind === "overdue" ? f.now.invoice.id : undefined;
-  const paysCard = look !== "line" && step?.kind === "pay" && step.invoice.id === debtId;
   const mainStep: MainAction | undefined = !step || !act
     ? undefined
     : (() => {
@@ -159,7 +189,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         const word = mainLabel(t as never, act, (cents) => centsIfAny(cents, money, moneyWhole));
         switch (step.kind) {
           case "pay":
-            return { testID, label: word, reason: paysCard ? undefined : t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
+            return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
             return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
@@ -219,9 +249,9 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const more: MoreAction = [
     ...(office
       ? [
-          { key: "edit", label: t("ue.edit"), icon: "pencil" as const, testID: "client-act-edit" },
           ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "flag" as const, testID: "client-act-status" }] : []),
-          { key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" },
+          // with tags the tag itself opens them (one action — one place, DS §12.2а)
+          ...(tags.length ? [] : [{ key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" }]),
           { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
         ]
       : []),
@@ -231,26 +261,36 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
-    if (k === "edit") router.push(`/client/edit?id=${c.id}`);
-    else if (k === "status") setPicking(true);
+    if (k === "status") setPicking(true);
     else if (k === "tags" || k === "people") setSheet(k);
   };
 
+  // #5105: the tag is drawn as a tag (MetaTag, «+N» for the rest), the office opens «Метки» by it; no tags — «не звонить поздно» is
+  // said in the grey line
+  const tagWords = tags.map((x) => tagLabel(x, t));
+  const tagMarks = tagWords.length ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+      <MetaTag field icon="tag" label={tagWords[0]!} menu={office && tagWords.length === 1} />
+      {tagWords.length > 1 ? <MetaTag field label={`+${tagWords.length - 1}`} menu={office} /> : null}
+    </View>
+  ) : null;
+  const tagLead = !tagMarks ? null : office ? (
+    <Press testID="client-tags" onPress={() => setSheet("tags")} visibleHeight={component.chip.h} accessibilityRole="button" accessibilityLabel={`${t("proto.client.tags")}: ${tagWords.join(", ")}`}>
+      {tagMarks}
+    </Press>
+  ) : (
+    <View testID="client-tags">{tagMarks}</View>
+  );
+  const lateCalls = !tagWords.length && noLateCallsNow(db, c) ? t("client.lateCalls") : null;
+
   /* ---------- the strip ---------- */
-  const keys = clientSectionKeys(role, f.hasMoney, r.properties.length);
-  // a tech has no «Выезды» of their own: an address `?tab=visits` opens «Работы», where the visits are (#3060 п.3)
-  const current: ClientSectionKey = keys.includes(section) ? section : section === "visits" && keys.includes("work") ? "work" : "overview";
-  const workN = office ? r.jobs.length : f.visits.length;
+  const keys = clientSectionKeys(role, f.hasMoney);
+  const current: ClientSectionKey = keys.includes(section) ? section : "overview";
+  // #5105: no counts on the tabs — five words must be seen whole at 390; how many jobs and addresses says the line under the name
   const sections = useMemo(
-    () =>
-      keys.map((k) => ({
-        key: k,
-        label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]),
-        // a number only where it means something (DS: «Работы 2 · Сметы 1 · Счета 2»)
-        count: k === "work" ? workN || undefined : k === "estimates" ? r.estimates.length || undefined : k === "money" ? r.invoices.length || undefined : k === "visits" ? f.visits.length || undefined : k === "places" ? r.properties.length : undefined,
-      })),
+    () => keys.map((k) => ({ key: k, label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words of the strip
-    [keys.join(), office, workN, r.estimates.length, r.invoices.length, f.visits.length, r.properties.length, t],
+    [keys.join(), office, t],
   );
 
   const body =
@@ -262,14 +302,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       <ClientEstimates f={f} />
     ) : current === "money" ? (
       <ClientMoney c={c} f={f} />
-    ) : current === "visits" ? (
-      <ClientVisits f={f} customerId={c.id} />
-    ) : current === "places" ? (
-      <ClientPlaces c={c} f={f} onRoute={route} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} />
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
-      <ClientOverview c={c} f={f} onSection={onSection} nowShown />
+      <ClientOverview c={c} f={f} onSection={onSection} onRoute={route} />
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -289,19 +325,19 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={paysCard ? undefined : payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",
         name: c.name,
         phone: tel || undefined,
-        address: place ? propertyMapQuery(place) : undefined,
+        address: routeTo,
         onCall: call,
         onText: () => sms(),
-        onRoute: () => (place ? route(place) : undefined),
+        onRoute: goRoute,
         onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
         onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
-      })}
+      }).map((x) => (target === "ask" && x.icon === "route" ? { ...x, accessibilityLabel: t("c5105.routeWhich") } : x))}
       main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID, outline: mainStep.outline } : undefined}
     />
   ) : undefined;
@@ -318,35 +354,49 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
-          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
+          // #3850 + #5124: «CLT-0001 · ◷ Активный» over the name (number · status); no kind word (#3023: «‹ Клиенты» says it)
           record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
           status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
-          // the line right of the rule (DS «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
-          // tag — never «VIP · Постоя…»; all of them are in «⋯ Метки»
-          // #3023 (founder: «дублируется слово клиент»): no kind word — «‹ Клиенты» says it; the first tag only
-          meta: headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1),
-          details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
+          open: info,
+          onToggle: setInfo,
+          detailsSheet: { title: t("c5105.contacts"), onExited: infoGone },
+          details: (
+            <ClientDetails
+              c={c}
+              f={f}
+              onCall={(p) => leaveInfo(() => callDone(p))}
+              onSms={(p) => leaveInfo(() => sms(p))}
+              onRoute={route}
+              onOpen={(href) => leaveInfo(() => router.push(href))}
+              // the tech has no «＋» here (his address — «＋» of the header, #4503)
+              onAdd={office ? (what) => leaveInfo(() => { backToInfo.current = true; setAddFocus(what); setSheet("people"); }) : undefined}
+              onAddAddress={office ? () => leaveInfo(() => { backToInfo.current = true; setNewProp(newProperty(c.id)); }) : undefined}
+            />
+          ),
           // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
-          labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
+          labels: { expand: t("c5105.contacts"), collapse: t("c5105.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
         }}
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
         contact={barOn ? undefined : contact}
         cardBar={cardBar}
-        // #4259: the status a line under the name (no column right of the rule) — «◷ Активный · VIP»: the first tag after it
+        // #5124 / #5105: under the name one line — the tag, then «2 работы · 2 адреса» in grey
         statusLine
-        subtitle={headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1)[0]?.label}
+        factsLead={tagLead ?? null}
+        subtitle={[lateCalls, r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
+        // #5124 (founder 23.12): «Изменить» is the pencil of the top bar, left of «⋯» — no row of its own
+        edit={office ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" } : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
-        // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
-        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={barOn ? undefined : mainStep} /></>}
+        // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the header
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} showOverdue={!barOn} /></>}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}
         sectionsLabel={t("cl6.tabs")}
-        sectionsLook="chips"
+        sectionsLook="fit"
         create={create}
         onCreate={onCreate}
         more={more}
@@ -361,13 +411,22 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         options={statusOptions.map((x) => ({ key: x, tone: clientStatusChip[x].s, label: t(clientStatusChip[x].l), current: x === status, enabled: x !== "archived" || canArchive(db, c.id), reason: x === "archived" ? archiveWhy : undefined, form: x === "do_not_service", hint: t(`client.stHint.${x}` as DictKey) }))}
         onPick={(k) => chooseStatus(k as CustomerStatus)}
       />
-      <PeopleSheet visible={sheet === "people"} customer={c} onClose={() => setSheet(null)} />
+      <Sheet visible={routing} onClose={() => setRouting(false)} title={t("c5105.routeWhich")}>
+        <View testID="client-route-pick">
+          {r.properties.map((p) => (
+            <View key={p.id} testID={`client-route-pick-${p.id}`}>
+              <ListRow title={propertyTitle(p)} subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined} left={<Icon name="home2" />} onPress={() => { setRouting(false); route(p); }} />
+            </View>
+          ))}
+        </View>
+      </Sheet>
+      <PeopleSheet visible={sheet === "people"} focus={addFocus} onExited={formGone} customer={c} onClose={() => setSheet(null)} />
       <TagsSheet visible={sheet === "tags"} customer={c} onClose={() => setSheet(null)} />
       <StatusSheet visible={sheet === "status"} customer={c} preset="do_not_service" onClose={() => setSheet(null)} />
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
-      <PropertySheet value={newProp} onClose={() => setNewProp(null)} />
+      <PropertySheet value={newProp} onClose={() => setNewProp(null)} onExited={formGone} />
     </>
   );
 }
