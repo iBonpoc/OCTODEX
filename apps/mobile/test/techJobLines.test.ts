@@ -61,10 +61,10 @@ beforeEach(() => {
 });
 
 describe("repo: the lines of a technician's job", () => {
-  it("come from the reader, marked; name, quantity and unit are there, the job's sum is its own", async () => {
+  it("come from the reader, marked; name, quantity and unit are there, the job's sum is not told from them", async () => {
     const db = await loadCompanyDB("co", ME);
     expect(db.jobLines).toEqual([expect.objectContaining({ id: "l-1", jobId: "j-1", name: "Gutter", description: "white", quantity: "100", unit: "ft", material: true, priceHidden: true })]);
-    expect(db.jobs[0]!.amountCents).toBe(54000);
+    expect(db.jobs[0]).toMatchObject({ amountHidden: true }); // PR 5: test/techJobs.test.ts
   });
 
   it("the journal keeps the entry the table no longer gives", async () => {

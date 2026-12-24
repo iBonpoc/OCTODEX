@@ -6,13 +6,16 @@
  * the sum to take on a visit and the price list (its prices are what he prices his own estimate with). Only the copy: the queue of what
  * is not sent yet is another record and is not read or written here. Pure.
  */
-import { DEFAULT_TAX } from "@octo/estimating-engine";
+import { contractStatement, DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { coSignedVia } from "@/data/changeOrders";
+import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 import { canCountersign } from "@/features/estimateSign";
-import type { Activity, ChangeOrder, DB, Estimate, EstimateDoc, EstimateTemplate, JobLineItem } from "./types";
+import { invoiceState } from "@/features/invoiceStatus";
+import { visitDueParts, withHiddenSums, type VisitDueRow } from "@/features/visitDue";
+import type { Activity, ChangeOrder, DB, Estimate, EstimateDoc, EstimateTemplate, Invoice, Job, JobLineItem } from "./types";
 
-/** what the server hides now: 1 — job lines, the journal, change orders, estimates, templates. Raised with the next kind of records */
-export const TECH_PRICES = 1;
+/** what the server hides now: 1 — job lines, the journal, change orders, estimates, templates; 2 — the job's sum and the invoices */
+export const TECH_PRICES = 2;
 
 /** app.meta_has_money: the keys of a journal entry's `meta` that carry a sum */
 const MONEY_KEY = [
@@ -90,13 +93,50 @@ function jobLine(l: JobLineItem, d: DB): JobLineItem {
 
 const activity = (a: Activity): Activity => (a.meta ? { ...a, meta: withoutMoney(a.meta) as Activity["meta"] } : a);
 
-/** the phone's copy of the company for this role: a technician's without the prices the server does not give him; anyone else's — as it is */
+/** the job's sum and the invoices' → what is still to take, by the rule the visit counts by (visitDue.ts), as the server's visit_dues gives it */
+function withoutSums(d: DB): DB {
+  const rows: VisitDueRow[] = [];
+  for (const j of [...d.jobs, ...(d.cancelledJobs ?? [])]) {
+    const own = d.invoices.filter((i) => i.jobId === j.id);
+    for (const p of visitDueParts({ ...d, jobs: [j] }, { jobId: j.id })) rows.push({ job_id: j.id, invoice_id: p.invoice?.id ?? null, amount_cents: p.amountCents });
+    // billed above its sum: an extra signed later covers that first
+    const over = sumCents([contractStatement(j.amountCents, contractInvoices(d, j.id)).invoiced, -(j.billedBackCents ?? 0), -jobCreditCents(d, j.id), -j.amountCents]);
+    if (over > 0 && !own.some((i) => i.kind === "final")) rows.push({ job_id: j.id, invoice_id: null, amount_cents: -over });
+  }
+  const job = ({ billedBackCents: _b, contractTaxCents: _t, ...j }: Job): Job => ({ ...j, amountCents: 0, amountHidden: true });
+  const invoice = ({ creditedCents: _c, subtotalCents: _s, taxCents: _t, taxMode: _m, paidAt: _p, voidReason: _v, ...i }: Invoice): Invoice => ({
+    ...i, totalCents: 0, paidCents: 0, amountHidden: true, payState: invoiceState({ totalCents: i.totalCents, paidCents: i.paidCents }),
+  });
+  const hidden: DB = {
+    ...d, jobs: d.jobs.map(job), ...(d.cancelledJobs ? { cancelledJobs: d.cancelledJobs.map(job) } : {}),
+    invoices: d.invoices.map(invoice), ...(d.voidInvoices ? { voidInvoices: d.voidInvoices.map(invoice) } : {}),
+    // what is taken is counted already: his own rows and the ones the read made for the difference (withVisitDues)
+    ...(d.pendingPayments ? { pendingPayments: [] } : {}),
+  };
+  return withHiddenSums(hidden, rows);
+}
+
+/** an office person whose phone still holds a technician's copy: the jobs' sums did not come — shown and counted as another person's deal
+ *  («—», in no total; nothing is changed on it) until the first read brings them. Not written to the device */
+function untilRead(d: DB): DB {
+  if (!d.jobs.some((j) => j.amountHidden)) return d;
+  const job = (j: Job): Job => (j.amountHidden ? { ...j, moneyHidden: true } : j);
+  return { ...d, jobs: d.jobs.map(job), ...(d.cancelledJobs ? { cancelledJobs: d.cancelledJobs.map(job) } : {}) };
+}
+
+/** the phone's copy of the company for this role: a technician's without the prices and sums the server does not give him */
 export function withoutTechPrices(d: DB, role: string | null | undefined): DB {
-  if (role !== "tech" || (d.techPrices ?? 0) >= TECH_PRICES) return d;
-  const jobs = (list: DB["jobs"]) => list.map(({ contractTaxCents: _t, ...j }) => j);
+  if (role !== "tech") return role && d.techPrices ? untilRead(d) : d;
+  const v = d.techPrices ?? 0;
+  if (v >= TECH_PRICES) return d;
+  // the sums first: what is to take is counted from the whole records
+  const s = v < 2 ? withoutSums(d) : d;
+  return { ...(v < 1 ? withoutPrices(s) : s), techPrices: TECH_PRICES };
+}
+
+function withoutPrices(d: DB): DB {
   return {
     ...d,
-    techPrices: TECH_PRICES,
     estimates: d.estimates.map((e) => estimate(e, d)),
     ...(d.estimateTemplates ? { estimateTemplates: d.estimateTemplates.map(template) } : {}),
     ...(d.changeOrders ? { changeOrders: d.changeOrders.map((c) => changeOrder(c, d)) } : {}),
@@ -104,7 +144,5 @@ export function withoutTechPrices(d: DB, role: string | null | undefined): DB {
     activities: d.activities.map(activity),
     // the bell of an office person made a technician
     notices: d.notices.map(({ totalCents: _t, depositCents: _d, ...n }) => n),
-    jobs: jobs(d.jobs),
-    ...(d.cancelledJobs ? { cancelledJobs: jobs(d.cancelledJobs) } : {}),
   };
 }

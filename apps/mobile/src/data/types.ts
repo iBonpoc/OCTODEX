@@ -207,6 +207,11 @@ export interface Job {
   contractTaxCents?: number;
   /** #5095: a tech's phone only — what the job's credit notes (he reads none) billed back, from the server's ready sum (visit_dues) */
   billedBackCents?: number;
+  /** #5146: the server gave it without its sum (a technician). `amountCents` is then only what is still to take on its contract (the server's
+   *  visit_dues): what a visit takes is counted from it as before, also after an extra signed on site; never shown as the job's sum */
+  amountHidden?: true;
+  /** with amountHidden: by how much the job is billed above its sum — nothing to take until an extra covers it */
+  overbilledCents?: number;
   /** wave П-2a: tax of a job without an estimate (server: jobs.tax_enabled / tax_rate_bps); an exempt client → off */
   taxEnabled?: boolean;
   taxRateBps?: number;
@@ -1143,6 +1148,10 @@ export interface Invoice {
   totalCents: number;
   /** what pays it: money + credits of credit notes (#3867: «закрыт», not «деньги получены» — #3937) */
   paidCents: number;
+  /** #5146: the server gave it without its sums (a technician): `totalCents` is only what is still to take (visit_dues), `paidCents` — what
+   *  was paid on this phone since; never shown as the invoice's total or paid. `payState` — is it paid, as the server says */
+  amountHidden?: true;
+  payState?: "unpaid" | "partial" | "paid";
   /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
   creditedCents?: number;
   dueDate: string;

@@ -3317,7 +3317,13 @@ export function StoreProvider({
           pendingCents: sumCents((d0.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
         }));
         const priorCredit = sumCents((d0.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => n.amountCents));
-        const money = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        const counted = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        // #5146: the job's sum is not on this phone (a technician) — a minus larger than what is left to take is the server's to judge, never
+        // a refusal here: nothing is left to take, the final too
+        const money: typeof counted =
+          !counted.ok && job.amountHidden
+            ? { ok: true, contractCents: 0, bill: invoices.some((i) => i.kind === "final") ? { kind: "final", totalCents: 0 } : { kind: "none" }, creditCents: 0, autoApplied: [] }
+            : counted;
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
         // the credit note: the cloud's is the server's (change_order_approve_as — it comes with the next load); the demo makes
@@ -4319,7 +4325,7 @@ export function StoreProvider({
               { id: uid(), kind: "deposit.paid", estimateId: id, invoiceId, customer: d.customers.find((c) => c.id === e.customerId)?.name ?? "", depositCents: e.depositCents, at: now, read: !fromClient },
               ...d.notices,
             ],
-            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", amountCents: e.totalCents, estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
+            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", ...(e.pricesHidden ? { amountCents: e.depositCents!, amountHidden: true as const } : { amountCents: e.totalCents }), estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
             invoices: [
               ...d.invoices,
               // В1-7б (rule 7): what goes to the client is named in the client's language, not the app's and not English

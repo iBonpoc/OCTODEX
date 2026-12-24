@@ -340,8 +340,11 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
         inv.number ? t("doc.history", { n: inv.number }) : t("doc.payments"),
         paymentsTable(pays, t, p.id, inv, creditsOf(db, inv)) +
           sumsList([
-            { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
-            { label: t("doc.paidToDate"), value: money(inv.paidCents - (inv.creditedCents ?? 0)) },
+            // #5146: the technician's phone knows what is left, not the invoice's total or what came in before
+            ...(inv.amountHidden ? [] : [
+              { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
+              { label: t("doc.paidToDate"), value: money(inv.paidCents - (inv.creditedCents ?? 0)) },
+            ]),
             ...(inv.creditedCents ? [{ label: t("doc.credited"), value: money(inv.creditedCents) }] : []),
             { label: t("doc.balanceRemaining"), value: money(balance), grand: true },
           ]),

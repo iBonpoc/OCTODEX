@@ -23,14 +23,16 @@ export function invoiceBalance(i: Pick<Invoice, "totalCents" | "paidCents">): { 
   return { owesCents: invoiceOwes(i), paidCents: i.paidCents };
 }
 
-export function invoiceState(i: Pick<Invoice, "totalCents" | "paidCents">): InvoiceState {
+export function invoiceState(i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState">): InvoiceState {
+  // #5146: its sums did not come — the server's word, or paid on this phone since
+  if (i.amountHidden) return i.totalCents > 0 && i.paidCents >= i.totalCents ? "paid" : (i.payState ?? "unpaid");
   const { owesCents } = invoiceBalance(i);
   if (owesCents === 0) return "paid";
   return i.paidCents > 0 ? "partial" : "unpaid";
 }
 
 /** status chip of an invoice: colour only from the status, always with a word */
-export function invoiceStatusView(i: Pick<Invoice, "totalCents" | "paidCents">): { s: StatusName; l: DictKey; state: InvoiceState } {
+export function invoiceStatusView(i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState">): { s: StatusName; l: DictKey; state: InvoiceState } {
   const state = invoiceState(i);
   return { ...VIEW[state], state };
 }

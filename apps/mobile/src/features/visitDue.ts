@@ -24,7 +24,7 @@ export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
   if (!job) return [];
   const invoices = db.invoices.filter((i) => i.jobId === job.id);
   const pendingOf = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
-  const parts = visitParts(job.amountCents, invoices.map((i) => ({ ...i, void: i.status === "void", pendingCents: pendingOf(i.id) })), (job.billedBackCents ?? 0) + jobCreditCents(db, job.id));
+  const parts = visitParts(sumCents([job.amountCents, -(job.overbilledCents ?? 0)]), invoices.map((i) => ({ ...i, void: i.status === "void", pendingCents: pendingOf(i.id) })), (job.billedBackCents ?? 0) + jobCreditCents(db, job.id));
   // the deposit is read first, whatever order the invoices came in
   return parts
     .map((p): VisitDuePart => ({ rest: p.into !== "invoice", ...(p.index === undefined ? {} : { invoice: invoices[p.index]! }), amountCents: p.amountCents }))
@@ -46,19 +46,20 @@ export interface VisitDueRow {
  * server gives the ready sums of his jobs; the difference is kept as the job's `billedBackCents` and as money on its way, so the one
  * rule above still counts (also what changes on the phone before the next load). `null` — an older server, or not a tech.
  */
-export function withVisitDues<T extends D>(db: T, rows: readonly VisitDueRow[] | null): T {
+export function withVisitDues<T extends D & Pick<Partial<DB>, "cancelledJobs">>(read: T, rows: readonly VisitDueRow[] | null): T {
+  const db = withHiddenSums(read, rows ?? []);
   if (!rows?.length) return db;
   const back = new Map<string, number>();
   const pending: NonNullable<DB["pendingPayments"]> = [];
   for (const r of rows) {
     if (r.invoice_id === null) {
       const job = db.jobs.find((j) => j.id === r.job_id);
-      if (!job) continue;
+      if (!job || job.amountHidden) continue;
       // not by `toInvoice`: it stops at 0, and after a credit note the job may be below what is billed
       const more = r.amount_cents - (job.amountCents - contractStatement(job.amountCents, contractInvoices(db, job.id)).invoiced);
       if (more > 0) back.set(job.id, more);
     } else {
-      const inv = db.invoices.find((i) => i.id === r.invoice_id);
+      const inv = db.invoices.find((i) => i.id === r.invoice_id && !i.amountHidden);
       const onWay = inv ? invoiceOwes(inv) - r.amount_cents : 0;
       if (inv && onWay > 0) pending.push({ id: `visit-due-${inv.id}`, invoiceId: inv.id, amountCents: onWay, method: "ach", at: "" });
     }
@@ -68,4 +69,25 @@ export function withVisitDues<T extends D>(db: T, rows: readonly VisitDueRow[] |
   // the tech's own rows of the same invoices are inside the server's sum already
   const of = new Set(pending.map((p) => p.invoiceId));
   return { ...db, jobs, pendingPayments: [...(db.pendingPayments ?? []).filter((p) => !of.has(p.invoiceId)), ...pending] };
+}
+
+/**
+ * #5146: the jobs and invoices a technician was given without sums (`amountHidden`) take only what is still to take: an invoice — its due
+ * (and his own money on its way, which the rule above takes off again), a job — the dues of its contract's invoices and the rest. The one
+ * rule above then counts from them as from the real sums: the visit's «К оплате», a payment, an extra signed before the next read.
+ */
+export function withHiddenSums<T extends D & Pick<Partial<DB>, "cancelledJobs">>(db: T, rows: readonly VisitDueRow[]): T {
+  const hidden = (j: Job) => !!j.amountHidden;
+  if (!db.jobs.some(hidden) && !(db.cancelledJobs ?? []).some(hidden) && !db.invoices.some((i) => i.amountHidden)) return db;
+  const dueOf = new Map(rows.filter((r) => r.invoice_id !== null).map((r) => [r.invoice_id!, r.amount_cents]));
+  const restOf = new Map(rows.filter((r) => r.invoice_id === null).map((r) => [r.job_id, r.amount_cents]));
+  const onWay = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
+  const invoices = db.invoices.map((i): Invoice => (i.amountHidden ? { ...i, totalCents: sumCents([Math.max(0, dueOf.get(i.id) ?? 0), onWay(i.id)]), paidCents: 0 } : i));
+  const sum = (j: Job): Job => {
+    if (!j.amountHidden) return j;
+    const rest = restOf.get(j.id) ?? 0;
+    const { overbilledCents: _o, ...job } = j;
+    return { ...job, amountCents: sumCents([Math.max(0, rest), ...contractInvoices({ invoices }, j.id).map((i) => i.totalCents)]), ...(rest < 0 ? { overbilledCents: -rest } : {}) };
+  };
+  return { ...db, invoices, jobs: db.jobs.map(sum), ...(db.cancelledJobs ? { cancelledJobs: db.cancelledJobs.map(sum) } : {}) };
 }

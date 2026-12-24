@@ -191,7 +191,8 @@ export function coBillInvoices(d: Pick<DB, "invoices"> & { pendingPayments?: DB[
   return contractInvoices(d, jobId).map((i) => ({
     ...i,
     kind: i.kind ?? "final",
-    processing: (d.pendingPayments ?? []).some((p) => p.invoiceId === i.id),
+    // (#5146: paid in part, or its money on the way — the server said so, the sums did not come)
+    processing: (d.pendingPayments ?? []).some((p) => p.invoiceId === i.id) || (!!i.amountHidden && i.payState === "partial"),
     overdue: !!i.dueDate && i.dueDate < today && i.paidCents < i.totalCents,
   }));
 }
