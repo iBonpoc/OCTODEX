@@ -30,12 +30,12 @@ export interface LabelWant {
    *  so «AAA» beside «№2 · 20′ 9″» never reads as one label (design-review #4248); none — no extra room */
   kind?: string;
   /** #5149: fuller ways to say the same («20′» → «D5 · 20′» with its fittings), best first: taken once EVERY label has its place, each label by
-   *  itself — so a fuller word never hides another, and one with no room costs the others nothing; and never farther from its anchor than the
-   *  short word stood. The picked one (`must`) takes them last over a line too, still off every label */
+   *  itself — so a fuller word never hides another, and one with no room costs the others nothing; and it never leaves its anchor for a place
+   *  nearer another such label's. The picked one (`must`) says a `whole` form over a line rather than less, still off every label */
   forms?: readonly LabelForm[];
 }
 /** a fuller way to say a label: its size and its best places */
-export interface LabelForm { w: number; h: number; first?: readonly [number, number][] }
+export interface LabelForm { w: number; h: number; /** everything there is to say */ whole?: boolean; first?: readonly [number, number][] }
 export interface PlacedLabel {
   id: string;
   /** centre, screen px */
@@ -206,27 +206,36 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
     boxes.set(l.id, kb);
     for (const k of keys(kb)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
   };
-  /** how far a box stands from the label's anchor */
-  const away = (l: LabelWant, x: number, y: number, w: number, h: number) => {
-    const mx = (l.a[0] + l.b[0]) / 2, my = (l.a[1] + l.b[1]) / 2;
-    return Math.hypot(Math.max(0, Math.abs(x - mx) - w / 2), Math.max(0, Math.abs(y - my) - h / 2));
-  };
+  /** how far a box stands from a point */
+  const away = (m: readonly [number, number], x: number, y: number, w: number, h: number) => Math.hypot(Math.max(0, Math.abs(x - m[0]) - w / 2), Math.max(0, Math.abs(y - m[1]) - h / 2));
+  const others = want.filter((l) => l.forms);
   /** the fullest form with a clear place: beside its anchor (`first`) for every form before any farther place */
   const fuller = (l: LabelWant, p: PlacedLabel, self: Box): { at: [number, number]; i: number } | undefined => {
-    const far0 = away(l, p.x, p.y, p.w, p.h) + 1;
+    const far0 = away(l.a, p.x, p.y, p.w, p.h) + 1;
+    // no farther than the short word stands — or farther, but still nearer its own mark than any other's
+    const his = (x: number, y: number, w: number, h: number) => {
+      const d = away(l.a, x, y, w, h);
+      return d <= far0 || others.every((q) => q === l || away(q.a, x, y, w, h) > d);
+    };
     const all = l.forms!.map((f) => {
-      const near = (q: [number, number]) => away(l, q[0], q[1], f.w, f.h) <= far0;
+      const near = (q: [number, number]) => his(q[0], q[1], f.w, f.h);
       return { f, near: (f.first ?? []).filter(near), far: candidates({ ...l, w: f.w, h: f.h, first: undefined }, gap).filter(near) };
     });
-    for (const near of [true, false]) for (const [i, x] of all.entries()) for (const d of rooms) {
-      const at = pick(near ? x.near : x.far, x.f.w, x.f.h, l.kind, d, false, true, self);
-      if (at) return { at, i };
-    }
-    if (l.must) for (const [i, f] of l.forms!.entries()) {
+    const clear = (only: (f: LabelForm) => boolean) => {
+      for (const near of [true, false]) for (const [i, x] of all.entries()) if (only(x.f)) for (const d of rooms) {
+        const at = pick(near ? x.near : x.far, x.f.w, x.f.h, l.kind, d, false, true, self);
+        if (at) return { at, i };
+      }
+      return undefined;
+    };
+    if (!l.must) return clear(() => true);
+    const whole = clear((f) => !!f.whole);
+    if (whole) return whole;
+    for (const [i, f] of l.forms!.entries()) if (f.whole) {
       const at = pick(candidates({ ...l, w: f.w, h: f.h, first: f.first }, gap), f.w, f.h, l.kind, 0, true, false, self);
       if (at) return { at, i };
     }
-    return undefined;
+    return clear((f) => !f.whole);
   };
   for (const l of order) {
     const cs = candidates(l, gap);

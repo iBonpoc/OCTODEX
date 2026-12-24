@@ -365,21 +365,21 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       // two rows: past a gutter's length they begin where one row would (its farther place, `candidates`), not half their height beyond it
       return taller ? [...at2(reach + taller), ...at2(reach * 1.8 + taller)] : at2(reach);
     } : undefined;
-    // #5149: the length, and its fittings under it («D5 · 20′», «AAA») or after it. First every word stands as short as the fittings alone did («20′»:
-    // the mark beside it says «D5»), so nothing that had a place loses it; then each says as much as ITS place lets it (`forms`), never at a
+    // #5149: the length, and its fittings under it («D5 · 20′», «AAA») or after it. First every word stands as short as it can — the feet («20′»:
+    // the mark beside it says «D5») or the fittings alone, the narrower — so nothing that had a place loses it; then each says as much as ITS place lets it (`forms`), never at a
     // neighbour's cost. No place even for the feet — hidden, never put over a line (#1185: a word on another gutter reads as that one's); it comes
     // back when zoomed in, the window and the plate say it always
     const run = byId.get(x.runId);
     const len = run ? o.dsLenText?.(x, run.attrs, nos.ds.get(s.id) ?? 1) : undefined;
     const says: { text: string; rows?: readonly string[] }[] = !len ? [] : code
-      ? [{ text: `${len.full} · ${code}`, rows: [len.full, code] }, { text: `${len.full} · ${code}` }, { text: `${len.feet} · ${code}`, rows: [len.feet, code] }, { text: len.full }]
+      ? [{ text: `${len.full} · ${code}`, rows: [len.full, code] }, { text: `${len.full} · ${code}` }, { text: `${len.feet} · ${code}`, rows: [len.feet, code] }, { text: len.full }, { text: len.feet }]
       : [{ text: len.full }];
-    const forms = says.map((f): LabelForm => {
+    const forms = says.map((f, i): LabelForm => {
       const rows = f.rows ?? [f.text], w = Math.max(...rows.map((q) => labelWidth(q, o.fontSize, o.padX))), hh = h * rows.length;
-      return { w, h: hh, first: across?.(w, hh) };
+      return { w, h: hh, first: across?.(w, hh), ...(i < (code ? 2 : 1) ? { whole: true } : {}) };
     });
     fullOf.set(`ds:${s.id}`, says);
-    const word = len?.feet ?? code;
+    const word = len && !(code && code.length < len.feet.length) ? len.feet : code;
     if (word) add(`ds:${s.id}`, s.at, s.at, word, "ds", s.selected ? 1e6 : len ? 0 : -1, o.dsPad, s.selected, undefined, across, undefined, len ? forms : undefined); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {

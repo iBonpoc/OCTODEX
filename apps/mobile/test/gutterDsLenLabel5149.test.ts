@@ -94,6 +94,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     let seed = 5149;
     const rnd = (a: number, b: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return a + Math.floor((seed / 2147483648) * (b - a)); };
     const lost: string[] = [];
+    let said = 0, fittings = 0;
     for (let k = 0; k < 150; k++) {
       const runs: DrawnRun[] = [], downspouts: DrawnDownspout[] = [];
       for (let q = 0; q < 1 + (k % 3); q++) {
@@ -102,13 +103,18 @@ describe("unit:gutterDsLenLabel5149", () => {
         c.forEach((p, i) => { runs.push(run(`h${q}${i}`, p, c[(i + 1) % 4]!, 1)); if (rnd(0, 3)) downspouts.push(ds(`d${q}${i}`, `h${q}${i}`, rnd(1, (i % 2 ? h : w) / 12) * 12, { dsStyle: "plain" })); });
       }
       const d: Drawing = { runs, downspouts };
-      for (const selected of [null, downspouts[0]?.id ?? null]) for (const zoom of [1, 1.5]) {
-        const more = { selected, faceOff: 8, cornerText: (_k: unknown, _s: unknown, a: number) => `${a}°` } as Partial<Parameters<typeof buildScene>[1]>;
-        const now = new Set(scene(d, {}, zoom, more).labels.map((l) => l.id));
-        for (const l of scene(d, {}, zoom, { ...more, dsLenText: undefined }).labels) if (!now.has(l.id)) lost.push(`${k} ${selected} ×${zoom} ${l.id}`);
+      const metres = (x: DrawnDownspout, s: DrawnRun["attrs"], n: number) => ({ full: `D${n} · 3.048 m`, feet: "3.048 m" }); // wider than «AAA»
+      for (const selected of [null, downspouts[0]?.id ?? null]) for (const zoom of [1, 1.5]) for (const turn of [0, 0.6]) for (const wide of [false, true]) {
+        const more = { selected, turn, faceOff: 8, cornerText: (_k: unknown, _s: unknown, a: number) => `${a}°` } as Partial<Parameters<typeof buildScene>[1]>;
+        const now = new Map(scene(d, {}, zoom, { ...more, ...(wide ? { dsLenText: metres } : {}) }).labels.map((l) => [l.id, l.text]));
+        for (const l of scene(d, {}, zoom, { ...more, dsLenText: undefined }).labels) {
+          if (!now.has(l.id)) lost.push(`${k} ${selected} ×${zoom} ${turn} ${wide} ${l.id}`);
+          if (l.id.startsWith("ds:") && !wide && !turn && !selected) { said++; if (now.get(l.id)?.endsWith(l.text)) fittings++; }
+        }
       }
     }
     expect(lost).toEqual([]);
+    expect(fittings / said, `the fittings beside the length: ${fittings} of ${said}`).toBeGreaterThan(0.9); // drawings on top of each other too
   });
   it("the picked one says it all, though there is no clear place", () => {
     const n = 14;
