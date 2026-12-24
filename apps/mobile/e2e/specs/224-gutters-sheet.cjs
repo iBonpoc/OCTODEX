@@ -1,7 +1,7 @@
 /**
  * e2e 224 — «чертёж как на бумаге» (основатель 10.11, #739; docs/specs/33-gutters-workflow.md П24.8). Every view.
  * - «Готово» → «Просмотр замера»: the drawing (folded to one line since #4331 — opened by a press) is a sheet — white paper in both themes, the gutters' numbers, every
- *   length on a dimension line, «D1», the corner with its angle, the title block — no scale bar (#4333, founder 13.12: «масштаб не указывать»);
+ *   length on a dimension line, «D1 · 10′», the corner with its angle, the title block — no scale bar (#4333, founder 13.12: «масштаб не указывать»);
  * - none of the canvas's own marks («R», the fittings code) on the sheet;
  * - the sheet is the same in the client's PDF; the PDF ends with the specification (#4333).
  * Finds things by testID; waits on what it checks.
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   const words = (await sheet.locator("text").allTextContents()).map((s) => s.trim());
   h.expect(words.includes("1") && words.includes("2"), `the gutters' numbers (${words.join(" | ")})`);
   h.expect(words.filter((w) => /′|″/.test(w)).length >= 2, "every gutter's length");
-  h.expect(words.includes("D1"), "the downspout «D1»");
+  h.expect(words.includes("D1 · 10′"), "the downspout with its length, «D1 · 10′» (#5149)");
   h.expect(words.some((w) => /^(наруж\.|внутр\.) \d+°$/.test(w)), "the corner with its angle");
   h.expect(!words.some((w) => /^Масштаб/.test(w)), "no scale bar (#4333)"); // i18n-old: ok — checks the old word is gone
   h.expect(!words.some((w) => /промер|перемер|можно резать|Рулетка/.test(w)), "nothing about how it was measured in the title block (#768, #1764)"); // i18n-old: ok — checks the old words are gone
@@ -70,7 +70,7 @@ exports.run = async (h) => {
   const pdf = await openedDoc(p, "<svg");
   h.expect((await printCount(p)) === 0, "the client's PDF: nothing printed by itself");
   await closeDoc(p);
-  h.expect(/>D1</.test(pdf) && !/Scale: /.test(pdf), "the client's PDF carries the sheet, no scale bar (in the client's language: en)"); // i18n-old: ok — «Scale» must be absent
+  h.expect(/>D1 · 10′</.test(pdf) && !/Scale: /.test(pdf), "the client's PDF carries the sheet, no scale bar (in the client's language: en)"); // i18n-old: ok — «Scale» must be absent
   // #4333 (founder 13.12): the specification at the end — coil, gutter, corners and caps, downspouts, hangers, screws; no prices
   const spec = pdf.slice(pdf.indexOf("Specification"));
   h.expect(pdf.indexOf("Specification") > pdf.indexOf("<svg"), "the specification comes after the drawing");

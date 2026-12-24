@@ -76,7 +76,8 @@ export function Button({
   mark?: "google";
   /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
   oneLine?: boolean;
-  /** #4750: a button that gives way in a tight row (the canvas header's name): shrinks to nothing wide, the words cut with «…» */
+  /** #4750: a button that gives way in a tight row (the canvas header's name): shrinks to nothing wide. First its side room gives way (from `space[3]`
+   *  down to `space[1]`, #5149: «Привязать» is whole at 375), only then the words are cut with «…» */
   shrink?: boolean;
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
@@ -155,11 +156,12 @@ export function Button({
           justifyContent: "center",
           gap: space[2],
           alignSelf: full || grow || shrink ? "stretch" : "flex-start",
-          ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const } : null),
+          ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const, paddingHorizontal: space[1], gap: 0 } : null),
         },
         style,
       ]}
     >
+      {shrink ? <View style={GIVES_WAY} /> : null}
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
       {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
         <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
@@ -172,6 +174,7 @@ export function Button({
       <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
         {slow ? t("btn.slow") : label}
       </T>
+      {shrink ? <View style={GIVES_WAY} /> : null}
       {spinner ? (
         <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator color={fg} size="small" />
@@ -180,6 +183,9 @@ export function Button({
     </Press>
   );
 }
+
+/** `shrink`: the side room beyond `space[1]` — it gives way long before the words do */
+const GIVES_WAY = { width: space[3] - space[1], flexShrink: 1_000_000 };
 
 /** #4661 PR-3: the press's own clock — a `waits` press's Promise is followed until it ends; `loading` from the screen the same way */
 function useButtonBusy(onPress: (() => unknown) | undefined, loading: boolean, waits: boolean) {
