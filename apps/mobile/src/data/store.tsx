@@ -9,6 +9,7 @@
 import { clientPropertyFor, leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
+import { paidAtIn } from "@/features/invoicePaidAt";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
@@ -733,7 +734,8 @@ function withPayment(d: DB, p: Payment, demo: boolean): DB {
       if (i.id !== p.invoiceId) return i;
       // the sum through the engine (rule 8)
       const paid = sumCents([i.paidCents, p.amountCents]);
-      return { ...i, paidCents: paid, method: p.method, paidAt: paid >= i.totalCents ? p.at : i.paidAt };
+      // #5190: the latest of the money and the credit, not this payment's own time (it may be written with an earlier day)
+      return { ...i, paidCents: paid, method: p.method, paidAt: paidAtIn({ payments: [pay, ...d.payments], creditApplications: d.creditApplications }, { ...i, paidCents: paid }) };
     }),
   };
 }
@@ -3245,6 +3247,11 @@ export function StoreProvider({
           ? money.autoApplied.map((a) => ({ id: uid(), creditNoteId: cn.id, invoiceId: invoices[a.index]!.id, amountCents: a.cents, createdAt: at }))
           : [];
         const creditOf = (invoiceId: ID) => sumCents(credits.filter((c) => c.invoiceId === invoiceId).map((c) => c.amountCents));
+        // the credit pays the invoice; one it closes is paid on this day (#5190)
+        const credited = (d: DB, i: DB["invoices"][number]): DB["invoices"][number] => {
+          const next = { ...i, paidCents: sumCents([i.paidCents, creditOf(i.id)]), creditedCents: sumCents([i.creditedCents ?? 0, creditOf(i.id)]) };
+          return { ...next, paidAt: paidAtIn({ payments: d.payments, creditApplications: [...(d.creditApplications ?? []), ...credits] }, next) };
+        };
         const fin = money.bill.kind === "final" ? invoices.find((i) => i.kind === "final") : undefined;
         const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
         // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
@@ -3264,7 +3271,7 @@ export function StoreProvider({
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
             invoices: [
               ...(fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices).map((i) =>
-                creditOf(i.id) > 0 ? { ...i, paidCents: i.paidCents + creditOf(i.id), creditedCents: (i.creditedCents ?? 0) + creditOf(i.id) } : i,
+                creditOf(i.id) > 0 ? credited(d, i) : i,
               ),
               ...(fresh ? [fresh] : []),
             ],

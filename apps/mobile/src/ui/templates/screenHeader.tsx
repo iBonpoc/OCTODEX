@@ -57,6 +57,7 @@ export type HeadSpec =
       kickerStatus?: ReactNode;
       /** #5105 (the job): whose the record is — added after the kicker only when the row's «‹» does not say it already */
       kickerOwner?: string;
+      kickerPress?: KickerPress;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
@@ -67,6 +68,7 @@ export type HeadSpec =
 /** #4589 (audit v5 «статус без значка»): the editor's state line starts with a status word — its icon of the tone before the line */
 export type StateStatus = { status: StatusName; draft?: boolean };
 
+export type KickerPress = { onPress: () => void; label: string; testID?: string };
 export type TitlePress = { open: boolean; label: string; onPress: () => void; testID?: string };
 
 /* ---------- the page's scroll, handed down ---------- */
@@ -514,6 +516,7 @@ export function HeaderBig({
   kicker: number,
   kickerOwner,
   kickerStatus,
+  kickerPress,
   sub,
   expand,
   help,
@@ -527,6 +530,8 @@ export function HeaderBig({
   kickerOwner?: string;
   /** #4822: the object's status after the kind and number, in the same line (DS §12.13.0 п.2) */
   kickerStatus?: ReactNode;
+  /** #5105 (the visit): the kind line's words lead to the parent record — «Выезд 1 из 2 ›» in the accent */
+  kickerPress?: KickerPress;
   titlePress?: TitlePress;
   trailing?: ReactNode;
   sub?: { line1?: string; line2?: ReactNode };
@@ -632,9 +637,18 @@ export function HeaderBig({
             <View testID="screen-head-kicker-line" style={{ flexDirection: "row", alignItems: "center", columnGap: space[1], flexWrap: "wrap" }}>
               {kicker ? (
                 <View testID="screen-head-kicker" style={{ flexShrink: 1 }}>
-                  <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
-                    {kicker}
-                  </T>
+                  {kickerPress ? (
+                    <Press testID={kickerPress.testID} onPress={kickerPress.onPress} accessibilityRole="link" accessibilityLabel={kickerPress.label} visibleHeight={component.help.visible} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.hair }}>
+                      <T v="caption" w="semibold" style={{ color: c.accText }} numberOfLines={1}>
+                        {kicker}
+                      </T>
+                      <Icon name="chevronRight" s={size.iconXs} color={c.accText} />
+                    </Press>
+                  ) : (
+                    <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+                      {kicker}
+                    </T>
+                  )}
                 </View>
               ) : null}
               {/* «· статус» wraps as one piece — a second line never starts with «·» (design review п.8) */}

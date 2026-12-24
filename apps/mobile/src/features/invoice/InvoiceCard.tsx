@@ -261,8 +261,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       aside={paid ? undefined : [t("c5105.billSum", { sum: money(inv.totalCents) }), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
       note={
         [
-          // paid: how it came in (the day is the receipt's own row below)
+          // paid: how it came in and the day it was paid in full — a credit closes an invoice later than its last money (#5190)
           paid && lastPayment ? paymentWayName(lastPayment, t) : undefined,
+          paid && inv.paidAt ? t("c5105.paidOn", { when: day(inv.paidAt) }) : undefined,
           // no step (sales with no way to write) — no bar and no line under a step: the due day stands here
           !paid && !main ? t("card.hint.due", { date: due }) : undefined,
           !paid && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,

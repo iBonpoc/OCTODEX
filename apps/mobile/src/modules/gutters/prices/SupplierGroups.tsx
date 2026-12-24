@@ -55,14 +55,19 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   const apply = (g: SupplierGroup, s: Supplier | null, all = false) => {
     if (busy.current || !can) return;
     const was = now(g);
-    const { write } = supplierWrites(items.get(g) ?? [], s, { was, all });
+    const { write, held } = supplierWrites(items.get(g) ?? [], s, { was, all });
     const keep = (chosen[g] ?? null) !== (s?.id ?? null) ? store.saveModuleSettings("gutters", withSupplier(raw, g, s?.id ?? null)) : null;
-    if (!write.length && !keep) return;
+    if (!write.length && !keep) {
+      if (held.length) toast.show(t(k("held"), { n: held.length }));
+      return;
+    }
     busy.current = true;
     const undo = store.undoTogether([...(keep ? [keep] : []), ...(write.length ? [store.saveCatalogItems(write)] : [])]);
     // a group with no items yet: only its new items will get it (С4); nothing to take off — said without a number
     const said = s ? t(k(write.length ? "set" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
-    toast.show(store.online ? said : t("offline.queued"), undo);
+    // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said
+    const kept = held.length ? `. ${t(k("held"), { n: held.length })}` : "";
+    toast.show(`${store.online ? said : t("offline.queued")}${kept}`, undo);
   };
 
   const done = SUPPLIER_GROUPS.filter((g) => now(g)).length;

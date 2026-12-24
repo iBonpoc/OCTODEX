@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BACK_MAX, backLabel, capFirst, visitHeadLine } from "../src/ui/templates/templateRules";
+import { BACK_MAX, backLabel, capFirst } from "../src/ui/templates/templateRules";
 import { propertyHead } from "../src/features/properties";
 import type { Property } from "../src/data/types";
 import { ru } from "../src/i18n/ru";
@@ -91,16 +91,15 @@ describe("#2841 object headers (review design/crm)", () => {
     expect(s).toMatch(/subtitle=\{\[propertyHead\(p\)\.subtitle/);
     expect(s).not.toMatch(/head=\{\{ kind: "object", sub:/);
   });
-  it("a visit (вариант B, #3975): the day big, «Выезд» in the line over it; the hours, the tech and the client a whole line under it", () => {
-    expect(visitHeadLine(["8:30–12:30", "Alex", "Sarah Mitchell", undefined])).toBe("8:30–12:30 · Alex · Sarah Mitchell");
-    expect(visitHeadLine(["8:30–12:30", undefined, "Sarah Mitchell"])).toBe("8:30–12:30 · Sarah Mitchell");
+  // #5105 (the approved pictures): the name is what is done there; the day, the hours and the people are two lines under it
+  it("a visit (#5105): the job's name big, «Выезд 1 из 2» over it, the day and the people under it", () => {
     const s = read("src/app/visit/[id].tsx");
     expect(capFirst("ср, 9 дек.")).toBe("Ср, 9 дек.");
     expect(capFirst("Wed, Dec 9")).toBe("Wed, Dec 9");
     expect(capFirst("")).toBe("");
-    expect(s).toMatch(/title: capFirst\(day\(v\.start\)\),/);
-    expect(s).toMatch(/record: t\("rec\.kind\.visit"\),/);
-    expect(s).toMatch(/subtitle=\{headLine\}/);
+    expect(s).toMatch(/title: est\?\.title \|\| job\?\.title \|\| v\.scope\[0\]/);
+    expect(s).toMatch(/record: job && nth > 0 \? t\("c5105\.visitOf"/);
+    expect(s).toMatch(/subtitle=\{facts\}/);
     expect(s).not.toMatch(/sub=\{headSub\}/);
   });
 });

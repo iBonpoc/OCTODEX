@@ -1223,6 +1223,8 @@ export interface ChangeOrder {
   declinedReason?: string;
   /** the invoice the change order made (a final paid in full) — the visit's payment goes into it */
   billedInvoiceId?: ID;
+  /** #5190: that invoice is the job's final it changed, not one of its own — told by the load: the phone holds no draft invoice */
+  billedFinal?: boolean;
   /** the server's row_version, from its last answer: sent with save / approve (spec 82 §4.4) */
   rowVersion?: number;
   /** made by this phone, its save still in the queue (the server's number not known yet) */
@@ -1426,6 +1428,8 @@ export interface DB {
   /** spec 82 §15 (#3867): the credit notes and their live credits — the office side only (absent in old data → []) */
   creditNotes?: CreditNote[];
   creditApplications?: CreditApplication[];
+  /** #5190: this person is not given every credit note (a tech none, a salesman his deals'): a minus without its note may still have one */
+  creditNotesPartial?: boolean;
   /** В1-5 (#1107): voided invoices — apart, so no sum, «к оплате», «собрано» or «Требует внимания» ever counts them;
    *  shown only as «Аннулирован» cards on the job's statement and the client's invoices (absent in old data → []) */
   voidInvoices?: Invoice[];

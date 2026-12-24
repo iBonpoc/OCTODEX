@@ -25607,8 +25607,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its seven keys');
+              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its eight keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
   'T4918 company_today is the company''s day');
@@ -27370,5 +27370,104 @@ select tst.ok((select count(*) = 2 and bool_and(x ->> 'paid_at' is not null) fro
               'T5139 the invoices paid in full keep theirs');
 rollback;
 \echo 'T5139 the day of payment of a partly credited invoice ok'
+
+-- ================================================================ T5190 (spec 82 §15.9а): the day of payment of an invoice closed by a credit; whose invoice it is
+begin;
+select tst.co_fix('790', true, 200000);
+select tst.co_inv('790', 'progress', 100000, 100000) as t5190_p \gset
+select tst.co_inv('790', 'final', 100000, 100000) as t5190_f \gset
+select tst.co_as('790', '12'); set role authenticated;
+select tst.cn_approve('790', 'a1', -30000) ->> 'credit_note_id' as t5190_cn \gset
+-- the plus goes to the client first (its page), then the office approves it: the final is paid — its own invoice of $300.00
+select public.change_order_save(tst.co_id('790', 'a2'), tst.co_id('790', '31'), tst.co_doc(tst.co_line('b', '1', 30000)), 'More', 30000);
+select public.send_change_order(tst.co_id('790', 'a2')) ->> 'token' as t5190_tok \gset
+select public.change_order_approve(tst.co_id('790', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('790', 'a2')), tst.co_ver(tst.co_id('790', 'a2')));
+reset role;
+select i.id as t5190_i, i.number as t5190_n from public.change_orders c join public.invoices i on i.id = c.billed_invoice_id where c.id = tst.co_id('790', 'a2') \gset
+-- $50.00 of money ten days ago, the rest — the credit today
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, received_at, idempotency_key) values
+  (tst.co_id('790', '01'), :'t5190_i', tst.co_id('790', '21'), 'cash', 5000, 'succeeded', now() - interval '10 days', 'k-t5190');
+select tst.co_as('790', '12'); set role authenticated;
+select public.credit_note_apply(:'t5190_cn', :'t5190_i', 25000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select paid_cents = 30000 and credited_cents = 25000 from public.invoices where id = :'t5190_i'), 'T5190 $50.00 of money and $250.00 of credit close the invoice');
+select tst.ok((select (x ->> 'paid_at')::timestamptz = (select max(a.created_at) from public.credit_applications a where a.invoice_id = :'t5190_i')
+                 from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
+              'T5190 its day of payment is the credit''s, not the money''s ten days before');
+select tst.ok((:'t5190_jt'::jsonb -> 'billed_separately') = 'true' and :'t5190_jt'::jsonb ->> 'billed_invoice_number' = :'t5190_n', 'T5190 a plus after the paid final — a separate invoice');
+-- the other way round: the credit twenty days ago, the money after it
+update public.credit_applications set created_at = now() - interval '20 days' where invoice_id = :'t5190_i';
+set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select (x ->> 'paid_at')::timestamptz = now() - interval '10 days' from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
+              'T5190 the credit first, the money after — the money''s day');
+-- a credit taken off again, though the latest of all, gives no day
+set session_replication_role = replica;
+insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_at, voided_at)
+  select company_id, credit_note_id, invoice_id, 100, now() + interval '1 day', now() from public.credit_applications where invoice_id = :'t5190_i' limit 1;
+set session_replication_role = origin;
+set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select (x ->> 'paid_at')::timestamptz = now() - interval '10 days' from jsonb_array_elements(:'t5190_jt'::jsonb -> 'invoices') x where x ->> 'number' = :'t5190_n'),
+              'T5190 a voided credit does not date the invoice');
+-- the separate invoice voided: no number any more, separate still
+set session_replication_role = replica; update public.invoices set status = 'void', void_reason = 'wrong', voided_at = now() where id = :'t5190_i'; set session_replication_role = origin;
+set role anon; select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((:'t5190_jt'::jsonb -> 'billed_separately') = 'true' and :'t5190_jt'::jsonb ->> 'billed_invoice_number' is null, 'T5190 voided since — separate all the same, with no number');
+rollback;
+begin;
+-- the plus the unpaid final takes: the final is named, nothing is separate
+select tst.co_fix('791', true, 200000);
+select tst.co_inv('791', 'final', 200000, 0) as t5190_f \gset
+select tst.co_as('791', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('791', 'a2'), tst.co_id('791', '31'), tst.co_doc(tst.co_line('b', '1', 30000)), 'More', 30000);
+select public.send_change_order(tst.co_id('791', 'a2')) ->> 'token' as t5190_tok \gset
+select public.change_order_approve(tst.co_id('791', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('791', 'a2')), tst.co_ver(tst.co_id('791', 'a2')));
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t5190_tok') -> 'job_total' as t5190_jt \gset
+reset role;
+select tst.ok((select billed_invoice_id = :'t5190_f' from public.change_orders where id = tst.co_id('791', 'a2')) and (:'t5190_jt'::jsonb -> 'billed_separately') = 'false',
+              'T5190 the final that grew by it is not a separate invoice');
+rollback;
+\echo 'T5190 the day of payment of an invoice closed by a credit ok'
+
+-- ---------------------------------------------------------------- T788 (#5157): a supplier with a tax set to a group of parts
+-- The phone's queue as it goes (cloud/ops.ts catalog.save with costsSeen): the item's supplier, then its costs over what the phone saw.
+-- Two colours of one part share a price group: the first one's write spreads to the second, the second is no conflict.
+\echo 'T788 a group of parts gets a supplier with a tax'
+:as_super
+begin;
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values
+  ('78800000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'T788 Supplier', 1025);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  ('78800000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 with white', 'ea', 10000, '{"priceGroup":"t788:with"}'),
+  ('78800000-0000-4000-8000-0000000000b2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 with brown', 'ea', 10000, '{"priceGroup":"t788:with"}'),
+  ('78800000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'material', 'T788 other tax', 'ea', 10800, '{}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps)
+select id, company_id, 10000, case when name = 'T788 other tax' then 800 else 0 end, 0 from public.catalog_items where name like 'T788 %' on conflict (item_id) do nothing;
+:as_owner_a
+-- the phone keeps what is paid in all: the cost without the tax ($100.00 / 1.1025 = $90.70), the client's price stays
+do $t$
+declare i uuid;
+begin
+  foreach i in array array['78800000-0000-4000-8000-0000000000b1', '78800000-0000-4000-8000-0000000000b2']::uuid[] loop
+    update public.catalog_items set supplier_id = '78800000-0000-4000-8000-0000000000a1' where id = i;
+    perform public.catalog_set_item_costs(i, '{"unit_cost_cents": 9070, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 10000, "vendor_tax_bps": 0}');
+  end loop;
+  -- another tax before (8 %): $108.00 in all, $97.96 + 10.25 %
+  update public.catalog_items set supplier_id = '78800000-0000-4000-8000-0000000000a1' where id = '78800000-0000-4000-8000-0000000000b3';
+  perform public.catalog_set_item_costs('78800000-0000-4000-8000-0000000000b3', '{"unit_cost_cents": 9796, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 10000, "vendor_tax_bps": 800}');
+end $t$;
+:as_super
+select tst.ok((select count(*) = 2 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+                where i.name like 'T788 with %' and c.unit_cost_cents = 9070 and c.vendor_tax_bps = 1025 and i.unit_price_cents between 9999 and 10001),
+  'T788 no tax before: both colours at the net cost, the client''s price the same');
+select tst.ok((select i.unit_price_cents between 10799 and 10801 and c.unit_cost_cents = 9796 and c.vendor_tax_bps = 1025 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+                where i.name = 'T788 other tax'), 'T788 another tax before: the client''s price $108.00 as it was, on the server as on the phone');
+rollback;
+\echo 'T788 ok'
 
 \echo 'ALL TESTS PASSED'
