@@ -1,7 +1,7 @@
 /**
  * e2e 5234 (#5149, the founder 24.12: «чтобы в процессе чертёж не был бы захламлён… и всё читалось нормально»). Every view, and 375 for the phone.
  * A two-storey house, one storey inside the other, 14 downspouts: «эт 1» is not written; a word stands by its own line or mark — else it is hidden,
- * and comes back when its part is tapped or the drawing is zoomed in; a downspout's length is INSIDE its mark («D9 · 20′»), never a figure beside a
+ * and comes back when its part is tapped or the drawing is zoomed in; a downspout's length is INSIDE its mark (spec 72 С6) («D9 · 20′»), never a figure beside a
  * line, and only by a wall that says its own; every wall says its length on the phone as the house opens; the text is inside its plate. A picked downspout beside «Проверить N»: the word is whole on the screen.
  */
 const { settle } = require("../settle.cjs");

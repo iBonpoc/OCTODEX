@@ -166,7 +166,7 @@ describe("unit:gutterDsLenLabel5149", () => {
         expect(Object.keys(dsSaid(st(z))).length).toBeGreaterThanOrEqual(Object.keys(dsSaid(st(z, { cornerText: undefined }))).length);
       }
     });
-    it("a downspout's length never stays by a wall whose own length is hidden (the designer's review of #5234)", () => {
+    it("С6: a downspout's length never stays by a wall whose own length is hidden (the designer's review of #5234)", () => {
       for (const z of [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, ...zooms]) for (const sel of [null, "d13", "d6", "a5"]) {
         const s = st(z, { selected: sel });
         // an old picture said it beside the mark («ds:»), now it is in it
