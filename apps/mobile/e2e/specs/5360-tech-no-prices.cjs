@@ -3,7 +3,7 @@
  * a job's lines, the price list, an estimate the office made (never «$0»: «Сумма скрыта», «—»); what he takes on the visit and an
  * estimate he made himself stay with their sums. The office sees everything as before.
  */
-const { objMoreHas } = require("../objectScreen.cjs");
+const { objMore, objMoreHas } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -149,18 +149,16 @@ exports.run = async (h) => {
   await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
   // the job says the same: «Принять оплату» leads to the visit, not to an invoice that takes nothing
   await h.go("/job/j2");
-  await seen("job-screen");
-  if (await objMoreHas(p, "job-screen", "job-act-pay")) {
-    await tid("job-act-pay").click();
-    await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
-  }
-  // no visit of his to go to: who takes the money is said, no dead end
-  const gone = JSON.parse(JSON.stringify(db0));
-  gone.db.visits = gone.db.visits.filter((v) => v.jobId !== "j2");
-  await h.seed("octo.db.v5", gone);
+  await objMore(p, "job-screen", "job-act-pay", { confirm: false });
+  await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
+  // a recurring invoice is never his, on site too: who takes the money is said, no dead end (without a visit the card is closed to him)
+  const rec = JSON.parse(JSON.stringify(db0));
+  rec.db.invoices.find((i) => i.id === "i1").kind = "recurring";
+  rec.db.visits.find((v) => v.id === "v2").step = "signed";
+  await h.seed("octo.db.v5", rec);
   await h.go("/invoice/i1");
-  h.expect(/передайте их офису/.test(await text("invoice-office-pays")), "#5303 no visit: the office takes it");
-  h.expect((await p.getByTestId("invoice-take-payment").count()) === 0 && (await p.getByTestId("invoice-open-visit").count()) === 0, "#5303 no visit: no step");
+  h.expect(/передайте их офису/.test(await text("invoice-office-pays")), "#5303 a recurring invoice: the office takes it");
+  h.expect((await p.getByTestId("invoice-take-payment").count()) === 0 && (await p.getByTestId("invoice-open-visit").count()) === 0, "#5303 a recurring invoice: no step");
   await h.shot("invoice-office-pays");
   await h.seed("octo.db.v5", j2);
   await h.go("/invoice/p1");
