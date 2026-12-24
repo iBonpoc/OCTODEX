@@ -13,6 +13,7 @@ import { leadOfProspect } from "@/features/clients";
 import { useStore } from "@/data/store";
 import { LEAD_FUNNEL, LEAD_INTERESTS, type CallOutcome, type Lead, type LeadInterest } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { space } from "@octo/design-tokens";
 import { Labeled } from "@/features/fields";
 import { SelectField } from "@/ui/selectField";
 import { ActionRow } from "@/ui/multiValueField";
@@ -24,7 +25,8 @@ import { Button, ChoiceChips, IconButton, Stepper, Steps, TextField } from "@/ui
 import { ButtonPair } from "@/ui/pairs";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, ListRow, RowView } from "@/ui/surfaces";
+import { ListGroup } from "@/ui/groupedList";
+import { ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
 
@@ -261,16 +263,16 @@ export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | 
   if (!missing.length || !isOpenLead(l)) return null;
   const sheetOf = (m: MissingItem) => (m === "phone" || m === "email" ? "contact" : m === "request" ? "request" : "address");
   return (
-    <Card status="warn">
-      <T v="heading">{t("lead.missing.title")}</T>
-      {/* DS §7.5, §9 А14а: each missing item is an action row «⊕ …» (iOS Contacts «add phone») that opens its sheet, not a row of buttons */}
-      <View testID="lead-missing">
+    <View style={{ gap: space[2] }}>
+      <SectionTitle title={t("lead.missing.title")} />
+      {/* DS §7.5, §9 А14а: each missing item is an action row «＋ …» (iOS Contacts «add phone») that opens its sheet (#5105: the one way to add on a card) */}
+      <ListGroup testID="lead-missing">
         {missing.map((m) => (
           <View key={m} testID={`lead-missing-${m}`}>
-            <ActionRow label={t(MISSING_KEYS[m])} icon="plusCircle" onPress={() => onAdd(sheetOf(m), m)} />
+            <ActionRow label={t(MISSING_KEYS[m])} icon="plus" tone="acc" inGroup onPress={() => onAdd(sheetOf(m), m)} />
           </View>
         ))}
-      </View>
-    </Card>
+      </ListGroup>
+    </View>
   );
 }

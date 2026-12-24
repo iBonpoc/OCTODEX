@@ -5,13 +5,15 @@
 #   api-1 — two companies do not see each other through PostgREST and Storage;
 #   e2e 102 (and next 103, 104) — the app in a browser, built for the local stack, 390 dark (the director's exception);
 #   api-2 — «Удалить аккаунт»: the edge function + delete_account + Auth (S22).
-# Nightly at 10:47 UTC (after checks.yml's 10:17; 2:47 AM in Los Angeles), by hand, and on a PR that changes the server
-# or these scenarios, or the app code that talks to it (src/cloud, src/data, src/features). A red nightly opens (or adds to) the `nightly-red` issue, like checks.yml.
+# In every nightly run of checks.yml (10:17 UTC, the cron or nightly=true — also the daytime phone batch), by hand, and on a PR
+# that changes the server or these scenarios, or the app code that talks to it (src/cloud). A red nightly is a red «Checks»:
+# no phone batch, and checks.yml opens the `nightly-red` issue.
 name: Cloud scenarios
 
 on:
-  schedule:
-    - cron: '47 10 * * *'
+  # the night: checks.yml calls this workflow in its nightly run, on the same commit; «checks» is red with it, so release.yml
+  # sends no phone batch (CHECKS §9)
+  workflow_call:
   workflow_dispatch:
   pull_request:
     paths:
@@ -22,7 +24,7 @@ on:
       - 'apps/mobile/e2e/h.cjs'
       - 'apps/mobile/src/cloud/**'
       # #4881 (queue stop 20.12): src/data/** and src/features/** are NO LONGER here (almost every PR touched them: ~60 runs a day, 10 job-min each
-      # with `supabase start`). They are covered by the nightly of this workflow (10:47 UTC) and, on the PR, by the unit/database tests and Scenarios
+      # with `supabase start`). They are covered by the nightly of checks.yml and, on the PR, by the unit/database tests and Scenarios
       - '.github/workflows/cloud.yml'
 
 # no secret of the repository is used here; jobs that need more declare their own rights
@@ -88,22 +90,3 @@ jobs:
           path: |
             apps/mobile/e2e/out/
             ${{ runner.temp }}/logs/
-
-  # A red nightly opens (or adds to) the same issue as checks.yml (docs/ai/CHECKS.md §3а).
-  nightly-alert:
-    name: Nightly alert
-    needs: cloud
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
-    permissions:
-      issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - name: Open or update the issue
-        run: |
-          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          n=$(gh issue list -R "${{ github.repository }}" --state open --label nightly-red --json number -q '.[0].number')
-          if [ -n "$n" ]; then gh issue comment "$n" -R "${{ github.repository }}" --body "Cloud scenarios red: $url"
-          else gh label create nightly-red -R "${{ github.repository }}" --color B60205 2>/dev/null || true
-               gh issue create -R "${{ github.repository }}" --label nightly-red --title "Nightly checks red on main" --body "Cloud scenarios (real Supabase) failed: $url"; fi

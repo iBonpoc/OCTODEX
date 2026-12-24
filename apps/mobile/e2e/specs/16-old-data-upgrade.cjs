@@ -28,6 +28,7 @@ exports.run = async (h) => {
   // #4259 PR6: the source is in «⌄» («Сведения» — «Кто ведёт»)
   await objOpenHead(p, "lead-header");
   h.expect(/Thumbtack/.test(await p.getByTestId("lead-source-row").locator("visible=true").first().innerText()), "source name resolved from the old text value");
+  await require("../sheet.cjs").pressEscUntilClosed(p, p.getByTestId("lead-fold").locator("visible=true").first());
   await objSection(p, "lead-screen", "history");
   await h.expectText(/Лид пришёл: Thumbtack/, "history works");
 };

@@ -83,9 +83,11 @@ exports.run = async (h) => {
   // #2075: the source of his lead is shown, not changed (the office's, as the price and «Ведёт»; the server refuses it)
   const srcName = (db.leadSources ?? db.sources ?? []).find((x) => x.id === l1.sourceId)?.name;
   if (srcName) {
-    await h.clickText("Обзор");
+    // #5105: the source is in «Сведения» of «⌄»
+    await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
     await p.getByText(srcName, { exact: true }).locator("visible=true").first().waitFor({ timeout: 5000 });
     h.expect((await p.getByRole("button", { name: srcName, exact: true }).locator("visible=true").count()) === 0, `the tech sees the source «${srcName}» but does not change it`);
+    await pressEscUntilClosed(p, p.getByTestId("lead-fold").locator("visible=true").first());
   } else h.expect(false, "l1 has a source in the demo");
   const up = p.getByRole("link", { name: "Лиды", exact: true }).or(p.getByRole("button", { name: /Лиды/ })).locator("visible=true");
   h.expect((await up.count()) >= 1, "the lead's crumb / «‹ назад» names «Лиды»");

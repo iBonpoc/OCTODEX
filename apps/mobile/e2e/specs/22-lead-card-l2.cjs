@@ -25,9 +25,12 @@ exports.run = async (h) => {
 
   // interest (#3576): the menu at the field — no chips; «Не задан» until chosen
   h.expect((await p.getByRole("radio", { name: "Горячий" }).count()) === 0, "interest: no chips");
+  // #5105: the interest is in «Сведения» of «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
   await tid("lead-interest-button").click();
   await tid("lead-interest-hot").click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.name === "Tom Becker")?.interest === "hot", null, { timeout: 5000 });
+  await require("../sheet.cjs").pressEscUntilClosed(p, p.getByTestId("lead-fold").locator("visible=true").first());
 
   // the estimate first: its save makes the prospect client + property (S3); opening the builder makes nothing (#1112)
   await objSection(p, "lead-screen", "estimates");
