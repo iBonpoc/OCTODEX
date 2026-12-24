@@ -35,7 +35,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractStarted, contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
+import { contractStarted, contractToInvoiceCents, creditAside, moneyBack, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -512,7 +512,7 @@ export default function JobScreen() {
   /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
   const exact = showMoney ? jobFigures(j, { ...db, invoices }) : null;
   // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
-  const figs = exact ? wholeFigures(exact) : null;
+  const figs = exact ? wholeFigures(exact, moneyBack(db, j)) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
   const owed = owedByJob(db, j);
   const e0 = estimates[0];
@@ -525,7 +525,7 @@ export default function JobScreen() {
       label={figs ? t("c5105.toGet") : undefined}
       figure={figs ? (figs.remaining === 0 ? "$0" : figMoney(figs.remaining)) : undefined}
       // #5093: the sum − paid − credit = left
-      aside={figs ? [sumWord(figMoney(figs.contract)), t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }), ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : [])] : undefined}
+      aside={figs ? [sumWord(figMoney(figs.contract)), t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }), ...creditAside(db, j, figs.credit, t, figMoney)] : undefined}
       // #3867: what the client is owed stands beside the rest, never instead of it
       note={figs && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
       open={figs ? { onPress: () => open("money"), testID: "job-now-open" } : null}
@@ -560,6 +560,8 @@ export default function JobScreen() {
         testID={place === "overview" ? `job-ov-co-${co.id}` : `job-co-${co.id}`}
         lead={{ icon: "hammer" }}
         title={t("chg.row", { n: co.seq ?? i + 1 })}
+        // the number of the change is never cut off («Изменение заказа …», #5161)
+        wrap
         titleNote={co.number}
         figureRight
         // on «Обзор» a declined one has no sum (it is not in the job's — design review: it read as counted in the title's sum)
@@ -585,7 +587,7 @@ export default function JobScreen() {
     ) : coView.kind === "list" ? (
       <View testID="job-ov-co" style={{ gap: space[2] }}>
         <SectionTitle
-          title={t("chg.title")}
+          title={t(coView.rows.length > 1 ? "chg.titleMany" : "chg.title")}
           right={
             coView.sum !== null ? (
               <View testID="job-ov-co-sum">
