@@ -19,7 +19,7 @@ import { useOuterNest } from "@/ui/nestedRadius";
 import { StatusChip, Toggle } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
-import { GroupHead, ListGroup } from "@/ui/groupedList";
+import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 
 export function EstimateView({
@@ -72,6 +72,8 @@ export function EstimateView({
   const noPriceLine = (l: (typeof act)[number]) => !!noPriceMarks?.has(l.id);
 
   const once = totalsShown(rows, tot);
+  /** a variant in a few words: its first lines' names */
+  const optionWords = (o: CustomOption) => activeLines(o.lines).filter((l) => !l.optional).map((l) => l.name).slice(0, 4).join(" · ");
   const [openId, setOpenId] = useState<string | null>(null);
   const lineCard = (r: Extract<ClientRow, { type: "line" }>) => {
     const l = act[r.i]!;
@@ -160,8 +162,28 @@ export function EstimateView({
     <View style={{ gap: inBlock ? space[2] : space[3] }}>
       {many ? (
         <>
-          <SectionTitle title={t("portal.choose")} />
-          {doc.options.map((o) => {
+          <Title title={t("portal.choose")} />
+          {/* #5105 (DS §8.3а): inside a block the variants are rows under hairlines, the chosen one by the thin check — no card in a card */}
+          {inBlock ? (
+            <ListGroup flush>
+              {doc.options.map((o) => {
+                const sel = o.id === base.id;
+                return (
+                  <GroupRow
+                    key={o.id}
+                    testID={`est-client-option-${o.id}`}
+                    title={o.name}
+                    subtitle={optionWords(o)}
+                    value={money(optionTotals(doc, withAddons(o, sel ? addonIds : [])).total)}
+                    extraStatus={o.recommended ? { status: "ok", label: t("ue.recommended") } : undefined}
+                    selected={sel}
+                    whole
+                    onPress={readOnly || !onOption ? undefined : () => onOption(o.id)}
+                  />
+                );
+              })}
+            </ListGroup>
+          ) : doc.options.map((o) => {
             const sel = o.id === base.id;
             const ot = optionTotals(doc, withAddons(o, sel ? addonIds : []));
             return (
@@ -181,11 +203,7 @@ export function EstimateView({
                   {money(ot.total)}
                 </T>
                 <T v="caption" tone="mut">
-                  {activeLines(o.lines)
-                    .filter((l) => !l.optional)
-                    .map((l) => l.name)
-                    .slice(0, 4)
-                    .join(" · ")}
+                  {optionWords(o)}
                 </T>
               </Card>
             );

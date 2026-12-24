@@ -6,10 +6,10 @@
  * Stands in `ListGroup separate`: each line its own card (rule 12). `aside` — the line's own control beside it (an add-on's switch), a
  * neighbour of the press, never inside it (no button in a button). VoiceOver: one button, `expanded`.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
-import { component, motion, size, space } from "@octo/design-tokens";
+import { component, layout, motion, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { GroupRowBody, useFlushRows } from "./groupedList";
 import { Icon, Press, T } from "./primitives";
@@ -72,12 +72,16 @@ export function FoldRow({
   testID?: string;
 }) {
   const { c } = useTheme();
-  const { wide } = useDevice();
+  const { wide: wideWindow } = useDevice();
   // #5105: a row at the block's edge (`ListGroup flush`) — no side padding; a row with its own control beside it keeps the name's
   // room and drops «⌄» (the picture est1: «Deep clean after work» stands in one line)
   const flush = useFlushRows();
   const edge = flush ? 0 : space[4];
   const chevron = !(flush && aside);
+  // #5105: inside a block the row is laid by the BLOCK's width, not the window's — no wider than the side panel (the list panel on
+  // 1280) it stands as on a phone: the name, under it «кол-во × цена», the sum on the right
+  const [blockW, setBlockW] = useState(0);
+  const wide = wideWindow && !(flush && blockW > 0 && blockW <= layout.sidePanel);
   const said = [title, qtyNote, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
   const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join(" · ") || undefined;
   const sum = figure ? (
@@ -94,7 +98,7 @@ export function FoldRow({
     </View>
   ) : null;
   return (
-    <View testID={testID} style={{ backgroundColor: c.surf }}>
+    <View testID={testID} onLayout={flush ? (e) => setBlockW(e.nativeEvent.layout.width) : undefined} style={{ backgroundColor: c.surf }}>
       <RowView gap={0} style={{ alignItems: "flex-start" }}>
         <Press
           onPress={onToggle}
@@ -108,9 +112,9 @@ export function FoldRow({
           <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : edge }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
-              {/* #5146 А11 (founder 23.12: «в свернутом виде… все троеточием заканчивается»), #5105 (est1): an add-on is read whole —
-                  its name and «Optional extras · 1 room × $90.00» take the lines they need, never «…» */}
-              <GroupRowBody title={title} subtitle={under} whole={!!qtyNote} wrap quiet={quiet} padRight={0} />
+              {/* #5146 А11 (founder 23.12: «в свернутом виде… все троеточием заканчивается»), #5105 (est1): an add-on — and every line
+                  inside a block — is read whole: its words take the lines they need, never «…» */}
+              <GroupRowBody title={title} subtitle={under} whole={flush || !!qtyNote} wrap quiet={quiet} padRight={0} />
             </View>
             {wide && qty ? (
               <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>

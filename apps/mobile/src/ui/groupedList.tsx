@@ -9,6 +9,7 @@
  *   (the web has no swipe — the long press and the screen reader keep them). Archive / delete give their own «Отменить» toast (rule 5).
  */
 import { SelectedCheck } from "./selectedCheck";
+import { CheckMark } from "./checkMark";
 import { Children, useState, type ReactNode, createContext, isValidElement, useContext } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
@@ -360,7 +361,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
     <RowView style={[pad, { paddingLeft: check || flush ? 0 : space[4], paddingRight: flush ? 0 : padRight }]}>
-      {selected ? <SelectedCheck left /> : null}
+      {selected && !flush ? <SelectedCheck left /> : null}
       {!lead || check ? null : refLead ? (
         <View style={{ width: component.avatar.md, alignItems: "center", gap: spaceHalf.hair }}>
           {"initials" in lead ? (
@@ -583,6 +584,8 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
       ) : null}
       {status && !status.iconOnly && !(value && !cols?.length) && !low ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
       {chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : chevronColumn && value ? <View testID="row-chevron-place" style={{ width: size.iconSm, flexShrink: 0 }} /> : null}
+      {/* #5105: at the block's edge a chosen row is marked as a chosen value (DS §9в): the thin check on the right, its place kept */}
+      {flush && selected !== undefined ? <View style={{ width: size.iconMd, flexShrink: 0 }}>{selected ? <CheckMark testID="row-check" /> : null}</View> : null}
     </RowView>
   );
 }
@@ -590,6 +593,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
 export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
+  const flush = useFlushRows();
   /** the word step on a phone: under the text (#3519), from 820 at the right end */
   const verbUnder = !!verb && !wide;
   const verbButton = verb ? <Button label={verb.label} variant="secondary" onPress={verb.onPress} testID={verb.testID} accessibilityLabel={verb.a11y} /> : null;
@@ -633,7 +637,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
   const circlePad = (size.hitMin - component.avatar.md) / 2;
   const row = (
-    <RowView gap={0} style={{ backgroundColor: down || selected ? c.surf2 : c.surf }}>
+    <RowView gap={0} style={{ backgroundColor: down || (selected && !flush) ? c.surf2 : c.surf }}>
       {check ? (
         <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
           <DoneCircle done={check.done} onChange={check.onToggle} label={check.label} testID={check.testID} />
