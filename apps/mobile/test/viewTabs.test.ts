@@ -49,5 +49,7 @@ describe("the row never stops on a sliver of a tab (#3060: «видна один
     expect(starts.includes(x)).toBe(true);
     expect(x + 390 >= tabs[6]!.x + tabs[6]!.w).toBe(true);
   });
+  // #5200: 279.5 + 94.5 rounds to 280 + 95 — a row that fills the screen looked one pixel longer, and the tail came and went without end
+  it("no tail room for a row a rounded pixel longer than the screen", () => expect(tailRoom([{ x: 16, w: 82 }, { x: 102, w: 87 }, { x: 192, w: 83 }, { x: 280, w: 95 }], 390)).toBe(0));
   it("no tail room for a row that fits", () => expect(tailRoom(tabs.slice(0, 3), 390)).toBe(0));
 });
