@@ -129,6 +129,10 @@ export const CHANGE_ORDER_VIEW: Record<ChangeOrderStatus, { s: StatusName; l: Di
 
 export type CardStep = "sign" | "agree" | "pdf" | "send" | "link" | "decline" | "revoke" | "delete";
 
+/** #3744, #5146: the sum the client reads over the signature; null — it is not known here (a reload while the sheet is open: signed by the
+ *  link, declined, the job closed) — then there is no sheet to sign, never «+$0.00» */
+export const signCents = (co: Pick<ChangeOrder, "amountCents" | "amountHidden">): number | null => (co.amountHidden ? null : co.amountCents);
+
 /**
  * The card's steps by the status and by who holds the phone (#3131 В3б-1; crm review, code review К1): `main` — the one step under
  * the header, `more` — «⋯» in this order. Writing steps (sign, agree, decline, delete) only for who may write this job's change

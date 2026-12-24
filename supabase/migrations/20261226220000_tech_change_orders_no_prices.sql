@@ -10,10 +10,12 @@
 --   * change_order_save: a technician's save changes only a change order of his own that nobody else saved since; else
 --     change_order_conflict (the old hint: old builds know it). The same document again is answered as before.
 --   * send_change_order / change_order_link: the client's link is not given to a technician; sending works as before.
+--   * change_order_approve: where the sum is not given to a technician (declined; approved and signed), his call is answered by
+--     the status, whatever sum it names. While the client can still sign, the sum is checked as before.
 -- An app without the reader gets no change orders for a technician (an empty list) until it is updated; what it sends is taken as
 -- before, the payment on a visit is as before.
--- Bodies: 20261117990000 (save), 20261117890000 (send), 20261117920000 (link) — the latest ones, only the marked lines added.
--- Rule 16: a policy altered in place, one new function, three with the same signature; nothing is dropped or renamed.
+-- Bodies: 20261117990000 (save), 20261117890000 (send; approve — its wrapper only), 20261117920000 (link) — the latest ones, only the marked lines added.
+-- Rule 16: a policy altered in place, one new function, four with the same signature; nothing is dropped or renamed.
 -- Rule 18: revoke all from public, anon; execute to authenticated.
 -- Test: core_rls.sql T794.
 
@@ -219,3 +221,26 @@ end;
 $$;
 revoke all on function public.change_order_link(uuid) from public, anon;
 grant execute on function public.change_order_link(uuid) to authenticated;
+
+create or replace function public.change_order_approve(p_id uuid, p_method text,
+                                                       p_signature_svg text default null, p_consent boolean default false,
+                                                       p_expected_cents bigint default null, p_row_version bigint default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare co public.change_orders;
+begin
+  -- #5146: a technician and a change order with nothing left to sign: the answer does not depend on the sum he names
+  select * into co from public.change_orders where id = p_id and deleted_at is null;
+  if co.id is not null and p_expected_cents is not null and not app.is_staff(co.company_id) and app.change_order_can_write(co.company_id, co.job_id) then
+    if co.status = 'declined' then
+      raise exception 'change order: it is %', co.status using errcode = '22023', hint = 'change_order_locked';
+    end if;
+    if co.status = 'approved' and exists (select 1 from public.change_order_approvals a
+                                           where a.company_id = co.company_id and a.change_order_id = co.id and a.decision = 'approved' and a.channel in ('on_site', 'portal')) then
+      return app.change_order_approve_as(p_id, p_method, p_signature_svg, p_consent, co.amount_cents, p_row_version, null);
+    end if;
+  end if;
+  return app.change_order_approve_as(p_id, p_method, p_signature_svg, p_consent, p_expected_cents, p_row_version, null);
+end;
+$$;
+revoke all on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) from public, anon;
+grant execute on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) to authenticated;

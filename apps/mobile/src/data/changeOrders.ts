@@ -122,7 +122,7 @@ export function changeOrderSave(
 ): { ok: false; reason: ChangeOrderSaveRefusal } | { ok: true; next: ChangeOrder; op: CoSaveOp | null } {
   if (cur && cur.jobId !== input.jobId) return { ok: false, reason: "not_found" };
   if (cur && cur.status !== "draft") return { ok: false, reason: "locked" };
-  // #5146: its prices did not come to this phone — a save would send $0 for them (the server refuses it too)
+  // #5146: its prices did not come to this phone — a save would send $0 for them
   if (cur?.priceHidden) return { ok: false, reason: "locked" };
   if (!changeOrderLinesOk(input.lines)) return { ok: false, reason: "bad_doc" };
   const why = input.reason?.trim() || undefined;

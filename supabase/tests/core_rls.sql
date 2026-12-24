@@ -28513,6 +28513,19 @@ reset role; select tst.co_as('794', '13'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3000, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
                                 tst.co_doc(tst.co_line('a', '3', 1000)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict'
           and tst.co_amt(tst.co_id('794', 'b1')) = 6000, 'T794 the office priced his change order: his save does not take that back');
+-- the office priced it, he sent it, the office took the link back: a draft again — still not his to change
+select public.send_change_order(tst.co_id('794', 'b1'));
+reset role; select tst.co_as('794', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('794', 'b1'));
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '3', 1)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict', 'T794 …sent by him and taken back by the office: the same');
+-- nothing left to sign: the answer is the same whatever sum is named
+select tst.ok((select array_agg(distinct public.change_order_approve(tst.co_id('794', 'a4'), 'manual', null, false, c, null) ->> 'status') from unnest(array[1, 10800]) c) = array['replay']
+          and (select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a5'), c))) from unnest(array[1, 10800]) c)
+              = array['22023 change_order_locked'], 'T794 a signed and a declined one: answered by the status, not by the sum');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, 1, null)$q$, tst.co_id('794', 'a2'))) = '22023 change_order_conflict',
+              'T794 one the client can still sign: another sum is refused as before');
 -- the client signs on his phone the sum the reader gave
 select tst.ok(public.change_order_approve(tst.co_id('794', 'a1'), 'on_site', '<svg>s</svg>', true,
                 (select (doc ->> 'amount_cents')::bigint from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text),

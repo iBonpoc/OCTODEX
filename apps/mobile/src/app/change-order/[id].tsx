@@ -20,7 +20,7 @@ import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { creditText } from "@/features/contractKind";
 import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
@@ -152,6 +152,7 @@ export default function ChangeOrderScreen() {
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const lang = tFor(docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }));
+  const signSum = signCents(co);
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
   const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
@@ -285,7 +286,7 @@ export default function ChangeOrderScreen() {
         {est && showMoney ? <GroupRow compact lead={{ icon: "estimate" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
       </ListGroup>
       {/* the client holds the phone: the whole sheet in THEIR language (rule 7, #3646) — what, which lines, the total (#3744) */}
-      <Sheet visible={signing} onClose={() => setSigning(false)} title={lang("chg.signTitle")}>
+      <Sheet visible={signing && signSum !== null} onClose={() => setSigning(false)} title={lang("chg.signTitle")}>
         <View testID="co-sign" style={{ gap: space[3] }}>
           <StackBackGestureOff />
           <T v="heading">{[lang("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ")}</T>
@@ -299,7 +300,7 @@ export default function ChangeOrderScreen() {
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="heading">{lang("chg.total")}</T>
             <T v="title" tabular>
-              {signed(co.amountCents)}
+              {signSum === null ? "" : signed(signSum)}
             </T>
           </RowView>
           <T v="caption" tone="mut">

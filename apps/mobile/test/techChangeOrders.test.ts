@@ -31,7 +31,8 @@ vi.mock("../src/cloud/client", () => ({
 import { loadCompanyDB } from "../src/cloud/repo";
 import { changeOrderApproveOp, changeOrderSave, changeOrderTax } from "../src/data/changeOrders";
 import type { ChangeOrder, DB, Invoice, Job } from "../src/data/types";
-import { cardSteps } from "../src/features/changeOrder/changeOrderSheetRule";
+import { keepQueuedRecords } from "../src/data/recordOverlay";
+import { cardSteps, signCents } from "../src/features/changeOrder/changeOrderSheetRule";
 import { contractParts, hasChangeOrderParts, invoiceChanges } from "../src/features/changeOrder/contractParts";
 import { jobChangeOrdersView } from "../src/features/changeOrder/jobChangeOrders";
 import { contractInvoice, withTaxSplit } from "../src/features/contractInvoice";
@@ -139,7 +140,9 @@ describe("a hidden sum is not $0", () => {
     const minus = order({ id: "co-2", seq: 2, amountCents: -4000, amountHidden: undefined, approvedAt: "2026-12-21T20:00:00Z" });
     const d = base([order(), minus], { jobs: [job({ amountCents: 50000 })], invoices: [paid] });
     expect(missingCredit(d, d.jobs[0]!)).toMatchObject({ noteCents: 4000, of: { "co-2": { noteCents: 4000, earlierCents: 0 } } });
-    expect(missingCredit(d, d.jobs[0]!).of["co-1"]).toBeUndefined();
+    // a plus before the hidden one: the server answered it too — its invoice is not «on its way» again
+    const plus = order({ id: "co-0", seq: 0, amountCents: 3000, amountHidden: undefined, approvedAt: "2026-12-19T20:00:00Z" });
+    expect(missingCredit({ ...d, changeOrders: [plus, order(), minus] }, d.jobs[0]!)).toMatchObject({ noteCents: 4000, invoiceCents: 0 });
   });
 });
 
@@ -167,10 +170,34 @@ describe("what a phone without the prices does with a change order", () => {
     expect([steps.main, ...steps.more]).not.toContain("agree");
   });
 
+  it("the sum over the signature: the server's; not known — no sheet, never «+$0.00»", () => {
+    expect(signCents(draft())).toBe(10800);
+    expect(signCents(draft({ amountCents: 0, amountHidden: true }))).toBeNull();
+  });
+
   it("agreed by word, the sum not known: no signature under it; signed — a replay, nothing sent", () => {
     const co = order({ approvalMethod: "manual" });
     expect(changeOrderApproveOp(co, "on_site", "<svg/>", false)).toEqual({ ok: false, reason: "locked" });
     expect(cardSteps({ status: "approved", approvalMethod: "manual", role: "tech", canWrite: true, showMoney: false, sumUnknown: true })).toEqual({ main: null, more: [] });
     expect(changeOrderApproveOp({ ...co, signed: true }, "on_site", "<svg/>", false)).toEqual({ ok: true, op: null });
+  });
+});
+
+describe("a reload while the technician's own change waits in the queue", () => {
+  const mine = order({ status: "approved", approvalMethod: "on_site", amountCents: 9000, lines: [{ id: "a", name: "Outlet", quantity: "2", unitPriceCents: 4500 }], priceHidden: undefined, amountHidden: undefined, local: true });
+  const phone = base([mine], { jobs: [job({ amountCents: 63000 })] });
+  const who = { userId: ME, companyId: "co" };
+  const waiting = [{ id: "q-1", at: "2026-12-24T20:00:00Z", owner: who, touched: { changeOrders: { "co-1": "keep" }, jobs: { "j-1": "keep" } }, op: { k: "co.approve", id: "co-1", jobId: "j-1", method: "on_site", expectedCents: 9000 } }];
+  const queue = waiting as unknown as Parameters<typeof keepQueuedRecords>[2];
+  it("its sum and the job's stay the phone's (the visit takes the whole); gone from the queue — the server's record, without prices", () => {
+    // the read was taken before the approval arrived: a draft, the job without it
+    const early = base([order({ status: "draft", approvalMethod: undefined, amountCents: 9000, amountHidden: undefined })]);
+    const kept = keepQueuedRecords(early, phone, queue, who as never);
+    expect(kept.changeOrders![0]).toMatchObject({ status: "approved", amountCents: 9000 });
+    expect(visitDueCents(kept, { jobId: "j-1" })).toBe(63000);
+    const later = base([order()], { jobs: [job({ amountCents: 63000 })] });
+    const done = keepQueuedRecords(later, kept, [], who as never);
+    expect(done.changeOrders![0]).toMatchObject({ priceHidden: true, amountHidden: true });
+    expect(visitDueCents(done, { jobId: "j-1" })).toBe(63000);
   });
 });

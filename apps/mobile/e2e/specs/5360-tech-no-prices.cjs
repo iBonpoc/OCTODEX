@@ -70,6 +70,7 @@ exports.run = async (h) => {
   await h.shot("change-order");
   await tid("co-main").click();
   h.expect(/\+\$108\.00/.test(await text("co-sign")), "#3744: at the signature the client sees the sum");
+  await p.waitForTimeout(600); // the sheet has come up (the shot only)
   await h.shot("change-order-sign");
   // the office's screen before its first reload: no «$0.00» for what did not come
   await h.seed("octo.role.v1", "director");
