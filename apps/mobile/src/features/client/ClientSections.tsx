@@ -602,7 +602,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
               <GroupRow
                 key={inv.id}
                 testID={`client-invoice-${inv.id}`}
-                {...invoiceRow(inv, [inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · "), moneyWhole(inv.totalCents), { status: ic.s, label: t(ic.l, ic.p) }, words)}
+                {...invoiceRow(inv, [inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · "), cashOr(!!inv.amountHidden, inv.totalCents, moneyWhole), { status: ic.s, label: t(ic.l, ic.p) }, words)}
                 onPress={() => router.push(`/invoice/${inv.id}`)}
               />
             );
