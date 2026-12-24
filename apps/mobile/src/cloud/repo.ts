@@ -278,6 +278,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       });
   const salesman = mems.find((m) => m.user_id === userId)?.role === "sales";
   const none = Promise.resolve([] as Row[]);
+  // #5146: a technician reads the lines of his jobs without prices, and the journal's rows with a sum without it, from
+  // readers of his own (public.tech_*: (id, doc)). null — not a technician, or a server before the migration: the tables
+  const technician = mems.find((m) => m.user_id === userId)?.role === "tech";
+  const [techLines, techActivities] = await Promise.all(["tech_job_line_items", "tech_activities"].map((fn) => (technician ? foreign(fn) : null)));
   // the server has the readers (a salesman and a migrated base): only then is another's estimate «without money» here
   const [fJobs, fVersions, fOptions, fLines, fApprovals, fJobLines, fJobTags, fValues, fActivities] = await Promise.all(
     ["sales_foreign_jobs", "sales_foreign_estimate_versions", "sales_foreign_estimate_options", "sales_foreign_estimate_line_items",
@@ -478,7 +482,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const customFieldValues: CustomFieldValue[] = valueRows.map((r) => ({
     id: s(r.id), fieldId: s(r.field_id), entityId: s(r.entity_id), value: r.value as CustomFieldValue["value"],
   }));
-  const jobLineRows = await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
+  const jobLineRows = techLines ?? await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
   mergeForeign(jobLineRows, fJobLines!);
   const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadBudgets, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
     q<Row>(supabase.from("companies").select("*").eq("id", companyId)),
@@ -514,8 +518,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     q<Row>(supabase.from("company_cost_settings").select("material_markup_bps").eq("company_id", companyId)).catch(orNoTable),
   ]);
   // #4986: the journal of other people's deals without the sums (the reader); newest first, as the table's read
-  if (fActivities!.length) {
-    mergeForeign(activityRows, fActivities!);
+  // #5146: and the technician's, cleaned the same
+  const cleaned = techActivities ?? fActivities!;
+  if (cleaned.length) {
+    mergeForeign(activityRows, cleaned);
     activityRows.sort((a, b) => s(b.at).localeCompare(s(a.at)) || s(b.id).localeCompare(s(a.id)));
   }
   const people = peopleByCustomer(contacts, phoneRows, emailRows);
@@ -827,6 +833,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       id: s(r.id), jobId: s(r.job_id), position: n(r.position), name: s(r.name), description: (r.description as string | null) ?? undefined,
       catalogItemId: (r.catalog_item_id as string | null) ?? undefined, quantity: s(Number(r.quantity)), unitPriceCents: n(r.unit_price_cents),
       taxable: !!r.taxable, totalCents: n(r.line_total_cents),
+      ...(techLines ? { priceHidden: true as const, unit: (r.unit as string | null) ?? undefined, ...(r.material ? { material: true as const } : {}) } : {}),
     }))
     .sort((a, b) => a.jobId.localeCompare(b.jobId) || a.position - b.position);
   // #865 З5: the contract's tax as the server reads it (app.job_contract_tax): the client's approval of the job's approved

@@ -7,28 +7,31 @@
 import { canIssue, invoiceTaxShare } from "@octo/estimating-engine";
 import type { DB, ID, Invoice, Job, Role } from "@/data/types";
 import { optionTotals, withAddons } from "@/features/estimateDoc";
-import { linesOf, totalOf } from "@/features/jobLines";
+import { jobPricesHidden, linesOf, totalOf } from "@/features/jobLines";
 
 type D = Pick<DB, "estimates" | "jobLines" | "invoices"> & Pick<Partial<DB>, "changeOrders" | "creditNotes">;
 type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">;
 
 /**
  * #3851: the contract's tax with the approved change orders (server app.job_contract_tax: the base's tax + co_tax_cents)
- * and the base without them — «before the split» is told by the estimate itself (engine invoiceTaxShare's `base`)
+ * and the base without them — «before the split» is told by the estimate itself (engine invoiceTaxShare's `base`);
+ * null — the tax is not known on this phone (contractTaxOf)
  */
-function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contractCents: number; taxCents: number } } {
+function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contractCents: number; taxCents: number } } | null {
   const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved");
   const coCents = cos.reduce((s, c) => s + c.amountCents, 0);
   const coTax = cos.reduce((s, c) => s + c.taxCents, 0);
   const baseTax = contractTaxOf(d, job);
+  if (baseTax === null) return null;
   return {
     tax: Math.max(0, Math.min(baseTax + coTax, job.amountCents)),
     base: { contractCents: job.amountCents - coCents, taxCents: baseTax },
   };
 }
 
-/** the contract's tax: the client's signed choice (as the server's app.job_contract_tax), else the job's own lines */
-export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">): number {
+/** the contract's tax: the client's signed choice (as the server's app.job_contract_tax), else the job's own lines; null —
+ *  the lines came without prices (#5146, a technician): unknown, not 0 */
+export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">): number | null {
   let tax = 0;
   // the server's own reading of the signed tax (repo: the approval of the job's approved version, party customer)
   if (job.contractTaxCents != null) tax = job.contractTaxCents;
@@ -38,6 +41,8 @@ export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amount
     const base = doc && e?.approval ? doc.options.find((o) => o.id === e.approval!.optionId) : undefined;
     if (e?.approval?.taxCents != null) tax = e.approval.taxCents;
     else if (doc && base && e?.approval) tax = optionTotals(doc, withAddons(base, e.approval.addonIds)).tax;
+  } else if (jobPricesHidden(d, job.id)) {
+    if (job.taxEnabled) return null;
   } else {
     const lines = linesOf(d, job.id);
     if (lines.length) tax = totalOf(lines, job).tax;
@@ -59,11 +64,14 @@ export const secondFinal = (d: Pick<DB, "invoices">, jobId: ID, kind: "progress"
 /** #5074: the job's credit notes as the tax split counts them */
 const creditedOf = (d: D, jobId: ID) => ({ cents: jobCreditCents(d, jobId), taxCents: jobCreditTaxCents(d, jobId) });
 
-/** a new invoice of `amountCents` on the job: refused (null) above the contract; else its subtotal and tax */
-export function contractInvoice(d: D, job: ContractJob, amountCents: number): { subtotalCents: number; taxCents: number } | null {
+/** a new invoice of `amountCents` on the job: refused (null) above the contract; else its subtotal and tax ({} — unknown
+ *  here, the server's split comes back with the invoice) */
+export function contractInvoice(d: D, job: ContractJob, amountCents: number): { subtotalCents?: number; taxCents?: number } | null {
   const live = contractInvoices(d, job.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
   if (!canIssue(job.amountCents, live, amountCents, jobCreditCents(d, job.id))) return null;
-  const { tax, base } = contractTaxParts(d, job);
+  const parts = contractTaxParts(d, job);
+  if (!parts) return {};
+  const { tax, base } = parts;
   const taxCents = invoiceTaxShare(job.amountCents, tax, live, amountCents, base, creditedOf(d, job.id));
   return { subtotalCents: amountCents - taxCents, taxCents };
 }
@@ -78,7 +86,9 @@ export function withTaxSplit<T extends D & Pick<DB, "jobs">>(d: T, invoiceId: ID
   const job = inv ? d.jobs.find((j) => j.id === inv.jobId) : undefined;
   if (!inv || !job || inv.taxCents !== undefined || !(inv.kind === "deposit" || inv.kind === "progress" || inv.kind === "final")) return d;
   const others = contractInvoices(d, job.id).filter((i) => i.id !== inv.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
-  const { tax, base } = contractTaxParts(d, job);
+  const parts = contractTaxParts(d, job);
+  if (!parts) return d;
+  const { tax, base } = parts;
   const taxCents = invoiceTaxShare(job.amountCents, tax, others, inv.totalCents, base, creditedOf(d, job.id));
   return { ...d, invoices: d.invoices.map((i) => (i.id === inv.id ? { ...i, subtotalCents: inv.totalCents - taxCents, taxCents } : i)) };
 }

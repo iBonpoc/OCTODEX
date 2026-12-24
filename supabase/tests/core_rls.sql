@@ -3452,7 +3452,9 @@ select tst.blocked($q$update public.job_line_items set unit_price_cents = 1 wher
 select tst.fails($q$insert into public.job_tags (company_id, job_id, tag_id) values ('ca000000-0000-0000-0000-000000000000', 'e4100000-0000-4000-8000-000000000001', (select id from public.tags where company_id = 'cb000000-0000-0000-0000-000000000000' limit 1))$q$, 'a tag of another company does not go on our job');
 -- the tech: reads lines and tags of the job of his visit, changes nothing
 :as_tech_a
-select tst.ok(tst.cnt($q$select 1 from public.job_line_items where job_id = 'e4100000-0000-4000-8000-000000000001' and deleted_at is null$q$) = 3, 'the tech reads the lines of the job of his visit');
+-- #5146: without prices — through his reader, not the table (T793)
+select tst.ok(tst.cnt($q$select 1 from public.job_line_items$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000') where doc ->> 'job_id' = 'e4100000-0000-4000-8000-000000000001'$q$) = 3, 'the tech reads the lines of the job of his visit');
 select tst.ok(tst.cnt($q$select 1 from public.job_line_items where job_id = 'e4100000-0000-4000-8000-000000000002'$q$) = 0, 'the tech does not see lines of another job');
 select tst.ok(tst.cnt($q$select 1 from public.job_tags where job_id = 'e4100000-0000-4000-8000-000000000001'$q$) = 1, 'the tech reads the tags of his job');
 select tst.fails($q$insert into public.job_line_items (company_id, job_id, name, quantity, unit_price_cents) values ('ca000000-0000-0000-0000-000000000000', 'e4100000-0000-4000-8000-000000000001', 'T41 tech', 1, 100)$q$, 'the tech does not add lines');
@@ -4092,6 +4094,7 @@ begin
                         'sales_foreign_activities(uuid)', 'sales_foreign_estimate_approvals(uuid)', 'sales_foreign_estimate_line_items(uuid)',  -- #4986
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
                         'sales_foreign_job_line_items(uuid)', 'sales_foreign_job_tags(uuid)', 'sales_foreign_jobs(uuid)',  -- #4986
+                        'tech_activities(uuid)', 'tech_job_line_items(uuid)',  -- #5146
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
                         'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
@@ -28303,5 +28306,110 @@ select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T791 anon has n
 select tst.ok((select not prosecdef from pg_proc where proname = 'save_estimate_for_client'), 'T791 it runs with the person''s own rights');
 rollback;
 \echo 'T791 a save that changes the client: the client and the lines together, or nothing ok'
+
+-- ---------------------------------------------------------------- T793 (20261226210000, #5146): a technician — the lines of his jobs
+-- without prices, the journal without sums. The table and an entry with a sum are not his; the readers give the rest, by a list.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7930000-0000-4000-8000-000000000001', 'tech793@a.test', '{"full_name":"T793 Tech"}'),
+  ('a7930000-0000-4000-8000-000000000002', 'tech793b@a.test', '{"full_name":"T793 Tech 2"}'),
+  ('a7930000-0000-4000-8000-000000000003', 'office793@a.test', '{"full_name":"T793 Office"}'),
+  ('a7930000-0000-4000-8000-000000000004', 'sales793@a.test', '{"full_name":"T793 Sales"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000001', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000002', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000003', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000004', 'sales', 'active');
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name) values ('c7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T793 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c7930000-0000-4000-8000-000000000001', '1 T793 St', 'Pasadena');
+-- f1 — his; f2 — the other technician's; f3 — his, deleted; f4 — his visit deleted; f5 — he was taken off the visit
+insert into public.jobs (id, company_id, number, customer_id, property_id, status, title, contract_total_cents, created_by, deleted_at)
+select ('e7930000-0000-4000-8000-0000000000f' || n)::uuid, 'ca000000-0000-0000-0000-000000000000', 'T793-J' || n, 'c7930000-0000-4000-8000-000000000001',
+       'd7930000-0000-4000-8000-000000000001', 'scheduled', 'T793 job ' || n, 98765, 'a7930000-0000-4000-8000-000000000004', case when n = 3 then now() end
+  from generate_series(1, 5) n;
+insert into public.visits (id, company_id, job_id, property_id, kind, starts_at, deleted_at)
+select ('e7930000-0000-4000-8000-0000000000e' || n)::uuid, 'ca000000-0000-0000-0000-000000000000', ('e7930000-0000-4000-8000-0000000000f' || n)::uuid,
+       'd7930000-0000-4000-8000-000000000001', 'install', now(), case when n = 4 then now() end
+  from generate_series(1, 5) n;
+insert into public.visit_assignees (company_id, visit_id, user_id, deleted_at)
+select 'ca000000-0000-0000-0000-000000000000', ('e7930000-0000-4000-8000-0000000000e' || n)::uuid,
+       case when n = 2 then 'a7930000-0000-4000-8000-000000000002' else 'a7930000-0000-4000-8000-000000000001' end::uuid, case when n = 5 then now() end
+  from generate_series(1, 5) n;
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, deleted_at) values
+  ('b7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'material', 'T793 item', 'ft', 1234, null),
+  ('b7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'service', 'T793 old item', 'hr', 4321, now());
+insert into public.job_line_items (id, company_id, job_id, position, name, description, quantity, unit_price_cents, taxable, catalog_item_id, deleted_at) values
+  ('f7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 0, 'T793 gutter', 'white', 12.5, 1234, true, 'b7930000-0000-4000-8000-000000000001', null),
+  ('f7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 1, 'T793 cleaning', null, 1, 4321, false, 'b7930000-0000-4000-8000-000000000002', null),
+  ('f7930000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 2, 'T793 by hand', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 3, 'T793 removed', null, 2, 777, false, null, now()),
+  ('f7930000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f2', 0, 'T793 not his', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f3', 0, 'T793 deleted job', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f4', 0, 'T793 deleted visit', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f5', 0, 'T793 taken off', null, 2, 777, false, null, null);
+insert into public.activities (id, company_id, subject_type, subject_id, kind, body, meta) values
+  ('ac793000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_approved', '{"number": "CO-1", "amount_cents": 5555, "nested": {"total": 5555, "by": "client"}}'),
+  ('ac793000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_declined', '{"number": "CO-1"}'),
+  ('ac793000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f2', 'edited', 'change_order_approved', '{"number": "CO-2", "amount_cents": 5555}');
+set session_replication_role = default;
+\set as_tech793   'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_office793 'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000003''; set role authenticated;'
+\set as_sales793  'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000004''; set role authenticated;'
+
+:as_tech793
+select tst.ok(tst.cnt($q$select 1 from public.job_line_items$q$) = 0, 'T793 the table gives a technician no line (its price, its catalog item)');
+select tst.ok((select array_agg(doc ->> 'name' order by (doc ->> 'position')::int) from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000'))
+              = array['T793 gutter', 'T793 cleaning', 'T793 by hand'],
+  'T793 the reader: his job''s live lines — not a removed line, another''s job, a deleted job or visit, a visit he was taken off');
+select tst.ok((select doc = '{"id": "f7930000-0000-4000-8000-000000000001", "job_id": "e7930000-0000-4000-8000-0000000000f1", "position": 0, "name": "T793 gutter", "description": "white", "quantity": 12.5, "unit": "ft", "material": true}'::jsonb
+                 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000') where id = 'f7930000-0000-4000-8000-000000000001'),
+  'T793 exactly these keys: no price, no sum, no catalog item, no tax');
+select tst.ok((select array_agg(coalesce(doc ->> 'unit', '-') || ' ' || (doc ->> 'material') order by id) from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000'))
+              = array['ft true', 'hr false', '- false'], 'T793 the unit of a deleted item too; a line typed by hand has none');
+select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'e7930000-0000-4000-8000-0000000000f1'$q$) = 1, 'T793 the journal table: only the entry without a sum');
+select tst.ok((select array_agg(id) = array['ac793000-0000-4000-8000-000000000001'] and bool_and(doc -> 'meta' = '{"number": "CO-1", "nested": {"by": "client"}}'::jsonb and doc ->> 'body' = 'change_order_approved')
+                 from public.tech_activities('ca000000-0000-0000-0000-000000000000')),
+  'T793 the reader: the entry of his job without the sum at any depth; another''s job — not');
+-- his own writes to the journal go on (on conflict do nothing asks the select policy too)
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
+  ('ac793000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'call', 'out', 'a7930000-0000-4000-8000-000000000001', '{"outcome": "answered", "duration_min": 3}')
+  on conflict (id) do nothing;
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'ac793000-0000-4000-8000-000000000009'$q$) = 1, 'T793 a call of his is written and read');
+-- the jobs and what he takes: as before
+select tst.ok((select amount from (select (x ->> 'amount_cents')::int amount from jsonb_array_elements(public.visit_dues('ca000000-0000-0000-0000-000000000000')) x
+                                    where x ->> 'job_id' = 'e7930000-0000-4000-8000-0000000000f1') s) = 98765, 'T793 what the visit takes is as before');
+-- the office and the salesman of the job: the table as before, the readers give them nothing
+:as_office793
+select tst.ok((select array_agg(unit_price_cents order by position) from public.job_line_items where job_id = 'e7930000-0000-4000-8000-0000000000f1' and deleted_at is null) = array[1234, 4321, 777]::bigint[]
+          and tst.cnt($q$select 1 from public.activities where id = 'ac793000-0000-4000-8000-000000000001' and (meta ->> 'amount_cents')::int = 5555$q$) = 1, 'T793 the office: prices and sums as before');
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 the readers are a technician''s only: the office — nothing');
+:as_sales793
+select tst.ok(tst.cnt($q$select 1 from public.job_line_items where job_id = 'e7930000-0000-4000-8000-0000000000f1' and unit_price_cents = 1234$q$) = 1, 'T793 a salesman''s own job: prices as before');
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …sales — nothing');
+-- another company; a technician who was switched off
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …another company — nothing');
+:as_super
+set session_replication_role = replica;
+update public.memberships set status = 'disabled' where user_id = 'a7930000-0000-4000-8000-000000000001';
+set session_replication_role = default;
+:as_tech793
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …switched off — nothing');
+:as_super
+select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T793 anon has no ' || f)
+  from unnest(array['public.tech_job_line_items(uuid)', 'public.tech_activities(uuid)']) f;
+-- a new column of the line is decided here: does a technician see it (the reader's list)?
+select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'job_line_items')
+              = 'catalog_item_id,company_id,created_at,created_at_device,created_by,deleted_at,description,id,job_id,line_total_cents,name,origin_device_id,position,quantity,row_version,synced_at,taxable,unit_price_cents,updated_at,updated_by',
+  'T793 the columns of job_line_items');
+rollback;
+\echo 'T793 a technician reads the lines of his jobs without prices and the journal without sums ok'
 
 \echo 'ALL TESTS PASSED'
