@@ -431,7 +431,7 @@
 | `ProgressBar`, `Steps` | прогресс | да | ✅ `controls.tsx:399, 417` | — |
 | `ReadOnly` | «только чтение» для формы | нет | ✅ `controls.tsx:25` | — |
 | `Card`, `ListRow`, `CardList`, `Grid`, `RowView`, `Divider` | поверхности и строки | да | ✅ `ui/surfaces.tsx` | `ListRow selected` (З17) |
-| `SectionTitle` | заголовок секции | нет | ✅ `surfaces.tsx:147` | «?» и «Все» (Н-64) |
+| `SectionTitle` | заголовок секции | нет | ✅ `surfaces.tsx:147` | «?» и «Все» (Н-64); `under` — первый заголовок прямо под вкладками, своего отступа сверху нет (#5105) |
 | `Empty` | пустое состояние | да | ✅ `surfaces.tsx:210` | три вида (Н-65) |
 | `SyncBadge` | баннер состояния данных | да («плашка») | ✅ `surfaces.tsx:241` | общий `Banner` (Н-62) |
 | `Screen` | каркас экрана | нет | ✅ `surfaces.tsx:382` | пять шаблонов (Н-64) |

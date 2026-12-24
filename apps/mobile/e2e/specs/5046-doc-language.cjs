@@ -74,7 +74,8 @@ exports.run = async (h) => {
   // «Контакты»: the same field, the same name; another person goes by the client's language when the client has one
   const tom = (await h.db()).leads.find((x) => x.name === "Tom Becker");
   await h.go(`/lead/${tom.id}`);
-  await tid("lead-person-main").click();
+  await require("../objectScreen.cjs").objOpenHead(p, "lead-header");
+  await tid("lead-fold-phone-0").click();
   const main = h.sheet().getByTestId("people-0-lang");
   h.expect(/Язык документов[\s\S]*English · как у компании/.test(await main.innerText()), `«Контакты»: ${await main.innerText()}`);
   await pick("people-0-lang", "es");

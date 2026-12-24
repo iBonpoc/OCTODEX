@@ -202,9 +202,10 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   );
 }
 
-export function SectionTitle({ title, right }: { title: string; right?: ReactNode }) {
+/** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`) */
+export function SectionTitle({ title, right, under }: { title: string; right?: ReactNode; under?: boolean }) {
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: space[3] }}>
+    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : space[3] }}>
       <T v="heading">{title}</T>
       {right}
     </RowView>

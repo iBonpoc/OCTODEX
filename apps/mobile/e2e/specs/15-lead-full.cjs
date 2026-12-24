@@ -107,9 +107,10 @@ exports.run = async (h) => {
   await rowMove();
   await doneIs(true);
 
-  // edit the contact: email + second phone (people sheet, L2 part 2) — the contact row opens it
+  // edit the contact: email + second phone (people sheet, L2 part 2) — a phone of «⌄» opens it (#5105)
   await objSection(p, "lead-screen", "overview");
-  await tid("lead-person-main").click();
+  await objOpenHead(p, "lead-header");
+  await tid("lead-fold-phone-0").click();
   await h.sheet().getByTestId("people-0-emails-add").click();
   await h.sheet().getByPlaceholder("Email", { exact: true }).first().fill("maria@example.com");
   await h.sheet().getByTestId("people-0-phones-add").click();
