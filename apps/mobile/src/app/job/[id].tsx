@@ -559,7 +559,7 @@ export default function JobScreen() {
         titleNote={co.number}
         figureRight
         // on «Обзор» a declined one has no sum (it is not in the job's — design review: it read as counted in the title's sum)
-        value={showMoney && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
+        value={showMoney && !co.amountHidden && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
         status={{ status: v.s, label: t(v.l), draft: v.d }}
         onPress={() => router.push(`/change-order/${co.id}`)}
       />

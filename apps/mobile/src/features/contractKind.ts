@@ -79,7 +79,8 @@ export function missingCredit(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents"
   const paidAt = own.find((i) => i.kind === "final")?.paidAt;
   const tail: typeof cos = [];
   for (const c of [...cos].reverse()) {
-    if (noted.has(c.id) || c.billedInvoiceId) break;
+    // #5146: a hidden sum came from the server — its answer is in the job's sum already
+    if (noted.has(c.id) || c.billedInvoiceId || c.amountHidden) break;
     if (c.amountCents > 0 && !(paidAt && c.approvedAt && Date.parse(paidAt) < Date.parse(c.approvedAt))) break;
     tail.unshift(c);
   }
