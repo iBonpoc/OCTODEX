@@ -24,16 +24,17 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
   }, [consent]);
   useEffect(() => () => active.current?.(false), []);
   return (
-    <View style={{ gap: space[3] }}>
+    // polite: the screen reader says the form that comes with the consent
+    <View accessibilityLiveRegion="polite" style={{ gap: space[3] }}>
       {/* E-SIGN consent: a row with its switch, off by default, the full text as its label (spec 56 §3 row 1); while the signature is
           being sent it stays as given */}
       <ToggleRow testID="sign-consent" label={t("portal.consent")} value={consent} disabled={busy} onChange={setConsent} />
       {/* #5146 (founder 23.12): the name, the field and the button come only after «I agree»; the consent taken back — the stroke goes, the name stays */}
       {consent ? (
-        <Animated.View testID="sign-form" accessibilityLiveRegion="polite" entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} style={{ gap: space[3] }}>
+        <Animated.View testID="sign-form" entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} style={{ gap: space[3] }}>
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" />
-          {/* under the name: the field does not jump while it is typed */}
-          {ready || busy ? null : <Next text={t("portal.needName")} />}
+          {/* stays while the form is open: the field does not jump under the finger as the name is typed */}
+          <Next text={t("portal.needName")} />
           <StackBackGestureOff />
           <SignaturePad consent="est.signConsent" confirmLabel={t("portal.approve")} disabled={!ready} onConfirm={(svg) => onSign(name.trim(), svg)} />
         </Animated.View>
