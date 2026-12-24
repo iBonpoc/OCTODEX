@@ -12,7 +12,7 @@ import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { isAssigned, isOpenVisit } from "@/features/schedule";
-import { contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
+import { contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -168,17 +168,21 @@ export function owedByJob(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): 
  * The figures as an overview shows them — whole dollars (#3029), adding up (#3631): each rounded half up by the engine (rule 8),
  * «Остаток» the difference of the shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar left keeps its
  * own cents (never «$0» while something is owed). With a credit (#5093) the rounding of three sums may eat the rest or the credit
- * itself: then `exact` — all four to the cent. Only the showing: the statement itself stays in exact cents.
+ * itself: then `exact` — all four to the cent. `back` (#5161) — the credit is shown by what became of it: its parts must add up in whole
+ * dollars too («$151 · $250» of $400 would not), else the cents. Only the showing: the statement itself stays in exact cents.
  */
-export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
+export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }, back?: MoneyBack | null): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
   const round = (c: number) => dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber();
   const credit = f.credit ?? 0;
+  const parts = back ? sumCents([round(back.returnedCents), round(back.outCents), -round(back.inCents), round(back.openCents)]) : -round(credit);
+  const cents = { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
   if (credit !== 0) {
     const w = { contract: round(f.contract), paid: round(f.paid), credit: round(credit) };
     const remaining = sumCents([w.contract, -w.paid, -w.credit]);
-    const kept = w.credit !== 0 && (w.paid === 0) === (f.paid === 0) && (f.remaining === 0 ? remaining === 0 : f.remaining >= 100 && remaining > 0);
-    return kept ? { ...w, remaining, exact: false } : { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
+    const kept = w.credit !== 0 && parts === -w.credit && (w.paid === 0) === (f.paid === 0) && (f.remaining === 0 ? remaining === 0 : f.remaining >= 100 && remaining > 0);
+    return kept ? { ...w, remaining, exact: false } : cents;
   }
+  if (parts !== 0) return cents;
   const whole = (c: number) => (Math.abs(c) < 100 ? c : round(c));
   const contract = whole(f.contract);
   const paid = whole(f.paid);
