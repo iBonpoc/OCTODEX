@@ -8,7 +8,7 @@
 import { useRef, type ReactNode } from "react";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
-import type { RejectedOp } from "@/data/outboxRejected";
+import { copyMoves, type RejectedOp } from "@/data/outboxRejected";
 import { copyPlaceOf } from "@/data/rejectedEstimateCopy";
 import { mayCopyRejected } from "@/features/access";
 import { useI18n } from "@/i18n";
@@ -39,7 +39,7 @@ export function useRejectedEstimateChoice(): { dialog: ReactNode; can: (r: Rejec
     // the estimate the card is about (href `/estimate/<id>`): the day the client signed, and its number for the copy's toast (Ж7)
     const est = db.estimates.find((e) => r.href.endsWith(`/${e.id}`));
     const at = est?.approval?.at;
-    const to = r.reason === "estimate_not_saved" && r.estimateEdit ? copyPlaceOf(db, r.estimateEdit) : null;
+    const to = copyMoves(r) && r.estimateEdit ? copyPlaceOf(db, r.estimateEdit) : null;
     const q = signedMeanwhileAsk((k, p) => t(k as never, p as never), at ? day(at) : "", r.reason === "estimate_changed_meanwhile", to ? { ...to, edits: r.labelKey === "est.rej.editsNotSaved" } : undefined);
     return chooseSignedMeanwhile(ask, q, r, () => ({ ...latest.current(), signedNumber: est?.number }));
   };

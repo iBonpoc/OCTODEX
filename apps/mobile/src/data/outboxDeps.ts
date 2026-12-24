@@ -14,6 +14,7 @@
  * related, but a lead waits for the held op that makes its new source (review #259 Б1-бис). What an op makes on the
  * server — CREATES, one entry per kind. Pure: test/outboxDeps.test.ts.
  */
+import { clientChain } from "./estimateClient";
 import type { Op } from "@/cloud/ops";
 import type { DB } from "./types";
 import { readyToSend } from "@/cloud/outboxTiming";
@@ -229,15 +230,17 @@ export function nextToSend(items: readonly OwnedItem[], who: Owner | null, held:
  * changes something (customer.update) makes nothing: nothing leaves with it. Never an op only because it stood behind
  * it, never by a shared source / tag / person. The others are free again once it is gone.
  */
-export function dependentsOf(items: readonly OwnedItem[], who: Owner | null, id: string): OwnedItem[] {
+export function dependentsOf(items: readonly OwnedItem[], who: Owner | null, id: string, db?: Pick<DB, "customers">): OwnedItem[] {
   const mine = mineOf(items, who);
   const at = mine.findIndex((o) => o.id === id);
   if (at < 0) return [];
   const made = createdOf(mine[at]!);
   const out: OwnedItem[] = [];
-  if (!made.size) return out;
+  // #5245: the edits counted for a client leave with the save that chose him
+  const chain = new Set(clientChain(mine, who, mine[at]!, db).later.map((o) => o.id));
+  if (!made.size && !chain.size) return out;
   for (const o of mine.slice(at + 1)) {
-    if (![...allIdsOf(o.op)].some((x) => made.has(x))) continue;
+    if (!chain.has(o.id) && ![...allIdsOf(o.op)].some((x) => made.has(x))) continue;
     out.push(o);
     createdOf(o).forEach((x) => made.add(x));
   }

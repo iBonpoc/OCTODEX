@@ -74,7 +74,7 @@ SQL
   echo "insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id)
     values ('$(le 95)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T5118 race 95', '+13235584295', '$(cu 94)', '$(pr 94)');"
   # T789: a lead at the client 1xx with a draft and a planned visit; it moves to the client 2xx
-  for k in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do
+  for k in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17; do
     for c in 1 2; do
       echo "insert into public.customers (id, company_id, display_name, status, created_at) values ('$(mc $c$k)', '$CO', 'T789 race $c$k', 'active', now() - interval '9 days');
         insert into public.contacts (id, company_id, customer_id, name, is_primary, phone) values ('$(mp $c$k)', '$CO', '$(mc $c$k)', 'T789 race $c$k', true, '+1323556$c$k${c}');
@@ -192,8 +192,16 @@ sendto() { echo "select public.send_estimate_to('$(me "$1")', '$(mc "$2")', gen_
 race send-client-changed "update public.estimates set customer_id = '$(mc 213)', property_id = '$(ma 213)' where id = '$(me 13)'; $(hold send-client-changed)" "$(sendto 13 113)" ok 'the estimate has another client now' \
   "(select status = 'draft' and customer_id = '$(mc 213)' from public.estimates where id = '$(me 13)')" & pids+=($!)
 race send-lead-moved "$(at_write send-lead-moved) $(move 14 114 214)" "$(sendto 14 114)" ok 'the estimate has another client now' "$(at 14 214) and (select status = 'draft' from public.estimates where id = '$(me 14)')" & pids+=($!)
+# T791 (#5245): a save that changes the client names both. The lead is being moved: the save waits and is told, neither the client nor the lines go;
+# the other way round — the move does not wait, nothing of it is written
+saveto() { echo "select public.save_estimate_for_client('$(me "$1")', gen_random_uuid(), '$(mc "$2")', '$(mc "$3")', '$(ma "$3")', gen_random_uuid(), 'T791 raced', '{\"calc_inputs\":{},\"engine_version\":\"t\",\"tax_enabled\":false,\"tax_mode\":\"added_on_top\"}', '[]', '[]', '[]');"; }
+race save-lead-moved "$(at_write save-lead-moved) $(move 15 115 215)" "$(saveto 15 115 201)" ok 'the estimate has another client now' "$(at 15 215) and (select title <> 'T791 raced' from public.estimates where id = '$(me 15)')" & pids+=($!)
+# …and against a merge of the chosen client: it holds the clients, the save waits for them BEFORE the estimate (no deadlock) and goes to the kept card
+race save-merge "select 1 from public.customers where id in ('$(mc 217)', '$(mc 117)') order by id for update; $(hold save-merge) select public.merge_customers('$(mc 117)', '$(mc 217)');" "$(saveto 17 117 217)" ok ok \
+  "(select e.customer_id = '$(mc 117)' and e.title = 'T791 raced' from public.estimates e where e.id = '$(me 17)')" & pids+=($!)
+race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, hashtext('save-first')); select pg_sleep(1);" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118, T789, T790 the races of a lead, its client and its visits: no deadlock ok'
+echo 'T4841, T5118, T789, T790, T791 the races of a lead, its client and its visits: no deadlock ok'
