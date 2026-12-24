@@ -81,7 +81,8 @@ import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep"
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
-import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { dueUnknown } from "@/features/invoiceStatus";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -755,7 +756,8 @@ export default function JobScreen() {
                 testID={`job-invoice-${i.id}`}
                 title={(i.title && invoiceTitle(i, t)) || i.number || t("inv.title")}
                 subtitle={i.title ? i.number : undefined}
-                value={moneyWhole(invoiceOwes(i))}
+                // #5146: nothing to take of an invoice whose sums did not come: «Оплачен» by the server's word, else (money on its way, a recurring one) «—»
+                value={dueUnknown(i) ? NO_MONEY : i.amountHidden && invoiceOwes(i) === 0 ? t("money.paid") : moneyWhole(invoiceOwes(i))}
                 onPress={() => router.push(`/invoice/${i.id}`)}
               />
             ))}

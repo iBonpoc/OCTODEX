@@ -166,7 +166,7 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       title={c?.name ?? "—"}
       when={!open && i.paidAt ? t("money.paidOn", { date: day(i.paidAt) }) : undefined}
       lead={{ kind: "icon", icon: "invoice" }}
-      value={money(open ? owesCents : i.paidCents)}
+      value={!open && i.amountHidden ? t("foreign.hiddenShort") : money(open ? owesCents : i.paidCents)}
       valueLabel={open ? t("card.val.toPay") : t("card.val.paid")}
       // read only: an invoice status is derived from the balance (map §5), the one place is invoiceStatusView
       status={{ tone: v.s, label: t(v.l) }}
@@ -174,8 +174,8 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       // #4591 (DS §12.12 «Рамка срочности»): no coloured edge in a list row — the sign's icon and word say it
       edge={null}
       facts={{ num: i.number, phone: c?.phone, email: c?.phone ? undefined : c?.email, addr, work: what || undefined, due: open ? day(i.dueDate) : undefined }}
-      figures={open ? [...(hidesPrices(role) ? [] : [{ label: t("card.fig.total"), value: money(i.totalCents) }]), { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
-      progress={open && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}
+      figures={open && !i.amountHidden ? [...(hidesPrices(role) ? [] : [{ label: t("card.fig.total"), value: money(i.totalCents) }]), { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
+      progress={open && !i.amountHidden && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}
       // contact buttons only open the phone / map / mail: nothing is written for an invoice
       contact={{ phone: c?.phone, email: c?.email, addr }}
       // secondary: the one accent of the screen stays the main action of the screen
