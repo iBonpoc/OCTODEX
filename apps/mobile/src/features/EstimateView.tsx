@@ -80,7 +80,8 @@ export function EstimateView({
   // differs from the first and by how much — and has its own button; the add-ons already chosen go along (compareOptions)
   const first = doc.options[0]!;
   /** a variant's total with the add-ons it would have if the client went to it now; a signed or read-only page — as signed */
-  const variantTotal = (o: CustomOption) => optionTotals(doc, withAddons(o, o.id === base.id ? addonIds : readOnly ? [] : addonsOn(addonIds, base, o))).total;
+  const addonsFor = (o: CustomOption) => (o.id === base.id ? addonIds : readOnly ? [] : addonsOn(addonIds, base, o));
+  const variantTotal = (o: CustomOption) => optionTotals(doc, withAddons(o, addonsFor(o))).total;
   const choose = (o: CustomOption) => {
     onAddons?.(carryAddons(addonIds, base, o));
     onOption?.(o.id);
@@ -118,6 +119,10 @@ export function EstimateView({
     // signed or read-only: the difference is of the variants themselves — the chosen add-ons of one side only would inflate it
     const plain = (v: CustomOption) => (readOnly ? optionTotals(doc, withAddons(v, [])).total : variantTotal(v));
     const more = plain(o) - plain(first);
+    // the add-ons counted in this card's price are named in it, marked «optional»
+    const extras = activeLines(o.lines)
+      .filter((l) => l.optional && addonsFor(o).includes(l.id))
+      .map((l) => t("b1.optional", { name: lineTitleParts(l.name).title }));
     return (
       <View key={o.id} testID={`est-client-option-${o.id}`}>
         <Card selected={sel}>
@@ -142,13 +147,14 @@ export function EstimateView({
               {bullets(d.added, t("b1.added"))}
               {bullets(d.removed, t("b1.onlyIn", { name: first.name }))}
               {bullets(d.changed.map(changeText), t("b1.changed"))}
+              {bullets(extras)}
             </>
           ) : (
-            bullets(includedNames(o))
+            bullets([...includedNames(o), ...extras])
           )}
           {sel ? (
             // a state, not a button: the tick and the word, as high as the button it stands in place of
-            <View testID={readOnly || !onOption ? undefined : `est-client-choose-${o.id}`} style={{ minHeight: component.mainBar, alignItems: "center", justifyContent: "center" }}>
+            <View testID={readOnly || !onOption ? undefined : `est-client-choose-${o.id}`} style={{ minHeight: component.mainBar, justifyContent: "center", marginLeft: -component.chip.px }}>
               <StatusChip status="ok" label={t(readOnly || !onOption ? "est.chosen" : "b1.selected")} />
             </View>
           ) : !readOnly && onOption ? (

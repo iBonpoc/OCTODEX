@@ -102,6 +102,14 @@ exports.run = async (h) => {
   sums.goodAddon = await total();
   await says("portal-chosen", `You're signing: Good`);
   await says("portal-chosen", sums.goodAddon);
+  // the price of the card includes the add-on: the card names it, marked «optional»; off — the line and the price go together
+  await says(card(good), "Leaf guards (optional)");
+  await says(card(good), GOOD_ADDON);
+  await sw(good).click();
+  await says(card(good), GOOD);
+  h.expect(!/Leaf guards/.test(await text(card(good))), "the add-on off — not in the card");
+  await sw(good).click();
+  await says(card(good), "Leaf guards (optional)");
 
   // «Choose Better»: the add-on stays chosen and is in the total
   await tid(`est-client-choose-${better.id}`).click();
