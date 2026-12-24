@@ -25,7 +25,7 @@ exports.run = async (h) => {
     await h.page.getByTestId("pay-receipt-done").last().click(); await h.page.waitForTimeout(600);
   };
   await pay("1000", "Zelle");
-  await expectBalance(/К оплате \| \$2,078\.00 \|.*Сумма \$3,078\.00 · Оплачено \$1,000\.00/, "after $1,000.00: owed $2,078.00 of $3,078, $1,000.00 came in");
+  await expectBalance(/К оплате · .* \| \$2,078\.00 \| Счёт \$3,078\.00 \| Оплачено \$1,000\.00/, "after $1,000.00: owed $2,078.00 of $3,078, $1,000.00 came in");
   await pay("99999", "Чек"); // more than the balance → capped at $2,078.00
   await expectBalance(/Оплачено полностью \| \$3,078\.00/, "paid in full, overpayment capped");
   h.expect((await h.page.getByTestId("invoice-take-payment").count()) === 0, "nothing left to take");
