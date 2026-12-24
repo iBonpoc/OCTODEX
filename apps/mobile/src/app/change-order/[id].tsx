@@ -5,6 +5,7 @@
  * клиенту». «⋯»: PDF, «Удалить черновик» (red; a toast «Вернуть», rule 5). The tech sees no sums (spec 82 §7).
  * «Одна ДС» №4: макет В3б 02.12, поправки 1–3 (4 — #3754).
  */
+import { useHelp } from "@/features/help/useHelp";
 import { recordLine } from "@/ui/recordLine";
 import { APP_NAME } from "@/config/product";
 import { router, useLocalSearchParams } from "expo-router";
@@ -46,6 +47,7 @@ export default function ChangeOrderScreen() {
   const store = useStore();
   const { db } = store;
   const { t, money, day } = useI18n();
+  const help = useHelp("changeOrder");
   const toast = useToast();
   const [signing, setSigning] = useState(false);
   const [declining, setDeclining] = useState(false);
@@ -162,7 +164,7 @@ export default function ChangeOrderScreen() {
   const jobTotal = showMoney ? changeOrderJobTotal(db, co, t, "office") : null;
   const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   return (
-    <ObjectScreen
+    <ObjectScreen help={help}
       testID="co-screen"
       back={back}
       header={{

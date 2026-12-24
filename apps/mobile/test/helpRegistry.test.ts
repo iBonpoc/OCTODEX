@@ -63,8 +63,8 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
     expect(new Set(HELP_TODO).size, "в HELP_TODO есть повторы").toBe(HELP_TODO.length);
   });
 
-  it("HELP_TODO только сокращается: не длиннее 44 (21.12.2026, волна C), и в нём нет экрана, у которого «?» уже есть", () => {
-    expect(HELP_TODO.length).toBeLessThanOrEqual(44);
+  it("HELP_TODO только сокращается: не длиннее 33 (24.12.2026, #5280 PR 1), и в нём нет экрана, у которого «?» уже есть", () => {
+    expect(HELP_TODO.length).toBeLessThanOrEqual(33);
     const has = HELP_TODO.filter((r) => HELP_MARK.test(read(`src/app/${r}`)));
     expect(has, `у этих экранов «?» уже есть — переведи в SCREEN_HELP и убери из HELP_TODO: ${has.join(", ")}`).toEqual([]);
   });
@@ -114,7 +114,7 @@ describe("«?» реестр (#890): тексты на трёх языках, с
   const ids = Object.keys(HELP) as HelpId[];
   it.each(ids)("«%s»: текст есть на RU, EN и ES", (id) => {
     const e = HELP[id] as { body: string; to?: { label: string } };
-    const keys = [e.body, ...(e.to ? [e.to.label] : [])];
+    const keys = [e.body, ...((e as { tech?: string }).tech ? [(e as { tech?: string }).tech!] : []), ...(e.to ? [e.to.label] : [])];
     for (const [lang, d] of [["ru", ru], ["en", en], ["es", es]] as const) for (const k of keys) expect(String((d as Record<string, string>)[k] ?? "").trim().length, `${lang}: ${k}`).toBeGreaterThan(5);
   });
   it("каждая ссылка «?» ведёт на существующий маршрут", () => {
@@ -190,5 +190,55 @@ describe("«?» реестр (#890): тексты на трёх языках, с
     const out = resolveHelp("x" as never, tr(ru as Record<string, string>) as never, reg) as { body: string; to: { href: string; label: string } };
     expect(out.body).toBe(ru["jobs.help"]);
     expect(out.to).toEqual({ href: "/catalog", label: ru["cmk.help.toCatalog" as keyof typeof ru] });
+  });
+});
+
+describe("«?» по роли (#5280): мастеру не обещают того, чего он не видит", () => {
+  // прибыль, расходы, суммы, цены и наценка — ни на одном языке (#5146, #1042)
+  const WORDS: Record<string, RegExp> = {
+    ru: /прибыл|расход|сумм|наценк|марж|закупк|цен[аыеу]|деньг|денег/i,
+    en: /profit|expense|amount|total|markup|margin|price|money|\bcost/i,
+    es: /ganancia|beneficio|gasto|importe|monto|margen|precio|dinero|costo/i,
+  };
+  // свой расход мастер вводит и видит сам: слово «расход» и его сумма там законны
+  const OWN: Record<string, RegExp> = { expense: /расход|сумм|expense|amount|gasto|importe|monto/gi, expenseNew: /расход|сумм|expense|amount|gasto|importe|monto/gi };
+  // «?» экранов, куда мастер не попадает: закрытый маршрут — из routeRoles; остальное названо поимённо
+  const closedByScreen: HelpId[] = [
+    "moneyInvoices", // /invoice показывает мастеру «Нет доступа» (canSeeInvoiceList)
+  ];
+  const companyBlocks: HelpId[] = ["coNewEstimates", "coPayment", "coPayWays"]; // блоки внутри /company
+  const path = (route: string) => `/${route.replace(/\.tsx$/, "").split("/").filter((p) => !/^\(.+\)$/.test(p) && p !== "index").join("/")}`;
+  const open = new Set<HelpId>(
+    Object.entries(SCREEN_HELP).flatMap(([route, rule]) => ("ids" in rule && canOpen("tech", path(route)) ? [...rule.ids] : [])),
+  );
+  for (const id of [...closedByScreen, ...companyBlocks]) open.delete(id);
+  const dicts = { ru, en, es } as unknown as Record<string, Record<string, string>>;
+
+  it("список экранов мастера не пуст и без закрытых ему", () => {
+    for (const id of ["jobs", "job", "visit", "catalog", "clients", "expense"] as const) expect(open.has(id), id).toBe(true);
+    for (const id of ["money", "team", "reports", "triage", "home", "moneyPayments"] as const) expect(open.has(id), id).toBe(false);
+  });
+
+  it.each(["ru", "en", "es"])("%s: в «?» мастера нет слов о прибыли, расходах и суммах", (lang) => {
+    const t = ((k: string) => dicts[lang]![k]) as never;
+    const bad: string[] = [];
+    for (const id of open) {
+      const out = resolveHelp(id, t, HELP, (h) => canOpen("tech", h), true);
+      let body = typeof out === "string" ? out : out.body;
+      if (OWN[id]) body = body.replace(OWN[id]!, "");
+      const hit = body.match(WORDS[lang]!);
+      if (hit) bad.push(`${id}: «${hit[0]}»`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("офису — прежний полный текст, мастеру — свой", () => {
+    const t = ((k: string) => (ru as Record<string, string>)[k]) as never;
+    const body = (tech: boolean) => {
+      const out = resolveHelp("jobs", t, HELP, () => true, tech);
+      return typeof out === "string" ? out : out.body;
+    };
+    expect(body(false)).toBe(ru["jobs.help"]);
+    expect(body(true)).not.toBe(ru["jobs.help"]);
   });
 });

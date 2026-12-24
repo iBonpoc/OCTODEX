@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { offerNewClient, splitTyped } from "@/features/estimate/newClientHandoff";
 import { useNewClientMatch } from "@/features/client/useNewClientMatch";
+import { useHelp } from "@/features/help/useHelp";
 import type { TypedClient } from "@/features/newClientMatch";
 import { useStore } from "@/data/store";
 import { companyState } from "@/features/companySetup";
@@ -56,6 +57,7 @@ export default function EditClient() {
   const typed = splitTyped(typedName);
   const store = useStore();
   const { t } = useI18n();
+  const help = useHelp("clientEdit");
   const toast = useToast();
   const creating = !id;
   const c = id ? store.db.customers.find((x) => x.id === id) : undefined;
@@ -195,7 +197,7 @@ export default function EditClient() {
   };
 
   return (
-    <EditorScreen
+    <EditorScreen help={help}
       testID="client-form"
       title={creating ? t("clients.new") : t("client.editTitle")}
       back={back}

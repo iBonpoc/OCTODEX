@@ -7,5 +7,5 @@ import { resolveHelp, type HelpId, type ScreenHelp } from "./helpRegistry";
 export function useHelp(id: HelpId): ScreenHelp {
   const { t } = useI18n();
   const { role } = useStore();
-  return resolveHelp(id, t, undefined, (href) => canOpen(role, href));
+  return resolveHelp(id, t, undefined, (href) => canOpen(role, href), role === "tech");
 }
