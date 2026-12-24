@@ -17,6 +17,7 @@ import { MarkupInput, MarkupTitle } from "@/features/CompanyMarkupField";
 import { usePercentWords, useWrongNumbers } from "@/features/fields";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 /** First run after sign-in: create the company (the creator becomes the owner, lead sources are seeded). */
 export default function CompanySetup() {
@@ -31,7 +32,7 @@ export default function CompanySetup() {
   // #2437 Б (founder 13.12, #4343): «Ваша наценка на материалы» — asked, never filled for the owner (no ready 15 %)
   const [markup, setMarkup] = useState<number | null>(null);
   // #5065: no answer, or a text that is not a percent — «Создать» leads to the field
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.companyStart);
   const nums = useWrongNumbers<"markup">();
   const percentWords = usePercentWords();
   useEffect(() => {
@@ -52,7 +53,7 @@ export default function CompanySetup() {
       </View>
       <FieldGroup under testID="company-fields">
         {/* #3430: the label inside the field, up on focus; the example only in a focused empty field (#3429) */}
-        <TextField type="company" value={name} onChangeText={setName} label={t("company.name")} placeholder={t("company.nameEx")} icon="home2" float />
+        <TextField type="company" value={name} onChangeText={setName} label={t("company.name")} placeholder={t("company.nameEx")} icon="home2" float required />
         <T v="caption" tone="mut">
           {t("company.hint")}
         </T>

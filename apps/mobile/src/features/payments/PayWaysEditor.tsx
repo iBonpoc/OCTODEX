@@ -164,11 +164,11 @@ export function PayWaysEditor({ ways, onChange, readOnly, help }: { ways: PayWay
             />
             {edit.kind === "other" ? (
               <View testID="pw-label">
-                <TextField type="title" float label={t("pw.label")} value={edit.label ?? ""} onChangeText={(label) => setEdit({ ...edit, label: label.slice(0, PAY_LABEL_MAX) })} />
+                <TextField type="title" float required label={t("pw.label")} value={edit.label ?? ""} onChangeText={(label) => setEdit({ ...edit, label: label.slice(0, PAY_LABEL_MAX) })} />
               </View>
             ) : null}
             <View testID="pw-handle">
-              <TextField type={edit.kind === "paypal" ? "email" : edit.kind === "check" ? "company" : "text"} float label={t(HANDLE_HINT[edit.kind])} value={edit.handle ?? ""} onChangeText={(handle) => setEdit({ ...edit, handle: handle.slice(0, PAY_HANDLE_MAX) })} />
+              <TextField type={edit.kind === "paypal" ? "email" : edit.kind === "check" ? "company" : "text"} float required label={t(HANDLE_HINT[edit.kind])} value={edit.handle ?? ""} onChangeText={(handle) => setEdit({ ...edit, handle: handle.slice(0, PAY_HANDLE_MAX) })} />
             </View>
             <View testID="pw-save">
               <Button

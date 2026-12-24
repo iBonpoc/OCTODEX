@@ -36,7 +36,7 @@ exports.run = async (h) => {
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   Object.assign(raw.db.visits.find((x) => x.id === "v6"), { techId: raw.db.me, assigneeIds: [raw.db.me] });
   // #1113: the tech's own draft (e6) — the send sheet by its address does not open for him
-  Object.assign(raw.db.estimates.find((x) => x.id === "e6"), { status: "draft", token: undefined, sentAt: undefined });
+  Object.assign(raw.db.estimates.find((x) => x.id === "e6"), { status: "draft", token: undefined, sentAt: undefined, createdBy: raw.db.me });
   await h.seed("octo.db.v5", raw);
   await h.seed("octo.role.v1", "tech");
 
@@ -61,6 +61,8 @@ exports.run = async (h) => {
   await h.go("/estimate/new?id=e6");
   await p.getByTestId("ue-save").first().waitFor({ state: "visible", timeout: 15000 });
   h.expect((await p.getByTestId("ue-save-send").count()) === 0, "the tech: the builder has no «Отправить»");
+  // #5294: the office's estimate, even one he may read, does not open in the editor — its prices are hidden from him
+  await shows(h, "/estimate/new?id=e2", null, "the tech: the builder of an estimate the office made");
 
   // the lists: only his own — counted once the list has drawn his own card
   await h.go("/jobs");

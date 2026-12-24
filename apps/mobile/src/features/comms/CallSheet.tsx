@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CallInput, CallOutcome } from "@/data/types";
-import { withOptional } from "@/ui/floatLabelRule";
+import { CaptionField as Field } from "@/features/fields";
 import { useI18n } from "@/i18n";
 import { Button, ChoiceChips, IconButton, Stepper, labelInside, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -22,22 +22,6 @@ export type CallPreset = Partial<Pick<CallInput, "subjectType" | "subjectId" | "
   /** «Позвонить» on this client: the technician with several jobs there picks among them (20 §6-4) */
   customerId?: string;
 };
-
-function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
-  const { t } = useI18n();
-  const label = withOptional(word, optional, t("w3760.optional"));
-  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
-  const inside = labelInside(label, children);
-  if (inside) return inside;
-  return (
-    <View style={{ gap: space[1] }}>
-      <T v="caption" tone="mut">
-        {label}
-      </T>
-      {children}
-    </View>
-  );
-}
 
 export function CallSheet({ preset, onClose }: { preset: CallPreset | null; onClose: () => void }) {
   const h = useHeldSheet(preset);
@@ -87,7 +71,7 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
   return (
     <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("w6.call.title")} dirty={inOk || !!outcome || !!note.trim() || minutes > 0} onSave={ok ? save : undefined}>
       <View style={{ gap: space[3] }}>
-        <Field label={t("w6.call.to")}>
+        <Field label={t("w6.call.to")} required>
           {chosen ? (
             <ListRow
               title={chosen.label}
@@ -126,14 +110,14 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
         ) : null}
         {inOk ? null : (
           <>
-            <Field label={t("w6.call.outcome")}>
+            <Field label={t("w6.call.outcome")} required>
               <ChoiceChips<CallOutcome> value={outcome ?? ("" as CallOutcome)} onChange={setOutcome} items={CALL_OUTCOMES.map((o) => ({ key: o, label: t(CALL_OUTCOME[o].label) }))} />
               {!outcome ? <T v="caption" tone="mut">{t("w6.call.outcomeHint")}</T> : null}
             </Field>
             <Stepper label={t("w6.call.minutes")} unit={t("sch.min")} value={minutes} step={1} min={0} max={240} onChange={setMinutes} />
           </>
         )}
-        <Field label={t("w6.call.note")} optional>
+        <Field label={t("w6.call.note")}>
           <TextField type="note" value={note} onChangeText={setNote} placeholder={t("w6.call.notePh")} />
         </Field>
         <Button label={t("w6.call.save")} icon="check" variant="primary" full disabled={!ok} onPress={save} />

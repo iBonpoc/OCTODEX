@@ -26,6 +26,7 @@ import { invoiceState } from "@/features/invoiceStatus";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 /**
  * One word of an invoice's status everywhere it is shown — its card, the list, the job's statement, the client's and the
@@ -71,7 +72,7 @@ export function ContractStatement({
   // #869: the amount field says its text is not a sum or a percent — nothing is billed on the value that stood before
   const [badAmount, setBadAmount] = useState(false);
   // #5065 (DS §11 п.3): «Выставить» is on — a wrong amount: the press leads to the field
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.progress);
   const [badOver, setBadOver] = useState(false);
   const percentWords = usePercentWords();
   const onBadAmount = useRef((bad: boolean, over: boolean) => {

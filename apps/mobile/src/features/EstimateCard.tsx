@@ -1533,7 +1533,7 @@ function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onC
       <View testID="est-tpl-save-sheet" style={{ gap: space[3] }}>
         <T v="caption" tone="mut">{t("est.tpl.saveHint")}</T>
         <View testID="est-tpl-save-name">
-          <TextField type="text" label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
+          <TextField type="text" required label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
         </View>
         <View testID="est-tpl-save">
           <Button label={t("est.tpl.saveAs")} icon="copy" full disabled={!name.trim() || done} onPress={save} />

@@ -18,7 +18,7 @@ exports.run = async (h) => {
   // ---- С1: a lead
   await h.go("/lead/new");
   await vis("new-lead-source").waitFor({ timeout: 5000 });
-  h.expect(/Выбрать/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
+  h.expect(/Выберите источник/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
   await input("field-phone").fill("(555) 203-4368");
   await input("field-name").fill("Lena Park");
   await vis("lead-save").click();
