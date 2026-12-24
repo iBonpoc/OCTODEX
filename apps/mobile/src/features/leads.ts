@@ -482,6 +482,13 @@ export function timelineText(e: Pick<TimelineEntry, "key" | "params">, t: (k: Di
   return t(e.key, p);
 }
 
+/** a repeat request in the feed (#5290): the person's words, then the service and the address they typed — each on its line, only what is there */
+export function repeatRequestText(a: Pick<Activity, "body" | "meta">): string | undefined {
+  const m = a.meta ?? {};
+  const place = [m.address, m.city, [m.state, m.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  return [a.body, m.service, place].filter(Boolean).join("\n") || undefined;
+}
+
 export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = ""): TimelineEntry[] {
   const out: TimelineEntry[] = [{ id: `rcv-${l.id}`, at: l.receivedAt, icon: "inbox", key: "tl.received", params: { source: sourceName(db, l.sourceId) }, body: l.message || undefined }];
   for (const a of db.activities.filter((x) => x.subjectType === "lead" && x.subjectId === l.id)) {
@@ -494,7 +501,8 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
     else if (a.kind === "assigned") out.push({ ...base, icon: "user", key: "tl.assigned", params: { name: memberName(db, a.meta?.to as string | undefined, deletedWord) || "—" } });
     else if (a.kind === "edited") out.push({ ...base, icon: "pencil", key: "tl.edited" });
     // the same person asked again from the form / a webhook (spec 34): their words, marked unconfirmed — anyone may type a phone
-    else if (a.kind === "intake") out.push({ ...base, icon: "inbox", key: "tl.intake" });
+    // #5290: with where and what they ask this time; another address than the lead's is said in the title
+    else if (a.kind === "intake") out.push({ ...base, icon: "inbox", key: a.meta?.other_address === "1" ? "tl.intakeOther" : "tl.intake", body: repeatRequestText(a) });
     else if (a.kind === "status") {
       const to = (a.meta?.to ?? "") as LeadStatus;
       const reason = a.meta?.reason;
