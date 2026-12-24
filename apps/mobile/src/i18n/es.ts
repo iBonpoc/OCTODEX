@@ -6891,6 +6891,7 @@ export const es: Dict = {
   // #3772 (fields wave 2): the city field says its format — the example is not shown under a floating label
   "w3772.cityStateZip": "Ciudad, estado, ZIP",
   "chg.title": "Orden de cambio",
+  "chg.titleMany": "Órdenes de cambio",
   "chg.add": "Agregar",
   "chg.signAdd": "Firmar y agregar",
   "chg.needLine": "Agregue una línea: del catálogo o una partida nueva",

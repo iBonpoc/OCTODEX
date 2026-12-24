@@ -6892,6 +6892,7 @@ export const ru = {
   // #3772 (fields wave 2): the city field says its format — the example is not shown under a floating label
   "w3772.cityStateZip": "Город, штат, ZIP",
   "chg.title": "Изменение заказа",
+  "chg.titleMany": "Изменения заказа",
   "chg.add": "Добавить",
   "chg.signAdd": "Подписать и добавить",
   "chg.needLine": "Добавьте позицию: из каталога или новую",

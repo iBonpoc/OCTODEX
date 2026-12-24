@@ -73,7 +73,7 @@ import { NumberTrio } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
 import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
-import { creditText, creditWord } from "@/features/contractKind";
+import { creditAside } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
@@ -363,7 +363,7 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
       ? `${t("chg.estimatePlus")} ${m(x.contract)}`
       : t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: m(x.contract) });
     // #5093: with a credit — the sum − paid − credit = left; what the client is owed — a line under the figures
-    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...(x.credit ? [`${t(creditWord(x.credit, "office"))} ${creditText(x.credit, m)}`] : [])];
+    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...creditAside({ ...db, invoices: r.invoices }, job!, x.credit, t, m)];
     note = owedWords();
   } else if (office && f.m.owesCents > 0) {
     const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));

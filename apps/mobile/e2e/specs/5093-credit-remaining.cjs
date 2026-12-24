@@ -43,8 +43,8 @@ exports.run = async (h) => {
 
   await h.go("/today");
   for (const c of [
-    { which: "own", sum: "$3,300", paid: "$3,000", word: "Переплата клиента", credit: "+$500", left: "$800" },
-    { which: "other", sum: "$3,400", paid: "$2,500", word: "Переплата клиента", credit: "−$500", left: "$400" },
+    { which: "own", sum: "$3,300", paid: "$3,000", word: "Осталось вернуть", credit: "$500", left: "$800" },
+    { which: "other", sum: "$3,400", paid: "$2,500", word: "Зачли с другой работы", credit: "$500", left: "$400" },
   ]) {
     const own = c.which === "own";
     await h.seed(KEY, seeded(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), c.which));
@@ -78,7 +78,7 @@ exports.run = async (h) => {
     // the client's «Сейчас»: four figures, two by two on the phone, one row from 820
     await h.go("/client/c1");
     // #5105: on the client card these are one card — the figure «осталось получить», the rest at its right, what is owed under it
-    has(await flat("client-sum-aside"), [`Новая цена ${c.sum}`, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`], `${c.which}, the client card`);
+    has(await flat("client-sum-aside"), [`Новая цена ${c.sum}`, `Оплачено ${c.paid}`, ...(own ? [] : [`${c.word} ${c.credit}`])], `${c.which}, the client card`);
     has(await flat("client-sum-figure"), [c.left], `${c.which}, the client card`);
     const card = await flat("client-sum");
     if (own) has(card, ["Осталось вернуть $500"], "own, the client card");
@@ -134,7 +134,7 @@ exports.run = async (h) => {
   c.db.creditNotes = c.db.creditNotes.map((n) => ({ ...n, amountCents: 149 }));
   await h.seed(KEY, c);
   await h.go("/job/j1");
-  has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Переплата клиента +$1.49", "Осталось получить $1.48", "Осталось вернуть $1.49"], "cents, the head");
+  has(await flat("job-now"), ["$100.49", "Оплачено $100.50", "Осталось получить $1.48", "Осталось вернуть $1.49"], "cents, the head");
   await h.shot("cents-head");
 
   // #5122 (money review): the job is paid off, the client owes on another invoice — the card turns to «К оплате» and still says

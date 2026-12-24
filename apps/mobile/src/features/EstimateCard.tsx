@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
-import { creditText, creditWord } from "@/features/contractKind";
+import { creditAside } from "@/features/contractKind";
 import { canSeeProfit } from "@/nav/roles";
 import { useRowWords } from "@/features/client/ClientSections";
 import { rowAddress, visitRow } from "@/features/recordRows";
@@ -617,7 +617,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       aside={[
         hasApprovedChangeOrder(db, job!.id) ? `${t("chg.estimatePlus")} ${figMoney(figs.contract)}` : t("c5105.estimate", { sum: figMoney(figs.contract) }),
         t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }),
-        ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : []),
+        ...creditAside(db, job!, figs.credit, t, figMoney),
       ]}
       note={owed && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
       open={canOpen(store.role, `/job/${job!.id}`) ? { onPress: () => router.push(`/job/${job!.id}?tab=money` as Href), testID: "est-money-open" } : null}

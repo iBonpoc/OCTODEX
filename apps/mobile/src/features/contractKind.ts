@@ -215,6 +215,14 @@ export function invoicedInTotal(jobCents: number, invoices: readonly { kind?: st
   return credit > 0 && sumCents([jobCents, credit]) === total ? total : null;
 }
 
+/** #5161: the credit in a short summary (the job's head, the estimate, the client card) — by what became of it; what is still to give back the
+ *  summary says itself («Осталось вернуть»). Not known — the neutral line */
+export function creditAside(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, creditCents: number, t: (k: DictKey) => string, money: (c: number) => string): string[] {
+  const back = moneyBack(d, job);
+  if (back) return backRows(back, "office").map((x) => `${t(x.word)} ${money(x.cents)}`);
+  return creditCents ? [`${t(creditWord(creditCents, "office"))} ${creditText(creditCents, money)}`] : [];
+}
+
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
   sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.taxCents));
