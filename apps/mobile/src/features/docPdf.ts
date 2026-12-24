@@ -10,8 +10,8 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, creditWord, finalLess, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { changeOrderJobTotal, creditThen, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
@@ -89,9 +89,12 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
   if (job) {
     // #5140: the invoices before it and the credit — without the credit's line the rows do not add up to the total (finalLess, the screen the
     // same). The word and the sign as everywhere (#5093)
-    const { prior, creditCents: credit } = finalLess(db, inv, job);
+    // #5161: with the parts above and rows that do not give this invoice (a change order's own invoice was voided) — the parts alone, as the
+    // screen: never an arithmetic that comes to another sum
+    const less = finalLess(db, inv, job);
+    const { prior, creditCents: credit } = less.adds || !hasChangeOrderParts(parts) ? less : { ...less, prior: [], creditCents: 0 };
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
-    if (credit > 0) rows.push({ cells: [esc(t(creditWord(-credit, "client"))), creditText(-credit, money)] });
+    if (credit > 0) rows.push({ cells: [esc(t(less.word)), creditText(-credit, money)] });
   }
   if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
   return rows;
@@ -303,11 +306,8 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
   const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
   const pay = v.pay
     ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
-      // #5093: the credit is its own line, so the lines add up: the new total − paid − credit = left
-      creditRows(v, "client").map((x) => `<div>${esc(`${t(x.word)} ${creditText(x.cents, money)}`)}</div>`).join("") +
-      // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
-      `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
-      (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
+      // #5093, #5161: what became of the credit, then what is left (waiting — «if you approve», as the total above it): the card's lines
+      payRows(v, "client", money).map((x) => `<div${x.key === "credit" ? "" : ' class="b"'}>${esc(`${t(x.word)} ${x.text}`)}</div>`).join("") +
       (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
