@@ -1,10 +1,10 @@
 /**
  * e2e 3852 — the invoice shows what the job's sum is made of, and «Изменён» after a change order (spec 82 §14.3 Ф3, §14.4, С15),
  * every view, by testID:
- * - demo j4: the final INV-0102 sent a day ago; change order №1 approved before → the parts «Смета · Доп. работы №1», no
+ * - demo j4: the final INV-0102 sent a day ago; change order №1 approved before → the parts «Смета · Изменение заказа №1», no
  *   «Изменён», no «Отправить заново»;
  * - change order №2 +$450.00 approved AFTER the final was sent (as the server leaves it: the job and the same invoice grew) →
- *   «Изменён: +$450.00 (Доп. работы №2)» and the step «Отправить заново»; it opens the SMS in the client's language with the
+ *   «Изменён: +$450.00 (Изменение заказа №2)» and the step «Отправить заново»; it opens the SMS in the client's language with the
  *   change and the new sum, logs the message in the client's feed; the step is gone, «Изменён» stays;
  * - the client's page (/p/) of a signed estimate whose job has an approved change order: «Estimate EST-0006 · Change order #1
  *   · Estimate + change orders» in the client's language, adding up to the job's sum.
@@ -20,7 +20,7 @@ exports.run = async (h) => {
   await tid("invoice-parts").waitFor({ timeout: 8000 });
   const parts0 = await tid("invoice-parts").innerText();
   // the parts add up to the job's sum; no total row — the sum is said once, by «К оплате» (design review, П7)
-  h.expect(/Доп\. работы №1/.test(parts0) && !parts0.includes("Смета + доп. работы"), `the parts: estimate + change order №1, no repeated total (${parts0.slice(0, 160)})`);
+  h.expect(/Изменение заказа №1/.test(parts0) && !parts0.includes("Новая цена"), `the parts: estimate + change order №1, no repeated total (${parts0.slice(0, 160)})`);
   h.expect(await tid("invoice-part-base").isVisible(), "the estimate's part");
   h.expect((await p.getByTestId("invoice-changed").locator("visible=true").count()) === 0, "approved before the sending: no «Изменён»");
   h.expect((await p.getByTestId("invoice-resend").locator("visible=true").count()) === 0, "no «Отправить заново»");
@@ -44,7 +44,7 @@ exports.run = async (h) => {
   }, { at: new Date().toISOString() });
   await h.go("/invoice/i2");
   await tid("invoice-changed").waitFor({ timeout: 8000 });
-  h.expect((await tid("invoice-changed").innerText()).includes("Изменён: +$450.00 (Доп. работы №2)"), "«Изменён: +$450.00 (Доп. работы №2)»");
+  h.expect((await tid("invoice-changed").innerText()).includes("Изменён: +$450.00 (Изменение заказа №2)"), "«Изменён: +$450.00 (Изменение заказа №2)»");
   h.expect(await tid("invoice-part-co-e2e-co-2").isVisible(), "the part of change order №2");
   const step = tid("invoice-resend");
   h.expect(await waited(step.waitFor({ timeout: 4000 })), "the step «Отправить заново»");

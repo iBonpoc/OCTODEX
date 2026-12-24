@@ -66,8 +66,8 @@ describe("unit:changeOrderCreditNotePdf", () => {
     const { db, co } = world();
     const h = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
     expect(h).toContain(`<body class="sheet">`);
-    expect(h).toMatch(/<h1>Extra work #2<\/h1><div class="no">CO-0002<\/div>/);
-    expect(h).toMatch(/<section class="key">[\s\S]*Extra work amount[\s\S]*\$472\.50[\s\S]*class="state ok"><svg[\s\S]*Agreed verbally/);
+    expect(h).toMatch(/<h1>Change order #2<\/h1><div class="no">CO-0002<\/div>/);
+    expect(h).toMatch(/<section class="key">[\s\S]*Change order amount[\s\S]*\$472\.50[\s\S]*class="state ok"><svg[\s\S]*Agreed verbally/);
     expect(h).toContain("<h2>Bill to</h2>");
     expect(h).toContain("<h2>Job</h2>");
     expect(h).toContain(`<dt class="g">Total</dt><dd class="g">$472.50</dd>`);
@@ -117,7 +117,7 @@ describe("unit:changeOrderCreditNotePdf", () => {
     const c = companyForPortal(db, "Acme");
     const h = creditNoteHtml(db, cn, c, { lang: "en" });
     expect(h).toMatch(/<h1>Credit memo<\/h1><div class="no">CN-0001<\/div>/);
-    expect(h).toMatch(/<section class="key">[\s\S]*Credit amount[\s\S]*−\$200\.00[\s\S]*From Extra work #2 · CO-0002[\s\S]*Includes \$16\.00 tax/);
+    expect(h).toMatch(/<section class="key">[\s\S]*Credit amount[\s\S]*−\$200\.00[\s\S]*From Change order #2 · CO-0002[\s\S]*Includes \$16\.00 tax/);
     expect(h).toContain("<h2>How the credit is used</h2>");
     expect(h).toContain("Applied to INV-0009");
     expect(h).toContain("Refund");
@@ -198,7 +198,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     const paid = contractStatement(total, [inv]).paid;
     const h = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
     expect(h).toContain("<h2>What the job total is made of</h2>");
-    expect(h).toContain("Extra work #1 · CO-0001");
+    expect(h).toContain("Change order #1 · CO-0001");
     expect(h).toContain("+$100.00");
     expect(h).toContain(`<dt class="g">New job total</dt><dd class="g">${fmtUsd(total)}</dd>`);
     // #1 is older (a later #3 is approved): the total is as of its approval — no payments line beside it
@@ -245,8 +245,8 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     const { db, co, base } = three();
     const noSeq: ChangeOrder = { ...co, seq: undefined, number: undefined, status: "sent", approvedAt: undefined };
     const h = changeOrderHtml(db, noSeq, companyForPortal(db, "Acme"), { lang: "en" });
-    expect(h).toContain("<dt>This extra work</dt>");
-    expect(h).not.toContain("This extra work #1");
+    expect(h).toContain("<dt>This change order</dt>");
+    expect(h).not.toContain("This change order #1");
     db.changeOrders = db.changeOrders!.map((c) => (c.id === co.id ? { ...c, status: "sent" as const } : c));
     expect(changeOrderTotal(db, co)!.before.map((p) => (p.kind === "base" ? "base" : p.id))).toEqual(["base", "co0"]);
     expect(changeOrderTotal(db, co)!.before[0]!.kind === "base" && base > 0).toBe(true);

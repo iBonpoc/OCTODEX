@@ -74,7 +74,7 @@ exports.run = async (h) => {
     // the client's «Сейчас»: four figures, two by two on the phone, one row from 820
     await h.go("/client/c1");
     // #5105: on the client card these are one card — the figure «осталось получить», the rest at its right, what is owed under it
-    has(await flat("client-sum-aside"), [`Смета + доп. ${c.sum}`, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`], `${c.which}, the client card`);
+    has(await flat("client-sum-aside"), [`Новая цена ${c.sum}`, `Оплачено ${c.paid}`, `${c.word} ${c.credit}`], `${c.which}, the client card`);
     has(await flat("client-sum-figure"), [c.left], `${c.which}, the client card`);
     const card = await flat("client-sum");
     if (own) has(card, ["Клиенту причитается $500"], "own, the client card");
@@ -112,10 +112,10 @@ exports.run = async (h) => {
   has(page, ["Credit issued +$500.00", "Left to pay $800.00"], "refunded, the client's page");
   h.expect(!page.includes("Credit due"), `refunded: nothing due (${page})`);
   await h.go("/p/demo-co-5093-w");
-  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit issued +$500.00", "Credit if you approve +$100.00", "Left to pay, if approved $0.00", "Credit due to you for this extra work, if approved $100.00"], "waiting, the client's page");
+  has(await flat("cop-job-pay"), ["Paid $3,000.00", "Credit issued +$500.00", "Credit if you approve +$100.00", "Left to pay, if approved $0.00", "Credit due to you for this change order, if approved $100.00"], "waiting, the client's page");
   await h.shot("waiting-page");
   await h.go("/change-order/co-5093-w");
-  has(await flat("co-job-credit"), ["Причитается за эти доп. работы, если согласуют", "$100.00"], "waiting, the office's card");
+  has(await flat("co-job-credit"), ["Причитается за это изменение заказа, если согласуют", "$100.00"], "waiting, the office's card");
   await whole("co-job-credit", "waiting, the office's card");
   await h.go("/job/j1");
   const head = await flat("job-now");

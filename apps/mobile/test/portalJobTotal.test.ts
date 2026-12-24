@@ -103,7 +103,7 @@ describe("unit:portalJobTotal", () => {
     })!;
     const v = portalJobTotal(page, en)!;
     expect(v.rows.map((r) => [r.kind, r.label, r.cents])).toEqual([
-      ["base", "Estimate EST-0001", 120000], ["co", "Extra work #1 · CO-0001", 45000], ["this", "This extra work #2 · CO-0002", 10000], ["total", "New job total, if approved", 175000],
+      ["base", "Estimate EST-0001", 120000], ["co", "Change order #1 · CO-0001", 45000], ["this", "This change order #2 · CO-0002", 10000], ["total", "New job total, if approved", 175000],
     ]);
     // the draft final is not the app's (never loaded): paid — the deposit; how — «with the final invoice», no number yet
     // #5093: the earlier note of $50.00 (the sum is lower by it already) — the credit −$50.00, left $1,500.00

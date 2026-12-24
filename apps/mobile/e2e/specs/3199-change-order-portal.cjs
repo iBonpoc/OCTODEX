@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await tid("cop-lines").waitFor({ timeout: 6000 });
   const lines = await tid("cop-lines").innerText();
   h.expect(/Fascia board/.test(lines) && /\+\$90\.00/.test(lines), `the lines and «+$90.00» (${lines})`);
-  h.expect(/Trabajo adicional/.test(await p.locator("body").innerText()) && !/Доп\. работы/.test(await tid("cop-sign").innerText()), "the page is in the client's language (es)");
+  h.expect(/Orden de cambio/.test(await p.locator("body").innerText()) && !/Изменение заказа/.test(await tid("cop-sign").innerText()), "the page is in the client's language (es)");
   await h.shot("page");
   // E-SIGN consent first, then the signature
   await tid("cop-consent").click();
