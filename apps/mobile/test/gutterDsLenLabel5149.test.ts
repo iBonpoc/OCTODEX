@@ -29,12 +29,13 @@ const house: Drawing = {
 };
 const runOf = (d: Drawing, x: DrawnDownspout) => d.runs.find((r) => r.id === x.runId)!.attrs;
 const vp = { w: 390, h: 640 };
-const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1) => {
+const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1, more: Partial<Parameters<typeof buildScene>[1]> = {}) => {
   const v = fitView(d.runs.flatMap((r) => [r.a, r.b]), vp, 60);
   return buildScene(d, {
     view: zoomAt(v, zoom, vp.w / 2, vp.h / 2), viewport: vp, fontSize: 13, padX: 4, gap: 4, apart: 16, selected: null, dsPad: 12, lenWithStory: true,
     dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n: Story) => `${n}`, runText: (n, len) => `№ ${n} · ${len}`,
     dsLenText: (x, s, n) => { const f = dsLabelFt(x, s, over); return f > 0 ? `D${n} · ${f}′` : ""; },
+    ...more,
   } as Parameters<typeof buildScene>[1]);
 };
 
@@ -61,6 +62,15 @@ describe("unit:gutterDsLenLabel5149", () => {
     expect(said).toEqual({ "ds:d1": "D1 · 10′", "ds:d2": "D2 · 20′", "ds:d3": "D3 · 30′", "ds:d4": "D4 · 10′", "ds:d5": "D5 · 20′" });
     const box = (l: { x: number; y: number; w: number; h: number }) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
     for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false);
+  });
+  it("a word made shorter stands beside its mark, not where the long one would (a house at 390)", () => {
+    const c: P[] = [[0, 0], [ft(40), 0], [ft(40), ft(30)], [0, ft(30)]];
+    const box4: Drawing = { runs: c.map((p, i) => run(`w${i}`, p, c[(i + 1) % 4]!, 1)), downspouts: c.map((_, i) => ds(`d${i}`, `w${i}`, 60, { dsStyle: "plain" })) };
+    const s = scene(box4, {}, 1, { view: { k: 0.3, ox: 123, oy: 440 }, viewport: { w: 390, h: 844 }, faceOff: 8, cornerText: (_k, _s, a) => `${a}°` });
+    const side = s.labels.filter((x) => x.id === "ds:d1" || x.id === "ds:d3"); // on the walls that stand up the screen
+    expect(side.map((l) => l.text)).toEqual(["D2 · 10′", "D4 · 10′"]);
+    // the mark's radius, the room of a label and the face line — not half of a word that is not there
+    for (const l of side) expect(Math.abs(l.x - s.ds.find((x) => `ds:${x.id}` === l.id)!.at[0]) - l.w / 2, l.text).toBeLessThanOrEqual(20);
   });
   it("zoomed out: a downspout's length never costs a gutter its own", () => {
     const lens = (d: Drawing) => scene(d, {}, 0.5).labels.filter((l) => l.id.startsWith("len:")).length;

@@ -305,6 +305,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const tc = Math.cos(th), tn = Math.sin(th), cx = o.viewport.w / 2, cy = o.viewport.h / 2;
   const outP = (q: [number, number]): [number, number] => { if (!isTurned) return q; const r = toOuter(th, cx, cy, q[0], q[1]); return [r.x, r.y]; };
   const outV = (v: [number, number]): [number, number] => (isTurned ? [tc * v[0] - tn * v[1], tn * v[0] + tc * v[1]] : v);
+  /** the best places of a label by its width: a word made shorter stands as near its mark as if it had been so from the start */
+  const placesOf = new Map<string, (w: number) => [number, number][]>();
   const add = (id: string, a0: [number, number], b0: [number, number], text: string, kind: SceneLabel["kind"], priority: number, pad?: number, must?: boolean, side0?: [number, number], first?: (w: number) => [number, number][], sidePad?: number) => {
     const a = outP(a0), b = a0 === b0 ? a : outP(b0), side = side0 && outV(side0);
     texts.set(id, { text, kind });
@@ -312,6 +314,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const small = kind === "corner";
     const w = labelWidth(text, small ? font.size.micro : o.fontSize, o.padX);
     const hh = small ? Math.ceil(font.size.micro * 1.4) : h;
+    if (first) placesOf.set(id, first);
     want.push({ id, a, b, w, h: hh, priority, pad, kind, ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}) });
   };
   // #4159: the gutters whose label carries the number — and their length alone, if the numbers crowd another gutter's length off
@@ -414,7 +417,12 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const said = (ps: readonly PlacedLabel[]) => ps.filter((p) => p.id.startsWith("len:") || p.id.startsWith("ds:")).length;
   const there = new Set(placed.map((p) => p.id));
   if (lenOnly.size && want.some((w) => lenOnly.has(w.id) && !there.has(w.id) && seen(w))) {
-    const short = layoutLabels(want.map((w) => { const x = lenOnly.get(w.id) ?? (numbered.has(w.id) ? texts.get(w.id)!.text : undefined); return x === undefined ? w : { ...w, w: labelWidth(x, o.fontSize, o.padX) }; }), o.viewport, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
+    const short = layoutLabels(want.map((w) => {
+      const x = lenOnly.get(w.id) ?? (numbered.has(w.id) ? texts.get(w.id)!.text : undefined);
+      if (x === undefined) return w;
+      const width = labelWidth(x, o.fontSize, o.padX), at = placesOf.get(w.id);
+      return { ...w, w: width, ...(at ? { first: at(width) } : {}) };
+    }), o.viewport, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
     if (said(short) > said(placed) && lens(short) >= lens(placed)) {
       placed = short;
       for (const [id, text] of lenOnly) texts.set(id, { ...texts.get(id)!, text });
