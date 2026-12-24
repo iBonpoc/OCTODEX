@@ -4,6 +4,7 @@
  * and comes back when its part is tapped or the drawing is zoomed in; a downspout's length is in its mark's colour, a wall's is not; the text is
  * inside its plate. A picked downspout beside «Проверить N»: the word is whole on the screen.
  */
+const { settle } = require("../settle.cjs");
 const { enableGutters } = require("../gutters.cjs");
 const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5", M = "e2e5234";
@@ -49,7 +50,7 @@ exports.run = async (h) => {
   const box = await tid("draw-surface").first().boundingBox();
   // far out: words have no room
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const zoom = async (by, n) => { await p.keyboard.down("Control"); for (let i = 0; i < n; i++) { await p.mouse.wheel(0, by); await p.waitForTimeout(60); } await p.keyboard.up("Control"); await p.waitForTimeout(400); };
+  const zoom = async (by, n) => { await p.keyboard.down("Control"); for (let i = 0; i < n; i++) { await p.mouse.wheel(0, by); await settle(p, { quietMs: 40, maxMs: 1000 }); } await p.keyboard.up("Control"); await settle(p); };
   let far = new Set();
   for (let i = 0; i < 8; i++) { await zoom(60, 2); far = new Set((await labels()).map((l) => l.id)); if (parts.some((x) => !far.has(x.id))) break; }
   const hidden = parts.filter((x) => !far.has(x.id));

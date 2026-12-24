@@ -4,6 +4,7 @@
  * into the store; the canvas opens whole: no two texts overlap, no corner's word lies on a gutter's line.
  * Finds things by testID; waits on what it checks (no pauses).
  */
+const { settle } = require("../settle.cjs");
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
@@ -82,7 +83,7 @@ exports.run = async (h) => {
   for (let i = 0; i < 12 && !seen; i++) {
     await p.mouse.move(knee.x, knee.y);
     await p.keyboard.down("Control"); await p.mouse.wheel(0, -60); await p.keyboard.up("Control");
-    await p.waitForTimeout(400);
+    await settle(p);
     seen = await check(await read(), 1);
   }
   h.expect(seen > 0, "zoomed in, at least one corner says its angle (the check is not empty)");
