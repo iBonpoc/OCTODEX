@@ -87,7 +87,7 @@ describe("unit:invoicePaidAt", () => {
     expect(go(400)).toBeUndefined();
   });
 
-  const world = (over: Partial<ChangeOrder>, invoices: Partial<Invoice>[], jobCents = 120000, voided: Partial<Invoice>[] = []) => {
+  const world = (over: Partial<ChangeOrder>, invoices: Partial<Invoice>[], jobCents = 120000) => {
     const db = makeSeed() as DB;
     const co: ChangeOrder = { id: "co2", jobId: "j4", seq: 2, number: "CO-0002", lines: [], amountCents: 20000, taxCents: 0, status: "approved", approvalMethod: "manual", approvedAt: D(25), ...over };
     db.jobs = db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled" as const, amountCents: jobCents } : j));
@@ -95,7 +95,6 @@ describe("unit:invoicePaidAt", () => {
     db.creditNotes = [];
     const full = (i: Partial<Invoice>) => ({ customerId: "c4", jobId: "j4", dueDate: "2099-01-01", sentAt: D(1), paidCents: 0, totalCents: 120000, kind: "final", ...i }) as Invoice;
     db.invoices = invoices.map(full);
-    db.voidInvoices = voided.map(full);
     const page = portalJobTotal(localChangeOrderPortal(db, "demo-co2", "Acme", true)!, tFor("en"));
     return { db, co, page };
   };
@@ -114,7 +113,7 @@ describe("unit:invoicePaidAt", () => {
     expect(showsContractParts(own.db, own.db.invoices[1]!)).toBe(false);
     expect(invoiceChanges(own.db, own.db.invoices[0]!)).toEqual([]);
     // the final it grew, void since and made again; one still a draft (the load says it is the final)
-    const again = world({ billedInvoiceId: "old" }, [{ id: "f", number: "INV-0012", sentAt: D(28), paidCents: 120000, paidAt: D(20) }], 120000, [{ id: "old", number: "INV-0010", status: "void" }]);
+    const again = world({ billedInvoiceId: "old", billedFinal: true }, [{ id: "f", number: "INV-0012", sentAt: D(28), paidCents: 120000, paidAt: D(20) }]);
     expect(changeOrderPayWay(again.db, again.co, "2026-12-20")).toMatchObject({ kind: "final", number: "INV-0012" });
     expect(again.page?.way).toMatchObject({ kind: "final", number: "INV-0012" });
     const draft = world({ billedInvoiceId: "draft", billedFinal: true }, []);
@@ -146,6 +145,9 @@ describe("unit:invoicePaidAt", () => {
     const html = (d: DB, i: Invoice) => invoiceHtml(d, i, companyForPortal(d, "Acme"), { lang: "en" }).replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(html(db, inv)).toMatch(/Paid in full[^$]*11\/25\/2026/);
     expect(html(db, inv)).toMatch(/11\/25\/2026[^$]*\$500\.00/);
+    // a tech with a part of the money: his own payment's day is not told as the invoice's
+    const part = { ...inv, creditedCents: 0, paidAt: undefined };
+    expect(html({ ...db, creditApplications: [], creditNotesPartial: true }, part)).not.toMatch(/Paid in full[^$]*11\/10\/2026/);
     expect(html({ ...db, creditApplications: [] }, { ...inv, paidAt: undefined })).not.toMatch(/Paid in full[^$]*11\/10\/2026/);
   });
 });

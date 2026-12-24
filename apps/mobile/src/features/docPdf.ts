@@ -164,8 +164,8 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   // #3867: a credit memo's credit closes an invoice but is not money received — «paid» counts money only, the credit is its own fact
   const credited = inv.creditedCents ?? 0;
   const paidMoney = inv.paidCents - credited;
-  // the last money is the day only when all that closed the invoice is here: a credit, or money of others, not seen — no day (#5190)
-  const closedAt = inv.paidAt ?? (credited || sumCents(pays.flatMap((p) => [p.amountCents, p.refundedCents ?? 0])) < inv.paidCents ? undefined : last?.at);
+  // the last money is the day unless something that closed the invoice is not seen here: a credit, or (a tech) money of others (#5190)
+  const closedAt = inv.paidAt ?? (credited || (db.creditNotesPartial && sumCents(pays.flatMap((p) => [p.amountCents, p.refundedCents ?? 0])) < inv.paidCents) ? undefined : last?.at);
   const key = paidUp
     ? keyBlock({
         label: t("doc.amountPaid"),

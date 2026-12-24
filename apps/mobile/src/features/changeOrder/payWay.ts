@@ -42,14 +42,14 @@ export function approvalNow(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "p
   return { r: approveChangeOrderCredit(job.amountCents, withPending, co.amountCents, sumCents([jobCreditCents(d, job.id), before.noteCents])), before };
 }
 
-/** #5190: the invoice the server named for an approved change order is the job's final (sent, void since, or a draft the phone does not hold).
- *  One nobody knows — of its own, as before */
-export function billedByFinal(d: Pick<DB, "invoices"> & Pick<Partial<DB>, "voidInvoices">, co: Pick<ChangeOrder, "billedInvoiceId" | "billedFinal">): boolean {
-  const i = [...d.invoices, ...(d.voidInvoices ?? [])].find((x) => x.id === co.billedInvoiceId);
+/** #5190: the invoice the server named for an approved change order is the job's final. Not among the sent ones (void since, or a draft
+ *  the phone does not hold) — the load said which (`billedFinal`); one nobody knows — of its own, as before */
+export function billedByFinal(d: Pick<DB, "invoices">, co: Pick<ChangeOrder, "billedInvoiceId" | "billedFinal">): boolean {
+  const i = d.invoices.find((x) => x.id === co.billedInvoiceId);
   return i ? (i.kind ?? "final") === "final" : !!co.billedFinal;
 }
 
-export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments"> & Pick<Partial<DB>, "changeOrders" | "voidInvoices">, co: ChangeOrder, today?: string): PayWay | null {
+export function changeOrderPayWay(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments"> & Pick<Partial<DB>, "changeOrders">, co: ChangeOrder, today?: string): PayWay | null {
   if (co.status === "declined" || co.amountCents === 0) return null;
   const job = d.jobs.find((j) => j.id === co.jobId);
   if (!job) return null;
