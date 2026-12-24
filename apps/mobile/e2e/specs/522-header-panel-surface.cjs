@@ -1,7 +1,6 @@
 /**
  * e2e 522 — what «⌄» of a folded header opens has its OWN surface (#2350 follow-up): the related block lies on a card, not bare over
- * the veil and the page text under it. The estimate's «⌄» is a sheet (#5105); the lead keeps the panel under the folded row
- * (`hdr-panel`). By testID (rule 19).
+ * the veil and the page text under it. The «⌄» of the estimate and of the lead is a sheet (#5105). By testID (rule 19).
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -35,40 +34,27 @@ exports.run = async (h) => {
   await h.go(`/estimate/${est.id}`);
   await p.getByTestId("estimate-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   await openFolded();
-  const sheet = p.getByTestId("estimate-head-details").locator("visible=true").first();
-  await sheet.waitFor({ timeout: 8000 });
-  // the sheet itself: the nearest painted box over its content (every sheet is glass, a little under the panel's 0.9)
-  const bg = await sheet.evaluate((el) => {
-    for (let n = el; n && !n.getAttribute("aria-modal"); n = n.parentElement) {
-      const c = getComputedStyle(n).backgroundColor;
-      if (c !== "rgba(0, 0, 0, 0)" && c !== "transparent") return c;
-    }
-    return "transparent";
-  });
-  opaque(bg, "the estimate's sheet", 0.85);
-  await h.shot("sheet");
-  await require("../sheet.cjs").pressEscUntilClosed(p);
-  await p.getByTestId("estimate-head-details").waitFor({ state: "detached", timeout: 5000 });
+  // every object's «⌄» is a sheet now (the estimate's and the lead's, #5105): its own glass surface, never the bare veil
+  const checkSheet = async (testID, what, shot) => {
+    const sheet = p.getByTestId(testID).locator("visible=true").first();
+    await sheet.waitFor({ timeout: 8000 });
+    // the sheet itself: the nearest painted box over its content (glass, a little under a solid card)
+    const bg = await sheet.evaluate((el) => {
+      for (let n = el; n && !n.getAttribute("aria-modal"); n = n.parentElement) {
+        const c = getComputedStyle(n).backgroundColor;
+        if (c !== "rgba(0, 0, 0, 0)" && c !== "transparent") return c;
+      }
+      return "transparent";
+    });
+    opaque(bg, what, 0.85);
+    await h.shot(shot);
+    await require("../sheet.cjs").pressEscUntilClosed(p);
+    await p.getByTestId(testID).waitFor({ state: "detached", timeout: 5000 });
+  };
+  await checkSheet("estimate-head-details", "the estimate's sheet", "sheet");
 
-  // the panel under the folded row — the lead's
   await h.go("/lead/l1");
   await p.getByTestId("lead-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   await openFolded();
-  const panel = p.getByTestId("hdr-panel").locator("visible=true").first();
-  await panel.waitFor({ timeout: 8000 });
-  // the panel's card: the first painted box inside it that spans its width
-  const card = await panel.evaluate((root) => {
-    const wide = root.getBoundingClientRect().width;
-    for (const n of root.querySelectorAll("div")) {
-      const c = getComputedStyle(n).backgroundColor;
-      if (c !== "rgba(0, 0, 0, 0)" && n.getBoundingClientRect().width >= wide * 0.9) return c;
-    }
-    return "transparent";
-  });
-  opaque(card, "the lead's panel");
-  await h.shot("panel");
-  // a tap on the veil shuts it
-  const pb = await panel.boundingBox();
-  await p.mouse.click(200, Math.min(pb.y + pb.height + 24, 700)); // under the panel, over the bottom bar (#4692)
-  await panel.waitFor({ state: "hidden", timeout: 5000 });
+  await checkSheet("lead-header-details", "the lead's sheet", "lead-sheet");
 };
