@@ -58,7 +58,7 @@ exports.run = async (h) => {
 
   // the job's expenses: the row opens it; the place typed by hand, another kind, a job without a visit today
   await h.go("/job/j1");
-  await vis("job-screen-sections-expenses").click();
+  await vis("job-screen-sections-money").click();
   await vis("job-expense-x2").click();
   await vis("expense-screen").waitFor({ timeout: 8000 });
   await pick("expense-vendor", "__own__");
@@ -83,7 +83,7 @@ exports.run = async (h) => {
   await saved({ amountCents: 88400, vendor: "Corner Hardware", category: "tools", jobId: other.id });
   // the job no longer counts it, the other one does
   await h.go(`/job/${other.id}`);
-  await vis("job-screen-sections-expenses").click();
+  await vis("job-screen-sections-money").click();
   await vis("job-expense-x2").waitFor({ timeout: 8000 });
   // who corrected it, under who entered it
   await vis("job-expense-x2").click();
@@ -92,8 +92,8 @@ exports.run = async (h) => {
   h.expect(/Кто исправил: \S/.test(await vis("expense-changed-by").innerText()), "who corrected it");
   await h.shot("expense-corrected");
   await h.go("/job/j1");
-  await vis("job-screen-sections-expenses").click();
-  await vis("job-expense-sum").waitFor({ timeout: 8000 });
+  await vis("job-screen-sections-money").click();
+  await vis("job-section-money").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-expense-x2").locator("visible=true").count()) === 0, "the first job does not have it any more");
 
   // С4: the technician — another person's expense: no such screen; from the visit — its job

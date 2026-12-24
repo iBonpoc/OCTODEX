@@ -52,7 +52,7 @@ exports.run = async (h) => {
   raw.db.jobs = raw.db.jobs.map((j) => (j.id === job.id ? { ...j, estimateId: est.id } : j));
   await h.seed("octo.db.v5", raw);
   await h.go(`/job/${job.id}`);
-  await objSection(p, "job-screen", "orders");
+  await objSection(p, "job-screen", "money");
   await tid("job-orders").waitFor({ timeout: 5000 });
   await tid("job-orders-make").locator('[role="button"]').first().click();
   await p.waitForURL(/\/purchase-order\//, { timeout: 8000 });

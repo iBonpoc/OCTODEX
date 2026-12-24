@@ -46,15 +46,16 @@ function range(v: Visit, time: RowWords["time"]) {
 }
 
 /** date · from–to · who goes · what · address · status (with the checklist of an open visit) */
-export function visitRow(db: DB, v: Visit, w: RowWords): Row {
+/** `dueCents` — what the visit takes on site: a signed one with nothing to pay waits to be closed, not for a payment (#2055) */
+export function visitRow(db: DB, v: Visit, w: RowWords, dueCents?: number): Row {
   const job = findJob(db, v.jobId);
-  const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company));
+  const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), dueCents, companyTz(db.company));
   const who = (v.assigneeIds?.length ? v.assigneeIds : [v.techId]).map((id) => memberName(db, id, w.t as never)).filter(Boolean).join(", ");
   const total = v.checklist.length;
   return {
     lead: { icon: OBJECT_ICON.visit },
     title: objectTitle("visit", w.t(OBJECT_WORD.visit), w.day(v.start)),
-    subtitle: [v.allDay ? null : range(v, w.time), who].filter(Boolean).join(" · "),
+    subtitle: [v.allDay ? w.t("plan5.allDay") : range(v, w.time), who].filter(Boolean).join(" · "),
     subtitleLines: 2,
     lines: [
       ...(job?.title ? [{ text: job.title, wrap: true }] : []),

@@ -50,6 +50,20 @@ export function expenseJobDefault(o: ReturnType<typeof expenseJobOptions>, today
   return first && o.jobs.some((j) => j.key === first) ? first : "none";
 }
 
+/**
+ * `?jobId=` — «＋ Расход» of a job's card (#5105): that job stands chosen, in the list though it has no visit today (without it the
+ * cost went to another job). Another person's deal and a job not on this phone — as with no `?jobId=`. A subcontractor asking for a
+ * job he has no visit on today (or one not on this phone: `refused` is "") is `refused` (#5208): the form says so and no other job
+ * stands chosen by itself.
+ */
+export function expenseJobAsked(db: Pick<DB, "jobs" | "properties" | "customers">, options: ReturnType<typeof expenseJobOptions>, asked: string | undefined, sub: boolean): { options: ReturnType<typeof expenseJobOptions>; jobId?: ID; refused?: string } {
+  const job = db.jobs.find((j) => j.id === asked);
+  if (sub && asked && !options.jobs.some((j) => j.key === asked)) return { options, refused: job?.number || job?.title || "" };
+  if (!job || job.moneyHidden) return { options };
+  if (options.jobs.some((j) => j.key === job.id)) return { options, jobId: job.id };
+  return { jobId: job.id, options: { ...options, jobs: [...expenseJobChoices(db, [{ jobId: job.id }]), ...options.jobs] } };
+}
+
 /** may this person start a new expense at all (a subcontractor: only with a job of his today) */
 export const canStartExpense = (o: { jobs: unknown[]; allowNone: boolean }) => o.allowNone || o.jobs.length > 0;
 

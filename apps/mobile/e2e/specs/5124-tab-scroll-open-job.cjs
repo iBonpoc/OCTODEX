@@ -33,7 +33,7 @@ async function shortTab(h) {
     }, y);
   for (const [url, screen, long, short] of [
     ["/client/c1", "client-screen", "overview", "estimates"],
-    ["/job/j1", "job-screen", "expenses", "overview"],
+    ["/job/j1", "job-screen", "money", "files"],
     ["/lead/l1", "lead-screen", "history", "overview"],
   ]) {
     await h.go(url);
