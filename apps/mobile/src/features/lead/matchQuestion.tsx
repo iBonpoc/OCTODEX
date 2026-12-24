@@ -21,10 +21,10 @@ import { initialsOf } from "@/ui/peopleFieldRule";
 import { matchAnswers } from "./matchAnswers";
 import { matchFacts } from "./matchFacts";
 
-/** «Тот же телефон · другое имя»: why this client is shown */
+/** «Тот же телефон · другое имя»: why this client is shown; `said` with the name — it is not typed yet, so it is not «another» */
 export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: readonly MatchSign[] = []): string {
   const words = f.signs.filter((s) => !said.includes(s)).map((s) => t(`leadMatch.${s}` as DictKey));
-  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name") && !f.signs.includes("nameLike")) words.push(t("leadMatch.otherName"));
+  if ((f.signs.includes("phone") || f.signs.includes("email")) && !f.signs.includes("name") && !f.signs.includes("nameLike") && !said.includes("name")) words.push(t("leadMatch.otherName"));
   const s = words.join(" · ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -35,7 +35,7 @@ export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: read
  * seen whole. `note` — instead of who he is. `whole` — the question's card: nothing is cut, each thing on a line of its own. What a tech
  * may not read of the client is not here (matchFacts).
  */
-export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said, pickA11y }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[]; /** what «Тот же клиент» is to a screen reader; none — «link the lead» */ pickA11y?: string }) {
+export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole, said, pickA11y, noAnswer }: { f: FoundClient; note?: string; onPick?: () => void; onOpen?: () => void; testID: string; pickID?: string; whole?: boolean; /** the signs the sentence over the card has said already */ said?: readonly MatchSign[]; /** what «Тот же клиент» is to a screen reader; none — «link the lead» */ pickA11y?: string; /** the new lead's form: no «Тот же клиент» here, so nothing is said of what it would do */ noAnswer?: boolean }) {
   const { db, role, mode } = useStore();
   const { t } = useI18n();
   const c = f.customer;
@@ -43,10 +43,10 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
   const refused = c.status === "do_not_service";
   const archived = c.status === "archived";
   const facts = matchFacts(db, { role, mode }, c);
-  const stops = refused ? [facts.reason, t("leadMatch.noNew")] : archived && role !== "tech" ? [t("leadMatch.willActive")] : [];
+  const stops = refused ? [facts.reason, t("leadMatch.noNew")] : archived && role !== "tech" && !noAnswer ? [t("leadMatch.willActive")] : [];
   // the order of the card: the name, the status, the reason or the explanation, what matched, the address, the last job
   const told = (x: (string | undefined)[]) => x.filter((v): v is string => !!v);
-  const explain = told(refused || archived ? stops : [note]);
+  const explain = told(stops.length ? stops : [note]);
   const who = refused || archived || !note ? facts.who : [];
   const matched = (leadOfProspect(db, c) ? [t("leadMatch.isLead"), signs.charAt(0).toLowerCase() + signs.slice(1)].filter(Boolean).join(" · ") : signs) || undefined;
   const full = whole || refused || archived;
@@ -63,7 +63,7 @@ export function FoundClientRow({ f, note, onPick, onOpen, testID, pickID, whole,
       extra={(full ? "" : explain.length ? matched : who.join(" · ")) || undefined}
       verb={onPick ? { label: t("lead.thisIsHim"), a11y: pickA11y ?? t("lead.thisIsHimA11y", { name: c.name }), testID: pickID ?? `${testID}-pick`, onPress: onPick } : undefined}
       onPress={open}
-      chevron={full && !!open}
+      chevron={(full || !onPick) && !!open}
     />
   );
 }

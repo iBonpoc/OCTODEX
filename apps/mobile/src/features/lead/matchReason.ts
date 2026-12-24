@@ -47,10 +47,10 @@ export function matchReasonOf(who: { phones: readonly string[]; emails: readonly
   return { kind, many, value, said };
 }
 
-/** `name` — the lead's; none — a client made by hand, whose name stands in the form right under the question */
-export function reasonText(r: MatchReason, name: string | undefined, t: (k: DictKey, vars?: Record<string, string>) => string): string {
+/** why, without the question. `name` — the lead's; none — a person typed by hand, whose name stands in the form right under it */
+export function whyText(r: MatchReason, name: string | undefined, t: (k: DictKey, vars?: Record<string, string>) => string): string {
   const set = name === undefined ? "newMatch" : "leadMatch";
   const vars = name === undefined ? undefined : { name };
-  const why = r.kind === "mixed" ? t(`${set}.why.mixed` as DictKey, vars) : t(`${set}.why.${r.kind}${r.many ? "Many" : ""}` as DictKey, { ...vars, value: r.value ? `: ${r.value}` : "" });
-  return `${why} ${t(r.many ? "leadMatch.askMany" : "leadMatch.askOne")}`;
+  return r.kind === "mixed" ? t(`${set}.why.mixed` as DictKey, vars) : t(`${set}.why.${r.kind}${r.many ? "Many" : ""}` as DictKey, { ...vars, value: r.value ? `: ${r.value}` : "" });
 }
+export const reasonText: typeof whyText = (r, name, t) => `${whyText(r, name, t)} ${t(r.many ? "leadMatch.askMany" : "leadMatch.askOne")}`;
