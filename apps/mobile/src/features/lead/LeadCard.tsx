@@ -71,6 +71,7 @@ import { dayAtHour } from "./bookRules";
 import { AddressSheet, CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
 import { matchReason, reasonText } from "./matchReason";
 import { FoundClientRow } from "./matchQuestion";
+import { MoveClientSheet } from "./MoveClientSheet";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
@@ -87,7 +88,7 @@ const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
 /** `?tab=` of the address; an unknown one is the overview (an old `?tab=tasks` too: the tasks are in «Обзор» now, #4692) */
 export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
 
-type SheetName = "won" | "close" | "reply" | "remind" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
+type SheetName = "won" | "close" | "reply" | "remind" | "call" | "next" | "book" | "snooze" | "status" | "low" | "moveClient" | null;
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
 /** the panel beside the list on 1280 (spec 06): the lead's own content — «⋯» in the panel's header row, then «Сейчас», the sections strip and the open section */
@@ -348,6 +349,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
+    ...(l.customerId && office && l.status !== "won" ? [{ key: "moveClient", label: "Не тот клиент?", icon: "users" as const, testID: "lead-act-move" }] : []),
     // #4530: the client's call we missed — a mark (the phone's own call log is out of reach); «Ответить» comes first again
     { key: "missedIn", label: t("lead.call.inMissed"), icon: "phone" as const, testID: "lead-act-missed-call" },
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
@@ -484,6 +486,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         onCloseLead={() => setSheet("close")}
         onSnooze={() => setSheet("snooze")}
       />
+      <MoveClientSheet l={l} visible={sheet === "moveClient"} onClose={() => setSheet(null)} />
       <LostOrWaitSheet l={l} visible={sheet === "low"} onClose={() => setSheet(null)} />
       <CloseSheet key={`close-${openClose}`} l={l} visible={sheet === "close"} onClose={() => setSheet(null)} />
       <Sheet visible={sheet === "won"} onClose={() => setSheet(null)} title={t("lead.makeClient")}>
