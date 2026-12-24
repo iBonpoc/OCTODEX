@@ -100,7 +100,9 @@ describe("navigation hierarchy: back = one level up", () => {
     expect(navContext("/estimate/new", { editTemplate: "t1", id: "e1" }, db, "director").kind).toBe("ue.newTitle");
   });
   it("☰ roots (Jobs, Payments, Money, Team, Catalog, Company, Settings, Estimates) have ☰, not «back»; Catalog → item, Company → section", () => {
-    for (const p of ["/jobs", "/calls", "/tasks", "/help", "/payments", "/money", "/team", "/catalog", "/company", "/settings", "/estimates"]) {
+    // the old /calls address belongs to «Сообщения», whose view it opens (docs/specs/87 §3)
+    expect(navContext("/calls", {}, db, "director")).toMatchObject({ section: "messages" });
+    for (const p of ["/jobs", "/tasks", "/help", "/payments", "/money", "/team", "/catalog", "/company", "/settings", "/estimates"]) {
       const c = navContext(p, {}, db, "director");
       expect(c.up, p).toBeUndefined();
       expect(c.section, p).toBe(p.slice(1));

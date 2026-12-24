@@ -6,11 +6,11 @@
  */
 const TABS = { director: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], dispatcher: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], sales: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], tech: ["Главная", "Календарь", "Клиенты", "Лиды"] };
 /** 820/1280: no bottom tabs — the places on the side rail; «Ещё» is not there */
-const WIDE_PLACES = ["Главная", "Календарь", "Сообщения", "Клиенты", "Звонки", "Лиды"];
+const WIDE_PLACES = ["Главная", "Календарь", "Сообщения", "Клиенты", "Лиды"];
 const HOME = { director: "/today", dispatcher: "/triage", sales: "/leads", tech: "/visits" };
 /** ☰ by role (13 §4): [must have, must not have]; on the phone «Лиды» is a tab, not a row of «Ещё» (see below) */
 const MENU = {
-  director: [["Лиды", "Работы", "Звонки", "Сметы", "Счета", "Каталог", "Оплаты", "Отчёты", "Расходы", "Команда", "Настройки компании", "Настройки приложения", "Помощь и поддержка"], []],
+  director: [["Лиды", "Работы", "Сметы", "Счета", "Каталог", "Оплаты", "Отчёты", "Расходы", "Команда", "Настройки компании", "Настройки приложения", "Помощь и поддержка"], []],
   // spec 26 §3: the office sees «Настройки компании» (read-only)
   dispatcher: [["Лиды", "Работы", "Сметы", "Счета", "Оплаты", "Отчёты", "Расходы", "Настройки компании", "Настройки приложения", "Помощь и поддержка"], ["Команда"]],
   sales: [["Лиды", "Сметы", "Счета", "Настройки приложения", "Помощь и поддержка"], ["Оплаты", "Отчёты", "Расходы", "Команда", "Настройки компании"]],
@@ -27,7 +27,7 @@ exports.run = async (h) => {
   const openMenu = m.open;
   const wide = h.layout.width >= 820;
   // phone: the 5 bottom tabs; 820/1280: the same places on the side rail (13 §2.5)
-  const SIDE = { Главная: "home", Календарь: "plan", Сообщения: "messages", Звонки: "calls", Клиенты: "clients", Лиды: "leads" };
+  const SIDE = { Главная: "home", Календарь: "plan", Сообщения: "messages", Клиенты: "clients", Лиды: "leads" };
   const phone = m.phone;
   const place = (name) => (wide ? p.getByTestId(`side-${SIDE[name]}`) : p.getByRole("tab", { name, exact: true }));
   const lit = async (name) => (wide ? (await place(name).getAttribute("aria-current")) === "page" : (await p.getByRole("tab", { name, selected: true }).count()) === 1);
@@ -129,13 +129,16 @@ exports.run = async (h) => {
   const call = db.activities.find((a) => a.kind === "call");
   h.expect(call, "the demo has a call");
   const lead = db.leads.find((l) => l.id === call.subjectId);
-  // «Звонки»: a tile in «Ещё» on the phone, a place on the side menu on 820/1280
+  // «Звонки»: the second view of «Сообщения» (docs/specs/87 §3) — no row of its own in «Ещё» or the side menu
   if (phone) {
     await openMenu();
-    await menu().getByRole("button", { name: "Звонки", exact: true }).click();
-  } else await place("Звонки").click();
+    h.expect((await menu().getByRole("button", { name: "Звонки", exact: true }).count()) === 0, "no «Звонки» row in «Ещё»");
+    await menu().getByRole("button", { name: "Сообщения", exact: true }).click();
+  } else await place("Сообщения").click();
   await p.waitForTimeout(600);
-  h.expect(path(h) === "/calls", `«Звонки» → /calls (${path(h)})`);
+  await p.getByTestId("messages-view").locator("visible=true").getByText("Звонки", { exact: true }).click();
+  await p.waitForTimeout(600);
+  h.expect(path(h) === "/messages", `«Звонки» is a view of «Сообщения» (${path(h)})`);
   await h.expectText(new RegExp(lead.name), "the call is listed by the lead's name");
   await h.shot("calls");
   await p.getByText(lead.name, { exact: true }).first().click();

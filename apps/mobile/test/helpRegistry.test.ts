@@ -178,8 +178,8 @@ describe("«?» реестр (#890): тексты на трёх языках, с
       ["company", "/company/profile", ["dispatcher", "director"]],
       ["companyPayments", "/payments", ["dispatcher", "director"]],
       ["triage", "/plan", ["dispatcher", "director", "sales"]],
-      ["calls", "/messages", ["tech", "dispatcher", "director", "sales"]],
-      ["messages", "/calls", ["tech", "dispatcher", "director", "sales"]],
+      ["calls", "/messages?view=threads", ["tech", "dispatcher", "director", "sales"]],
+      ["messages", "/messages?view=calls", ["tech", "dispatcher", "director", "sales"]],
     ];
     // `want` names the roles that reach the screen with the «?»; the catalog is open to all, its link — only where allowed
     for (const [id, to, roles] of want) for (const role of roles) expect([id, role, href(id, role)]).toEqual([id, role, to]);
