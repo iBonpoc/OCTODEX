@@ -329,6 +329,11 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: 
  * price (or $0) as its cost, and anything a person types takes the mark off. Labor and services — as the core counts them.
  */
 export const knownUnitCost = (it: CatalogItem): number | undefined => (it.kind === "material" && it.placeholder ? undefined : catalogUnitCost(it));
+/** #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line */
+export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number }): boolean => {
+  const it = catalog.find((c) => c.id === l.catalogItemId);
+  return !!it && l.unitCostCents !== undefined && knownUnitCost(it) === undefined && catalogUnitCost(it) === l.unitCostCents;
+};
 
 /**
  * The items to make for the rows without one (spec П22.10 №3): kind, unit and properties of the part, its name, a TEST

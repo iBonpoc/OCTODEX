@@ -8,8 +8,9 @@ import { computeGutterParts } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
 import { companyMarkupBps, markupCandidates, withCompanyMarkup } from "../src/data/companyMarkup";
 import { editOk, editPrice } from "../src/features/catalogEdit";
+import { quickKeeps, quickNeed } from "../src/features/quickPrice";
 import { lineProblems } from "../src/features/estimate/lineProblems";
-import { linesFromParts } from "../src/modules/gutters/estimate";
+import { linesFromParts, resyncLines } from "../src/modules/gutters/estimate";
 import { laborRows, makeItems, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
 import { toRulesOverride } from "../src/modules/gutters/settings";
 
@@ -65,5 +66,35 @@ describe("#5146 материал без строки в прайсе: себес
     const x = { ...samples[0]!, priceCents: 1500 };
     expect(editPrice(x, [], false)).toBe(1500);
     expect(editOk(x, false)).toBe(false);
+  });
+  it("быстрая цена в серии: образец без себестоимости можно оставить как есть; наценка без закупки и $0 — спросит закупку", () => {
+    const x = { ...samples[0]!, priceCents: 1500 };
+    expect(quickKeeps(x, {}, false)).toBe(true);
+    expect([quickKeeps(x, { markupBps: 2000 }, false), quickNeed(x, { markupBps: 2000 }, false)]).toEqual([false, "cost"]);
+    expect([quickKeeps(x, { costCents: 1000 }, false), quickNeed(x, { costCents: 1000 }, false)]).toEqual([false, null]);
+    expect(quickKeeps({ ...x, priceCents: 0 }, {}, false)).toBe(false);
+  });
+});
+
+describe("#5146 «Обновить смету» и себестоимость, вписанная в строку", () => {
+  const ids = new Set(samples.map((x) => x.id));
+  const next = linesFromParts(parts, made, name, uid);
+  const at = next.findIndex((l) => ids.has(l.catalogItemId ?? ""));
+  it("вписанная в строку себестоимость остаётся (ревью А14 №1)", () => {
+    for (const cents of [500, 0]) {
+      const typed = next.map((l, i) => (i === at ? { ...l, unitCostCents: cents } : l));
+      expect(resyncLines(typed, linesFromParts(parts, made, name, uid), () => false, made)[at]!.unitCostCents).toBe(cents);
+    }
+  });
+  it("выдуманная прежней сборкой уходит; позиция убрана из прайса — уходит, как раньше", () => {
+    const item = old.find((x) => x.id === next[at]!.catalogItemId)!;
+    const was = next.map((l, i) => (i === at ? { ...l, unitCostCents: item.costCents } : l));
+    expect(resyncLines(was, linesFromParts(parts, old, name, uid), () => false, old)[at]!.unitCostCents).toBeUndefined();
+    const gone = old.filter((x) => x.id !== item.id);
+    expect(resyncLines(was, linesFromParts(parts, gone, name, uid), () => false, gone)[at]!.unitCostCents).toBeUndefined();
+  });
+  it("закупку вписали в прайс — «Обновить смету» берёт её", () => {
+    const real = made.map((x) => (x.id === next[at]!.catalogItemId ? { ...x, placeholder: false, costCents: 700, markupBps: 1500 } : x));
+    expect(resyncLines(next, linesFromParts(parts, real, name, uid), () => false, real)[at]!.unitCostCents).toBe(700);
   });
 });

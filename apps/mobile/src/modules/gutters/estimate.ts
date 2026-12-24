@@ -15,7 +15,7 @@
 import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
-import { findPriced, knownUnitCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
+import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -275,7 +275,8 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     if (!ch.price) {
       // the item's price, cost and link — or none, when the item is gone from the list (review M8a №8)
       if (n.unitCostCents !== undefined) merged.unitCostCents = n.unitCostCents;
-      else delete merged.unitCostCents;
+      // #5146: the item has no known cost — one a person typed into the line stays; an older build's made-up one goes
+      else if (!n.catalogItemId || n.catalogItemId !== l.catalogItemId || madeUpCost(catalog, l)) delete merged.unitCostCents;
       if (n.catalogItemId) merged.catalogItemId = n.catalogItemId;
       else delete merged.catalogItemId;
     }
