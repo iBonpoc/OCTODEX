@@ -2642,8 +2642,7 @@ export function StoreProvider({
       applyCompanyMarkup: (ids) => {
         const d0 = dbRef.current;
         if (!sees(d0)) return { n: 0, undo: noop };
-        const want = ids ? new Set(ids) : null;
-        const todo = markupCandidates(d0.catalog).filter((it) => !want || want.has(it.id));
+        const todo = markupCandidates(d0.catalog, ids ? new Set(ids) : undefined);
         if (!todo.length) return { n: 0, undo: noop };
         const bps = companyMarkupBps(d0.company);
         const set = new Set(todo.map((it) => it.id));

@@ -41,6 +41,8 @@ exports.run = async (h) => {
   const en = (ps) => (Array.isArray(ps) ? ps.map((x) => ({ ...x, language: "en" })) : ps);
   st.db.leads = st.db.leads.map((l) => (l.id === lead.id ? { ...l, language: "en", people: en(l.people) } : l));
   st.db.customers = st.db.customers.map((c) => (c.id === lead.customerId ? { ...c, language: "en", people: en(c.people) } : c));
+  // #5146: the end caps as a build before #5146 made a part the list has no row for — a sample, its made-up price written as the cost
+  st.db.catalog = st.db.catalog.map((x) => (x.attributes?.part === "end_cap" ? { ...x, placeholder: true, costCents: 1500, vendorTaxBps: 0, markupBps: 0, priceCents: 1500 } : x));
   await h.seed(DB_KEY, st);
 
   await h.go(`/lead/${lead.id}`);
@@ -78,4 +80,12 @@ exports.run = async (h) => {
     h.expect(e.totalCents === want, `the total is the sum of the lines (${e.totalCents} vs ${want})`);
   }
   await h.shot("client-en");
+  // #5146 (founder: «нет себестоимости… но написано только, что без цены»): a sample item has no cost — neither has its line, and the editor says so
+  const sample = lines.filter((l) => cat.some((x) => x.id === l.catalogItemId && x.kind === "material" && x.placeholder));
+  h.expect(sample.length > 0, "#5146: the drawing has a material the price list has no row for");
+  h.expect(sample.every((l) => l.unitCostCents === undefined), `#5146: its line has no made-up cost (${JSON.stringify(sample.map((l) => [l.name, l.unitCostCents]))})`);
+  await h.go(`/estimate/new?id=${encodeURIComponent(e.id)}`);
+  await p.getByText(/[Нн]ет себестоимости/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect(true, "#5146: the editor says «Нет себестоимости»");
+  await h.shot("no-cost");
 };

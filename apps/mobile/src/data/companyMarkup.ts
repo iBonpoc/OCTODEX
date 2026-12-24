@@ -12,9 +12,12 @@ import type { CatalogItem, Company } from "./types";
 export const companyMarkupBps = (company: Pick<Company, "materialMarkupBps"> | null | undefined): number =>
   company?.materialMarkupBps ?? DEFAULT_COMPANY_MATERIAL_MARKUP_BPS;
 
-/** «materials without a markup»: what «apply the company's markup to N» would change — bought, with a cost, own markup 0 */
-export const markupCandidates = (catalog: readonly CatalogItem[]): CatalogItem[] =>
-  catalog.filter((it) => it.kind === "material" && it.costCents !== undefined && !it.markupFromCompany && (it.markupBps ?? 0) === 0);
+/**
+ * «materials without a markup»: what «apply the company's markup to N» would change — bought, with a cost, own markup 0. Named items
+ * (`ids`) are taken without a cost too (#5146): the markup waits for the cost a person types, else the client would pay the cost itself
+ */
+export const markupCandidates = (catalog: readonly CatalogItem[], ids?: ReadonlySet<string>): CatalogItem[] =>
+  catalog.filter((it) => it.kind === "material" && (ids ? ids.has(it.id) : it.costCents !== undefined) && !it.markupFromCompany && (it.markupBps ?? 0) === 0);
 
 /** the item «as the company» at `bps`: the number in force and, for a material with a cost, its price counted as the server does */
 export function withCompanyMarkup(it: CatalogItem, bps: number): CatalogItem {

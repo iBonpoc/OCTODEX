@@ -163,3 +163,17 @@ describe("«Обновить цены» — the marks a line carries (code revie
     expect(changed.map((x) => x.id)).toEqual(["stale"]);
   });
 });
+
+describe("#5146 «Обновить цены»: a made-up cost of an older build", () => {
+  it("цена стала другой, позиция всё ещё образец — выдуманная себестоимость уходит, вписанная в строку остаётся", () => {
+    // every material is a sample made by an older build: its cost $10, the company's 15 % — $11.50 now; the draft was written at $10
+    const catalog = list(1000).map((x) => (x.kind === "material" ? { ...x, placeholder: true, markupBps: 1500 } : x));
+    const now = [...pricesNowOf({ moduleData: data() as never, catalog }, M).values()].filter((l) => l.group === "material");
+    expect(now.length).toBeGreaterThan(1);
+    const lines = now.map((l, i) => ({ ...l, id: `l${i}`, unitPriceCents: 1000, unitCostCents: i ? 1000 : 444, source: { ...l.source, priceCents: 1000, engineVersion: GUTTER_PARTS_VERSION } }));
+    const e = est(lines);
+    const out = repricedDoc({ estimates: [e], moduleData: data(), catalog } as never, e)!.options[0]!.lines;
+    expect(out.map((l) => l.unitPriceCents)).toEqual(lines.map(() => 1150));
+    expect(out.map((l) => l.unitCostCents)).toEqual(lines.map((_, i) => (i ? undefined : 444)));
+  });
+});
