@@ -39,10 +39,11 @@ describe("#2841 titles", () => {
     expect(s).toMatch(/const title = p\.title;/);
     expect(s).not.toMatch(/count\?: number/);
   });
-  it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice — the client big, «Счёт · INV-…» over it", () => {
+  it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice (#5105, inv1) — the work big, its number over it, the client under it", () => {
     const inv = read("src/features/invoice/InvoiceCard.tsx");
-    expect(inv).toMatch(/title: who \|\| t\("inv\.title"\),/);
-    expect(inv).toMatch(/record: who \? recordLine\(t\("rec\.kind\.invoice"\), number\)/);
+    expect(inv).toMatch(/title: job\?\.title \|\| who \|\| t\("inv\.title"\),/);
+    expect(inv).toMatch(/record: number \|\| t\("inv\.title"\),/);
+    expect(inv).toMatch(/subtitle=\{job\?\.title \? who : what\}/);
     const est = read("src/features/EstimateCard.tsx");
     // #4822 п.5: the work with the SHORT address (the stored title is shown cut after the street)
     expect(est).toMatch(/title: estimateHeadTitle\(e\.title, property\) \|\| t\("est\.detail"\),/);

@@ -28,6 +28,8 @@ import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRet
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
 
+/** #5243: whom the person saw, and the op's own id */
+export interface SeenClient { customerId?: string; opId?: string }
 export type Op =
   /** at: phone time of the step — en_route: visits.en_route_at (П3c); working: visits.work_started_at (#866); older ops have none */
   | { k: "visit.step"; visitId: string; to: VisitStep; at?: string }
@@ -145,7 +147,9 @@ export type Op =
       marginPct?: string | null;
       lines: { name: string; qty: string; totalCents: number; optional?: boolean }[];
     }
-  | { k: "estimate.send"; id: string; token?: string }
+  /** #5243: `customerId` — the client the person saw, `opId` — the op's own id (sent again, it says its first answer): the server sends, signs and
+   *  takes the deposit only for him. An op of an older build has neither — the old door */
+  | ({ k: "estimate.send"; id: string; token?: string } & SeenClient)
   | {
       k: "estimate.save";
       id: string;
@@ -177,6 +181,8 @@ export type Op =
     }
   | {
       k: "estimate.approve";
+      customerId?: string;
+      opId?: string;
       id: string;
       token: string;
       optionId: string;
@@ -364,9 +370,9 @@ export type Op =
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
-  | { k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number }
+  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number } & SeenClient)
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
-  | { k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string }
+  | ({ k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string } & SeenClient)
   | { k: "estimate.revoke"; id: string }
   /* ---- «Доп. работы» (spec 82 §4.3–§4.4, #3131): the server counts the amount and refuses another; rowVersion — the
    *  server's last answer (absent only while this phone's own save of it is still queued) ---- */
@@ -386,6 +392,8 @@ export type Op =
   | { k: "member.update"; id: string; title?: string; hisNumber?: string; canSignContracts?: boolean }
   | {
       k: "estimate.deposit";
+      /** #5243: with it the server compares `customerId`; an op of an older build has none */
+      opId?: string;
       id: string;
       jobId: string;
       invoiceId: string;
@@ -474,6 +482,14 @@ async function rpcWithTotal(fn: string, args: Record<string, unknown>, totalCent
   const r = await supabase.rpc(fn, { ...args, p_total_cents: totalCents });
   return r.error?.code === "PGRST202" ? supabase.rpc(fn, args) : r;
 }
+
+/** #5243: the door that compares the client (`args` besides the estimate, the client and the op's id); a server before 20261226160000 (until #5246), or an op of an older build — `old` */
+async function forClient(fn: string, op: { id: string } & SeenClient, args: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>): Promise<RpcAnswer> {
+  if (!op.customerId || !op.opId) return old();
+  const r = await supabase.rpc(fn, { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, ...args });
+  return r.error?.code === "PGRST202" ? old() : r;
+}
+type RpcAnswer = { error: { message: string; code?: string; hint?: string } | null; status?: number };
 
 async function run(p: PromiseLike<{ error: { message: string; code?: string; hint?: string } | null; status?: number }>) {
   const { error, status } = await p;
@@ -1178,18 +1194,16 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
         // locked version; lines that changed are refused by send). A tech may not send — the office did: that refusal is
         // not the end. Then the signature by the estimate's id: no token, the server checks who holds the device.
         try {
-          await applyOp({ k: "estimate.send", id: op.id, token: op.token }, c, userId);
+          await applyOp({ k: "estimate.send", id: op.id, token: op.token, customerId: op.customerId, opId: op.opId }, c, userId);
         } catch (e) {
           if (!(e instanceof PermanentError && e.code === "42501")) throw e;
         }
-        const { error, status } = await rpcWithTotal("accept_on_site", {
-          p_estimate_id: op.id, p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true,
-          p_job_id: op.jobId, p_invoice_id: op.invoiceId ?? null,
-        }, op.totalCents);
+        const args = { p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true, p_job_id: op.jobId, p_invoice_id: op.invoiceId ?? null };
+        const { error, status } = await forClient("accept_on_site_as", op, { ...args, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("accept_on_site", { p_estimate_id: op.id, ...args }, op.totalCents));
         // a server without the door yet (PostgREST «no such function»): the old way — by the token, as before
         if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
       }
-      await applyOp({ k: "estimate.send", id: op.id, token: op.token }, c, userId);
+      await applyOp({ k: "estimate.send", id: op.id, token: op.token, customerId: op.customerId, opId: op.opId }, c, userId);
       const { error, status } = await supabase.rpc("portal_accept", {
         p_token: op.token, p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true,
         p_channel: op.channel, p_job_id: op.jobId, p_visit_id: null, p_invoice_id: op.invoiceId ?? null,
@@ -1597,6 +1611,11 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(Promise.resolve(r));
     }
     case "estimate.send": {
+      if (op.customerId && op.opId) {
+        // #5243: compared, sent and the lead moved in one transaction
+        const { error, status } = await supabase.rpc("send_estimate_to", { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, p_token: op.token ?? null });
+        if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
+      }
       // E2a, security-check 05.11: the server locks the version, sets "valid until" and the link token
       // (it takes the phone's token only if it was never revoked; otherwise makes its own — the next refresh brings it)
       const { error, status } = await supabase.rpc("send_estimate", { p_estimate_id: op.id, p_token: op.token ?? null });
@@ -1617,17 +1636,16 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // end, as estimate.approve on site; other refusals (changed lines) still stop it. An older app's op (no `sent`) may be
       // a tech's draft the office has changed and sent since — it stays refused, never signed onto another version.
       try {
-        await applyOp({ k: "estimate.send", id: op.id }, c, userId);
+        await applyOp({ k: "estimate.send", id: op.id, customerId: op.customerId, opId: op.opId }, c, userId);
       } catch (e) {
         if (!(op.sent && e instanceof PermanentError && e.code === "42501")) throw e;
       }
       const args = { p_estimate_id: op.id, p_signer: op.signer ?? "Client", p_svg: op.svg };
-      return run(rpcWithTotal("sign_estimate_on_site", args, op.totalCents));
+      return run(forClient("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
     }
     case "estimate.countersign": {
-      const { error, status } = await supabase.rpc("countersign_estimate", {
-        p_estimate_id: op.id, p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null,
-      });
+      const args = { p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null };
+      const { error, status } = await forClient("countersign_estimate_as", op, args, () => supabase.rpc("countersign_estimate", { p_estimate_id: op.id, ...args }));
       return run(Promise.resolve({ error, status }));
     }
     case "member.signature":
@@ -1656,7 +1674,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // the balance of that invoice as the server knows it; a replay with the same payment id changes nothing. Not signed on
       // the server → P0001, a refusal: the op is dropped, the phone reloads and the estimate shows its deposit as due again
       // (never a silent «received»). The app inserts no job any more.
-      return run(supabase.rpc("record_estimate_deposit", { p_estimate_id: op.id, p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) }));
+      return run(
+        forClient("record_estimate_deposit_as", op, { p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) }, () =>
+          supabase.rpc("record_estimate_deposit", { p_estimate_id: op.id, p_payment_id: op.paymentId, p_method: op.method, ...methodLabelArg(op.method, op.methodLabel) })),
+      );
     case "invoice.pay":
       return run(
         ins("payments", {

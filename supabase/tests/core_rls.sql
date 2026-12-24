@@ -4115,7 +4115,9 @@ begin
                         'save_customer_people(uuid,jsonb)', 'save_customer_people(uuid,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
                         'save_lead_people(uuid,jsonb)', 'save_lead_people(uuid,jsonb,jsonb)', 'update_customer_checked(uuid,jsonb,jsonb)',  -- #795 PR-2
                         'set_job_tags(uuid,uuid[],uuid[])', 'update_job_checked(uuid,jsonb,jsonb)',  -- #795 PR-3
-                        'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
+                        'send_estimate(uuid,text)', 'send_estimate_to(uuid,uuid,uuid,text)', 'publish_estimate_link_to(uuid,uuid)', 'sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint)',
+                        'accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)',
+                        'record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
                         'set_job_tags(uuid,uuid[])', 'set_location_consent(uuid,boolean)', 'set_member_status(uuid,uuid,text)',
                         'set_my_prefs(uuid,boolean)', 'snooze_attention(uuid,text,timestamp with time zone)', 'set_push_kind(uuid,text,boolean)', 'set_share_location(uuid,boolean)',
                         'sign_estimate_on_site(uuid,text,text)', 'sign_estimate_on_site(uuid,text,text,bigint)',
@@ -27931,6 +27933,207 @@ end $$;
 :as_super
 select tst.ok((select label = 'saved' and property_id = tst.i7('C.place') from public.gutter_measurements where id = tst.i7('M30')) and (select deleted_at is not null from public.properties where id = tst.i7('D.made')), 'T789 a tech''s late save of the measurement follows the lead');
 rollback;
-\echo 'T789 ok'
+\echo 'T789 a lead goes to another client with its draft, visit and measurement ok'
+
+-- ---------------------------------------------------------------- T790 (20261226160000, #5243): an estimate goes, is signed and paid only for the
+-- client the person saw; an op sent again says its first answer. The locks — supabase/tests/lead_link_races.sh.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7900000-0000-4000-8000-000000000001', 'sales790@a.test', '{"full_name":"T790 Sales"}'), ('a7900000-0000-4000-8000-000000000002', 'tech790@a.test', '{"full_name":"T790 Tech"}'),
+  ('a7900000-0000-4000-8000-000000000003', 'office790@a.test', '{"full_name":"T790 Office"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a7900000-0000-4000-8000-000000000001', 'sales', 'active'), ('ca000000-0000-0000-0000-000000000000', 'a7900000-0000-4000-8000-000000000002', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7900000-0000-4000-8000-000000000003', 'office', 'active');
+create temp table t790 (k text primary key, id uuid not null default gen_random_uuid()) on commit drop;
+grant select, insert on t790 to authenticated;
+create function tst.i9(p_k text) returns uuid language plpgsql as $$
+declare v uuid;
+begin
+  select id into v from t790 where k = p_k;
+  if v is null then insert into t790 (k) values (p_k) returning id into v; end if;
+  return v;
+end $$;
+create function tst.t790_client(p_k text) returns void language sql security definer as $$
+  insert into public.customers (id, company_id, display_name, status) values (tst.i9(p_k), 'ca000000-0000-0000-0000-000000000000', 'T790 ' || p_k, 'active');
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values (tst.i9(p_k || '.place'), 'ca000000-0000-0000-0000-000000000000', tst.i9(p_k), p_k || ' St', 'Pasadena', 1);
+$$;
+-- a draft of $400 with a deposit of $100, on a lead
+create function tst.t790_draft(p_k text, p_client text) returns void language plpgsql security definer as $$
+declare co uuid := 'ca000000-0000-0000-0000-000000000000';
+begin
+  insert into public.leads (id, company_id, source_id, contact_name, phone, status) values (tst.i9(p_k || '.lead'), co, '1a000000-0000-0000-0000-000000000001', 'T790 ' || p_k, '+13235557900', 'contacted');
+  insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values (tst.i9(p_k), co, tst.i9(p_client), tst.i9(p_client || '.place'), tst.i9(p_k || '.lead'), 'T790 ' || p_k);
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values (tst.i9(p_k || '.v'), co, tst.i9(p_k), 1, '{"kind":"fixed","cents":10000}');
+  update public.estimates set current_version_id = tst.i9(p_k || '.v') where id = tst.i9(p_k);
+  insert into public.estimate_options (id, company_id, version_id, name) values (tst.i9(p_k || '.o'), co, tst.i9(p_k || '.v'), 'Only');
+  insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents) values (gen_random_uuid(), co, tst.i9(p_k || '.o'), 'labor', 'Work', 1, 40000);
+end $$;
+create function tst.t790_give(p_k text, p_client text) returns void language sql as $$
+  update public.estimates set customer_id = tst.i9(p_client), property_id = tst.i9(p_client || '.place') where id = tst.i9(p_k);
+$$;
+create function tst.t790_send(p_k text, p_client text, p_op text) returns jsonb language sql as $$ select public.send_estimate_to(tst.i9(p_k), tst.i9(p_client), tst.i9(p_op)); $$;
+create function tst.t790_is(p_k text) returns text language sql security definer as $$ select status from public.estimates where id = tst.i9(p_k); $$;
+create function tst.t790_changed(p_sql text, p_msg text) returns void language plpgsql as $$
+declare h text; s text;
+begin
+  begin execute p_sql; exception when others then
+    get stacked diagnostics h = pg_exception_hint, s = message_text;
+    if h is distinct from 'estimate_client_changed' then raise exception 'FAILED (wrong refusal): % — «%» %', p_msg, s, h; end if;
+    return;
+  end;
+  raise exception 'FAILED (expected a refusal): %', p_msg;
+end $$;
+do $$ begin
+  perform tst.t790_client('A'); perform tst.t790_client('B'); perform tst.t790_client('A1'); perform tst.t790_client('A2');
+  perform tst.t790_draft(k, 'A') from unnest(array['E1','E2','E3','E4','E5','E6','E7']) k;
+end $$;
+
+-- С1, С5: the client was changed: no send, no link; nothing written
+:as_owner_a
+select tst.t790_give('E1', 'B');
+select tst.t790_changed($q$select tst.t790_send('E1', 'A', 'op1')$q$, 'T790 С1 the estimate of another client does not go');
+select tst.t790_changed($q$select public.publish_estimate_link_to(tst.i9('E1'), tst.i9('A'))$q$, 'T790 С5 nor is its link made');
+do $$ begin
+  perform tst.ok(tst.t790_is('E1') = 'draft' and (select status = 'contacted' from public.leads where id = tst.i9('E1.lead')), 'T790 С1 nothing is written');
+  perform tst.ok(length(public.publish_estimate_link_to(tst.i9('E1'), tst.i9('B'))) = 48, 'T790 the client of the estimate: the link');
+  perform tst.t790_send('E1', 'B', 'op1b');
+  perform tst.ok(tst.t790_is('E1') = 'sent' and (select status = 'estimate_sent' from public.leads where id = tst.i9('E1.lead')), 'T790 it goes, and its lead with it');
+end $$;
+
+-- С2: merged, once and twice — the same client
+do $$ begin
+  perform public.merge_customers(tst.i9('A1'), tst.i9('A')); 
+  perform tst.t790_send('E2', 'A', 'op2');
+  perform tst.ok(tst.t790_is('E2') = 'sent', 'T790 С2 merged since: the same client');
+  perform public.merge_customers(tst.i9('A2'), tst.i9('A1'));
+  perform tst.t790_send('E3', 'A', 'op3');
+  perform tst.ok(tst.t790_is('E3') = 'sent', 'T790 С2 merged twice');
+end $$;
+
+-- С6: sent, the answer lost, then a draft again and another client: the first answer, nothing changes; a new send of the same person is compared
+do $$ declare r jsonb; begin
+  perform tst.t790_send('E4', 'A2', 'op4');
+  update public.estimates set status = 'draft' where id = tst.i9('E4'); perform tst.t790_give('E4', 'B');
+  r := tst.t790_send('E4', 'A2', 'op4');
+  perform tst.ok((r ->> 'sent')::boolean and tst.t790_is('E4') = 'draft', 'T790 С6 sent again: the first answer, the draft of B is not sent');
+end $$;
+select tst.t790_changed($q$select tst.t790_send('E4', 'A2', 'op4new')$q$, 'T790 С6 a new send is compared');
+select tst.fails_like($q$select tst.t790_send('E4', 'B', 'op4')$q$, 'this op was another one', 'T790 an op id with another client');
+select tst.fails_like($q$select public.send_estimate_to(tst.i9('E4'), null, tst.i9('x'))$q$, 'the client and the op are required', 'T790 no client named');
+select tst.fails_like($q$select public.send_estimate_to(tst.i9('E4'), tst.i9('B'), null)$q$, 'the client and the op are required', 'T790 no op named');
+-- in the Trash since: still the first answer
+do $$ begin
+  perform tst.server($s$update public.estimates set deleted_at = now() where id = tst.i9('E4')$s$);
+  perform tst.ok((tst.t790_send('E4', 'A2', 'op4') ->> 'sent')::boolean, 'T790 С6 deleted since: the first answer');
+end $$;
+
+-- С3: A signed on the phone without a network, the company signed after him and took the deposit; the office gave the estimate to B, who signed
+do $$ begin
+  perform tst.t790_give('E5', 'B'); perform tst.t790_send('E5', 'B', 'op5');
+end $$;
+select tst.t790_changed($q$select public.sign_estimate_on_site_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5s'), 'T790 A', 'M0 0 L7 7', 40000)$q$, 'T790 С3 A does not sign the estimate of B');
+select tst.t790_changed($q$select public.accept_on_site_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5s'), tst.i9('E5.o'), '{}', 'T790 A', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000)$q$, 'T790 С3 …nor accepts it');
+do $$ begin
+  perform tst.ok(public.accept_on_site_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5b'), tst.i9('E5.o'), '{}', 'T790 B', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000)
+               = public.accept_on_site_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5b'), tst.i9('E5.o'), '{}', 'T790 B', 'M0 0 L7 7', true, tst.i9('E5.job'), tst.i9('E5.inv'), 40000), 'T790 С6 accepted again: the first answer');
+  perform tst.ok(tst.t790_is('E5') = 'awaiting_countersign', 'T790 B signs');
+end $$;
+select tst.t790_changed($q$select public.countersign_estimate_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5c'), 'M1 1 L7 7')$q$, 'T790 С3 the company''s signature meant for A is not put under B''s contract');
+do $$ begin
+  perform tst.ok(not exists (select 1 from public.jobs where estimate_id = tst.i9('E5')), 'T790 С3 no job is made');
+  perform tst.ok(public.countersign_estimate_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5c2'), 'M1 1 L7 7', null, tst.i9('E5.job'), tst.i9('E5.inv'))
+               = public.countersign_estimate_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5c2'), 'M1 1 L7 7', null, tst.i9('E5.job'), tst.i9('E5.inv')), 'T790 С6 countersigned again: the first answer');
+  perform tst.ok(tst.t790_is('E5') = 'approved' and exists (select 1 from public.jobs where estimate_id = tst.i9('E5')), 'T790 the company signs for B: the job');
+end $$;
+select tst.t790_changed($q$select public.record_estimate_deposit_as(tst.i9('E5'), tst.i9('A2'), tst.i9('op5d'), tst.i9('pay5'), 'cash')$q$, 'T790 С3 A''s money is not put on B''s invoice');
+do $$ declare r jsonb; begin
+  r := public.record_estimate_deposit_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5d2'), tst.i9('pay5'), 'cash');
+  perform tst.ok(public.record_estimate_deposit_as(tst.i9('E5'), tst.i9('B'), tst.i9('op5d2'), tst.i9('pay5'), 'cash') = r
+                 and (select count(*) = 1 from public.payments where id = tst.i9('pay5')), 'T790 the deposit of B, once');
+end $$;
+
+-- the total: named — compared; not named — the door without it; a repeat of a signature
+do $$ begin perform tst.t790_send('E6', 'A2', 'op6'); perform tst.t790_send('E7', 'A2', 'op7'); end $$;
+select tst.fails_like($q$select public.sign_estimate_on_site_as(tst.i9('E6'), tst.i9('A2'), tst.i9('op6s'), 'T790 A', 'M0 0 L7 7', 39999)$q$, 'the estimate changed%', 'T790 another total');
+do $$ begin
+  perform public.sign_estimate_on_site_as(tst.i9('E6'), tst.i9('A2'), tst.i9('op6s'), 'T790 A', 'M0 0 L7 7');
+  perform public.sign_estimate_on_site_as(tst.i9('E6'), tst.i9('A2'), tst.i9('op6s'), 'T790 A', 'M0 0 L7 7');
+  perform tst.ok(tst.t790_is('E6') = 'awaiting_countersign' and (select count(*) = 1 from public.estimate_approvals where estimate_id = tst.i9('E6')), 'T790 signed without a total, once');
+  perform public.accept_on_site_as(tst.i9('E7'), tst.i9('A2'), tst.i9('op7s'), tst.i9('E7.o'), '{}', 'T790 A', 'M0 0 L7 7', true);
+  perform tst.ok(tst.t790_is('E7') = 'awaiting_countersign', 'T790 accepted without a total');
+end $$;
+
+-- a tech who reads the estimate and may sign contracts: he does not send, the client signs on his device
+:as_super
+update public.memberships set can_sign_contracts = true where user_id = 'a7900000-0000-4000-8000-000000000002';
+do $$ begin
+  perform tst.t790_draft('E8', 'A2');
+  set local session_replication_role = replica;
+  update public.estimates set created_by = 'a7900000-0000-4000-8000-000000000002' where id = tst.i9('E8');
+  set local session_replication_role = origin;
+end $$;
+:as_owner_a
+do $$ begin perform tst.t790_send('E8', 'A2', 'op8'); end $$;
+reset role; set request.jwt.claim.sub = 'a7900000-0000-4000-8000-000000000002'; set role authenticated;
+select tst.fails_like($q$select tst.t790_send('E8', 'A2', 'op8t')$q$, 'only the office or the director sends an estimate', 'T790 a tech does not send');
+do $$ begin
+  perform public.accept_on_site_as(tst.i9('E8'), tst.i9('A2'), tst.i9('op8t'), tst.i9('E8.o'), '{}', 'T790 A', 'M0 0 L7 7', true, null, null, 40000);
+  perform tst.ok(tst.t790_is('E8') = 'awaiting_countersign', 'T790 …the client signs on his device');
+end $$;
+
+-- the link of a draft given to another client opens nothing; the same client, a merge, a draft without a link — as they were
+:as_super
+do $$ begin
+  perform tst.t790_draft(k, 'A2') from unnest(array['L1','L2','L3']) k; perform tst.t790_client('M');
+end $$;
+:as_owner_a
+do $$ declare v1 text; v2 text; n bigint; begin
+  v1 := public.publish_estimate_link(tst.i9('L1')); v2 := public.publish_estimate_link(tst.i9('L2'));
+  select row_version into n from public.estimates where id = tst.i9('L1');
+  perform tst.t790_give('L1', 'B'); perform tst.t790_give('L3', 'B');
+  perform tst.ok(public.estimate_link(tst.i9('L1')) is null and (select link_revoked_at is not null and row_version = n + 1 from public.estimates where id = tst.i9('L1')), 'T790 the link made for the first client opens nothing');
+  perform tst.ok((select link_revoked_at is null from public.estimates where id = tst.i9('L3')), 'T790 no link — nothing is «revoked»');
+  perform public.merge_customers(tst.i9('M'), tst.i9('A2'));
+  perform tst.ok(public.estimate_link(tst.i9('L2')) = v2, 'T790 a merge keeps the link');
+  v2 := public.publish_estimate_link_to(tst.i9('L1'), tst.i9('B'));
+  perform tst.ok(v2 <> v1 and (select link_revoked_at is null from public.estimates where id = tst.i9('L1')), 'T790 B gets a link of his own');
+end $$;
+
+-- who: the doors' own words, and nothing about the client
+create temp table t790_who (uid text, step text) on commit drop;
+grant select on t790_who to authenticated;
+:as_super
+create function tst.t790_who(p_uid text, p_client text) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', p_uid, true);
+  perform tst.t790_send('L3', p_client, 'who' || p_uid);
+  return 'ok';
+exception when others then return sqlstate || ' ' || sqlerrm; end $$;
+:as_owner_a
+do $$ declare no text := '42501 only the office or the director sends an estimate'; u text; begin
+  foreach u in array array['a7900000-0000-4000-8000-000000000001', 'a7900000-0000-4000-8000-000000000002', 'b0000000-0000-0000-0000-000000000001'] loop
+    perform tst.ok(tst.t790_who(u, 'B') = no and tst.t790_who(u, 'A') = no, 'T790 ' || u || ': the door''s refusal, whatever client is named: ' || tst.t790_who(u, 'A'));
+  end loop;
+end $$;
+do $$ begin
+  perform tst.ok(tst.t790_who('a7900000-0000-4000-8000-000000000003', 'B') = 'ok', 'T790 the office sends');
+end $$;
+-- another member's op id is not a pass
+do $$ begin
+  perform set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001', true);
+  perform tst.fails_like($q$select public.send_estimate_to(tst.i9('L3'), tst.i9('B'), tst.i9('whoa7900000-0000-4000-8000-000000000003'))$q$, 'this op was another one', 'T790 another person''s op');
+end $$;
+:as_super
+do $$ declare f text; begin
+  foreach f in array array['public.send_estimate_to(uuid,uuid,uuid,text)', 'public.publish_estimate_link_to(uuid,uuid)', 'public.sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint)',
+    'public.accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'public.countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)', 'public.record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)',
+    'app.estimate_for_client(uuid,uuid,uuid,text)'] loop
+    perform tst.ok(not has_function_privilege('anon', f, 'execute'), 'T790 anon has no ' || f);
+  end loop;
+  perform tst.ok(not has_function_privilege('authenticated', 'app.estimate_for_client(uuid,uuid,uuid,text)', 'execute') and not has_table_privilege('authenticated', 'app.estimate_client_ops', 'select'), 'T790 the journal is closed');
+end $$;
+rollback;
+\echo 'T790 an estimate goes only to the client the person saw ok'
 
 \echo 'ALL TESTS PASSED'

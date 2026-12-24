@@ -58,8 +58,10 @@ exports.run = async (h) => {
   const inv = db.invoices.find((x) => x.number && x.customerId);
   const who = db.customers.find((x) => x.id === inv.customerId).name;
   await open(`/invoice/${inv.id}`, "invoice-screen");
-  h.expect((await line()) === `Счёт · ${inv.number}`, `the invoice: «Счёт · ${inv.number}» over it (${await line()})`);
-  h.expect((await name()).startsWith(who.slice(0, 8)), `the invoice: the client big (${await name()})`);
+  // #5105 (inv1): the number without the kind word, as on the client; big — the job (no job — the client)
+  h.expect((await line()) === inv.number, `the invoice: «${inv.number}» over it (${await line()})`);
+  const big = db.jobs.find((j) => j.id === inv.jobId)?.title || who;
+  h.expect((await name()).startsWith(big.slice(0, 8)), `the invoice: the job big (${await name()})`);
   await h.shot("invoice");
   const v = db.visits.find((x) => x.jobId === "j1") ?? db.visits[0];
   await open(`/visit/${v.id}`, "visit-screen");
