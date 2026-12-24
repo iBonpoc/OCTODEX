@@ -57,6 +57,7 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import type { DB } from "../src/data/types";
 import { sameClient } from "../src/features/clients";
+import { clientOpened } from "../src/data/estimateClient";
 import { NO_UNDO } from "../src/data/undo";
 import { makeSeed } from "../src/data/seed";
 
@@ -309,6 +310,7 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     await settle();
     call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "two"), ...v, clientFrom: v });
     await settle();
+    const opened = clientOpened(est(d, id));
     await go(r);
     expect(saves()[0]).toMatchObject({ ...v, clientFrom: at });
     await refuse("estimate_client_changed");
@@ -320,8 +322,9 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     call(r, "saveEstimate", { id, title: "T", doc: est(d, id).doc, ...at, clientFrom: at, base: est(d, id).serverVersion });
     await settle();
     expect([...saves(), ...waiting()].at(-1)).toMatchObject({ ...at, base: { rowVersion: -1 } });
-    // …and an editor still open with V: «V, as it was opened» is not «nobody touched the client»
-    call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "three"), ...v, clientFrom: v });
+    // …and an editor still open with V (or its draft after a restart): «V, as it was opened» is not «nobody touched the client»
+    expect(opened).toEqual({ ...v, unsent: at });
+    call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "three"), ...v, clientFrom: opened });
     await settle();
     expect([...saves(), ...waiting()].at(-1)).toMatchObject({ ...v, clientFrom: at });
   });
@@ -332,13 +335,71 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     const doc = est(d, id).doc;
     call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "one"), ...v, clientFrom: at });
     await settle();
-    call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "back"), ...at, clientFrom: v });
+    const undo = undoOf(call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "back"), ...at, clientFrom: v }));
     await go(r);
     await refuse("estimate_client_changed");
     expect(cards(r)).toEqual([]);
     const left = [...saves(), ...waiting()];
     expect(left[0]).toMatchObject({ ...at, clientFrom: at, doc: { note: "back" } });
+    // «Вернуть» of the return: it would show the refused client with nothing in the queue — it does nothing
+    undo();
+    await settle();
     expect(est(d, id).customerId).toBe(a);
+    expect([...saves(), ...waiting()].length).toBeGreaterThan(0);
+  });
+  it("«Отменить изменение…» of the stuck choice of V: his lines do not stay in the queue as «nobody touched the client»", async () => {
+    const { r, id, a, d } = await cloud();
+    const at = pair(est(d, id));
+    const [v] = others(d, a);
+    call(r, "saveEstimate", { id, title: "T", doc: priced(est(d, id), "one"), ...v, clientFrom: at });
+    await settle();
+    call(r, "saveEstimate", { id, title: "T", doc: priced(est(d, id), "two"), ...v, clientFrom: { ...v, unsent: at } });
+    await settle();
+    const first = (JSON.parse(storage.get("octo.outbox.v1")!) as { id: string }[])[0]!;
+    expect(call(r, "discardOp", first.id)).toBe(true);
+    await settle();
+    expect(waiting()).toEqual([]);
+  });
+  it("a new estimate and its client changed at once, all without the network: the first save makes it, the second names both clients", async () => {
+    const { r, a, id, d } = await cloud();
+    const at = pair(est(d, id));
+    const [v] = others(d, a);
+    const doc = est(d, id).doc;
+    const made = "e5245000-0000-4000-8000-000000000001";
+    call(r, "saveEstimate", { id: made, title: "T", doc, ...at });
+    await settle();
+    call(r, "saveEstimate", { id: made, title: "T", doc, ...v, clientFrom: at });
+    await settle();
+    const q = waiting().filter((o) => o.id === made);
+    expect(q).toHaveLength(2);
+    expect(q[0]).toMatchObject(at);
+    expect(q[0]).not.toHaveProperty("clientFrom");
+    expect(q[1]).toMatchObject({ ...v, clientFrom: at });
+  });
+  it("«Сделать копию» of the refused edits: to the lead's client now, his tax (exempt — none)", async () => {
+    let to: { customerId: string; propertyId: string } | undefined;
+    const { r, id, a, d } = await cloud("owner", (seed, x) => {
+      const e = seed.estimates.find((y) => y.id === x)!;
+      const c = seed.customers.filter((y) => y.id !== e.customerId && !y.mergedIntoId && seed.properties.some((p) => p.customerId === y.id))[1]!;
+      to = { customerId: c.id, propertyId: seed.properties.find((p) => p.customerId === c.id)!.id };
+      c.taxExempt = true;
+      const lead = seed.leads.find((l) => l.status !== "won")!;
+      Object.assign(lead, to);
+      Object.assign(e, { leadId: lead.id });
+      e.doc!.settings.tax = { ...e.doc!.settings.tax, enabled: true, rateBps: 950 };
+    });
+    const at = pair(est(d, id));
+    const v = others(d, a).find((x) => x.customerId !== to!.customerId)!;
+    call(r, "saveEstimate", { id, title: "T", doc: est(d, id).doc, ...v, clientFrom: at });
+    await settle();
+    await go(r);
+    await refuse("estimate_client_changed");
+    const rid = (valueOf(r).rejectedOps as { id: string }[])[0]!.id;
+    const made = call(r, "copyRejectedEstimate", rid) as { estimateId: string };
+    await settle();
+    const copy = est(d, made.estimateId);
+    expect(pair(copy)).toEqual(to);
+    expect(copy.doc!.settings.tax.enabled).toBe(false);
   });
   it("С9: any other refusal, after its tries: the client and the lines leave together, the words are kept", async () => {
     const { r, id, a, d } = await cloud("owner", (seed, e) => void Object.assign(seed.estimates.find((x) => x.id === e)!, { serverVersion: { versionId: "v1", rowVersion: 2 } }));

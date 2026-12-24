@@ -7,7 +7,7 @@ import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
 import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
-import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateDoc, EstimateTemplate } from "@/data/types";
+import type { CatalogItem, EstimateBase, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
 import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
@@ -62,7 +62,8 @@ import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays"
 import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
-import { draftCtx, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { clientOpened } from "@/data/estimateClient";
+import { draftCtx, editClient, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
@@ -143,19 +144,17 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!draft || existing || !params.leadId) return draft;
     return draftTarget(draft, { customer: (id) => db.customers.some((c) => c.id === id && !c.mergedIntoId), property: (id, cid) => db.properties.some((p) => p.id === id && p.customerId === cid) }, { customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, leadClient: db.leads.find((l) => l.id === params.leadId)?.customerId });
   });
-  // #5245: a draft of an edit that does not say what client it began from (an older build's): the estimate's client now, never a choice
-  // made before he was changed elsewhere
-  const editAt = fromEdit && (fromEdit.clientFrom || !existing) ? fromEdit : undefined;
-  const [customerId, setCustomerId] = useState(editAt?.customerId ?? existing?.customerId ?? kept?.customerId ?? params.customerId ?? leadPlan?.customerId);
-  const [propertyId, setPropertyId] = useState(editAt?.propertyId ?? existing?.propertyId ?? kept?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
+  // #5245: whose estimate it is, and the client the edit began from (the save says whether the person changed him)
+  const [editAt] = useState(() => editClient(existing, fromEdit));
+  const [customerId, setCustomerId] = useState(editAt.customerId ?? kept?.customerId ?? params.customerId ?? leadPlan?.customerId);
+  const [propertyId, setPropertyId] = useState(editAt.propertyId ?? kept?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
   const picked = isPicked(pickedId, customerId, db.customers);
   /** #2381: the estimate's `savedAt` when its edit began (kept in the draft): the conflict is «the store's savedAt ≠ this» */
   const [baseSavedAt, setBaseSavedAt] = useState<string | undefined>(() => (existing ? (fromEdit ? fromEdit.baseSavedAt : markOf(existing)) : undefined));
   // #795: the server's version this edit began from (kept with the edit's draft) — the save carries it, the server refuses one made
   // from an older version (another phone saved meanwhile) instead of writing over it; it moves with baseSavedAt («Мои», «Сбросить»)
   const [baseServer, setBaseServer] = useState<EstimateBase | undefined>(() => (existing ? (fromEdit ? fromEdit.baseServer : existing.serverVersion) : undefined));
-  // #5245: the client and the address this edit began from — the save says whether the person changed them
-  const [clientFrom, setClientFrom] = useState<EstimateClientAt | undefined>(() => (existing ? fromEdit?.clientFrom ?? { customerId: existing.customerId, propertyId: existing.propertyId } : undefined));
+  const [clientFrom, setClientFrom] = useState<EstimateClientOpened | undefined>(editAt.from);
   // E3 (S5t): a template to start from — given by the templates screen, or picked in «С чего начать?»
   const seeCosts = seesCosts(db, store.role, store.mode);
   // #1837: what a write carries — a template's costs the phone holds go into the estimate (and back) unless the server
@@ -1020,7 +1019,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setOpened({ snapshot: draftSnapshot(fresh), restored: false });
     setBaseSavedAt(markOf(live));
     setBaseServer(live.serverVersion);
-    setClientFrom({ customerId: live.customerId, propertyId: live.propertyId });
+    setClientFrom(clientOpened(live));
     setDoc(fresh.doc);
     setCur(Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
     setTitle(fresh.title);

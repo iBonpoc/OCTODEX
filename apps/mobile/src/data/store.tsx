@@ -24,7 +24,7 @@ import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
-import { changesClient, clientOfSave, refusedClientSave, withFirstClient, type RefusedClient } from "./estimateClient";
+import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient } from "./estimateClient";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -175,7 +175,7 @@ import {
   type CreditApplication,
   type CreditNote,
   EstimateBase,
-  EstimateClientAt,
+  EstimateClientOpened,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -594,7 +594,7 @@ interface StoreCtx {
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
    *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
    *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientAt }) => Undo;
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened }) => Undo;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
@@ -1064,8 +1064,6 @@ export function StoreProvider({
   const settingsStale = useRef(new Set<string>());
   /** ops dropped on a conflict: their «Отменить» does nothing (review #374 №2) */
   const deadOps = useRef(new Set<string>());
-  // #5245: the client the server refused for an estimate (an editor may still be open with him)
-  const refusedClients = useRef(new Map<string, RefusedClient>());
   /** #5001: the records of my ops queued in this run (touched), until sent — one gone from the queue unsent (refused, dropped,
    *  taken back) leaves its records to the read (recordOverlay `dropped`) */
   const runTouched = useRef(new Map<string, Touched>());
@@ -1551,18 +1549,19 @@ export function StoreProvider({
           // saves counted for him go with it: one card, the phone has the first client again at once
           const hintOf = (e as { hint?: unknown } | null)?.hint;
           if (changesClient(item.op) && (isRowConflict(e) || hintOf === "estimate_client_changed" || item.tries + 1 >= MAX_TRIES)) {
-            const left = refusedClientSave(outboxRef.current, w, item, dbRef.current);
+            const left = dropClientSave(outboxRef.current, w, item, dbRef.current);
             for (const g of left.gone) {
               opPause.current.delete(g.id);
               deadOps.current.add(g.id);
             }
             outboxRef.current = left.items;
             dropped = true;
-            // gone back to the first client since: that save is the last word and still goes — nothing is lost, no card
-            if (!left.returned) {
+            // gone back to the first client since: that save is the last word and still goes — nothing is lost, no card. Its «Вернуть» would
+            // put back the refused client's lines with nothing in the queue: it does nothing now
+            if (left.back) deadOps.current.add(left.back);
+            else {
               const rej = rejectedOf(left.card, msg, Date.now(), w, hintOf);
               if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
-              for (const g of left.gone) if (g.op.k === "estimate.save") refusedClients.current.set(g.op.id, { to: g.op.customerId, from: item.op.clientFrom });
               dbRef.current = withFirstClient(dbRef.current, item.op);
               setDb(dbRef.current);
             }
@@ -2040,11 +2039,13 @@ export function StoreProvider({
   };
   const discardOp = (id: ID): boolean => {
     const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id).map((o) => o.id)]);
+    const item = outboxRef.current.find((x) => x.id === id);
     // one of them is on its way to the server: it would get there although the card says it will not (review #259 №5)
     // — sent by this window or another (#4367)
     const busy = sendingNow();
     if (busy && gone.has(busy)) return false;
-    outboxRef.current = outboxRef.current.filter((x) => !gone.has(x.id));
+    // #5245: a later return to the first client goes on from him, not from the discarded one
+    outboxRef.current = (item ? dropClientSave(outboxRef.current, whoRef.current, item, dbRef.current).items : outboxRef.current).filter((x) => !gone.has(x.id));
     setOutbox(outboxRef.current);
     // #4367: on the device now, not after the render — the window that sends reads it right before each send
     void outboxTabs.commit(outboxRef.current);
@@ -3510,7 +3511,7 @@ export function StoreProvider({
         // #2406: the client of an estimate that went out is not changed by a save (the screen does not offer it; this is the other way in)
         const { customerId, propertyId, from: clientFrom } = clientOfSave(
           dbRef.current, prev, { customerId: customerId0, propertyId: propertyId0, ...(clientFrom0 ? { from: clientFrom0 } : {}) },
-          !!prev && !canChangeEstimateClient(prev.status), refusedClients.current.get(id),
+          !!prev && !canChangeEstimateClient(prev.status),
         );
         // #1138: a tech makes a new estimate only where the server lets him (estimates_insert — a property he works at);
         // elsewhere it would vanish behind «нет доступа» after saving (demo) or be refused (cloud)
@@ -3535,7 +3536,7 @@ export function StoreProvider({
               ...(prev ?? {}),
               // #5243: the link made for the first client is not the second one's (the server: t28_estimate_link_client)
               ...(prev && prev.customerId !== customerId ? { token: undefined } : {}),
-              id, customerId, propertyId, title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
+              id, customerId, propertyId, clientUnsent: unsentClient(prev, { customerId, propertyId }, clientFrom), title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
               // who made it (the server's created_by: a tech keeps seeing his own, estimates_select — #1138)
               createdBy: prev ? prev.createdBy : d.me,
               savedAt,

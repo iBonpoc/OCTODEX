@@ -751,6 +751,10 @@ export interface EstimateClientAt {
   customerId: ID;
   propertyId: ID;
 }
+/** …and, when that client was chosen on this phone and had not reached the server — the one the server knew */
+export interface EstimateClientOpened extends EstimateClientAt {
+  unsent?: EstimateClientAt;
+}
 
 export interface Estimate {
   id: ID;
@@ -760,6 +764,8 @@ export interface Estimate {
   /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
    *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
   serverVersion?: EstimateBase;
+  /** #5245: this phone's own (never sent, gone with a read): the client was changed here and waits — the one the server knows */
+  clientUnsent?: EstimateClientAt;
   /** who made it (server: estimates.created_by) — a tech sees his own estimate (estimates_select, #1138) */
   createdBy?: ID;
   /** direction of the business (docs/specs/11-trade.md): from the lead, else the client's latest, else the only one */

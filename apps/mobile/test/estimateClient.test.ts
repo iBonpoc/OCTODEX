@@ -4,11 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { changesClient, clientOfSave, refusedClientSave, withFirstClient } from "../src/data/estimateClient";
+import { changesClient, clientOfSave, clientOpened, dropClientSave, unsentClient, withFirstClient } from "../src/data/estimateClient";
 import { withEstimateBase } from "../src/data/estimateBase";
+import { dependentsOf } from "../src/data/outboxDeps";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import { copyMoves, rejectedOf } from "../src/data/outboxRejected";
 import type { DB } from "../src/data/types";
+import { editClient, type EstimateDraft } from "../src/features/estimateDraft";
 import { rejectedHint } from "../src/features/attention";
 import { canChooseSignedMeanwhile } from "../src/features/signedMeanwhileModel";
 
@@ -33,20 +35,36 @@ describe("unit:estimateClient — what a save says", () => {
     // changed here, and a third one is there already: still said, the server decides
     expect(clientOfSave(db, at("B"), { ...at("V"), from: at("A") }, false)).toEqual({ ...at("V"), from: at("A") });
   });
-  it("an editor opened with a client refused since: his lines are never «nobody touched the client»; once he is there — as usual", () => {
-    const refused = { to: "V", from: at("A") };
-    expect(clientOfSave(db, at("B"), { ...at("V"), from: at("V") }, false, refused)).toEqual({ ...at("V"), from: at("A") });
-    expect(clientOfSave(db, at("V"), { ...at("V"), from: at("V") }, false, refused)).toEqual({ ...at("V"), from: at("V") });
-    expect(clientOfSave(db, at("B"), { ...at("B"), from: at("B") }, false, refused)).toEqual({ ...at("B"), from: at("B") });
+  it("an editor opened with a client the server did not have yet: refused or discarded — still said; once he is there — as usual", () => {
+    const from = { ...at("V"), unsent: at("A") };
+    expect(clientOfSave(db, at("B"), { ...at("V"), from }, false)).toEqual({ ...at("V"), from: at("A") });
+    expect(clientOfSave(db, at("V"), { ...at("V"), from }, false)).toEqual({ ...at("V"), from: at("V") });
+    expect(clientOfSave(db, at("B"), { ...at("A"), from }, false)).toEqual({ ...at("B"), from: at("B") });
+    // …the same client given by another phone and read here: nothing is unsent, a later change elsewhere stays
+    expect(clientOfSave(db, at("A"), { ...at("V"), from: at("V") }, false)).toEqual({ ...at("A"), from: at("A") });
+  });
+  it("the estimate remembers the client the server knows, through several changes, until it is his again", () => {
+    expect(unsentClient(at("A"), at("V"), at("A"))).toEqual(at("A"));
+    expect(unsentClient({ ...at("V"), clientUnsent: at("A") }, at("V"), at("V"))).toEqual(at("A"));
+    expect(unsentClient({ ...at("V"), clientUnsent: at("A") }, at("G"), at("V"))).toEqual(at("A"));
+    expect(unsentClient({ ...at("V"), clientUnsent: at("A") }, at("A"), at("V"))).toBeUndefined();
+    expect([unsentClient(at("A"), at("A"), at("A")), unsentClient(undefined, at("A"), undefined)]).toEqual([undefined, undefined]);
+    expect(clientOpened({ ...at("V"), clientUnsent: at("A") })).toEqual({ ...at("V"), unsent: at("A") });
+  });
+  it("a draft of an older build shows the estimate's client now; a draft that says what it began from keeps the choice", () => {
+    const d = { ctx: "edit|e", customerId: "V", propertyId: "V-place" } as unknown as EstimateDraft;
+    expect(editClient(at("B"), d)).toEqual({ ...at("B"), from: at("B") });
+    expect(editClient(at("B"), { ...d, clientFrom: at("A") })).toEqual({ ...at("V"), from: at("A") });
+    expect(editClient(undefined, d)).toEqual(at("V"));
   });
 });
 
 describe("unit:estimateClient — a refused change of the client", () => {
-  const run = (...items: OwnedItem[]) => refusedClientSave(items, me, items[0]!, db);
+  const run = (...items: OwnedItem[]) => dropClientSave(items, me, items[0]!, db);
   it("the saves that go on from the chosen client leave with it, the card is the last of them", () => {
     const r = run(save("1", "A", "V"), save("2", "V", "V"), save("other", "A", "A", "e2"), save("3", "V", "G"), save("4", "G", "G"));
     expect(ids(r.gone)).toEqual(["1", "2", "3", "4"]);
-    expect([r.card.id, ids(r.items), r.returned]).toEqual(["4", ["other"], false]);
+    expect([r.card.id, ids(r.items), r.back]).toEqual(["4", ["other"], undefined]);
   });
   it("a save made with the client the server has stays, and what follows it", () => {
     const r = run(save("1", "A", "V"), save("2", "V", "V"), save("3", "B", "B"), save("4", "B", "V"), save("5", "V", "V"));
@@ -54,8 +72,18 @@ describe("unit:estimateClient — a refused change of the client", () => {
   });
   it("gone back to the first client: that save stays and changes nothing", () => {
     const r = run(save("1", "A", "V"), save("2", "V", "A"), save("3", "A", "A"));
-    expect([ids(r.items), r.returned]).toEqual([["2", "3"], true]);
+    expect([ids(r.items), r.back]).toEqual([["2", "3"], "2"]);
     expect(changesClient(r.items[0]!.op)).toBe(false);
+  });
+  it("only the address changed: an edit after it goes on from it; the first address again — a return", () => {
+    const addr = (id: string, from: string, to: string) => { const o = save(id, "A", "A"); Object.assign(o.op, { propertyId: to, clientFrom: { customerId: "A", propertyId: from } }); return o; };
+    expect(ids(run(addr("1", "p1", "p2"), addr("2", "p2", "p2")).gone)).toEqual(["1", "2"]);
+    expect(run(addr("1", "p1", "p2"), addr("2", "p2", "p1")).back).toBe("2");
+  });
+  it("«Отменить изменение…» of the save that chose the client takes the edits counted for him, not the return", () => {
+    const q = [save("1", "A", "V"), save("2", "V", "V"), save("3", "V", "A")];
+    expect(ids(dependentsOf(q, me, "1"))).toEqual(["2"]);
+    expect(ids(dependentsOf([save("1", "A", "A"), save("2", "A", "A")], me, "1"))).toEqual([]);
   });
   it("a card merged since is the same client; an older build's save goes by its own client; another person's stays", () => {
     const old = save("3", null, "V");

@@ -5,7 +5,8 @@
  * One list per person and company (another person signing in on this phone never sees it); wiped with the account
  * (deleteAccount.ts DEVICE_PREFIXES). Pure parts unit-tested: test/estimateDraft.test.ts.
  */
-import type { EstimateBase, EstimateClientAt, EstimateDoc } from "@/data/types";
+import { clientOpened } from "@/data/estimateClient";
+import type { Estimate, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc } from "@/data/types";
 import { useCallback, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { usePersistentState } from "@/data/persist";
@@ -40,12 +41,22 @@ export interface EstimateDraft {
   /** #795: the server's version the edit began from (Estimate.serverVersion) — the save is checked against it; absent in older drafts */
   baseServer?: EstimateBase;
   /** #5245: the client and the address the estimate had when the edit began (the save says whether the person changed them); absent in older drafts */
-  clientFrom?: EstimateClientAt;
+  clientFrom?: EstimateClientOpened;
   /** #4841: a lead's estimate — the clients the person said «no» to («Новый клиент»): not asked about again */
   notClients?: string[];
   /** #4841: the person chose the client («Тот же клиент», the client's sheet), and the lead's client at that moment (none — it had none) */
   picked?: boolean;
   leadClient?: string;
+}
+const isPair = (x: unknown): x is EstimateClientAt => !!x && typeof (x as EstimateClientAt).customerId === "string" && typeof (x as EstimateClientAt).propertyId === "string";
+/**
+ * #5245: whose estimate the editor shows, and what client the edit began from. A draft that does not say it (an older build's) — the estimate's
+ * client now: it cannot be told whether the person chose the draft's one or he was changed elsewhere since.
+ */
+export function editClient(existing: Pick<Estimate, "customerId" | "propertyId" | "clientUnsent"> | undefined, d: EstimateDraft | undefined): { customerId?: string; propertyId?: string; from?: EstimateClientOpened } {
+  if (!existing) return { customerId: d?.customerId, propertyId: d?.propertyId };
+  const now = clientOpened(existing);
+  return d?.clientFrom ? { customerId: d.customerId ?? now.customerId, propertyId: d.propertyId ?? now.propertyId, from: d.clientFrom } : { customerId: now.customerId, propertyId: now.propertyId, from: now };
 }
 export const MAX_DRAFTS = 10;
 export const DRAFT_DAYS = 30;
@@ -157,7 +168,7 @@ export function cleanDraft(x: unknown): EstimateDraft | null {
     ...(d.baseServer && typeof d.baseServer.versionId === "string" && typeof d.baseServer.rowVersion === "number"
       ? { baseServer: { versionId: d.baseServer.versionId, rowVersion: d.baseServer.rowVersion } } : {}),
     ...(d.clientFrom && typeof d.clientFrom.customerId === "string" && typeof d.clientFrom.propertyId === "string"
-      ? { clientFrom: { customerId: d.clientFrom.customerId, propertyId: d.clientFrom.propertyId } } : {}),
+      ? { clientFrom: { customerId: d.clientFrom.customerId, propertyId: d.clientFrom.propertyId, ...(isPair(d.clientFrom.unsent) ? { unsent: { customerId: d.clientFrom.unsent.customerId, propertyId: d.clientFrom.unsent.propertyId } } : {}) } } : {}),
   };
 }
 export const cleanDrafts = (v: unknown): EstimateDraft[] => (Array.isArray(v) ? v.map(cleanDraft).filter((d): d is EstimateDraft => !!d) : []);

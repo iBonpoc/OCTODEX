@@ -53,6 +53,7 @@ describe("unit:estimateBase — the edit's draft keeps the version it began from
     // #5245: the client the edit began from is kept with it; a broken one is dropped
     const at = { customerId: "c1", propertyId: "p1" };
     expect(cleanDrafts([{ ...d, clientFrom: at }])[0]?.clientFrom).toEqual(at);
+    expect(cleanDrafts([{ ...d, clientFrom: { ...at, unsent: at } }])[0]?.clientFrom).toEqual({ ...at, unsent: at });
     expect(cleanDrafts([{ ...d, clientFrom: { customerId: "c1" } }])[0]).not.toHaveProperty("clientFrom");
   });
 });

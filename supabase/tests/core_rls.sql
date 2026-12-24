@@ -28157,7 +28157,7 @@ begin
   return v;
 end $$;
 do $$ declare co uuid := 'ca000000-0000-0000-0000-000000000000'; k text; begin
-  foreach k in array array['A', 'B', 'V', 'A9', 'V9', 'N', 'X'] loop
+  foreach k in array array['A', 'B', 'V', 'A9', 'V9', 'N', 'X', 'D'] loop
     insert into public.customers (id, company_id, display_name, status, do_not_service_reason, tax_exempt)
     values (tst.i791(k), co, 'T791 ' || k, case when k = 'N' then 'do_not_service' else 'active' end, case when k = 'N' then 'T791' end, k = 'X');
     insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values (tst.i791(k || '.place'), co, tst.i791(k), k || ' St', 'Pasadena', 1);
@@ -28234,6 +28234,10 @@ end $$;
 do $$ begin
   perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'N', 'op7', 'mine')$q$, '%do_not_service%', 'T791 С9 do not service');
   perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'X', 'op8', 'mine', null, true)$q$, '%tax exempt%', 'T791 the tax is checked against the chosen client');
+  -- an address of somebody else, a client in the Trash
+  perform tst.fails_like($q$select public.save_estimate_for_client(tst.i791('E5'), gen_random_uuid(), tst.i791('A'), tst.i791('V'), tst.i791('B.place'), gen_random_uuid(), 'x', '{}', '[]', '[]', '[]')$q$, 'property not found', 'T791 another client''s address');
+  update public.customers set deleted_at = now() where id = tst.i791('D');
+  perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'D', 'op16', 'x')$q$, 'client not found', 'T791 a client in the Trash');
   perform tst.ok(tst.t791_is('E5') = 'A A.place first - v1 - draft', 'T791 С9 nothing is written: ' || tst.t791_is('E5'));
 end $$;
 :as_super
@@ -28255,7 +28259,10 @@ end $$;
 -- a version that went out is not written over; a signed estimate keeps its signature
 do $$ begin
   perform public.send_estimate(tst.i791('E7'), null);
-  perform public.revoke_estimate_link(tst.i791('E7'));
+  -- no base: this phone never read the estimate back — still never another client under what was sent
+  perform tst.t791_no($q$select tst.t791_save('E7', 'A9', 'B', 'op11', 'x')$q$, 'row_version_conflict', 'T791 sent meanwhile');
+  perform tst.ok(tst.t791_is('E7') = 'A9 A.place first - v1 - sent', 'T791 the sent one is as it was: ' || tst.t791_is('E7'));
+  update public.estimates set status = 'draft' where id = tst.i791('E7');
   perform tst.t791_save('E7', 'A9', 'B', 'op11', 'after');
   perform tst.ok(tst.t791_is('E7') = 'B B.place after after v2 after draft', 'T791 a new version: ' || tst.t791_is('E7'));
 end $$;
@@ -28288,7 +28295,7 @@ select tst.t791_no($q$select tst.t791_save('T1', 'B', 'V', 'op15', 'x')$q$, 'est
 select tst.ok(tst.t791_is('T1') = 'B B.place first - v1 - draft', 'T791 С9 the tech''s lines are not written either');
 :as_super
 select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T791 anon has no ' || f)
-  from unnest(array['public.save_estimate_for_client(uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)', 'app.estimate_save_begin(uuid,uuid,uuid,uuid)', 'app.estimate_save_done(uuid,uuid,uuid,jsonb)']) f;
+  from unnest(array['public.save_estimate_for_client(uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)', 'app.estimate_save_begin(uuid,uuid,uuid,uuid,uuid)', 'app.estimate_save_done(uuid,uuid,uuid,jsonb)']) f;
 select tst.ok((select not prosecdef from pg_proc where proname = 'save_estimate_for_client'), 'T791 it runs with the person''s own rights');
 rollback;
 \echo 'T791 a save that changes the client: the client and the lines together, or nothing ok'

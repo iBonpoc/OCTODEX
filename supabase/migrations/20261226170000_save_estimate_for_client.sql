@@ -12,13 +12,20 @@ alter table app.estimate_client_ops add constraint estimate_client_ops_step_chec
 
 -- Locks the estimate and compares, as app.estimate_for_client does for one client. null — not a row this person reads. {"done": …} — this very op
 -- was done: its answer. {} — go on.
-create function app.estimate_save_begin(p_estimate_id uuid, p_from_customer_id uuid, p_customer_id uuid, p_op_id uuid)
+create function app.estimate_save_begin(p_estimate_id uuid, p_from_customer_id uuid, p_customer_id uuid, p_property_id uuid, p_op_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare e public.estimates; o app.estimate_client_ops;
+declare e public.estimates; o app.estimate_client_ops; c public.customers;
 begin
   if p_from_customer_id is null or p_customer_id is null or p_op_id is null then
     raise exception 'both clients and the op are required' using errcode = '22023';
   end if;
+  -- the rights first, without a lock: nobody holds a row he may not read
+  select * into e from public.estimates where id = p_estimate_id;
+  if not found or auth.uid() is null or not (app.is_staff(e.company_id) or app.can_read_estimate(e.id)) or app.sales_foreign_estimate(e.id) then
+    return null;
+  end if;
+  -- the clients, then the estimate: the order of merge_customers and move_lead_client
+  perform 1 from public.customers where id in (p_from_customer_id, p_customer_id) and company_id = e.company_id order by id for key share;
   select * into e from public.estimates where id = p_estimate_id for update;
   if not found or auth.uid() is null or not (app.is_staff(e.company_id) or app.can_read_estimate(e.id)) or app.sales_foreign_estimate(e.id) then
     return null;
@@ -34,10 +41,16 @@ begin
   if e.customer_id not in (select app.merged_chain(p_from_customer_id) union all select app.merged_chain(p_customer_id)) then
     raise exception 'the estimate has another client now' using errcode = '22023', hint = 'estimate_client_changed';
   end if;
+  -- the client who stands for the chosen one now, and an address of his
+  select x.* into c from public.customers x where x.id in (select app.merged_chain(p_customer_id)) and x.merged_into_customer_id is null and x.company_id = e.company_id and x.deleted_at is null;
+  if not found then raise exception 'client not found' using errcode = 'P0002'; end if;
+  if not exists (select 1 from public.properties p where p.id = p_property_id and p.company_id = e.company_id and p.customer_id = c.id) then
+    raise exception 'property not found' using errcode = 'P0002';
+  end if;
   return '{}'::jsonb;
 end;
 $$;
-revoke all on function app.estimate_save_begin(uuid, uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function app.estimate_save_begin(uuid, uuid, uuid, uuid, uuid) from public, anon, authenticated;
 
 create function app.estimate_save_done(p_estimate_id uuid, p_customer_id uuid, p_op_id uuid, p_result jsonb)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -55,7 +68,7 @@ create function public.save_estimate_for_client(p_estimate_id uuid, p_op_id uuid
   p_new_version_id uuid, p_title text, p_version jsonb, p_options jsonb, p_lines jsonb, p_costs jsonb, p_base_version_id uuid default null, p_base_row_version bigint default null)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
-  ok jsonb := app.estimate_save_begin(p_estimate_id, p_from_customer_id, p_customer_id, p_op_id);
+  ok jsonb := app.estimate_save_begin(p_estimate_id, p_from_customer_id, p_customer_id, p_property_id, p_op_id);
   e record;
   v_version uuid;
   v_locked timestamptz;
@@ -69,10 +82,10 @@ begin
   if e.status = 'awaiting_countersign' then
     raise exception 'the client signed the estimate meanwhile' using errcode = '22023', hint = 'estimate_signed_meanwhile';
   end if;
-  if e.status not in ('draft', 'sent', 'viewed') then
+  -- the client of an estimate that went out does not change (#2406): sent from another phone meanwhile, also when this phone knew no version of it
+  if e.status <> 'draft' then
     raise exception 'the estimate was changed on another phone' using errcode = '40001', hint = 'row_version_conflict';
   end if;
-  if e.status <> 'draft' then update public.estimates set status = 'draft' where id = p_estimate_id; end if;
 
   -- a version that went out is not written over: a new one
   v_version := e.current_version_id;
@@ -93,6 +106,6 @@ end;
 $$;
 revoke all on function public.save_estimate_for_client(uuid, uuid, uuid, uuid, uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, uuid, bigint) from public, anon;
 -- the door runs as the person, so the person runs its two steps too (the schema app is not served by the API)
-grant execute on function app.estimate_save_begin(uuid, uuid, uuid, uuid) to authenticated;
+grant execute on function app.estimate_save_begin(uuid, uuid, uuid, uuid, uuid) to authenticated;
 grant execute on function app.estimate_save_done(uuid, uuid, uuid, jsonb) to authenticated;
 grant execute on function public.save_estimate_for_client(uuid, uuid, uuid, uuid, uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, uuid, bigint) to authenticated;
