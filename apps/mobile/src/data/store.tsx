@@ -30,7 +30,7 @@ import { leavesOrphans } from "./undoRefs";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
-import { canArchive, canServe } from "@/features/clients";
+import { canArchive, canServe, sameClient } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
@@ -76,7 +76,7 @@ import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsew
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
-import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, releaseOpsOf, waitingFor } from "./outboxDeps";
+import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
@@ -369,7 +369,7 @@ interface StoreCtx {
    * nothing). Called when the «Send» sheet opens. In the demo — a local token at once. In the cloud: online only; the estimate's own
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
-  publishEstimateLink: (id: ID) => Promise<PublishLink>;
+  publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -520,13 +520,17 @@ interface StoreCtx {
   resetDemo: () => Undo;
   addLead: (l: Omit<Lead, "id" | "status" | "receivedAt">) => { id: ID; undo: Undo };
   addEstimate: (e: Omit<Estimate, "id">) => Undo;
-  sendEstimate: (id: ID, token?: string) => Undo;
+  /** `seen` (#5243) — the client the message went to: the estimate given to another one meanwhile is not sent (NO_UNDO). Never the
+   *  store's client of that moment: a read may have brought another one while the message was being written */
+  sendEstimate: (id: ID, token: string | undefined, seen: ID) => Undo;
+  /** #5243: the estimate is still the client's the person saw (or of the card he was merged into) — asked of the store as it is now, also by a closed screen */
+  estimateStillOf: (id: ID, seen: ID) => boolean;
   payInvoice: (id: ID, method: PaymentMethod) => Undo;
   /** #1558 `receipt`: the picked receipt (`prepPicked`) — a «preparing» one stays on this phone and only its row goes */
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
   /** #2009: correct an expense — `edit` against what the screen opened with (`was`); nothing changed — nothing is written */
   updateExpense: (id: ID, edit: ExpenseEdit, was: ExpenseEdit) => Undo;
-  signEstimate: (id: ID, path: string) => Undo;
+  signEstimate: (id: ID, path: string, seen: ID) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
   /** any amount up to the invoice balance; every payment is a receipt */
@@ -644,7 +648,7 @@ interface StoreCtx {
   addNote: (n: Omit<Note, "id" | "at" | "authorId" | "pinned">) => Undo;
   updateNote: (id: ID, patch: { pinned?: boolean; body?: string; deleted?: boolean }) => Undo;
   /** client's choice + signature (on site or on the client page) → awaiting the company's signature (S8, docs/specs/07 §4) */
-  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">) => Undo;
+  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID) => Undo;
   /* ---- wave E2a: the company signs (docs/specs/07 §2.2 А) ---- */
   /** an employee signs for the company in their own name (S8b): approved, lead won, client active, job, deposit invoice */
   countersignEstimate: (id: ID, signature: string | { savedId: ID }) => Undo;
@@ -1552,6 +1556,17 @@ export function StoreProvider({
             setOutbox(outboxRef.current);
             continue;
           }
+          // #5243: another client's estimate — a refusal the same every time: the card now, not after five tries
+          if ((e as { hint?: unknown } | null)?.hint === "estimate_client_changed") {
+            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+            opPause.current.delete(item.id);
+            deadOps.current.add(item.id);
+            dropped = true;
+            const rej = rejectedOf(item, msg, Date.now(), w, "estimate_client_changed");
+            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            setOutbox(outboxRef.current);
+            continue;
+          }
           if (item.op.k === "est.template.save" && isRowConflict(e)) {
             const { kept, gone } = dropTemplateOps(outboxRef.current, item.op.template.id, w);
             outboxRef.current = kept;
@@ -1673,7 +1688,7 @@ export function StoreProvider({
 
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
-    (id: ID): Promise<PublishLink> =>
+    (id: ID, seen: ID): Promise<PublishLink> =>
       publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
@@ -1683,16 +1698,16 @@ export function StoreProvider({
         },
         // the estimate's own changes go now (not after the «Отменить» window); the other tabs see it at once (outboxTabs)
         release: () => {
-          setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id)));
+          setOutbox((prev) => (outboxRef.current = releaseOpsOf(prev, whoRef.current, id, clientOpsOf(dbRef.current, id))));
           nextTry.current = 0;
           void outboxTabs.commit(outboxRef.current);
         },
         waiting: () => {
-          const w = opsAbout(outboxRef.current, whoRef.current, id);
+          const w = opsAbout(outboxRef.current, whoRef.current, id, clientOpsOf(dbRef.current, id));
           return { count: w.length, stuck: w.some((o) => !!o.stuck) };
         },
         nudge: () => void flush(),
-        rpc: () => publishEstimateLinkRpc(id),
+        rpc: () => publishEstimateLinkRpc(id, seen),
         now: () => Date.now(),
         sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
         waitMs: PUBLISH_WAIT_MS,
@@ -1954,7 +1969,7 @@ export function StoreProvider({
       // payment.record (its reference, a part of the deposit)
       est && fullyPaid && job && role === "sales"
         ? {
-            k: "estimate.deposit", id: est.id, jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
+            k: "estimate.deposit", id: est.id, opId: uid(), jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
             title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           }
         : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}) },
@@ -3383,11 +3398,15 @@ export function StoreProvider({
           { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },
-      sendEstimate: (id, tk) => {
+      estimateStillOf: (id, seen) => sameClient(dbRef.current, seen, dbRef.current.estimates.find((e) => e.id === id)?.customerId),
+      sendEstimate: (id, tk, seen) => {
         // #1113: a tech never sends (the server's send_estimate is the office side's — T142): nothing «sent» on his phone,
         // no link made, nothing queued to be refused
         if (role === "tech") return noop;
         const cur = dbRef.current.estimates.find((e) => e.id === id);
+        // #5243: the message went to `seen`; the estimate is another client's by now
+        if (seen && cur && !sameClient(dbRef.current, seen, cur.customerId)) return NO_UNDO;
+        const customerId = seen ?? cur?.customerId;
         // a revoked token never comes back (the server refuses it too and makes its own)
         const token = (cur?.linkRevokedAt ? undefined : cur?.token) ?? tk ?? newToken();
         return mutate(
@@ -3416,7 +3435,7 @@ export function StoreProvider({
                 : d.leads,
             };
           },
-          { k: "estimate.send", id, token },
+          { k: "estimate.send", id, token, ...(customerId ? { customerId, opId: uid() } : {}) },
         );
       },
       saveEstimateTemplate: (t, opts) => {
@@ -3478,6 +3497,8 @@ export function StoreProvider({
           (d) => {
             const next: Estimate = {
               ...(prev ?? {}),
+              // #5243: the link made for the first client is not the second one's (the server: t28_estimate_link_client)
+              ...(prev && prev.customerId !== customerId ? { token: undefined } : {}),
               id, customerId, propertyId, title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
               // who made it (the server's created_by: a tech keeps seeing his own, estimates_select — #1138)
               createdBy: prev ? prev.createdBy : d.me,
@@ -3502,8 +3523,9 @@ export function StoreProvider({
           { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
-      approveEstimate: (id, a) => {
+      approveEstimate: (id, a, seen) => {
         const e = dbRef.current.estimates.find((x) => x.id === id);
+        if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
         // on site the client signs on an employee's device: only someone who may sign contracts (server: the same)
         if (a.channel === "on_site" && !canCountersign(dbRef.current, dbRef.current.me)) return NO_UNDO;
@@ -3512,7 +3534,7 @@ export function StoreProvider({
         const ids = { jobId: jobOfEstimate(dbRef.current, id)?.id ?? uid(), invoiceId: uid() };
         const now = new Date().toISOString();
         return mutate("estimate.approve", (d) => withTaxSplit(clientSigned(withFrozenTerms(d, id), id, a, ids, now, token), ids.invoiceId), {
-          k: "estimate.approve", id, token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId,
+          k: "estimate.approve", id, customerId: seen ?? e.customerId, opId: uid(), token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId,
           // #1147: on site, the total the client saw (the option with its add-ons, as summarize counts it — the server the same)
           ...(a.channel === "on_site" ? { totalCents: summarize(e.doc, a).totalCents } : {}),
         });
@@ -3531,7 +3553,7 @@ export function StoreProvider({
         return mutate(
           "estimate.countersign",
           (d) => withTaxSplit(companySigned(d, id, { userId: d.me, signature: svg, method: saved ? "saved" : "drawn", title: saved?.title }, ids, now, (x) => (modeRef.current === "demo" ? nextInvoiceNumber(x) : undefined), (x) => (modeRef.current === "demo" ? nextJobNumber(x) : undefined)), ids.invoiceId),
-          { k: "estimate.countersign", id, svg: saved ? undefined : svg, memberSignatureId: saved?.id, jobId: ids.jobId, invoiceId: ids.invoiceId },
+          { k: "estimate.countersign", id, customerId: e.customerId, opId: uid(), svg: saved ? undefined : svg, memberSignatureId: saved?.id, jobId: ids.jobId, invoiceId: ids.invoiceId },
         );
       },
       saveMySignature: (svg, name, title) => {
@@ -4188,7 +4210,9 @@ export function StoreProvider({
         if (!ids.length) return;
         mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => (n.read ? n : { ...n, read: true })) }), { k: "notice.read", ids }); // #5001: only the unread ones change (touched)
       },
-      signEstimate: (id, path) =>
+      signEstimate: (id, path, seen) =>
+        // #5243: another client's by now — the one who signed is not under it
+        (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",
@@ -4205,7 +4229,7 @@ export function StoreProvider({
             };
           },
           {
-            k: "estimate.sign", id, svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
+            k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",
             // #1147: the total the client saw on the phone — the server refuses another (the office changed it meanwhile).
             // Not while this phone's own estimate.add of it is still queued: that op writes its lines' prices as
@@ -4247,7 +4271,7 @@ export function StoreProvider({
             ],
           }),
           {
-            k: "estimate.deposit", id, jobId, invoiceId, paymentId, method, customerId: e.customerId, propertyId: e.propertyId,
+            k: "estimate.deposit", id, opId: uid(), jobId, invoiceId, paymentId, method, customerId: e.customerId, propertyId: e.propertyId,
             title: e.title, totalCents: e.totalCents, depositCents: e.depositCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           },
         );
