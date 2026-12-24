@@ -10,8 +10,9 @@
 --   * change_order_save: a technician's save changes only a change order of his own that nobody else saved since; else
 --     change_order_conflict (the old hint: old builds know it). The same document again is answered as before.
 --   * send_change_order / change_order_link: the client's link is not given to a technician; sending works as before.
---   * change_order_approve: where the sum is not given to a technician (declined; approved and signed), his call is answered by
---     the status, whatever sum it names. While the client can still sign, the sum is checked as before.
+--   * change_order_approve: where the sum is not given to a technician, his call is answered by the status, whatever sum it
+--     names: declined — change_order_locked, signed with somebody else — change_order_conflict. While the client can still sign,
+--     and on a replay of his own approval, the sum is checked as before (another one — change_order_conflict, T515).
 -- An app without the reader gets no change orders for a technician (an empty list) until it is updated; what it sends is taken as
 -- before, the payment on a visit is as before.
 -- Bodies: 20261117990000 (save), 20261117890000 (send; approve — its wrapper only), 20261117920000 (link) — the latest ones, only the marked lines added.
@@ -234,9 +235,12 @@ begin
     if co.status = 'declined' then
       raise exception 'change order: it is %', co.status using errcode = '22023', hint = 'change_order_locked';
     end if;
-    if co.status = 'approved' and exists (select 1 from public.change_order_approvals a
-                                           where a.company_id = co.company_id and a.change_order_id = co.id and a.decision = 'approved' and a.channel in ('on_site', 'portal')) then
-      return app.change_order_approve_as(p_id, p_method, p_signature_svg, p_consent, co.amount_cents, p_row_version, null);
+    if co.status = 'approved'
+       and exists (select 1 from public.change_order_approvals a
+                    where a.company_id = co.company_id and a.change_order_id = co.id and a.decision = 'approved' and a.channel in ('on_site', 'portal'))
+       and not exists (select 1 from public.change_order_approvals a
+                        where a.company_id = co.company_id and a.change_order_id = co.id and a.decision = 'approved' and a.created_by = auth.uid()) then
+      raise exception 'change order: signed meanwhile' using errcode = '22023', hint = 'change_order_conflict';
     end if;
   end if;
   return app.change_order_approve_as(p_id, p_method, p_signature_svg, p_consent, p_expected_cents, p_row_version, null);

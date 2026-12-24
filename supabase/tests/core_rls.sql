@@ -28563,7 +28563,8 @@ reset role; select tst.co_as('794', '13'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
                                 tst.co_doc(tst.co_line('a', '3', 1)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict', 'T794 …sent by him and taken back by the office: the same');
 -- nothing left to sign: the answer is the same whatever sum is named
-select tst.ok((select array_agg(distinct public.change_order_approve(tst.co_id('794', 'a4'), 'manual', null, false, c, null) ->> 'status') from unnest(array[1, 10800]) c) = array['replay']
+select tst.ok((select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a4'), c))) from unnest(array[1, 10800]) c)
+              = array['22023 change_order_conflict']
           and (select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a5'), c))) from unnest(array[1, 10800]) c)
               = array['22023 change_order_locked'], 'T794 a signed and a declined one: answered by the status, not by the sum');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, 1, null)$q$, tst.co_id('794', 'a2'))) = '22023 change_order_conflict',
@@ -28576,6 +28577,14 @@ select tst.ok(public.change_order_approve(tst.co_id('794', 'a1'), 'on_site', '<s
 select tst.ok((public.change_order_approve(tst.co_id('794', 'a3'), 'on_site', '<svg>s</svg>', true, 10800, null) ->> 'signature_added')::boolean, 'T794 agreed by word, the client signs on his phone');
 select tst.ok((select not doc ? 'amount_cents' and doc ->> 'approval_method' = 'manual' and doc ->> 'signed_via' = 'on_site'
                  from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a3')::text), 'T794 …then its sum is not given any more');
+select tst.ok(public.change_order_approve(tst.co_id('794', 'a3'), 'on_site', '<svg>s</svg>', true, 10800, null) ->> 'status' = 'replay', 'T794 the queue sends his signature again: a replay');
+-- the client signed by the link first: his signature is not kept, and he is told so (not a silent replay)
+reset role; select tst.co_tok(tst.co_id('794', 'b2')) as t794_tok \gset
+reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t794_tok', '<svg>s</svg>', true, 1000);
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>t</svg>', true, 1000, null)$q$, tst.co_id('794', 'b2'))) = '22023 change_order_conflict',
+              'T794 signed by the link meanwhile: a conflict');
 -- a completed job
 reset role;
 set session_replication_role = replica;
