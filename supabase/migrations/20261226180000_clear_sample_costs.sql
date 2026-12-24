@@ -4,15 +4,19 @@
 --    whose cost is one of the module's sample prices for its unit (apps/mobile: gutters/canvas/testRates.ts; the numbers here are of the
 --    past and never change). A real cost, a supplier's tax, the markup («as the company» too) and the client's price stay.
 --  - Then the lines of draft estimates on those items, only where the line's cost is that item's made-up one. A typed cost stays; a sent,
---    signed or locked estimate is not touched; no price of a line changes.
+--    signed or locked estimate is not touched; no price of a line changes. The line's item is read from the document (`calc_inputs`): the app
+--    never fills estimate_line_items.catalog_item_id.
 -- Data only: no column, no function (rule 16 — an older phone reads «no cost», as for any item without one).
--- rule16: small (an update of the sample items only — tens per company; DISABLE TRIGGER takes a short lock on catalog_item_costs to the end
--- of the transaction, the phones' writes wait for it, none fails; one block — all or nothing)
+-- rule16: small (an update of the sample items only — tens per company; both price list tables are locked first, in the phones' order, to the
+-- end of the transaction: a cost typed at the same moment is seen or waits, never wiped; the phones' writes wait for it; not taken in 5 s —
+-- the migration fails whole and is run again; one block — all or nothing)
 do $$
 declare
   v_items int;
   v_lines int;
 begin
+  perform set_config('lock_timeout', '5s', true);
+  lock table public.catalog_items, public.catalog_item_costs in share row exclusive mode;
   create temporary table made_up on commit drop as
   select i.id as item_id, i.company_id,
          app.item_price_millicents(c.unit_cost_millicents, c.vendor_tax_bps, 0) as line_cost_cents
@@ -29,10 +33,11 @@ begin
 
   -- the lines first, while the item's made-up cost is known
   delete from public.estimate_line_costs lc
-   using public.estimate_line_items li, public.estimate_options o, public.estimate_versions v, public.estimates e, made_up m
+   using public.estimate_line_items li, public.estimate_options o, public.estimate_versions v, public.estimates e, made_up m,
+         lateral jsonb_path_query(v.calc_inputs, 'lax $.options[*].lines[*]') d
    where li.id = lc.line_item_id and li.company_id = lc.company_id
      and o.id = li.option_id and v.id = o.version_id and e.id = v.estimate_id
-     and m.item_id = li.catalog_item_id and m.company_id = li.company_id
+     and d ->> 'id' = li.id::text and d ->> 'catalogItemId' = m.item_id::text and m.company_id = li.company_id
      and e.status = 'draft' and v.locked_at is null and v.sent_at is null
      and li.line_group = 'material' and lc.unit_cost_cents = m.line_cost_cents;
   get diagnostics v_lines = row_count;

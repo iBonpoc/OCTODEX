@@ -31,9 +31,17 @@ insert into public.estimate_versions (id, company_id, estimate_id, version_no)
 select pg_temp.i(200 + n), 'ca518000-0000-4000-8000-000000000001', pg_temp.i(100 + n), 1 from generate_series(1, 3) n;
 insert into public.estimate_options (id, company_id, version_id, name)
 select pg_temp.i(300 + n), 'ca518000-0000-4000-8000-000000000001', pg_temp.i(200 + n), 'A' from generate_series(1, 3) n;
+-- the lines as the app writes them: catalog_item_id is always null, the item is in the document
+create temporary table upg_lines as select * from (values (1, 1, 1), (2, 1, 2), (3, 1, 1), (4, 1, 3), (5, 1, 4), (6, 2, 1), (7, 3, 1)) x(n, o, it);
 insert into public.estimate_line_items (id, company_id, option_id, position, line_group, catalog_item_id, name, quantity, unit, unit_price_cents)
-select pg_temp.i(400 + n), 'ca518000-0000-4000-8000-000000000001', pg_temp.i(300 + o), n, 'material', pg_temp.i(it), 'line ' || n, 2, 'ea', 1902
-  from (values (1, 1, 1), (2, 1, 2), (3, 1, 1), (4, 1, 3), (5, 1, 4), (6, 2, 1), (7, 3, 1)) x(n, o, it);
+select pg_temp.i(400 + n), 'ca518000-0000-4000-8000-000000000001', pg_temp.i(300 + o), n, 'material', null, 'line ' || n, 2, 'ea', 1902 from upg_lines;
+update public.estimate_versions v set calc_inputs = jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', pg_temp.i(300 + x.o), 'lines', x.ls)))
+  from (select o, jsonb_agg(jsonb_build_object('id', pg_temp.i(400 + n), 'catalogItemId', pg_temp.i(it))) ls from upg_lines group by o) x where v.id = pg_temp.i(200 + x.o);
+-- a draft with a document of a wrong shape: the migration passes it by
+insert into public.estimates (id, company_id, customer_id, property_id, title, status) values
+  (pg_temp.i(109), 'ca518000-0000-4000-8000-000000000001', 'c5180000-0000-4000-8000-0000000000c1', 'c5180000-0000-4000-8000-0000000000d1', 'UPG5146', 'draft');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs) values
+  (pg_temp.i(209), 'ca518000-0000-4000-8000-000000000001', pg_temp.i(109), 1, '{"options": {"lines": "x"}}');
 insert into public.estimate_line_costs (line_item_id, company_id, unit_cost_cents)
 select pg_temp.i(400 + n), 'ca518000-0000-4000-8000-000000000001', c
   -- 1654 = $15 and the supplier's 10.25 %; line 3 has a cost a person typed
