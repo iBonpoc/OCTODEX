@@ -4103,7 +4103,7 @@ begin
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
                         'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
-                        'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)',
+                        'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)', 'move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
@@ -27469,5 +27469,468 @@ select tst.ok((select i.unit_price_cents between 10799 and 10801 and c.unit_cost
                 where i.name = 'T788 other tax'), 'T788 another tax before: the client''s price $108.00 as it was, on the server as on the phone');
 rollback;
 \echo 'T788 ok'
+
+-- ---------------------------------------------------------------- T789 (20261226150000, #4841): the lead goes to another client with its
+-- draft, visit and measurement; the first client is as before the link. The locks — supabase/tests/lead_link_races.sh.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7890000-0000-4000-8000-000000000001', 'office789@a.test', '{"full_name":"T789 Office"}'),
+  ('a7890000-0000-4000-8000-000000000002', 'sales789@a.test', '{"full_name":"T789 Sales"}'),
+  ('a7890000-0000-4000-8000-000000000003', 'tech789@a.test', '{"full_name":"T789 Tech"}'),
+  ('a7890000-0000-4000-8000-000000000004', 'sub789@a.test', '{"full_name":"T789 Sub"}'),
+  ('a7890000-0000-4000-8000-000000000005', 'off789@a.test', '{"full_name":"T789 Off"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a7890000-0000-4000-8000-000000000001', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7890000-0000-4000-8000-000000000002', 'sales', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7890000-0000-4000-8000-000000000003', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7890000-0000-4000-8000-000000000004', 'subcontractor', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7890000-0000-4000-8000-000000000005', 'office', 'disabled');
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = excluded.trial_ends_at;
+create temp table t789 (k text primary key, id uuid not null default gen_random_uuid()) on commit drop;
+grant select, insert on t789 to authenticated;
+create function tst.i7(p_k text) returns uuid language plpgsql as $$
+declare v uuid;
+begin
+  select id into v from t789 where k = p_k;
+  if v is null then insert into t789 (k) values (p_k) returning id into v; end if;
+  return v;
+end $$;
+-- (one transaction: every link here has the same now(); the client and his place are older) a client older than the leads, with one person known by the number p_phone (typed by hand) and a place
+create function tst.t789_client(p_k text, p_phone text, p_status text default 'active') returns void language plpgsql security definer as $$
+declare v uuid := tst.i7(p_k); co uuid := 'ca000000-0000-0000-0000-000000000000';
+begin
+  insert into public.customers (id, company_id, display_name, status, do_not_service_reason, created_at)
+    values (v, co, 'T789 ' || p_k, p_status, case when p_status = 'do_not_service' then 'T789' end, now() - interval '30 days');
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories, created_at) values (tst.i7(p_k || '.place'), co, v, p_k || ' St', 'Pasadena', 1, now() - interval '30 days');
+  if p_phone is not null then
+    insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone) values (tst.i7(p_k || '.main'), co, v, 'T789 ' || p_k, 'main', true, p_phone);
+    insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position) values (co, tst.i7(p_k || '.main'), p_phone, 'mobile', true, 0);
+    update public.customers set primary_contact_id = tst.i7(p_k || '.main') where id = v;
+  end if;
+end $$;
+create function tst.t789_lead(p_k text, p_phone text, p_phone2 text default null, p_email text default null, p_lang text default null) returns void language sql security definer as $$
+  insert into public.leads (id, company_id, source_id, contact_name, phone, phone2, email, language)
+  values (tst.i7(p_k), 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T789 ' || p_k, p_phone, p_phone2, p_email, p_lang);
+$$;
+create function tst.t789_link(p_lead text, p_client text) returns jsonb language sql as $$
+  select public.link_lead_to_client(tst.i7(p_lead), tst.i7(p_client), tst.i7(p_client || '.place'), null, true);
+$$;
+create function tst.t789_move(p_lead text, p_from text, p_to text) returns jsonb language sql as $$
+  select public.move_lead_client(tst.i7(p_lead), tst.i7(p_from), case when p_to is not null then tst.i7(p_to) end, case when p_to is not null then tst.i7(p_to || '.place') end);
+$$;
+create function tst.t789_draft(p_k text, p_lead text, p_client text) returns void language plpgsql as $$
+begin
+  insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values
+    (tst.i7(p_k), 'ca000000-0000-0000-0000-000000000000', tst.i7(p_client), tst.i7(p_client || '.place'), tst.i7(p_lead), 'T789 ' || p_k);
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values (tst.i7(p_k || '.v'), 'ca000000-0000-0000-0000-000000000000', tst.i7(p_k), 1, '{"kind":"none"}');
+  update public.estimates set current_version_id = tst.i7(p_k || '.v') where id = tst.i7(p_k);
+end $$;
+create function tst.t789_visit(p_k text, p_lead text, p_client text) returns void language sql as $$
+  insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at)
+  values (tst.i7(p_k), 'ca000000-0000-0000-0000-000000000000', tst.i7(p_lead), tst.i7(p_client || '.place'), 'inspection', tst.noon(3));
+$$;
+-- the live numbers and emails of a client / of a lead without one, as keys
+create function tst.t789_keys(p_k text) returns text language sql security definer as $$
+  select coalesce(string_agg(distinct k, ' ' order by k), '') from public.contacts c, lateral app.contact_keys(c.id) k
+   where c.deleted_at is null and (c.customer_id = tst.i7(p_k) or (c.customer_id is null and c.lead_id = tst.i7(p_k)));
+$$;
+create function tst.t789_refused(p_lead text, p_from text, p_to text, p_hint text, p_msg text) returns void language plpgsql as $$
+declare h text; s text;
+begin
+  begin
+    perform tst.t789_move(p_lead, p_from, p_to);
+  exception when others then
+    get stacked diagnostics h = pg_exception_hint, s = message_text;
+    if h is distinct from p_hint then raise exception 'FAILED (wrong refusal): % — got «%» %, want %', p_msg, s, h, p_hint; end if;
+    return;
+  end;
+  raise exception 'FAILED (expected a refusal): %', p_msg;
+end $$;
+do $$ begin
+  perform tst.t789_client('A', '+13235557001'); perform tst.t789_client('B', '+13235557002');
+end $$;
+
+-- 1. everything goes: the lead matched A by one number; the link gave A one more number and an email, the request's language and SMS «yes»
+do $$ begin
+  perform tst.t789_lead('L1', '+13235557001', '+13235557101', 'l1@x.test', 'es');
+  update public.contacts set sms_consent_status = 'opted_in' where lead_id = tst.i7('L1');
+end $$;
+:as_owner_a
+do $$ declare r jsonb; begin
+  perform tst.t789_link('L1', 'A');
+  perform tst.ok(tst.t789_keys('A') = 'e:l1@x.test p:3235557001 p:3235557101', 'T789 fixture: the link gave A the lead''s number and email: ' || tst.t789_keys('A'));
+  perform tst.ok((select preferred_language = 'es' and sms_consent_status = 'opted_in' from public.contacts where id = tst.i7('A.main')), 'T789 fixture: … its language and consent');
+  perform tst.t789_draft('E1', 'L1', 'A'); perform tst.t789_draft('E1x', 'L1', 'A');
+  update public.estimates set deleted_at = now() where id = tst.i7('E1x');
+  perform tst.t789_visit('V1', 'L1', 'A');
+  update public.visits set customer_notified_at = now() where id = tst.i7('V1');
+  insert into public.gutter_measurements (id, company_id, lead_id, property_id) values (tst.i7('M1'), 'ca000000-0000-0000-0000-000000000000', tst.i7('L1'), tst.i7('A.place'));
+  -- the sheet «Отправить» was opened: a live link of a draft
+  perform tst.set_token(tst.i7('E1'), 'T789-first-client-link-000001');
+  r := tst.t789_move('L1', 'A', 'B');
+  perform tst.ok((r ->> 'kept')::int = 1 and not (r ->> 'repeat')::boolean and not (r ->> 'tax')::boolean, 'T789 the answer: one number of the lead is A''s own: ' || r::text);
+end $$;
+:as_super
+do $$ begin
+  perform tst.ok((select customer_id = tst.i7('B') and property_id = tst.i7('B.place') from public.leads where id = tst.i7('L1')), 'T789 the lead is at B');
+  perform tst.ok((select bool_and(customer_id = tst.i7('B') and property_id = tst.i7('B.place') and status = 'draft') and count(*) = 2 from public.estimates where lead_id = tst.i7('L1')), 'T789 the draft and the one in the Trash are at B');
+  perform tst.ok((select property_id = tst.i7('B.place') and status = 'scheduled' and customer_notified_at is null from public.visits where id = tst.i7('V1')), 'T789 the visit is at B''s place, «the client is told» is off');
+  perform tst.ok((select property_id = tst.i7('B.place') from public.gutter_measurements where id = tst.i7('M1')), 'T789 the measurement is at B''s place');
+  perform tst.ok(not exists (select 1 from app.estimate_tokens where token = 'T789-first-client-link-000001'), 'T789 the link prepared for A opens nothing');
+  perform tst.ok(tst.t789_keys('A') = 'p:3235557001', 'T789 A keeps his own number only: ' || tst.t789_keys('A'));
+  perform tst.ok((select phone = '+13235557001' and preferred_language is null and language_source is null and language_source_at is null and sms_consent_status = 'unknown' and is_primary
+                    from public.contacts where id = tst.i7('A.main')), 'T789 A''s person as before the link: no language, no «yes» to SMS');
+  perform tst.ok(tst.t789_keys('B') = 'e:l1@x.test p:3235557001 p:3235557002 p:3235557101', 'T789 the lead''s person is at B: ' || tst.t789_keys('B'));
+  perform tst.ok((select meta @> jsonb_build_object('what', 'client', 'from', tst.i7('A'), 'to', tst.i7('B'), 'kept', '1') and meta::text not like '%T789%'
+                    from public.activities where subject_id = tst.i7('L1') and kind = 'edited' and meta ->> 'what' = 'client'), 'T789 the history: ids, no names');
+  perform app.fill_contact_language(tst.i7('A.main'), 'ru');
+  perform tst.ok((select preferred_language = 'ru' from public.contacts where id = tst.i7('A.main')), 'T789 the next request still gives A its language');
+end $$;
+
+-- 2. the same move again changes nothing; an old phone writes for A: refused, or follows the lead
+:as_office_a
+do $$ declare r jsonb; n int := (select count(*) from public.activities where subject_id = tst.i7('L1')); begin
+  r := tst.t789_move('L1', 'A', 'B');
+  perform tst.ok((r ->> 'repeat')::boolean and (select count(*) = n from public.activities where subject_id = tst.i7('L1')), 'T789 a repeat: the same answer, nothing written');
+end $$;
+select tst.fails_like($q$update public.estimates set customer_id = tst.i7('A'), property_id = tst.i7('A.place') where id = tst.i7('E1')$q$, 'the lead went to another client', 'T789 an old edit of the draft does not take it back to A');
+select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', tst.i7('A'), tst.i7('A.place'), tst.i7('L1'), 'T789 old')$q$, 'the lead went to another client', 'T789 a draft made offline for A');
+select tst.fails_like($q$update public.leads set customer_id = tst.i7('A'), property_id = tst.i7('A.place') where id = tst.i7('L1')$q$, 'the lead went to another client', 'T789 an old booking does not take the lead back');
+do $$ begin
+  perform tst.t789_visit('V1b', 'L1', 'A');
+  perform tst.ok((select property_id = tst.i7('B.place') from public.visits where id = tst.i7('V1b')), 'T789 a visit booked offline at A''s place follows the lead');
+  update public.gutter_measurements set property_id = tst.i7('A.place') where id = tst.i7('M1');
+  perform tst.ok((select property_id = tst.i7('B.place') from public.gutter_measurements where id = tst.i7('M1')), 'T789 an old save of the measurement follows the lead');
+  -- #2643: a draft may still be given to a third client by hand
+  perform tst.server($s$select tst.t789_client('C', '+13235557003')$s$);
+  update public.estimates set customer_id = tst.i7('C'), property_id = tst.i7('C.place') where id = tst.i7('E1');
+  perform tst.ok((select customer_id = tst.i7('C') from public.estimates where id = tst.i7('E1')), 'T789 the client of a draft is chosen by hand as before');
+end $$;
+select tst.t789_refused('L1', 'B', 'A', 'lead_estimate_other_client', 'T789 a draft of a third client does not go along');
+do $$ begin
+  update public.estimates set customer_id = tst.i7('B'), property_id = tst.i7('B.place') where id = tst.i7('E1');
+  -- …and back: «вернуть» by a second move; then an old phone of B is the one refused; the first op sent once more is known by its id
+  perform public.move_lead_client(tst.i7('L1'), tst.i7('B'), tst.i7('A'), tst.i7('A.place'), null, false, tst.i7('op'));
+  perform tst.ok((select customer_id = tst.i7('A') from public.leads where id = tst.i7('L1')) and tst.t789_keys('B') = 'p:3235557002', 'T789 back at A, B is clean: ' || tst.t789_keys('B'));
+  perform tst.t789_move('L1', 'A', 'C');
+  perform tst.ok((public.move_lead_client(tst.i7('L1'), tst.i7('B'), tst.i7('A'), tst.i7('A.place'), null, false, tst.i7('op')) ->> 'repeat')::boolean
+                 and (select customer_id = tst.i7('C') from public.leads where id = tst.i7('L1')), 'T789 an op sent again after the lead went on changes nothing');
+end $$;
+select tst.t789_refused('L1', 'A', 'B', 'lead_client_changed', 'T789 the lead is not where the person saw it');
+
+-- 3. a doubt stays: a number typed by hand before the link; the people saved after it; a number another lead names (the intake's: no people)
+:as_super
+do $$ begin
+  perform tst.t789_client('D', '+13235557004'); perform tst.t789_lead('L3', '+13235557104', '+13235557004');
+  insert into public.contact_phones (company_id, contact_id, number, label, position) values ('ca000000-0000-0000-0000-000000000000', tst.i7('D.main'), '+13235557104', 'home', 1);
+  perform tst.t789_client('F', '+13235557005'); perform tst.t789_lead('L4', '+13235557005', '+13235557105');
+  perform tst.t789_client('G', '+13235557006'); perform tst.t789_lead('L5', '+13235557006', '+13235557106');
+end $$;
+:as_office_a
+do $$ declare r jsonb; begin
+  perform tst.t789_link('L3', 'D'); r := tst.t789_move('L3', 'D', 'B');
+  perform tst.ok(tst.t789_keys('D') = 'p:3235557004 p:3235557104' and (r ->> 'kept')::int = 2, 'T789 numbers typed by hand before the link stay: ' || tst.t789_keys('D') || r::text);
+  perform tst.t789_link('L4', 'F');
+  perform public.save_customer_people(tst.i7('F'), jsonb_build_array(jsonb_build_object('id', tst.i7('F.main'), 'name', 'T789 F', 'role', 'main',
+    'phones', '[{"number":"+13235557005","primary":true},{"number":"+13235557105"}]'::jsonb, 'emails', '[]'::jsonb)));
+  r := tst.t789_move('L4', 'F', 'B');
+  perform tst.ok(tst.t789_keys('F') = 'p:3235557005 p:3235557105' and (r ->> 'kept')::int = 2, 'T789 a number the office saved since stays, and is told: ' || r::text);
+end $$;
+:as_super
+insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id)
+  values (tst.i7('L5in'), 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T789 L5in', '+13235557106', tst.i7('G'), tst.i7('G.place'));
+:as_office_a
+do $$ begin
+  perform tst.t789_link('L5', 'G'); perform tst.t789_move('L5', 'G', 'B');
+  perform tst.ok(tst.t789_keys('G') = 'p:3235557006 p:3235557106', 'T789 a number another lead of the client names stays: ' || tst.t789_keys('G'));
+  -- that lead came with its client: at B it has its person, from its own columns
+  perform tst.t789_move('L5in', 'G', 'C');
+  perform tst.ok(tst.t789_keys('C') like '%p:3235557106%', 'T789 a lead of the intake takes its number along');
+end $$;
+
+-- 4. the person who came whole goes back whole; a refusal of SMS stays at both; the next person is the main one; the last one stays
+:as_super
+do $$ begin
+  perform tst.t789_client('H', null); perform tst.t789_lead('L6', '+13235557107'); perform tst.t789_lead('L7', '+13235557108');
+end $$;
+:as_office_a
+do $$ begin
+  perform tst.t789_link('L6', 'H'); perform tst.t789_link('L7', 'H');
+  perform tst.t789_move('L6', 'H', 'B');
+  perform tst.ok(tst.t789_keys('H') = 'p:3235557108' and (select count(*) = 1 from public.contacts where customer_id = tst.i7('H') and is_primary and deleted_at is null)
+                 and (select primary_contact_id = (select id from public.contacts where customer_id = tst.i7('H') and deleted_at is null) from public.customers where id = tst.i7('H')),
+                 'T789 the lead''s person has gone, the next one is the main: ' || tst.t789_keys('H'));
+  perform tst.t789_visit('V7', 'L7', 'H');
+end $$;
+:as_super
+do $$ begin
+  perform tst.t789_client('I', '+13235557009'); perform tst.t789_lead('L8', '+13235557009', '+13235557109');
+end $$;
+:as_office_a
+select tst.t789_link('L8', 'I') is not null as linked \gset
+:as_super
+update public.contacts set sms_consent_status = 'opted_out', sms_opted_out_at = now() where id = tst.i7('I.main');
+:as_office_a
+do $$ begin
+  perform tst.t789_move('L8', 'I', 'C');
+  perform tst.ok((select sms_consent_status = 'opted_out' and sms_opted_out_at is not null from public.contacts where id = tst.i7('I.main'))
+                 and (select bool_and(sms_consent_status = 'opted_out') and count(*) = 1 from public.contacts where customer_id = tst.i7('C') and lead_id = tst.i7('L8') and deleted_at is null),
+                 'T789 a refusal of SMS is at both');
+end $$;
+
+-- a person who came whole and was saved at the client since stays there; the lead has a copy as he came
+:as_super
+do $$ begin perform tst.t789_client('S', null); perform tst.t789_lead('L23', '+13235557123'); end $$;
+:as_office_a
+do $$ declare c uuid; r jsonb; begin
+  perform tst.t789_link('L23', 'S');
+  select id into c from public.contacts where customer_id = tst.i7('S') and deleted_at is null;
+  perform public.save_customer_people(tst.i7('S'), jsonb_build_array(jsonb_build_object('id', c, 'name', 'Office typed', 'role', 'main', 'language', 'es',
+    'phones', '[{"number":"+13235557123","primary":true}]'::jsonb, 'emails', '[]'::jsonb)));
+  r := tst.t789_move('L23', 'S', 'C');
+  perform tst.ok((select name = 'Office typed' and customer_id = tst.i7('S') and is_primary from public.contacts where id = c) and (r ->> 'kept')::int = 1
+                 and (select count(*) = 1 from public.contacts where customer_id = tst.i7('C') and lead_id = tst.i7('L23') and name = 'T789 L23' and deleted_at is null), 'T789 a person the office saved stays with the client, the lead has its own');
+end $$;
+:as_super
+do $$ begin perform tst.t789_client('T', null); perform tst.t789_lead('L31', '+13235557131'); end $$;
+:as_office_a
+do $$ declare c uuid; begin
+  perform tst.t789_link('L31', 'T');
+  select id into c from public.contacts where customer_id = tst.i7('T') and deleted_at is null;
+  perform public.save_customer_people(tst.i7('T'), jsonb_build_array(jsonb_build_object('id', c, 'name', 'T789 L31', 'role', 'main',
+    'phones', '[{"number":"+13235557131","primary":true}]'::jsonb, 'emails', '[]'::jsonb)));
+  perform tst.t789_move('L31', 'T', 'C');
+  perform tst.ok((select customer_id = tst.i7('T') from public.contacts where id = c), 'T789 …also when he was saved with the same words: the office has seen him');
+end $$;
+
+-- 5. a new client; the address the link made goes with it; without a client; from the Archive
+:as_super
+do $$ begin
+  perform tst.t789_client('J', '+13235557010'); perform tst.t789_lead('L9', '+13235557110'); perform tst.t789_lead('L10', '+13235557111'); perform tst.t789_client('K', '+13235557011', 'archived');
+end $$;
+:as_office_a
+do $$ declare r jsonb; begin
+  perform public.link_lead_to_client(tst.i7('L9'), tst.i7('J'), tst.i7('J.made'), '{"address":"9 Lead St","city":"Glendale","state":"CA"}', true);
+  perform tst.t789_draft('E9', 'L9', 'J');
+  r := public.move_lead_client(tst.i7('L9'), tst.i7('J'), tst.i7('N'), tst.i7('N.place'), '{"address":"9 Lead St","city":"Glendale","state":"CA","zip":"91201"}', true);
+  perform tst.ok((select display_name = 'T789 L9' and status = 'prospect' and lead_source_id = '1a000000-0000-0000-0000-000000000001' and number is not null and primary_contact_id is not null
+                    from public.customers where id = tst.i7('N')) and tst.t789_keys('N') = 'p:3235557110', 'T789 the new client is the lead''s person');
+  perform tst.ok((select customer_id = tst.i7('N') and property_id = tst.i7('N.place') from public.estimates where id = tst.i7('E9')), 'T789 the draft is his');
+  perform tst.ok(tst.t789_keys('J') = 'p:3235557010' and (r ->> 'kept')::int = 0, 'T789 nothing of the lead is at J');
+  perform tst.ok((select deleted_at is not null from public.properties where id = tst.i7('J.made')) and (select deleted_at is null from public.properties where id = tst.i7('J.place')), 'T789 the address the link made at J is gone, his own stays');
+  perform tst.ok((public.move_lead_client(tst.i7('L9'), tst.i7('J'), tst.i7('N'), tst.i7('N.place'), '{"address":"9 Lead St","city":"Glendale"}', true) ->> 'repeat')::boolean, 'T789 a new client made once');
+  perform tst.t789_link('L10', 'J');
+  perform tst.t789_move('L10', 'J', null);
+  perform tst.ok((select customer_id is null and property_id is null from public.leads where id = tst.i7('L10')) and tst.t789_keys('L10') = 'p:3235557111' and tst.t789_keys('J') = 'p:3235557010'
+                 and (select count(*) = 1 from public.contacts where lead_id = tst.i7('L10') and customer_id is null and is_primary and role = 'main' and deleted_at is null), 'T789 back without a client: his own people');
+  perform tst.t789_move('L10', 'none', 'K');
+  perform tst.ok((select status = 'active' from public.customers where id = tst.i7('K')) and (select customer_id = tst.i7('K') from public.leads where id = tst.i7('L10')), 'T789 the chosen client of a lead without one, from the Archive: active');
+end $$;
+-- the client made here is merged with the right one, not left empty
+select tst.t789_refused('L9', 'N', 'B', 'lead_client_made_here', 'T789 the client made by the move');
+:as_super
+do $$ begin
+  perform tst.t789_lead('L11', '+13235557112');
+  -- as «Сделать клиентом» of the phone: the client with his own person, then the lead
+  insert into public.customers (id, company_id, display_name, status) values (tst.i7('O'), 'ca000000-0000-0000-0000-000000000000', 'T789 renamed since', 'prospect');
+  insert into public.contacts (company_id, customer_id, name, is_primary, phone) values ('ca000000-0000-0000-0000-000000000000', tst.i7('O'), 'T789 L11', true, '+13235557112');
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values (tst.i7('O.place'), 'ca000000-0000-0000-0000-000000000000', tst.i7('O'), 'O St', 'Pasadena', 1);
+end $$;
+:as_office_a
+select tst.t789_link('L11', 'O') is not null as linked \gset
+select tst.t789_refused('L11', 'O', 'B', 'lead_client_made_here', 'T789 the client the phone made from the lead, renamed since');
+select tst.t789_refused('L11', 'O', null, 'lead_client_made_here', 'T789 …nor left without his lead');
+
+-- 6. linked before the journal: nothing is taken from the client, the lead has its person from its own columns
+:as_super
+do $$ begin
+  perform tst.t789_client('P', '+13235557012'); perform tst.t789_lead('L12', '+13235557012', '+13235557113');
+end $$;
+:as_office_a
+select tst.t789_link('L12', 'P') is not null as linked \gset
+:as_super
+delete from app.lead_client_links where lead_id = tst.i7('L12');
+update public.contacts set sms_consent_status = 'opted_out', sms_opted_out_at = now(), email_unsubscribed_at = now() where id = tst.i7('P.main');
+:as_office_a
+do $$ declare r jsonb; begin
+  r := tst.t789_move('L12', 'P', null);
+  perform tst.ok(tst.t789_keys('P') = 'p:3235557012 p:3235557113' and (r ->> 'kept')::int = 2 and tst.t789_keys('L12') = 'p:3235557012 p:3235557113', 'T789 no journal: P as he is, told; the lead has its numbers: ' || r::text);
+  perform tst.ok((select sms_consent_status = 'opted_out' and sms_opted_out_at is not null and email_unsubscribed_at is not null from public.contacts where lead_id = tst.i7('L12') and customer_id is null and deleted_at is null),
+    'T789 …and the refusal of SMS and email of the same number goes along');
+end $$;
+select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', tst.i7('P'), tst.i7('P.place'), tst.i7('L12'), 'T789 old')$q$, 'the lead went to another client', 'T789 an old draft for P after the lead has no client');
+select tst.fails_like($q$update public.leads set customer_id = tst.i7('P'), property_id = tst.i7('P.place'), status = 'won', won_via = 'manual' where id = tst.i7('L12')$q$, 'the lead went to another client', 'T789 «Сделать клиентом» of an old phone does not take the lead back to P');
+do $$ begin
+  perform tst.t789_link('L12', 'P');
+  perform tst.ok((select customer_id = tst.i7('P') from public.leads where id = tst.i7('L12')), 'T789 …by hand, «Тот же клиент», it goes back');
+end $$;
+
+-- 7. the refusals
+:as_super
+do $$ begin
+  for k in 13 .. 19 loop perform tst.t789_lead('L' || k, '+132355572' || k); end loop;
+  perform tst.t789_client('X', '+13235557013', 'do_not_service');
+  update public.customers set tax_exempt = true where id = tst.i7('B');
+end $$;
+:as_owner_a
+do $$ declare e uuid; begin
+  for k in 13 .. 19 loop perform tst.t789_link('L' || k, 'A'); end loop;
+  perform tst.t789_draft('E13', 'L13', 'A'); perform public.send_estimate(tst.i7('E13'));
+  perform tst.t789_draft('E14', 'L14', 'A'); perform public.send_estimate(tst.i7('E14')); update public.estimates set status = 'draft' where id = tst.i7('E14');
+  perform tst.t789_visit('V15', 'L15', 'A'); perform tst.t789_visit('V16', 'L16', 'A');
+  perform tst.t789_draft('E17', 'L17', 'A'); update public.estimates set deleted_at = now() where id = tst.i7('E17');
+  update public.leads set status = 'won', won_via = 'manual' where id = tst.i7('L18');
+end $$;
+select tst.server($s$update public.visits set status = 'en_route' where id = tst.i7('V15')$s$);
+select tst.t789_refused('L13', 'A', 'B', 'lead_estimate_sent', 'T789 a sent estimate');
+select tst.t789_refused('L14', 'A', 'B', 'lead_estimate_sent', 'T789 sent once, a draft again');
+select tst.t789_refused('L15', 'A', 'B', 'lead_visit_started', 'T789 the tech is on his way');
+select tst.t789_refused('L16', 'A', null, 'lead_unlink_has_work', 'T789 a visit needs a client');
+select tst.t789_refused('L16', 'A', 'X', 'lead_client_no_service', 'T789 a planned visit does not go to «do not service»');
+select tst.t789_refused('L17', 'A', null, 'lead_unlink_trash', 'T789 a draft in the Trash needs a client');
+select tst.t789_refused('L18', 'A', 'B', 'lead_is_won', 'T789 a won lead');
+do $$ begin
+  perform tst.server($s$insert into public.jobs (id, company_id, title, customer_id, property_id, status) values (tst.i7('J19'), 'ca000000-0000-0000-0000-000000000000', 'T789 job', tst.i7('A'), tst.i7('A.place'), 'draft')$s$);
+  perform tst.t789_visit('V19', 'L19', 'A');
+  perform tst.server($s$update public.visits set job_id = tst.i7('J19') where id = tst.i7('V19')$s$);
+end $$;
+select tst.t789_refused('L19', 'A', 'B', 'lead_has_job', 'T789 a visit of a job');
+:as_super
+do $$ begin for k in 24 .. 27 loop perform tst.t789_lead('L' || k, '+132355572' || k); end loop; end $$;
+:as_owner_a
+do $$ begin
+  for k in 24 .. 27 loop perform tst.t789_link('L' || k, 'A'); end loop;
+  insert into public.gutter_measurements (id, company_id, lead_id) values (tst.i7('M24'), 'ca000000-0000-0000-0000-000000000000', tst.i7('L24'));
+  perform tst.t789_visit('V25', 'L25', 'A'); perform tst.t789_visit('V26', 'L26', 'A'); perform tst.t789_visit('V27', 'L27', 'A');
+  insert into public.files (id, company_id, kind, visit_id, customer_id) values (tst.i7('F26'), 'ca000000-0000-0000-0000-000000000000', 'photo', tst.i7('V26'), tst.i7('A'));
+  update public.visits set customer_notified_at = now() where id = tst.i7('V26');
+end $$;
+:as_super
+set session_replication_role = replica;
+insert into public.payments (company_id, customer_id, visit_id, method, amount_cents, status, idempotency_key) values ('ca000000-0000-0000-0000-000000000000', tst.i7('A'), tst.i7('V25'), 'cash', 100, 'succeeded', 't789-pay');
+update public.visits set kind = 'install' where id = tst.i7('V27');
+insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at, deleted_at) values (tst.i7('V26d'), 'ca000000-0000-0000-0000-000000000000', tst.i7('L26'), tst.i7('A.place'), 'inspection', now(), now());
+set session_replication_role = origin;
+:as_owner_a
+select tst.t789_refused('L24', 'A', null, 'lead_unlink_has_work', 'T789 a measurement needs a client');
+select tst.t789_refused('L25', 'A', 'B', 'lead_has_job', 'T789 a payment on the visit');
+reset role; set request.jwt.claim.sub = 'a7890000-0000-4000-8000-000000000002'; set role authenticated;
+select tst.t789_refused('L27', 'A', 'B', 'lead_visit_office', 'T789 a salesman: a visit the office planned');
+do $$ begin
+  perform tst.t789_draft('E26', 'L26', 'A');
+  perform tst.t789_move('L26', 'A', 'B');
+  perform tst.ok((select customer_id = tst.i7('B') from public.estimates where id = tst.i7('E26')) and (select customer_notified_at is null and property_id = tst.i7('B.place') from public.visits where id = tst.i7('V26')),
+    'T789 a salesman moves his own draft and an inspection the client was told of');
+end $$;
+:as_super
+select tst.ok((select customer_id = tst.i7('B') from public.files where id = tst.i7('F26')), 'T789 the photo of the visit is B''s');
+select tst.ok((select property_id = tst.i7('B.place') from public.visits where id = tst.i7('V26d')), 'T789 a removed visit does not keep A''s place');
+:as_owner_a
+select tst.fails_like($q$select public.move_lead_client(tst.i7('L17'), tst.i7('A'), tst.i7('B'), tst.i7('A.place'))$q$, 'property not found', 'T789 the place is B''s own');
+do $$ declare r jsonb; begin
+  perform tst.t789_draft('E16', 'L16', 'A');
+  r := tst.t789_move('L16', 'A', 'B');
+  perform tst.ok((r ->> 'tax')::boolean, 'T789 a draft goes to a client with other tax: told');
+end $$;
+
+-- 8. who: the matrix; one text for «no lead» and «not yours»; a salesman only with his own deals; anon has no function
+:as_super
+do $$ begin perform tst.t789_lead('L20', '+13235557220'); perform tst.t789_lead('L21', '+13235557221'); end $$;
+:as_owner_a
+do $$ begin perform tst.t789_link('L20', 'D'); perform tst.t789_link('L21', 'D'); perform tst.t789_draft('E21', 'L21', 'D'); end $$;
+:as_super
+create function tst.t789_who(p_uid text, p_lead text) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', p_uid, true);
+  begin
+    perform tst.t789_move(p_lead, 'D', 'B');
+    raise exception 'T789 back' using errcode = 'T7890';
+  exception when sqlstate 'T7890' then return 'ok'; when others then return sqlstate || ' ' || sqlerrm; end;
+end $$;
+:as_owner_a
+do $$ declare no text := '42501 lead not found or not allowed'; begin
+  perform tst.i7('B'), tst.i7('B.place'), tst.i7('none');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000001', 'L20') = 'ok', 'T789 the office moves');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000002', 'L20') = 'ok', 'T789 a salesman moves a lead without another''s deal');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000002', 'L21') like '42501 an estimate of this lead%', 'T789 …not one with another''s estimate');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000003', 'L20') = no, 'T789 a tech');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000004', 'L20') = no, 'T789 a subcontractor');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000005', 'L20') = no, 'T789 a disabled member');
+  perform tst.ok(tst.t789_who('b0000000-0000-0000-0000-000000000001', 'L20') = no, 'T789 another company');
+  perform tst.ok(tst.t789_who('a7890000-0000-4000-8000-000000000001', 'none') = no, 'T789 no such lead: the same text');
+end $$;
+:as_owner_b
+do $$ begin
+  perform tst.ok(not app.lead_left(tst.i7('L1'), tst.i7('A')) and app.lead_place(tst.i7('L1'), tst.i7('A.place')) = tst.i7('A.place'), 'T789 another company learns nothing');
+end $$;
+:as_super
+do $$ begin
+  perform tst.ok(not has_function_privilege('anon', 'public.move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)', 'execute')
+    and not has_table_privilege('authenticated', 'app.lead_client_links', 'select') and not has_table_privilege('service_role', 'app.lead_client_links', 'select')
+    and not has_function_privilege('authenticated', 'app.return_lead_people(uuid,uuid,uuid)', 'execute'), 'T789 the journal and the inner functions are closed');
+  perform tst.ok(coalesce(current_setting('app.moving_lead', true), '') = '', 'T789 the mark of the move is off after it');
+end $$;
+
+-- 9. the first client was merged while the phone was offline: the move finds the kept one
+:as_owner_a
+do $$ begin
+  perform tst.server($s$select tst.t789_client('Q', '+13235557014')$s$); perform tst.server($s$select tst.t789_client('R', '+13235557015')$s$);
+  perform tst.server($s$select tst.t789_lead('L22', '+13235557014', '+13235557122')$s$);
+  perform tst.t789_link('L22', 'Q');
+  perform public.merge_customers(tst.i7('R'), tst.i7('Q'));
+  perform tst.t789_move('L22', 'Q', 'C');
+  perform tst.ok((select customer_id = tst.i7('C') from public.leads where id = tst.i7('L22')) and tst.t789_keys('C') like '%p:3235557122%', 'T789 the merged client''s lead moves from the kept one');
+end $$;
+select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', tst.i7('Q'), tst.i7('Q.place'), tst.i7('L22'), 'T789 old')$q$, 'the lead went to another client', 'T789 an old draft for the merged client');
+-- the client was merged after the link, then his person refused SMS and email: the refusal goes along (merged into his person; came whole)
+do $$ begin
+  perform tst.server($s$select tst.t789_client('Y1', '+13235557017')$s$); perform tst.server($s$select tst.t789_client('Y2', '+13235557017')$s$);
+  perform tst.server($s$select tst.t789_client('Z1', null)$s$); perform tst.server($s$select tst.t789_client('Z2', '+13235557133')$s$);
+  perform tst.server($s$select tst.t789_lead('L32', '+13235557017')$s$); perform tst.server($s$select tst.t789_lead('L33', '+13235557133')$s$);
+  perform tst.t789_link('L32', 'Y1'); perform tst.t789_link('L33', 'Z1');
+  perform public.merge_customers(tst.i7('Y2'), tst.i7('Y1')); perform public.merge_customers(tst.i7('Z2'), tst.i7('Z1'));
+  perform tst.server($s$update public.contacts set sms_consent_status = 'opted_out', sms_opted_out_at = now(), email_unsubscribed_at = now() where id in (tst.i7('Y2.main'), tst.i7('Z2.main'))$s$);
+  perform tst.t789_move('L32', 'Y1', null); perform tst.t789_move('L33', 'Z1', null);
+  perform tst.ok((select count(*) = 2 and bool_and(sms_consent_status = 'opted_out' and sms_opted_out_at is not null and email_unsubscribed_at is not null)
+                    from public.contacts where lead_id in (tst.i7('L32'), tst.i7('L33')) and customer_id is null and deleted_at is null), 'T789 a refusal after a merge of the client goes along');
+end $$;
+-- merged twice; and a move sent again after its new client was merged
+do $$ declare r jsonb; begin
+  perform tst.server($s$select tst.t789_client('W', '+13235557016')$s$); perform public.merge_customers(tst.i7('W'), tst.i7('R'));
+  perform tst.server($s$select tst.t789_lead('L28', '+13235557128')$s$); perform tst.t789_link('L28', 'D');
+  perform public.move_lead_client(tst.i7('L28'), tst.i7('D'), tst.i7('N28'), tst.i7('N28.place'), '{"address":"28 St","city":"Glendale"}', true, tst.i7('op28'));
+  perform public.merge_customers(tst.i7('W'), tst.i7('N28'));
+  r := public.move_lead_client(tst.i7('L28'), tst.i7('D'), tst.i7('N28'), tst.i7('N28.place'), '{"address":"28 St","city":"Glendale"}', true, tst.i7('op28'));
+  perform tst.ok((r ->> 'repeat')::boolean, 'T789 sent again after the new client was merged: done already');
+  -- a lead without a client: linked by a move, detached, the first op once more
+  perform tst.server($s$select tst.t789_lead('L29', '+13235557129')$s$);
+  perform public.move_lead_client(tst.i7('L29'), null, tst.i7('D'), tst.i7('D.place'), null, false, tst.i7('op29'));
+  perform tst.t789_move('L29', 'D', null);
+  perform public.move_lead_client(tst.i7('L29'), null, tst.i7('D'), tst.i7('D.place'), null, false, tst.i7('op29'));
+  perform tst.ok((select customer_id is null from public.leads where id = tst.i7('L29')), 'T789 …nor does the first link come back');
+end $$;
+select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, lead_id, title) values ('ca000000-0000-0000-0000-000000000000', tst.i7('Q'), tst.i7('Q.place'), tst.i7('L22'), 'T789 old')$q$, 'the lead went to another client', 'T789 an old draft for a client merged twice');
+-- another's measurement, saved by a tech at the address the link made, which is gone with the move: it follows the lead
+:as_super
+do $$ begin
+  perform tst.t789_lead('L30', '+13235557130');
+  update public.leads set assigned_to = 'a7890000-0000-4000-8000-000000000003' where id = tst.i7('L30');
+end $$;
+:as_owner_a
+do $$ begin
+  perform public.link_lead_to_client(tst.i7('L30'), tst.i7('D'), tst.i7('D.made'), '{"address":"30 St","city":"Glendale"}', true);
+  insert into public.gutter_measurements (id, company_id, lead_id, property_id) values (tst.i7('M30'), 'ca000000-0000-0000-0000-000000000000', tst.i7('L30'), tst.i7('D.made'));
+  perform tst.t789_move('L30', 'D', 'C');
+end $$;
+reset role; set request.jwt.claim.sub = 'a7890000-0000-4000-8000-000000000003'; set role authenticated;
+do $$ begin
+  update public.gutter_measurements set label = 'saved', property_id = tst.i7('D.made') where id = tst.i7('M30');
+end $$;
+:as_super
+select tst.ok((select label = 'saved' and property_id = tst.i7('C.place') from public.gutter_measurements where id = tst.i7('M30')) and (select deleted_at is not null from public.properties where id = tst.i7('D.made')), 'T789 a tech''s late save of the measurement follows the lead');
+rollback;
+\echo 'T789 ok'
 
 \echo 'ALL TESTS PASSED'

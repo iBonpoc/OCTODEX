@@ -91,6 +91,7 @@ const CREATES: Creates = {
   "contact.save": (o) => [o.contact.id], "contact.remove": none,
   "lead.prospect": (o) => [o.customerId, o.contactId, o.propertyId],
   "lead.link": (o) => (o.newProperty ? [o.propertyId] : []),
+  "lead.move": (o) => [...(o.newClient && o.toCustomerId ? [o.toCustomerId] : []), ...(o.newProperty && o.propertyId ? [o.propertyId] : [])],
   "lead.convert": (o) => (o.needCustomer ? [o.customerId, o.contactId, o.propertyId, o.noteId] : [o.noteId]),
   "lead.update": none, "lead.touch": (o) => [o.activityId], "activity.message": (o) => [o.activityId],
   "activity.call": (o) => [o.activityId], "invoice.remind": (o) => [o.activityId], "estimate.remind": (o) => [o.activityId], "lead.close": (o) => [o.activityId],
