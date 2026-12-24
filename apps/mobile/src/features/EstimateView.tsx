@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { space, component } from "@octo/design-tokens";
+import { space } from "@octo/design-tokens";
 import { activeLines, ppmToPctText, taxRatePpm, type CustomOption } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { NO_MONEY } from "@/features/foreignDeal";
@@ -110,7 +110,7 @@ export function EstimateView({
     const more = total - variantTotal(first);
     return (
       <View key={o.id} testID={`est-client-option-${o.id}`}>
-        <Card style={sel ? { borderColor: c.acc, borderWidth: component.selectedBorder } : undefined}>
+        <Card selected={sel}>
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="heading" style={{ flex: 1 }}>
               {o.name}

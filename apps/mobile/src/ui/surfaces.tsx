@@ -124,7 +124,7 @@ export function Card({
     // #4661 (founder 18.12, «Дизайн-аудит GoRix»): a card lying on the flat ground has NO shadow — the shadow is only what floats
     // (a menu, a toast, a sheet, a lifted row); the card stands out by `surf` on `bg` and its `hl` top line
   };
-  if (selected) Object.assign(base, selectedFrame(c), { borderTopColor: c.acc });
+  if (selected) Object.assign(base, selectedFrame(c), { borderTopColor: c.acc, borderTopWidth: component.selectedBorder });
   const edge =
     status && status !== "neutral" ? (
       <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: component.statusEdge, backgroundColor: c.status[status].fill }} />
