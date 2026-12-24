@@ -12,7 +12,7 @@ const SRC = join(__dirname, "..", "src");
 const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
 
 describe("DS §11 п.17: no emptiness on top — a block is `rhythm.blockGap` below the title or the block above it", () => {
-  it("the form column's gap + the block's own top = rhythm.blockGap (20)", () => {
+  it("the form column's gap + the block's own top = rhythm.blockGap", () => {
     expect(FORM_COLUMN_GAP + BLOCK_TOP).toBe(rhythm.blockGap);
     expect(BLOCK_TOP).toBeGreaterThanOrEqual(0);
     // PR А2: the editor's column (EditorScreen, «Новый лид», the client) has its own gap — the block makes up the rest

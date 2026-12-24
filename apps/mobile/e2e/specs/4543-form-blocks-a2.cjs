@@ -1,13 +1,13 @@
 /**
  * e2e 4543 — forms in blocks, PR А2 (DS §11 п.17, founder 13–14.12, «да» 16.12 — вариант А; #4358): «Новый лид» and the client's form.
  * Every view, by testID:
- * - blocks stand rhythm.blockGap (20) apart, the first right under the editor's header;
+ * - blocks stand rhythm.blockGap apart, the first right under the editor's header;
  * - a field in a block keeps its own frame of the field's height, the label inside (#4728, founder 19.12 #4729; was #4358: no frame);
  * - the lead: street and city are rows of their own (not a half each), state and ZIP each its own row too (#4740: «Штат · необязательно» did not fit half a row in RU);
  * - the client: phones and emails are two rows of the «Связь» block; «Сохранить лид» with no phone — the phone row's frame is «bad».
  * Finds things by testID; waits on what it checks.
  */
-const GAP = 20; // rhythm.blockGap
+const GAP = 12; // rhythm.blockGap
 
 exports.run = async (h) => {
   const p = h.page;
