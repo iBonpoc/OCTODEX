@@ -459,10 +459,10 @@ describe("design system: tokens only", () => {
     expect(stale, `fixed — lower its number in PENDING:\n${stale.join("\n")}`).toEqual([]);
   });
 
-  // rule 29 (#5151 п.4): in the estimate's parts a warning line — the icon and the words in a status tone — is
+  // rule 29 (#5151 п.4): in the estimate and on the request page a warning line — the icon and the words in a status tone — is
   // <StatusNote>, never put together by hand (the icon, the gap and where it stands drift from screen to screen)
-  it("the estimate's parts put no warning line together by hand", () => {
-    const own = outsideUi.filter((f) => relative(ROOT, f).startsWith("features/estimate/"));
+  it("the estimate and the request page put no warning line together by hand", () => {
+    const own = outsideUi.filter((f) => /^(features\/estimate\/|app\/estimate\/|app\/f\/)/.test(relative(ROOT, f)));
     expect(own.length).toBeGreaterThan(0);
     const bad = own.filter((f) => /<Icon name="alert"[^>]*\/>\s*(?:<\/?View[^>]*>\s*)?<T\b[^<>]*?\btone="(?:warn|bad)"/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(bad, "use <StatusNote tone=…>").toEqual([]);
