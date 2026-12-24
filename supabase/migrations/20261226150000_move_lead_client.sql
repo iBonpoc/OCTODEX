@@ -647,7 +647,7 @@ begin
   -- the history of the lead: ids only (who sees the lead may not see the clients)
   insert into public.activities (company_id, subject_type, subject_id, kind, actor_id, meta)
   values (v_company, 'lead', l.id, 'edited', auth.uid(),
-          jsonb_strip_nulls(jsonb_build_object('what', 'client', 'from', v_from, 'to', p_to_customer_id, 'kept', nullif(v_kept, 0), 'tax', case when v_tax then true end)));
+          jsonb_strip_nulls(jsonb_build_object('what', 'client', 'from', v_from, 'to', p_to_customer_id, 'kept', nullif(v_kept, 0)::text, 'tax', case when v_tax then '1' end)));
   perform set_config('app.moving_lead', '', true);
   return jsonb_build_object('customer_id', p_to_customer_id, 'property_id', case when p_to_customer_id is not null then p_property_id end, 'repeat', false, 'kept', v_kept, 'tax', v_tax);
 end;

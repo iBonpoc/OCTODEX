@@ -7,6 +7,7 @@
  * only after that window, so Undo simply drops it from the outbox.
  */
 import { clientPropertyFor, leadClientMatch, type LeadClientAnswer } from "@/features/leads";
+import { leadMoveBlock, leadMoveNext, type LeadMovePlan, type LeadMoveTo } from "@/data/leadMove";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
@@ -501,6 +502,8 @@ interface StoreCtx {
   bookLead: (id: ID, at: BookAt, answer?: LeadClientAnswer) => Undo;
   /** #4841 «Тот же клиент»: a lead without a client goes to the chosen existing client (no new one); «Вернуть» takes it back */
   linkLeadToClient: (leadId: ID, customerId: ID, byRule?: boolean) => Undo;
+  /** #4841 «Не тот клиент?»: the lead with its draft and visit goes to another client, a new one or none; NO_UNDO — it may not (`leadMoveBlock` says why) */
+  moveLeadClient: (leadId: ID, to: LeadMoveTo) => Undo;
   /** the office cancels a visit before the tech is on site; S4a / S9a roll the lead / job back (docs/specs/03 §4) */
   cancelVisit: (id: ID, reason: CancelReason, text?: string) => Undo;
   /** #2066 «Клиента нет дома»: the visit's own tech (or the office), at the door — before the work; no undo after it is sent */
@@ -2119,6 +2122,26 @@ export function StoreProvider({
     return plan ? writeLeadLink(l, plan, !byRule) : NO_UNDO;
   };
 
+  const moveLeadClient = (leadId: ID, to: LeadMoveTo): Undo => {
+    const d0 = dbRef.current;
+    const l = d0.leads.find((x) => x.id === leadId);
+    // only the office and sales (the server: app.is_staff); a lead without a client is linked, not moved
+    if (!l?.customerId || role === "tech" || leadMoveBlock(d0, l, to)) return NO_UNDO;
+    const chosen = to && to !== "new" ? d0.customers.find((c) => c.id === to.customerId && !c.mergedIntoId) : undefined;
+    if (to && to !== "new" && (!chosen || chosen.id === l.customerId)) return NO_UNDO;
+    const own = chosen ? clientPropertyFor(d0, chosen.id, l) : undefined;
+    const ids = { customerId: chosen?.id ?? uid(), contactId: uid(), propertyId: own?.id ?? uid() };
+    const made = leadProspect(l, ids, d0);
+    const plan: LeadMovePlan = to ? { customerId: ids.customerId, propertyId: ids.propertyId, ...(to === "new" ? { customer: made.customer } : {}), ...(own ? {} : { property: made.property }) } : {};
+    const at = { activityId: uid(), at: new Date().toISOString() };
+    return mutate("lead.move", (d) => leadMoveNext(d, l.id, plan, at), {
+      k: "lead.move", leadId: l.id, moveId: uid(), fromCustomerId: l.customerId,
+      ...(to ? { toCustomerId: ids.customerId, propertyId: ids.propertyId } : {}),
+      ...(plan.property ? { newProperty: { address: l.address ?? "", city: l.city, state: l.state, zip: l.zip } } : {}),
+      ...(plan.customer ? { newClient: true } : {}),
+    });
+  };
+
   /**
    * #1112: where a lead's estimate goes, WITHOUT writing anything — the builder opens on it; the client is made only when
    * the estimate is saved (leadTarget, one «Вернуть» for both). The lead has a client: its ids. None yet: the prospect
@@ -3550,6 +3573,7 @@ export function StoreProvider({
       },
       leadEstimateTarget: (leadId, want, answer) => leadTarget(leadId, want, answer),
       linkLeadToClient,
+      moveLeadClient,
       leadEstimatePlan: (leadId, want, answer) => leadPlan(leadId, want, answer),
       // #1138: may the person make a new estimate at this property (a tech: where he works — estimates_insert); a module
       // asks before it writes anything for an estimate (review of #1169 Б1)

@@ -45,6 +45,11 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       merge_already_merged: "clientDup.rej.merged",
       customer_merged: "clientDup.rej.cardMerged",
       client_owes: "clients.rej.owes",
+      // #4841: the lead goes to another client (migration 20261226150000, db T789)
+      lead_client_changed: "leadMove.rej.changed", lead_client_made_here: "leadMove.rej.madeHere", lead_is_won: "leadMove.rej.won", lead_estimate_sent: "leadMove.rej.sent",
+      lead_has_job: "leadMove.rej.job", lead_visit_started: "leadMove.rej.visit", lead_estimate_other_client: "leadMove.rej.otherClient",
+      lead_estimate_not_yours: "leadMove.rej.notYours", lead_unlink_has_work: "leadMove.rej.unlinkWork", lead_unlink_trash: "leadMove.rej.unlinkTrash",
+      lead_client_no_service: "leadMove.rej.noService",
       // #3639: a tech's write on a property deleted meanwhile (migration 20261117820000, db T493)
       property_deleted: "sync.rej.propertyDeleted",
       // «Доп. работы» (spec 82, #3131; migrations 20261117840000, 20261117860000)

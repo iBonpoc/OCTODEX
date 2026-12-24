@@ -27520,7 +27520,7 @@ do $$ begin
   perform tst.ok((select phone = '+13235557001' and preferred_language is null and language_source is null and language_source_at is null and sms_consent_status = 'unknown' and is_primary
                     from public.contacts where id = tst.i7('A.main')), 'T789 A''s person as before the link: no language, no «yes» to SMS');
   perform tst.ok(tst.t789_keys('B') = 'e:l1@x.test p:3235557001 p:3235557002 p:3235557101', 'T789 the lead''s person is at B: ' || tst.t789_keys('B'));
-  perform tst.ok((select meta @> jsonb_build_object('what', 'client', 'from', tst.i7('A'), 'to', tst.i7('B'), 'kept', 1) and meta::text not like '%T789%'
+  perform tst.ok((select meta @> jsonb_build_object('what', 'client', 'from', tst.i7('A'), 'to', tst.i7('B'), 'kept', '1') and meta::text not like '%T789%'
                     from public.activities where subject_id = tst.i7('L1') and kind = 'edited' and meta ->> 'what' = 'client'), 'T789 the history: ids, no names');
   perform app.fill_contact_language(tst.i7('A.main'), 'ru');
   perform tst.ok((select preferred_language = 'ru' from public.contacts where id = tst.i7('A.main')), 'T789 the next request still gives A its language');
