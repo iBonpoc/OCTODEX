@@ -5,6 +5,7 @@ import { findJob } from "@/data/jobs";
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { hidesPrices } from "@/features/techPrices";
 import { canOpen } from "@/nav/roles";
 import { rhythm, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -141,7 +142,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // заново» — while the client has not heard of a change (after the sending and the last message about it, `remindersOf`);
   // the message is the client's language (rule 7) and is logged in their feed as a message about this invoice
   const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
-  const showParts = hasChangeOrderParts(parts);
+  // #5146: the technician — what to take and what is paid, not the sums of the parts
+  const noPrice = hidesPrices(store.role);
+  const showParts = !noPrice && hasChangeOrderParts(parts);
   const changes = invoiceChanges(db, inv);
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
@@ -258,7 +261,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       testID="invoice-balance"
       label={paid ? t("proto.money.paidFull") : `${t("inv.balance")} · ${whatInLine}`}
       figure={money(paid ? inv.paidCents : balance)}
-      aside={paid ? undefined : [t("c5105.billSum", { sum: money(inv.totalCents) }), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
+      aside={paid ? undefined : [...(noPrice ? [] : [t("c5105.billSum", { sum: money(inv.totalCents) })]), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
       note={
         [
           // paid: how it came in and the day it was paid in full — a credit closes an invoice later than its last money (#5190)
@@ -266,7 +269,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
           paid && inv.paidAt ? t("c5105.paidOn", { when: day(inv.paidAt) }) : undefined,
           // no step (sales with no way to write) — no bar and no line under a step: the due day stands here
           !paid && !main ? t("card.hint.due", { date: due }) : undefined,
-          !paid && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
+          !paid && !noPrice && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
         ]
           .filter(Boolean)
           .join(" · ") || undefined
@@ -337,7 +340,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const body = (
     <GroupedList>
       {barMode ? null : underSum}
-      {changes.length ? (
+      {changes.length && !noPrice ? (
         // #3852 (design review): the change, why it matters and «Отправить заново» — one message in one card (DS §17); once the
         // client has been told, the change stays as a plain fact line, no status tone
         <Card>

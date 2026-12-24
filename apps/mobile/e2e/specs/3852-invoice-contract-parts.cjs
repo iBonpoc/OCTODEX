@@ -65,6 +65,15 @@ exports.run = async (h) => {
   h.expect(inv0.totalCents + 45000 === (await h.db()).invoices.find((i) => i.id === "i2").totalCents && !!job0, "the same invoice, the new sum");
   await h.shot("resent");
 
+  // #5146: the technician — what to take, not the sums of the parts
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/invoice/i2");
+  h.expect(await waited(tid("invoice-balance").waitFor({ timeout: 8000 })) && /\$\d/.test(await tid("invoice-balance").innerText()), "the tech: «к оплате» of the invoice stays");
+  h.expect((await p.getByTestId("invoice-parts").count()) === 0 && (await p.getByTestId("invoice-changed").count()) === 0, "the tech: no sums of the estimate and the change orders");
+  h.expect(!/Сч[её]т \$/.test(await tid("invoice-balance").innerText()), "the tech: no total of the invoice beside it");
+  await h.shot("tech");
+  await h.seed("octo.role.v1", "director");
+
   // /p/: the demo estimate EST-0006 signed, its job with change order №1 +$450.00 (what the server sends: contract_total, change_orders)
   const TOKEN = "demo0handyman0estimate0000000001";
   await h.seed("octo.e2e.noop", 1);

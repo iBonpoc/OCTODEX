@@ -5,6 +5,7 @@
  * reads (server: app.is_staff). A change below what is invoiced is refused here and on the server (db T69).
  */
 import { cashOr, foreignJob } from "@/features/foreignDeal";
+import { hidesPrices } from "@/features/techPrices";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
@@ -50,6 +51,8 @@ export function JobLinesBlock({ job }: { job: Job }) {
   // #4986 PR-3: another person's deal of a salesman — «—» for every sum, no change of a line
   const foreign = foreignJob(db, job.id);
   const money = (cents: number) => cashOr(foreign, cents, money0);
+  // #5146: the technician — what to do and how much of it, no price of a line
+  const noPrice = foreign || hidesPrices(store.role);
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [orig, setOrig] = useState<Draft | null>(null);
@@ -117,15 +120,15 @@ export function JobLinesBlock({ job }: { job: Job }) {
             <View key={l.id} testID={`job-line-${l.id}`}>
               <ListRow
                 title={l.name}
-                subtitle={`${shownLineQty(l.quantity)}${foreign ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
-                right={foreign ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
+                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable ? "" : ` · ${t("job5.lines.noTax")}`}`}
+                right={noPrice ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
                 minHeight={component.rowCompact}
               />
             </View>
           ))}
           {/* #5105: the technician reads the lines, never the job's totals */}
-          {foreign || store.role === "tech" ? null : (<>
+          {noPrice ? null : (<>
           <Divider />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>

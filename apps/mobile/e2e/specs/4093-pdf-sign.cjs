@@ -48,6 +48,6 @@ exports.run = async (h) => {
   // the signature's place is there, greyed with the reason (#4093 п.б: never hidden) — at the end of the estimate
   await tid("sign-after-send").waitFor({ timeout: 8000 });
   h.expect(/после того, как офис отправит смету/.test(await tid("sign-after-send").innerText()), "the reason at the signature's place");
-  h.expect((await count("est-act-pdf")) === 1, "the PDF under the name");
+  h.expect((await count("est-act-pdf")) === 0, "#5146: no PDF for the technician — it has the prices");
   await h.shot("tech-draft");
 };

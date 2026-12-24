@@ -23,7 +23,8 @@ exports.run = async (h) => {
 
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/e6");
-  await tid("est-act-pdf").waitFor({ timeout: 8000 });
+  // #5146: the office's estimate has no prices for him, nor its PDF
+  await tid("est-no-prices").waitFor({ timeout: 8000 });
   if (await p.getByTestId("estimate-screen-more").locator("visible=true").count()) {
     const tech = await menu();
     h.expect(!tech.includes("est-act-revoke"), `the technician: no «Отозвать ссылку» (${tech.join(", ")})`);
