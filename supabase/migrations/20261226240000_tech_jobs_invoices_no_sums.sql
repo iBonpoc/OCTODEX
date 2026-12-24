@@ -2,14 +2,15 @@
 -- technician reads his jobs and their invoices without sums; what he takes on a visit comes ready from public.visit_dues, as before,
 -- and he takes the money as before (record_visit_payment). After 20261226230000 (estimates).
 --   * jobs_select, invoices_select: the office side as before; the technician's branch is gone.
---   * public.tech_jobs(company), public.tech_invoices(company): the same jobs (app.tech_reads_job — a live visit of his) and their sent
+--   * public.tech_jobs(company), public.tech_invoices(company): the same jobs (app.tech_job_ids — a live visit of his) and their sent
 --     and void invoices, as (id, doc) by a WHITE list: no sum, no tax but the job's rate (his own change order is counted with it).
 --     Of an invoice: is it paid (payment_status), is a
 --     payment of it on its way (no sum — an extra signed then makes an invoice of its own), the day it is due, what it is for.
 --   * job_tags_select, custom_field_values_select asked whether the reader sees the job — by the jobs table: his part is asked by the same
 --     rule now, or his tags and fields would be gone.
 --   * app.tg_payment_not_void looked for the void invoice with the payer's own rights: a technician does not read invoices any more,
---     so it asks app.invoice_is_void. --   * app.tg_payment_not_above_balance, app.tech_can_record_payment: a technician pays into a sent invoice only, not a recurring one — the
+--     so it asks app.invoice_is_void.
+--   * app.tg_payment_not_above_balance, app.tech_can_record_payment: a technician pays into a sent invoice only, not a recurring one — the
 --     ones visit_dues gives him; the balance is compared for such a payment only.
 -- An app without the readers gets no jobs and no invoices for a technician until it is updated; his visits stay.
 -- Bodies: 20261220180000 (jobs_select), the payment's three — the latest ones, only the marked lines.
@@ -17,17 +18,23 @@
 -- Rule 18: revoke all from public, anon; execute to authenticated.
 -- Test: core_rls.sql T796.
 
-create function app.tech_reads_job(p_job_id uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.jobs j where j.id = p_job_id and j.deleted_at is null and app.has_role(j.company_id, array['tech']))
-     and app.is_job_assignee(p_job_id);
+-- the jobs a technician reads (a live visit of his), once per statement: a policy asks «is it in the set», never a function per row
+create function app.tech_job_ids()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select distinct j.id
+    from public.visit_assignees a
+    join public.visits v on v.id = a.visit_id and v.deleted_at is null and v.job_id is not null
+    join public.jobs j on j.id = v.job_id and j.company_id = v.company_id and j.deleted_at is null
+   where a.user_id = (select auth.uid()) and a.deleted_at is null
+     and j.company_id in (select m.company_id from public.memberships m
+                           where m.user_id = (select auth.uid()) and m.role = 'tech' and m.status = 'active' and m.deleted_at is null);
 $$;
 create function app.invoice_is_void(p_company_id uuid, p_invoice_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.invoices i where i.id = p_invoice_id and i.company_id = p_company_id and i.status = 'void');
 $$;
-revoke all on function app.tech_reads_job(uuid), app.invoice_is_void(uuid, uuid) from public, anon;
-grant execute on function app.tech_reads_job(uuid), app.invoice_is_void(uuid, uuid) to authenticated;
+revoke all on function app.tech_job_ids(), app.invoice_is_void(uuid, uuid) from public, anon;
+grant execute on function app.tech_job_ids(), app.invoice_is_void(uuid, uuid) to authenticated;
 -- (the payment's trigger runs with the writer's rights: a server job too)
 grant execute on function app.invoice_is_void(uuid, uuid) to service_role;
 
@@ -37,14 +44,13 @@ alter policy invoices_select on public.invoices using (
   app.has_role(company_id, array['owner', 'admin', 'office'])
   or (app.has_role(company_id, array['sales']) and app.sales_deal_invoice(id)));
 alter policy job_tags_select on public.job_tags using (
-  (app.is_staff(company_id) and exists (select 1 from public.jobs j where j.id = job_tags.job_id and j.company_id = job_tags.company_id))
-  or (app.has_role(company_id, array['tech']) and app.tech_reads_job(job_id)));
+  exists (select 1 from public.jobs j where j.id = job_tags.job_id and j.company_id = job_tags.company_id)
+  or job_id in (select app.tech_job_ids()));
 alter policy custom_field_values_select on public.custom_field_values using (
   app.is_member(company_id)
   and (exists (select 1 from public.customers c where c.id = custom_field_values.entity_id and c.company_id = custom_field_values.company_id)
-       or (app.is_staff(company_id)
-           and exists (select 1 from public.jobs j where j.id = custom_field_values.entity_id and j.company_id = custom_field_values.company_id))
-       or (app.has_role(company_id, array['tech']) and app.tech_reads_job(entity_id))));
+       or exists (select 1 from public.jobs j where j.id = custom_field_values.entity_id and j.company_id = custom_field_values.company_id)
+       or entity_id in (select app.tech_job_ids())));
 
 create function public.tech_jobs(p_company_id uuid)
 returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
@@ -129,6 +135,8 @@ begin
   select total_cents, paid_cents, credited_cents into v_total, v_paid, v_credited from public.invoices
    where id = new.invoice_id and company_id = new.company_id for update;
   if not found then return new; end if;
+  -- #5146: …and a credit is not his to move: the office side's payment may take its place, his is what is left to take
+  if auth.uid() is not null and not app.is_staff(new.company_id) then v_credited := 0; end if;
   -- #3867: the credits give way to the money (never more than they are: an overpayment is refused below as before)
   -- only money that came (succeeded): a payment on its way never takes a credit's place (it may fail — security-check Ж-в)
   if new.status = 'succeeded' and new.amount_cents > v_total - v_paid and v_credited > 0 and new.amount_cents <= v_total - (v_paid - v_credited) then

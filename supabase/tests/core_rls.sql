@@ -28899,6 +28899,20 @@ select tst.ok((select count(distinct tst.co_err(format($q$insert into public.pay
   from (values ('a void one', :'t796_void'::uuid, 'succeeded', tst.co_id('796', '13')), ('a draft', tst.co_id('796', '71'), 'succeeded', tst.co_id('796', '13')),
                ('a recurring one', tst.co_id('796', '79'), 'succeeded', tst.co_id('796', '13')), ('a sent one, the money on its way', :'t796_dep'::uuid, 'pending', tst.co_id('796', '13')),
                ('a sent one, taken by another', :'t796_dep'::uuid, 'succeeded', tst.co_id('796', '12'))) x(what, i, st, who);
+-- an invoice closed by a credit: a payment that is refused later (no visit) tells nothing of its sum either
+reset role;
+set session_replication_role = replica;
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, payment_status, total_cents, paid_cents, credited_cents, sent_at)
+values (tst.co_id('796', '80'), tst.co_id('796', '01'), 'INV-C', tst.co_id('796', '21'), tst.co_id('796', '31'), 'standalone', 'sent', 'paid', 7000, 7000, 7000, now());
+set session_replication_role = origin;
+select tst.co_as('796', '13'); set role authenticated;
+select tst.ok((select count(distinct tst.co_err(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, 'cash', %s, 'succeeded', 'k4', %L)$q$,
+                         tst.co_id('796', '78'), tst.co_id('796', '01'), tst.co_id('796', '80'), tst.co_id('796', '21'), c, tst.co_id('796', '13')))) = 1 from unnest(array[1, 7000, 7001, 100000000]) c), 'T796 a credited one: the answer does not depend on the sum');
+reset role;
+set session_replication_role = replica;
+delete from public.invoices where id = tst.co_id('796', '80');
+set session_replication_role = origin;
+select tst.co_as('796', '13'); set role authenticated;
 select tst.ok(tst.cnt(format('select 1 from public.payments where id = %L', tst.co_id('796', '78'))) = 0, 'T796 …no payment is left behind');
 select tst.ok(public.record_visit_payment(tst.co_id('796', '41'), tst.co_id('796', '74'), tst.co_id('796', '75'), 'cash', null, 90000, null,
                 jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('796', '75'), 'invoice_id', :'t796_dep', 'amount_cents', 20000), jsonb_build_object('payment_id', tst.co_id('796', '76'), 'amount_cents', 70000))) ->> 'status' = 'paid',
