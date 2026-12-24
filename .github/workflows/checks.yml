@@ -546,9 +546,17 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: node scripts/flakyIssue.cjs flaky-in
 
+  # The night also runs the app against a real Supabase (cloud.yml) on this very commit: the phone batch (release.yml) starts
+  # only from a green nightly «Checks», so it never goes out with a red or missing cloud run (CHECKS §9).
+  cloud:
+    name: Cloud scenarios (the night)
+    needs: pause
+    if: needs.pause.outputs.light != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
+    uses: ./.github/workflows/cloud.yml
+
   checks:
     name: checks
-    needs: [pause, changes, fast, unit, bundle, build-web, e2e, rule22, scenarios, numbers]
+    needs: [pause, changes, fast, unit, bundle, build-web, e2e, rule22, scenarios, numbers, cloud]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -606,6 +614,10 @@ jobs:
           [ "${{ needs.scenarios.result }}" != "failure" ] && [ "${{ needs.scenarios.result }}" != "cancelled" ] || { echo "::error::scenarios=${{ needs.scenarios.result }}"; exit 1; }
           # numbers (#2099) runs on pull requests only, like rule22
           [ "${{ needs.numbers.result }}" != "failure" ] && [ "${{ needs.numbers.result }}" != "cancelled" ] || { echo "::error::numbers=${{ needs.numbers.result }}"; exit 1; }
+          # the night (the phone batch starts from it): the cloud scenarios of this commit must be green, not just «not red»
+          if [ "${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly) }}" = "true" ]; then
+            [ "${{ needs.cloud.result }}" = "success" ] || { echo "::error::cloud=${{ needs.cloud.result }}: без зелёных облачных спек ночь красная и на телефон ничего не уходит"; exit 1; }
+          fi
           [ "${{ needs.fast.result }}" = "success" ] && [ "${{ needs.unit.result }}" = "success" ] && [ "$e2e" = "success" ] && [ "$bundle" = "success" ] || { echo "::error::changes=${{ needs.changes.result }} fast=${{ needs.fast.result }} unit=${{ needs.unit.result }} bundle=${{ needs.bundle.result }} build-web=${{ needs.build-web.result }} e2e=${{ needs.e2e.result }}"; exit 1; }
 
   # A red nightly run opens (or adds to) one issue, so the director sees it in the morning (docs/ai/CHECKS.md §1).
