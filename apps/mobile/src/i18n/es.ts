@@ -7453,7 +7453,7 @@ export const es: Dict = {
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "obligatorio",
   "ds.fields.required": "Campos obligatorios",
-  "ds.fields.requiredHint": "El asterisco: sin este campo no se guarda. Los demás campos no llevan marca.",
+  "ds.fields.requiredHint": "* — sin este campo no se guarda. Los demás campos no llevan marca.",
   "form.oneOf.name": "Se necesita uno de los dos: nombre o empresa",
   "form.oneOf.reach": "Se necesita uno de los dos: teléfono o correo",
   "form.oneOf.address": "Se necesita uno de los dos: calle o ciudad",

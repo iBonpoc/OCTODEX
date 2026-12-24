@@ -1138,9 +1138,9 @@ export function registerFloatField(...fields: unknown[]) {
  * floating label (`float`). Returns the field with its label inside, or null: the caller then draws the caption above as before
  * (chips, a select, a date, a stepper, a row, a field in a `View`, several children; `floatsInside`).
  */
-export function labelInside(label: string, children: ReactNode): ReactElement | null {
+export function labelInside(label: string, children: ReactNode, required?: boolean): ReactElement | null {
   if (!floatsInside(children, FLOAT_FIELDS)) return null;
-  return cloneElement(children as ReactElement<{ float?: boolean; label?: string }>, { float: true, label });
+  return cloneElement(children as ReactElement<{ float?: boolean; label?: string; required?: boolean }>, { float: true, label, ...(required ? { required } : null) });
 }
 
 /* ---------- Stepper: − value + (buttons 36, hit 44) ---------- */

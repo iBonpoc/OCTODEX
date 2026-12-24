@@ -120,7 +120,7 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
           )}
         </Field>
         {to && jobs.length > 1 ? (
-          <Field label={t("w6.msg.job")}>
+          <Field label={t("w6.msg.job")} required>
             <ChoiceChips<string> value={jobId ?? ""} onChange={setJobId} items={jobs.map((j) => ({ key: j.id, label: j.label }))} />
           </Field>
         ) : null}

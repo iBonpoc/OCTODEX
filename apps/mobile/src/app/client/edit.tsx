@@ -34,7 +34,7 @@ import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { FieldRow } from "@/ui/pairs";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { Anchored, useRequiredForm, oneOfHint } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 
 /**
@@ -86,7 +86,10 @@ export default function EditClient() {
   const snap = JSON.stringify([name, phones.map((x) => [x.number, x.label]), emails.map((e) => e.address), address, city, sourceId, billingOwn, billing, taxExempt, taxNote, lang]);
   const [first] = useState(snap);
   const dirty = snap !== first;
-  const form = useRequiredForm(requiredIds("client/edit.tsx"), { clientName: t("form.oneOf.name"), ...(creating ? { reach: t("form.oneOf.reach"), address: t("form.oneOf.address") } : null) });
+  const form = useRequiredForm(requiredIds("client/edit.tsx"), {
+    clientName: oneOfHint(t("form.oneOf.name"), name.first, name.last, name.company),
+    ...(creating ? { reach: oneOfHint(t("form.oneOf.reach"), ...phones.map((x) => x.number), ...emails.map((e) => e.address)), address: oneOfHint(t("form.oneOf.address"), address, city) } : null),
+  });
   // #5119: a client who may be there already is asked about before a new one is made; the form is left only after the answer
   const match = useNewClientMatch();
   const leave = useRef<(() => void) | null>(null);

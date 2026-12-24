@@ -7454,7 +7454,7 @@ export const ru = {
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "обязательно",
   "ds.fields.required": "Обязательные поля",
-  "ds.fields.requiredHint": "Звёздочка — без этого поля не сохранить. У остальных пометки нет.",
+  "ds.fields.requiredHint": "* — без этого поля не сохранить. У остальных пометки нет.",
   "form.oneOf.name": "Нужно одно из двух: имя или компания",
   "form.oneOf.reach": "Нужно одно из двух: телефон или email",
   "form.oneOf.address": "Нужно одно из двух: улица или город",

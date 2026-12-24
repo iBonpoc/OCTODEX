@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REQUIRED_FORMS, requiredIds, SHEET_REQUIRED } from "../src/features/requiredFields";
-import { requiredOf } from "../src/ui/requiredLogic";
+import { oneOfHint, requiredOf } from "../src/ui/requiredLogic";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
@@ -45,6 +45,17 @@ describe("which fields are required", () => {
     expect(requiredOf(el({ children: [null, el({ place: { required: true } })] }))).toBe(true);
     expect(requiredOf(el({ field: { required: false } }))).toBe(false);
     expect(requiredOf("text")).toBe(false);
+  });
+});
+
+describe("a «one of» group's words", () => {
+  it("are said only while ALL its fields are empty", () => {
+    expect(oneOfHint("one of", "", "  ")).toBe("one of");
+    expect(oneOfHint("one of", "(555) 555-0100", "")).toBeUndefined();
+    expect(oneOfHint("one of", "", "a@example.com")).toBeUndefined();
+  });
+  it("every group's screen asks `oneOfHint`, never the bare words", () => {
+    for (const p of ["app/client/edit.tsx", "app/job/new.tsx", "app/f/[token].tsx"]) expect(src(p), p).not.toMatch(/(?<!oneOfHint\()t\("form\.oneOf\./);
   });
 });
 

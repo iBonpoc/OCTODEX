@@ -63,6 +63,9 @@ export function mayFocusFirst<T>(atSubmit: T | null, now: T | null): boolean {
   return now === null || now === atSubmit;
 }
 
+/** #5229: the words of a «one of» group are said only while ALL its fields are empty */
+export const oneOfHint = (text: string, ...values: string[]): string | undefined => (values.some((v) => v.trim()) ? undefined : text);
+
 /** #5229: does the content under a caption hold a required field? (`required`, or the form's binding `field` / `place`) */
 export function requiredOf(node: unknown): boolean {
   if (Array.isArray(node)) return node.some(requiredOf);

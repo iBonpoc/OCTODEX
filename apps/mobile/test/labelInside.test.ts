@@ -37,7 +37,7 @@ describe("floatsInside", () => {
 describe("#3760 wiring (source)", () => {
   const src = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
   it("the forms' caption wrappers ask labelInside first", () => {
-    expect(src("src/features/fields.tsx")).toMatch(/labelInside\(label, children\)/);
+    expect(src("src/features/fields.tsx")).toMatch(/labelInside\(label, children, required\)/);
     for (const p of ["src/features/EventForm.tsx", "src/features/VisitForm.tsx", "src/features/comms/CallSheet.tsx", "src/features/comms/MessageSheet.tsx", "src/features/tasks/TaskSheet.tsx"]) {
       expect(src(p), p).toMatch(/CaptionField as Field/);
     }

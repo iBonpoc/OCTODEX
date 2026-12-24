@@ -19,6 +19,7 @@ import { Button, StatusChip, TextField } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { ToggleRow } from "@/ui/toggleRow";
+import { oneOfHint } from "@/ui/requiredForm";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, Empty, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
@@ -178,7 +179,7 @@ export default function NewJob() {
   return (
     <>
     <Screen form title={t("job3.newJob")} back={guard.back}>
-      <SectionTitle title={t("job3.new.client")} />
+      <SectionTitle title={t("job3.new.client")} required />
       {client ? (
         <Card>
           <RowView style={{ justifyContent: "space-between" }}>
@@ -200,7 +201,7 @@ export default function NewJob() {
             <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" required />
           </Labeled>
           <Labeled label={t("co.phone")}>
-            <TextField type="phone" value={phone} onChangeText={setPhone} placeholder="(555) 555-0100" icon="phone" hint={t("form.oneOf.reach")} />
+            <TextField type="phone" value={phone} onChangeText={setPhone} placeholder="(555) 555-0100" icon="phone" hint={oneOfHint(t("form.oneOf.reach"), phone, email)} />
           </Labeled>
           <Labeled label={t("co.email")}>
             <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" />

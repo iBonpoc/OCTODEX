@@ -10,7 +10,7 @@ import { RequiredMark } from "./requiredMark";
 import { FieldGroupAnchorCtx, scrollToGroup, type GroupAnchor } from "./fieldGroupAnchor";
 import { afterBlur, afterEdit, errorsOf, firstProblem, mayFocusFirst, type Check, type Problem } from "./requiredLogic";
 
-export { scrollTargetY, firstProblem, type Problem } from "./requiredLogic";
+export { scrollTargetY, firstProblem, oneOfHint, type Problem } from "./requiredLogic";
 
 /**
  * Required fields of a form (DS §11 п.3–4, спека редактора сметы Р10): the main button is always on; pressed with an empty

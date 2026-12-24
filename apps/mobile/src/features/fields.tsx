@@ -18,7 +18,7 @@ export function Labeled({ label, children, flex = 1, required }: { label: string
   // in a column of fields (`FieldGroup`) the field takes its own height; in a row it shares the width (#1411)
   const column = useFieldColumn();
   // #3760 wave 1 (DS §11 п.5): one text field — its label goes inside it and moves up (the floating label); no caption over it
-  const inside = labelInside(label, children);
+  const inside = labelInside(label, children, required);
   if (inside) return <View style={{ flex: column ? undefined : flex }}>{inside}</View>;
   return (
     <View style={{ flex: column ? undefined : flex, gap: space[1] }}>
@@ -45,7 +45,7 @@ function Captioned({ label, children, required }: { label: string; children: Rea
 
 /** a field of a sheet's form: as `Labeled`, but it takes its own height (no sharing of a row's width) */
 export function CaptionField({ label, children, required }: { label: string; children: ReactNode; required?: boolean }) {
-  const inside = labelInside(label, children);
+  const inside = labelInside(label, children, required);
   if (inside) return inside;
   return (
     <View style={{ gap: space[1] }}>

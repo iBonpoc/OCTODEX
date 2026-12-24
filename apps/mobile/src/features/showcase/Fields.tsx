@@ -6,8 +6,7 @@ import * as Clipboard from "expo-clipboard";
 import { useI18n } from "@/i18n";
 import { Labeled, MoneyField, usePercentWords, useWrongNumbers, WholeField } from "@/features/fields";
 import { MarkupInput } from "@/features/CompanyMarkupField";
-import { FieldError, FieldHint, useRequiredForm } from "@/ui/requiredForm";
-import { RequiredMark } from "@/ui/requiredMark";
+import { FieldError, FieldHint, oneOfHint, useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { Button, TextField } from "@/ui/controls";
 import { namedError } from "@/ui/floatLabelRule";
@@ -98,13 +97,12 @@ export function FieldsSection() {
       <FieldGroup title={t("ds.fields.required")} testID="showcase-required">
         <T v="caption" tone="mut">
           {t("ds.fields.requiredHint")}
-          <RequiredMark on />
         </T>
         <TextField type="name" float required value={fName} onChangeText={setFName} label={t("ds.fields.floatName")} testID="showcase-required-name" />
         <TextField type="name" required value={fName} onChangeText={setFName} placeholder={t("ds.fields.floatName")} testID="showcase-required-bare" />
         <SelectField<"a"> required label={t("ds.select.unit")} value={null} items={[{ key: "a", label: "ft" }]} onChange={() => {}} testID="showcase-required-select" />
         <TextField type="phone" float value={fPhone} onChangeText={setFPhone} label={t("ds.fields.floatPhone")} />
-        <FieldHint text={t("form.oneOf.reach")} testID="showcase-required-hint" />
+        <FieldHint text={oneOfHint(t("form.oneOf.reach"), fPhone)} testID="showcase-required-hint" />
       </FieldGroup>
       {/* DS §11 п.17 (#4728, founder 19.12 #4729): a form block is a group with its title — each field in its own frame, the label inside,
           as on every form (was #4358: rows of one card with no frames) */}
