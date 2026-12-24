@@ -264,6 +264,23 @@ export function catalogPrice(cost: UnitCost, vendorTaxBps = 0, markupBps = 0): n
   return roundCents(unitCostDec(cost).mul(bps(vendorTaxBps).add(1)).mul(bps(markupBps).add(1)));
 }
 
+/**
+ * #5146 А4: the markup that makes a typed client price — the other way round of `catalogPrice`. Basis points, half up; the price
+ * the card then shows is `catalogPrice` with it (from a cost of about $100 up one basis point is more than a cent, so it may
+ * differ from the typed one by a few cents). `below` — the price is under the cost with tax (a markup is never negative);
+ * `over` — past `maxBps`; `nocost` — no cost to count from.
+ */
+export function markupBpsForPrice(cost: UnitCost, vendorTaxBps: number, priceCents: number, maxBps = CATALOG_MARKUP_MAX_BPS): { ok: true; bps: number } | { ok: false; why: "nocost" | "below" | "over" } {
+  const base = unitCostDec(cost).mul(bps(vendorTaxBps).add(1));
+  if (base.lte(0)) return { ok: false, why: "nocost" };
+  // at the cost itself (as whole cents show it) — no markup
+  const cost0 = roundCents(base);
+  if (priceCents === cost0) return { ok: true, bps: 0 };
+  if (priceCents < cost0) return { ok: false, why: "below" };
+  const m = dec(priceCents).div(base).sub(1).mul(10000).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
+  return m > maxBps ? { ok: false, why: "over" } : { ok: true, bps: m };
+}
+
 /** #2437 (the founder, 13.12.2026): the company's markup on bought materials when it has set none — 15 % */
 export const DEFAULT_COMPANY_MATERIAL_MARKUP_BPS = 1500;
 /**

@@ -31,7 +31,7 @@ describe("DS §11 п.17: no emptiness on top — a block is `rhythm.blockGap` be
 describe("DS §11 п.17: a screen moved to blocks keeps every form group a block (the list only grows)", () => {
   /** file → the exact number of `<FieldGroup block` in it; a plain `<FieldGroup` left among them fails where the file is all blocks */
   const MOVED: Record<string, { block: number; plain: number }> = {
-    "app/catalog/[id].tsx": { block: 3, plain: 0 },
+    "app/catalog/[id].tsx": { block: 4, plain: 0 },
     // «Сметы и оплата» (documents) — 5 blocks; the other sections of the file (profile, address, insurance, brand, people) — next PRs
     "app/company/[section].tsx": { block: 3, plain: 10 }, // #4740: «Язык документов» taken off (founder #4691), the markup in the row of «Новые сметы»
     // PR А2: «Новый лид» (Кто · Адрес работ · Что нужно) and the client (Кто · Связь · Адрес · Ещё; on an existing one — tax and billing too)

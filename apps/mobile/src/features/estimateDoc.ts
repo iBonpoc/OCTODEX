@@ -228,7 +228,8 @@ export function catalogUnitPrice(it: CatalogItem): number {
 /** Our cost per unit incl. supplier tax (hidden from the client). */
 export function catalogUnitCost(it: CatalogItem): number | undefined {
   if (it.costCents === undefined) return undefined;
-  return catalogPrice(it.costCents, it.vendorTaxBps ?? 0, 0);
+  // #5146: the supplier's tax is a material's — one left on an item that became a labour or a service is not added
+  return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
 /** Lines from a catalog item; a kit expands into its components (each lands in its own group). */

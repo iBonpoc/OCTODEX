@@ -15,6 +15,8 @@ exports.run = async (h) => {
   const est = s.db.estimates.find((e) => (e.status === "draft" || e.status === "sent") && e.customerId && e.doc);
   h.expect(!!est, "the demo has a draft or sent estimate");
   await h.go(`/estimate/${est.id}`);
+  // #5146: the field comes after the consent
+  await tid("sign-consent").last().click();
   const pad = tid("signature-pad").last();
   await pad.waitFor({ timeout: 8000 });
   await pad.scrollIntoViewIfNeeded();

@@ -260,8 +260,8 @@ exports.run = async (h) => {
     if (!wide) {
       await h.go("/p/demo0handyman0estimate0000000001");
       await insets(p, c);
-      await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
       await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
+      await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
       const expand = p.getByRole("button", { name: /^(Развернуть на весь экран|Full screen|Pantalla completa)$/ }).last();
       await expand.scrollIntoViewIfNeeded();
       await expand.click();
