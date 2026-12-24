@@ -59,7 +59,7 @@ const from = (table: string) => {
     in: (_k: string, v: unknown[]) => ((ids = v), c),
     maybeSingle: () => Promise.resolve().then(exec).then((r) => ({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data })),
   };
-  for (const k of ["select", "order", "limit"]) c[k] = () => c;
+  for (const k of ["select", "order", "limit", "range"]) c[k] = () => c;
   for (const k of ["upsert", "update"]) c[k] = (b: unknown) => ((kind = k), (body = b), c);
   return c;
 };

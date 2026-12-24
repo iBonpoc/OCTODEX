@@ -2179,8 +2179,8 @@ export async function sendVisitPoint(p: { visitId: string; lat: number; lng: num
 async function orderOnServer(id: string, c: string): Promise<PoOnServer | null> {
   const { data: row } = await read(supabase.from("purchase_orders").select("*").eq("id", id).eq("company_id", c).maybeSingle());
   if (!row) return null;
-  const { data: lines } = await read(supabase.from("purchase_order_lines").select("*").eq("po_id", id).eq("company_id", c).is("deleted_at", null));
-  return { row, lines: lines ?? [] };
+  const lines = await pages<PoOnServer["lines"][number]>(() => supabase.from("purchase_order_lines").select("*").eq("po_id", id).eq("company_id", c).is("deleted_at", null), [{ col: "id" }]);
+  return { row, lines };
 }
 
 /**
