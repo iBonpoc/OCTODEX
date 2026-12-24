@@ -243,5 +243,5 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
     if (changed) out = { ...(out ?? next), [list]: kept } as DB;
   }
   // #5146: a technician's job without its sum — counted again with the invoices that stand now
-  return out ? relinkHiddenSums(out, next, prev) : next;
+  return out ? relinkHiddenSums(out, next) : next;
 }

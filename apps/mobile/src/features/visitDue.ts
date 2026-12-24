@@ -92,27 +92,30 @@ export function withHiddenSums<T extends D & Pick<Partial<DB>, "cancelledJobs">>
   return { ...db, invoices, jobs: db.jobs.map(sum), ...(db.cancelledJobs ? { cancelledJobs: db.cancelledJobs.map(sum) } : {}) };
 }
 
-/** what is still not billed of such a job (below 0 — billed above its sum): its sum here without its contract's invoices */
-const hiddenRest = (d: Pick<DB, "invoices">, j: Job): number =>
-  sumCents([j.amountCents, -(j.overbilledCents ?? 0), ...contractInvoices(d, j.id).map((i) => -i.totalCents)]);
-
 /**
  * #5146: such a job's sum is right only together with the invoices it was read with (rest + their dues). A read laid under the changes that
- * wait here (recordOverlay.ts) may take the job from the phone and its invoices from the read, or the other way round — the sum is put
- * together again from the job's own rest and the invoices as they stand now; else a deposit paid meanwhile would be taken a second time.
+ * wait here (recordOverlay.ts) may leave the job of the phone beside the invoices of the read, or the other way round — the sum is put
+ * together again; else a deposit paid meanwhile would be taken a second time, or a stage billed meanwhile twice. What is not billed yet is
+ * the server's (the read), changed only by what waits here: an extra approved here and not there yet; less an invoice made here.
  */
-export function relinkHiddenSums<T extends D>(merged: T, read: D, phone: D): T {
+export function relinkHiddenSums<T extends D & Pick<Partial<DB>, "changeOrders">>(merged: T, read: D & Pick<Partial<DB>, "changeOrders">): T {
   if (!merged.jobs.some((j) => j.amountHidden)) return merged;
-  const mine = new Map(phone.jobs.map((j) => [j.id, j]));
-  const theirs = new Map(read.jobs.map((j) => [j.id, j]));
+  const theirs = new Map(read.jobs.filter((j) => j.amountHidden).map((j) => [j.id, j]));
+  const billedThere = new Set(read.invoices.map((i) => i.id));
+  const approvedThere = new Set((read.changeOrders ?? []).filter((c) => c.status === "approved").map((c) => c.id));
   return {
     ...merged,
     jobs: merged.jobs.map((j): Job => {
-      const fromPhone = mine.get(j.id) === j;
-      if (!j.amountHidden || (!fromPhone && theirs.get(j.id) !== j)) return j;
-      const rest = hiddenRest(fromPhone ? phone : read, j);
+      const there = theirs.get(j.id);
+      if (!j.amountHidden || !there) return j; // made here: nothing of it there yet
+      const now = contractInvoices(merged, j.id);
+      const rest = sumCents([
+        there.amountCents, -(there.overbilledCents ?? 0), ...contractInvoices(read, j.id).map((i) => -i.totalCents),
+        ...(merged.changeOrders ?? []).filter((c) => c.jobId === j.id && c.status === "approved" && !c.amountHidden && !approvedThere.has(c.id)).map((c) => c.amountCents),
+        ...now.filter((i) => !billedThere.has(i.id)).map((i) => -i.totalCents),
+      ]);
       const { overbilledCents: _o, ...job } = j;
-      return { ...job, amountCents: sumCents([Math.max(0, rest), ...contractInvoices(merged, j.id).map((i) => i.totalCents)]), ...(rest < 0 ? { overbilledCents: -rest } : {}) };
+      return { ...job, amountCents: sumCents([Math.max(0, rest), ...now.map((i) => i.totalCents)]), ...(rest < 0 ? { overbilledCents: -rest } : {}) };
     }),
   };
 }

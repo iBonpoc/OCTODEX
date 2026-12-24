@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { dueUnknown } from "@/features/invoiceStatus";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { invoiceOwes } from "@octo/estimating-engine";
@@ -156,9 +157,10 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             <T v="caption" tone="mut" numberOfLines={2}>
               {t("w2m.rcpt.line", { way: paymentWayName(paid, t), num: paid.receiptNumber ?? t("rcpt.pendingNumber"), date: day(paid.at) })}
             </T>
-            <T v="caption" tone="mut">
+            {/* #5146: money of it is on its way and its sums are not here: «оплачен полностью» is not known */}
+            {left && dueUnknown(left) ? null : <T v="caption" tone="mut">
               {leftCents > 0 ? t("w2m.rcpt.left", { amount: money(leftCents) }) : t("w2m.rcpt.paidFull")}
-            </T>
+            </T>}
           </Card>
           {sendReceipt ? (
             <T v="caption" tone="mut">

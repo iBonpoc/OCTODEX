@@ -180,12 +180,30 @@ describe("a read laid under what waits here: the job and its invoices of differe
   const c: Case = { contract: 300000, invoices: [{ kind: "deposit", total: 100000, paid: 0 }] };
   const who = { userId: ME, companyId: "co" };
   const waits = (touched: Touched) => [{ id: "op", at: "", op: { k: "co.approve" }, owner: who, stuck: true, touched }] as unknown as OwnedItem[];
+  /** the extra approved here and waiting: the job and the change order are the phone's */
+  const extra = (d: DB): DB => ({ ...approve(d, 50000), changeOrders: [{ id: "co", jobId: "j", status: "approved", lines: [], amountCents: 50000, taxCents: 0 }] });
+  const waitsExtra = waits({ jobs: { j: "keep" }, changeOrders: { co: "keep" } });
+  const progress = (d: DB, paid = 0): DB => ({ ...d, invoices: [...d.invoices, { id: "pr", customerId: "c", jobId: "j", kind: "progress", totalCents: 80000, paidCents: paid, dueDate: "2999-01-01" }] });
   const paidOn = (d: DB): DB => ({ ...d, invoices: d.invoices.map((i) => ({ ...i, paidCents: 100000 })) });
   it("the extra waits (the job is the phone's), the deposit is paid meanwhile: $2,500, not $3,500", () => {
-    const phone = approve(hiddenOf(real(c)), 50000);
-    const read = hiddenOf(paidOn(real(c)));
-    const d = keepQueuedRecords(read, phone, waits({ jobs: { j: "keep" } }), who);
+    const d = keepQueuedRecords(hiddenOf(paidOn(real(c))), extra(hiddenOf(real(c))), waitsExtra, who);
     expect(visitDueCents(d, { jobId: "j" })).toBe(250000);
+  });
+  it.each([
+    ["nothing changed there", (d: DB) => d, 350000],
+    ["the office billed a stage of $800", (d: DB) => progress(d), 350000],
+    ["…and it is paid already", (d: DB) => progress(d, 80000), 270000],
+    ["the deposit was voided", (d: DB) => ({ ...d, invoices: [] }), 350000],
+    ["the server has the extra already", (d: DB) => extra(d), 350000],
+  ])("the extra waits, meanwhile: %s", (_name, there, due) => {
+    const d = keepQueuedRecords(hiddenOf(there(real(c))), extra(hiddenOf(real(c))), waitsExtra, who);
+    expect(visitDueCents(d, { jobId: "j" })).toBe(due);
+  });
+  it("a deposit invoice made here waits: what it bills is not left to take a second time", () => {
+    const none: Case = { contract: 300000, invoices: [] };
+    const h = hiddenOf(real(none));
+    const phone: DB = { ...h, invoices: [{ id: "dep", customerId: "c", jobId: "j", kind: "deposit", totalCents: 100000, paidCents: 100000, dueDate: "2999-01-01" }] };
+    expect(visitDueCents(keepQueuedRecords(h, phone, waits({ invoices: { dep: "keep" } }), who), { jobId: "j" })).toBe(200000);
   });
   it("his payment of the deposit waits, the server has it already: $2,000, not $1,000; it has not — the same", () => {
     const phone = paidOn(hiddenOf(real(c)));
@@ -234,7 +252,10 @@ describe("somebody else's money on its way (ACH)", () => {
   it("the rest taken here: what is left of the invoice is not known, never «$0» in the client's receipt", () => {
     const i = { ...h(true).invoices[0]!, totalCents: 0 };
     expect(dueUnknown(i)).toBe(true);
-    expect(dueUnknown({ ...i, payState: "paid" })).toBe(false);
+    expect(dueUnknown({ ...i, payState: "paid", onItsWay: undefined })).toBe(false);
+    // right after he took the $300, before any read: the same
+    expect(dueUnknown({ ...i, totalCents: 30000, paidCents: 30000 })).toBe(true);
+    expect(invoiceState({ ...i, totalCents: 30000, paidCents: 30000 })).toBe("partial");
     const p = { id: "pay", invoiceId: "f", customerId: "c", amountCents: 30000, method: "cash" as const, at: "2026-12-24T18:00:00Z", receiptNumber: "RCT-1" };
     const doc = (inv: Invoice) => receiptHtml({ ...h(true), invoices: [inv], customers: [{ id: "c", name: "Test Client" }], properties: [], members: [], company: null, creditApplications: [], payments: [p] } as unknown as DB, p, { name: "Co", contacts: [], licenses: [] } as never, { lang: "en" });
     expect(doc(i)).toContain("$300.00");
