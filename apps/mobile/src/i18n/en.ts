@@ -5512,6 +5512,7 @@ export const en: Dict = {
   "intake.set.accept": "Accept — make a lead",
   "intake.set.reject": "Refuse",
   "tl.intake": "Repeat request (unconfirmed)",
+  "tl.intakeOther": "Repeat request for another address (unconfirmed)",
   // «Шаблоны чек-листов» CH2b: «Не сделано» in «Требует внимания» (docs/specs/08 §8)
   // step 14 CH3 (чек-листы): the office edits a visit's checklist
   // step 14 CH3b: starter checklist templates of a module

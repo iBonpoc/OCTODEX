@@ -9620,6 +9620,28 @@ select tst.ok((select count(*) from public.activities a join public.leads l on l
 select tst.ok((select contact_name = 'Ann Lee' and status = 'new' from public.leads where phone = '(626) 555-0113'), 'T114 the name and status of the lead stay');
 select tst.ok((select reason = 'repeat_cap' from public.intake_events where event_key = 'k114d'), 'T114 the capped one is in the journal');
 
+-- T792 (#5290): a repeat request keeps where and what; another address is marked and comes through past the three a day (≤ 10); by the
+-- webhook: the form's own limits are T116's
+:as_service
+select tst.intake('webhook', 'hook', 'k792', '{"name":"Rita Moss","phone":"(626) 555-0792","address":"12 Oak St","city":"Pasadena","zip":"91101","message":"first"}');
+select tst.intake('webhook', 'hook', 'k792a', '{"phone":"6265550792","address":"12 oak street","city":"Pasadena","zip":"91101","service":"Gutter cleaning","message":"same place"}');
+select tst.intake('webhook', 'hook', 'k792b', '{"phone":"6265550792","address":"900 Pine Ave","city":"Glendale","state":"ca","zip":"91203","service":"New gutters"}');
+select tst.intake('webhook', 'hook', 'k792c', '{"phone":"6265550792","message":"no address"}');
+select tst.ok(tst.intake('webhook', 'hook', 'k792d', '{"phone":"6265550792","address":"900 Pine Ave","city":"Glendale","zip":"91203"}') ->> 'status' = 'merged', 'T792 the 4th at an address heard today is merged');
+select tst.ok(tst.intake('webhook', 'hook', 'k792e', '{"phone":"6265550792","address":"12 Oak St","city":"Burbank","zip":"91502"}') ->> 'status' = 'merged', 'T792 the 5th at a new address is merged');
+:as_super
+create temporary table t792 as select a.body, a.meta, e.event_key from public.activities a join public.leads l on l.id = a.subject_id
+  join public.intake_events e on e.id::text = a.meta ->> 'event' where l.phone = '(626) 555-0792' and a.kind = 'intake';
+select tst.ok((select meta ->> 'service' = 'Gutter cleaning' and meta ->> 'address' = '12 oak street' and not meta ? 'other_address' and body = 'same place' from t792 where event_key = 'k792a'),
+  'T792 the same address, written another way: kept, not «another»');
+select tst.ok((select meta ->> 'address' = '900 Pine Ave' and meta ->> 'city' = 'Glendale' and meta ->> 'state' = 'CA' and meta ->> 'zip' = '91203' and meta ->> 'service' = 'New gutters'
+                  and meta ->> 'other_address' = '1' and meta ->> 'unconfirmed' = '1' from t792 where event_key = 'k792b'), 'T792 another address and service are in the feed');
+select tst.ok((select not meta ?| array['address', 'city', 'service', 'other_address'] from t792 where event_key = 'k792c'), 'T792 no address — nothing about it');
+select tst.ok((select string_agg(event_key, ',' order by event_key) from t792) = 'k792a,k792b,k792c,k792e', 'T792 past three a day only a new address comes through (the same street in another city)');
+select tst.ok((select address_line1 = '12 Oak St' and address_city = 'Pasadena' and service_requested is null from public.leads where phone = '(626) 555-0792'), 'T792 the lead itself does not change');
+select tst.ok(not app.meta_has_money((select meta from t792 where event_key = 'k792b')), 'T792 no key of it reads as money');
+drop table t792;
+
 -- T115: a client's phone → a new lead linked to the client; a provider's price; a provider's lead once
 :as_service
 select tst.ok(tst.intake('webhook', 'hook', 'z115', '{"name":"Yuri","phone":"+1 323 555 0101","provider":"thumbtack","provider_ref":"tt-115","cost_cents":"3200"}') ->> 'status' = 'accepted',
