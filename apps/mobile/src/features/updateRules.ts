@@ -169,8 +169,11 @@ export function stripView(o: {
   return o.view;
 }
 
+/** what on the web's window counts as activity besides a touch: scrolling and typing */
+export const CALM_MOVES = ["scroll", "wheel", "keydown", "keyup", "input"] as const;
+
 /** The screen's stillness as it goes (#5358): every touch, key of a pointer or scroll ends it at once; `look` says it again after QUIET_MS */
-export function calmWatch(set: (calm: boolean) => void, now: () => number = Date.now) {
+export function calmWatch(set: (calm: boolean) => void, now: () => number = Date.now, typing: () => boolean = () => false) {
   let at = { down: false, lastAt: 0 };
   const touched = (down: boolean) => {
     at = { down, lastAt: now() };
@@ -179,6 +182,7 @@ export function calmWatch(set: (calm: boolean) => void, now: () => number = Date
   return {
     mark: touched,
     move: () => touched(at.down),
-    look: () => set(quiet({ ...at, now: now() })),
+    // a field with the focus is a person typing, or about to: the keyboard is up and the page must not move
+    look: () => set(!typing() && quiet({ ...at, now: now() })),
   };
 }

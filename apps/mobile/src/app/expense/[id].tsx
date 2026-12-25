@@ -63,6 +63,8 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
   const [ownVendor, setOwnVendor] = useState(false);
   const [category, setCategory] = useState(x.category);
   const [jobId, setJobId] = useState(x.jobId);
+  // the screen steps aside from «Сохранить изменения?» only when it really leaves: a refused save keeps the guard (#5358)
+  const leave = useRef<(() => void) | null>(null);
   // two quick taps are one save: the second would take the toast's «Вернуть» away
   const saved = useRef(false);
 
@@ -97,6 +99,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
         }
         toast.show(store.online ? t("exp.edited", { amount: money(cents) }) : t("offline.queued"), undo);
       }
+      leave.current?.();
       back();
     });
 
@@ -106,6 +109,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
       title={t("exp.one")}
       help={help}
       back={back}
+      leave={leave}
       dirty={!amountOk || Object.keys(edit).length > 0}
       // what is missing over the button; with it the press does not leave the screen, so «назад» still asks (leaveGuard stepLeaves)
       save={{ testID: "expense-save", label: t("ue.save"), reason: missing[0]?.text, onPress: save }}

@@ -2,6 +2,8 @@
  * #1912 «Обновить»: the rules (when to look, what the strip says) and the order of the press — the queue reaches the disk BEFORE the reload,
  * and a cold start after the reload reads it back. Native behaviour itself (reloadAsync) is not proven here: see the PR line «Натив».
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
@@ -9,6 +11,7 @@ import { createWriter, flushAllWriters, liveWriters } from "../src/data/persist"
 import { dirtySheetCount, noteQuestionCancelled, noteQuestionShown, registerDirtySheet, settleDirtySheets } from "../src/ui/dirtySheets";
 import {
   applyUpdate,
+  CALM_MOVES,
   calmWatch,
   CHECK_EVERY_MS,
   MIN_GAP_MS,
@@ -326,5 +329,31 @@ describe("#5358, review: the losses of input", () => {
     expect(calm).toBe(true);
     w.move();
     expect(calm).toBe(false);
+  });
+});
+
+describe("#5358, review: typing is activity", () => {
+  it("while a field has the focus the screen is not still — however long ago the last key", () => {
+    let t = 10_000;
+    let calm = false;
+    let focused = true;
+    const w = calmWatch((x) => (calm = x), () => t, () => focused);
+    t += QUIET_MS * 10;
+    w.look();
+    expect(calm).toBe(false);
+    focused = false;
+    w.look();
+    expect(calm).toBe(true);
+  });
+  it("a key and an input count as a touch", () => {
+    expect(CALM_MOVES).toEqual(expect.arrayContaining(["keydown", "keyup", "input", "scroll", "wheel"]));
+  });
+});
+
+describe("#5358, review: a refused save keeps the guard", () => {
+  it("the expense's screen steps aside only when it really leaves", () => {
+    const code = readFileSync(join(__dirname, "../src/app/expense/[id].tsx"), "utf8");
+    expect(code).toContain("leave={leave}");
+    expect(code).toMatch(/leave\.current\?\.\(\);\s*back\(\);/);
   });
 });
