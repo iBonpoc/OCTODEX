@@ -23,10 +23,10 @@ exports.run = async (h) => {
   await tid("job-history-filter").getByRole("radio", { name: "Заметки", exact: true }).click();
   h.expect((await tid("job-history-filter").getByRole("radio", { name: "Заметки", exact: true }).getAttribute("aria-checked")) === "true", "«Заметки» is on in the lane");
 
-  // — a note «Только мне» on a lead (its «Переписка» has the notes)
+  // — a note «Только мне» on a lead (its «История» has the notes)
   await h.go("/lead/l1");
-  await h.clickText("Переписка");
-  await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").fill(NOTE);
+  await h.clickText("История");
+  await p.getByPlaceholder("Заметка: собака во дворе, где парковаться…").locator("visible=true").fill(NOTE);
   h.expect(/Для команды/.test((await tid("note-visibility-button").getAttribute("aria-label")) || ""), "«Видно: Для команды» by default (the eye inside the composer)");
   await tid("note-visibility-button").click();
   await tid("note-visibility-private").click();
@@ -42,7 +42,7 @@ exports.run = async (h) => {
   raw.db.me = other.id;
   await h.seed("octo.db.v5", raw);
   await h.go("/lead/l1");
-  await h.clickText("Переписка");
+  await h.clickText("История");
   await tid("note-visibility-button").waitFor({ timeout: 8000 });
   h.expect((await p.getByText(NOTE).locator("visible=true").count()) === 0, `${other.name} does not see my «Только мне» note`);
   raw.db.me = me;

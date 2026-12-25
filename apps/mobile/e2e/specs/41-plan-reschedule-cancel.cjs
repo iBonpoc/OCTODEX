@@ -57,7 +57,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Не сейчас" }).click(); await p.waitForTimeout(300);
   // the lead's feed shows the cancelled inspection with the reason
   await h.go(`/lead/${angela.id}`);
-  await h.clickText("Переписка");
+  await h.clickText("История");
   await h.expectText(/Выезд на оценку отменён: клиент отменил/, "the lead's feed keeps the cancelled inspection");
 
   // S9a: the only visit of a scheduled job (demo j2) — the job waits for a date again

@@ -78,8 +78,7 @@ exports.run = async (h) => {
   // the mark is lifted: «Создать смету» is back
   await h.go("/client/c3");
   await status().click();
-  await h.sheet().getByRole("radio", { name: "Активный", exact: true }).click();
-  await sheetGone(p);
+  await p.getByTestId("client-header-status-active").locator("visible=true").first().click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c3")?.status === "active", null, { timeout: 5000 });
   h.expect((await makes()).estimate === 1, "«＋ → Смета» is back");
 
@@ -87,9 +86,9 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
   await h.go("/client/c3");
   await status().click();
-  await h.sheet().getByRole("radio", { name: "Неактивный", exact: true }).waitFor({ timeout: 5000 });
-  h.expect((await h.sheet().getByRole("radio", { name: "Не обслуживаем" }).count()) === 0, "sales: no «Не обслуживаем» in the menu");
-  await pressEscUntilClosed(p);
+  await p.getByTestId("client-header-status-archived").locator("visible=true").first().waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("client-header-status-do_not_service").count()) === 0, "sales: no «Не обслуживать» in the menu");
+  await pressEscUntilClosed(p, p.getByTestId("menu-items").locator("visible=true").first());
   // a client marked by the director: sales see the mark but cannot lift it
   await p.evaluate(() => {
     const k = "octo.db.v5";
