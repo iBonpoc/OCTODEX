@@ -1,5 +1,4 @@
 import { APP_NAME } from "@/config/product";
-import { ClientView } from "@/features/estimate/ClientView";
 import { joinAddress } from "@/features/addressLine";
 import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { recordLine } from "@/ui/recordLine";
@@ -67,6 +66,7 @@ import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
+import { ClientView } from "@/features/estimate/ClientView";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
