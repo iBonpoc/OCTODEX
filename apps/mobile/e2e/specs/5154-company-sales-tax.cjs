@@ -89,7 +89,13 @@ exports.run = async (h) => {
   h.expect((await tid("est-tax-rate").locator("input").inputValue()) === "8.875", "С2: the company's rate in the field");
   // the rate is seen whole (was «8.87»), a longer one too
   const inp = tid("est-tax-rate").locator("input");
-  const cut = (el, k) => { el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * k}px`; const r = [el.scrollWidth, el.clientWidth]; el.style.fontSize = ""; return r; };
+  const cut = (el, k) => {
+    const own = el.style.fontSize; // the size is the app's inline style: put back as it was
+    el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * k}px`;
+    const r = [el.scrollWidth, el.clientWidth];
+    el.style.fontSize = own;
+    return r;
+  };
   const whole = async (at, k, what) => { const [need, has] = await at.evaluate(cut, k); h.expect(need <= has, `С2: ${what} is seen whole (${need} of ${has})`); };
   await whole(inp, 1, "8.875");
   await inp.fill("10.875");

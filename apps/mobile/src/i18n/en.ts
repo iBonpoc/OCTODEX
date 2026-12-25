@@ -1226,7 +1226,7 @@ export const en: Dict = {
   "co.invoiceDue0": "Immediately",
   "co.invoiceDue15": "15 days",
   "co.invoiceDue30": "30 days",
-  "co.help.newEstimates": "Every new estimate gets these settings; sent ones don’t change. “Valid” is how many days the client has to sign: an estimate sent on the 1st with 15 days can be signed through the 16th. The deposit is the part the client pays on signing; leave it empty if you don’t need one. Sales tax is off until you turn it on: without it estimates and jobs have no tax row. In a job without an estimate the tax is turned on in the job itself.",
+  "co.help.newEstimates": "Every new estimate gets these settings; sent ones don’t change. “Valid” is how many days the client has to sign: an estimate sent on the 1st with 15 days can be signed through the 16th. The deposit is the part the client pays on signing; leave it empty if you don’t need one. Sales tax appears in new estimates only if you turn it on here; in a job without an estimate you then turn it on in the job itself.",
   "co.help.payment": "Here you choose how many days a client has to pay an invoice. “Immediately” means pay the day it is sent: sent on the 1st and not paid, it shows “Overdue” from the 2nd, so call the client. The deposit on signing and on-site payments are always due at once.",
   "co.help.markup": "Markup",
   "co.help.payWays": "Other ways to pay you besides online payment are here: Zelle, Venmo, check. Add a way and where to send the money — a number, an email or who the check is made out to. You can switch one off and keep it in the list.",

@@ -1226,7 +1226,7 @@ export const es: Dict = {
   "co.invoiceDue0": "Inmediato",
   "co.invoiceDue15": "15 días",
   "co.invoiceDue30": "30 días",
-  "co.help.newEstimates": "Cada presupuesto nuevo recibe estos ajustes; los ya enviados no cambian. «Válido» son los días que el cliente tiene para firmar: uno enviado el día 1 con 15 días se puede firmar hasta el 16 inclusive. El depósito es la parte que paga al firmar; déjelo vacío si no lo necesita. El impuesto de venta está desactivado hasta que lo active: sin él, los presupuestos y trabajos no tienen línea de impuesto. En un trabajo sin presupuesto, el impuesto se activa en el propio trabajo.",
+  "co.help.newEstimates": "Cada presupuesto nuevo recibe estos ajustes; los ya enviados no cambian. «Válido» son los días que el cliente tiene para firmar: uno enviado el día 1 con 15 días se puede firmar hasta el 16 inclusive. El depósito es la parte que paga al firmar; déjelo vacío si no lo necesita. El impuesto de venta aparece en los presupuestos nuevos solo si lo activa aquí; en un trabajo sin presupuesto se activa después en el propio trabajo.",
   "co.help.payment": "Aquí elige cuántos días tiene el cliente para pagar una factura. «Inmediato» es pagar el día en que se envía: enviada el 1 y sin pagar, desde el 2 aparece «Vencido»; llame al cliente. El depósito al firmar y el pago en la visita son siempre al momento.",
   "co.help.markup": "Margen",
   "co.help.payWays": "Aquí van otras formas de pagarle además del pago en línea: Zelle, Venmo, cheque. Añada la forma y adónde pagar: número, correo o a nombre de quién va el cheque. Puede apagar una y se queda en la lista.",
