@@ -52,7 +52,7 @@ exports.run = async (h) => {
       .catch(async () => h.expect(false, `the button's value says ${side} on top («${await label()}»)`));
     // the turn has come (motion.durBase): the layer stands at the side's angle; then every mark of the drawing is on the canvas
     let at = null;
-    for (let i = 0; i < 50; i++) { at = await layerDeg(); const d = Math.abs((((at - want[side]) % 360) + 540) % 360 - 180); if (d < 0.02) break; /* the end of the turn: half a degree short of it a line far from the middle stands 4 px off its place */ await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true)))); }
+    for (let i = 0; i < 50; i++) { at = await layerDeg(); const d = Math.abs((((at - want[side]) % 360) + 540) % 360 - 180); if (d < 0.5) break; await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true)))); }
     h.expect(Math.abs((((at - want[side]) % 360) + 540) % 360 - 180) < 0.5, `${side} on top: the canvas turned to ${want[side]}° (${at?.toFixed(1)}°)`);
     const out = await p.evaluate(() => {
       // the canvas itself (not its turned layer `draw-surface`: a turned box is bigger than the screen)

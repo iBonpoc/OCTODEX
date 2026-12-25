@@ -12,7 +12,7 @@
 import { canvasUnsaved, unsentAfter } from "./unsent";
 import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
-import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Redirect, router, Stack, useIsFocused, useLocalSearchParams, usePreventRemove, type Href } from "expo-router";
 import * as Crypto from "expo-crypto";
@@ -1981,6 +1981,12 @@ function DrawCanvas() {
   }, [layN, size.h, at, side, ins.left, ins.right]);
   coverRef.current = covers;
   useEffect(() => setClear(covers), [covers]);
+  // on the web `onLayout` tells of a new size, not of a new place: the header grew under its words, the compass went down with it — and the whole
+  // drawing kept clear of where it had stood (e2e 4161 at 820: the line 4 px too near). Its place is counted from what puts it there
+  const cornerY = lay.current.header + space[2], cornerR = size.w - ins.right - space[3];
+  useLayoutEffect(() => {
+    if (cornerR > 0) setCompassAt((o) => (o && (o.y0 !== cornerY || o.x1 !== cornerR) ? { x0: cornerR - (o.x1 - o.x0), y0: cornerY, x1: cornerR, y1: cornerY + (o.y1 - o.y0) } : o));
+  }, [cornerY, cornerR, compassAt]);
   /** #4750: the view is away from the whole drawing — «Весь рисунок» shows; near it (a few px) it does not */
   // counted at the turn the canvas stands at (a turned canvas has its own whole-drawing view, `fitTurned`); the plan's sheet and the bars'
   // cover are part of what «the whole» is — they are in the deps (`planU`, `showPlan`, the compass' place comes with `fit`)
