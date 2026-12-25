@@ -270,6 +270,9 @@ begin
      or (not app.has_role(v.company_id, array['owner', 'admin', 'office']) and v.status not in ('on_site', 'completed')) then
     raise exception 'visit payment: the visit is not on site' using errcode = '22023';
   end if;
+  -- #5161: the job's invoices before any note, in the order of change_order_approve_as: the final made below takes a note (t44), and a credit of
+  -- the same moment holds its invoice and waits for that note
+  perform 1 from public.invoices i where i.company_id = j.company_id and i.job_id = j.id order by i.id for update;
   if v_rest is not null then
     select * into inv from public.invoices
      where company_id = j.company_id and job_id = j.id and kind = 'final' and status <> 'void'

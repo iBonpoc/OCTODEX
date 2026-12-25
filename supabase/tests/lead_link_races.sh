@@ -83,6 +83,13 @@ SQL
         (tst.co_id('$k', 'b2'), tst.co_id('$k', '01'), tst.co_id('$k', '21'), tst.co_id('$k', '31'), 'standalone', 'draft', 80000, 80000);
       reset role; reset request.jwt.claim.sub;"
   done
+  # …and a visit's money for an unpaid stage and the rest, while the office credits that stage by the note
+  echo "select tst.co_fix('999', true, 300000); select tst.co_inv('999', 'progress', 300000, 300000);
+    select tst.co_as('999', '11'); set role authenticated; select tst.cn_approve('999', 'a1', -50000); select tst.cn_approve('999', 'a2', 180000);
+    reset role; reset request.jwt.claim.sub; set session_replication_role = replica;
+    insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
+      (tst.co_id('999', 'b2'), tst.co_id('999', '01'), 'T799-STAGE', tst.co_id('999', '21'), tst.co_id('999', '31'), 'progress', 'sent', 100000, 100000, now());
+    set session_replication_role = origin;"
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
   for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
@@ -230,6 +237,10 @@ give() { echo "select tst.co_as('$1', '11'); set role authenticated; select publ
 send() { echo "select tst.co_as('$1', '11'); set role authenticated; update public.invoices set status = 'sent' where id = tst.co_id('$1', 'b2'); reset role;"; }
 race refund-then-invoice "$(give 799) $(hold refund-then-invoice)" "$(send 799)" ok ok \
   "(select (refunded_cents, applied_cents, status) = (30000::bigint, 20000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('799', '31')) and (select credited_cents = 20000 from public.invoices where id = tst.co_id('799', 'b2'))" & pids+=($!)
+# …the office's credit holds the stage and goes for the note: the visit waits for the stage before it takes the note itself (else a deadlock)
+race credit-then-visit "select 1 from public.invoices where id = tst.co_id('999', 'b2') for update; $(hold credit-then-visit) select tst.co_as('999', '11'); set role authenticated; select public.credit_note_apply((tst.cn_of('999')).id, tst.co_id('999', 'b2'), 1000); reset role;" \
+  "select tst.co_as('999', '13'); select public.record_visit_payment(tst.co_id('999', '41'), tst.co_id('999', 'b1'), tst.co_id('999', 'e1'), 'cash', null, 60000, null, jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('999', 'e2'), 'amount_cents', 30000), jsonb_build_object('payment_id', tst.co_id('999', 'e1'), 'invoice_id', tst.co_id('999', 'b2'), 'amount_cents', 30000)));" ok ok \
+  "(select applied_cents = 50000 from public.credit_notes where job_id = tst.co_id('999', '31')) and (select (paid_cents, credited_cents) = (31000::bigint, 1000::bigint) from public.invoices where id = tst.co_id('999', 'b2'))" & pids+=($!)
 race invoice-then-refund "$(send 899) $(hold invoice-then-refund)" "$(give 899)" ok credit_note \
   "(select (refunded_cents, applied_cents, status) = (0::bigint, 50000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('899', '31')) and (select credited_cents = 50000 from public.invoices where id = tst.co_id('899', 'b2'))" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
