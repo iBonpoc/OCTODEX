@@ -76,6 +76,14 @@ export const HELP = {
   expenseNew: { body: "c5280.expenseNew", tech: "c5280.tech.expenseNew", to: { href: "/money", label: "helpscr.to.expenses" } },
   receipt: { body: "c5280.receipt", tech: "c5280.tech.receipt", to: { href: "/payments", label: "helpscr.to.payments" } },
   messageThread: { body: "c5280.messageThread", to: { href: "/messages", label: "helpscr.to.messages" } },
+  // #5280 PR 2: every-day screens
+  more: { body: "c5280.more", to: { href: "/settings/profile", label: "helpscr.to.profile" } },
+  tasks: { body: "c5280.tasks", to: { href: "/plan", label: "helpscr.to.plan" } },
+  search: { body: "c5280.search", tech: "c5280.tech.search", to: { href: "/clients", label: "helpscr.to.clients" } },
+  notifications: { body: "c5280.notifications", tech: "c5280.tech.notifications", to: { href: "/plan", label: "helpscr.to.plan" } },
+  figures: { body: "c5280.figures", to: { href: "/today", label: "helpscr.to.today" } },
+  // the terms open without signing in, as the screen itself does
+  support: { body: "c5280.support", to: { href: "/legal/terms", label: "helpscr.to.terms" } },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpId = keyof typeof HELP;
@@ -104,6 +112,12 @@ export type ScreenHelpRule =
 
 export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "jobs.tsx": { ids: ["jobs"] },
+  "(tabs)/more.tsx": { ids: ["more"] },
+  "tasks.tsx": { ids: ["tasks"] },
+  "search.tsx": { ids: ["search"] },
+  "notifications.tsx": { ids: ["notifications"] },
+  "figures/[metric].tsx": { ids: ["figures"] },
+  "help.tsx": { ids: ["support"] },
   "lead/new.tsx": { ids: ["leadNew"] },
   "client/edit.tsx": { ids: ["clientEdit"] },
   "job/new.tsx": { ids: ["jobNew"] },
@@ -162,7 +176,6 @@ export const HELP_LEGACY: readonly string[] = [
  * главный путь — вкладки, лид, смета, счёт, оплата, работа, выезд — и настройки компании.
  */
 export const HELP_TODO: readonly string[] = [
-  "(tabs)/more.tsx",
   "auth/company.tsx",
   "auth/invite.tsx",
   "auth/sign-in.tsx",
@@ -182,17 +195,12 @@ export const HELP_TODO: readonly string[] = [
   "credit-note/[id].tsx",
   "estimate/new.tsx",
   "f/[token].tsx",
-  "figures/[metric].tsx",
-  "help.tsx",
   "legal/[doc].tsx",
-  "notifications.tsx",
   "p/[token].tsx",
   "purchase-order/[id].tsx",
   "reports/[id].tsx",
-  "search.tsx",
   "settings/delete-account.tsx",
   "settings/design-system/[section].tsx",
   "settings/design-system/index.tsx",
   "suppliers/[id].tsx",
-  "tasks.tsx",
 ];
