@@ -63,6 +63,7 @@ exports.run = async (h) => {
   // #5161: E-SIGN consent first — before it no field and no button; the way changed and back — the consent is off again
   const noPad = async () => (await p.getByTestId("signature-pad").locator("visible=true").count()) === 0 && (await p.getByTestId("signature-confirm").locator("visible=true").count()) === 0;
   h.expect(await noPad(), "before the consent: no signature field, no button");
+  h.expect(/Turn on the consent/.test(await tid("sign-next").innerText()), "before the consent: the line says to turn it on, in the CLIENT's language (en), not the app's (rule 7)");
   await tid("chg-consent").click();
   await tid("signature-pad").waitFor({ timeout: 4000 });
   await tid("signature-confirm").scrollIntoViewIfNeeded();

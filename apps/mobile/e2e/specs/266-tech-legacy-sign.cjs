@@ -36,6 +36,7 @@ exports.run = async (h) => {
   await p.getByTestId("est-sign-on-site").first().scrollIntoViewIfNeeded();
   await h.shot("tech-before-consent");
   h.expect((await seen("signature-pad")) === 0 && (await seen("signature-confirm")) === 0, "before the consent: no signature field, no button");
+  h.expect(/Turn on the consent/.test(await p.getByTestId("sign-next").locator("visible=true").first().innerText()), "before the consent: the line says to turn it on, in the CLIENT's language (en), not the app's (rule 7)");
   await p.getByTestId("sign-consent").locator("visible=true").first().click();
   await p.getByTestId("signature-pad").locator("visible=true").first().waitFor({ timeout: 4000 });
   await p.getByTestId("signature-confirm").locator("visible=true").first().scrollIntoViewIfNeeded();

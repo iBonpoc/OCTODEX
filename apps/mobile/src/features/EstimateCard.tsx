@@ -1302,7 +1302,6 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
   );
 }
 
-/** Older quick estimates (no universal doc): lines + on-site signature. */
 /** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
 function LegacySign({ onSign }: { onSign: (path: string) => void }) {
   const [consent, setConsent] = useState(false);
@@ -1314,6 +1313,7 @@ function LegacySign({ onSign }: { onSign: (path: string) => void }) {
   );
 }
 
+/** Older quick estimates (no universal doc): lines + on-site signature. */
 function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and nothing to sign here (another's deal; the technician — until he opens the signature) */ closed?: boolean }) {
   const store = useStore();
   const { t, money } = useI18n();
