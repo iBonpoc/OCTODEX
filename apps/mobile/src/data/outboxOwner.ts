@@ -45,19 +45,26 @@ export type OwnedItem = OutboxItem & {
 export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
 
 /**
+ * #5387: a record of the queue that is no change any more: the cards of one the server refused, until the list of refused changes has them on
+ * the device (refusedHandover.ts). It is never sent, counted or shown as waiting
+ */
+export const REFUSED_MODULE = "core.refused";
+export const isRefused = (o: Pick<OwnedItem, "op">): boolean => o?.op?.k === "module.op" && o.op.module === REFUSED_MODULE;
+
+/**
  * The ops the signed-in person sends: theirs in this company, in order. Ops of older versions carry no owner: they go
  * as before — once, from whoever signs in after the update (nothing tells whose they were; the risk is only on a phone
  * where the outbox stayed and the person changed). The «не отправлено» counts and «Отменить» see only these.
  */
 export const mineOf = (items: readonly OwnedItem[], who: Owner | null): OwnedItem[] =>
-  who ? items.filter((o) => !o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId)) : [];
+  who ? items.filter((o) => !isRefused(o) && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId))) : [];
 
 /** #5370: how many changes of `me` wait on this phone (every company; an old one without an owner too), from the stored text — for a screen
  *  without the store. Not a list — 0: nothing true can be said */
 export function unsentKept(raw: string | null, me: string | null): number {
   try {
     const v = JSON.parse(raw ?? "[]") as OwnedItem[];
-    return Array.isArray(v) ? v.filter((o) => !o?.owner || o.owner.userId === me).length : 0;
+    return Array.isArray(v) ? v.filter((o) => !isRefused(o) && (!o?.owner || o.owner.userId === me)).length : 0;
   } catch {
     return 0;
   }
@@ -79,7 +86,7 @@ export function adoptLegacy(items: readonly OwnedItem[], who: Owner | null): rea
  * the companies the person is still in (#1633 A2: a removed one's ops do not hold the deletion; an op without owner counts)
  */
 const unsentItems = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): OwnedItem[] =>
-  userId ? items.filter((o) => !o.owner || (o.owner.userId === userId && (!inCompany || inCompany(o.owner.companyId)))) : [];
+  userId ? items.filter((o) => !isRefused(o) && (!o.owner || (o.owner.userId === userId && (!inCompany || inCompany(o.owner.companyId))))) : [];
 export const unsentOf = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): number =>
   unsentItems(items, userId, inCompany).length;
 /** #786 Ф-1б: of the same unsent ops, the photos (each once) — «из них фото: K» in the sign-out window */

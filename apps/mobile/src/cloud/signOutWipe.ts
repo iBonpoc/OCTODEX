@@ -17,7 +17,8 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CLOUD_CACHE_PREFIX } from "@/data/cacheKey";
-import { forgetRejected, REJECTED_KEY } from "@/data/outboxOwner";
+import { forgetRejected, OUTBOX_KEY, parseOutbox, REJECTED_KEY } from "@/data/outboxOwner";
+import { cardsWaiting, withoutCards, withWaiting } from "@/data/refusedHandover";
 import { parseRejected, REJECTED_KEEP_MS, freshRejected, rejectedAfterErase, waitsInQueue, type RejectedOp } from "@/data/outboxRejected";
 import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
 import { savedCompaniesKey } from "./savedCompanies";
@@ -86,7 +87,8 @@ export async function countUnsentDrafts(
  *  the person did and the server does not have; a card of changes still waiting in the queue is not one. null — not read. Never throws */
 export async function countRejected(me: string, s: WipeStore = deviceStore, now = Date.now()): Promise<number | null> {
   try {
-    const list: readonly RejectedOp[] = parseRejected(await s.getItem(REJECTED_KEY));
+    // #5387: and the ones still in the queue: the list on the device has not taken them yet
+    const list: readonly RejectedOp[] = withWaiting(parseRejected(await s.getItem(REJECTED_KEY)), cardsWaiting(parseOutbox(await s.getItem(OUTBOX_KEY))));
     return freshRejected(list, now).filter((r) => (!r.owner || r.owner.userId === me) && !waitsInQueue(r)).length;
   } catch {
     return null;
@@ -170,12 +172,16 @@ async function dropRejected(s: WipeStore, me: string): Promise<number> {
   const until = Number(await s.getItem(SIGNOUT_CARDS_KEY));
   if (!(until > 0)) return 0;
   forgetRejected(me, until);
+  // #5387: the ones still in the queue first; the changes that wait there stay, and an untouched queue is not written
+  const queue = parseOutbox(await s.getItem(OUTBOX_KEY));
+  const left = withoutCards(queue, (c) => !rejectedAfterErase([c], me, until).length);
+  const waited = cardsWaiting(queue).length - cardsWaiting(left).length;
+  if (waited) await (left.length ? s.setItem(OUTBOX_KEY, JSON.stringify(left)) : s.removeItem(OUTBOX_KEY));
   const list = parseRejected(await s.getItem(REJECTED_KEY));
   const kept = rejectedAfterErase(list, me, until);
-  if (kept.length === list.length) return 0;
-  await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));
-  forgetRejected(me, until); // a store that mounted meanwhile read the list from before
-  return list.length - kept.length;
+  if (kept.length !== list.length) await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));
+  if (waited || kept.length !== list.length) forgetRejected(me, until); // a store that mounted meanwhile read the list from before
+  return waited + list.length - kept.length;
 }
 
 /** #5152: the kept copies of an unreadable list of refused changes (persist.ts brokenKeyOf) go after the list's own 30 days */

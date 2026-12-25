@@ -318,6 +318,24 @@ describe("unit:outboxTabsStore — two windows, one outbox (#4367)", () => {
     expect(device()).toEqual([]);
   });
 
+  it("#5387: a change refused in one window: one card in both windows and on the device, the queue empty, nothing sent again", { timeout: 30_000 }, async () => {
+    storage.set("octo.outbox.v1", JSON.stringify([{ ...op("a"), tries: 4 }]));
+    const [w1, w2] = [await openWindow(), await openWindow()];
+    await settleAll();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    server.sends[0]!.d.reject(Object.assign(new Error("no"), { status: 400, code: "22023" }));
+    for (let i = 0; i < 4; i++) await tick();
+    const cards = (w: Win) => (valueOf(w) as unknown as { rejectedOps: { id: string }[] }).rejectedOps.map((x) => x.id);
+    expect(cards(w1)).toHaveLength(1);
+    expect(cards(w2)).toEqual(cards(w1));
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected")!)).toHaveLength(1);
+    expect(device()).toEqual([]);
+    expect(server.sends).toHaveLength(1);
+    const quiet = writes;
+    await tick();
+    expect(writes).toBe(quiet);
+  });
   it("the sender's outbox write refused (full storage): the other window never sends the op again (review of #4422 №1)", { timeout: 20_000 }, async () => {
     storage.set("octo.outbox.v1", JSON.stringify([op("o1")]));
     await openWindow();

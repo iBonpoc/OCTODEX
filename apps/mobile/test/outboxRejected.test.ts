@@ -45,7 +45,7 @@ describe("unit:outboxRejected — what is kept of a refused money change", () =>
   it("#787: not money — still a card «не сохранено» that opens the record it was about (never dropped silently)", () => {
     expect(MONEY_KINDS.has("customer.update")).toBe(false);
     expect(rejectedOf(item({ k: "customer.update", id: "c1", name: "A" } as Op), "no", NOW, me)).toEqual({
-      id: "chg-u1--client-c1", owner: me, kind: "customer.update", what: "change", href: "/client/c1", error: "no", at: new Date(NOW).toISOString(),
+      id: "chg-u1-c1-client-c1", owner: me, kind: "customer.update", what: "change", href: "/client/c1", error: "no", at: new Date(NOW).toISOString(),
     });
     const of = (op: object) => rejectedOf(item(op as Op), "no", NOW, me);
     expect(of({ k: "lead.update", id: "l1", cols: {} })).toMatchObject({ what: "change", href: "/lead/l1" });
