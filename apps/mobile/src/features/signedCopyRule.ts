@@ -3,9 +3,11 @@
  * the words to the client. Pure: test/signedCopy.test.ts.
  */
 import { changeOrderWriter } from "@/features/changeOrder/changeOrderSheetRule";
+import type { SignedCopyLink, SignedDoc } from "@/cloud/signedCopyLink";
 import { coSignedVia } from "@/data/changeOrders";
 import { mineOf, type Owner, type OwnedItem } from "@/data/outboxOwner";
 import type { ChangeOrder, DB, Estimate, ID } from "@/data/types";
+import { sameClient } from "@/features/clients";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { foreignJob, isForeign } from "@/features/foreignDeal";
 import { tFor, type DocLang } from "@/i18n/translate";
@@ -24,15 +26,32 @@ export function offersChangeOrderCopy(db: Pick<DB, "jobs" | "visits" | "me" | "e
   return !!job && !job.cancelledAt && !foreignJob(db, job.id) && changeOrderWriter(db, role, job.id);
 }
 
+/** the document as the phone has it now: is the client's signature still on it, and whose document it is */
+export function signedNow(db: Pick<DB, "estimates" | "changeOrders" | "jobs">, doc: SignedDoc): { signed: boolean; customerId?: ID } {
+  if (doc.kind === "estimate") {
+    const e = db.estimates.find((x) => x.id === doc.id);
+    return { signed: !!e?.approval && (e.status === "awaiting_countersign" || e.status === "approved"), customerId: e?.customerId };
+  }
+  const co = (db.changeOrders ?? []).find((c) => c.id === doc.id);
+  return { signed: !!co && co.status === "approved" && !!coSignedVia(co), customerId: db.jobs.find((j) => j.id === co?.jobId)?.customerId };
+}
+
 /** the person's changes of this change order still on the phone, and a merge into its client: the server must have them first */
 export const changeOrderOps = (items: readonly OwnedItem[], who: Owner | null, id: ID, customerId: ID): OwnedItem[] =>
   mineOf(items, who).filter((o) => (o.op.k.startsWith("co.") && (o.op as { id?: string }).id === id) || (o.op.k === "customer.merge" && o.op.keepId === customerId));
 
-/** …they leave their «Undo» window at once (a past «at»), as releaseOpsOf does for an estimate */
-export function releaseChangeOrderOps<T extends OwnedItem>(items: readonly T[], who: Owner | null, id: ID, customerId: ID): T[] {
-  const past = new Date(0).toISOString();
-  const now = new Set(changeOrderOps(items, who, id, customerId).map((o) => o.id));
-  return items.map((o) => (now.has(o.id) && o.at !== past ? { ...o, at: past } : o));
+/**
+ * The answer the person gets. A link is never given for another client or a taken-back signature, whatever came from the
+ * server. Without network — or from a database without the function — the estimate's link the phone already has, when
+ * nothing about it waits in the queue and it was not revoked. «Another client» and `null` are never replaced.
+ */
+export function settleSignedLink(db: Pick<DB, "estimates" | "changeOrders" | "jobs" | "customers">, doc: SignedDoc, seen: ID, waiting: number, got: SignedCopyLink): SignedCopyLink {
+  const now = signedNow(db, doc);
+  if (!now.signed) return { ok: false, reason: "unsigned" };
+  if (!sameClient(db, seen, now.customerId)) return { ok: false, reason: "client_changed" };
+  if (got.ok || doc.kind !== "estimate" || waiting > 0 || !(got.reason === "offline" || (got.reason === "server" && got.noFunction))) return got;
+  const e = db.estimates.find((x) => x.id === doc.id);
+  return e?.token && !e.linkRevokedAt ? { ok: true, token: e.token } : got;
 }
 
 /** the SMS / e-mail to the client, in the CLIENT's language (rule 7) */

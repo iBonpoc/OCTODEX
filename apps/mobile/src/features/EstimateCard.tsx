@@ -1425,7 +1425,6 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             {t("est.countersign.summary", { option, total: money(a.totalCents), deposit: money(a.depositCents) })}
           </T>
         ) : null}
-        <EstimateCopy e={e} />
         {canCountersign(store.db, store.db.me) ? (
           <>
             <T v="body" w="semibold">
@@ -1468,6 +1467,8 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             {t("est.countersign.noRight")}
           </T>
         )}
+        {/* #5330: a secondary step — under the company's signature, never before it */}
+        <EstimateCopy e={e} />
         {/* director and office: change it (back to draft) or decline — both with a reason; a tech does not see these */}
         {manage && !onAsk ? (
           <RowView style={{ flexWrap: "wrap" }}>

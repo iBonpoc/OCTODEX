@@ -12,7 +12,8 @@ export interface SignedDoc {
   id: string;
 }
 
-export type SignedCopyLink = { ok: true; token: string } | { ok: false; reason: "none" | "client_changed" | "offline" | "slow" | "stuck" | "server" };
+/** `unsigned` — the phone's own answer (the signature was taken back); `noFunction` — a database older than 20261226300000 */
+export type SignedCopyLink = { ok: true; token: string } | { ok: false; reason: "none" | "unsigned" | "client_changed" | "offline" | "slow" | "stuck" | "server"; noFunction?: true };
 
 export async function signedCopyLinkRpc(doc: SignedDoc, customerId: string): Promise<SignedCopyLink> {
   try {
@@ -27,7 +28,8 @@ export async function signedCopyLinkRpc(doc: SignedDoc, customerId: string): Pro
       if (/(estimate|change_order)_client_changed/i.test(m)) return { ok: false, reason: "client_changed" };
       if (/timeout|abort/i.test(m)) return { ok: false, reason: "slow" };
       if (/fetch|network/i.test(m)) return { ok: false, reason: "offline" };
-      return { ok: false, reason: "server" };
+      const missing = (error as { code?: string }).code === "PGRST202" || /could not find the function/i.test(m);
+      return { ok: false, reason: "server", ...(missing ? { noFunction: true as const } : {}) };
     }
     if (data === null) return { ok: false, reason: "none" };
     return typeof data === "string" && /^[A-Za-z0-9_-]{20,128}$/.test(data) ? { ok: true, token: data } : { ok: false, reason: "server" };

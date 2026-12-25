@@ -87,7 +87,7 @@ import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
 import { signedCopyLinkRpc, type SignedCopyLink, type SignedDoc } from "@/cloud/signedCopyLink";
-import { changeOrderOps, releaseChangeOrderOps } from "@/features/signedCopyRule";
+import { changeOrderOps, settleSignedLink, signedNow } from "@/features/signedCopyRule";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
@@ -379,7 +379,8 @@ interface StoreCtx {
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
   publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
-  /** #5330: the link to a SIGNED document for the client `seen` — after its own changes reach the server; never sends anything */
+  /** #5330: the link to a SIGNED document for the client `seen` — after its own changes reach the server, each when its
+   *  «Отменить» window has closed by itself; never sends anything */
   signedCopyLink: (doc: SignedDoc, seen: ID) => Promise<SignedCopyLink>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
@@ -1769,7 +1770,8 @@ export function StoreProvider({
     [mode, flush, setOutbox, outboxTabs],
   );
 
-  // #5330: as publishEstimateLink — the signature leaves the «Undo» window and reaches the server, then the link is asked
+  // #5330: as publishEstimateLink, but nothing is forced out of the «Undo» window — opening the sheet must not take «Undo»
+  // from a signature just drawn: the call waits until the queue has sent it, then asks the server
   const signedCopyLink = useCallback(
     async (doc: SignedDoc, seen: ID): Promise<SignedCopyLink> => {
       const ofEstimate = doc.kind === "estimate";
@@ -1788,28 +1790,25 @@ export function StoreProvider({
           setDb(dbRef.current);
           return token;
         },
+        // only the pause after a lost network goes; the ops keep their window
         release: () => {
-          setOutbox(
-            (prev) =>
-              (outboxRef.current = ofEstimate ? releaseOpsOf(prev, whoRef.current, doc.id, clientOpsOf(dbRef.current, doc.id)) : releaseChangeOrderOps(prev, whoRef.current, doc.id, seen)),
-          );
           nextTry.current = 0;
-          void outboxTabs.commit(outboxRef.current);
         },
         waiting: () => {
           const w = mineNow();
           return { count: w.length, stuck: w.some((o) => !!o.stuck) };
         },
         nudge: () => void flush(),
-        rpc: () => signedCopyLinkRpc(doc, seen),
+        // the signature was undone while we waited — nothing to ask
+        rpc: async () => (signedNow(dbRef.current, doc).signed ? signedCopyLinkRpc(doc, seen) : { ok: false, reason: "unsigned" }),
         now: () => Date.now(),
         sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
         waitMs: PUBLISH_WAIT_MS,
       });
       // `no_service` is publish's own answer — the signed copy's call never gives it
-      return got.ok || got.reason !== "no_service" ? (got as SignedCopyLink) : { ok: false, reason: "server" };
+      return settleSignedLink(dbRef.current, doc, seen, mineNow().length, got.ok || got.reason !== "no_service" ? (got as SignedCopyLink) : { ok: false, reason: "server" });
     },
-    [mode, flush, setDb, setOutbox, outboxTabs],
+    [mode, flush, setDb],
   );
 
   useEffect(() => {

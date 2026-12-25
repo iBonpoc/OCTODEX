@@ -2,12 +2,13 @@
  * e2e 5330 — the client's copy of what they signed (#5330), every view, by testID:
  * - an estimate signed on site: by the signature «Отправить клиенту копию»; the sheet — the message in the client's language with
  *   the link, SMS / e-mail / copy; «⋯» has no second «Копировать ссылку» (rule 34);
- * - no phone and no e-mail: said by the signature, with «Добавить контакт» to the client; the link can still be copied;
+ * - no phone and no e-mail: said by the signature, with «Добавить контакт» to the client; no «send», the link can be copied;
  * - a change order signed on site from the job: its card opens with the same button; one agreed by word has none;
  * - the technician has no button on either.
  */
 const { waited, sheetGone } = require("../sheet.cjs");
 const { objMoreHas } = require("../objectScreen.cjs");
+const { settle } = require("../settle.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -34,6 +35,7 @@ exports.run = async (h) => {
   const text = await tid("signed-copy-preview").innerText();
   h.expect(text.includes("your signed estimate EST-0006") && text.includes(`/p/${token}`), `the message in the client's language with the link (${text})`);
   h.expect((await seen("copy-way-sms")) === 1 && (await seen("copy-way-email")) === 1 && (await seen("copy-way-copy")) === 1, "SMS, e-mail, copy");
+  await settle(p); // the picture after the slide-in
   await h.shot("estimate-sheet");
   await tid("copy-way-copy").click();
   h.expect(await waited(tid("toast-text").waitFor({ timeout: 4000 })), "copy: a toast");
@@ -49,7 +51,9 @@ exports.run = async (h) => {
   h.expect(await waited(tid("signed-copy-nocontact").waitFor({ timeout: 8000 })), "no contacts: said by the signature");
   await tid("signed-copy-nocontact").scrollIntoViewIfNeeded();
   await h.shot("no-contact");
-  await openSheet();
+  h.expect((await seen("signed-copy-send")) === 0, "no contacts: no «send» that leads nowhere");
+  await tid("signed-copy-link").click();
+  await tid("signed-copy-preview").waitFor({ timeout: 6000 });
   h.expect((await seen("copy-way-sms")) === 0 && (await seen("copy-way-email")) === 0 && (await seen("copy-way-copy")) === 1, "only «Копировать ссылку»");
   await tid("sheet-close").click();
   await sheetGone(p);
@@ -84,10 +88,12 @@ exports.run = async (h) => {
   h.expect(await waited(tid("signed-copy-send").waitFor({ timeout: 6000 })), "the card: «Отправить клиенту копию»");
   const url = p.url();
   const id = url.split("/change-order/")[1];
+  await sheetGone(p); // the form slides out over the card
   await h.shot("change-order");
   await openSheet();
   const coText = await tid("signed-copy-preview").innerText();
   h.expect(coText.includes("your signed change order") && coText.includes(`/p/demo-${id}`), `the message and the link (${coText})`);
+  await settle(p); // the picture after the slide-in
   await h.shot("change-order-sheet");
   await tid("sheet-close").click();
   await sheetGone(p);

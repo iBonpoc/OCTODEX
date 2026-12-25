@@ -56,8 +56,7 @@ async function estHas(p, key) {
 async function countersignPad(p, timeout = 8000) {
   const pad = p.getByLabel(/расписывается|signs here/i).locator("visible=true");
   await pad.last().waitFor({ timeout });
-  // to the middle of the window: a pad half under the phone's bottom bar counts as «in view», and a stroke there hits the bar
-  await pad.last().evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await pad.last().scrollIntoViewIfNeeded();
   return pad.last();
 }
 

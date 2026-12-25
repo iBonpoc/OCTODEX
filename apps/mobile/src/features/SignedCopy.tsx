@@ -2,8 +2,10 @@
  * #5330: «Send the client a copy» by the signature of a signed estimate or change order — SMS / e-mail from this phone, or the
  * link copied, the same way the app sends its links. The link is asked when the sheet opens (the window of SMS / mail then opens
  * on the press itself); while the signature is still on the phone the rows wait and say why. Only for who may (signedCopyRule).
+ * The sheet stands at the screen's level (`SignedCopyHost`): the card with the button goes when the signature is undone, the open
+ * sheet stays and says the document is not signed.
  */
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { rhythm, space } from "@octo/design-tokens";
@@ -12,7 +14,9 @@ import type { SignedCopyLink, SignedDoc } from "@/cloud/signedCopyLink";
 import { useStore } from "@/data/store";
 import type { ID } from "@/data/types";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
-import { signedCopyMessage } from "@/features/signedCopyRule";
+import { companyForPortal } from "@/cloud/portal";
+import { sameClient } from "@/features/clients";
+import { signedCopyMessage, signedNow } from "@/features/signedCopyRule";
 import { useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import { canOpen } from "@/nav/roles";
@@ -24,6 +28,9 @@ import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { Card } from "@/ui/surfaces";
 
+/** where the changes the server keeps refusing are retried or dropped (features/StuckOps) */
+const QUEUE = "/settings/profile";
+
 interface Props {
   doc: SignedDoc;
   customerId: ID;
@@ -32,23 +39,46 @@ interface Props {
   number?: string;
 }
 
+const OpenCopy = createContext<(p: Props) => void>(() => {});
+
+/** around a screen that shows `SignedCopy`: it holds the sheet */
+export function SignedCopyHost({ children }: { children: ReactNode }) {
+  const [of, setOf] = useState<Props | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <OpenCopy.Provider
+      value={(p) => {
+        setOf(p);
+        setOpen(true);
+      }}
+    >
+      {children}
+      {of ? <CopySheet key={`${of.doc.id}:${of.customerId}`} {...of} visible={open} onClose={() => setOpen(false)} /> : null}
+    </OpenCopy.Provider>
+  );
+}
+
 export function SignedCopy(props: Props) {
   const store = useStore();
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const openSheet = useContext(OpenCopy);
   const customer = store.db.customers.find((c) => c.id === props.customerId);
   if (!customer) return null;
   const to = `/client/${customer.id}`;
+  const open = () => openSheet(props);
+  if (customer.phone || customer.email)
+    return (
+      <View testID="signed-copy" style={{ gap: space[2] }}>
+        <Button testID="signed-copy-send" label={t("copy5330.send")} icon="send" variant="secondary" full onPress={open} />
+      </View>
+    );
+  // rule 33: nobody to send to — what is wrong, what to do, the way there; the link itself can still be copied
   return (
     <View testID="signed-copy" style={{ gap: space[2] }}>
-      <Button testID="signed-copy-send" label={t("copy5330.send")} icon="send" variant="secondary" full onPress={() => setOpen(true)} />
-      {/* rule 33: what is wrong, what to do, the way there */}
-      {!customer.phone && !customer.email ? (
-        <StatusNote testID="signed-copy-nocontact" tone="warn" action={canOpen(store.role, to) ? { label: t("client.addContact"), onPress: () => router.push(to as never), testID: "signed-copy-add-contact" } : undefined}>
-          {t("copy5330.noContact")}
-        </StatusNote>
-      ) : null}
-      <CopySheet {...props} visible={open} onClose={() => setOpen(false)} />
+      <StatusNote testID="signed-copy-nocontact" tone="warn" action={canOpen(store.role, to) ? { label: t("client.addContact"), onPress: () => router.push(to as never), testID: "signed-copy-add-contact" } : undefined}>
+        {t("copy5330.noContact")}
+      </StatusNote>
+      <Button testID="signed-copy-link" label={t("est.menu.copyLink")} icon="link" variant="secondary" full onPress={open} />
     </View>
   );
 }
@@ -59,6 +89,7 @@ function CopySheet({ doc, customerId, lang, number, visible, onClose }: Props & 
   const toast = useToast();
   const [made, setMade] = useState<{ of: string; link?: SignedCopyLink }>({ of: "" });
   const of = `${doc.kind}:${doc.id}:${customerId}`;
+  const now = signedNow(store.db, doc);
   useEffect(() => {
     if (!visible) return;
     let live = true;
@@ -73,14 +104,22 @@ function CopySheet({ doc, customerId, lang, number, visible, onClose }: Props & 
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, of, store.online]);
+  }, [visible, of, store.online, now.signed]);
   // a link is of the client it was made for — never shown or sent for another one
   const link = made.of === of ? made.link : undefined;
   const url = link?.ok ? clientLink(link.token) : undefined;
   const customer = store.db.customers.find((c) => c.id === customerId);
-  const msg = url ? signedCopyMessage(lang, { kind: doc.kind, company: store.companyName ?? APP_NAME, number, link: url }) : undefined;
-  // no link will come: the words alone, no ways to send
-  const never = link && !link.ok && (link.reason === "none" || link.reason === "client_changed") ? link.reason : undefined;
+  // the company as the client's page names it (dba first)
+  const msg = url ? signedCopyMessage(lang, { kind: doc.kind, company: companyForPortal(store.db, store.companyName ?? APP_NAME).name, number, link: url }) : undefined;
+  // no link will come: the words alone, no ways to send — by what the phone has now first
+  const never = !now.signed
+    ? "unsigned"
+    : !sameClient(store.db, customerId, now.customerId)
+      ? "client_changed"
+      : link && !link.ok && (link.reason === "none" || link.reason === "unsigned" || link.reason === "client_changed")
+        ? link.reason
+        : undefined;
+  const stuck = !never && !!link && !link.ok && link.reason === "stuck";
   const why = url ? undefined : t((!link ? "estSend.making" : `copy5330.${link.ok ? "server" : link.reason}`) as DictKey);
   const go = (how: () => Promise<void>, done?: string) => () => {
     if (!url) return;
@@ -102,7 +141,27 @@ function CopySheet({ doc, customerId, lang, number, visible, onClose }: Props & 
         </T>
         {never ? (
           <StatusNote testID="signed-copy-none" tone="info">
-            {t(never === "client_changed" ? "copy5330.client_changed" : doc.kind === "estimate" ? "copy5330.none.estimate" : "copy5330.none.changeOrder")}
+            {t(never === "client_changed" ? "copy5330.client_changed" : never === "unsigned" ? "copy5330.unsigned" : doc.kind === "estimate" ? "copy5330.none.estimate" : "copy5330.none.changeOrder")}
+          </StatusNote>
+        ) : stuck ? (
+          // rule 33: the way to the queue's unsent changes, as the queue's own line does
+          <StatusNote
+            testID="signed-copy-stuck"
+            tone="warn"
+            action={
+              canOpen(store.role, QUEUE)
+                ? {
+                    label: t("ql.toStuck"),
+                    testID: "signed-copy-queue",
+                    onPress: () => {
+                      onClose();
+                      router.push(QUEUE);
+                    },
+                  }
+                : undefined
+            }
+          >
+            {t("copy5330.stuck")}
           </StatusNote>
         ) : (
           <>

@@ -6,8 +6,9 @@ vi.mock("../src/cloud/client", () => ({ supabase: { rpc: (...a: unknown[]) => ({
 
 import { signedCopyLinkRpc } from "../src/cloud/signedCopyLink";
 import type { OwnedItem } from "../src/data/outboxOwner";
+import { canServe } from "../src/features/clients";
 import type { ChangeOrder, DB, Estimate, Role } from "../src/data/types";
-import { changeOrderOps, offersChangeOrderCopy, offersEstimateCopy, releaseChangeOrderOps, signedCopyMessage } from "../src/features/signedCopyRule";
+import { changeOrderOps, offersChangeOrderCopy, offersEstimateCopy, signedCopyMessage } from "../src/features/signedCopyRule";
 
 const est = (over: Partial<Estimate> = {}) => ({ id: "e", customerId: "c", status: "awaiting_countersign", approval: { signerName: "Ann" }, createdBy: "me", ...over }) as unknown as Estimate;
 const db = (job: Record<string, unknown> = {}) => ({ me: "me", leads: [], visits: [], estimates: [], jobs: [{ id: "j", customerId: "c", status: "scheduled", ...job }] }) as unknown as DB;
@@ -39,6 +40,15 @@ describe("unit:signedCopy — who is offered the copy", () => {
   });
 });
 
+describe("unit:signedCopy — a client «не обслуживать»", () => {
+  it("still gets the copy of what they signed (spec 82 §4.3)", () => {
+    const dns = (d: DB) => ({ ...d, customers: [{ id: "c", status: "do_not_service" }] }) as unknown as DB;
+    expect(canServe(dns(db()), "c")).toBe(false);
+    expect(offersEstimateCopy(dns(db()), "director", est())).toBe(true);
+    expect(offersChangeOrderCopy(dns(db()), "director", co())).toBe(true);
+  });
+});
+
 describe("unit:signedCopy — the server's answer", () => {
   beforeEach(() => rpc.mockReset());
   const token = "k".repeat(48);
@@ -48,6 +58,13 @@ describe("unit:signedCopy — the server's answer", () => {
     expect(rpc).toHaveBeenLastCalledWith("signed_estimate_link", { p_estimate_id: "e", p_customer_id: "c" });
     await signedCopyLinkRpc({ kind: "changeOrder", id: "co" }, "c");
     expect(rpc).toHaveBeenLastCalledWith("signed_change_order_link", { p_id: "co", p_customer_id: "c" });
+  });
+  it("a database without the function is told apart from a refusal", async () => {
+    const ask = () => signedCopyLinkRpc({ kind: "estimate", id: "e" }, "c");
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function public.signed_estimate_link" } });
+    expect(await ask()).toEqual({ ok: false, reason: "server", noFunction: true });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "only the office or the director sends an estimate" } });
+    expect(await ask()).toEqual({ ok: false, reason: "server" });
   });
   it("null — no link; another client; junk; no answer", async () => {
     const ask = () => signedCopyLinkRpc({ kind: "changeOrder", id: "co" }, "c");
@@ -66,14 +83,12 @@ describe("unit:signedCopy — the server's answer", () => {
   });
 });
 
-describe("unit:signedCopy — what leaves the phone first", () => {
+describe("unit:signedCopy — what must reach the server first", () => {
   const who = { userId: "u1", companyId: "c1" };
   const item = (id: string, op: Record<string, unknown>) => ({ id, op, at: "2030-01-01T00:00:00.000Z", tries: 0, owner: who }) as unknown as OwnedItem;
   const q = [item("a", { k: "co.approve", id: "co" }), item("b", { k: "co.save", id: "other" }), item("m", { k: "customer.merge", keepId: "c" }), item("n", { k: "customer.update", id: "c" })];
-  it("this change order's ops and a merge into its client — and only they leave the «Undo» window", () => {
+  it("this change order's ops and a merge into its client", () => {
     expect(changeOrderOps(q, who, "co", "c").map((o) => o.id)).toEqual(["a", "m"]);
-    const out = releaseChangeOrderOps(q, who, "co", "c");
-    expect(out.map((o) => o.at === new Date(0).toISOString())).toEqual([true, false, true, false]);
   });
 });
 
