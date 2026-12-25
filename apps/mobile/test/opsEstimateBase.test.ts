@@ -110,10 +110,29 @@ describe("unit:opsEstimateBase — #795", () => {
     const r = await applyOp(op({ base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1");
     expect(r).toEqual({ estimate: { id: "e-1", base: { versionId: "v-1", rowVersion: 3 } } });
   });
-  it("no base (made on this phone, or an older build's op): no check, saved as before", async () => {
-    found.estimate_versions = { locked_at: null, version_no: 1, row_version: 99 };
+  it("#5249 С2: no base, I wrote it last (a repeat, my next save) or no version there yet: saved", async () => {
+    found.estimate_versions = { locked_at: null, version_no: 1, row_version: 99, updated_by: "u-1" };
     await applyOp(op(), "co-1", "u-1");
     expect(rpcs[0]!.args).toMatchObject({ p_base_version_id: null, p_base_row_version: null });
+    rpcs.length = 0;
+    found.estimates = { status: "draft", current_version_id: null };
+    found.estimate_versions = null;
+    await applyOp(op(), "co-1", "u-1");
+    expect(rpcs.map((r) => r.fn)).toEqual(["save_estimate_version"]);
+  });
+  it.each([["another person", "u-2"], ["the server itself", null]])("#5249 С1: no base, %s wrote it last: refused before anything is written (red before)", async (_who, by) => {
+    // signed by the client, edited here on purpose: the signature stays; sent: it stays sent, no new version
+    for (const [status, x] of [["draft", {}], ["sent", {}], ["awaiting_countersign", { fromStatus: "awaiting_countersign", signedOptionId: "o1" }]] as const) {
+      writes.length = 0;
+      found.estimates = { status, current_version_id: "v-1" };
+      found.estimate_versions = { locked_at: status === "draft" ? null : "2026-12-17T09:00:00Z", version_no: 1, row_version: 4, updated_by: by };
+      const e = await applyOp(op(x), "co-1", "u-1").then(() => undefined, (r: unknown) => r);
+      expect(e).toBeInstanceOf(PermanentError);
+      expect((e as PermanentError).hint).toBe("row_version_conflict");
+      expect(classify(e)).toBe("refusal");
+      expect(rpcs).toEqual([]);
+      expect(writes.map((w) => `${w.table}:${w.kind}`)).toEqual(["estimates:upsert"]);
+    }
   });
   it("after another op of mine (a send): the version is taken only when I wrote it last", async () => {
     expect(await estimateBaseAfter("e-1", "u-1")).toEqual({ versionId: "v-1", rowVersion: 3 });
