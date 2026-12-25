@@ -13,7 +13,8 @@ import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useDevice } from "@/theme/ThemeProvider";
-import { ChoiceChips, Segmented, TextField } from "../controls";
+import { Button, ChoiceChips, Segmented, TextField } from "../controls";
+import { useHideTabBar } from "@/nav/tabBarHide";
 import { GroupedList, GroupRow, ListGroup, type GroupHelp, type GroupRowProps } from "../groupedList";
 import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
@@ -24,6 +25,15 @@ import { listEmptyKind } from "./listEmpty";
 import { usePullRefresh } from "../pullRefresh";
 import { useFirstLoad } from "../firstLoad";
 import { Arrive, Skeleton } from "../skeleton";
+
+export interface ListSelectionView {
+  active: boolean;
+  count: number;
+  allPicked: boolean;
+  onAll: () => void;
+  onCancel: () => void;
+  bar: ReactNode;
+}
 
 export interface ListScreenProps<T> {
   /** the menu word of the list, exactly — no number (DS §12.13 «Шапка», #2841: the number is in the chip «Все N» and the group titles) */
@@ -57,6 +67,8 @@ export interface ListScreenProps<T> {
   testID: string;
   /** the screen's «?» (DS Б7, #890): its entry of the help registry (features/help) */
   help?: TemplateHelp;
+  /** DS Б14: the list picks records — the header says how many, «＋» · «⋯» are away, the bar stands at the bottom */
+  selection?: ListSelectionView;
   /** founder 27.11 (#3017, the stand: «Клиенты», «Лиды»): each row its own card, not the rows of one card */
   separate?: boolean;
 }
@@ -68,7 +80,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const onRefresh = usePullRefresh();
   // #5132 (DS §13): the company is not read yet on this device — a skeleton, then the error with «Повторить»; never «пусто»
   const load = useFirstLoad(p.preview);
-  const aside = device === "desktop" && p.aside ? p.aside : undefined;
+  const aside = device === "desktop" && p.aside && !p.selection?.active ? p.aside : undefined;
   const [opened, setOpened] = useState(false);
   const always = !!p.search.open;
   // #5172: a search the list came back with keeps its field while it is erased — without the keyboard jumping up on entry
@@ -81,7 +93,10 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
     create: !!p.create,
     filterChip: p.chips && p.chipsAs !== "segment" && p.chips.items.length ? { value: p.chips.value, first: p.chips.items[0].key } : undefined,
   });
-  const title = p.title;
+  const sel = p.selection?.active ? p.selection : undefined;
+  // on a phone the «Выбрано» panel takes the tab bar's place; from 820 the side menu stays (Б14)
+  useHideTabBar(!!sel && device === "phone");
+  const title = sel ? (sel.count ? t("del.picked", { n: sel.count }) : t("del.pickTitle")) : p.title;
   const searchIcon: IconAction = { icon: "search", a11y: t("tpl.searchIn", { x: p.title }), onPress: () => { setHeld(false); setOpened(!(opened || held) || p.search.value !== ""); }, testID: `${p.testID}-search` };
   const icons = always ? (p.headerIcons ?? []) : [searchIcon, ...(p.headerIcons ?? [])];
   const chips =
@@ -146,7 +161,9 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
       {body}
     </View>
   );
-  const tail = (
+  const tail = sel ? (
+    <Button testID={`${p.testID}-select-cancel`} label={t("common.cancel")} variant="secondary" onPress={sel.onCancel} />
+  ) : (
     <>
       {p.create && p.onCreate ? <CreateButton create={p.create} onCreate={p.onCreate} testID={`${p.testID}-create`} /> : null}
       {p.more?.length && p.onMore ? <MoreButton items={p.more} onMore={p.onMore} testID={`${p.testID}-more`} /> : null}
@@ -180,7 +197,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   return (
     <Screen
       testID={p.testID}
-      help={p.help}
+      help={sel ? undefined : p.help}
       title={title}
       subtitle={p.subtitle}
       onRefresh={onRefresh}
@@ -188,6 +205,10 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
       place={p.place}
       headerIcons={icons}
       right={tail}
+      headerLead={sel ? <Button testID={`${p.testID}-select-all`} label={t(sel.allPicked ? "del.none" : "del.all")} variant="ghost" onPress={sel.onAll} /> : undefined}
+      footer={sel ? sel.bar : undefined}
+      footerFlush={!!sel}
+      footerWide={!!sel}
       aside={aside}
       tabs={chips ?? undefined}
       tabKey={chips ? p.chips?.value : undefined}

@@ -43,6 +43,8 @@ import { isOpenVisit, liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ReplySheet, useTick } from "@/features/sheets";
+import { trashBlock } from "@/features/trash";
+import { WhyNotSheet, type WhyNot } from "@/ui/whyNotSheet";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
 import { moduleLeadStep } from "@/modules/registry";
@@ -377,6 +379,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       }
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : void withClient("book"));
+  const [whyNot, setWhyNot] = useState<WhyNot | null>(null);
   const more: MoreAction = [
     { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
@@ -389,7 +392,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
+    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
+    // #5432 (spec 38 §4.1): a lead with nothing on it (spam, a double) goes to «Корзина»; else the item says why
+    ...(office ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "lead", id: l.id }), testID: "lead-act-delete" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -400,6 +405,13 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     if (k === "reopen") return toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id));
     if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
     if (k === "won") return void withClient("won");
+    if (k === "trash") {
+      if (trashBlock(db, { kind: "lead", id: l.id })) return setWhyNot({ title: t("del.cantTitle"), text: `${t("del.why.hasDocs")}. ${t("del.why.hasDocsDo")}` });
+      const undo = store.trashRecords([{ kind: "lead", id: l.id }]);
+      toast.show(t("del.leadGone"), undo);
+      back();
+      return;
+    }
     setSheet(k as SheetName);
   };
 
@@ -527,6 +539,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       />
       <LostOrWaitSheet l={l} visible={sheet === "low"} onClose={() => setSheet(null)} />
       <CloseSheet key={`close-${openClose}`} l={l} visible={sheet === "close"} onClose={() => setSheet(null)} />
+      <WhyNotSheet why={whyNot} onClose={() => setWhyNot(null)} />
       <Sheet visible={sheet === "won"} onClose={() => setSheet(null)} title={t("lead.makeClient")}>
         <T v="caption" tone="mut">{t("lead.makeClientHint")}</T>
         {chosen ? <View testID="lead-chosen-client"><T v="body">{t("leadMatch.client", { name: chosen.name })}</T></View> : null}

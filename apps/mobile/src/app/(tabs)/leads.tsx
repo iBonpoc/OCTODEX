@@ -25,6 +25,9 @@ import { Empty } from "@/ui/surfaces";
 import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
 import { useHelp } from "@/features/help/useHelp";
+import { trashBlock } from "@/features/trash";
+import { SelectBar } from "@/ui/selectBar";
+import { useListSelection } from "@/ui/useListSelection";
 
 /** one strip (design/gorix-ds/GORIX-DS.md §12.11 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
 type Chip = "open" | "mine" | "new" | "replied" | "booked" | "estimate" | "snoozed" | "archive";
@@ -80,6 +83,9 @@ function LeadsList() {
   const [closing, setClosing] = useState<Lead | null>(null);
   const closeHeld = useHeldSheet(closing);
   const office = role !== "tech";
+  // #5432 (DS Б14): picking several — the director's and the office's
+  const sel = useListSelection();
+  const maySelect = role !== "tech" && role !== "sales";
   const team = office && db.members.filter((m) => !m.pending).length > 1;
 
   const open = filterLeads(db, role, { filter: "open", q });
@@ -135,7 +141,7 @@ function LeadsList() {
         ? [{ key: "mail", label: t("co.email"), icon: "mail", onPress: () => setReply(l.id), testID: `lead-row-mail-swipe-${l.id}` }]
         : [];
     const swipeRight: SwipeAction[] = isOpenLead(l)
-      ? [{ key: "archive", label: t("swipe.archive"), icon: "box", tone: "bad", onPress: () => setClosing(l), testID: `lead-row-archive-${l.id}` }]
+      ? [{ key: "archive", label: t("lead.close.short"), icon: "close", onPress: () => setClosing(l), testID: `lead-row-archive-${l.id}` }]
       : isClosedLead(l)
         ? [{ key: "reopen", label: t("swipe.reopen"), icon: "undo", onPress: () => toast.show(t("lead.reopened", { name: l.name }), store.reopenLead(l.id)), testID: `lead-row-reopen-${l.id}` }]
         : [];
@@ -169,13 +175,36 @@ function LeadsList() {
             ]
           : undefined,
       swipe: { left: swipeLeft, right: swipeRight },
-      onPress: () => panel.open(l.id),
-      selected: l.id === panel.openId,
+      picking: sel.active,
+      picked: sel.active && picked.includes(l),
+      dimmed: sel.active && !canPick(l),
+      onPress: () => (!sel.active ? panel.open(l.id) : canPick(l) ? sel.toggle(l.id) : toast.show(t("del.why.hasDocs"))),
+      selected: !sel.active && l.id === panel.openId,
     };
   };
   // 1280: the open lead beside the list, `/leads?open=<id>` (spec 06 «Панель 1280»); the rows in the groups' order; 390/820 — its screen
   const panel = useListPanel(groups.flatMap((g) => g.rows.map((l) => l.id)), (id) => `/lead/${id}`, (id) => db.leads.some((x) => x.id === id && canSeeLead(role, db.me, x)));
   const openL = panel.openId ? db.leads.find((x) => x.id === panel.openId && canSeeLead(role, db.me, x)) : undefined;
+  // only what is shown is marked: a card that left the chip or the search loses its mark
+  const shownRows = groups.flatMap((g) => g.rows);
+  const canPick = (l: Lead) => isOpenLead(l) || !trashBlock(db, { kind: "lead", id: l.id });
+  const picked = shownRows.filter((l) => sel.ids.includes(l.id));
+  const deletable = picked.filter((l) => !trashBlock(db, { kind: "lead", id: l.id }));
+  const closable = picked.filter(isOpenLead);
+  const pickable = shownRows.filter(canPick);
+  const remove = () => {
+    const n = deletable.length;
+    const left = picked.length - n;
+    const undo = store.trashRecords(deletable.map((l) => ({ kind: "lead" as const, id: l.id })));
+    sel.cancel();
+    toast.show(left ? t("del.someLeft", { n, m: left }) : t("del.gone", { n }), undo);
+  };
+  // the prototype closes without asking the reason (the real one asks it once for all of them)
+  const closeAll = () => {
+    const undo = store.undoTogether(closable.map((l) => store.closeLead(l.id, "lost", "other")));
+    sel.cancel();
+    toast.show(t("del.closed", { n: closable.length }), undo);
+  };
   const newLead = () => router.push("/lead/new");
   const visible = db.leads.filter((l) => canSeeLead(role, db.me, l));
   return (
@@ -194,8 +223,27 @@ function LeadsList() {
         groups={groups}
         aside={openL ? <LeadAside key={openL.id} id={openL.id} outside={panel.outside} onOpen={panel.full} onClose={panel.close} /> : undefined}
         row={row}
-        more={role === "director" ? [{ key: "settings", label: t("co.leads.title"), icon: "settings", testID: "leads-more-settings" }] : undefined}
-        onMore={() => router.push("/company/leads")}
+        more={[
+          ...(maySelect && shownRows.some(canPick) ? [{ key: "select", label: t("del.select"), icon: "checklist" as const, testID: "leads-more-select" }] : []),
+          ...(role === "director" ? [{ key: "settings", label: t("co.leads.title"), icon: "settings" as const, testID: "leads-more-settings" }] : []),
+        ]}
+        onMore={(k) => (k === "select" ? sel.start() : router.push("/company/leads"))}
+        selection={{
+          active: sel.active,
+          count: picked.length,
+          allPicked: pickable.length > 0 && picked.length === pickable.length,
+          onAll: () => sel.setIds(picked.length === pickable.length ? [] : pickable.map((l) => l.id)),
+          onCancel: sel.cancel,
+          bar: (
+            <SelectBar
+              picked={picked.length}
+              actions={[
+                { key: "close", label: t("lead.close.short"), icon: "close", n: closable.length, onPress: closeAll, testID: "select-close" },
+                { key: "delete", label: t("del.delete"), icon: "trash", bad: true, n: deletable.length, onPress: remove, testID: "select-delete" },
+              ]}
+            />
+          ),
+        }}
         empty={
           <Empty
             icon="leads"

@@ -74,7 +74,7 @@ export const WITH_TAB_BAR = [
   // core's lists have it); the full-screen ones (ModuleDef.fullScreen: the canvas) hide it themselves (useHideTabBar in the route)
   "module/[key]/[screen]",
   "messages", "messages/[key]", "money", "more", "notifications", "payments", "plan",
-  "reports", "reports/[id]", "search", "settings", "settings/profile", "settings/design-system", "settings/design-system/[section]", "suppliers", "purchase-orders", "tasks", "team", "today", "triage", "visits",
+  "reports", "reports/[id]", "search", "settings", "settings/profile", "settings/trash", "settings/design-system", "settings/design-system/[section]", "suppliers", "purchase-orders", "tasks", "team", "today", "triage", "visits",
 ] as const;
 
 const hidden = new Set<string>(NO_TAB_BAR);

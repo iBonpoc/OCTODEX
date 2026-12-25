@@ -1462,7 +1462,11 @@ export interface PriceRecalc {
   at: string;
 }
 
+/** #5432 prototype (spec 38): a record put into «Корзина» — kept whole, «Вернуть» puts it back */
+export type TrashEntry = { id: ID; at: string; byId: ID } & ({ kind: "estimate"; record: Estimate } | { kind: "lead"; record: Lead });
 export interface DB {
+  /** #5432: «Настройки → Корзина» */
+  trash?: TrashEntry[];
   me: ID;
   members: Member[];
   sources: Source[];

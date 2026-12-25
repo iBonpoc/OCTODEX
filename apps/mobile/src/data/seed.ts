@@ -288,6 +288,10 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
     // wave 7б-2: off, as for every company until the lawyer's answer on AB 1331
     location: { allowed: false, on: false },
     visitPoints: [],
+    // #5432 prototype: one older record in «Корзина», deleted by someone else
+    trash: [
+      { id: "trash-old", at: daysAgo(24), byId: "m-ivan", kind: "lead", record: { id: "l-old", number: "LEA-0000", name: "Test Test", phone: "(555) 010-0000", city: "Pasadena, CA 91101", sourceId: "src-website", receivedAt: daysAgo(25), status: "new", message: "" } },
+    ],
     tasks: [
       { id: "t1", subjectType: "lead", subjectId: "l3", title: "Send the painting estimate", dueAt: hoursFromNow(20), assigneeId: "m-alex" },
     ],
@@ -385,6 +389,9 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
       { id: "l5", number: "LEA-0005", assigneeId: "m-alex", name: "Linda Alvarez", phone: "(310) 555-0110", email: "lalvarez@example.com", city: "Santa Monica, CA 90405", address: "2207 Ocean Park Blvd",
         sourceId: "src-referral", receivedAt: daysAgo(17), lastActivityAt: daysAgo(16), status: "estimate_sent", customerId: "c3", propertyId: "p3",
         message: "Carpet removal, stair railing, a light fixture and haul-away after renovation." },
+      // #5432 prototype: a spam lead — nothing hangs on it, «Удалить» is offered
+      { id: "l6", number: "LEA-0006", assigneeId: "m-alex", name: "SEO Boost Agency", phone: "(800) 555-0199", city: "Los Angeles, CA 90017", sourceId: "src-website", receivedAt: daysAgo(2), status: "replied",
+        message: "We can rank your website #1 on Google. Reply YES." },
     ],
     estimates: [
       // e6 first: specs and screens that take «the first estimate with a document» keep the handyman example (#3230)
@@ -395,6 +402,8 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
           sentAt: daysAgo(1), token: "demo0handyman0estimate0000000001", doc, ...summarize(doc),
         };
       })(),
+      // #5432 prototype: a draft that never went out
+      { id: "e7", customerId: "c7", propertyId: "p7", title: "New side gate", ...est.e2, number: "EST-0007", status: "draft" as const },
       { id: "e1", customerId: "c6", propertyId: "p6", title: "Panel upgrade 200A", ...est.e1, status: "approved", sentAt: daysAgo(6), approvedAt: todayMinutesAgo(180), ...demoSigned(est.e1, "James O'Connor", todayMinutesAgo(180)) },
       { id: "e2", customerId: "c7", propertyId: "p7", title: "Fence repair + new gate", ...est.e2, status: "sent", sentAt: daysAgo(3) },
       { id: "e3", customerId: "c5", propertyId: "p5", title: "Deep clean after move-out", ...est.e3, status: "approved", sentAt: daysAgo(9), approvedAt: daysAgo(4), ...demoSigned(est.e3, "Maria Gonzalez", daysAgo(4)) },

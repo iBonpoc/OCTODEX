@@ -302,6 +302,12 @@ export interface GroupRowProps {
   /** #5146: the chosen one of a few whose look is the card's frame — said to the screen reader, the row drawn as ever */
   current?: boolean;
   testID?: string;
+  /** DS Б14 «Режим выбора»: the list is picking — a press marks, the buttons and the swipe are away (their place stays) */
+  picking?: boolean;
+  /** Б14: marked — `surf2`, a frame `ink` and the `CheckMark` in the corner (§9 «Выделение выбранного») */
+  picked?: boolean;
+  /** Б14: no action of the bar applies to it — pale, the press says why */
+  dimmed?: boolean;
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
@@ -592,7 +598,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   );
 }
 
-export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, picking, picked, dimmed, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   const flush = useFlushRows();
@@ -605,7 +611,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   const [timeW, setTimeW] = useState<number>(lead && "time" in lead && lead.stack ? component.listRow.timeStackW : component.listRow.timeW);
   const textX = !lead || "done" in lead ? (lead ? component.listRow.inset : space[4]) : space[4] + ("time" in lead ? timeW : component.avatar.md) + space[3];
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const more = rowActions(swipe);
+  const more = picking ? [] : rowActions(swipe);
   const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [whole ? extraStatus?.label : undefined, subtitle, ...(lines ?? []).map((x) => x.text), whole ? undefined : extraStatus?.label, extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
@@ -623,7 +629,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
       onAccessibilityAction={onAction}
       testID={testID}
       {...({ "aria-current": selected || current ? "true" : undefined } as object)}
-      accessibilityState={current === undefined ? undefined : { selected: current }}
+      accessibilityState={picking ? { selected: !!picked } : current === undefined ? undefined : { selected: current }}
       containerStyle={{ flex: 1, minWidth: 0 }}
     >
       {main}
@@ -639,7 +645,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
   const circlePad = (size.hitMin - component.avatar.md) / 2;
   const row = (
-    <RowView gap={0} style={{ backgroundColor: down || (selected && !flush) ? c.surf2 : c.surf }}>
+    <RowView gap={0} style={{ backgroundColor: down || picked || (selected && !flush) ? c.surf2 : c.surf, opacity: dimmed ? component.dimOpacity : 1 }}>
       {check ? (
         <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
           <DoneCircle done={check.done} onChange={check.onToggle} label={check.label} testID={check.testID} />
@@ -647,7 +653,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
       ) : null}
       {tap}
       {right ? (
-        <RowView gap={space[1]} style={{ paddingLeft: space[3], paddingRight: space[4] }}>
+        <RowView gap={space[1]} style={{ paddingLeft: space[3], paddingRight: space[4], opacity: picking ? 0 : 1, pointerEvents: picking ? "none" : "auto" }}>
           {actions.map((a) => (
             <IconButton key={a.testID} icon={a.icon} label={a.a11y} onPress={a.onPress} testID={a.testID} />
           ))}
@@ -667,9 +673,15 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   );
   return (
     <>
-      <SwipeRow left={swipe?.left} right={swipe?.right} round={0} testID={testID ? `${testID}-swipe` : undefined}>
+      <SwipeRow left={picking ? undefined : swipe?.left} right={picking ? undefined : swipe?.right} round={0} testID={testID ? `${testID}-swipe` : undefined}>
         {shown}
       </SwipeRow>
+      {picked ? (
+        <>
+          <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.ink }} />
+          <CheckMark placement="corner" testID={testID ? `${testID}-picked` : undefined} />
+        </>
+      ) : null}
       {more.length ? (
         <Menu
           visible={!!menu}

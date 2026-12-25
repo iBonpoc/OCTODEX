@@ -203,6 +203,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
           ? { section: "settings", kind: SCREENS.find((x) => x.id === seg[2])?.title ?? "ds.title", up: { href: "/settings/design-system", label: K("ds.title") } }
           : { section: "settings", kind: "ds.title", up: { href: "/settings/profile", label: K("nav.profile") } };
       }
+      // #5432: «Корзина» is opened from «Профиль и настройки»
+      if (id === "trash") return { section: "settings", kind: "del.trash", up: { href: "/settings/profile", label: K("nav.profile") } };
       // «Удалить аккаунт» lives in the profile: back goes to «Профиль и настройки» (LOG п.17, spec 26)
       if (id) return { section: "settings", kind: "acct.title", up: { href: "/settings/profile", label: K("nav.profile") } };
       return { section: a };

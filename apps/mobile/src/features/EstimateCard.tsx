@@ -83,6 +83,8 @@ import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
+import { trashBlock } from "@/features/trash";
+import { WhyNotSheet, type WhyNot } from "@/ui/whyNotSheet";
 import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { mailtoHref, smsHref, telHref } from "@/features/contactLinks";
@@ -426,6 +428,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const footerOn = useFooterShown();
   const { device } = useDevice();
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
+  // #5432: why the estimate cannot be deleted (DS §12.2а)
+  const [whyNot, setWhyNot] = useState<WhyNot | null>(null);
   // #4822 п.Б: «Связано» of the row of actions opens the header's panel (the client's people, the place, «Связано» with the drawing)
   const [relOpen, setRelOpen] = useState(false);
   // #5105: the direction is picked in its own sheet — «⌄» steps aside first and comes back after (two sheets never stand together)
@@ -555,10 +559,26 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && !foreignJob(db, job.id) && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
+    // #5432 (spec 38 §4.1): a draft never sent goes to «Корзина»; a signed one — the item stands, pale, and says why
+    ...(universal && !foreign && store.role !== "tech" && trashBlock(db, { kind: "estimate", id: e.id }) !== "sentOnce"
+      ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "estimate", id: e.id }), testID: "est-act-delete" }]
+      : []),
   ];
   const onMore = (k: string) => {
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
+    if (k === "trash") {
+      if (trashBlock(db, { kind: "estimate", id: e.id }))
+        return setWhyNot({
+          title: t("del.cantTitle"),
+          text: `${t("del.why.signed")}. ${t("del.why.signedDo")}`,
+          go: job && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), onPress: () => router.push(`/job/${job.id}`) } : undefined,
+        });
+      const undo = store.trashRecords([{ kind: "estimate", id: e.id }]);
+      toast.show(t("del.estGone"), undo);
+      back();
+      return;
+    }
     if (key === "changeOrder") {
       if (job) router.push(`/job/${job.id}?co=1`);
       return;
@@ -830,6 +850,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {sheets}
       <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onClose={() => setPickDir(false)} onExited={() => setRelOpen(true)} />
       {countersign ? <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} /> : null}
+      <WhyNotSheet why={whyNot} onClose={() => setWhyNot(null)} />
     </>
   );
 }

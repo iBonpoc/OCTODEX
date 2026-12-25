@@ -45,6 +45,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 /** app lead status → public.leads.status */
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { refreshDemoDates } from "./demoDates";
+import { moveToTrash, restoreFromTrash, type TrashRef } from "@/features/trash";
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
@@ -467,6 +468,10 @@ interface StoreCtx {
   updateLead: (id: ID, patch: LeadPatch) => Undo;
   /** lost = the client decided, declined = we decided; reason required ("other" needs text) */
   closeLead: (id: ID, close: "lost" | "declined", reason: LostReason, text?: string) => Undo;
+  /** #5432 prototype (demo only): into «Корзина» — what cannot be deleted stays; «Вернуть» brings all of them back */
+  trashRecords: (refs: TrashRef[]) => Undo;
+  /** «Вернуть» of a row of «Корзина» */
+  restoreTrash: (entryId: ID) => Undo;
   reopenLead: (id: ID) => Undo;
   assignLead: (id: ID, memberId: ID) => Undo;
   setLeadCost: (id: ID, cents: number) => Undo;
@@ -2905,6 +2910,11 @@ export function StoreProvider({
           { k: "lead.close", leadId: id, status: close, reason, text, activityId, from: dbStatus(from) },
         );
       },
+      trashRecords: (refs) => {
+        const at = new Date().toISOString();
+        return mutate("trash.put", (d) => moveToTrash(d, refs, at));
+      },
+      restoreTrash: (entryId) => mutate("trash.restore", (d) => restoreFromTrash(d, entryId)),
       reopenLead: (id) => {
         const activityId = uid();
         const at = new Date().toISOString();
