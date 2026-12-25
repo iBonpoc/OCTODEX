@@ -246,7 +246,7 @@ interface ChangeOrderPaper {
   /** «Bill to» and «Job», safe html */
   who: string;
   jobTotal: JobTotalView | null;
-  /** #5330: the signed copy's end — the signature and its record, safe html — and the day its payments are of */
+  /** #5330: the signed copy's end — the consent and the signature, safe html — and the day its payments are of */
   end?: string;
   payAsOf?: string;
 }
@@ -298,12 +298,11 @@ export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrde
   // where it was signed — only when the approval itself was that signature (a signature added after a «yes» by word: not told)
   const how = `${t("est.pdf.eSignature")}${d.approvalMethod === "on_site" ? ` · ${t("est.pdf.onSite")}` : ""}`;
   const consent = copy.consentText ?? (copy.consent ? t("doc.co.consentGiven") : "");
+  // one signer: how and when stand under the drawing — a record of one row would only repeat the name and send the signature to a page alone
+  const under = [t("doc.clientSig", { name: copy.signerName }), `${how} · ${day} ${docTime(copy.signedAt, tz)}`].map(esc).join("<br>");
   const end = `<div class="end">${block(
     t("doc.approval"),
-    `<p>${esc(t("chg.signConsent"))}</p>${consent ? `<div class="txt">${esc(consent)}</div>` : ""}<div class="sigs"><div class="sig"><div class="ln">${drawn}</div><div class="ln">${esc(day)}</div><div class="s">${esc(t("doc.clientSig", { name: copy.signerName }))}</div><div class="s">${esc(t("portal.date"))}</div></div></div>`,
-  )}${block(
-    t("est.pdf.record"),
-    sheetTable({ cols: ["", "", ""], head: [t("est.pdf.signer"), t("est.pdf.when"), t("est.pdf.how")], num: 0, rows: [{ cells: [esc(`${t("est.pdf.customer")}: ${copy.signerName}`), esc(`${day} ${docTime(copy.signedAt, tz)}`), esc(how)] }] }),
+    `<p>${esc(t("chg.signConsent"))}</p>${consent ? `<div class="txt">${esc(consent)}</div>` : ""}<div class="sigs"><div class="sig"><div class="ln">${drawn}</div><div class="ln">${esc(day)}</div><div class="s">${under}</div><div class="s">${esc(t("portal.date"))}</div></div></div>`,
   )}</div>`;
   return changeOrderPaper(
     {

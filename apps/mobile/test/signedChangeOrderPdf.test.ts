@@ -37,7 +37,7 @@ describe("unit:signedChangeOrderPdf", () => {
     expect(h).toContain("<svg viewBox=\"0 0 400 160\"");
     // 04:30 UTC on the 10th is still the 9th in New York
     expect(h).toContain("Signed 12/09/2026 by Ann &lt;b&gt;Client&lt;/b&gt;");
-    expect(h).toMatch(/12\/09\/2026 11:30\sPM/);
+    expect(h).toMatch(/Electronic signature · 12\/09\/2026 11:30\sPM/);
     expect(h).not.toContain("12/05/2026");
     expect(h).not.toContain("<b>Client</b>");
     expect(h).not.toContain("12/10/2026");
@@ -62,7 +62,7 @@ describe("unit:signedChangeOrderPdf", () => {
     const h = pdf({ doc_language: lang });
     const t = tFor(lang);
     expect(h).toContain(`<html lang="${lang}">`);
-    for (const k of ["doc.approval", "chg.signConsent", "est.pdf.record", "doc.co.consentGiven"] as const) expect(h, k).toContain(t(k));
+    for (const k of ["doc.approval", "chg.signConsent", "est.pdf.eSignature", "doc.co.consentGiven"] as const) expect(h, k).toContain(t(k));
   });
   it("«на месте» — только когда подписью и согласовали; подпись после устного «да» места не называет", () => {
     expect(pdf({ approval_method: "on_site" })).toContain("Electronic signature · on site");
