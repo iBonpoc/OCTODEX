@@ -5,7 +5,7 @@
  * gives no ids: change orders are told by their seq, invoices by their place. Pure: test/portalJobTotal.test.ts.
  */
 import { sumCents } from "@octo/estimating-engine";
-import type { ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
+import { signedPaper, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import type { ChangeOrder, DB } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { changeOrderJobTotal, type JobTotalView } from "./jobTotal";
@@ -96,4 +96,20 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   // its own invoice not on the list: the number the server named
   if (v?.way && v.way.kind === "new" && !v.way.pending && !v.way.number && raw.billedInvoiceNumber) return { ...v, way: { ...v.way, number: raw.billedInvoiceNumber } };
   return v;
+}
+
+/**
+ * #5330: the same for the signed PDF — the job's price as it was signed. The payments are today's and stand only beside today's price:
+ * a change order approved since under a smaller number moves the price of today, so «left to pay» would be counted from another sum —
+ * then the price kept, and no payments. No kept price — as the page.
+ */
+export function signedJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | null {
+  const paper = signedPaper(d);
+  const now = portalJobTotal(paper, t);
+  const price = d.signedCopy?.paper?.price;
+  if (!price || !d.jobTotal) return now;
+  const then = portalJobTotal({ ...paper, jobTotal: { ...d.jobTotal, ...price } }, t);
+  if (!then || JSON.stringify(then.rows) === JSON.stringify(now?.rows)) return now;
+  const { pay: _pay, ...rest } = then;
+  return rest;
 }

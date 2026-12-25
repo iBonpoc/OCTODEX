@@ -11,6 +11,7 @@ import { useStore } from "@/data/store";
 import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
+import type { ConsentShown } from "@/data/esign";
 import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
@@ -236,15 +237,15 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   const tot = optionTotals(doc, withAddons(base, addons));
   const deposit = approved ? data.approval!.depositCents ?? tot.deposit : tot.deposit;
 
-  const sign = async (name: string, svg: string) => {
+  const sign = async (name: string, svg: string, shown: ConsentShown) => {
     // the office's preview never signs: the client signs by the link (the server refuses a member's portal signature too)
     if (data.preview) return;
     setBusy(true);
     try {
       if (data.source === "local" && data.estimateId) {
-        store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" }, store.db.estimates.find((x) => x.id === data.estimateId)?.customerId ?? "");
+        store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" }, store.db.estimates.find((x) => x.id === data.estimateId)?.customerId ?? "", shown);
       } else {
-        setRemote(await acceptPortal(token, { optionId: base.id, addonIds: addons, signer: name, svg }));
+        setRemote(await acceptPortal(token, { optionId: base.id, addonIds: addons, signer: name, svg, shown }));
       }
     } catch (e) {
       toast.show(portalFail(t, e));

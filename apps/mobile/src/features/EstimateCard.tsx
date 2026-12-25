@@ -30,7 +30,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { identicalPair, ownAddons } from "@/features/estimate/compareOptions";
-import { SignBlock, SignConsent } from "@/features/SignBlock";
+import { SignBlock, SignConsent, useConsentShown } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -47,6 +47,7 @@ import { canServe } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { estimateLanguage, peopleOf } from "@/data/people";
+import type { ConsentShown } from "@/data/esign";
 import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { useRequiredForm } from "@/ui/requiredForm";
@@ -1025,11 +1026,11 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
               key={e.customerId}
               defaultName={customer?.name ?? ""}
               onActive={onActive}
-              onSign={(name, svg) => {
+              onSign={(name, svg, shown) => {
                 haptics.success();
                 // #5243: another client at the very moment — never «signed»
                 if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId);
+                const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId, shown);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
@@ -1334,12 +1335,13 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
 }
 
 /** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
-function LegacySign({ company, onSign }: { company: string | null | undefined; onSign: (path: string) => void }) {
+function LegacySign({ company, onSign }: { company: string | null | undefined; onSign: (path: string, shown: ConsentShown) => void }) {
+  const shown = useConsentShown();
   const [consent, setConsent] = useState(false);
   return (
     <SignConsent company={company} value={consent} onChange={setConsent}>
       <StackBackGestureOff />
-      <SignaturePad consent="est.signConsent" onConfirm={onSign} />
+      <SignaturePad consent="est.signConsent" onConfirm={(path) => onSign(path, shown)} />
     </SignConsent>
   );
 }
@@ -1401,10 +1403,10 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
                 <LegacySign
                   company={companyForPortal(store.db, store.companyName ?? "").name}
                   key={e.customerId}
-                  onSign={(path) => {
+                  onSign={(path, shown) => {
                     haptics.success();
                     if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                    toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
+                    toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId, shown));
                   }}
                 />
               </I18nOverride>
