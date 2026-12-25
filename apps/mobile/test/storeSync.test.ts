@@ -785,7 +785,7 @@ describe("unit:storeSync — company.save carries «zone chosen» (docs/specs/22
     valueOf(r).saveCompany(patch);
     await wait(1700); // the outbox tick
     await settle();
-    const ops = server.sends.map((x) => x.op as { k: string; tzChanged?: boolean });
+    const ops = server.sends.map((x) => x.op as { k: string; tzChanged?: boolean; salesTaxChanged?: boolean; company?: { estimate: { salesTax?: unknown } } });
     expect(ops.map((o) => o.k)).toEqual(["company.save"]);
     return ops[0]!;
   };
@@ -794,6 +794,15 @@ describe("unit:storeSync — company.save carries «zone chosen» (docs/specs/22
   });
   it("the zone chosen: tzChanged true", async () => {
     expect((await saved({ timezone: "America/Chicago" })).tzChanged).toBe(true);
+  });
+  // #5154: a save of something else must not carry the tax of an old copy
+  it("the sales tax of new estimates: marked only when this save changed it", async () => {
+    expect((await saved({ name: "New name" })).salesTaxChanged).toBe(false);
+  });
+  it("…changed: marked, the setting in the op", async () => {
+    const op = await saved({ estimate: { validDays: 15, depositBps: 1000, salesTax: { enabled: true, ratePpm: 88750 } } });
+    expect(op.salesTaxChanged).toBe(true);
+    expect(op.company?.estimate.salesTax).toEqual({ enabled: true, ratePpm: 88750 });
   });
 });
 

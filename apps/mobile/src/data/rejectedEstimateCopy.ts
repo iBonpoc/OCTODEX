@@ -5,6 +5,7 @@
  * ids may already be in the database), the costs back on their lines, the same client, place, lead, template and title.
  * Pure: test/rejectedEstimateCopy.test.ts.
  */
+import type { TaxSettings } from "@octo/estimating-engine";
 import { reIdDoc } from "@/features/estimateDoc";
 import { joinAddress } from "@/features/addressLine";
 import { canServe } from "@/features/clients";
@@ -40,12 +41,14 @@ export function copyPlaceOf(db: Pick<DB, "customers" | "properties" | "leads">, 
   return p ? { customerId: c.id, propertyId: p.id, name: c.name, address: joinAddress(p.address, p.place?.city || p.city.split(",")[0]) ?? "" } : null;
 }
 
-export function copyOfRejectedEstimate(edit: RejectedEstimateEdit, newId: () => string): Omit<RejectedEstimateEdit, "costs"> {
+export function copyOfRejectedEstimate(edit: RejectedEstimateEdit, newId: () => string, tax?: TaxSettings): Omit<RejectedEstimateEdit, "costs"> {
   const costs = edit.costs ?? {};
   const withCosts: EstimateDoc = {
     ...edit.doc,
     options: edit.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (costs[l.id] !== undefined ? { ...l, unitCostCents: costs[l.id] } : l)) })),
   };
-  const { doc } = reIdDoc(withCosts, newId);
+  const { doc: made } = reIdDoc(withCosts, newId);
+  // #5154: a new estimate takes the tax of the company's setting, not of the one it is copied from
+  const doc: EstimateDoc = tax ? { ...made, settings: { ...made.settings, tax: { ...tax, groups: { ...tax.groups } } } } : made;
   return { title: edit.title, customerId: edit.customerId, propertyId: edit.propertyId, ...(edit.leadId ? { leadId: edit.leadId } : {}), ...(edit.templateId ? { templateId: edit.templateId } : {}), doc };
 }

@@ -167,7 +167,7 @@ export default function EditClient() {
     // #2887: made from an estimate — back to it (it takes the client and its property). No «Вернуть» there (crm-reviewer №1):
     // the estimate holds the client at once, and an undo would leave it on a client that is gone; a creation is not
     // irreversible (rule 5) — the client is deleted from its card. With no estimate under the form — the client's card.
-    const toEstimate = !!forKey && router.canGoBack() && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
+    const toEstimate = !!forKey && router.canGoBack() && !!r.propertyId && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
     const said = store.online ? t("clients.created", { name: shown }) : t("offline.queued");
     if (toEstimate) {
       toast.show(said);

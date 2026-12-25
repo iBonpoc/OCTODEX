@@ -19,7 +19,7 @@ describe("the address of an estimate's contact and route", () => {
   it("a property with only its town: that town, not the client's", () => {
     expect(estimateAddress({ address: "", city: "Pasadena" }, billing, [home], more)).toBe("Pasadena");
   });
-  it("a property with no address at all: the client's", () => {
-    expect(estimateAddress({ address: "", city: "" }, billing, [home], more)).toBe("4512 Ventura Canyon Ave, Sherman Oaks");
+  it("#5331: its property has no address yet: none — never the way to another house of the client", () => {
+    expect(estimateAddress({ address: "", city: "" }, billing, [home], more)).toBeUndefined();
   });
 });

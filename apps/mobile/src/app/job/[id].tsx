@@ -463,7 +463,7 @@ export default function JobScreen() {
         testID="job-contact"
         // the street only (review #4085: «4512 Vent…, CA 91423» — the middle cut lost the street the crew needs); the city is the route's
         title={who || p?.address || addr}
-        subtitle={who ? p?.address || addr || undefined : undefined}
+        subtitle={who ? p?.address || addr || (p ? t("lead.noAddress") : undefined) : undefined}
         initials={who ? initialsOf(who) : undefined}
         kind="document"
         route
@@ -480,7 +480,7 @@ export default function JobScreen() {
       testID="job-fold"
       people={c ? peopleOf(c) : []}
       name={who ?? ""}
-      places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
+      places={p ? [{ id: p.id, title: propertyTitle(p) || t("lead.noAddress"), sub: p.city || undefined, addr }] : []}
       onContact={onFoldContact}
       peopleTitle={c ? `${t("proto.client.contacts")} · ${peopleOf(c).length}` : undefined}
       placesTitle={t("c5105.addr1")}
