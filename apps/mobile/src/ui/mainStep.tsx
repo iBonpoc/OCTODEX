@@ -160,7 +160,15 @@ export function MainStep({
           {above}
           {reason}
           <View style={{ flexDirection: "row", alignItems: "stretch", gap: space[2] }}>
-            {addButton ? <View style={{ justifyContent: "center" }}>{addButton}</View> : null}
+            {/* #5381 (e2e 5051): three in a row (the 360 column from 820 has no «Итого» in the bar) leave the two buttons no room for
+                their words — they broke mid-word, the bar grew and jumped from under a double press; there «＋» is its sign alone */}
+            {add && other ? (
+              <View ref={add.anchor} collapsable={false} style={{ justifyContent: "center" }}>
+                <IconButton testID={add.testID} icon="plus" label={add.a11y} onPress={add.onPress} />
+              </View>
+            ) : addButton ? (
+              <View style={{ justifyContent: "center" }}>{addButton}</View>
+            ) : null}
             {other ? (
               <View style={{ flex: 2, minWidth: 0 }}>
                 {/* on the bar's own `surf2` a `secondary` would vanish: the second one is outlined; a quiet way back («Отменить») stays `ghost` */}
