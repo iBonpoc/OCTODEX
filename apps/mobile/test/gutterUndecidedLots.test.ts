@@ -1,0 +1,391 @@
+/**
+ * unit:gutterUndecidedLots — #5314, the fourth round: the lines that waited for a choice are counted ANEW from the drawing and the person's
+ * decisions (`settleLots`), never from what the estimate said before. The seven finds of the third review, each red on 3c392989e, and the
+ * properties checked on random chains of answers, hand changes, deletions and updates (a fixed seed).
+ */
+import { computeGutterParts } from "@octo/estimating-engine";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+import { makeSeed } from "@/data/seed";
+import type { EstimateDoc } from "@/data/types";
+import { mayForce, newDoc, sendIssues } from "@/features/estimateDoc";
+import { duplicateLine } from "@/features/estimateRows";
+import { editedTemplate, fromTemplate, templateForEdit, templateOfEstimate } from "@/features/estimateTemplate";
+import { addDownspout } from "@/modules/gutters/canvas/edit";
+import { dsFor, runFor } from "@/modules/gutters/canvas/toolDefaults";
+import { deletedOf } from "@/modules/gutters/deletedLines";
+import { answersToDefaults, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
+import { countOfDrawing } from "@/modules/gutters/drawingCount";
+import { linesFromParts, resyncAll, type DrawingCount, type ModuleLine } from "@/modules/gutters/estimate";
+import { docWithLines } from "@/modules/gutters/estimateLink";
+import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
+import gutters from "@/modules/gutters/module";
+import { choicesFor } from "@/modules/gutters/settings";
+import { MODULE_DEMO_KEY, moduleDef, registerModule } from "@/modules/registry";
+
+vi.stubGlobal("localStorage", { getItem: (k: string) => (k === MODULE_DEMO_KEY ? "on" : null), setItem: () => undefined, removeItem: () => undefined });
+if (!moduleDef("gutters")) registerModule(gutters);
+const catalog = makeSeed().catalog;
+const ch = choicesFor({});
+const M = "m-lots";
+const later = "@later";
+type RunA = Partial<MaterialAnswers["run"]>;
+type DsA = Partial<MaterialAnswers["ds"]>;
+const WHITE: RunA = { profile: "k", size: "5", color: "white" };
+const BROWN: RunA = { profile: "k", size: "5", color: "brown" };
+const OPEN: RunA = { profile: later, size: later, color: later };
+const NO_COLOR: RunA = { profile: "k", size: "5", color: later };
+const NO_SIZE: RunA = { profile: "k", size: later, color: "white" };
+const DS: MaterialAnswers["ds"] = { kind: "rectPlain", size: "2x3", color: "white" };
+/** the drawing of a test: gutters apart from each other (id, feet, what is chosen) and downspouts on them */
+interface Plan { runs: { id: string; ft: number; a: RunA }[]; ds?: { id: string; run: string; a: DsA }[] }
+function drawingOf(p: Plan): Drawing {
+  let d: Drawing = { runs: p.runs.map((r, i) => ({ id: r.id, a: [0, i * 300], b: [r.ft * 12, i * 300], attrs: runFor(ch, 1, answersToDefaults(ch, { run: { ...(WHITE as MaterialAnswers["run"]), ...r.a }, ds: DS })) })), downspouts: [] };
+  for (const x of p.ds ?? []) {
+    const i = p.runs.findIndex((r) => r.id === x.run);
+    if (i >= 0) d = addDownspout(d, x.id, [60, i * 300], 20, dsFor(ch, answersToDefaults(ch, { run: WHITE as MaterialAnswers["run"], ds: { ...DS, ...x.a } })), ch);
+  }
+  return d;
+}
+let n = 0;
+const counted = new Map<string, ModuleLine[]>();
+/** the lines the module writes for a drawing (counted once for a drawing: the chains of one seed come to the same drawings), each time with ids of its own */
+const fresh = (d: Drawing): ModuleLine[] => {
+  const k = JSON.stringify(d);
+  if (!counted.has(k)) counted.set(k, linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => p.key, () => "", undefined, M));
+  return counted.get(k)!.map((l) => ({ ...l, id: `id${n++}` }));
+};
+type Line = EstimateDoc["options"][number]["lines"][number];
+const counts = new Map<string, DrawingCount>();
+/** the count of a drawing, kept: the chains of one drawing ask the same again and again */
+function countOf(d: Drawing): DrawingCount {
+  const k = JSON.stringify(d);
+  const was = counts.get(k);
+  if (was) return was;
+  const c = countOfDrawing(d, undefined);
+  const memo = new Map<string, ReadonlyMap<string, string>>();
+  const kept: DrawingCount = { ...c, without: (ids) => memo.get(ids.join()) ?? (memo.set(ids.join(), c.without(ids)), memo.get(ids.join())!) };
+  counts.set(k, kept);
+  return kept;
+}
+/** «Смета» / «Обновить смету» of this drawing */
+const update = (prev: EstimateDoc | undefined, p: Plan): EstimateDoc => {
+  const d = drawingOf(p);
+  return docWithLines(prev, fresh(d), M, () => newDoc(undefined), catalog, "Gutters", undefined, countOf(d));
+};
+const linesOf = (doc: EstimateDoc) => doc.options[0]!.lines as (Line & { source?: ModuleLine["source"] })[];
+const keyOf = (l: { source?: unknown }) => String((l.source as { key?: string } | undefined)?.key ?? "");
+const isGutter = (l: { source?: unknown }) => keyOf(l).includes("part=gutter|");
+const isPipe = (l: { source?: unknown }) => keyOf(l).includes("part=downspout|");
+const prop = (l: { source?: unknown }, k: string) => new RegExp(`\\|${k}=([^|]*)`).exec(keyOf(l))?.[1] ?? "";
+/** a gutter line as a test reads it: colour (or «TBD»), feet, price, «на выбор» */
+const g = (doc: EstimateDoc) => linesOf(doc).filter(isGutter).map((l) => [prop(l, "color"), String(l.quantity), l.unitPriceCents, !!l.optional]).sort();
+const edit = (doc: EstimateDoc, on: (l: Line) => boolean, p: Partial<Line> | null): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.flatMap((l) => (on(l) ? (p ? [{ ...l, ...p }] : []) : [l])) })) });
+const open = (l: Line) => isGutter(l) && keyOf(l).includes("TBD");
+const ids = (doc: EstimateDoc) => linesOf(doc).map((l) => l.id);
+const extra = { optional: true, selected: false };
+
+describe("#5314 the third review's finds — each red before the count was made anew", () => {
+  it("№1: a line divided twice into the same part never gets an id the estimate has", () => {
+    const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }, { id: "r2", ft: 40, a: b }, { id: "r3", ft: 40, a: OPEN }] });
+    let doc = edit(update(undefined, p(OPEN, OPEN)), isGutter, { unitPriceCents: 1500 });
+    doc = update(doc, p(WHITE, OPEN));
+    doc = update(doc, p(BROWN, OPEN));
+    doc = update(doc, p(BROWN, WHITE));
+    expect(g(doc)).toEqual([["TBD", "40", 1500, false], ["brown", "40", 1500, false], ["white", "40", 1500, false]]);
+    expect(new Set(ids(doc)).size).toBe(ids(doc).length);
+  });
+  it("№2а, №2б: «на выбор» and an obligatory line of one part each keep their own gutters — longer, repainted", () => {
+    const p = (ft: number, b: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 40, a: b }] });
+    let doc = edit(update(undefined, p(40, OPEN)), open, extra);
+    doc = update(doc, p(40, WHITE));
+    expect(g(doc)).toEqual([["white", "40", 193, false], ["white", "40", 193, true]]);
+    doc = update(doc, p(60, WHITE));
+    expect(g(doc)).toEqual([["white", "40", 193, true], ["white", "60", 193, false]]);
+    doc = update(doc, p(60, BROWN));
+    expect(g(doc)).toEqual([["brown", "40", 193, true], ["white", "60", 193, false]]);
+  });
+  it("№2в: two lines answered in one update — each part is «на выбор» as its own line was", () => {
+    const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 10, a }, { id: "r2", ft: 30, a: b }] });
+    const doc = edit(update(undefined, p(NO_COLOR, OPEN)), (l) => isGutter(l) && !prop(l, "size").includes("TBD"), extra);
+    expect(g(update(doc, p(BROWN, WHITE)))).toEqual([["brown", "10", 193, true], ["white", "30", 193, false]]);
+  });
+  it("№3: what a person deleted stays deleted — one by one or at once; and a deleted line takes no feet of another", () => {
+    const p = (ft: number, b: RunA, c: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 20, a: b }, { id: "r3", ft: 30, a: c }] });
+    const noWhite = edit(update(undefined, p(10, OPEN, OPEN)), (l) => isGutter(l) && !open(l), null);
+    expect(g(update(update(noWhite, p(10, WHITE, OPEN)), p(10, WHITE, WHITE)))).toEqual([["white", "50", 193, false]]);
+    expect(g(update(noWhite, p(10, WHITE, WHITE)))).toEqual([["white", "50", 193, false]]);
+    const noOpen = edit(update(undefined, p(10, OPEN, OPEN)), open, null);
+    expect(g(update(noOpen, p(15, OPEN, OPEN)))).toEqual([["white", "15", 193, false]]);
+    expect(g(update(update(noOpen, p(15, WHITE, OPEN)), p(15, WHITE, WHITE)))).toEqual([["white", "15", 193, false]]);
+  });
+  it("№4: a copy of a line that waits never goes to the client at $0", () => {
+    const p = (a: RunA): Plan => ({ runs: [{ id: "r1", ft: 56, a }] });
+    let doc = update(undefined, p(NO_SIZE));
+    const row = linesOf(doc).find(open)!;
+    const d = duplicateLine(doc.options[0]!.lines, row.id, () => "copy")!;
+    doc = { ...doc, options: [{ ...doc.options[0]!, lines: d.lines.map((l) => (l.id === row.id ? { ...l, quantity: "40" } : l.id === "copy" ? { ...l, quantity: "16" } : l)) }] };
+    doc = update(doc, p(WHITE));
+    const copy = linesOf(doc).find((l) => l.id === "copy")!;
+    expect([copy.quantity, copy.unitPriceCents]).toEqual(["16", 0]);
+    const issues = sendIssues(doc);
+    expect(issues.noPrice.map((x) => x.lineId)).toEqual(["copy"]);
+    expect(mayForce(issues)).toBe(false);
+    // the line itself is answered: the person's 40′ stays (one answer for the whole line)
+    expect(g(doc)).toEqual([["white", "40", 193, false]]);
+  });
+  it("№6: «нет цены» of a template's line lives through «Дублировать» in the template's editor", () => {
+    const doc = update(undefined, { runs: [{ id: "r1", ft: 40, a: NO_SIZE }] });
+    const tpl = templateOfEstimate({ catalog, customers: [], costsVisible: true } as never, { customerId: "c", doc }, "T")!;
+    const live = { id: tpl.id, name: "T", doc: tpl.doc, costs: {} } as never;
+    const inEditor = templateForEdit(live, true);
+    const row = inEditor.options[0]!.lines.find((l) => l.unitPriceCents === 0 && l.unit === "ft")!;
+    const copied = { ...inEditor, options: [{ ...inEditor.options[0]!, lines: duplicateLine(inEditor.options[0]!.lines, row.id, () => "copy")!.lines }] };
+    const saved = editedTemplate(live, copied, true, "T")!;
+    const made = fromTemplate(saved.doc, catalog, {}, true);
+    const unpriced = sendIssues(made.doc).noPrice;
+    expect(unpriced).toHaveLength(2);
+    expect(mayForce(sendIssues(made.doc))).toBe(false);
+  });
+  it("№7: two hand prices are never one line; a hand price and the list's neither", () => {
+    const p = (a: RunA, b: RunA, c?: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }, { id: "r2", ft: 40, a: b }, ...(c ? [{ id: "r3", ft: 40, a: c }] : [])] });
+    let doc = update(undefined, p(NO_SIZE, NO_COLOR));
+    doc = edit(doc, (l) => isGutter(l) && prop(l, "size").includes("TBD"), { unitPriceCents: 1500 });
+    doc = edit(doc, (l) => isGutter(l) && prop(l, "color") === "TBD", { unitPriceCents: 1700 });
+    const both = update(doc, p(WHITE, WHITE));
+    expect(g(both)).toEqual([["white", "40", 1500, false], ["white", "40", 1700, false]]);
+    expect(new Set(ids(both)).size).toBe(ids(both).length);
+    expect(g(update(both, p(WHITE, WHITE)))).toEqual(g(both));
+    // beside the list's price: the line of the price list keeps its own feet at its own price
+    let one = edit(update(undefined, p(WHITE, NO_SIZE)), open, { unitPriceCents: 1500 });
+    one = update(one, p(WHITE, WHITE));
+    expect(g(one)).toEqual([["white", "40", 1500, false], ["white", "40", 193, false]]);
+  });
+});
+
+/* ---------- random chains: the properties that must hold whatever the order ---------- */
+const rnd = (seed: number) => () => {
+  let t = (seed += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const freeze = <T,>(v: T): T => {
+  if (v && typeof v === "object" && !Object.isFrozen(v)) {
+    Object.freeze(v);
+    for (const x of Object.values(v as object)) freeze(x);
+  }
+  return v;
+};
+type Op = { el: string; kind: "run"; a: RunA } | { el: string; kind: "ds"; a: DsA } | { el: string; kind: "longer"; ft: number } | { el: string; kind: "erase" };
+const apply = (p: Plan, op: Op): Plan => ({
+  runs: p.runs.flatMap((r) => (r.id !== op.el ? [r] : op.kind === "erase" ? [] : op.kind === "longer" ? [{ ...r, ft: r.ft + op.ft }] : op.kind === "run" ? [{ ...r, a: op.a }] : [r])),
+  ds: (p.ds ?? []).map((x) => (x.id === op.el && op.kind === "ds" ? { ...x, a: op.a } : x)),
+});
+const WHITE6: RunA = { profile: "k", size: "6", color: "white" };
+const RUN_STATES: RunA[] = [OPEN, NO_SIZE, NO_COLOR, WHITE, BROWN, WHITE6];
+const DS_OPEN: DsA = { kind: later, size: later };
+const DS_ROUND: DsA = { kind: "roundPlain", size: "4" };
+const isOpenA = (a: RunA | DsA) => Object.values(a).includes(later);
+/** what an answer may make of it: a part of the answers, or all of them; a chosen one — another colour */
+const nextRun = (a: RunA, r: () => number): RunA => {
+  const to = a === OPEN ? [NO_COLOR, WHITE, BROWN, WHITE6, NO_SIZE] : a === NO_SIZE ? [WHITE, WHITE6] : a === NO_COLOR ? [WHITE, BROWN] : a === WHITE ? [BROWN] : [WHITE];
+  return to[Math.floor(r() * to.length)]!;
+};
+interface Chain { plan: Plan; ops: Op[]; decide: (doc: EstimateDoc, r: () => number) => EstimateDoc }
+function chainOf(seed: number, anyOpen: boolean): Chain {
+  const r = rnd(seed);
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
+  const runs = Array.from({ length: 2 + Math.floor(r() * 3) }, (_, i) => ({ id: `r${i}`, ft: 10 + 5 * Math.floor(r() * 8), a: anyOpen ? pick(RUN_STATES) : pick([WHITE, BROWN, WHITE6]) }));
+  const ds = runs.filter(() => r() < 0.4).map((x, i) => ({ id: `d${i}`, run: x.id, a: anyOpen && r() < 0.6 ? DS_OPEN : {} }));
+  const plan: Plan = { runs, ds };
+  const ops: Op[] = [];
+  let now = plan;
+  for (let i = 0, n = 2 + Math.floor(r() * 5); i < n; i++) {
+    const x = r();
+    const run = pick(now.runs);
+    const pipe = (now.ds ?? []).length ? pick(now.ds!) : undefined;
+    const op: Op | undefined =
+      x < 0.55 ? { el: run.id, kind: "run", a: nextRun(run.a, r) }
+      : x < 0.7 && pipe ? { el: pipe.id, kind: "ds", a: pipe.a === DS_OPEN ? pick([{}, DS_ROUND]) : pipe.a === DS_ROUND ? {} : DS_ROUND }
+      : x < 0.92 ? { el: run.id, kind: "longer", ft: 5 }
+      : now.runs.length > 1 ? { el: run.id, kind: "erase" } : undefined;
+    if (!op) continue;
+    ops.push(op);
+    now = apply(now, op);
+  }
+  // the person's hand in the first estimate: of each gutter and downspout line — «на выбор», a price, a name, a quantity, deleted, copied
+  const decide = (doc: EstimateDoc, rr: () => number): EstimateDoc => {
+    let out = doc;
+    for (const l of linesOf(doc).filter((x) => isGutter(x) || isPipe(x))) {
+      const on = (x: Line) => x.id === l.id;
+      if (rr() < 0.2) { out = edit(out, on, null); continue; }
+      if (rr() < 0.3) out = edit(out, on, extra);
+      if (rr() < 0.3) out = edit(out, on, { unitPriceCents: 1100 + 100 * Math.floor(rr() * 3) });
+      if (rr() < 0.2) out = edit(out, on, { name: `Свой ${Math.floor(rr() * 2)}` });
+      if (rr() < 0.25) out = edit(out, on, { quantity: String(Number(l.quantity) + 7) });
+      // a copy of a line with no price yet (a priced line's copy is the person's own line on that item: it holds the item's part back, П23.1)
+      if (rr() < 0.3 && l.unitPriceCents === 0) out = { ...out, options: [{ ...out.options[0]!, lines: duplicateLine(out.options[0]!.lines, l.id, () => `copy-${l.id}`)!.lines }] };
+    }
+    return out;
+  };
+  return { plan, ops, decide };
+}
+/** the same ops in another order — the ones of one gutter or downspout keep theirs (they do not commute) */
+function shuffled(ops: readonly Op[], r: () => number): Op[] {
+  const rest = ops.map((op) => ({ op, k: r() }));
+  const byEl = new Map<string, Op[]>();
+  for (const op of ops) byEl.set(op.el, [...(byEl.get(op.el) ?? []), op]);
+  // an erased gutter takes its downspouts' answers along: they stay before it
+  const order = rest.sort((a, b) => a.k - b.k).map((x) => x.op.el);
+  const out: Op[] = [];
+  for (const el of order) out.push(byEl.get(el)!.shift()!);
+  return out;
+}
+const elsOfLine = (l: { source?: unknown }): string[] => ((l.source as { els?: string[] } | undefined)?.els ?? []);
+const isModule = (l: { source?: unknown }) => (l.source as { module?: string } | undefined)?.module === "gutters";
+/** what the estimate says, whatever the ids and the places of its lines */
+/** (a line kept «нет в замере» is not told: its gutter is erased and a person had changed it — it is what the last update that saw its part
+ *  left, the rule of `main`, П23.1; it is marked, it is the person's to look at, and the send asks about it) */
+const said = (doc: EstimateDoc) =>
+  linesOf(doc).filter((l) => !(l.source as { gone?: boolean } | undefined)?.gone).map((l) => JSON.stringify([keyOf(l), String(l.quantity), l.unitPriceCents, l.name, !!l.optional])).sort();
+/** the feet of one gutter or downspout and the part it is now: counted alone */
+const alone = new Map<string, { key: string; qty: number } | null>();
+function ownFeet(p: Plan, id: string): { key: string; qty: number } | null {
+  const run = p.runs.find((x) => x.id === id) ?? p.runs.find((x) => x.id === p.ds?.find((d) => d.id === id)?.run);
+  const pipe = p.ds?.find((d) => d.id === id);
+  if (!run) return null;
+  const k = JSON.stringify([run, pipe]);
+  if (!alone.has(k)) {
+    const l = fresh(drawingOf({ runs: [run], ds: pipe ? [pipe] : [] })).find(pipe ? isPipe : isGutter);
+    alone.set(k, l ? { key: keyOf(l), qty: Number(l.quantity) } : null);
+  }
+  return alone.get(k)!;
+}
+
+describe("#5314 random chains (fixed seed)", () => {
+  const CHAINS = 1000;
+  it(`${CHAINS} chains with open choices: the feet add up, the order and the number of updates do not matter, ids are unique, «на выбор» and the hand price stay with their gutters, nothing unchosen is sent at $0, an update changes nothing twice, nothing given is changed in place`, () => {
+    let updates = 0, divided = 0, deletedSeen = 0;
+    for (let seed = 1; seed <= CHAINS; seed++) {
+      const c = chainOf(seed, true);
+      const first = update(undefined, c.plan);
+      const pinned = new Set(linesOf(first).flatMap(elsOfLine));
+      const decided = freeze(c.decide(first, rnd(seed * 7919)));
+      // the person's decisions, by the gutters they were made of (or by the part, for a line that never waited)
+      const was = new Map(linesOf(first).filter((l) => isGutter(l) || isPipe(l)).map((l) => [l.id, l]));
+      const kept = new Map(linesOf(decided).map((l) => [l.id, l]));
+      const elDecision = new Map<string, { deleted: boolean; optional: boolean; price: number | null }>();
+      const plainDeleted = new Set<string>();
+      for (const [id, l] of was) {
+        const now = kept.get(id);
+        const d = { deleted: !now, optional: !!now?.optional, price: now && now.unitPriceCents !== l.unitPriceCents ? now.unitPriceCents : null };
+        for (const e of elsOfLine(l)) elDecision.set(e, d);
+        if (!now && !elsOfLine(l).length) plainDeleted.add(keyOf(l));
+      }
+      if (elDecision.size && [...elDecision.values()].some((d) => d.deleted)) deletedSeen++;
+      const check = (doc: EstimateDoc, p: Plan, where: string) => {
+        const ls = linesOf(doc);
+        // ids are unique
+        expect(new Set(ls.map((l) => l.id)).size, `${where}: ids`).toBe(ls.length);
+        // the feet of the drawing = the lines' feet + what a person deleted
+        const want = new Map<string, number>();
+        const els = [...p.runs.map((x) => x.id), ...(p.ds ?? []).filter((x) => p.runs.some((q) => q.id === x.run)).map((x) => x.id)];
+        for (const e of els) {
+          const own = ownFeet(p, e);
+          if (!own) continue;
+          const gone = pinned.has(e) ? !!elDecision.get(e)?.deleted : plainDeleted.has(own.key);
+          want.set(own.key, (want.get(own.key) ?? 0) + (gone ? 0 : own.qty));
+        }
+        const have = new Map<string, number>();
+        for (const l of ls) if (isModule(l) && (isGutter(l) || isPipe(l)) && !(l.source as { gone?: boolean }).gone) have.set(keyOf(l), (have.get(keyOf(l)) ?? 0) + Number((l.source as { qty: string }).qty));
+        for (const k of new Set([...want.keys(), ...have.keys()])) expect([k, have.get(k) ?? 0], `${where}: feet`).toEqual([k, want.get(k) ?? 0]);
+        // «на выбор» and a hand price are where their gutters are; a deleted gutter is in no line
+        for (const e of els) {
+          const d = elDecision.get(e);
+          if (!d) continue;
+          const own = ownFeet(p, e);
+          const row = ls.filter((l) => isModule(l) && elsOfLine(l).includes(e) && (isGutter(l) || isPipe(l)));
+          if (d.deleted) expect(row.map((l) => l.id), `${where}: deleted ${e}`).toEqual([]);
+          else {
+            expect(row.length, `${where}: one line of ${e}`).toBe(1);
+            expect([keyOf(row[0]!), !!row[0]!.optional], `${where}: «на выбор» ${e}`).toEqual([own!.key, d.optional]);
+            if (d.price !== null) expect(row[0]!.unitPriceCents, `${where}: price ${e}`).toBe(d.price);
+          }
+        }
+        // nothing unchosen or unpriced goes to the client at $0
+        const issues = sendIssues(doc);
+        const held = new Set([...issues.open, ...issues.noPrice].map((x) => x.lineId));
+        for (const l of ls) {
+          if (Number(l.quantity) === 0) continue;
+          const waits = Array.isArray((l.source as { open?: unknown } | undefined)?.open) && !(l.source as { gone?: boolean }).gone;
+          if (l.unitPriceCents === 0 || waits) expect(held.has(l.id), `${where}: ${l.name} would be sent`).toBe(true);
+        }
+        if (held.size) expect(mayForce(issues), where).toBe(false);
+      };
+      const walk = (ops: readonly Op[], each: boolean, r: () => number, name: string): EstimateDoc => {
+        let doc = decided, p = c.plan;
+        ops.forEach((op, i) => {
+          p = apply(p, op);
+          if (!each && i < ops.length - 1) return;
+          for (let k = 0, n = each && r() < 0.3 ? 2 : 1; k < n; k++) {
+            const next = freeze(update(doc, p));
+            updates++;
+            if (k) expect(next, `${seed} ${name}: a second update`).toEqual(doc);
+            doc = next;
+          }
+          check(doc, p, `seed ${seed} ${name} op ${i}`);
+        });
+        if (!ops.length) doc = freeze(update(doc, p));
+        // counted once more — nothing moves
+        expect(update(doc, p), `seed ${seed} ${name}: again`).toEqual(doc);
+        return doc;
+      };
+      const a = walk(c.ops, true, rnd(seed + 1), "one by one");
+      const b = walk(c.ops, false, rnd(seed + 2), "at once");
+      const other = shuffled(c.ops.filter((op) => op.kind !== "erase"), rnd(seed + 3));
+      expect(said(b), `seed ${seed}: at once is one by one`).toEqual(said(a));
+      if (!c.ops.some((op) => op.kind === "erase")) expect(said(walk(other, true, rnd(seed + 4), "another order")), `seed ${seed}: another order`).toEqual(said(a));
+      if (linesOf(a).some((l) => elsOfLine(l).length && (l.source as { only?: boolean }).only)) divided++;
+    }
+    // the chains do reach what they are for
+    expect(updates).toBeGreaterThan(CHAINS * 4);
+    expect(divided).toBeGreaterThan(CHAINS / 10);
+    expect(deletedSeen).toBeGreaterThan(CHAINS / 10);
+  }, 120_000);
+
+  it("600 chains with nothing open: the estimate is counted as before — the drawing's count changes nothing, the estimate keeps no memory of it", () => {
+    for (let seed = 1; seed <= 600; seed++) {
+      const c = chainOf(seed, false);
+      let withCount = freeze(c.decide(update(undefined, c.plan), rnd(seed * 7919)));
+      let plain = withCount;
+      let p = c.plan;
+      for (const op of c.ops) {
+        p = apply(p, op);
+        const d = drawingOf(p);
+        const next = fresh(d);
+        const ids0 = n;
+        withCount = freeze(docWithLines(withCount, next, M, () => newDoc(undefined), catalog, "Gutters", undefined, countOf(d)));
+        plain = freeze(docWithLines(plain, next, M, () => newDoc(undefined), catalog, "Gutters"));
+        expect(n).toBe(ids0);
+        expect(withCount, `seed ${seed}`).toEqual(plain);
+        const o = withCount.options[0]!;
+        expect(o.lines.some((l) => elsOfLine(l).length), `seed ${seed}`).toBe(false);
+        expect([deletedOf(o, M).gone, deletedOf(o, M).hq], `seed ${seed}`).toEqual([[], []]);
+      }
+    }
+  }, 60_000);
+
+  it("the count is the update's own: `resyncAll` with the drawing leaves the lines of a part nobody waited for to the old rule", () => {
+    const p: Plan = { runs: [{ id: "r1", ft: 40, a: WHITE }, { id: "r2", ft: 20, a: BROWN }] };
+    const d = drawingOf(p);
+    const was = fresh(d).map((l) => (isGutter(l) ? { ...l, quantity: "99", unitPriceCents: 1 } : l));
+    const next = fresh(drawingOf({ runs: [{ id: "r1", ft: 45, a: WHITE }, { id: "r2", ft: 20, a: BROWN }] }));
+    expect(resyncAll(was, next, undefined, catalog, undefined, countOf(d)).lines).toEqual(resyncAll(was, next, undefined, catalog).lines);
+  });
+});

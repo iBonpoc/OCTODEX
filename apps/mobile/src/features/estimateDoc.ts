@@ -402,6 +402,12 @@ export function lineOpen(l: { source?: unknown }): boolean {
 export const unsummed = (e: Pick<Estimate, "status" | "doc">): boolean =>
   e.status !== "approved" && e.status !== "awaiting_countersign" && !!e.doc?.options?.some((o) => activeLines(o.lines).some((l) => !zeroQty(l) && lineOpen(l)));
 
+/** #5314: «нет цены» of a line that is no module's (let go of its measurement, made from a template, a copy of a line that waits): the core's
+ *  own mark — the line is never sent at $0, a price typed into it opens it */
+export const noPriceMark = (): CustomLine["source"] => ({ detached: true, noPrice: true }) as unknown as CustomLine["source"];
+/** a line nobody has priced, by its mark: not chosen yet, or «нет цены» */
+export const unpricedLine = (l: CustomLine): boolean => lineMarks(l).some((m) => m === "open" || m === "noPrice");
+
 /** The marks of a line on the company's estimate screen (C4): from a module; no price yet; a test price still there;
  *  no longer in the module's data. The same words the check before sending uses (C5). */
 export type LineMark = "module" | "open" | "noPrice" | "testPrice" | "gone";

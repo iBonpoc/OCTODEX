@@ -1,6 +1,6 @@
 /** Whose measurement a line of an estimate is, and which of its parts a person deleted (#536, #5314). Pure: the estimate and the supplier's order read it. */
 import type { EstimateDoc } from "@/data/types";
-import { openKey, type Deleted, type LineSource } from "./estimate";
+import type { HandQty, LineSource, LotMemo, Pin } from "./estimate";
 
 /** the module's key in the company's data */
 export const KEY = "gutters";
@@ -21,7 +21,15 @@ export const sectionIdOf = (measurementId: string) => `${KEY}:${measurementId}`.
  * reads take a section's known fields (app.client_sections). No section (an older estimate, 40 sections) — nothing is kept,
  * the line comes back as before; an estimate written before #536 learns its keys at its first «Обновить».
  */
-export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & { keys?: unknown; /** #5314: of the parts not chosen — the drawing's quantity then: a deleted one is known in its answer */ openQty?: unknown };
+export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & {
+  keys?: unknown;
+  /** #5314: the lines written while a choice was open (and the ones deleted since), each with the drawing's gutters and downspouts it is of:
+   *  one there with no line of it in the option is one a person deleted — it does not come back with the answer, nor do its feet */
+  pins?: unknown;
+  /** #5314: the quantities typed by hand into such lines, by what the line was of (`settleLots`) */
+  hq?: unknown;
+};
+export const PINS_MAX = 200;
 export const KEYS_MAX = 400;
 export const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
   const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
@@ -45,16 +53,39 @@ export const isDeleted = (gone: ReadonlySet<string>, key: unknown) => {
 /** the keys of this measurement's lines in the option; `live` — without the lines marked «нет в замере» (`gone`): a person who
  *  deletes one only cleans up a part already gone from the drawing — when it is drawn again, it comes back (review #536 №1) */
 export const keysIn = (lines: readonly { source?: unknown }[], measurementId: string, live = false) =>
-  new Set(lines.filter((l) => ofMeasurement(l, measurementId) && !(live && sourceOf(l)?.gone)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string"));
+  // #5314: a line of some gutters alone (`only`) says nothing of the rest of its part — that one may be deleted beside it
+  new Set(lines.filter((l) => ofMeasurement(l, measurementId) && !(sourceOf(l)?.only && !sourceOf(l)?.own) && !(live && sourceOf(l)?.gone)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string"));
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const samePin = (a: Pin, b: Pin) => a.k === b.k && a.e.length === b.e.length && a.e.every((x) => b.e.includes(x));
+/** #5314: the lines of this measurement that keep the drawing's gutters (`source.els`), as the section remembers them */
+export const pinsIn = (lines: readonly { source?: unknown }[], measurementId: string): Pin[] =>
+  lines.flatMap((l) => {
+    const s = sourceOf(l);
+    const e = strings(s?.els);
+    return ofMeasurement(l, measurementId) && !s?.gone && typeof s?.key === "string" && e.length ? [{ k: s.key, e }] : [];
+  });
+const pinsOf = (x: ModuleSection | undefined): Pin[] =>
+  (Array.isArray(x?.pins) ? (x!.pins as unknown[]) : []).flatMap((p) => {
+    const v = p as { k?: unknown; e?: unknown } | null;
+    return v && typeof v.k === "string" && strings(v.e).length ? [{ k: v.k, e: strings(v.e) }] : [];
+  });
+const hqOf = (x: ModuleSection | undefined): HandQty[] =>
+  (Array.isArray(x?.hq) ? (x!.hq as unknown[]) : []).flatMap((p) => {
+    const v = p as { c?: unknown; e?: unknown; q?: unknown; k?: unknown } | null;
+    return v && typeof v.c === "string" && typeof v.q === "string" ? [{ c: v.c, e: strings(v.e), q: v.q, ...(typeof v.k === "string" ? { k: v.k } : {}) }] : [];
+  });
 /** the parts of the measurement a person deleted from this option (#536) */
 export function deletedKeys(o: EstimateDoc["options"][number], measurementId: string): Set<string> {
+  if (!o.lines.some((l) => ofMeasurement(l, measurementId))) return new Set();
   const here = keysIn(o.lines, measurementId);
-  if (!here.size) return new Set();
   return new Set(keysOf(sectionOf(o, measurementId)).filter((k) => !here.has(k)));
 }
-/** #5314: the same for `resyncAll`: a part deleted while its choice was open does not come back with the answer */
-export function deletedOf(o: EstimateDoc["options"][number], measurementId: string): Deleted & { keys: Set<string> } {
+/** #5314: what `resyncAll` reads of the option besides its lines: the deleted parts (#536), the deleted lines that waited for a choice and the
+ *  hand quantities. All the measurement's lines removed — nothing is deleted (as before #536: the first option gets them again) */
+export function deletedOf(o: EstimateDoc["options"][number], measurementId: string): LotMemo & { keys: Set<string> } {
   const keys = deletedKeys(o, measurementId);
-  const qty = (sectionOf(o, measurementId)?.openQty ?? {}) as Record<string, unknown>;
-  return { keys, is: (k) => isDeleted(keys, k), open: new Map([...keys].filter(openKey).map((k) => [k, typeof qty[k] === "string" ? (qty[k] as string) : undefined])) };
+  const x = sectionOf(o, measurementId);
+  const any = o.lines.some((l) => ofMeasurement(l, measurementId));
+  const here = pinsIn(o.lines, measurementId);
+  return { keys, is: (k) => isDeleted(keys, k), gone: any ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
 }

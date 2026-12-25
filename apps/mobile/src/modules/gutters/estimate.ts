@@ -62,6 +62,15 @@ export interface LineSource extends CoreLineSource {
   /** #2227 (§11.4, review #2249 №2): the line was made on an old per-colour item, merged since; its name stays the one the draft
    *  was written with, at every «Обновить смету» (the PDF of the draft does not change) */
   keepName?: true;
+  /** #5314: the drawing's gutters and downspouts (ids) this line was counted from while its choice was open: its decisions go where they go */
+  els?: string[];
+  /** #5314: the line is of `els` alone — the rest of the drawing's part of this key is another line's (or nobody's) */
+  only?: true;
+  /** #5314: with `els` — the line was the part's own before it took these gutters in (not a line that waited and met plain feet later): the
+   *  person's «на выбор», price and name of the part stay with it when its plain feet go and come back */
+  own?: true;
+  /** #5314: the price and the name a person gave the line — theirs still when an answer makes the list's the same */
+  by?: { p?: number; n?: string };
 }
 export type ModuleLine = Omit<CustomLine, "source"> & { source?: LineSource };
 
@@ -164,7 +173,7 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
 }
 const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
 
-/* ---------- #5314: the answer to an open question is the SAME line ---------- */
+/* ---------- #5314: a line that waited for a choice — counted anew from the drawing and the person's decisions ---------- */
 const keyParts = (key: string) => {
   const [unit, ...ps] = key.split("|");
   const at: Record<string, string> = {};
@@ -187,13 +196,6 @@ export const waitedForChoice = (l: { source?: unknown }): boolean => {
   const s = l.source as Partial<LineSource> | undefined;
   return s?.module === "gutters" && typeof s.key === "string" && openKey(s.key);
 };
-const more = (a: string, b: string) => {
-  try {
-    return dec(a).gt(dec(b));
-  } catch {
-    return false;
-  }
-};
 type Ours = ModuleLine & { source: LineSource };
 type Dec = ReturnType<typeof dec>;
 const num = (q: CustomLine["quantity"]): Dec | undefined => {
@@ -204,30 +206,61 @@ const num = (q: CustomLine["quantity"]): Dec | undefined => {
   }
 };
 const sumOf = (xs: readonly (Dec | undefined)[]): Dec | undefined => xs.reduce<Dec | undefined>((a, x) => (a && x ? a.add(x) : undefined), dec(0));
-const kindOf = (l: { optional?: boolean }): "must" | "optional" => (l.optional ? "optional" : "must");
 
-/** what a person deleted from the estimate (#536): `is` — a key of theirs; `open` — of them, the ones deleted while a choice was open, with the
- *  quantity the drawing had then (none kept — unknown) */
-export interface Deleted { is: (key: string) => boolean; open: ReadonlyMap<string, string | undefined> }
 /** #5314: a quantity set by hand gave way to the drawing's — for the toast */
 export interface Recounted { was: string; now: string; unit: string }
 
-/** the line of this part as chosen: what a person wrote in it stays (price, name, description, «на выбор», place), the rest — the module's now */
-function chosenLine(l: Ours, n: Ours, id: string, quantity: string, catalog: readonly CatalogItem[], carried?: number): Ours {
+/**
+ * The drawing as the count of an estimate with open choices reads it (#5314): its gutters and downspouts by id — a line written while a choice
+ * was open is of THESE (`source.els`), and they keep their ids when the choice is made — and the count without some of them: what a group of
+ * them adds to a part is the difference (the feet — exactly; a fitting — what the job needs more with them).
+ */
+export interface DrawingCount {
+  runs: readonly string[];
+  downspouts: readonly string[];
+  /** the ones a choice is open in now */
+  open: readonly string[];
+  /** key → quantity of the drawing without these gutters (their downspouts go with them) and downspouts; [] — the whole drawing */
+  without: (ids: readonly string[]) => ReadonlyMap<string, string>;
+}
+/** a line of the estimate a person deleted (or wrote) while its choice was open: its key then and the drawing's lines it was of */
+export interface Pin { k: string; e: string[] }
+/** a quantity typed by hand: of the line made of exactly these (`c` — what it is of, `compOf`) */
+export interface HandQty { c: string; e: string[]; q: string; /** the plain part of this key is in the line too */ k?: string }
+/** what the estimate remembers besides its lines (the module's section, `deletedLines.ts`): the parts a person deleted (#536) and, of the lines
+ *  that waited for a choice, the deleted ones and the hand quantities */
+export interface LotMemo { is: (key: string) => boolean; gone: readonly Pin[]; hq: readonly HandQty[] }
+const NO_MEMO: LotMemo = { is: () => false, gone: [], hq: [] };
+
+/** what an answer changes in a key: the rest of it says which part of the job the line is */
+const ANSWERED = new Set(["size", "gutterSize", "gauge", "profile", "shape", "dsStyle", "color", "finish"]);
+const stableOf = (key: string) => {
+  const { unit, at } = keyParts(key);
+  return [unit, ...Object.keys(at).filter((k) => !ANSWERED.has(k)).sort().map((k) => `${k}=${at[k]}`)].join("|");
+};
+const kindOfKey = (key: string) => {
+  const { unit, at } = keyParts(key);
+  return `${unit}|${at.part ?? ""}|${at.work ?? ""}`;
+};
+/** what a hand quantity is of: these lines of the drawing as this part of the job — with the rest of its key (`plain`), of that key alone */
+const compOf = (key: string, els: readonly string[], plain: boolean) => `${plain && !openKey(key) ? key : stableOf(key)}#${[...els].sort().join(",")}`;
+const elsOf = (l: { source: LineSource }): string[] => (Array.isArray(l.source.els) ? l.source.els.filter((x): x is string => typeof x === "string") : []);
+
+/** the person's decisions a line carries — they go with its gutters wherever an answer takes them; two lines of one part with the same
+ *  decisions are one line, with different ones they stay apart (never joined silently: an extra and an obligatory one, two hand prices) */
+interface Sig { o: boolean; p: number | null; n: string | null; d: string | null }
+const PLAIN_SIG: Sig = { o: false, p: null, n: null, d: null };
+const sigText = (s: Sig) => JSON.stringify([s.o, s.p, s.n, s.d]);
+function sigOf(l: Ours): Sig {
   const ch = handChanges(l);
-  const price = ch.price ? l.unitPriceCents : carried;
-  const out: Ours = { ...l, id, quantity, name: ch.name ? l.name : n.name, unitPriceCents: price ?? n.unitPriceCents, source: n.source };
-  if (!ch.desc) {
-    if (n.description) out.description = n.description;
-    else delete out.description;
-  }
-  if (price === undefined) takeItem(out, l, n, catalog);
-  else {
-    // the open line stood on no item: the chosen part's item (the supplier order) and its cost come with the answer
-    if (n.unitCostCents !== undefined && out.unitCostCents === undefined) out.unitCostCents = n.unitCostCents;
-    if (n.catalogItemId && !out.catalogItemId) out.catalogItemId = n.catalogItemId;
-  }
-  return out;
+  const by = l.source.by;
+  return {
+    o: !!l.optional,
+    // a hand price that happens to be the list's after an answer is still the person's (`by`)
+    p: ch.price || (typeof by?.p === "number" && by.p === l.unitPriceCents) ? l.unitPriceCents : null,
+    n: ch.name || (typeof by?.n === "string" && by.n === l.name) ? l.name : null,
+    d: ch.desc ? l.description ?? "" : null,
+  };
 }
 
 /** the item's price is the line's: its cost and link too — or none, when the item is gone from the list (review M8a №8) */
@@ -240,143 +273,295 @@ function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readon
   else delete out.catalogItemId;
 }
 
-/** the namespace of the ids of an open line's other parts (two phones that answer the same make the same line) — fixed, never change it */
+/** the namespace of the ids of the parts a line is divided into (two phones that answer the same make the same line) — fixed, never change it */
 const PART_NS = "6d0c1f5e-52a7-5b1c-9c55-0a4f2e8b7d31";
-/** an open line (or a deleted one, `line` none) and the parts its answer made */
-interface Answered { line?: Ours; key: string; hits: Ours[]; stays?: Ours; /** what went to its one part; several, or not known — none */ gave?: Dec }
+
+export interface Settled {
+  /** an old line's id → what stands in its place (itself, its parts, or nothing); not there — not this count's */
+  lines: Map<string, Ours[]>;
+  /** new lines of the parts counted here */
+  extra: Ours[];
+  /** the keys counted here: the update's other rule leaves them alone */
+  keys: Set<string>;
+  /** left out as deleted by a person: the parts (#536) … */
+  dropped: Set<string>;
+  /** … and, of the lines that waited, the deleted ones as they are now, with their quantity (`cut`) */
+  gone: Pin[];
+  cut: { key: string; qty: string }[];
+  hq: HandQty[];
+  recounted: Recounted[];
+}
 
 /**
- * #5314: the open questions of the estimate answered (spec 89 §6). A line that waited is the SAME line once its choice is made:
- * - one answer for the whole line — everything a person wrote in it stays, its quantity too;
- * - the line is divided (a part of its gutters answered, or answered in several ways) or joins a line the estimate has — the quantity is the
- *   drawing's, whoever answered first (`recounted` says so); the hand price, the name and «на выбор» are on every part;
- * - «на выбор» and an obligatory line never join: each keeps its own feet of the part;
- * - a line a person deleted does not come back with its answer (`dropped`; joined with a live one — only the live one's feet).
- * `lines` — an old line's id → what stands in its place (itself or none too); not there — untouched. Pure.
+ * #5314: the lines that waited for a choice, counted ANEW (spec 89 §6) — from the drawing and the person's decisions, never from what the
+ * estimate said before, so the order of the answers and the number of updates do not matter:
+ * - a line written while its choice was open is of the drawing's gutters and downspouts it was counted from (`source.els`); what they add to
+ *   each part now is the drawing's count without them (`d.without`), so the parts always add up to the drawing;
+ * - each of those quantities carries its line's decisions — «на выбор», a hand price, an own name, deleted; of one part, equal decisions are
+ *   one line and different ones stay apart;
+ * - a hand quantity is of the line made of exactly those gutters: one answer for the whole line keeps it, a line divided or joined counts by
+ *   the drawing (`recounted`) — and has it again once they are one line again;
+ * - a line stays itself (its id, its place) while its gutters stay together; a part that leaves it gets an id of its own, never a taken one.
+ * `taken` — every id of the option. Pure.
  */
-export function settleAnswers(old: readonly Ours[], next: readonly Ours[], catalog: readonly CatalogItem[] = [], del?: Deleted): { lines: Map<string, Ours[]>; dropped: Set<string>; recounted: Recounted[] } {
+export function settleLots(old: readonly Ours[], next: readonly Ours[], d: DrawingCount | undefined, catalog: readonly CatalogItem[] = [], memo: LotMemo = NO_MEMO, taken: Iterable<string> = []): Settled {
+  const out: Settled = { lines: new Map(), extra: [], keys: new Set(), dropped: new Set(), gone: [], cut: [], hq: [], recounted: [] };
+  const all = new Set([...(d?.runs ?? []), ...(d?.downspouts ?? [])]);
+  const here = (xs: readonly string[]) => xs.filter((x) => all.has(x));
   const now = new Map(next.map((l) => [l.source.key, l]));
-  const main = new Map<string, Ours>();
-  const copies = new Map<string, Ours[]>();
-  for (const l of old) {
-    if (l.source.gone) continue;
-    if (!main.has(l.source.key)) main.set(l.source.key, l);
-    else copies.set(l.source.key, [...(copies.get(l.source.key) ?? []), l]);
+  // a second line of one part is the person's own (a copy): never counted, never removed
+  const first = new Set<string>();
+  const partOf = (l: Ours) => `${l.source.key}#${l.source.only ? 1 : 0}#${elsOf(l).sort().join(",")}`;
+  const live = old.filter((l) => !l.source.gone && !first.has(partOf(l)) && !!first.add(partOf(l)));
+  /** who holds the drawing's lines: the estimate's lines (`row`) and the ones a person deleted */
+  interface Holder { id: string; key: string; els: Set<string>; row?: Ours }
+  const holders: Holder[] = [];
+  const held = new Set<string>();
+  for (const l of live) {
+    const els = here(elsOf(l));
+    if (els.length) holders.push({ id: l.id, key: l.source.key, els: new Set(els), row: l });
+    for (const e of els) held.add(e);
   }
-  /** where an open key went; null — nothing was answered in it */
-  const answerOf = (key: string, had: string | undefined, line?: Ours): Answered | null => {
-    const a = keyParts(key);
-    const free = freeOf(a.at);
-    if (!free.size) return null;
-    const stays = now.get(key);
-    if (stays && (had === undefined || !more(had, stays.source.qty))) return null;
-    const kin = [...now.values()].filter((n) => {
-      const b = keyParts(n.source.key);
-      return n !== stays && b.unit === a.unit && b.at.part === a.at.part && b.at.work === a.at.work;
-    });
-    const same = kin.filter((n) => {
-      const b = keyParts(n.source.key).at;
-      return [...new Set([...Object.keys(a.at), ...Object.keys(b)])].every((k) => free.has(k) || a.at[k] === b[k]);
-    });
-    // a part deleted before comes back only as the answer of a line that is there
-    const fresh = (xs: readonly Ours[]) => xs.filter((n) => !main.has(n.source.key) && (!!line || !del?.is(n.source.key)));
-    const grown = same.filter((n) => main.has(n.source.key) && more(n.source.qty, main.get(n.source.key)!.source.qty));
-    // more than the answer changed: another part of the same kind — for a live line only (a deleted one says nothing of it)
-    const hits = fresh(same).length ? [...fresh(same), ...grown] : grown.length ? grown : stays || !line ? [] : fresh(kin);
-    if (!hits.length) return null;
-    const was = had === undefined ? undefined : num(had);
-    const left = stays ? num(stays.source.qty) : dec(0);
-    return { ...(line ? { line } : {}), key, hits, ...(stays ? { stays } : {}), ...(hits.length === 1 && was && left ? { gave: was.sub(left) } : {}) };
-  };
-  const live = [...main.values()].flatMap((l) => answerOf(l.source.key, l.source.qty, l) ?? []);
-  const gone = [...(del?.open ?? [])].flatMap(([k, q]) => (main.has(k) ? [] : answerOf(k, q) ?? []));
-  const lines = new Map<string, Ours[]>();
-  const dropped = new Set<string>();
-  if (!live.length && !gone.length) return { lines, dropped, recounted: [] };
+  for (const [i, g] of memo.gone.entries()) {
+    const els = here(g.e);
+    if (els.length) holders.push({ id: `gone:${i}`, key: g.k, els: new Set(els) });
+    for (const e of els) held.add(e);
+  }
+  // a line written before the estimate kept its gutters (an older build of this one): the open ones nobody holds are its own
+  const free = (d?.open ?? []).filter((e) => all.has(e) && !held.has(e));
+  for (const l of live) if (openKey(l.source.key) && !Array.isArray(l.source.els) && free.length) holders.push({ id: l.id, key: l.source.key, els: new Set(free), row: l });
+  const pinned = [...new Set([...held, ...free])].sort();
+  const plainKeys = new Set(memo.hq.flatMap((x) => (x.k && now.has(x.k) ? [x.k] : [])));
+  // no drawing to count from: nothing is counted and nothing is forgotten
+  if (!d) return { ...out, gone: [...memo.gone], hq: [...memo.hq] };
+  // a line of gutters that are all erased from the drawing: as any part gone from the measurement — kept «gone» when a person changed it
+  for (const l of live) {
+    if (!l.source.only || !elsOf(l).length || here(elsOf(l)).length) continue;
+    const { open: _o, els: _e, only: _y, own: _w, ...was } = l.source;
+    // (it stays these gutters' line: the part coming back from another gutter is not it — a quantity typed for the erased one is not that one's)
+    out.lines.set(l.id, touched(l) || l.source.by ? [{ ...l, source: { ...was, ...(l.source.own ? {} : { only: true as const }), gone: true } }] : []);
+  }
+  if (!pinned.length && !plainKeys.size) return out;
 
-  // the lines whose quantities changed together: what they said and what they say
-  const groupOf = new Map<string, string>();
-  const root = (id: string): string => (groupOf.has(id) && groupOf.get(id) !== id ? root(groupOf.get(id)!) : id);
-  const join = (a: string, b: string) => void groupOf.set(root(b), root(a));
-  const recountedIds = new Set<string>();
-  const put = (id: string, l: Ours) => lines.set(id, [...(lines.get(id) ?? []), l]);
-  /** divided, or joined with another line: its quantity is the drawing's */
-  const feeders = (key: string, kind: "must" | "optional") => live.filter((a) => a.hits.some((n) => n.source.key === key) && kindOf(a.line!) === kind);
-  const alone = (a: Answered) => a.hits.length === 1 && !a.stays && feeders(a.hits[0]!.source.key, kindOf(a.line!)).length === 1 && !(main.has(a.hits[0]!.source.key) && kindOf(main.get(a.hits[0]!.source.key)!) === kindOf(a.line!));
-  // copies of an open line: the person's own split of it — each follows the answer; of a line divided or joined they are in the drawing's feet
-  const kept = (a: Answered, l: Ours) => alone(a) || kindOf(l) !== kindOf(a.line!);
-  const placed = new Set<string>();
-  for (const a of live) {
-    lines.set(a.line!.id, []);
-    for (const c of copies.get(a.key) ?? []) {
-      lines.set(c.id, kept(a, c) ? [chosenLine(c, a.hits[0]!, c.id, String(c.quantity), catalog)] : []);
-      if (!kept(a, c)) join(a.line!.id, c.id);
+  // what each of them adds to each part: the count without it, one by one in the drawing's own order (downspouts first — a gutter takes its
+  // own along), so the shares never depend on what the estimate said before
+  const runs = new Set(d.runs);
+  const order = [...pinned.filter((e) => !runs.has(e)), ...pinned.filter((e) => runs.has(e))];
+  const qtyIn = (m: ReadonlyMap<string, string>, key: string) => num(m.get(key) ?? "0") ?? dec(0);
+  interface Portion { key: string; qty: Dec; els: string[]; holder?: Holder }
+  const portions: Portion[] = [];
+  const portionOf = (key: string, holder: Holder | undefined): Portion => {
+    const was = portions.find((p) => p.key === key && p.holder === holder);
+    if (was) return was;
+    const p: Portion = { key, qty: dec(0), els: [], ...(holder ? { holder } : {}) };
+    portions.push(p);
+    return p;
+  };
+  let before = d.without([]);
+  const away: string[] = [];
+  for (const e of order) {
+    away.push(e);
+    const after = d.without(away);
+    const of = holders.filter((h) => h.els.has(e));
+    for (const key of now.keys()) {
+      const q = qtyIn(before, key).sub(qtyIn(after, key));
+      if (q.lte(0)) continue;
+      const same = of.filter((h) => stableOf(h.key) === stableOf(key));
+      const kin = same.length ? same : of.filter((h) => kindOfKey(h.key) === kindOfKey(key));
+      const holder = kin.find((h) => h.key === key) ?? (same.length || kin.length === 1 ? kin[0] : undefined);
+      // of no line yet: a part that waits is a line of these gutters from now on; any other is the drawing's plain part
+      if (!holder && !openKey(key)) continue;
+      const p = portionOf(key, holder);
+      p.qty = p.qty.add(q);
+      p.els.push(e);
     }
-    if (a.stays) {
-      put(a.line!.id, chosenLine(a.line!, a.stays, a.line!.id, String(a.stays.quantity), catalog));
-      placed.add(a.line!.id);
-    }
-    if (!alone(a)) recountedIds.add(a.line!.id);
+    before = after;
   }
-  for (const key of new Set([...live, ...gone].flatMap((a) => a.hits.map((n) => n.source.key)))) {
-    const n = now.get(key)!;
-    const had = main.get(key);
-    const from = { must: feeders(key, "must"), optional: feeders(key, "optional") };
-    const lost = gone.filter((a) => a.hits.some((h) => h.source.key === key));
-    if (!had && !from.must.length && !from.optional.length) {
-      dropped.add(key);
-      continue;
+  for (const p of portions) out.keys.add(p.key);
+  for (const h of holders) if (h.row && now.has(h.key)) out.keys.add(h.key);
+  for (const k of plainKeys) out.keys.add(k);
+
+  // what the person typed as a quantity, by what the line was of when they did
+  const hq = new Map(memo.hq.map((x) => [x.c, x]));
+  const heldBy = new Map(holders.filter((h) => h.row).map((h) => [h.id, h]));
+  // (all the gutters the line was of when the person typed — one erased since is still a part of what the quantity was about)
+  const rowEls = (l: Ours) => (Array.isArray(l.source.els) ? elsOf(l) : [...(heldBy.get(l.id)?.els ?? [])]).sort();
+  /** the part's own line by birth; and a line that holds plain feet now (its decisions are the plain feet's too while it does) */
+  const rowOwn = (l: Ours) => !openKey(l.source.key) && (!!l.source.own || (!l.source.only && !elsOf(l).length));
+  const rowMixed = (l: Ours) => !l.source.only && !openKey(l.source.key);
+  const keyRow = (key: string) => live.find((l) => l.source.key === key && rowOwn(l)) ?? live.find((l) => l.source.key === key && rowMixed(l));
+  // a line kept «нет в замере» is the part's own line again when the part is back and no other line is its (as the update's other rule)
+  const back = [...out.keys].flatMap((key) => (keyRow(key) ? [] : old.find((l) => l.source.gone && l.source.key === key && rowOwn(l)) ?? []));
+  const ownerOf = (key: string) => keyRow(key) ?? back.find((l) => l.source.key === key);
+  const counted = [...live.filter((l) => out.keys.has(l.source.key) || heldBy.has(l.id)), ...back];
+  for (const l of counted) {
+    const els = rowEls(l);
+    const c = compOf(l.source.key, els, rowMixed(l));
+    if (!handChanges(l).qty) hq.delete(c);
+    else if (hq.get(c)?.q !== String(l.quantity)) {
+      // a new word about these gutters: an older one about them gives way
+      for (const [k, x] of hq) if (k !== c && x.e.some((e) => els.includes(e))) hq.delete(k);
+      hq.set(c, { c, e: els, q: String(l.quantity), ...(rowMixed(l) ? { k: l.source.key } : {}) });
     }
-    // the copies of this part and of the open ones that became it hold their own quantity
-    const own = [...(copies.get(key) ?? []), ...live.filter((a) => a.hits[0] === n && !alone(a)).flatMap((a) => (copies.get(a.key) ?? []).filter((c) => kept(a, c)))];
-    const total = num(n.quantity)!.sub(sumOf(own.map((c) => num(c.quantity))) ?? 0);
-    const knownOf = (k: "must" | "optional") => sumOf([...(had && kindOf(had) === k ? [num((copies.get(key) ?? []).length ? had.quantity : had.source.qty)] : []), ...from[k].map((a) => a.gave)]);
-    const known = { must: knownOf("must"), optional: knownOf("optional"), lost: !had && del?.is(key) ? undefined : sumOf(lost.map((a) => a.gave)) };
-    const shareOf = (k: "must" | "optional"): Dec => {
-      const others = sumOf([known[k === "must" ? "optional" : "must"], known.lost]);
-      const rest = others && total.sub(others);
-      const x = k === "must" ? rest ?? known.must ?? total : known.optional ?? rest ?? dec(0);
-      return x.lt(0) ? dec(0) : x;
-    };
-    for (const k of ["must", "optional"] as const) {
-      const mine = had && kindOf(had) === k ? had : undefined;
-      const fs = from[k];
-      if (!mine && !fs.length) continue;
-      const share = shareOf(k);
-      const qty = share.toString();
-      const byHand = fs.find((a) => handChanges(a.line!).price)?.line!.unitPriceCents;
-      if (mine) {
-        // nothing joined it: its quantity is its own; a grown drawing's feet are the other line's
-        const quantity = !fs.length && handChanges(mine).qty ? String(mine.quantity) : qty;
-        lines.set(mine.id, [chosenLine(mine, n, mine.id, quantity, catalog, byHand)]);
-        if (fs.length) recountedIds.add(mine.id);
-        for (const a of fs) join(mine.id, a.line!.id);
+  }
+  for (const [k, x] of hq) if (!x.e.every((e) => all.has(e)) || (x.k ? !now.has(x.k) : !x.e.length)) hq.delete(k);
+  out.hq = [...hq.values()];
+
+  // one part: its quantity by whose it is — the lines' gutters first, the rest is the drawing's plain part
+  interface Group { key: string; sig: Sig; qty: Dec; els: Set<string>; plain: boolean; mixed: boolean; from: Map<string, Dec>; owner?: Ours; line?: Ours }
+  const groups = new Map<string, Group>();
+  const groupOf = (key: string, sig: Sig): Group => {
+    const k = `${key}\u0001${sigText(sig)}`;
+    const g = groups.get(k) ?? { key, sig, qty: dec(0), els: new Set<string>(), plain: false, mixed: false, from: new Map<string, Dec>() };
+    groups.set(k, g);
+    return g;
+  };
+  const goneNow = new Map<string, { els: Set<string>; qty: Dec }>();
+  for (const key of out.keys) {
+    const n = now.get(key);
+    if (!n) continue;
+    let left = num(n.source.qty) ?? dec(0);
+    for (const p of portions.filter((x) => x.key === key)) {
+      const q = p.qty.gt(left) ? left : p.qty;
+      left = left.sub(q);
+      if (p.holder && !p.holder.row) {
+        const g = goneNow.get(key) ?? { els: new Set<string>(), qty: dec(0) };
+        for (const e of p.els) g.els.add(e);
+        g.qty = g.qty.add(q);
+        goneNow.set(key, g);
         continue;
       }
-      if (share.lte(0)) continue;
-      const a = fs.find((x) => !placed.has(x.line!.id)) ?? fs[0]!;
-      const l = a.line!;
-      const quantity = alone(a) && handChanges(l).qty ? String(l.quantity) : qty;
-      put(l.id, chosenLine(l, n, placed.has(l.id) ? uuidV5(PART_NS, `${l.id}:${key}`) : l.id, quantity, catalog, byHand));
-      placed.add(l.id);
-      for (const b of fs) if (b !== a) join(l.id, b.line!.id);
+      if (q.lte(0)) continue;
+      const g = groupOf(key, p.holder?.row ? sigOf(p.holder.row) : PLAIN_SIG);
+      g.qty = g.qty.add(q);
+      for (const e of p.els) g.els.add(e);
+      if (p.holder?.row) g.from.set(p.holder.row.id, (g.from.get(p.holder.row.id) ?? dec(0)).add(q));
     }
+    // the rest: the gutters no line keeps — the estimate's own line of this part, a new one, or none (deleted by a person, #536)
+    const owner = ownerOf(key);
+    const of = [...groups.values()].filter((g) => g.key === key);
+    if (openKey(key)) {
+      // nothing plain waits for a choice: what could not be told apart stays with the line that waits
+      const g = of.sort((a, b) => b.qty.cmp(a.qty))[0];
+      const cut = goneNow.get(key);
+      if (g) g.qty = g.qty.add(left);
+      else if (cut) cut.qty = cut.qty.add(left);
+      else if (left.gt(0)) groupOf(key, PLAIN_SIG).qty = left;
+      continue;
+    }
+    if (left.lte(0) && !(owner && of.some((g) => sigText(g.sig) === sigText(sigOf(owner))))) continue;
+    if (!owner && memo.is(key)) {
+      out.dropped.add(key);
+      out.cut.push({ key, qty: left.toString() });
+      continue;
+    }
+    const g = groupOf(key, owner ? sigOf(owner) : PLAIN_SIG);
+    g.qty = g.qty.add(left);
+    g.plain = true;
+    // (nothing plain in it now — its quantity is of its own gutters alone, as if it had never met the plain part: the order does not matter)
+    if (left.gt(0)) g.mixed = true;
+    if (owner) g.owner = owner;
   }
-  const groups = new Map<string, { hand: boolean; was: (Dec | undefined)[]; now: (Dec | undefined)[]; unit: string }>();
-  for (const l of old) {
-    const after = lines.get(l.id);
-    if (!after || !(recountedIds.has(l.id) || !after.length)) continue;
-    const g = groups.get(root(l.id)) ?? { hand: false, was: [], now: [], unit: l.unit };
-    g.hand ||= handChanges(l).qty;
-    g.was.push(num(l.quantity));
-    g.now.push(...after.map((x) => num(x.quantity)));
-    groups.set(root(l.id), g);
+  for (const [key, g] of goneNow) {
+    out.gone.push({ k: key, e: [...g.els].sort() });
+    out.cut.push({ key, qty: g.qty.toString() });
   }
-  const recounted = [...groups.values()].flatMap((g) => {
-    const was = sumOf(g.was), is = sumOf(g.now);
-    return g.hand && is && !(was && was.eq(is)) ? [{ was: was?.toString() ?? "", now: is.toString(), unit: g.unit }] : [];
-  });
-  return { lines, dropped, recounted };
+  // a deleted line whose gutters are in no part now (another material since) is still deleted
+  for (const h of holders) if (!h.row && ![...goneNow.values()].some((g) => [...h.els].some((e) => g.els.has(e)))) out.gone.push({ k: h.key, e: [...h.els].sort() });
+
+  // whose line each part is: a line stays with the gutters that stay its own
+  const at = new Map(old.map((l, i) => [l.id, i]));
+  const byOrder = (a: Ours, b: Ours) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0);
+  const all2 = [...groups.values()];
+  const wants = new Map<string, Group>();
+  for (const l of counted) {
+    const mine = all2.filter((g) => g.owner === l || g.from.has(l.id));
+    const best = mine.find((g) => g.owner === l) ?? mine.sort((a, b) => Number(b.key === l.source.key) - Number(a.key === l.source.key) || (b.from.get(l.id) ?? dec(0)).cmp(a.from.get(l.id) ?? dec(0)) || (a.key < b.key ? -1 : 1))[0];
+    if (best) wants.set(l.id, best);
+  }
+  const ids = new Set(taken);
+  for (const l of old) ids.add(l.id);
+  const partId = (l: Ours, key: string) => {
+    for (let i = 0; ; i++) {
+      const id = uuidV5(PART_NS, `${l.id}:${key}${i ? `:${i}` : ""}`);
+      if (!ids.has(id)) return ids.add(id), id;
+    }
+  };
+  const onMerged = (l: ModuleLine) => {
+    const it = l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;
+    return !!it && !!mergedInto(it);
+  };
+  const made = (g: Group, base: Ours | undefined, id: string | undefined): Ours => {
+    const n = now.get(g.key)!;
+    const qty = billQty(g.qty.toString(), n.unit);
+    const els = [...g.els].sort();
+    const mixed = g.mixed && !openKey(g.key);
+    const { gone: _g, keepName: _k, els: _e, only: _o, own: _w, by: _b, ...src } = n.source;
+    const by = els.length && (g.sig.p !== null || g.sig.n !== null) ? { by: { ...(g.sig.p !== null ? { p: g.sig.p } : {}), ...(g.sig.n !== null ? { n: g.sig.n } : {}) } } : {};
+    const keep = !!base && g.sig.n === null && !els.length && (onMerged(base) || !!base.source.keepName);
+    const source: LineSource = { ...src, qty, ...(keep ? { name: base!.name, keepName: true as const } : {}), ...(els.length ? { els, ...(mixed ? {} : { only: true as const }), ...(g.owner && rowOwn(g.owner) ? { own: true as const } : {}) } : {}), ...by };
+    const quantity = hq.get(compOf(g.key, els, mixed || !els.length))?.q ?? qty;
+    if (!base) return { ...n, quantity, source };
+    const line: Ours = { ...base, id: id ?? base.id, quantity, name: g.sig.n ?? (keep ? base.name : n.name), unitPriceCents: g.sig.p ?? n.unitPriceCents, source };
+    if (g.sig.d !== null && g.sig.d !== (n.description ?? "")) {
+      if (g.sig.d) line.description = g.sig.d;
+      else delete line.description;
+    } else if (n.description) line.description = n.description;
+    else delete line.description;
+    if (g.sig.p === null) takeItem(line, base, n, catalog);
+    else {
+      // the line stood on no item while it waited: the chosen part's item (the supplier order) and its cost come with the answer
+      if (n.unitCostCents !== undefined && line.unitCostCents === undefined) line.unitCostCents = n.unitCostCents;
+      if (n.catalogItemId && !line.catalogItemId) line.catalogItemId = n.catalogItemId;
+    }
+    return line;
+  };
+  for (const l of counted) out.lines.set(l.id, []);
+  const sorted = all2.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : sigText(a.sig) < sigText(b.sig) ? -1 : 1));
+  for (const g of sorted) {
+    const bidders = counted.filter((l) => wants.get(l.id) === g).sort(byOrder);
+    const own = bidders.find((l) => l === g.owner) ?? bidders[0];
+    if (own) g.line = made(g, own, own.id);
+  }
+  for (const g of sorted) {
+    if (g.line) {
+      out.lines.get(g.line.id)!.unshift(g.line);
+      continue;
+    }
+    const base = counted.filter((l) => g.from.has(l.id)).sort(byOrder)[0];
+    if (base) out.lines.get(base.id)!.push((g.line = made(g, base, partId(base, g.key))));
+    else out.extra.push((g.line = made(g, undefined, undefined)));
+  }
+  // a line none of the drawing is of any more (and that joined no other): as any part gone from the measurement — kept «gone» when a person
+  // changed it; one whose key the drawing has no more is the update's other rule's
+  for (const l of counted) {
+    if (out.lines.get(l.id)!.length || sorted.some((g) => g.owner === l || g.from.has(l.id))) continue;
+    const { open: _o, els: _e, only: _y, own: _w, ...was } = l.source;
+    if (!now.has(l.source.key)) out.lines.delete(l.id);
+    else if (touched(l)) out.lines.set(l.id, [{ ...l, source: { ...was, ...(l.source.only && !l.source.own ? { only: true as const } : {}), gone: true } }]);
+  }
+
+  // said once for the lines whose quantities moved together: a hand quantity gave way to the drawing's
+  const root = new Map<string, string>();
+  const find = (x: string): string => (root.get(x) && root.get(x) !== x ? find(root.get(x)!) : x);
+  for (const g of sorted) for (const l of counted) if (g.owner === l || g.from.has(l.id)) root.set(find(`o:${l.id}`), find(`g:${g.key}\u0001${sigText(g.sig)}`));
+  const sets = new Map<string, { hand: boolean; was: (Dec | undefined)[]; now: (Dec | undefined)[]; unit: string }>();
+  const setOf = (k: string, unit: string) => {
+    const s = sets.get(find(k)) ?? { hand: false, was: [], now: [], unit };
+    sets.set(find(k), s);
+    return s;
+  };
+  for (const l of counted) {
+    const s = setOf(`o:${l.id}`, l.unit);
+    s.hand ||= handChanges(l).qty;
+    s.was.push(num(l.quantity));
+  }
+  for (const g of sorted) if (g.line && (g.owner || g.from.size)) setOf(`g:${g.key}\u0001${sigText(g.sig)}`, g.line.unit).now.push(num(g.line.quantity));
+  for (const s of sets.values()) {
+    const was = sumOf(s.was), is = sumOf(s.now);
+    if (s.hand && is && s.now.length && !(was && was.eq(is))) out.recounted.push({ was: was?.toString() ?? "", now: is.toString(), unit: s.unit });
+  }
+  return out;
 }
 
 /**
@@ -386,7 +571,7 @@ export function settleAnswers(old: readonly Ours[], next: readonly Ours[], catal
  *   place and everything else (optional, description) stay;
  * - a module line gone from the measurement: removed if nobody changed it, else kept and marked `gone`;
  * - a second module line of one part (a copy): the person's, as it is;
- * - #5314: a line that waited for a choice is the SAME line once it is made (`settleAnswers`): never «gone» while its part is in the drawing,
+ * - #5314: a line that waited for a choice is the SAME line once it is made (`settleLots`): never «gone» while its part is in the drawing,
  *   never billed twice;
  * - a new part: before the first module line of a later section (else after the module's last line, else at the end) —
  *   unless an own line already uses its price-list item.
@@ -396,13 +581,24 @@ export function settleAnswers(old: readonly Ours[], next: readonly Ours[], catal
 export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLine[], other: (l: ModuleLine) => boolean = () => false, catalog: readonly CatalogItem[] = []): ModuleLine[] {
   return resyncAll(old, next, other, catalog).lines;
 }
-/** `resyncLines` with what it has to say: the hand quantities that gave way (#5314) and the parts left out as deleted by a person (#536) */
-export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[], other: (l: ModuleLine) => boolean = () => false, catalog: readonly CatalogItem[] = [], del?: Deleted): { lines: ModuleLine[]; recounted: Recounted[]; dropped: Set<string> } {
-  // #5314: the open questions answered first — the lines then stand under the parts they became, as any line of the drawing
-  const settled = settleAnswers(was.filter((l): l is Ours => isOurs(l) && !other(l)), all.filter(isOurs), catalog, del);
-  const old: readonly ModuleLine[] = was.flatMap((l) => (isOurs(l) && !other(l) && settled.lines.get(l.id)) || [l]);
-  const here = new Set([...settled.lines.values()].flat().map((l) => l.source.key));
-  const next = all.filter((l) => !isOurs(l) || here.has(l.source.key) || !(del?.is(l.source.key) || settled.dropped.has(l.source.key)));
+/** `resyncLines` with what it has to say: the hand quantities that gave way (#5314), the parts left out as deleted by a person (#536) and what
+ *  the estimate is to remember of its lines that waited (`gone`, `hq`); `cut` — the quantities left out as deleted, by key.
+ *  `d` — the drawing (#5314): without it the lines that waited are not counted (as any line of a part gone from the measurement) */
+export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[], other: (l: ModuleLine) => boolean = () => false, catalog: readonly CatalogItem[] = [], del?: LotMemo, d?: DrawingCount): { lines: ModuleLine[]; recounted: Recounted[]; dropped: Set<string>; gone: Pin[]; hq: HandQty[]; cut: { key: string; qty: string }[] } {
+  // #5314: the lines that waited for a choice first — counted anew from the drawing (`settleLots`); the rest of the update leaves their parts alone
+  const settled = settleLots(was.filter((l): l is Ours => isOurs(l) && !other(l)), all.filter(isOurs), d, catalog, del, was.map((l) => l.id));
+  const old = was;
+  const dropped = new Set(settled.dropped);
+  const cut = [...settled.cut];
+  const extra = new Map(settled.extra.map((l) => [l.source.key, l]));
+  const next = all.flatMap((l): ModuleLine[] => {
+    if (!isOurs(l)) return [l];
+    if (settled.keys.has(l.source.key)) return extra.has(l.source.key) ? [extra.get(l.source.key)!] : [];
+    if (!del?.is(l.source.key)) return [l];
+    dropped.add(l.source.key);
+    cut.push({ key: l.source.key, qty: l.source.qty });
+    return [];
+  });
   const nextByKey = new Map(next.filter(isOurs).map((l) => [l.source.key, l]));
   // the engine this update computed with: a line kept by hand but no longer computed was looked at too (#1165)
   const engineNow = next.find(isOurs)?.source.engineVersion;
@@ -460,6 +656,12 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       out.push(l);
       continue;
     }
+    // #5314: counted from the drawing already (`settleLots`) — as it says; another line of such a part is the person's copy, as it is
+    const fixed = settled.lines.get(l.id);
+    if (fixed || settled.keys.has(l.source.key)) {
+      out.push(...(fixed ?? [l]));
+      continue;
+    }
     // a second line of the same part (copied to split the work): the person's — as it is, never removed (review M8a №4)
     // (its version stamp is renewed with the rest: the update looked at the part, the note must go — #1165)
     if (seen.has(l.source.key)) {
@@ -467,7 +669,8 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       continue;
     }
     // #4164: a line kept «gone» while a live line of the same part is in the estimate stays «gone» (it would bill the part twice)
-    if (l.source.gone && liveKeys.has(l.source.key)) {
+    // #5314: so does the line of gutters erased from the drawing — the part is back from another gutter, not from its own
+    if (l.source.gone && (liveKeys.has(l.source.key) || (l.source.only && !l.source.own))) {
       out.push(l);
       continue;
     }
@@ -509,7 +712,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     out.push(merged);
   }
   for (const n of next) {
-    if (!isOurs(n) || seen.has(n.source.key)) continue;
+    if (!isOurs(n) || (seen.has(n.source.key) && !settled.keys.has(n.source.key))) continue;
     // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
     if (n.catalogItemId && (ownItems.has(pairOf(n.catalogItemId, n.source.variant)) || ownItems.has(n.catalogItemId))) continue;
     // #4839 (founder 19.12, #4832; review: always, no condition): the person may put the module's lines in an order of their own, so a NEW part of the
@@ -518,7 +721,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
     out.splice(pos, 0, n);
   }
-  return { lines: out, recounted: settled.recounted, dropped: settled.dropped };
+  return { lines: out, recounted: settled.recounted, dropped, gone: settled.gone, hq: settled.hq, cut };
 }
 
 /** what the check before sending (C5) and the estimate's marks (C4) say: «нет цены», a sample price still there, a changed

@@ -10,7 +10,7 @@ import { madeUpCostOf, type StarterEstimate } from "@/modules/registry";
 import { keepCosts } from "./access";
 import { catalogMatch, propertyCount } from "./catalogMatch";
 import { canEditTemplates, stableUuid } from "./checklist";
-import { lineMarks, lineOpen, MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
+import { lineOpen, noPriceMark, unpricedLine, MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
 
 /** The keys of a template line the server takes (app.valid_estimate_template_doc); a module's `source` never rides along */
 type TemplateLine = Pick<CustomLine, "id" | "name" | "description" | "group" | "quantity" | "unit" | "unitPriceCents" | "unitCostCents" | "catalogItemId" | "optional" | "selected" | "clientVisible" | "sectionId">;
@@ -22,12 +22,14 @@ export const cut = (v: string, n: number): string => Array.from(v.replace(/[\u00
 /** #5314: a line that had no price of its own — not chosen, or «нет цены» — goes to the template at $0. The server takes no mark on a template's
  *  line, so its id says it (ids are ours; the server only checks their form): the estimate made from it says «нет цены» and is not sent */
 const UNPRICED = "np-";
-const unpriced = (l: CustomLine): boolean => (l.unitPriceCents === 0 || lineOpen(l)) && lineMarks(l).some((m) => m === "open" || m === "noPrice");
+const unpriced = (l: CustomLine): boolean => (l.unitPriceCents === 0 || lineOpen(l)) && unpricedLine(l);
+/** the id says «нет цены» for a line that has the mark — a copy made in the template's editor too (its mark is copied, its id is new) */
+const idOf = (l: CustomLine, id: string): string => (unpriced(l) && !id.startsWith(UNPRICED) ? `${UNPRICED}${id}`.slice(0, 64) : id);
 
 function templateLine(l: CustomLine, withCost: boolean, keepIds = false): TemplateLine {
   const q = parseQty(String(l.quantity));
   const out: TemplateLine = {
-    id: keepIds ? l.id : `${unpriced(l) ? UNPRICED : ""}${uid()}`,
+    id: idOf(l, keepIds ? l.id : uid()),
     name: cut(l.name, 300),
     group: l.group,
     // the engine's own decimal (no «1,5», no spaces): what the server checks; not a number — kept, and the check refuses
@@ -172,7 +174,7 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       const { unitCostCents: _c, ...rest } = l;
       const line: CustomLine = { ...rest, id, selected: l.optional ? false : l.selected };
       const np = l.id.startsWith(UNPRICED) && !l.unitPriceCents;
-      const mark = { detached: true, noPrice: true } as unknown as CustomLine["source"];
+      const mark = noPriceMark();
       if (l.catalogItemId) {
         const it = catalog.find((x) => x.id === l.catalogItemId);
         if (it && it.kind !== "kit") {
@@ -431,7 +433,10 @@ export function clearedCosts(x: EstimateTemplate, doc: EstimateDoc, costsVisible
 
 /** the template's doc for editing in the builder: its own ids; costs into the lines for who sees them */
 export function templateForEdit(x: EstimateTemplate, costsVisible: boolean): EstimateDoc {
-  const doc = JSON.parse(JSON.stringify(x.doc)) as EstimateDoc;
+  const stored = JSON.parse(JSON.stringify(x.doc)) as EstimateDoc;
+  // #5314: «нет цены» of a line is in its id (the server takes no mark on a template's line); in the editor it is the line's mark, so
+  // «Дублировать» and any other copy keep it, and the save writes it into the id again (`idOf`)
+  const doc: EstimateDoc = { ...stored, options: stored.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.id.startsWith(UNPRICED) && !l.unitPriceCents ? { ...l, source: noPriceMark() } : l)) })) };
   if (!costsVisible || !x.costs) return doc;
   return { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (x.costs![l.id] !== undefined ? { ...l, unitCostCents: x.costs![l.id] } : l)) })) };
 }

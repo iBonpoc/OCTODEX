@@ -143,8 +143,10 @@ import { makeModuleStore, restoreStatus } from "../src/modules/gutters/canvas/mo
 import { makeSaver } from "../src/modules/gutters/canvas/draftStore";
 import { dsFor, runFor } from "../src/modules/gutters/canvas/toolDefaults";
 import { answersToDefaults, chooseOpen, type MaterialAnswers } from "../src/modules/gutters/draw/materialAnswers";
-import { linesFromParts } from "../src/modules/gutters/estimate";
+import { countOfDrawing } from "../src/modules/gutters/drawingCount";
+import { linesFromParts, resyncAll } from "../src/modules/gutters/estimate";
 import { recountsNow } from "../src/modules/gutters/estimateLink";
+import { chosenEstimate } from "../src/modules/gutters/purchase";
 import { matchKey, missingItems, partName } from "../src/modules/gutters/prices";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { choicesFor } from "../src/modules/gutters/settings";
@@ -170,7 +172,9 @@ const catalog = missingItems(
   ["5", "6"].flatMap((size) => computeGutterParts(toMeasurement(drawing({ ...CHOSEN, run: { ...CHOSEN.run, size } }))).parts.filter((p) => p.kind !== "labor" && p.use !== "purchase").map((part) => ({ key: matchKey(part), part }))),
   [], (p) => partName(en, p),
 ).map((i) => ({ ...i, priceCents: 900, supplierId: undefined }));
-const linesOf = (d: Drawing) => linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => partName(en, p), () => globalThis.crypto.randomUUID(), undefined, MID, "2026-12-20T10:00:00.000Z");
+/** the lines «Смета» writes for a drawing: a line that waits for a choice keeps the gutters it is of */
+const linesOf = (d: Drawing) =>
+  resyncAll([], linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => partName(en, p), () => globalThis.crypto.randomUUID(), undefined, MID, "2026-12-20T10:00:00.000Z"), undefined, catalog, undefined, countOfDrawing(d, undefined)).lines;
 
 /** a company with one measurement and an estimate of `written` in `status`; the drawing now — `drawn` */
 async function start(status: Estimate["status"], written: Drawing, drawn: Drawing = written, mStatus: "draft" | "ready" = "ready", edit: (ls: ReturnType<typeof linesOf>) => ReturnType<typeof linesOf> = (ls) => ls) {
@@ -305,5 +309,24 @@ describe("#5314 п.6: the supplier's order", () => {
     for (const id of need) expect([id, count(id)]).toEqual([id, 1]);
     const caps = ls.find((l) => l.catalogItemId === catalog.find((c) => c.attributes?.part === "end_cap" && c.attributes?.size === "5" && c.attributes?.profile === "k")!.id)!;
     expect(caps.name).toMatch(/brown$/);
+  });
+  it("ревью 3 п.5: two «на выбор» lines of one part, the client took one — its pieces once, the other's never, whichever was taken", () => {
+    const WHITE: MaterialAnswers = { ...CHOSEN, run: { ...CHOSEN.run, color: "white" } };
+    const written = both(drawing(WHITE), drawing(NO_COLOR, "r2", 300));
+    const drawn = chooseOpen(written, { run: { color: "white" }, ds: { color: "@run" } }, ch);
+    const cap = (l: { source?: unknown }) => /part=end_cap/.test(String((l.source as { key?: string })?.key));
+    const lines = linesOf(written).map((l) => (cap(l) ? { ...l, optional: true, selected: false } : l));
+    const caps = lines.filter(cap);
+    expect(caps.map((l) => [l.quantity, !!l.source!.open])).toHaveLength(2);
+    const db = { catalog, company: undefined, moduleData: { gutters: { measurements: [], elements: toElements(drawn, MID), revisions: [] } } } as never;
+    for (const taken of [[caps[0]!.id], [caps[1]!.id], [], caps.map((l) => l.id)]) {
+      const e = { id: "e-5", status: "approved", approval: { addonIds: taken }, doc: { options: [{ id: "o1", name: "A", lines }] } } as never;
+      const out = chosenEstimate({ estimateId: "e-5" }, db, e).doc!.options[0]!.lines.filter(cap);
+      // what the order takes: obligatory lines and the extras the client took (features/purchaseOrders)
+      const bought = out.filter((l) => !l.optional || taken.includes(l.id)).reduce((n, l) => n + Number(l.quantity), 0);
+      expect([taken.length, bought]).toEqual([taken.length, taken.length * 2]);
+      expect(out.reduce((n, l) => n + Number(l.quantity), 0)).toBe(4);
+      expect(out.some((l) => String((l.source as { key?: string }).key).includes("TBD"))).toBe(false);
+    }
   });
 });

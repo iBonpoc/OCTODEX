@@ -16,8 +16,9 @@ import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
 import { countable } from "./canvas/undecided";
-import { linesFromParts, openKey, settleAnswers, waitedForChoice, type LineSource, type ModuleLine } from "./estimate";
-import { deletedOf } from "./deletedLines";
+import { linesFromParts, openKey, settleLots, waitedForChoice, type LineSource, type ModuleLine } from "./estimate";
+import { deletedOf, ofMeasurement } from "./deletedLines";
+import { drawingCount } from "./drawingCount";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { findPriced, matchKey, partView } from "./prices";
@@ -116,9 +117,10 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
 }
 
 /**
- * #5314: the job's estimate as its order reads it: the lines written while a choice was open — as chosen in the drawing since (`settleAnswers`,
- * the same rule as «Обновить смету»): an extra the client did not take stays not taken, a deleted part stays deleted, a hand quantity stays
- * where one answer took the whole line. Every other line — as signed. The estimate itself is not changed.
+ * #5314: the job's estimate as its order reads it: the lines written while a choice was open — as chosen in the drawing since, by the very
+ * count of «Обновить смету» (`settleLots`: from the drawing and the person's decisions, never a rule of its own). An extra the client took is
+ * an obligatory line here, one they did not take stays apart and is not ordered; a deleted part stays deleted; a hand quantity stays where one
+ * answer took the whole line. Every other line — as signed. The estimate itself is not changed.
  */
 export function chosenEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Estimate {
   if (!e.doc || !e.doc.options.some((o) => o.lines.some(waitedForChoice))) return e;
@@ -126,20 +128,28 @@ export function chosenEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate
   const settings = db.company?.modules?.gutters?.settings;
   const all = (db.moduleData?.gutters as { elements?: unknown } | undefined)?.elements;
   const next = ids.map((id) => {
-    const d = fromElements((Array.isArray(all) ? (all as ElementRow[]) : []).filter((x) => x.measurementId === id));
-    const parts = d.runs.length ? computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), rulesOfVersion(settings, linesVersion(e, id))).parts : [];
-    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", undefined, id) as (ModuleLine & { source: LineSource })[] };
+    const els = (Array.isArray(all) ? (all as ElementRow[]) : []).filter((x) => x.measurementId === id);
+    const d = fromElements(els);
+    const over = rulesOfVersion(settings, linesVersion(e, id));
+    const parts = d.runs.length ? computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), over).parts : [];
+    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", undefined, id) as Ours[], drawing: drawingCount(els, settings, over) };
   });
   const added = new Set(e.approval?.addonIds ?? []);
+  const kept = (l: { source?: unknown }) => Array.isArray((l.source as LineSource | undefined)?.els);
   const options = e.doc.options.map((o) => {
-    let lines = o.lines;
+    // taken or not is the client's decision on the line: a taken extra joins the obligatory lines of its part, never one not taken
+    let lines = o.lines.map((l) => (l.optional && added.has(l.id) ? { ...l, optional: false } : l));
     for (const m of next) {
-      const mine = lines.filter((l) => (l.source as { module?: string; measurementId?: string } | undefined)?.module === "gutters" && (l.source as { measurementId?: string }).measurementId === m.id) as (ModuleLine & { source: LineSource })[];
-      const { lines: to } = settleAnswers(mine, m.lines, db.catalog, deletedOf(o, m.id));
-      // a part of an extra the client took is taken too (its own id is not among the taken ones)
-      lines = lines.flatMap((l) => (to.get(l.id) as typeof lines | undefined)?.map((x) => (added.has(l.id) ? { ...x, optional: undefined } : x)) ?? [l]);
+      const mine = lines.filter((l) => ofMeasurement(l, m.id)) as Ours[];
+      const { lines: to } = settleLots(mine, m.lines, m.drawing, db.catalog, deletedOf(o, m.id), lines.map((l) => l.id));
+      // a line that never waited and took no other in is as signed (the drawing may have changed since: that is a change order's)
+      lines = lines.flatMap((l) => {
+        const now = to.get(l.id) as typeof lines | undefined;
+        return !now || (!kept(l) && !waitedForChoice(l) && now.length === 1 && !kept(now[0]!)) ? [l] : now;
+      });
     }
     return { ...o, lines: lines.filter((l) => !waitedForChoice(l)) };
   });
   return { ...e, doc: { ...e.doc, options } };
 }
+type Ours = ModuleLine & { source: LineSource };

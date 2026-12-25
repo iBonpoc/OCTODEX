@@ -24,7 +24,8 @@ import { bottomFacts } from "@/features/estimate/lineProfitWords";
 import { detachDoc, docWithLines, repricedDoc } from "@/modules/gutters/estimateLink";
 import { tFor } from "@/i18n/translate";
 import { estimateSum } from "@/features/estimate/sumText";
-import { linesFromParts, resyncAll, resyncLines, type ModuleLine } from "@/modules/gutters/estimate";
+import { countOfDrawing } from "@/modules/gutters/drawingCount";
+import { linesFromParts, resyncAll, type ModuleLine, type Recounted } from "@/modules/gutters/estimate";
 import { missingItems } from "@/modules/gutters/prices";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { choicesFor } from "@/modules/gutters/settings";
@@ -44,6 +45,9 @@ const drawing = (a: MaterialAnswers): Drawing => {
 };
 let n = 0;
 const lines = (d: Drawing) => linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => p.key, () => `id${n++}`);
+/** the estimate's lines of a drawing as «Смета» writes them (a line that waits keeps its gutters), and «Обновить смету» to another drawing */
+const first = (d: Drawing): ModuleLine[] => resyncAll([], lines(d), undefined, catalog, undefined, countOfDrawing(d, undefined)).lines;
+const upd = (was: readonly ModuleLine[], d: Drawing): ModuleLine[] => resyncAll(was, lines(d), undefined, catalog, undefined, countOfDrawing(d, undefined)).lines;
 
 describe("#5314 undecided", () => {
   it("all later: marks on both, and an older build's reader of «для новых» keeps the word", () => {
@@ -209,8 +213,8 @@ describe("#5314 the estimate", () => {
     }
   });
   it("С2. the colour chosen later: the same line — a price set by hand carries over, nothing is left «gone»", () => {
-    const was = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "@later" } })).map((l) => (l.source!.key.includes("part=gutter|") || l.source!.key.includes("part=gutter") ? { ...l, unitPriceCents: 1234 } : l));
-    const now = resyncLines(was, lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "brown" } })), undefined, catalog);
+    const was = first(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "@later" } })).map((l) => (l.source!.key.includes("part=gutter|") || l.source!.key.includes("part=gutter") ? { ...l, unitPriceCents: 1234 } : l));
+    const now = upd(was, drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "brown" } }));
     expect(now.length).toBe(was.length);
     expect(now.some((l) => l.source!.gone || l.source!.key.includes("TBD"))).toBe(false);
     expect(now.find((l) => l.source!.key.includes("part=gutter"))!.unitPriceCents).toBe(1234);
@@ -228,9 +232,9 @@ describe("#5314 the estimate", () => {
       // a part of the answers: still open, still the same line
       [at({ profile: later, size: later, color: later }), at({ profile: later, size: later, color: "brown" })],
     ] as const) {
-      const old = hand(lines(was));
+      const old = hand(first(was));
       const fresh = lines(now);
-      const out = resyncLines(old, fresh, undefined, catalog);
+      const out = upd(old, now);
       expect(out.filter((l) => l.source!.gone)).toEqual([]);
       expect(out.map((l) => l.source!.key).sort()).toEqual(fresh.map((l) => l.source!.key).sort());
       expect(out.filter(isGutter).map((l) => [l.id, l.unitPriceCents, l.quantity])).toEqual([["hand-g", 1234, "40"]]);
@@ -241,103 +245,117 @@ describe("#5314 the estimate", () => {
     const run = (d: Drawing, id: string, y: number) => ({ ...d.runs[0]!, id, a: [0, y] as [number, number], b: [480, y] as [number, number] });
     const two = (a: Drawing, b: Drawing): Drawing => ({ ...a, runs: [run(a, "r1", 0), run(b, "r2", 300)] });
     const open = at({ size: later });
-    const split = resyncLines(hand(lines(two(open, open))), lines(two(at({ size: "5" }), at({ size: "6" }))), undefined, catalog);
+    const split = upd(hand(first(two(open, open))), two(at({ size: "5" }), at({ size: "6" })));
     expect(split.filter(isGutter).map((l) => [l.unitPriceCents, l.quantity, l.source!.gone])).toEqual([[1234, "40", undefined], [1234, "40", undefined]]);
-    const was = lines(two(at({ size: "5" }), open)).map((l) => (l.source!.open ? { ...l, unitPriceCents: 1234 } : l));
-    const one = resyncLines(was, lines(two(at({ size: "5" }), at({ size: "5" }))), undefined, catalog);
-    expect(one.filter(isGutter).map((l) => [l.quantity, l.unitPriceCents, l.source!.gone])).toEqual([["80", 1234, undefined]]);
+    // beside a line of the price list: two prices are never one line (review 3 №7) — each keeps its own feet
+    const was = first(two(at({ size: "5" }), open)).map((l) => (l.source!.open ? { ...l, unitPriceCents: 1234 } : l));
+    const one = upd(was, two(at({ size: "5" }), at({ size: "5" })));
+    expect(one.filter(isGutter).map((l) => [l.quantity, l.unitPriceCents, l.source!.gone]).sort()).toEqual([["40", 1234, undefined], ["40", 193, undefined]]);
+    expect(upd(one, two(at({ size: "5" }), at({ size: "5" })))).toEqual(one);
   });
   it("п.2: «gone» only when the part is really taken off the drawing", () => {
-    const was = hand(lines(at({ size: later })));
+    const was = hand(first(at({ size: later })));
     const d = at({});
-    const noDs = resyncLines(was, lines({ ...d, downspouts: [] }), undefined, catalog);
+    const noDs = upd(was, { ...d, downspouts: [] });
     expect(noDs.filter((l) => l.source!.gone).map((l) => l.id)).toEqual(["hand-d"]);
-    const g = resyncLines(was, lines(d).filter((l) => !isGutter(l)), undefined, catalog);
-    expect(g.filter((l) => l.source!.gone).map((l) => [l.id, l.source!.open])).toEqual([["hand-g", undefined]]);
+    // the gutter erased, another drawn in another material: the line that waited is not that one's
+    const other: Drawing = { ...d, runs: [{ ...at({ color: "brown" }).runs[0]!, id: "r9" }], downspouts: [] };
+    const g = upd(was, other);
+    expect(g.filter((l) => l.source!.gone).map((l) => [l.id, l.source!.open]).sort()).toEqual([["hand-d", undefined], ["hand-g", undefined]]);
   });
   // --- the second review: whose feet, whatever the order of the answers
   const twoRuns = (a: Drawing, b: Drawing): Drawing => ({ ...a, runs: [a, b].map((d, i) => ({ ...d.runs[0]!, id: `r${i + 1}`, a: [0, i * 300] as [number, number], b: [480, i * 300] as [number, number] })) });
-  const sz = (x: string, y: string) => lines(twoRuns(at({ size: x }), at({ size: y })));
+  const S = (x: string, y: string) => twoRuns(at({ size: x }), at({ size: y }));
   const g = (ls: readonly ModuleLine[]) => ls.filter(isGutter).map((l) => [l.source!.key.match(/size=(\w+)/)![1], String(l.quantity), l.unitPriceCents, l.name]);
-  const edit = (ls: ModuleLine[], p: Partial<ModuleLine>) => ls.map((l) => (isGutter(l) ? { ...l, ...p } : l));
   const HAND = { quantity: "90", unitPriceCents: 1200, name: "Мой желоб" };
-  it("ревью 2 п.1: a hand quantity on a line divided or joined gives way to the drawing's — the same whoever is answered first; the price and the name stay on both", () => {
-    const open = edit(sz(later, later), HAND);
-    const to = (was: ModuleLine[], x: string, y: string) => resyncLines(was, sz(x, y), undefined, catalog);
-    const said = (x: string, y: string) => resyncAll(open, sz(x, y), undefined, catalog).recounted;
-    const first = to(open, "5", later);
-    expect(g(first).sort()).toEqual([["5", "40", 1200, HAND.name], ["TBD", "40", 1200, HAND.name]]);
+  // the estimate itself: what a person deleted and typed as a quantity is kept in it between the updates
+  type Doc = ReturnType<typeof newDoc>;
+  const doc = (prev: Doc | undefined, d: Drawing, said?: (r: Recounted[]) => void) =>
+    docWithLines(prev, lines(d).map((l) => ({ ...l, source: { ...l.source!, measurementId: "m-d" } })), "m-d", () => newDoc(undefined), catalog, "Gutters", said, countOfDrawing(d, undefined));
+  const of = (d: Doc) => d.options[0]!.lines as ModuleLine[];
+  const edit = (d: Doc, p: Partial<ModuleLine>, on: (l: ModuleLine) => boolean = isGutter): Doc => ({ ...d, options: d.options.map((o) => ({ ...o, lines: (o.lines as ModuleLine[]).map((l) => (on(l) ? { ...l, ...p } : l)) as never })) });
+  it("ревью 2 п.1: a hand quantity is of the gutters it was typed for — it gives way while the line is divided and is back when they are one line again, whoever is answered first; the price and the name stay on both", () => {
+    const open = edit(doc(undefined, S(later, later)), HAND);
+    const to = (was: Doc, x: string, y: string) => doc(was, S(x, y));
+    const said = (x: string, y: string) => {
+      const out: Recounted[] = [];
+      doc(open, S(x, y), (r) => out.push(...r));
+      return out;
+    };
+    const one = to(open, "5", later);
+    expect(g(of(one)).sort()).toEqual([["5", "40", 1200, HAND.name], ["TBD", "40", 1200, HAND.name]]);
     for (const [x, y] of [["5", "6"], ["5", "5"]] as const) {
-      const a = g(to(first, x, y)).sort();
-      const b = g(to(to(open, later, y), x, y)).sort();
+      const a = g(of(to(one, x, y))).sort();
+      const b = g(of(to(to(open, later, y), x, y))).sort();
       expect(a).toEqual(b);
-      expect(a).toEqual(x === y ? [["5", "80", 1200, HAND.name]] : [["5", "40", 1200, HAND.name], ["6", "40", 1200, HAND.name]]);
+      expect(a).toEqual(x === y ? [["5", "90", 1200, HAND.name]] : [["5", "40", 1200, HAND.name], ["6", "40", 1200, HAND.name]]);
     }
-    expect(g(to(open, "5", "6")).sort()).toEqual([["5", "40", 1200, HAND.name], ["6", "40", 1200, HAND.name]]);
+    expect(g(of(to(open, "5", "6"))).sort()).toEqual([["5", "40", 1200, HAND.name], ["6", "40", 1200, HAND.name]]);
     // one answer for the whole line: the person's quantity stays, nothing to say
-    expect(g(to(open, "5", "5"))).toEqual([["5", "90", 1200, HAND.name]]);
+    expect(g(of(to(open, "5", "5")))).toEqual([["5", "90", 1200, HAND.name]]);
     // counted once more — nothing moves
     const again = to(open, "5", "6");
-    expect(g(to(again, "5", "6"))).toEqual(g(again));
-    expect(new Set(again.map((l) => l.id)).size).toBe(again.length);
+    expect(to(again, "5", "6")).toEqual(again);
+    expect(new Set(of(again).map((l) => l.id)).size).toBe(of(again).length);
     expect(said("5", "5")).toEqual([]);
     for (const [x, y] of [["5", later], ["5", "6"]] as const) expect(said(x, y)).toEqual([{ was: "90", now: "80", unit: "ft" }]);
   });
   it("ревью 2 п.1: three lines, every order of the answers, an obligatory line and an extra — the same feet, never more than the drawing's", () => {
-    const three = (a: readonly string[]) => lines({ ...at({}), runs: a.map((size, i) => ({ ...at({ size }).runs[0]!, id: `r${i}`, a: [0, i * 300] as [number, number], b: [480, i * 300] as [number, number] })) });
+    const three = (a: readonly string[]): Drawing => ({ ...at({}), runs: a.map((size, i) => ({ ...at({ size }).runs[0]!, id: `r${i}`, a: [0, i * 300] as [number, number], b: [480, i * 300] as [number, number] })) });
     for (const extra of [false, true])
       for (const to of [["5", "5", "5"], ["5", "5", "6"], ["5", "6", "6"]]) {
         const seen = new Set<string>();
         for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
           const now = [later, later, later] as string[];
-          let ls: ModuleLine[] = edit(three(now), { ...HAND, ...(extra ? { optional: true } : {}) });
+          let d = edit(doc(undefined, three(now)), { ...HAND, ...(extra ? { optional: true } : {}) });
           for (const i of order) {
             now[i] = to[i]!;
-            ls = resyncLines(ls, three(now), undefined, catalog);
-            expect(ls.filter(isGutter).reduce((n, l) => n + Number(l.quantity), 0)).toBe(120);
+            d = doc(d, three(now));
+            // (all three one line again — the quantity the person typed for the three of them)
+            expect(of(d).filter(isGutter).reduce((n, l) => n + Number(l.quantity), 0)).toBe(now.every((x) => x === "5") ? 90 : 120);
+            expect(of(d).filter(isGutter).reduce((n, l) => n + Number(l.source!.qty), 0)).toBe(120);
           }
-          expect(ls.filter(isGutter).every((l) => !!l.optional === extra)).toBe(true);
-          seen.add(JSON.stringify(g(ls).sort()));
+          expect(of(d).filter(isGutter).every((l) => !!l.optional === extra)).toBe(true);
+          seen.add(JSON.stringify(g(of(d)).sort()));
         }
         expect([...seen]).toHaveLength(1);
       }
   });
   it("ревью 2 п.1: joined with a line there already — the drawing's feet, both hand quantities said", () => {
-    const was = sz("5", later).map((l) => (isGutter(l) ? { ...l, quantity: "50" } : l));
-    const r = resyncAll(was, sz("5", "5"), undefined, catalog);
-    expect(g(r.lines).map((x) => x.slice(0, 2))).toEqual([["5", "80"]]);
-    expect(r.recounted).toEqual([{ was: "100", now: "80", unit: "ft" }]);
+    const was = edit(doc(undefined, S("5", later)), { quantity: "50" });
+    const out: Recounted[] = [];
+    const r = doc(was, S("5", "5"), (x) => out.push(...x));
+    expect(of(r).filter(isGutter).map((l) => [String(l.quantity), l.source!.qty])).toEqual([["80", "80"]]);
+    expect(out).toEqual([{ was: "100", now: "80", unit: "ft" }]);
   });
   it("ревью 2 п.7: «на выбор» and an obligatory line never join: each its own feet, now and at every next update", () => {
     for (const openIsExtra of [true, false]) {
-      const was = sz("5", later).map((l) => (isGutter(l) && !!l.source!.open === openIsExtra ? { ...l, optional: true, selected: false } : l));
-      let ls = resyncLines(was, sz("5", "5"), undefined, catalog);
+      const was = edit(doc(undefined, S("5", later)), { optional: true, selected: false }, (l) => isGutter(l) && !!l.source!.open === openIsExtra);
+      let d = doc(was, S("5", "5"));
       for (let i = 0; i < 2; i++) {
-        expect(ls.filter(isGutter).map((l) => [!!l.optional, String(l.quantity)]).sort()).toEqual([[false, "40"], [true, "40"]]);
-        ls = resyncLines(ls, sz("5", "5"), undefined, catalog);
+        expect(of(d).filter(isGutter).map((l) => [!!l.optional, String(l.quantity)]).sort()).toEqual([[false, "40"], [true, "40"]]);
+        d = doc(d, S("5", "5"));
       }
     }
     // divided: both parts stay an extra
-    const split = resyncLines(sz(later, later).map((l) => (isGutter(l) ? { ...l, optional: true, selected: false } : l)), sz("5", "6"), undefined, catalog);
-    expect(split.filter(isGutter).map((l) => l.optional)).toEqual([true, true]);
+    const split = doc(edit(doc(undefined, S(later, later)), { optional: true, selected: false }), S("5", "6"));
+    expect(of(split).filter(isGutter).map((l) => l.optional)).toEqual([true, true]);
   });
   it("ревью 2 п.5: a line deleted from the estimate does not come back with the answer — in one go or one by one, nor its feet in a live line", () => {
-    const D = (a: string, b: string) => sz(a, b).map((l) => ({ ...l, source: { ...l.source!, measurementId: "m-d" } }));
-    const doc = (prev: ReturnType<typeof newDoc> | undefined, ls: ModuleLine[]) => docWithLines(prev, ls, "m-d", () => newDoc(undefined), catalog, "Gutters");
-    const cut = (d: ReturnType<typeof newDoc>, open: boolean) => ({ ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.filter((l) => !(isGutter(l as ModuleLine) && lineOpen(l) === open)) })) });
-    const gs = (d: ReturnType<typeof newDoc>) => g(d.options[0]!.lines as ModuleLine[]).map((x) => x.slice(0, 2));
-    const none = cut(doc(undefined, D(later, later)), true);
-    expect(gs(doc(none, D("5", "5")))).toEqual([]);
-    expect(gs(doc(doc(none, D("5", later)), D("5", "6")))).toEqual([]);
-    const kept = cut(doc(undefined, D("5", later)), true);
-    let d = doc(kept, D("5", "5"));
+    const cut = (d: Doc, open: boolean) => ({ ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.filter((l) => !(isGutter(l as ModuleLine) && lineOpen(l) === open)) })) });
+    const gs = (d: Doc) => g(of(d)).map((x) => x.slice(0, 2));
+    const none = cut(doc(undefined, S(later, later)), true);
+    expect(gs(doc(none, S("5", "5")))).toEqual([]);
+    expect(gs(doc(doc(none, S("5", later)), S("5", "6")))).toEqual([]);
+    const kept = cut(doc(undefined, S("5", later)), true);
+    let d = doc(kept, S("5", "5"));
     expect(gs(d)).toEqual([["5", "40"]]);
-    d = doc(d, D("5", "5"));
+    d = doc(d, S("5", "5"));
     expect(gs(d)).toEqual([["5", "40"]]);
   });
   it("ревью 2 п.2: «Сохранить как шаблон» keeps it closed: the new estimate says «нет цены», whatever stood in the line; a price opens it", () => {
     for (const price of [0, 1200]) {
-      const e = est(edit(lines(at({ size: later })), { unitPriceCents: price }));
+      const e = est(lines(at({ size: later })).map((l) => (isGutter(l) ? { ...l, unitPriceCents: price } : l)));
       const t = templateOfEstimate(db, e, "T")!;
       expect(validTemplateDoc(splitCosts(t.doc).doc)).toBe(true);
       const made = fromTemplate(t.doc, catalog, {}, true);
