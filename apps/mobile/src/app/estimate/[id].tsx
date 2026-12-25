@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { EstimateObject } from "@/features/EstimateCard";
+import { SignedCopyHost } from "@/features/SignedCopy";
 import { Empty, Screen } from "@/ui/surfaces";
 import { canSeeEstimate } from "@/features/access";
 import { NotFound } from "@/ui/emptyStates";
@@ -27,5 +28,9 @@ export default function EstimateScreen() {
       </Screen>
     );
   // DS §12.11 #2350: the Object template — the header with the status and the sum once, the icons, ONE next step under them
-  return <EstimateObject key={e.id} e={e} openSend={send === "1"} back={back} />;
+  return (
+    <SignedCopyHost key={e.id}>
+      <EstimateObject e={e} openSend={send === "1"} back={back} />
+    </SignedCopyHost>
+  );
 }
