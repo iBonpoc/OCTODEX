@@ -12,10 +12,7 @@ import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
-import { SignaturePad } from "@/features/SignaturePad";
-import { SignConsent } from "@/features/SignBlock";
 import { shownLineQty } from "@/features/jobLines";
-import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -23,6 +20,7 @@ import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditThen, creditThenKey, payRows, payWayText, showsPay } from "./jobTotal";
 import { backRows, noteBack } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
+import { ChangeOrderSign } from "./ChangeOrderSign";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
 
@@ -39,7 +37,6 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     }
   })();
   const toast = useToast();
-  const [consent, setConsent] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [busy, setBusy] = useState(false);
   // a second press while the first one answers does nothing (a ref: the state of the press's own render may be stale)
@@ -66,7 +63,6 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       reload();
     } catch (e) {
       toast.show(changeOrderPortalFail(t, e));
-      setConsent(false);
       setRound((n) => n + 1);
       // the refusal may mean the change order moved on (signed elsewhere, link ended, job closed): show it as it is now
       reload();
@@ -295,14 +291,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
           <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>
           {/* E-SIGN consent first; the field and the button only after it (the estimate's page, #5146) */}
-          <SignConsent testID="cop-consent" value={consent} busy={busy} onChange={setConsent}>
-            <T v="caption" tone="mut">
-              {t("chg.signConsent")}
-            </T>
-            {/* #2329: a finger drawing near the left edge must not swipe the page back */}
-            <StackBackGestureOff />
-            <SignaturePad consent={null} label={t("visit.signHere")} confirmLabel={t("chg.signBtn")} disabled={busy} onConfirm={sign} />
-          </SignConsent>
+          <ChangeOrderSign testID="cop-consent" busy={busy} onSign={sign} />
           {data.status === "sent" ? (
             <View testID="cop-decline">
               <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />
