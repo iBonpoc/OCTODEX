@@ -30068,6 +30068,66 @@ select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …or marked retu
 select tst.ok(tst.t800m('800') = 0, 'T800 …or marked returned');
 rollback;
 
+-- 14) #5406: the limits the phone offers beforehand — the same letters and sums as apps/mobile/test/creditLimit5406.test.ts
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+savepoint s;
+select tst.ok(tst.t800_refund('800', 270000, '0a01') = 'ok', 'T800 A: $3,000.00 came, $2,700.00 went back');
+select tst.ok(tst.t800m('800') = 30000, 'T800 A: $3,000.00 came, $2,700.00 went back');
+select tst.ok(tst.t800_apply('800', 'b3', 30001) = '23514 credit_note_above_job_money (credit_note_above_remaining)', 'T800 A: not $300.01');
+select tst.ok(tst.t800_apply('800', 'b3', 30000) = 'ok', 'T800 A: $300.00');
+rollback to savepoint s;
+select tst.ok(tst.t800_refund('800', 300000, '0a02') = 'ok', 'T800 B: all given back, not a cent');
+select tst.ok(tst.t800_apply('800', 'b3', 1) like '%credit_note_above_job_money%', 'T800 B: all given back, not a cent');
+rollback to savepoint s;
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 G: $500.00 credited elsewhere, not $2,500.01 back');
+select tst.ok(tst.t800_refund('800', 250001, '0a03') = '23514 refund_credited_elsewhere (refund_above_available)', 'T800 G: $500.00 credited elsewhere, not $2,500.01 back');
+select tst.ok(tst.t800_refund('800', 250000, '0a04') = 'ok', 'T800 G: $2,500.00 back');
+rollback;
+begin;
+select tst.t800_fix('800');
+select tst.t800_job('800', '35', 200000);
+set role authenticated;
+-- (the office's choice first: after the refund the job's own invoice is open again and would take the note)
+select public.credit_note_auto((tst.cn_of('800')).id, true) is not null as t800_auto \gset
+select tst.ok(tst.t800_refund('800', 290000, '0a05') = 'ok', 'T800 D: $100.00 is left');
+select tst.t800_inv('800', 'b4', '35', 'progress', 60000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b4')) = '(60000,10000,10000,50000,unpaid,sent)', 'T800 D, F: the next invoice $600.00 of another job takes $100.00, $500.00 to pay');
+rollback;
+begin;
+select tst.t800_two('800');
+select tst.t800_job('800', '35', 200000);
+set role authenticated;
+select tst.cn_approve('800', 'a4', 80000);
+select public.credit_note_auto(tst.t800_second('800'), true) is not null and public.credit_note_auto((tst.cn_of('800')).id, true) is not null as t800_auto \gset
+select tst.ok(tst.t800_refund('800', 240000, '0a06') = 'ok', 'T800 E: two notes of $500.00, $600.00 is left');
+select tst.ok(tst.t800m('800') = 60000, 'T800 E: two notes of $500.00, $600.00 is left');
+select tst.t800_inv('800', 'b4', '35', 'progress', 200000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b4')) = '(200000,60000,60000,140000,unpaid,sent)', 'T800 E: the next invoice takes $600.00 of both');
+rollback;
+begin;
+select tst.t800_fix('800');
+select tst.t800_job('800', '34', 90000);
+select tst.t800_inv('800', 'b7', '34', 'progress', 90000), tst.t800_inv('800', 'b3', '32', 'standalone', 80000);
+select tst.t800_cash('800', 'd7', 'b7', 90000);
+-- the order taken down to nothing after the invoice was paid
+set local session_replication_role = replica;
+update public.jobs set contract_total_cents = 0 where id = tst.co_id('800', '34');
+set local session_replication_role = origin;
+select tst.t800_note('800', '8', '34', 80000);
+insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
+  (tst.co_id('800', 'a7'), tst.co_id('800', '01'), tst.co_id('800', '34'), 10, 'T800-7', -50000, 'approved', 'manual', now());
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents) values
+  (tst.co_id('800', 'c7'), tst.co_id('800', '01'), tst.co_id('800', '21'), tst.co_id('800', '34'), tst.co_id('800', 'a7'), 'CN-T800-7', 50000);
+set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b3', 80000, tst.co_id('800', 'c8')) = 'ok', 'T800 H: $900.00 came, the first note put $800.00 elsewhere');
+select tst.ok(tst.t800m('800', '34') = 10000, 'T800 H: $900.00 came, the first note put $800.00 elsewhere');
+select tst.ok(tst.t800_say(format('select public.credit_note_refund(%L, %L, 10001, ''x'', ''key-t800-0a07'')', tst.co_id('800', 'c7'), tst.co_id('800', 'd7'))) = '23514 refund_credited_elsewhere (refund_above_available)', 'T800 H: the second note gives not $100.01');
+select tst.ok(tst.t800_say(format('select public.credit_note_refund(%L, %L, 10000, ''x'', ''key-t800-0a08'')', tst.co_id('800', 'c7'), tst.co_id('800', 'd7'))) = 'ok', 'T800 H: …$100.00');
+rollback;
+
 -- the sums written out in job_credit_balance are those of the two helpers
 begin;
 select tst.t800_fix('800');

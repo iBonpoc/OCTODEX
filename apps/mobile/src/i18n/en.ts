@@ -6452,6 +6452,10 @@ export const en: Dict = {
   "c5161.next.msgPlain": "{company}: your invoice is ready, due {date}. The exact amount is on the invoice.",
   "c5161.next.remindPlain": "{company}: a friendly reminder about your invoice, due {date}. The exact amount is on the invoice.",
   "c5161.next.doc": "Preliminary amount: the exact one will be on the confirmed invoice",
+  // #5406: the money of the job — why less may be applied or refunded
+  "c5406.free": "{amount} is free on this job: that is what is left of the money received",
+  "c5406.none": "Nothing can be applied to the client’s other invoice: this job has no free money",
+  "c5406.noRefund": "This payment can’t be refunded: its money is already applied to another invoice of the client",
   "cn.doc.title": "Credit memo",
   "c5093.next": "Will be applied to the next invoice",
   "c5093.then.client": "The company will refund the credit or apply it to an invoice",

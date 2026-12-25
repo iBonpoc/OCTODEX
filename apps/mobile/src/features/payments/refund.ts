@@ -5,6 +5,7 @@
  */
 import { refundAllocation, sumCents, type TaxMode } from "@octo/estimating-engine";
 import type { Advance, AnyPayment, CreditNote, Invoice, Payment } from "@/data/types";
+import { isContractKind, jobCreditMoney } from "@/features/contractKind";
 
 export type RefundKind = "rescission" | "cancellation" | "goodwill" | "other";
 export const REFUND_KINDS: RefundKind[] = ["goodwill", "cancellation", "rescission", "other"];
@@ -46,6 +47,18 @@ export const viaStripe = (p: Pick<AnyPayment, "method" | "reference">): boolean 
 export const refundable = (p: Pick<Payment, "amountCents" | "refundPendingCents">): number =>
   Math.max(0, p.amountCents - (p.refundPendingCents ?? 0));
 
+/** #5406: the most an ordinary refund of this payment may give back — as the server's refund_guard: nothing of one in dispute; of the job's
+ *  own bill — not what the job's notes have already paid elsewhere (`jobCreditMoney`) */
+export function refundLimit(db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[] }, p: AnyPayment): number {
+  if (p.disputed) return 0;
+  const inv = p.invoiceId === null ? undefined : db.invoices.find((i) => i.id === p.invoiceId);
+  return inv && isContractKind(inv.kind) ? Math.min(refundable(p), jobCreditMoney(db, inv.jobId)) : refundable(p);
+}
+
+type JobSums = { jobs?: { id: string; amountCents: number }[]; cancelledJobs?: { id: string; amountCents: number }[] };
+/** the job's sum, a cancelled one's too (it is not in `jobs`); undefined — no such job here */
+export const jobSum = (db: JobSums, jobId: string): number | undefined => (db.jobs?.find((j) => j.id === jobId) ?? db.cancelledJobs?.find((j) => j.id === jobId))?.amountCents;
+
 /** tax and revenue of the refund by the invoice's mode (19 §7.9); no invoice or no tax — all revenue */
 export function refundSplit(amountCents: number, inv: Pick<Invoice, "totalCents" | "taxCents" | "taxMode"> | undefined) {
   if (!inv || !inv.taxCents || amountCents <= 0) return { tax: 0, revenue: Math.max(0, amountCents) };
@@ -63,7 +76,7 @@ export const newRefundKey = (): string =>
  * Never in the cloud: there the server decides (a refund is never queued offline, PRD 16 §105).
  */
 export function applyRefund(
-  db: { payments: Payment[]; invoices: Invoice[]; advances?: Advance[]; creditNotes?: CreditNote[]; jobs?: { id: string; amountCents: number }[] },
+  db: { payments: Payment[]; invoices: Invoice[]; advances?: Advance[]; creditNotes?: CreditNote[] } & JobSums,
   paymentId: string,
   amountCents: number,
   who: { mode: "cloud" | "demo"; serverRole?: string | null; appRole?: string },
@@ -76,7 +89,9 @@ export function applyRefund(
   // #3867: a payment of a job with an open credit note goes back through the credit note only (the server's refund_guard)
   const job = p.invoiceId ? db.invoices.find((i) => i.id === p.invoiceId)?.jobId : undefined;
   if (job && creditNoteHolds(db, job)) return { ok: false, error: "refund_credit_note_open" };
+  if (p.disputed) return { ok: false, error: "refund_disputed" };
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > refundable(p)) return { ok: false, error: "refund_above_available" };
+  if (amountCents > refundLimit(db, p)) return { ok: false, error: "refund_credited_elsewhere" };
   const net = sumCents([p.amountCents, -amountCents]);
   const refunded = sumCents([p.refundedCents ?? 0, amountCents]);
   const after = <T extends AnyPayment>(list: T[]): T[] =>
@@ -90,10 +105,10 @@ export function applyRefund(
 
 /** #3867 (code review К1 Б1): an open credit note holds an ordinary refund of its job only while the job is overpaid — while
  *  the note itself can give the money back (the server's refund_guard); not overpaid, the note gives nothing: never stuck */
-export function creditNoteHolds(db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[]; jobs?: { id: string; amountCents: number }[] }, jobId: string): boolean {
+export function creditNoteHolds(db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[] } & JobSums, jobId: string): boolean {
   if (!(db.creditNotes ?? []).some((n) => n.jobId === jobId && n.status === "open")) return false;
   const ids = new Set(db.invoices.filter((i) => i.jobId === jobId).map((i) => i.id));
   const received = sumCents(db.payments.filter((p) => p.invoiceId !== null && ids.has(p.invoiceId)).map((p) => p.amountCents));
-  const job = db.jobs?.find((j) => j.id === jobId);
-  return !job || received > job.amountCents;
+  const sum = jobSum(db, jobId);
+  return sum === undefined || received > sum;
 }
