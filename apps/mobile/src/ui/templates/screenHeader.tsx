@@ -16,7 +16,7 @@
  * every part here reads it on the UI thread — only transform and opacity, no height. The row stands pinned over the page (its
  * plate `ov` + the line fade in as it folds); the big block is the page's first part and goes up with it.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Platform, View, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
@@ -27,7 +27,7 @@ import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, widestShare, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, widestShare, fitReady, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -462,13 +462,31 @@ function measureWeb(block: unknown, set: (share: number) => void) {
   set(widestShare(Array.from(range.getClientRects(), (r) => r.right - box.left), box.width));
 }
 
+/** what the big title tells its header: may it be shown (#5377), and the empty tail of a wrapped name (#5280) */
+type TitleFit = { ready: boolean; slack: number };
+
+/**
+ * Tells the header when the title may be shown (`measured`) and the tail to pull the marks over, before the paint — the title
+ * never shows with the marks still in their old place. A layout that never comes (the box keeps its width) must not hide a name
+ * for good: shown after `durSlow` anyway.
+ */
+function useTitleFit(key: string, measured: boolean, slack: number, onFit?: (fit: TitleFit) => void) {
+  const [late, setLate] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(key), motion.durSlow);
+    return () => clearTimeout(timer);
+  }, [key]);
+  const ready = measured || late === key;
+  useLayoutEffect(() => onFit?.({ ready, slack }), [ready, slack, onFit]);
+}
+
 /**
  * The title on one line, the same on every platform (DS: «сжимается до 22,5 по fitMinScale, потом «…»»; no `adjustsFontSizeToFit`):
  * its natural width is measured once in a wide box, then it is drawn (#4593: in up to 2 lines, 3 with a large system text — `fitLines`) scaled from its left (transform, as the fold's
  * scale) in the room it has; past `font.fitMinScale` it is cut with «…» at that scale. The room the title takes in the line is its
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
-export function FitTitle({ text, track, oneLine, onSlack }: { text: string; track?: number; oneLine?: boolean; onSlack?: (px: number) => void }) {
+export function FitTitle({ text, track, oneLine, onFit }: { text: string; track?: number; oneLine?: boolean; onFit?: (fit: TitleFit) => void }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
@@ -487,10 +505,13 @@ export function FitTitle({ text, track, oneLine, onSlack }: { text: string; trac
   // the wrapped block's own height (its lines at full size) — the box takes it times the scale, so what is under the title moves down
   const [wrapH, setWrapH] = useState(0);
   // #5280: the widest line's share of a wrapped block — what is left of the line «⌄» and «?» move over
-  const [share, setShare] = useState(1);
+  // measured for these words (`key`): until then the screen's title and its marks are not shown (#5377)
+  const [widest, setWidest] = useState({ key: "", share: 1 });
+  const share = widest.key === key ? widest.share : 1;
+  const setShare = (v: number) => setWidest({ key, share: v });
   const block = useRef<ComponentRef<typeof View>>(null);
   const slack = wrap ? Math.max(0, Math.floor(room * (1 - share))) : 0;
-  useEffect(() => onSlack?.(slack), [slack, onSlack]);
+  useTitleFit(key, fitReady(nat, room, wrap, widest.key === key), slack, onFit);
   return (
     <View
       onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })}
@@ -569,10 +590,16 @@ export function HeaderBig({
     "worklet";
     return { opacity: f.kick };
   });
-  const titleLook = useLook((f) => {
-    "worklet";
-    return { opacity: f.title, transform: [{ translateX: f.titleX }, { scale: f.titleScale }] };
-  });
+  // #5377: the title, its «⌄» and «?» show together once the title is measured (opacity only: nothing around them moves)
+  // #5280: the empty tail of a wrapped name — «⌄» and «?» move left over it (a transform: the measured layout does not change)
+  const [{ ready, slack }, setFit] = useState<TitleFit>({ ready: false, slack: 0 });
+  const titleLook = useLook(
+    (f) => {
+      "worklet";
+      return { opacity: ready ? f.title : 0, transform: [{ translateX: f.titleX }, { scale: f.titleScale }] };
+    },
+    [ready],
+  );
   const subLook = useLook((f) => {
     "worklet";
     return { opacity: f.sub };
@@ -594,12 +621,10 @@ export function HeaderBig({
   // #5029: beside another control the «?»'s zone goes outward (44 − 18 − the 4 towards the neighbour = 22); this much of the line
   // is kept free right of it, so it covers no button of the next block (`next` — the gap to that block, or the page's margin)
   const helpRoom = (next: number) => Math.max(0, component.button.hit - component.help.visible - space[2] / 2 - next);
-  // #5280: the empty tail of a wrapped name — «⌄» and «?» move left over it (a transform: the measured layout does not change)
-  const [slack, setSlack] = useState(0);
   const pull = slack > 0 ? { transform: [{ translateX: -slack }] } : null;
   const titleText = (
     <View ref={titleRef} role="heading" aria-level={1} aria-label={title} tabIndex={-1} style={[{ flexShrink: 1, minWidth: 0 }, noRing]} testID="screen-title">
-      <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} onSlack={setSlack} />
+      <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} onFit={setFit} />
     </View>
   );
   const chevron = expand ? (
@@ -698,7 +723,8 @@ export function HeaderBig({
         <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
           {titleText}
           {/* #5029: both — each zone stops in the middle of the gap between them */}
-          <View style={[{ flexDirection: "row", gap: space[2] }, pull]}>
+          {chevron || help ? (
+          <View style={[{ flexDirection: "row" }, pull]}>
           {chevron && help ? (
             <FirstLine>
               <HitBound.Provider value={{ right: space[2] / 2 }}>{chevron}</HitBound.Provider>
@@ -706,8 +732,9 @@ export function HeaderBig({
                 <HitBound.Provider value={{ left: space[2] / 2 }}>{help}</HitBound.Provider>
               </View>
             </FirstLine>
-          ) : chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
+          ) : <FirstLine>{chevron}{help}</FirstLine>}
           </View>
+          ) : null}
         </Animated.View>
         {sub && (sub.line1 || sub.line2) ? (
           <Animated.View style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[3], minWidth: 0 }, subLook]}>
