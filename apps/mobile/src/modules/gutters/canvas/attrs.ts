@@ -172,7 +172,7 @@ export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): 
     if (!gauges.length) delete n.gauge;
     else if (!n.gauge || !gauges.includes(n.gauge)) n.gauge = firstOf(ch?.offer.gauges[n.material], gauges, ch?.run.material === n.material ? ch.run.gauge : undefined);
   }
-  n = noColorOpen(fixFinish(n, defaultColor(ch)), MILL_ONLY.has(n.material) && !openMaterial(n));
+  n = noColorOpen(fixFinish(n, defaultColor(ch)), MILL_ONLY.has(n.material));
   // #4463 PR-Б (founder 16.12: «крепление индивидуально, не должно зависеть от края крыши»): the roof edge is the drawing's note only and
   // never changes the hanger. A new profile takes a kit the company installs for it (review #372 №6); a kit of another family — the
   // company's usual one of the new family
@@ -187,8 +187,6 @@ function firstOf(offered: readonly string[] | undefined, known: readonly string[
   if (def && ok.includes(def)) return def;
   return ok[0] ?? known[0]!;
 }
-/** #5314: the material itself is not chosen — then the colour is still a question */
-const openMaterial = (n: { tbd?: string }) => !!n.tbd?.split(" ").includes("material");
 const defaultColor = (ch?: Choices) => ch?.run.color ?? ch?.palette[0] ?? COLORS[0];
 
 /** a downspout's attributes after one change (see changeRun) */
@@ -205,7 +203,7 @@ export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsA
   const gauges = GAUGES_BY_MATERIAL[n.material];
   if (gauges && n.gauge && !gauges.includes(n.gauge)) n.gauge = firstOf(ch?.offer.gauges[n.material], gauges);
   if (gauges && !gauges.length) delete n.gauge;
-  n = noColorOpen(fixFinish(n, ch?.ds.color ?? defaultColor(ch)), MILL_ONLY.has(n.material) && !openMaterial(n));
+  n = noColorOpen(fixFinish(n, ch?.ds.color ?? defaultColor(ch)), MILL_ONLY.has(n.material));
   // a wall type picked on the panel, or a new shape over a wall type: the company's kit for it (wallValue), so the engine
   // counts what the panel shows (review #372 №6)
   const shapeChanged = patch.shape !== undefined && patch.shape !== a.shape;

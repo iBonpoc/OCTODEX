@@ -32,8 +32,8 @@ export function NewDrawingAsk({ visible, ch, onStart, onClose }: {
   const [a, setA] = useState<MaterialAnswers>(NO_ANSWERS);
   const [all, setAll] = useState(false);
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
-  const asked = askedOf(ch, a);
-  const form = useRequiredForm(["run.profile", "run.material", "run.size", "run.color", "ds.kind", "ds.material", "ds.size", "ds.color"]);
+  const asked = askedOf(ch);
+  const form = useRequiredForm(["run.profile", "run.size", "run.color", "ds.kind", "ds.size", "ds.color"]);
   useEffect(() => { if (visible) { setA(NO_ANSWERS); setAll(false); } }, [visible]);
   const now = all ? laterRest(a, asked) : a;
   const start = () =>

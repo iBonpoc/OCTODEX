@@ -1,5 +1,5 @@
 /**
- * The questions of a drawing's material (#5314): the gutter (profile, material, size, colour) and the downspout (kind, material, size, colour),
+ * The questions of a drawing's material (#5314): the gutter (profile, size, colour) and the downspout (kind, size, colour),
  * nothing filled in. «Новый чертёж» asks them all, each with «Решим позже» (`later`): a low row under the tiles, the first item of a list
  * (clock); «Не выбрано» asks only what is open. The errors and the way to the first question with no answer — the form's (`form`, DS §11 п.3).
  */
@@ -83,7 +83,6 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, 
       />
     </View>
   );
-  const materials = ch.offer.materials.map((m) => ({ key: m, label: t(k(`m.${m}`)) }));
   const asRun = t("mod.gutters.open.asRun");
   const profile = (picked(a.run.profile) ?? ch.run.profile) as keyof typeof SIZES_BY_PROFILE;
   const shape = shapeAsked(a, dsNow);
@@ -96,7 +95,6 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, 
         <View testID="open-run" style={{ gap: space[3] }}>
           <T v="heading" w="semibold">{t("mod.gutters.draw.ask.run")}</T>
           {asked.run.includes("profile") ? tiles("run.profile", t(k("profile")), "open-profile", ch.offer.profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] })), a.run.profile, set("run", "profile")) : null}
-          {asked.run.includes("material") ? select("run.material", t(k("material")), "open-material", [...laterItem, ...materials], a.run.material, set("run", "material")) : null}
           {asked.run.includes("size") ? select("run.size", t(k("size")), "open-size", [...laterItem, ...askSizes(ch.offer.sizes[profile], SIZES_BY_PROFILE[profile]).map((x) => ({ key: x, label: `${x}″` }))], a.run.size, set("run", "size")) : null}
           {asked.run.includes("color") ? colour("run.color", "open-color", [], a.run.color, set("run", "color")) : null}
         </View>
@@ -105,7 +103,6 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, 
         <View testID="open-ds" style={{ gap: space[3] }}>
           <T v="heading" w="semibold">{t("mod.gutters.draw.ask.ds")}</T>
           {asked.ds.includes("kind") ? tiles("ds.kind", t(k("dsKind")), "open-ds-kind", kinds.map((x) => ({ key: x.key, label: t(k(`kind.${x.key}`)), icon: x.icon })), a.ds.kind, set("ds", "kind")) : null}
-          {asked.ds.includes("material") ? select("ds.material", t(k("material")), "open-ds-material", [{ key: AS_RUN, label: asRun, top: true }, ...laterItem, ...materials], a.ds.material, set("ds", "material")) : null}
           {asked.ds.includes("size") ? select("ds.size", t(k("size")), "open-ds-size", [...laterItem, ...(kindLater ? [] : askSizes(ch.offer.dsSizes[shape], DS_SIZES[shape]).map((x) => ({ key: x, label: sizeText(x) })))], a.ds.size, set("ds", "size"), noKind ? t("mod.gutters.open.kindFirst") : undefined) : null}
           {asked.ds.includes("color") ? colour("ds.color", "open-ds-color", [{ key: AS_RUN, label: asRun, top: true }], a.ds.color, set("ds", "color")) : null}
         </View>

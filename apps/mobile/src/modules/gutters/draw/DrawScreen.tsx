@@ -2576,7 +2576,6 @@ function DrawCanvas() {
         open={open}
         ch={ch}
         dsNow={drawing.downspouts[0] ?? ch.ds}
-        matNow={{ run: drawing.runs[0]?.attrs.material ?? ch.run.material, ds: drawing.downspouts[0]?.material ?? ch.ds.material }}
         onClose={() => { setOpenSheet(false); if (fromDoc) back(); }}
         onPick={(a) => {
           setOpenSheet(false);

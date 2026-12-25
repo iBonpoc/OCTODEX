@@ -7,8 +7,8 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { Drawing } from "../geometry";
 
-export const RUN_OPEN = ["profile", "material", "size", "color"] as const;
-export const DS_OPEN = ["kind", "material", "size", "color"] as const;
+export const RUN_OPEN = ["profile", "size", "color"] as const;
+export const DS_OPEN = ["kind", "size", "color"] as const;
 export type RunOpen = (typeof RUN_OPEN)[number];
 export type DsOpen = (typeof DS_OPEN)[number];
 
@@ -27,8 +27,8 @@ export function closePicked<A extends { tbd?: string }>(n: A, patch: object, key
   const { tbd: _t, ...rest } = n;
   return (left ? { ...rest, tbd: left } : rest) as A;
 }
-export const RUN_KEYS = { profile: "profile", material: "material", size: "size", color: "color", finish: "color" } as const;
-export const DS_KEYS = { shape: "kind", dsStyle: "kind", material: "material", size: "size", color: "color", finish: "color" } as const;
+export const RUN_KEYS = { profile: "profile", size: "size", color: "color", finish: "color" } as const;
+export const DS_KEYS = { shape: "kind", dsStyle: "kind", size: "size", color: "color", finish: "color" } as const;
 
 /** what is open in the whole drawing, in the order it is asked */
 export interface OpenChoices { run: RunOpen[]; ds: DsOpen[] }
