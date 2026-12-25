@@ -52,7 +52,7 @@ exports.run = async (h) => {
   // nothing picked: the chip says what next (no downspout yet); the bin is dimmed
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8); // the empty canvas: nothing picked
   await tid("draw-next").waitFor({ timeout: 5000 });
-  h.expect(/^\d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the length and «＋» with the downspout icon (variant Г)");
+  h.expect(/^gutter \d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the length and «＋» with the downspout icon (variant Г)");
   h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "nothing picked: the bin is dimmed");
   // a long press on the dimmed bin still says what it is (it is not locked out of the screen reader's and the finger's help)
   const binBox = await tid("draw-delete").boundingBox();
@@ -80,7 +80,7 @@ exports.run = async (h) => {
   await closeDsMenu(p); // a downspout put opens its menu by itself
   await pickTool(p, "line");
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8);
-  await p.waitForFunction(() => { const el = [...document.querySelectorAll('[data-testid="draw-summary"]')].find((e) => e.getBoundingClientRect().height > 0); return !!el && /′.*·.*\d+′/.test(el.textContent || ""); }, null, { timeout: 8000 });
+  await p.waitForFunction(() => { const el = [...document.querySelectorAll('[data-testid="draw-summary"]')].find((e) => e.getBoundingClientRect().height > 0); return !!el && /gutter \d+′.*downspout \d+′/.test(el.textContent || ""); }, null, { timeout: 8000 });
   const total = (await tid("draw-summary").innerText()).replace(/\s+/g, " ");
   const pipes = Number((total.match(/(\d+)′\s*$/) || [])[1]);
   h.expect(pipes > 0 && pipes % 10 === 0, `the chip's pipes are in whole 10-ft sticks (${total})`);

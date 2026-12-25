@@ -41,7 +41,7 @@ exports.run = async (h) => {
   h.expect(!one.some((t) => /эт\s?\d/.test(t)), `one storey: the lengths carry no «эт N» (${JSON.stringify(one)})`);
   await h.shot("one-storey");
 
-  // a second storey: now each length says its storey
+  // a second storey: the lengths above the 1st say their storey, «эт 1» is not written (#5149)
   // #4156: «Эт» with a gutter picked moves that gutter — the storey of the NEXT one is set with nothing picked (a tap on the empty canvas)
   await p.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.42);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
@@ -50,6 +50,6 @@ exports.run = async (h) => {
   await waitRuns(3);
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] text, svg text')].some((t) => /эт\s?\d/.test(t.textContent || "")), null, { timeout: 5000 });
   const two = await texts();
-  h.expect(two.some((t) => /′.*эт\s?1/.test(t)) && two.some((t) => /′.*эт\s?2/.test(t)), `two storeys: the lengths say «эт 1» and «эт 2» (${JSON.stringify(two)})`);
+  h.expect(!two.some((t) => /эт\s?1/.test(t)) && two.some((t) => /′.*эт\s?2/.test(t)), `two storeys: «эт 2» is said, «эт 1» is not (${JSON.stringify(two)})`);
   await h.shot("two-storeys");
 };

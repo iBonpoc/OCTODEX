@@ -22,7 +22,7 @@ vi.mock("react-native-svg", async () => {
 });
 // the library's stroke extractor reaches react-native for colours, which the node runner cannot parse
 vi.mock("../../../node_modules/react-native-svg/src/lib/extract/extractBrush", () => ({ default: (v: unknown) => v }));
-vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ c: { bg: "bg", ink: "ink", ov: "ov", drawing: { node: "node", story: ["s1", "s2"] } } }) }));
+vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ c: { bg: "bg", ink: "ink", ov: "ov", drawing: { node: "node", story: ["s1", "s2"], part: { run: "g", ds: "d", fitting: "f", guard: "gu", remove: "r" } } } }) }));
 
 import { SvgPainter } from "../src/modules/gutters/canvas/SvgPainter";
 
@@ -32,10 +32,10 @@ const { default: extractStroke } = (await import(/* @vite-ignore */ `${lib}/extr
 const { default: extractTransform } = (await import(/* @vite-ignore */ `${lib}/extractTransform.ts`)) as { default: (props: object) => number[] | null };
 
 const scene = (flash: boolean, target: boolean): Scene => ({
-  runs: [{ id: "a", a: [100, 50], b: [200, 50], story: 1, selected: false, face: [[100, 56], [200, 56]], flash }],
+  runs: [{ id: "a", a: [100, 50], b: [200, 50], story: 1, selected: false, face: [[100, 56], [200, 56]], flash, work: "new" }],
   corners: [],
-  caps: [{ id: "cap-a", runId: "a", end: 0, at: [100, 50], dir: [-1, 0], side: "L", story: 1, selected: false, target, lifted: !target }],
-  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true }],
+  caps: [{ id: "cap-a", runId: "a", end: 0, at: [100, 50], dir: [-1, 0], side: "L", story: 1, selected: false, target, lifted: !target, work: "new" }],
+  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true, pill: { text: "D1 · 10′", more: [0, 30] }, work: "new", elbows: 0, offsets: 0, out: [0, 1], along: [1, 0] }],
   labels: [{ id: "len:a", kind: "len", text: "12′", x: 150, y: 30, w: 40, h: 16 }],
 });
 const draw = (turnDeg: number, s = scene(false, true)) => {
@@ -53,13 +53,13 @@ const dashAfter = (old: readonly unknown[] | null, strokeDasharray: unknown) => 
   extractStroke(o, { strokeDasharray }, []);
   return o.strokeDasharray ?? old;
 };
-/** the turned things: the cap's letter, the downspout's number, the length's label */
+/** the turned things: the cap's letter, the downspout's wide mark and its words, the length's label */
 const turned = (els: typeof seen) => els.filter((e) => "transform" in e.props);
 
 describe("react-native-svg on iOS does not take a turn back (#5149)", () => {
-  it("north up: the letter, the number and the label each still get a zero turn, a matrix of 6 numbers", () => {
+  it("north up: the letter, the wide mark, its words and the label each still get a zero turn, a matrix of 6 numbers", () => {
     const els = turned(draw(0));
-    expect(els).toHaveLength(3);
+    expect(els).toHaveLength(4);
     for (const e of els) expect(matrixAfter(null, e.props.transform)).toEqual([1, 0, 0, 1, 0, 0]);
   });
   it("turned 90°, then back to north: nothing stays turned", () => {

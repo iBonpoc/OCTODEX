@@ -9,6 +9,7 @@
  * DS §19.2б — the company's head, the footer on every page; the drawing and the tables as a module's pages `.attach`, as the appendices of an
  * estimate, #4852): the client's family for the client, the work family for the crew.
  */
+import type { GutterRulesOverride } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { docPageLabel, type DocOpts } from "@/features/docPdf";
 import { esc, mapLink, sheetPage } from "@/features/docSheet";
@@ -47,6 +48,8 @@ export interface DrawingPdfInput {
   date: string;
   /** the company's format of lengths (#1092): feet-inches when not said */
   fmt?: LenFormat;
+  /** the rules `spec` was counted by (the estimate's version): the downspouts' lengths on the sheet */
+  rules?: GutterRulesOverride | null;
 }
 
 export function drawingPdfHtml(x: DrawingPdfInput): string {
@@ -55,7 +58,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
   const fmt = x.fmt ?? "ftin";
   const len = (inches: number) => fmtLen(inches, fmt);
   // the drawing as on paper (#739): the same sheet as «Просмотр замера», in this document's language
-  const sheet = x.drawing.runs.length ? blueprint(x.drawing, t, { company: x.company.name, address: x.address ?? x.who, date: x.date, rough: x.rough, fmt }) : null;
+  const sheet = x.drawing.runs.length ? blueprint(x.drawing, t, { company: x.company.name, address: x.address ?? x.who, date: x.date, rough: x.rough, fmt, rules: x.rules }) : null;
   const th = (k: DictKey, cls = "") => `<th${cls ? ` class="${cls}"` : ""}>${esc(t(k))}</th>`;
   // «эт N» only when the drawing has more than one storey (#1275, #1766)
   const story = spec.manyStories;

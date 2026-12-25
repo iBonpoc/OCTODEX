@@ -354,6 +354,16 @@ export function dsCode(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offset
   return s;
 }
 
+/** the same fittings one by one, for the words («3 elbow A», «1 offset 4″»; the designer's review of #5234: «AAA» tells a person nothing) */
+export type DsFitting = { what: "elbow" | "offset"; qty: number; /** the style's letter, the angle of a round one («45°»), an offset's inches («4″») */ of: string };
+export function dsFittings(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offsets" | "elbowBend">, rules: ElbowRules = DEFAULT_GUTTER_RULES): DsFitting[] {
+  const round = a.shape === "round";
+  return [
+    ...Object.entries(elbowCounts(a, rules)).filter(([, q]) => q > 0).map(([s, qty]) => ({ what: "elbow" as const, qty, of: round ? `${s}°` : s })),
+    ...(a.offsets ?? defaultOffsetsFor({ shape: round ? "round" : "rect" }, rules)).filter((o) => o.qty > 0).map((o) => ({ what: "offset" as const, qty: o.qty, of: `${o.lengthIn}″` })),
+  ];
+}
+
 const same = (a: object, b: object) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const sorted = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)));
 

@@ -3,6 +3,7 @@
  * piece, how the joints are fastened (#4334), the splash guard from the coil or bought (#4305); «В смете клиенту» — the joints'
  * fasteners (#4334), the wall's screws and anchors (#4335), the «Materials» list in the estimate and the invoice (#4338).
  */
+import { HelpTitle } from "@/features/CompanyMarkupField";
 import { T } from "@/ui/primitives";
 import { SelectField } from "@/ui/selectField";
 import { Card, SectionTitle } from "@/ui/surfaces";
@@ -14,7 +15,7 @@ export default function EstimateSettingsPage() {
   const { t, rules, use, setRule, put, lastWaste } = s;
   return (
     <SettingsPage s={s} title={t(v2("row.estimate"))} part="estimate">
-      <SectionTitle title={t(v2("grpBuy"))} />
+      <HelpTitle title={t(v2("grpBuy"))} help={t("mod.gutters.help.waste")} testID="gset-buy-help" />
       <Card>
         <Switch id="gset-rule-seamless" label={t(v2("seamless"))} value={rules.seamless} onChange={(v) => setRule("seamless", v)} />
         {/* waste (#1355, founder 14.11: «10 фит запас на каждый вид желоба; значение можно менять»): a switch («без запаса» = 0) and the feet under it while it is on */}

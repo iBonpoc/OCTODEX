@@ -404,6 +404,27 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     expect(pair(copy)).toEqual(to);
     expect(copy.doc!.settings.tax.enabled).toBe(false);
   });
+  it("«Сделать копию» (#5154): the copy is a new estimate — the company's tax of now, not the one the refused edits had", async () => {
+    const { r, id, a, d } = await cloud("owner", (seed, x) => {
+      const e = seed.estimates.find((y) => y.id === x)!;
+      const c = seed.customers.filter((y) => y.id !== e.customerId && !y.mergedIntoId && seed.properties.some((p) => p.customerId === y.id))[1]!;
+      const lead = seed.leads.find((l) => l.status !== "won")!;
+      Object.assign(lead, { customerId: c.id, propertyId: seed.properties.find((p) => p.customerId === c.id)!.id });
+      Object.assign(e, { leadId: lead.id });
+      e.doc!.settings.tax = { ...e.doc!.settings.tax, enabled: true, rateBps: 950 };
+      seed.company!.estimate.salesTax = { enabled: true, ratePpm: 88750 };
+    });
+    const at = pair(est(d, id));
+    const v = others(d, a)[0]!;
+    call(r, "saveEstimate", { id, title: "T", doc: est(d, id).doc, ...v, clientFrom: at });
+    await settle();
+    await go(r);
+    await refuse("estimate_client_changed");
+    const rid = (valueOf(r).rejectedOps as { id: string }[])[0]!.id;
+    const made = call(r, "copyRejectedEstimate", rid) as { estimateId: string };
+    await settle();
+    expect(est(d, made.estimateId).doc!.settings.tax).toMatchObject({ enabled: true, ratePpm: 88750 });
+  });
   it("С9: any other refusal, after its tries: the client and the lines leave together, the words are kept", async () => {
     const { r, id, a, d } = await cloud("owner", (seed, e) => void Object.assign(seed.estimates.find((x) => x.id === e)!, { serverVersion: { versionId: "v1", rowVersion: 2 } }));
     const at = pair(est(d, id));
