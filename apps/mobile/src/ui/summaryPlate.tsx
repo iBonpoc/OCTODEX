@@ -56,7 +56,7 @@ export function SummaryPlate({
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
       {children ? (
       <Press
@@ -67,7 +67,7 @@ export function SummaryPlate({
         visibleHeight={h}
         accessibilityRole={onPress ? "button" : "text"}
         accessibilityLabel={label}
-        containerStyle={{ flexShrink: 1 }}
+        containerStyle={{ flexShrink: 1, minWidth: 0 }}
         style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[2], paddingHorizontal: space[3] }}
       >
         {children}
@@ -93,10 +93,12 @@ export function SummaryPlate({
           visibleHeight={h}
           accessibilityRole="button"
           accessibilityLabel={alert.label ?? alert.text}
+          // always whole (#5149): the words before it give way, not «Проверить N»
+          containerStyle={{ flexShrink: 0 }}
           style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingRight: space[3], paddingLeft: children ? space[1] : space[3] }}
         >
           <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
-          <T v="caption" w="semibold" tone="warn">{alert.text}</T>
+          <T v="caption" w="semibold" tone="warn" numberOfLines={1}>{alert.text}</T>
         </Press>
       ) : null}
     </View>

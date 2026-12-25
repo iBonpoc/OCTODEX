@@ -29,7 +29,28 @@ export interface LabelWant {
   /** #4248: what the label says (a length, a downspout's word, a corner's degrees): labels of different kinds keep `apart` px between them,
    *  so «AAA» beside «№2 · 20′ 9″» never reads as one label (design-review #4248); none — no extra room */
   kind?: string;
+  /** #5149: the other points of its kind (screen px): a place nearer to one of them than to its own anchor is never taken — «20′» of D12 beside D7
+   *  reads as D7's; no such place — hidden */
+  others?: readonly (readonly [number, number])[];
+  /** #5149 (the founder 24.12: «всё читалось нормально»): the label stands CLOSE to its own thing or is not shown — beside its line or its mark, on the
+   *  same side of every other gutter as they are (never inside another's outline, nor out of its own across another's wall), nearer to it than to
+   *  any other gutter. The gutters it belongs to (`LabelLine.id`); none — the places as before (tests, the bench) */
+  close?: readonly string[];
+  /** `close`: narrower words to try when the first has no place of its own, widest first (the number, then the storey give way — the length does not) */
+  narrower?: readonly number[];
+  /** #5149 (the founder 24.12): a downspout's length INSIDE its mark («D9 · 20′»): `a` is the mark's centre, `r` half its side; the box is the mark made
+   *  wider — both ways, or one. Only what it adds is checked (the mark itself stands as ever): it lies on no word, no other mark, no line but
+   *  its own gutter's (`close`), and is on the free part of the screen. Else — not shown; `must` — shown at all events */
+  inMark?: { r: number };
+  /** shown only beside this label: a downspout's length never stays by a wall whose own length is hidden — it would read as the wall's */
+  needs?: string;
 }
+/** the screen; `clear` — how much of each side lies under the header, the plate and the tools (`close`: a word there is not seen) */
+export interface LabelScreen { w: number; h: number; clear?: { t: number; r: number; b: number; l: number } }
+/** a drawn line no word lies on; `id` — the gutter it belongs to */
+export interface LabelLine { a: [number, number]; b: [number, number]; id?: string }
+/** a drawn point no label may cover */
+export interface LabelMark { at: [number, number]; r: number; /** as it is drawn (`inMark`: a length inside a downspout's mark may come as near as this); none — `r` */ drawn?: number; /** a downspout's: two of them one on another (at a corner) keep their numbers alone — a length would lie on the neighbour's number */ ds?: boolean }
 export interface PlacedLabel {
   id: string;
   /** centre, screen px */
@@ -37,6 +58,8 @@ export interface PlacedLabel {
   y: number;
   w: number;
   h: number;
+  /** which of `narrower` it took, from 1; none — its first words */
+  short?: number;
 }
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
@@ -90,6 +113,12 @@ export function segmentHitsBox(a: [number, number], b: [number, number], q: Box)
   return true;
 }
 
+/** do two segments cross? */
+export function crosses(p: readonly [number, number], q: readonly [number, number], a: readonly [number, number], b: readonly [number, number]): boolean {
+  const o = (u: readonly [number, number], v: readonly [number, number], w: readonly [number, number]) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
+  return o(p, q, a) * o(p, q, b) <= 0 && o(a, b, p) * o(a, b, q) <= 0 && (o(p, q, a) !== 0 || o(p, q, b) !== 0);
+}
+
 /** where a label may sit for its anchor, best first */
 export function candidates(l: LabelWant, gap: number): [number, number][] {
   const [ax, ay] = l.a;
@@ -122,11 +151,63 @@ export function candidates(l: LabelWant, gap: number): [number, number][] {
   return out;
 }
 
+/** is a box at (x, y) nearer to the label's own anchor point than to any of the `others`? */
+export function itsOwn(l: Pick<LabelWant, "a" | "w" | "h" | "others">, x: number, y: number): boolean {
+  if (!l.others?.length) return true;
+  const away = (q: readonly [number, number]) => Math.hypot(Math.max(0, Math.abs(x - q[0]) - l.w / 2), Math.max(0, Math.abs(y - q[1]) - l.h / 2));
+  const own = away(l.a);
+  return l.others.every((q) => away(q) > own);
+}
+
+/** the shortest way from a box to a segment, px (0 — they touch) */
+export function boxToSegment(q: Box, a: readonly [number, number], b: readonly [number, number]): number {
+  if (segmentHitsBox([a[0], a[1]], [b[0], b[1]], q)) return 0;
+  const toBox = (p: readonly [number, number]) => Math.hypot(Math.max(q.x0 - p[0], 0, p[0] - q.x1), Math.max(q.y0 - p[1], 0, p[1] - q.y1));
+  let d = Math.min(toBox(a), toBox(b));
+  for (const x of [q.x0, q.x1]) for (const y of [q.y0, q.y1]) { const n = onSegment([x, y], a, b); d = Math.min(d, Math.hypot(x - n[0], y - n[1])); }
+  return d;
+}
+/** the point of the segment a–b nearest to p */
+export function onSegment(p: readonly [number, number], a: readonly [number, number], b: readonly [number, number]): [number, number] {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L > 0 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+  return [a[0] + dx * t, a[1] + dy * t];
+}
+
+/** `close` (#5149): the places right beside the anchor, best first — along the line on its outer side, then on the house side; round a mark.
+ *  `marks` — right beside each mark on the line too: a short wall with a downspout in its middle has room only there (24′ and 12′ of the #5234 review).
+ *  `seen` — the part of the line on the screen: zoomed in, the word stands at the part the person looks at */
+export function closePlaces(l: LabelWant, gap: number, seen?: readonly [readonly [number, number], readonly [number, number]] | null, marks: readonly { at: [number, number]; r: number }[] = []): [number, number][] {
+  const [ax, ay] = l.a, dx = l.b[0] - ax, dy = l.b[1] - ay, L = Math.hypot(dx, dy), pad = l.pad ?? 0;
+  const out: [number, number][] = l.first ? [...l.first] : [];
+  if (!(L > 0)) {
+    const X = l.w / 2 + gap + pad, Y = l.h / 2 + gap + pad;
+    for (const [i, j] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.5, -1], [-0.5, -1], [0.5, 1], [-0.5, 1], [1, -0.5], [1, 0.5], [-1, -0.5], [-1, 0.5]] as const) out.push([ax + i * X, ay + j * Y]);
+    return out;
+  }
+  const [nx, ny] = [-dy / L, dx / L], sg = l.side && nx * l.side[0] + ny * l.side[1] < 0 ? -1 : 1;
+  const reach = Math.abs(nx) * (l.w / 2) + Math.abs(ny) * (l.h / 2) + gap + pad;
+  const parts: (readonly [readonly [number, number], readonly [number, number]])[] = [[l.a, l.b]];
+  if (seen && Math.hypot(seen[1][0] - seen[0][0], seen[1][1] - seen[0][1]) < L - 1) parts.push(seen);
+  // by the middle on either side before an end: there it stands by a mark and reads as its word
+  const half = Math.abs(dx / L) * (l.w / 2) + Math.abs(dy / L) * (l.h / 2);
+  const by = marks.flatMap((m) => {
+    const t = ((m.at[0] - ax) * dx + (m.at[1] - ay) * dy) / (L * L), q = onSegment(m.at, l.a, l.b);
+    if (Math.hypot(q[0] - m.at[0], q[1] - m.at[1]) > m.r) return [];
+    const step = (m.r + half + 0.5) / L;
+    return [t - step, t + step].filter((x) => x > 0 && x < 1);
+  }).sort((p, q) => Math.abs(p - 0.5) - Math.abs(q - 0.5));
+  for (const ts of [[0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75], by, [0.2, 0.8, 0.15, 0.85, 0.1, 0.9]]) for (const [s, more] of [[sg, l.side ? (l.sidePad ?? 0) : 0], [-sg, 0]] as const)
+    for (const [p, q] of ts === by ? parts.slice(0, 1) : parts) for (const t of ts)
+      out.push([p[0] + (q[0] - p[0]) * t + s * nx * (reach + more), p[1] + (q[1] - p[1]) * t + s * ny * (reach + more)]);
+  return out;
+}
+
 /** Greedy placement; a uniform grid (labels, and the drawn lines by the cells they pass) keeps a candidate's check to the few
  *  neighbours in its cells, not to every line of the drawing (#1198 review: 150 gutters stay within a frame). */
 /** `keepAll` (the speed bench only): a label with no free place still goes to its first place — the worst load;
  *  `marks` — drawn points no label may cover (a downspout's mark, spec 33 П20.8) */
-export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; h: number }, gap: number, keepAll = false, marks: readonly { at: [number, number]; r: number }[] = [], lines: readonly { a: [number, number]; b: [number, number] }[] = [], apart = 0): PlacedLabel[] {
+export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, gap: number, keepAll = false, marks: readonly LabelMark[] = [], lines: readonly LabelLine[] = [], apart = 0): PlacedLabel[] {
   const cell = 64;
   const grid = new Map<number, (Box & { kind?: string })[]>();
   const keys = (b: Box) => {
@@ -143,7 +224,7 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
   const markBoxes = marks.map((m) => boxOf(m.at[0], m.at[1], m.r * 2, m.r * 2));
   const offMarks = (b: Box) => !markBoxes.some((q) => overlaps(b, q));
   // the drawn lines, put into the same cells they pass through: a candidate looks only at the lines of its own cells
-  const lineGrid = new Map<number, { a: [number, number]; b: [number, number] }[]>();
+  const lineGrid = new Map<number, LabelLine[]>();
   // only the part on the screen (and a cell round it) is put into cells (#1681): a label is placed only wholly inside the
   // screen, so a line crosses its box on the screen; far in, a line thousands of px long took ~100× the cells
   const screen: Box = { x0: -cell, y0: -cell, x1: viewport.w + cell, y1: viewport.h + cell };
@@ -170,10 +251,92 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
     }
     return true;
   };
+  /** `close`: is the box its own — nearer to its line (its mark) than to any other gutter, and no other gutter between them */
+  const beside = (l: LabelWant, x: number, y: number, b: Box): boolean => {
+    const mine = (id: string | undefined) => id === undefined || l.close!.includes(id);
+    const at = onSegment([x, y], l.a, l.b);
+    // (a mark is as wide as `pad`)
+    const own = Math.max(0, boxToSegment(b, l.a, l.b) - (l.pad ?? 0));
+    // «own» is plain at a glance: another gutter is at least three label gaps farther than its own line
+    const clearOf = own + gap * 3;
+    const near = grow(b, clearOf);
+    // a line that comes between or nearer passes these cells: the box with its way to the anchor
+    const look: Box = { x0: Math.min(near.x0, at[0]), y0: Math.min(near.y0, at[1]), x1: Math.max(near.x1, at[0]), y1: Math.max(near.y1, at[1]) };
+    const around = new Set(keys(look).flatMap((k) => lineGrid.get(k) ?? []));
+    const wall = [...around].filter((q) => q.id !== undefined && l.close!.includes(q.id));
+    for (const q of around) {
+      if (mine(q.id)) continue;
+      work.segTests++;
+      if (crosses([x, y], at, q.a, q.b)) return false;
+      const d = boxToSegment(b, q.a, q.b);
+      if (d <= own) return false;
+      // the one behind its own gutter is no rival: the word and that one stand on its two sides
+      if (d < clearOf && !wall.some((w) => crosses([x, y], onSegment([x, y], q.a, q.b), w.a, w.b))) return false;
+    }
+    return true;
+  };
   const order = [...want].sort((p, q) => q.priority - p.priority || (p.id < q.id ? -1 : 1));
   const out: PlacedLabel[] = [];
-  for (const l of order) {
-    const cs = candidates(l, gap);
+  const put = (l: LabelWant, x: number, y: number, short?: number) => {
+    const kb = { ...boxOf(x, y, l.w, l.h), kind: l.kind };
+    for (const k of keys(kb)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
+    out.push({ id: l.id, x, y, w: l.w, h: l.h, ...(short ? { short } : {}) });
+  };
+  const cl = viewport.clear ?? { t: 0, r: 0, b: 0, l: 0 };
+  const open: Box = { x0: cl.l, y0: cl.t, x1: viewport.w - cl.r, y1: viewport.h - cl.b };
+  const inOpen = (b: Box) => b.x0 >= open.x0 && b.y0 >= open.y0 && b.x1 <= open.x1 && b.y1 <= open.y1;
+  for (const l0 of order) {
+    if (l0.needs && !l0.must && !out.some((p) => p.id === l0.needs)) continue;
+    if (l0.inMark) {
+      const [ax, ay] = l0.a, r = l0.inMark.r, more = l0.w / 2 - r;
+      const base = boxOf(ax, ay, r * 2, r * 2);
+      if (!overlaps(base, { x0: 0, y0: 0, x1: viewport.w, y1: viewport.h })) continue; // off the screen
+      if (!l0.must && marks.some((m) => m.ds && (Math.abs(m.at[0] - ax) > 0.5 || Math.abs(m.at[1] - ay) > 0.5) && overlaps(base, boxOf(m.at[0], m.at[1], r * 2, r * 2)))) continue;
+      const others = marks.filter((m) => Math.abs(m.at[0] - ax) > 0.5 || Math.abs(m.at[1] - ay) > 0.5).map((m) => boxOf(m.at[0], m.at[1], 2 * (m.drawn ?? m.r), 2 * (m.drawn ?? m.r)));
+      const fits = (x: number): boolean => {
+        const b = boxOf(x, ay, l0.w, l0.h);
+        if (!inOpen(b)) return false;
+        for (const q of [{ ...b, x1: base.x0 }, { ...b, x0: base.x1 }]) {
+          if (q.x1 - q.x0 < 0.5) continue;
+          // (a word over or under it may touch — it has its own plate; one in the same row keeps a gap: «D9 · 20′ 36′»)
+          if (!free({ ...q, x0: q.x0 - (q.x0 < base.x0 ? gap : 0), x1: q.x1 + (q.x1 > base.x1 ? gap : 0) }, undefined, 0)) return false;
+          const near = grow(q, gap / 2);
+          if (others.some((m) => overlaps(near, m))) return false;
+          for (const k of keys(near)) for (const s of lineGrid.get(k) ?? []) {
+            work.segTests++;
+            if (!(s.id !== undefined && l0.close?.includes(s.id)) && segmentHitsBox(s.a, s.b, near)) return false;
+          }
+        }
+        return true;
+      };
+      const xs = [ax, ax + more, ax - more];
+      const x = xs.find(fits) ?? (l0.must ? xs.find((q) => inOpen(boxOf(q, ay, l0.w, l0.h))) ?? ax : undefined);
+      if (x !== undefined) put(l0, x, ay);
+      continue;
+    }
+    if (l0.close) {
+      const seen = l0.a === l0.b ? null : clipSegment(l0.a, l0.b, open);
+      const widths = [l0.w, ...(l0.narrower ?? [])];
+      const find = (i: number, d: number): boolean => {
+        const l = { ...l0, w: widths[i]! };
+        const at = closePlaces(l, gap, seen, marks).find(([x, y]) => {
+          const b = boxOf(x, y, l.w, l.h);
+          return inOpen(b) && free(b, l.kind, d) && offMarks(b) && offLines(b) && itsOwn(l, x, y) && beside(l, x, y, b);
+        });
+        if (at) put(l, at[0], at[1], i);
+        return !!at;
+      };
+      // the whole word with room round it, the whole word, then the shorter ones
+      if (widths.some((_, i) => (apart > 0 && find(i, apart)) || find(i, 0))) continue;
+      // the one in the hand always says it (`must`): over a line rather than not at all
+      if (!l0.must) continue;
+      const cs = [...closePlaces(l0, gap, seen), ...candidates(l0, gap)].filter(([x, y]) => { const b = boxOf(x, y, l0.w, l0.h); return inside(b) && free(b, l0.kind, 0); });
+      const at = cs.find(([x, y]) => { const b = boxOf(x, y, l0.w, l0.h); return inOpen(b) && offMarks(b); }) ?? cs.find(([x, y]) => inOpen(boxOf(x, y, l0.w, l0.h))) ?? cs[0];
+      if (at) put(l0, at[0], at[1]);
+      continue;
+    }
+    const l = l0;
+    const cs = candidates(l, gap).filter(([x, y]) => itsOwn(l, x, y));
     let d = apart;
     const ok = (x: number, y: number) => {
       const b = boxOf(x, y, l.w, l.h);
@@ -193,13 +356,16 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
       (l.must || lines.length === 0 ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined);
     const at = (apart > 0 ? pick() ?? ((d = 0), pick()) : pick()) ?? (keepAll ? cs[0] : undefined);
     if (!at) continue;
-    const b = boxOf(at[0], at[1], l.w, l.h);
-    const kb = { ...b, kind: l.kind };
-    for (const k of keys(b)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
-    out.push({ id: l.id, x: at[0], y: at[1], w: l.w, h: l.h });
+    put(l, at[0], at[1]);
   }
   return out;
 }
 
 /** an estimate of a label's width without measuring text: tabular digits of the app font ≈ 0.6 em */
 export const labelWidth = (text: string, fontSize: number, padX: number) => Math.ceil(text.length * fontSize * 0.6) + padX * 2;
+
+
+/** the same by the letters (Inter): a figure, a capital, a small letter, a thin sign — a label is as wide as what it says, so it finds room beside its
+ *  own line (#5149); a little over the drawn width, never under (e2e 5149 measures it) */
+const EM: readonly [RegExp, number][] = [[/[\s·.,:′'’°]/, 0.34], [/[″"]/, 0.5], [/[№MWШЩЖЮ]/, 1.04], [/[A-ZА-Я#]/, 0.76], [/[шщжюmw]/, 0.92]];
+export const textWidth = (text: string, fontSize: number, padX: number) => Math.ceil([...text].reduce((n, ch) => n + (EM.find(([r]) => r.test(ch))?.[1] ?? 0.65), 0) * fontSize) + padX * 2;
