@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
+import { useHelp } from "@/features/help/useHelp";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { ListCard } from "@/ui/listCard";
@@ -15,13 +16,14 @@ import { messageJobChoices, messageSubject, messageThread, ownerHref, ownerName 
 export default function MessageThreadScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const { t, time, day } = useI18n();
+  const help = useHelp("messageThread");
   const { db, role } = useStore();
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   const th = messageThread(db, role, key ?? "", t("acct.deletedName"));
   // a client's / lead's conversation without a person: «Написать» asks whom of their people (#227 review)
   const canWrite = !!th.owner && (!!messageSubject(db, role, th.owner) || messageJobChoices(db, role, th.owner).length > 1);
   return (
-    <Screen title={th.title || t("w6.msg.thread")} subtitle={th.owner && ownerName(db, th.owner) !== th.title ? ownerName(db, th.owner) : undefined}>
+    <Screen help={help} title={th.title || t("w6.msg.thread")} subtitle={th.owner && ownerName(db, th.owner) !== th.title ? ownerName(db, th.owner) : undefined}>
       <RowView style={{ flexWrap: "wrap" }}>
         {canWrite ? <Button label={t("w6.msg.write")} icon="sms" variant="primary" onPress={() => setWriting({ owner: th.owner, person: th.person })} /> : null}
         {th.owner ? (

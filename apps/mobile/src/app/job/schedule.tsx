@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useHelp } from "@/features/help/useHelp";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -25,6 +26,7 @@ export default function ScheduleJob() {
   const store = useStore();
   const { db } = store;
   const { t, money, day, time } = useI18n();
+  const help = useHelp("jobSchedule");
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const [notifyId, setNotifyId] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export default function ScheduleJob() {
   };
 
   return (
-    <Screen form title={t("sch.title")} back={back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
+    <Screen form title={t("sch.title")} help={help} back={back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
       <Card>
         <T v="heading">{job.title}</T>
         <T v="title" tabular>
