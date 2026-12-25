@@ -9,7 +9,8 @@
 
 export interface NewClient {
   customerId: string;
-  propertyId: string;
+  /** #5331: none — the client was made without an address */
+  propertyId?: string;
 }
 
 const waiting = new Map<string, NewClient>();
@@ -19,7 +20,7 @@ export const handoffKey = (estimateId: string): string => `estimate:${estimateId
 
 /** the form made the client for `key` (no key — a form opened on its own: nothing is left) */
 export function offerNewClient(key: string | undefined, c: NewClient): boolean {
-  if (!key || !c.customerId || !c.propertyId) return false;
+  if (!key || !c.customerId) return false;
   waiting.set(key, c);
   return true;
 }

@@ -174,3 +174,13 @@ describe("checks.yml wiring", () => {
     expect(rel).toContain('[ "$res" = "success" ] || no "checks $res"');
   });
 });
+
+/** 25.12: «What changed» hung 34 minutes on checkout and held main's queue and the release — without a limit it would be 6 hours */
+describe("a hung job stops by itself", () => {
+  it.each(["checks.yml", "release.yml"])("%s: every job on a runner has timeout-minutes", (file) => {
+    const text = readFileSync(join(__dirname, "../../../.github/workflows", file), "utf8");
+    const jobs = text.slice(text.indexOf("\njobs:")).split(/\n(?=  [a-z0-9_-]+:\s*\n)/).filter((b) => b.includes("\n    runs-on:"));
+    expect(jobs.length).toBeGreaterThan(2);
+    expect(jobs.filter((b) => !/\n    timeout-minutes: /.test(b)).map((b) => b.trim().split(":")[0])).toEqual([]);
+  });
+});
