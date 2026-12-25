@@ -81,6 +81,21 @@ export function parseMemberships(rows: unknown): Membership[] | null {
   return out;
 }
 
+/**
+ * #5387: the person's own rows of these companies → the ones the server says he is NOT in: his row is there and none is his place in the
+ * company (switched off, deleted). No row says nothing: a request without the sign-in reads none either. A broken row — nothing at all
+ */
+export function saidLeft(rows: unknown): Set<string> {
+  if (!Array.isArray(rows)) return new Set();
+  const left = new Set<string>();
+  const here = new Set<string>();
+  for (const r of rows as ({ company_id?: unknown; status?: unknown; deleted_at?: unknown } | null)[]) {
+    if (typeof r?.company_id !== "string" || typeof r.status !== "string") return new Set();
+    (r.deleted_at != null || r.status === "disabled" || r.status === "deleted" ? left : here).add(r.company_id);
+  }
+  return new Set([...left].filter((c) => !here.has(c)));
+}
+
 /** how the app shows a server role (repo.ts appRoles): owner and admin are both «director» */
 function rolesOf(r: DbRole): Role[] {
   if (r === "owner" || r === "admin") return ["director", "dispatcher", "tech"];
