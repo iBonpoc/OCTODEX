@@ -9,7 +9,7 @@ import { resolveDrop, rowKey, withoutBlock } from "../src/features/sortable";
 
 const line = (id: string, group: CustomLine["group"]): CustomLine => ({
   id, group, name: id, quantity: "1", unit: "ea", unitPriceCents: 100, sectionId: "m",
-  source: { module: "gutters", key: id, qty: "1", priceCents: 100, name: id, unit: "ea" },
+  source: { module: "gutters", key: id },
 });
 const module: EstimateSection = { id: "m", kind: "module", module: "gutters", title: "Drawing" };
 // shown: «Материалы» a c e · «Работа» b d
