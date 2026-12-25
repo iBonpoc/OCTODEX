@@ -73,8 +73,15 @@ export interface DeductNoteLike extends CreditNoteLike {
  * #5161 part 4 (§15.9а): what a new invoice of `jobId` takes by itself off the client's credit notes — the server's app.credit_goes_to and
  * its trigger t44: a note of the invoice's own job unless it is given back as money, a note of another job only by the office's choice; the
  * job's own first, then the others, the oldest first. `notes` — of the invoice's client. The invoice's total and tax do not change.
+ * `limit` (#5406) — outside the bill of the note's own job never more than the money received on that job (app.job_credit_money), shared by
+ * its notes; `separate` — the invoice is not in its job's bill (a standalone one): the job's own notes are outside too. Absent — not known.
  */
-export function nextInvoiceDeduct(notes: readonly DeductNoteLike[], jobId: string | null | undefined, owesCents: number): { id: string; cents: number }[] {
+export function nextInvoiceDeduct(
+  notes: readonly DeductNoteLike[],
+  jobId: string | null | undefined,
+  owesCents: number,
+  limit?: { moneyOf: (jobId: string | null) => number; separate?: boolean },
+): { id: string; cents: number }[] {
   const own = (n: DeductNoteLike) => (n.jobId ?? null) === (jobId ?? null);
   const at = (n: DeductNoteLike) => Date.parse(n.createdAt);
   const order = notes
@@ -82,9 +89,17 @@ export function nextInvoiceDeduct(notes: readonly DeductNoteLike[], jobId: strin
     .sort((a, b) => Number(!own(a)) - Number(!own(b)) || at(a) - at(b) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) || (a.id < b.id ? -1 : 1));
   const out: { id: string; cents: number }[] = [];
   let owes = owesCents;
+  const money = new Map<string | null, number>();
   for (const n of order) {
-    const cents = creditApplyLimit(creditNoteRemaining(n).remainingCents, owes);
+    let cents = creditApplyLimit(creditNoteRemaining(n).remainingCents, owes);
     if (cents <= 0) break;
+    if (limit && (limit.separate || !own(n))) {
+      const job = n.jobId ?? null;
+      const has = money.get(job) ?? Math.max(0, limit.moneyOf(job));
+      cents = Math.min(cents, has);
+      money.set(job, has - cents);
+      if (cents <= 0) continue; // the next note may be of another job
+    }
     out.push({ id: n.id, cents });
     owes -= cents;
   }
