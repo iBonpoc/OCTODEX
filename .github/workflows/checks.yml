@@ -121,6 +121,7 @@ jobs:
     needs: pause
     if: needs.pause.outputs.light != 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: read
@@ -442,6 +443,7 @@ jobs:
     # a look-only PR too: the picture guard below must see it; only the numbers step is skipped there
     if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -476,6 +478,7 @@ jobs:
     needs: pause
     if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -500,6 +503,7 @@ jobs:
     needs: [pause, changes]
     if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request' && needs.changes.outputs.lane != 'view'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -560,6 +564,7 @@ jobs:
     needs: [pause, changes, fast, unit, bundle, build-web, e2e, rule22, scenarios, numbers, cloud]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       checks: read
@@ -628,6 +633,7 @@ jobs:
     # the nightly (#4506): the cron or a dispatch with nightly=true; a repeated one (same commit) does not open it again
     if: failure() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && needs.pause.outputs.nightly_dup != 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       issues: write
     env:
