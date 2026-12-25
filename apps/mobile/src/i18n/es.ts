@@ -6272,7 +6272,6 @@ export const es: Dict = {
   "invMsg.dueNoHow": "{company}: le recordamos la factura {number} — saldo {amount}, vence el {date}.",
   "invMsg.overdueNoHow": "{company}: le recordamos que la factura {number} tiene {days} días de atraso. Saldo pendiente {amount} (vencía el {date}).",
   "invMsg.payLink": "Ver y pagar: {link}",
-  "invMsg.noHow": "Aún no hay formas de pago: el mensaje no dirá al cliente cómo pagar",
   "invMsg.fill": "Añadir formas de pago",
   // #2066 «Клиента нет дома»: the visit's own tech at the door; the office plans it again
   "noShow.btn": "El cliente no está",
@@ -7158,7 +7157,6 @@ export const es: Dict = {
   "c4185.snapA11y": "Tomar foto después",
   // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
   "wo.title": "Orden de trabajo",
-  "wo.open": "Orden de trabajo — PDF sin precios",
   "wo.address": "Dirección",
   "wo.access": "Acceso",
   "wo.gate": "Código de la puerta",
@@ -7494,6 +7492,10 @@ export const es: Dict = {
   "mod.gutters.help.toPrices": "Abrir Precios y lista de precios",
   "helpscr.to.messages": "Abrir conversaciones",
   "helpscr.to.calls": "Abrir Llamadas",
+  "helpscr.to.profile": "Abrir «Perfil y ajustes»",
+  "helpscr.to.clients": "Abrir «Clientes»",
+  "helpscr.to.today": "Abrir «Inicio»",
+  "helpscr.to.terms": "Abrir los términos de uso",
   // #5105: client card
   "c5105.jobsN.one": "{n} trabajo",
   "c5105.jobsN.few": "{n} trabajos",
@@ -7645,6 +7647,10 @@ export const es: Dict = {
   "form.oneOf.name": "Se necesita uno de los dos: nombre o empresa",
   "form.oneOf.reach": "Se necesita uno de los dos: teléfono o correo",
   "form.oneOf.address": "Se necesita uno de los dos: calle o ciudad",
+  // #5305: the invoice's warning as the common banner
+  "c5305.noHowTitle": "Aún no hay formas de pago",
+  "c5305.noHowHint": "El mensaje no dirá al cliente cómo pagar",
+  "c5305.noHowAskHint": "El mensaje no dirá al cliente cómo pagar. Pida al dueño que las añada",
   // #5280: «?» для мастера — без того, чего он не видит
   "c5280.tech.jobs": "Aquí están sus trabajos: sin fecha, programados, en curso y terminados. Toque un trabajo para ver el cliente, la dirección y las fotos. Con los iconos de la fila puede llamar al cliente o abrir la ruta en el mapa.",
   "c5280.tech.job": "Aquí está todo sobre un trabajo: adónde ir, qué hacer, fotos y notas. El botón principal muestra el siguiente paso. Lo que hay que cobrar en el sitio está en «Dinero», línea «A pagar».",
@@ -7671,4 +7677,12 @@ export const es: Dict = {
   "c5280.tech.receipt": "Este es un pago del cliente. Toque «Enviar recibo» y envíe el mensaje que se abre. Si no hay botón, el cliente no tiene teléfono ni email anotados.",
   "c5280.tech.invoice": "Esta es la factura de un cliente: lo pagado y lo que falta. Si el cliente paga en el sitio, cobre con el botón principal. La oficina envía la factura.",
   "c5280.messageThread": "Aquí está todo lo que escribió a esta persona. Toque «Escribir», elija SMS o correo y envíelo en la app del teléfono que se abre. GoRix no sabe si llegó.",
+  "c5280.more": "Aquí están las demás secciones de la app. Toque una fila para abrir la sección; el número de la derecha muestra cuánto le espera allí. La tarjeta con su nombre arriba abre su perfil: tema, idioma y su nombre.",
+  "c5280.tasks": "Aquí está lo que no debe olvidar: llamar, llevar, revisar. Para añadir una tarea, toque «＋» arriba y elija a quién o a qué corresponde. Cuando esté hecha, toque el círculo de la izquierda y la tarea deja de estar pendiente. Las tareas que pone en el calendario también se ven en «Calendario».",
+  "c5280.search": "Aquí busca clientes, trabajos y documentos: escriba nombre, teléfono, dirección, email o número. Toque un resultado para abrirlo, y llame al cliente al momento con el icono del teléfono. Si no aparece nada, puede crear un cliente desde aquí.",
+  "c5280.tech.search": "Aquí busca entre sus clientes y trabajos: escriba nombre, teléfono, dirección o número. Toque un resultado para abrirlo, y llame al cliente al momento con el icono del teléfono. Si no aparece nada, puede crear un cliente desde aquí.",
+  "c5280.notifications": "Aquí están las novedades de sus clientes: quién abrió o firmó un presupuesto y quién pagó. El dueño, el administrador y la oficina también ven si un técnico va tarde. Toque una fila para abrir aquello de lo que trata, y el icono de la marca arriba las marca como leídas.",
+  "c5280.tech.notifications": "Por ahora esta lista es solo para la oficina, por eso la suya está vacía. Vea sus visitas en «Calendario».",
+  "c5280.figures": "Esto es lo que hay detrás de la cifra que tocó en «Inicio»: leads, presupuestos o pagos. Bajo el título ve de qué período son y cuántos hay. Toque una fila para abrir el registro.",
+  "c5280.support": "Aquí puede escribirnos y leer los documentos de la app. «Escribir a soporte» y «Informar un problema» abren un mensaje en su correo: complételo y envíelo. El segundo ya lleva la versión de la app y la plataforma (web, iOS o Android). Abajo están los términos de uso y la política de privacidad.",
 };

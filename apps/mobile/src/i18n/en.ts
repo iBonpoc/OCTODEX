@@ -6272,7 +6272,6 @@ export const en: Dict = {
   "invMsg.dueNoHow": "{company}: a friendly reminder about invoice {number} — balance {amount}, due {date}.",
   "invMsg.overdueNoHow": "{company}: a friendly reminder that invoice {number} is {days} days past due. Balance due {amount} (was due {date}).",
   "invMsg.payLink": "View and pay: {link}",
-  "invMsg.noHow": "No payment methods yet — the message won't tell the client how to pay",
   "invMsg.fill": "Add payment methods",
   // #2066 «Клиента нет дома»: the visit's own tech at the door; the office plans it again
   "noShow.btn": "Client not home",
@@ -7158,7 +7157,6 @@ export const en: Dict = {
   "c4185.snapA11y": "Take an after photo",
   // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
   "wo.title": "Work order",
-  "wo.open": "Work order — PDF without prices",
   "wo.address": "Address",
   "wo.access": "Access",
   "wo.gate": "Gate code",
@@ -7494,6 +7492,10 @@ export const en: Dict = {
   "mod.gutters.help.toPrices": "Open Prices and price list",
   "helpscr.to.messages": "Open conversations",
   "helpscr.to.calls": "Open Calls",
+  "helpscr.to.profile": "Open “Profile and settings”",
+  "helpscr.to.clients": "Open “Clients”",
+  "helpscr.to.today": "Open “Home”",
+  "helpscr.to.terms": "Open the terms of use",
   // #5105: client card
   "c5105.jobsN.one": "{n} job",
   "c5105.jobsN.few": "{n} jobs",
@@ -7645,6 +7647,10 @@ export const en: Dict = {
   "form.oneOf.name": "One of the two is needed: a name or a company",
   "form.oneOf.reach": "One of the two is needed: a phone or an email",
   "form.oneOf.address": "One of the two is needed: a street or a city",
+  // #5305: the invoice's warning as the common banner
+  "c5305.noHowTitle": "No payment methods yet",
+  "c5305.noHowHint": "The message won't tell the client how to pay",
+  "c5305.noHowAskHint": "The message won't tell the client how to pay. Ask the owner to add them",
   // #5280: «?» для мастера — без того, чего он не видит
   "c5280.tech.jobs": "These are your jobs: waiting for a date, scheduled, in progress and done. Tap a job to see the client, the address and the photos. The icons in the row call the client or open the way on a map.",
   "c5280.tech.job": "Everything about one job is here: where to go, what to do, photos and notes. The main button shows the next step. What to collect on site is under “Money”, in the “Due now” line.",
@@ -7671,4 +7677,12 @@ export const en: Dict = {
   "c5280.tech.receipt": "This is a payment from a client. Tap “Send receipt” and send the message that opens. If there is no button, the client has no phone or email on file.",
   "c5280.tech.invoice": "This is a client’s invoice: what is paid and what is left. If the client pays on site, take the payment with the main button. The office sends the invoice.",
   "c5280.messageThread": "Everything you wrote to this person is here. Tap “Write”, choose text or email and send it in the phone app that opens. GoRix can’t tell whether it arrived.",
+  "c5280.more": "The rest of the app is here. Tap a row to open a section; the number on the right shows how much is waiting for you there. The card with your name at the top opens your profile: theme, language and your name.",
+  "c5280.tasks": "Things you must not forget are here: call, deliver, check. To add one, tap “＋” at the top and pick who or what it is for. When it is done, tap the circle on the left and the task is no longer open. Tasks you put on the calendar also show in “Calendar”.",
+  "c5280.search": "Search for clients, jobs and documents here: type a name, phone, address, email or number. Tap a result to open it, and call a client right away with the phone icon. If nothing is found, you can create a client from here.",
+  "c5280.tech.search": "Search your own clients and jobs here: type a name, phone, address or number. Tap a result to open it, and call a client right away with the phone icon. If nothing is found, you can create a client from here.",
+  "c5280.notifications": "News about your clients is here: who opened or signed an estimate and who paid. The owner, admin and office also see when a tech is running late. Tap a row to open what it is about, and the check icon at the top marks the news as read.",
+  "c5280.tech.notifications": "This list is only for the office for now, so yours is empty. See your visits in “Calendar”.",
+  "c5280.figures": "This is what stands behind the number you tapped on “Home”: leads, estimates or payments. Under the title you see which period they are from and how many there are. Tap a row to open the record.",
+  "c5280.support": "Write to us and read the app’s documents here. “Write to support” and “Report a problem” open a message in your mail app: finish it and send it. The second one already has the app version and platform (web, iOS or Android). The terms of use and privacy policy are below.",
 };

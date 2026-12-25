@@ -11,6 +11,7 @@ import { openSection } from "@/nav/go";
 import { meIsSub, menuGroups, moreHref, sectionHref, type Section, type SectionId } from "@/nav/sections";
 import { showsSyncLine } from "@/data/syncLink";
 import { moreCounts } from "@/features/moreCounts";
+import { useHelp } from "@/features/help/useHelp";
 import { useTick } from "@/features/sheets";
 import { Avatar, StatusChip } from "@/ui/controls";
 import { Icon, Press, T } from "@/ui/primitives";
@@ -31,6 +32,7 @@ const COMPANY: ReadonlySet<SectionId> = new Set<SectionId>(["team", "company"]);
 export default function More() {
   const { t } = useI18n();
   const { c } = useTheme();
+  const help = useHelp("more");
   const { wide } = useDevice();
   useTick();
   const { db, role, mode, companyName, online, queue, notSavedOnDevice } = useStore();
@@ -89,7 +91,7 @@ export default function More() {
 
   return (
     // #3233: the connection is said once — in the profile card, not a second time under the title
-    <Screen title={t("nav.more")} sync={false}>
+    <Screen title={t("nav.more")} sync={false} help={help}>
       <View testID="more-screen" style={{ gap: space[4], width: "100%", maxWidth: wide ? component.menuListMax : undefined }}>
         {/* profile and the connection status (13 §2.3, like Jobber) */}
         <Card>
