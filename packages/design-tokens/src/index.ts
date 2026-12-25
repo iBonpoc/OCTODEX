@@ -482,8 +482,8 @@ export const component = {
      * the name waits while the quick actions and the two lines go, then goes into the row on 56–112); `shiftX` — the name slides right
      * to the row's title place, right of «←» (40 + 8). The block never shows above the row's bottom (`bigClip`).
      */
-    root: { end: 64, kickEnd: 24, titleFrom: 16, titleFadeFrom: 40, miniFrom: 40, miniShift: 8, plateFrom: 48, hold: 16 },
-    object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plateFrom: 96, plusFrom: 96, hold: 56, shiftX: 48 },
+    root: { end: 64, kickEnd: 24, titleFrom: 16, titleFadeFrom: 40, miniFrom: 40, miniShift: 8, avatarFrom: 48, hold: 16 },
+    object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plusFrom: 96, hold: 56, shiftX: 48 },
     flick: 1,
     slow: 0.25,
     /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (DS «Отпустил посередине») */
