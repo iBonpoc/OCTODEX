@@ -323,7 +323,12 @@ export function HeaderBar({
   const editor = kind === "editor";
   const stateLine = [state, demo.shown ? demo.word : null].filter(Boolean).join(" · ");
   const { c } = useTheme();
-  const stateIcon = stateStatus && state ? <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} /> : null;
+  // #5381: at the first line of a state that takes two, not between them
+  const stateIcon = stateStatus && state ? (
+    <View style={{ alignSelf: "flex-start", paddingTop: spaceHalf.tight }}>
+      <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} />
+    </View>
+  ) : null;
   // the status word (the line's first part, «Отправлена») in its tone, the rest («сохранено … · Демо») stays `mut` (design review #4589)
   const cut = stateIcon && stateLine.indexOf(" · ") > 0 ? stateLine.indexOf(" · ") : stateIcon ? stateLine.length : 0;
   const stateText = stateIcon ? (
