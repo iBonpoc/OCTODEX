@@ -49,7 +49,7 @@ export interface CardBarMain {
 /**
  * The bottom bar of an object card (#4692, SPEC «Вёрстка шаблона» 18.12; the app's tab bar is hidden on cards): one quiet line of
  * hint on top — why the main step is what it is (an icon, the news in the status tone 600, the rest `mut`; screens-1/2) — then Call · Text · Route
- * (`component.cardBar.side` square, `surf2`, the icon alone) and the one yellow main step on the rest of the row
+ * (`component.cardBar.side` wide × `h` high, `surf2`, the icon alone; 2 more at each side for the finger — Android's 48) and the one yellow main step on the rest of the row
  * (`cardBarMainWidth`). No main step (a lost lead, a paid invoice) — the side buttons alone, from the left. All `radius.field`,
  * at least `component.cardBar.h` high (a large system font grows a button, never cuts its words; the main step is ONE line — its words are short, test/cardMainLabels.test.ts — and takes two only with a large system font); the bar is `surf` with a hairline on top and the home bar's room under it.
  * The words come from the card (`features/card/mainAction` decides which); nothing here knows an object.
@@ -105,7 +105,8 @@ export function CardBar({ hint, side, main, testID, hintLines = 1 }: {
             key={b.label}
             testID={b.testID}
             onPress={b.onPress}
-            visibleHeight={cb.h}
+            // #5305: 44 wide — the finger's zone 2 wider at each side (Android asks 48); 52 high needs nothing above or below
+            hitSlop={{ left: spaceHalf.hair, right: spaceHalf.hair }}
             accessibilityRole="button"
             accessibilityLabel={b.accessibilityLabel ?? b.label}
             style={{ width: cb.side, minHeight: cb.h, paddingVertical: spaceHalf.hair, borderRadius: radius.field, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center", gap: spaceHalf.hair }}
@@ -121,7 +122,7 @@ export function CardBar({ hint, side, main, testID, hintLines = 1 }: {
             containerStyle={mainW === undefined ? { flex: 1 } : { width: mainW }}
             accessibilityRole="button"
             accessibilityLabel={main.accessibilityLabel ?? main.label}
-            style={{ minHeight: cb.h, borderRadius: radius.field, backgroundColor: main.outline ? c.surf2 : c.acc, ...(main.outline ? { borderWidth: component.hairline, borderColor: c.bd } : {}), alignItems: "center", justifyContent: "center", paddingHorizontal: space[3], ...(main.outline ? {} : accEdgeFrame(c, highContrast)) }}
+            style={{ minHeight: cb.h, borderRadius: radius.field, backgroundColor: main.outline ? c.surf2 : c.acc, ...(main.outline ? { borderWidth: component.hairline, borderColor: c.bd } : {}), alignItems: "center", justifyContent: "center", paddingHorizontal: space[2], ...(main.outline ? {} : accEdgeFrame(c, highContrast)) }}
           >
             <T v="body" w="bold" tone={main.outline ? "ink" : "onAcc"} numberOfLines={2} center style={{ fontSize: cb.mainText }}>{main.label}</T>
           </Press>

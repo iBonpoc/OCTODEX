@@ -6234,7 +6234,6 @@ export const en: Dict = {
   "invMsg.dueNoHow": "{company}: a friendly reminder about invoice {number} — balance {amount}, due {date}.",
   "invMsg.overdueNoHow": "{company}: a friendly reminder that invoice {number} is {days} days past due. Balance due {amount} (was due {date}).",
   "invMsg.payLink": "View and pay: {link}",
-  "invMsg.noHow": "No payment methods yet — the message won't tell the client how to pay",
   "invMsg.fill": "Add payment methods",
   // #2066 «Клиента нет дома»: the visit's own tech at the door; the office plans it again
   "noShow.btn": "Client not home",
@@ -7120,7 +7119,6 @@ export const en: Dict = {
   "c4185.snapA11y": "Take an after photo",
   // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
   "wo.title": "Work order",
-  "wo.open": "Work order — PDF without prices",
   "wo.address": "Address",
   "wo.access": "Access",
   "wo.gate": "Gate code",
@@ -7611,6 +7609,10 @@ export const en: Dict = {
   "form.oneOf.name": "One of the two is needed: a name or a company",
   "form.oneOf.reach": "One of the two is needed: a phone or an email",
   "form.oneOf.address": "One of the two is needed: a street or a city",
+  // #5305: the invoice's warning as the common banner
+  "c5305.noHowTitle": "No payment methods yet",
+  "c5305.noHowHint": "The message won't tell the client how to pay",
+  "c5305.noHowAskHint": "The message won't tell the client how to pay. Ask the owner to add them",
   // #5280: «?» для мастера — без того, чего он не видит
   "c5280.tech.jobs": "These are your jobs: waiting for a date, scheduled, in progress and done. Tap a job to see the client, the address and the photos. The icons in the row call the client or open the way on a map.",
   "c5280.tech.job": "Everything about one job is here: where to go, what to do, photos and notes. The main button shows the next step. What to collect on site is under “Money”, in the “Due now” line.",

@@ -8,7 +8,7 @@ import { cardBarMainWidth } from "../src/ui/cardBarLayout";
 
 /** Inter 16/700: about 0.56 of the size per character (the measured average of these words; `pair.charEm` 0.62 is the pessimistic one for a button's padding) */
 const CHAR_EM = 0.56;
-const room = (cardBarMainWidth(390, 3) ?? 0) - 2 * space[3];
+const room = (cardBarMainWidth(390, 3) ?? 0) - 2 * space[2];
 const sample = (s: string) => s.replace("{amount}", "$1,234.00").replace("{name}", "");
 
 describe("the main step of the card bar stands in one line on 390 (RU / EN / ES)", () => {
