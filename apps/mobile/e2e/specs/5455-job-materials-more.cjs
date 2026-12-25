@@ -50,7 +50,7 @@ exports.run = async (h) => {
   // «do not order»: only these five
   const skip = async () => {
     await plan();
-    await press("mat-row-cat-bracket");
+    await tid("mat-row-cat-bracket").click();
     await tid("mat-choice-skip").click();
     await press("mat-save");
     await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
@@ -76,7 +76,7 @@ exports.run = async (h) => {
 
   // put back: the draft of the same supplier, once
   await plan();
-  await press("mat-back-cat-bracket");
+  await tid("mat-back-cat-bracket").click();
   await tid("mat-make").waitFor({ timeout: 5000 });
   await press("mat-make");
   await drafts(`${sup.id}:5`, "put back: his draft again, one");

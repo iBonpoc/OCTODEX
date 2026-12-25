@@ -8,7 +8,9 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
 import { countRejected, countUnsentDrafts, holdsLocalOnly, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
 import { onForgetRejected } from "../src/data/outboxOwner";
-import { moduleRejected, tariffRejected } from "../src/data/outboxRejected";
+import { moduleRejected, tariffRejected, type RejectedOp } from "../src/data/outboxRejected";
+import { saidLeft } from "../src/cloud/membershipSync";
+import { refusedItem } from "../src/data/refusedHandover";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -350,10 +352,73 @@ describe("unit:signOutWipe — drafts not saved, asked about before the sign-out
     expect(b.m.has(SIGNOUT_DRAFTS_KEY)).toBe(false);
     expect(b.m.has("octo.drafts.v1.c1.u1")).toBe(true);
   });
-  it("removed from a company (A2): nobody was asked — its drafts stay", async () => {
+  it("removed from a company (A2), the server has not said so of it — its drafts stay", async () => {
     const { m, s } = three();
     await wipeLeftCompanies(me, { signedIn: () => me, pauseMs: 0, active: () => new Set(["c1"]), s });
     expect([...m.keys()].sort()).toEqual(["octo.drafts.v1.c1.u1", "octo.drafts.v1.c2.u1", "octo.drafts.v1.demo"]);
+  });
+});
+
+describe("unit:signOutWipe — #5387: a company the person is no longer in leaves nothing here", () => {
+  const REJ = "octo.cloud.v1.rejected";
+  const OUT = "octo.outbox.v1";
+  const card = (id: string, userId: string | null, companyId: string) => ({ id, ...(userId ? { owner: { userId, companyId } } : {}), kind: "lead.add", what: "change", href: "/leads", error: "no", at: "2026-12-24T10:00:00Z" }) as RejectedOp;
+  const op = { id: "op", op: { k: "lead.add", id: "l" }, at: "", tries: 0, owner: { userId: me, companyId: "c2" } };
+  const phone = () =>
+    mem({
+      "octo.drafts.v1.c1.u1": "[1]", "octo.drafts.v1.c2.u1": "[1]", "octo.drafts.v1.c2.u2": "[1]", "octo.drafts.v1.demo": "[1]",
+      "octo.broken.octo.drafts.v1.c2.u1.1700000000000": "x",
+      [REJ]: JSON.stringify([card("mine-1", me, "c1"), card("mine-2", me, "c2"), card("theirs", "u2", "c2"), card("nobody", null, "")]),
+      [OUT]: JSON.stringify([refusedItem("w", [card("wait-2", me, "c2")]), refusedItem("t", [card("wait-t", "u2", "c2")]), op]),
+    });
+  const run = (s: WipeStore, over: object = {}) =>
+    wipeLeftCompanies(me, { signedIn: () => me, pauseMs: 0, active: () => new Set(["c1"]), left: async () => new Set(["c2"]), s, ...over });
+  const cards = (m: Map<string, string>) => (JSON.parse(m.get(REJ)!) as { id: string }[]).map((x) => x.id);
+  const queue = (m: Map<string, string>) => (JSON.parse(m.get(OUT)!) as { id: string }[]).map((x) => x.id);
+
+  it("the server says «not in it»: the drafts (their copies too) and the refused changes of that company go; the other company's and another person's stay, the queue's changes too", async () => {
+    const { m, s } = phone();
+    const asked: string[][] = [];
+    await run(s, { left: async (ids: string[]) => (asked.push(ids), new Set(["c2"])) });
+    expect(asked).toEqual([["c2"]]);
+    expect([...m.keys()].filter((k) => k.includes("drafts")).sort()).toEqual(["octo.drafts.v1.c1.u1", "octo.drafts.v1.c2.u2", "octo.drafts.v1.demo"]);
+    expect(cards(m)).toEqual(["mine-1", "theirs", "nobody"]);
+    expect(queue(m)).toEqual(["refused-t", "op"]);
+  });
+  it("no network, an error, or an answer that says nothing of it (an empty list of companies too): nothing of it goes", async () => {
+    for (const over of [
+      { left: async () => Promise.reject(new Error("offline")) },
+      { left: async () => new Set() },
+      { left: async () => new Set(), active: () => new Set<string>() },
+      { left: undefined },
+    ]) {
+      const { m, s } = phone();
+      const before = [...m];
+      await run(s, over);
+      expect([...m]).toEqual(before);
+    }
+  });
+  it("back in the company by the time the answer came, or another person signed in: nothing goes", async () => {
+    const { m, s } = phone();
+    const now = new Set(["c1"]);
+    await run(s, { active: () => now, left: async () => (now.add("c2"), new Set(["c2"])) });
+    expect(cards(m)).toHaveLength(4);
+    let who = me;
+    await run(s, { signedIn: () => who, left: async () => ((who = "u2"), new Set(["c2"])) });
+    expect(cards(m)).toHaveLength(4);
+    expect(m.has("octo.drafts.v1.c2.u1")).toBe(true);
+  });
+  it("nothing of a left company here: the server is not asked", async () => {
+    const { s } = mem({ "octo.drafts.v1.c1.u1": "[1]" });
+    let asked = 0;
+    await run(s, { left: async () => (asked++, new Set()) });
+    expect(asked).toBe(0);
+  });
+  it("saidLeft: his row switched off or deleted — left; active, invited, no row or a broken row — not", () => {
+    const row = (company_id: unknown, status: unknown, deleted_at: string | null = null) => ({ company_id, status, deleted_at });
+    expect([...saidLeft([row("a", "disabled"), row("b", "deleted"), row("c", "active", "2026-01-01"), row("d", "active"), row("e", "invited")])]).toEqual(["a", "b", "c"]);
+    expect([...saidLeft([row("a", "deleted", "2026-01-01"), row("a", "active")])]).toEqual([]);
+    for (const x of [[], null, {}, [row("a", "disabled"), row(null, "disabled")], [row("a", "disabled"), null]]) expect([...saidLeft(x)]).toEqual([]);
   });
 });
 

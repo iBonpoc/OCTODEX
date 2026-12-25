@@ -298,7 +298,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     expect(mats(r)).toEqual([]);
     expect(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { skipped: false })).toMatchObject({ ok: true });
     await drain();
-    expect(server.sends.map((s) => s.op)).toEqual([{ k: "job.material", jobId: JOB, gone: [theirs] }]);
+    expect(server.sends.map((s) => s.op)).toEqual([{ k: "job.material", jobId: JOB, gone: [theirs], part: "own" }]);
   }, 30000);
   it("#5318: «Вернуть» after the decision was sent — too late, the phone keeps what the server has", async () => {
     const r = await signedIn();

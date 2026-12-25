@@ -9,7 +9,7 @@
  * Pure: test/outboxRejected.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import { isMoneyOp } from "./outboxDeps";
+import { createdBy, isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
@@ -158,6 +158,8 @@ export interface RejectedOp {
   orderEdit?: OrderEdit;
   /** #5318: what he did with the order after that and it is not done either: cancelled it, marked the material received (how much came, by line) */
   orderUndone?: OrderUndone;
+  /** #5387: a refused new expense: its receipt's file on this phone. Named here, the sweep of files (localFiles.ts) leaves it */
+  receiptUri?: string;
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
 }
@@ -314,7 +316,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the money in the tech's hand the server did not take (more than due, the visit cancelled meanwhile…): say it in
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
-    case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents };
+    case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents, ...(op.receiptUri ? { receiptUri: op.receiptUri } : {}) };
     // #2009: one card per expense (a later edit of it waited too and is refused the same way) — the store replaces by id
     case "expense.update": {
       const rej = { ...base, id: `exp-${owner?.userId ?? "x"}-${op.id}`, what: "expense" as const, href: `/expense/${op.id}`, labelKey: "exp.rej.edit", expenseEdit: op.set };
@@ -385,10 +387,19 @@ export function changeHref(op: Op): string {
  * One card per record and person, not per change (review №1: twenty refused checklist marks of one visit — one card):
  * its id is the person's and the record's, so the store's «replace by id» keeps the latest refusal only
  */
+const ID_IN = /[0-9a-f]{8}-[0-9a-f]{4}-/i;
+const OWN_CARD: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["job.create", "property.save", "note.add", "note.update", "task.save", "calendarEvent.save", "estimate.add"]);
+/** the id of what the op writes; a module's changes are told together */
+const ownId = (op: Op): string | undefined =>
+  op.k === "module.op" ? undefined : ([...createdBy(op)][0] ?? ("id" in op && typeof op.id === "string" ? op.id : op.k === "calendarEvent.save" ? op.event.id : undefined));
 function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): RejectedOp | null {
   if (quiet(op)) return null;
   const href = changeHref(op);
-  return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${href.replace(/[^A-Za-z0-9]+/g, "-")}`, what: "change", href };
+  // #5387: a new record has no page of its own yet («/leads»): its own id tells two of them apart. The company too: «/company» is in each
+  // …and a new record under another one's page («/client/…» for a job, a note) is not that one
+  const own = OWN_CARD.has(op.k) || !ID_IN.test(href) ? ownId(op) : undefined;
+  const key = `${base.owner?.companyId ?? "x"}-${href}${own && !href.includes(own) ? `-${own}` : ""}`.replace(/[^A-Za-z0-9]+/g, "-");
+  return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${key}`, what: "change", href };
 }
 
 /** not older than REJECTED_KEEP_MS (a record without a readable time stays: never drop what cannot be dated) */
@@ -436,8 +447,9 @@ export const rejectedOthers = (list: readonly RejectedOp[], userId: string | nul
 
 /** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
  *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
-export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
-  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
+export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number, companies?: ReadonlySet<string>): RejectedOp[] =>
+  // #5387: `companies` — only of these; one without an owner stays (whose company it is, is not known)
+  list.filter((r) => (!!companies && !(r.owner && companies.has(r.owner.companyId))) || (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {

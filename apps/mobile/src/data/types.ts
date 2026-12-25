@@ -1,5 +1,6 @@
 import type { DocAttachPage } from "@/features/docPages";
 import type { CustomOption, CustomSettings, LineGroup } from "@octo/estimating-engine";
+import type { PortalData } from "@/cloud/portal";
 
 /**
  * Local domain types (subset of docs/04-domain-model.md v0.3.1).
@@ -714,6 +715,17 @@ export interface EstimateDoc {
   pages?: DocAttachPage[];
 }
 
+/** #5384: the head of a document as it was when the client signed it — kept by the server in the signature's record (`signed_copy`), never
+ *  written here. Its PDF prints this, not today's cards. No logo and no phone or mail of the client: those are of today */
+export interface SignedHead {
+  number?: string;
+  title?: string;
+  clientName?: string;
+  company: PortalData["company"];
+  property: PortalData["property"];
+  lang: PortalData["lang"];
+}
+
 /** What the client chose and signed (on site or on the client page). */
 export interface EstimateApproval {
   optionId: string;
@@ -732,6 +744,8 @@ export interface EstimateApproval {
   invoiceId?: ID;
   /** on site: the employee whose device the client signed on (signature record, security-check 05.11) */
   deviceUserId?: ID;
+  /** #5384: absent — signed before it was kept, or the signature has not reached the server: the PDF is of today's cards */
+  signedHead?: SignedHead;
 }
 
 /* ---------- Company signature on the contract (docs/specs/07 §2.2 А, §3, wave E2a) ---------- */
@@ -1314,6 +1328,8 @@ export interface ChangeOrder {
   signed?: boolean;
   /** where that signature was made: at the job (on_site) or on the client's page (portal, the demo) */
   signedVia?: "on_site" | "portal";
+  /** #5384: absent — not signed by the client, or before it was kept: the PDF is of today's cards */
+  signedHead?: SignedHead;
   approvedAt?: string;
   /** declined (by the client on /p/ or by the office on the client's word; #3131 В2) — when and why, as the server keeps it */
   declinedAt?: string;

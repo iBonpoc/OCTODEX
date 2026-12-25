@@ -4474,6 +4474,8 @@ select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a480000
 :as_new48
 select tst.ok((select count(*) from public.companies where id = 'ca000000-0000-0000-0000-000000000000') = 0, 'disabled: no company');
 select tst.ok((select count(*) from public.customers) = 0, 'disabled: no clients');
+-- #5387: the phone clears what is left of the company only when the server says so by this row
+select tst.ok((select status = 'disabled' from public.memberships where user_id = 'a4800000-0000-4000-8000-000000000001' and company_id = 'ca000000-0000-0000-0000-000000000000'), 'disabled: still reads his own membership row');
 :as_owner_a
 select tst.ok((select status = 'disabled' and suspended_at is not null from public.memberships where user_id = 'a4800000-0000-4000-8000-000000000001'), 'disabled with its time, the row stays');
 select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a4800000-0000-4000-8000-000000000001', 'active');
@@ -28324,7 +28326,7 @@ end $$;
 -- С9: the chosen client is «do not service», tax exempt while the lines are taxed: neither he nor the lines
 do $$ begin
   perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'N', 'op7', 'mine')$q$, '%do_not_service%', 'T791 С9 do not service');
-  perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'X', 'op8', 'mine', null, true)$q$, '%tax exempt%', 'T791 the tax is checked against the chosen client');
+  perform tst.fails_like($q$select tst.t791_save('E5', 'A', 'X', 'op8', 'mine', tst.t791_rv('E5'), true)$q$, '%tax exempt%', 'T791 the tax is checked against the chosen client');
   -- an address of somebody else, a client in the Trash
   perform tst.fails_like($q$select public.save_estimate_for_client(tst.i791('E5'), gen_random_uuid(), tst.i791('A'), tst.i791('V'), tst.i791('B.place'), gen_random_uuid(), 'x', '{}', '[]', '[]', '[]')$q$, 'property not found', 'T791 another client''s address');
   -- …said by a code the phone takes as a refusal of this save, not as a server that does not answer
@@ -28339,7 +28341,7 @@ end $$;
 update public.estimates set customer_id = tst.i791('X'), property_id = tst.i791('X.place') where id = tst.i791('E5');
 :as_owner_a
 do $$ begin
-  perform tst.t791_save('E5', 'X', 'V', 'op9', 'taxed', null, true);
+  perform tst.t791_save('E5', 'X', 'V', 'op9', 'taxed', tst.t791_rv('E5'), true);
   perform tst.ok(tst.t791_is('E5') = 'V V.place taxed taxed v1 taxed draft', 'T791 from an exempt client to a taxed one: the client goes first');
 end $$;
 
@@ -28347,7 +28349,7 @@ end $$;
 do $$ begin
   perform public.merge_customers(tst.i791('A9'), tst.i791('A'));
   perform public.merge_customers(tst.i791('V9'), tst.i791('V'));
-  perform tst.t791_save('E6', 'A', 'V', 'op10', 'merged');
+  perform tst.t791_save('E6', 'A', 'V', 'op10', 'merged', tst.t791_rv('E6'));
   perform tst.ok(tst.t791_is('E6') = 'V9 V.place merged merged v1 merged draft', 'T791 С4 merged cards are the same clients: ' || tst.t791_is('E6'));
 end $$;
 
@@ -28376,7 +28378,7 @@ do $$ declare u uuid; begin
   end loop;
   perform set_config('request.jwt.claim.sub', 'a7910000-0000-4000-8000-000000000002', true);
   perform tst.fails_like($q$select tst.t791_save('E1', 'A', 'V', 'op2', 'x')$q$, 'this op was another one', 'T791 another person''s op');
-  perform tst.t791_save('E9', 'A9', 'B', 'op14', 'office');
+  perform tst.t791_save('E9', 'A9', 'B', 'op14', 'office', tst.t791_rv('E9'));
   perform tst.ok(tst.t791_is('E9') like 'B B.place office%', 'T791 the office may');
 end $$;
 -- a tech: his own draft goes only to a place he is assigned to
@@ -31129,6 +31131,95 @@ select tst.ok(not has_function_privilege('anon', 'app.tg_signed_copy()', 'execut
 rollback;
 \echo 'T811 the signed copy of an estimate says what was signed ok'
 
+-- ======================================================================================================================
+-- T812 (20261226430000, #5249): a save that names no version goes only over what this person wrote last — another's edit, or a write of the
+-- server's own, is refused as an older version is (row_version_conflict), all of it; also with a changed client (save_estimate_for_client)
+-- ======================================================================================================================
+begin;
+:as_super
+create function tst.t812(p_key text) returns uuid language sql immutable as $$ select md5('t812.' || p_key)::uuid $$;
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  (tst.t812('E'), 'ca000000-0000-0000-0000-000000000000', 'c3700000-0000-4000-8000-000000000001', 'd3700000-0000-4000-8000-000000000001', 'T812 start');
+create function tst.t812_save(p_title text, p_version uuid) returns bigint language sql as $$
+  select public.save_estimate_version(tst.t812('E'), p_version, p_title,
+    jsonb_build_object('calc_inputs', jsonb_build_object('mark', p_title), 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
+    jsonb_build_array(jsonb_build_object('id', tst.t812('O.' || p_version), 'name', 'A', 'position', 0)),
+    jsonb_build_array(jsonb_build_object('id', tst.t812('L.' || p_title), 'option_id', tst.t812('O.' || p_version), 'position', 0, 'name', p_title, 'quantity', 1, 'unit', 'ea', 'unit_price_cents', 100)),
+    '[]'::jsonb, null, null)
+$$;
+grant execute on function tst.t812(text), tst.t812_save(text, uuid) to authenticated;
+create function tst.t812_is(p_title text) returns boolean language sql as $$
+  select (select e.title = p_title from public.estimates e where e.id = tst.t812('E'))
+     and (select v.calc_inputs ->> 'mark' = p_title from public.estimates e join public.estimate_versions v on v.id = e.current_version_id where e.id = tst.t812('E'))
+     and (select string_agg(l.name, ',') = p_title from public.estimates e join public.estimate_options o on o.version_id = e.current_version_id join public.estimate_line_items l on l.option_id = o.id where e.id = tst.t812('E'))
+$$;
+-- the first save of a new estimate: no version there yet
+:as_office_a
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.t812('V'), 'ca000000-0000-0000-0000-000000000000', tst.t812('E'), 1);
+select tst.t812_save('T812 first', tst.t812('V'));
+:as_super
+select tst.ok(tst.t812_is('T812 first'), 'T812 a new estimate: its first save goes');
+-- С2: its answer was lost, the queue sends it again; nobody touched the estimate
+:as_office_a
+select tst.t812_save('T812 first', tst.t812('V'));
+select tst.t812_save('T812 second', tst.t812('V'));
+:as_super
+select tst.ok(tst.t812_is('T812 second'), 'T812 С2 this person''s own save again, and his next one: through');
+-- the current version went out (locked): this person's own — his save goes into the new version the phone makes, the sent one stays as it was
+savepoint sent;
+:as_super
+update public.estimate_versions set locked_at = now(), sent_at = now() where id = tst.t812('V');
+:as_office_a
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.t812('V3'), 'ca000000-0000-0000-0000-000000000000', tst.t812('E'), 2);
+select tst.t812_save('T812 after a send', tst.t812('V3'));
+:as_super
+select tst.ok(tst.t812_is('T812 after a send') and (select current_version_id = tst.t812('V3') from public.estimates where id = tst.t812('E'))
+              and (select calc_inputs ->> 'mark' = 'T812 second' from public.estimate_versions where id = tst.t812('V')), 'T812 my own sent estimate: a new version, the sent one as it was');
+rollback to savepoint sent;
+-- С1: another person saved it meanwhile
+:as_owner_a
+select public.save_estimate_version(tst.t812('E'), tst.t812('V'), 'T812 owner',
+  jsonb_build_object('calc_inputs', jsonb_build_object('mark', 'T812 owner'), 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
+  jsonb_build_array(jsonb_build_object('id', tst.t812('O.' || tst.t812('V')), 'name', 'A', 'position', 0)),
+  jsonb_build_array(jsonb_build_object('id', tst.t812('L.owner'), 'option_id', tst.t812('O.' || tst.t812('V')), 'position', 0, 'name', 'T812 owner', 'quantity', 1, 'unit', 'ea', 'unit_price_cents', 200)),
+  '[]'::jsonb, tst.t812('V'), (select row_version from public.estimate_versions where id = tst.t812('V')));
+:as_office_a
+do $$ declare v_hint text; v_state text; begin
+  begin
+    perform tst.t812_save('T812 mine', tst.t812('V'));
+  exception when others then get stacked diagnostics v_hint = pg_exception_hint, v_state = returned_sqlstate; end;
+  perform tst.ok(v_state = '40001' and v_hint = 'row_version_conflict', 'T812 С1 another person wrote it last: refused with the phone''s word (red before — it wrote over)');
+end $$;
+:as_super
+select tst.ok(tst.t812_is('T812 owner'), 'T812 С1 the other person''s title, document and lines stay');
+-- …and it went out since: refused the same way, the new version the phone made stays empty and not the current one
+savepoint theirs_sent;
+update public.estimate_versions set locked_at = now(), sent_at = now() where id = tst.t812('V');
+:as_office_a
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.t812('V3'), 'ca000000-0000-0000-0000-000000000000', tst.t812('E'), 2);
+select tst.fails_like($q$select tst.t812_save('T812 mine', tst.t812('V3'))$q$, '%changed on another phone%', 'T812 another person''s sent estimate: refused');
+:as_super
+select tst.ok(tst.t812_is('T812 owner') and (select calc_inputs is null from public.estimate_versions where id = tst.t812('V3')), 'T812 …his sent version is the current one still');
+rollback to savepoint theirs_sent;
+-- the same with another client chosen: neither the client nor the lines
+insert into public.customers (id, company_id, display_name) values (tst.t812('C2'), 'ca000000-0000-0000-0000-000000000000', 'T812 second client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values (tst.t812('C2.place'), 'ca000000-0000-0000-0000-000000000000', tst.t812('C2'), '812 Test St', 'Pasadena');
+:as_office_a
+select tst.fails_like($q$select public.save_estimate_for_client(tst.t812('E'), tst.t812('op'), 'c3700000-0000-4000-8000-000000000001', tst.t812('C2'), tst.t812('C2.place'),
+  tst.t812('V2'), 'T812 mine', '{"calc_inputs": {"mark": "T812 mine"}, "engine_version": "t", "tax_mode": "added_on_top"}', '[]', '[]', '[]')$q$, '%changed on another phone%', 'T812 the save that changes the client: the same refusal');
+:as_super
+select tst.ok(tst.t812_is('T812 owner') and not exists (select 1 from app.estimate_client_ops where estimate_id = tst.t812('E')), 'T812 nothing of it is written');
+select tst.ok((select customer_id = 'c3700000-0000-4000-8000-000000000001' and property_id = 'd3700000-0000-4000-8000-000000000001' from public.estimates where id = tst.t812('E')), 'T812 …the client and the address are the first ones');
+-- written last by the server itself (updated_by null): not «mine»
+alter table public.estimate_versions disable trigger user;
+update public.estimate_versions set updated_by = null where id = tst.t812('V');
+alter table public.estimate_versions enable trigger user;
+:as_office_a
+select tst.fails_like($q$select tst.t812_save('T812 mine', tst.t812('V'))$q$, '%changed on another phone%', 'T812 written last by the server itself: refused, it is nobody''s');
+:as_super
+select tst.ok(tst.t812_is('T812 owner'), 'T812 the server''s own write stays');
+rollback;
+\echo 'T812 a save without a version never goes over another person''s edit ok'
 -- T813 (#5182, no migration): a group whose colours had different costs, made one price first, then given a supplier with a tax — both keep the
 -- client's price; and the next group write must name the price counted from the new cost, not the one before it
 begin;
