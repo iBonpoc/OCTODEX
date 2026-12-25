@@ -290,6 +290,13 @@ export default function PurchaseOrderScreen() {
       openAsItIs();
       return;
     }
+    // a sent order's edits, and it is being received or cancelled meanwhile: nothing is written — never «Заказ сохранён»
+    if (o.status === "sent" && !linesEditable(found)) {
+      setTouched(false);
+      setBasket([]);
+      toast.show(t(found.status === "cancelled" ? "po.rej.cancelled" : "po.rej.receiving"));
+      return;
+    }
     if (stopTyped("save")) return;
     toast.show(t("po.saved"), store.savePurchaseOrder(o, basket));
     setTouched(false);

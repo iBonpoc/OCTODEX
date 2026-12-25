@@ -261,9 +261,23 @@ exports.run = async (h) => {
   h.expect(!(await p.getByTestId("mat-make").count()), "nothing to make: no button");
   await textHas("mat-sent", /\d+ позици[яий] · отправлен/, "a sent order's row: how much, and when");
   await h.shot("08-ordered");
+  h.expect(!/нет материалов/i.test(await p.locator("body").innerText()), "all ordered is never «нет материалов» on the list");
   await toJob();
+  h.expect(!/нет материалов/i.test(await p.locator("body").innerText()), "…nor on the job");
   await press("job-orders-make");
   await tid("job-materials").waitFor({ timeout: 5000 });
   db = await store();
   h.expect(live(db).length === count && live(db).every((o) => o.status === "sent"), "no second order");
+
+  // 9. a sent order's edit, and it starts to be received on another phone: «Сохранить» of the leave question never says «сохранён»
+  await h.go(`/purchase-order/${sentOrder.id}`);
+  await p.getByPlaceholder("Примечание для поставщика").last().fill("ворота сбоку");
+  const box9 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  box9.db.purchaseOrders = box9.db.purchaseOrders.map((o) => (o.id === sentOrder.id ? { ...o, status: "partially_received" } : o));
+  await h.seedFromOtherWindow("octo.db.v5", box9);
+  await p.getByTestId("po-send").waitFor({ state: "hidden", timeout: 5000 });
+  await tap("hdr-back");
+  await p.getByTestId("unsaved-save").locator("visible=true").click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => /не сохранены/.test(e.innerText)), null, { timeout: 5000 }).catch(() => h.expect(false, "said: not saved"));
+  h.expect(!/Заказ сохранён/.test(await p.locator("body").innerText()), "never «Заказ сохранён» over an order that did not take it");
 };
