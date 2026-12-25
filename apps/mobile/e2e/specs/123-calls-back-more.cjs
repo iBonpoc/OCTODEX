@@ -1,6 +1,6 @@
 /**
- * «Звонки» is a section of «Ещё» now (docs/specs/28): opened from the tile it is pushed over the tabs —
- * «‹ Ещё» and the browser's/phone's back return to «Ещё» (before: no button, no swipe). The floating «＋» of a section
+ * «Звонки» is a view of «Сообщения», a section of «Ещё» (docs/specs/28, 87 §3): «‹ Ещё» and the browser's/phone's back
+ * return to «Ещё» (before: no button, no swipe). The floating «＋» of a section
  * outside the tabs sits above the bar and never covers the last card; the toast «Отменить» is not under the bar.
  */
 const path = (h) => new URL(h.page.url()).pathname;
@@ -10,17 +10,12 @@ exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width >= 820;
   await h.go("/more");
-  await p.locator('[data-testid="more-calls"]:visible').click();
+  await p.locator('[data-testid="more-messages"]:visible').click();
   await p.waitForTimeout(700);
-  h.expect(path(h) === "/calls", `tile → /calls (${p.url()})`);
-  if (!wide) {
-    await p.getByTestId("back-more").locator("visible=true").click();
-    await p.waitForTimeout(600);
-    h.expect(path(h) === "/more", `«‹ Ещё» → /more (${p.url()})`);
-    await p.locator('[data-testid="more-calls"]:visible').click();
-    await p.waitForTimeout(700);
-  }
-  // the system back (the swipe on the phone): to «Ещё», not out of the app
+  await p.getByTestId("messages-view-calls").locator("visible=true").click();
+  await p.waitForTimeout(500);
+  h.expect(path(h) === "/messages", `the calls are a view of /messages (${p.url()})`);
+  // the system back (the swipe on the phone): to «Ещё», not out of the app — the switch is not a step of the history
   await p.goBack();
   await p.waitForTimeout(700);
   h.expect(path(h) === "/more", `back → /more (${p.url()})`);

@@ -6,7 +6,7 @@
  *   avatar of the header, not a tab); no «План» tile in «Ещё»;
  * - Gutters on: still five tabs — Главная · Gutters · Клиенты · Деньги · Лиды; «План» is a tile in «Ещё» and opens the Plan;
  *   on 820/1280 the side menu keeps «План» and has «Gutters»;
- * - one word for the messages: «Ещё» and the side menu both say «Сообщения» (no «Чаты» anywhere);
+ * - one word for the messages: «Ещё» and the side menu both say «Сообщения и звонки» (no «Чаты» anywhere);
  * - the demo mark says «на этом устройстве» (DS: the plate «Демо» in the header, the whole words are its VoiceOver label).
  */
 const { enableGutters } = require("../gutters.cjs");
@@ -23,7 +23,7 @@ exports.run = async (h) => {
   if (wide) {
     await tid("side-nav").first().waitFor({ timeout: 8000 });
     h.expect((await tid("side-plan").count()) === 1, "off: «Календарь» in the side menu");
-    h.expect(/^Сообщения$/.test((await tid("side-messages").first().innerText()).trim()), "the side menu says «Сообщения»");
+    h.expect(/^Сообщения и звонки$/.test((await tid("side-messages").first().innerText()).trim()), "the side menu says «Сообщения и звонки»");
   } else {
     await tid("tab-bar").first().waitFor({ timeout: 8000 });
     const off = await tabIds();
@@ -31,7 +31,7 @@ exports.run = async (h) => {
     // «Ещё» — the avatar of the home header (DS)
     await tid("home-profile").first().click();
     await tid("more-group-work").first().waitFor({ timeout: 8000 });
-    h.expect(/^Сообщения$/m.test((await tid("more-messages").first().innerText()).trim()), "«Ещё» says «Сообщения»");
+    h.expect(/^Сообщения и звонки$/m.test((await tid("more-messages").first().innerText()).trim()), "«Ещё» says «Сообщения и звонки»");
     h.expect((await tid("more-plan").count()) === 0, "off: no «Календарь» tile in «Ещё» (it is a tab)");
   }
 
