@@ -30003,6 +30003,52 @@ select tst.t800_cash('800', 'd4', 'b3', 20000);
 select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,80000,50000,0,paid,sent)', 'T800 the rest: paid');
 rollback;
 
+-- 13) a payment voided or marked returned by a person: not while the job's notes have paid with that money outside its bill
+create function tst.t800_pay_to(p_n text, p_status text) returns text language sql as $$
+  select tst.t800_say(format('update public.payments set status = %L, void_reason = ''x'' where id = %L', p_status, tst.t800_pay(p_n)));
+$$;
+grant execute on function tst.t800_pay_to(text, text) to authenticated;
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+-- nothing credited outside: as before
+savepoint s;
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 no credit outside: a payment is voided as before');
+select tst.ok(tst.t800m('800') = 0, 'T800 no credit outside: a payment is voided as before');
+rollback to savepoint s;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …and marked returned');
+select tst.ok(tst.t800m('800') = 0, 'T800 …and marked returned');
+rollback to savepoint s;
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 $500.00 credited to another job');
+select tst.ok(tst.t800_pay_to('800', 'voided') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 the payment is not voided meanwhile');
+select tst.ok(tst.t800_pay_to('800', 'returned') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 …nor marked returned by a person');
+select tst.ok(tst.t800m('800') = 250000 and (select status = 'succeeded' and voided_at is null from public.payments where id = tst.t800_pay('800')), 'T800 …and nothing is written');
+-- another payment of the job covers the credit to the cent
+savepoint s2;
+reset role;
+select tst.t800_inv('800', 'b6', '31', 'final', 50000);
+select tst.t800_cash('800', 'd6', 'b6', 49999);
+set role authenticated;
+select tst.ok(tst.t800_pay_to('800', 'voided') like '%payment_credited_elsewhere%', 'T800 a cent short of the credit: not voided');
+select tst.t800_cash('800', 'd7', 'b6', 1);
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 the rest of the job''s money covers the credit: voided');
+select tst.ok(tst.t800m('800') = 0, 'T800 the rest of the job''s money covers the credit: voided');
+rollback to savepoint s2;
+-- the bank's word is a fact: no person, nothing is held
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 returned by the bank: written as it is');
+select tst.ok(tst.t800m('800') = -50000, 'T800 returned by the bank: written as it is');
+rollback to savepoint s2;
+-- the credit taken off first
+select tst.ok(tst.t800_void('800', 'b3') = 'ok', 'T800 the credit taken off');
+savepoint s3;
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 …then the payment is voided');
+rollback to savepoint s3;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …or marked returned');
+select tst.ok(tst.t800m('800') = 0, 'T800 …or marked returned');
+rollback;
+
 -- the sums written out in job_credit_balance are those of the two helpers
 begin;
 select tst.t800_fix('800');

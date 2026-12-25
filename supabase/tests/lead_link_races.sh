@@ -105,9 +105,11 @@ SQL
       (tst.co_id('999', 'b2'), tst.co_id('999', '01'), 'T799-STAGE', tst.co_id('999', '21'), tst.co_id('999', '31'), 'progress', 'sent', 100000, 100000, now());
     set session_replication_role = origin;"
   # T800 (#5161): a job's money is one for its notes and its refunds. $3,000.00 paid, a note of $500.00, +$800.00 not billed; an open invoice of another job
-  for k in 800 801; do
+  for k in 800 801 808 809; do
     echo "select tst.t800_fix('$k'); reset request.jwt.claim.sub; select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000);"
   done
+  # …a small one, another comes later
+  echo "select tst.t800_fix('810'); reset request.jwt.claim.sub; select tst.t800_inv('810', 'b3', '32', 'standalone', 20000);"
   # …two notes: with $600.00 left; as they are
   echo "select tst.t800_two('804'); select tst.cn_approve('804', 'a4', 80000); select tst.t800_refund('804', 240000, 'r804'); select tst.t800_two('805'); reset request.jwt.claim.sub;"
   for k in 804 805; do echo "select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000), tst.t800_inv('$k', 'b4', '33', 'standalone', 50000);"; done
@@ -297,6 +299,16 @@ race void-then-credit "$(void 806 b5) $(hold void-then-credit)" "$(credit 806 "t
   "tst.t800m('806', '32') = 0 and tst.t800m('806') = 300000" & pids+=($!)
 race credit-then-void "$(credit 807 "tst.co_id('807', 'c9')" b6 40000) $(hold credit-then-void)" "$(void 807 b5)" ok 'already credited elsewhere' \
   "tst.t800m('807', '32') = 10000" & pids+=($!)
+# a payment is voided while the job's note is credited to another job, and the other way round: the job's money never goes below nothing
+unpay() { own "$1" "update public.payments set status = 'voided', void_reason = 'x' where id = tst.t800_pay('$1');"; }
+race pay-void-then-credit "$(unpay 808) $(hold pay-void-then-credit)" "$(credit 808 "(tst.cn_of('808')).id" b3 50000)" ok credit_note_above_job_money \
+  "tst.t800m('808') = 0 and tst.t799n('808') = '(0,50000,open)'" & pids+=($!)
+race credit-then-pay-void "$(credit 809 "(tst.cn_of('809')).id" b3 50000) $(hold credit-then-pay-void)" "$(unpay 809)" ok payment_credited_elsewhere \
+  "tst.t800m('809') = 250000 and tst.t799n('809') = '(50000,0,closed)'" & pids+=($!)
+# «to the next invoice» waits for the note while another invoice comes: only the invoices it has locked are credited
+race auto-and-new-invoice "select 1 from public.credit_notes where job_id = tst.co_id('810', '31') for update; select tst.t800_inv('810', 'b4', '33', 'standalone', 20000); $(hold auto-and-new-invoice)" \
+  "$(own 810 "select public.credit_note_auto((tst.cn_of('810')).id, true);")" ok ok \
+  "tst.t799i(tst.co_id('810', 'b3')) = '(20000,20000,20000,0,paid,sent)' and tst.t799i(tst.co_id('810', 'b4')) = '(20000,0,0,20000,unpaid,sent)' and tst.t799n('810') = '(20000,30000,open)'" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link

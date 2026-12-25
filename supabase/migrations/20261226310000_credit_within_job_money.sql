@@ -3,7 +3,8 @@
 --    another job's notes paid on them, less what the job's own notes paid elsewhere (another job's invoice, a separate one). A payment still on
 --    its way and one in dispute are not counted.
 -- 2. The rule stands at every door: credit_note_apply, credit_note_autoapply, t44. The job's own bill takes its notes as before.
--- 3. The same money is the limit of a refund (refund_guard) and of a void that gives another job's credit back (t43).
+-- 3. The same money is the limit of a refund (refund_guard) and of a void that gives another job's credit back (t43),
+--    and of a payment voided or marked returned by a person (tg_payment_guard; what the bank took back is written as it is).
 -- 4. visit_dues counts another job's note as t44 takes it: the tech is told the same sum.
 -- 5. One order of locks: the payment, its invoice, then every note of the job by id. credit_refund_check and t05 — only that.
 -- 6. recalc_invoice_payment: «partially paid» is said only when money came. An invoice made smaller by a credit alone stays unpaid (what is due
@@ -103,24 +104,26 @@ grant execute on function public.credit_note_apply(uuid, uuid, bigint) to authen
 
 create or replace function app.credit_note_autoapply(p_cn uuid)
 returns bigint language plpgsql security definer set search_path = '' as $$
-declare n public.credit_notes; r record; v_take bigint; v_sum bigint := 0;
+declare n public.credit_notes; r record; v_ids uuid[]; v_take bigint; v_sum bigint := 0;
 begin
   -- the candidates locked first (invoice → credit note, one order everywhere)
-  perform 1 from public.invoices i
-   where (i.company_id, i.customer_id) = (select x.company_id, x.customer_id from public.credit_notes x where x.id = p_cn)
-     and i.status = 'sent' and i.deleted_at is null and i.paid_cents < i.total_cents
-   order by i.id for update;
-  -- …then every note of the job: two of them credited at one moment count each other
+  select array_agg(q.id) into v_ids from (
+    select i.id from public.invoices i
+     where (i.company_id, i.customer_id) = (select x.company_id, x.customer_id from public.credit_notes x where x.id = p_cn)
+       and i.status = 'sent' and i.deleted_at is null and i.paid_cents < i.total_cents
+     order by i.id for update) q;
+  -- …then every note of the job: two of them credited at one moment count each other. Only the invoices locked above are
+  -- credited: one that came while this waited is not locked, and an invoice is never locked after a note
   perform 1 from public.credit_notes x
     where (x.company_id, x.job_id) = (select y.company_id, y.job_id from public.credit_notes y where y.id = p_cn) order by x.id for no key update;
   for r in select i.id, i.job_id, i.kind
              from public.invoices i left join public.jobs j on j.id = i.job_id
-            where (i.company_id, i.customer_id) = (select x.company_id, x.customer_id from public.credit_notes x where x.id = p_cn)
+            where i.id = any (v_ids)
+              and (i.company_id, i.customer_id) = (select x.company_id, x.customer_id from public.credit_notes x where x.id = p_cn)
               and i.status = 'sent' and i.deleted_at is null and i.paid_cents < i.total_cents
             order by case when i.job_id = (select x.job_id from public.credit_notes x where x.id = p_cn) then 0
                           when j.property_id = (select x.property_id from public.credit_notes x where x.id = p_cn) then 1
                           else 2 end, i.created_at, i.id loop
-    perform 1 from public.invoices where id = r.id for update;
     select * into n from public.credit_notes where id = p_cn;
     exit when n.status <> 'open';
     v_take := least(n.amount_cents - n.refunded_cents - n.applied_cents, app.credit_invoice_owes(r.id));
@@ -379,6 +382,120 @@ end;
 $$;
 revoke all on function app.tg_payment_not_above_balance() from public, anon, authenticated;
 
+create or replace function app.tg_payment_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_merge boolean; v_job uuid; v_kind text; v_part bigint;
+begin
+  if tg_op = 'INSERT' then
+    if new.status not in ('pending', 'succeeded') then
+      raise exception 'payment must be created as pending or succeeded' using errcode = 'check_violation';
+    end if;
+    if new.refunded_cents <> 0 then
+      raise exception 'new payment cannot be refunded' using errcode = 'check_violation';
+    end if;
+    new.received_by := coalesce(new.received_by, auth.uid());
+    -- 20д: a person never writes what only Stripe says (a borrowed PaymentIntent would let a refund land on another payment)
+    if auth.uid() is not null and (new.stripe_payment_intent_id is not null or new.stripe_charge_id is not null
+       or new.idempotency_key like 'stripe:%' or new.dispute_status <> 'none' or new.fee_cents <> 0 or new.platform_fee_cents <> 0) then
+      raise exception 'Stripe fields are written by Stripe' using errcode = '42501';
+    end if;
+  else
+    if new.amount_cents is distinct from old.amount_cents
+       or new.method is distinct from old.method
+       or new.currency is distinct from old.currency
+       or new.invoice_id is distinct from old.invoice_id and old.invoice_id is not null
+       or new.visit_id is distinct from old.visit_id
+       or new.idempotency_key is distinct from old.idempotency_key
+       or new.received_by is distinct from old.received_by
+       or new.received_at is distinct from old.received_at
+       or new.receipt_number is distinct from old.receipt_number and old.receipt_number is not null then
+      raise exception 'payment % is immutable except status (use void/refund)', old.id using errcode = '42501';
+    end if;
+    -- the client of a payment changes only when two client cards are merged (public.merge_customers, «Лиды и клиенты»,
+    -- migration 20261109120000 brings app.merging_customer); until then — and for a person ever — refused as before
+    if new.customer_id is distinct from old.customer_id then
+      -- to_regprocedure: before that migration the answer is the same refusal as ever, not «function does not exist»
+      v_merge := false;
+      if to_regprocedure('app.merging_customer(uuid,uuid)') is not null then
+        execute 'select app.merging_customer($1, $2)' into v_merge using old.customer_id, new.customer_id;   -- not parsed before it exists
+      end if;
+      if not coalesce(v_merge, false) then
+        raise exception 'payment % is immutable except status (use void/refund)', old.id using errcode = '42501';
+      end if;
+    end if;
+    if auth.uid() is not null and (new.stripe_payment_intent_id is distinct from old.stripe_payment_intent_id
+       or new.stripe_charge_id is distinct from old.stripe_charge_id or new.dispute_status is distinct from old.dispute_status
+       or new.fee_cents is distinct from old.fee_cents or new.platform_fee_cents is distinct from old.platform_fee_cents) then
+      raise exception 'Stripe fields are written by Stripe' using errcode = '42501';
+    end if;
+    -- 20д: a refund is a refunds row with its tax part. A person cannot write refunds rows (only the doors do), so what a
+    -- person adds to refunded_cents must be exactly the refunds rows made in THIS transaction (created_at = now(), the
+    -- transaction's start) — public.refund_record writes its row first; a direct UPDATE has none. A refund status only with
+    -- money that grew. Old payments refunded before 20д (no rows) still take a new refund: only the growth is compared.
+    -- (Inside this SECURITY DEFINER trigger current_user is the owner, and a setting can be set by anyone: neither tells a
+    -- door from a person.) Stripe's own changes come without a person (service_role).
+    if auth.uid() is not null
+       and (new.refunded_cents is distinct from old.refunded_cents
+            or (new.status in ('partially_refunded', 'refunded') and new.status is distinct from old.status))
+       and ((case when new.status = 'refunded' then new.amount_cents else new.refunded_cents end) - old.refunded_cents <= 0
+            or (case when new.status = 'refunded' then new.amount_cents else new.refunded_cents end) - old.refunded_cents
+               is distinct from (select coalesce(sum(r.amount_cents), 0) from public.refunds r
+                                  where r.payment_id = new.id and r.status = 'succeeded' and r.created_at = now())) then
+      raise exception 'refunds go through refund_record' using errcode = '42501';
+    end if;
+    -- 20д debts: refunded_cents goes down only when Stripe said a refund it accepted failed (app.refund_unwind, the signed
+    -- webhook, no person) and never below the Stripe refunds still accepted; a person never lowers it (T136)
+    if new.refunded_cents < old.refunded_cents and (auth.uid() is not null or new.refunded_cents < app.refund_counted(new.id)) then
+      raise exception 'refunded_cents can only grow' using errcode = 'check_violation';
+    end if;
+    if old.status in ('partially_refunded', 'refunded') and new.status in ('succeeded', 'partially_refunded')
+       and new.status is distinct from old.status and (auth.uid() is not null or new.refunded_cents >= old.refunded_cents) then
+      raise exception 'a refund is undone only when Stripe says it failed' using errcode = '42501';
+    end if;
+    if new.status = 'voided' and old.status <> 'voided' then
+      if auth.uid() is not null and not app.has_role(new.company_id, array['owner', 'admin']) then
+        raise exception 'only owner/admin can void a payment' using errcode = '42501';
+      end if;
+      if old.method in ('card', 'ach', 'tap_to_pay') then
+        raise exception 'processor payments are refunded, not voided' using errcode = 'check_violation';
+      end if;
+      new.voided_at := coalesce(new.voided_at, now());
+      new.voided_by := coalesce(auth.uid(), new.voided_by);
+    end if;
+    if new.status in ('partially_refunded', 'refunded') and new.status is distinct from old.status
+       and auth.uid() is not null and not app.has_role(new.company_id, array['owner', 'admin']) then
+      raise exception 'only owner/admin can refund' using errcode = '42501';
+    end if;
+    if new.status = 'refunded' then
+      new.refunded_cents := new.amount_cents;
+    end if;
+    -- #5161: what the job's notes have paid outside its own bill stays covered by the money received on the job. Money the bank took back
+    -- (no person) is a fact and is written as it is. The payment is locked by its own update; then its invoice, then every note of the job
+    if old.status = 'succeeded' and (new.status = 'voided' or (new.status = 'returned' and auth.uid() is not null)) then
+      select i.job_id, i.kind into v_job, v_kind from public.invoices i where i.id = old.invoice_id and i.company_id = old.company_id for update;
+      if v_job is not null and v_kind in ('deposit', 'progress', 'final') then
+        perform 1 from public.credit_notes x where x.company_id = old.company_id and x.job_id = v_job order by x.id for no key update;
+        -- the row is not written yet: this payment is still in the job's money
+        v_part := case when old.dispute_status in ('open', 'lost') then 0 else app.refund_available(old.id) end;
+        if v_part > 0 and app.job_credit_balance(old.company_id, v_job) - v_part < 0
+           and exists (select 1 from public.credit_notes n
+                         join public.credit_applications a on a.credit_note_id = n.id join public.invoices i on i.id = a.invoice_id
+                        where n.company_id = old.company_id and n.job_id = v_job and a.voided_at is null and app.credit_goes_out(n, i.job_id, i.kind)) then
+          raise exception 'payment_credited_elsewhere (refund_above_available)' using errcode = 'check_violation';
+        end if;
+      end if;
+    end if;
+  end if;
+
+  -- Квитанция RCT-0001 — сервер при succeeded (§6 Payment.receipt_number)
+  if new.status = 'succeeded' and new.receipt_number is null then
+    new.receipt_number := app.next_document_number(new.company_id, 'receipt', 'RCT');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app.tg_payment_guard() from public, anon, authenticated;
+
 create or replace function public.visit_dues(p_company_id uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   with mine as (
@@ -462,9 +579,9 @@ revoke all on function app.recalc_invoice_payment(uuid) from public, anon, authe
 
 -- the invoices there are: the word only. The guard sees the recalc's own mark; the service fields and the journal rest meanwhile.
 -- Five seconds for the lock at most, then the release is run again
-set local lock_timeout = '5s';
 do $$
 begin
+  perform set_config('lock_timeout', '5s', true);
   alter table public.invoices disable trigger t10_service_fields;
   alter table public.invoices disable trigger t90_audit;
   perform set_config('app.invoice_recalc', 'on', true);
