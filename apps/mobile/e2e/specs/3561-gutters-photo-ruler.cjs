@@ -48,7 +48,6 @@ exports.run = async (h) => {
   await waitFor(async () => (await right()).geom.lengthIn === 600, "the right wall is 50′ by hand");
   h.expect(len(await top()) === was, "the other wall is as it was");
   await waitFor(async () => ((await labels()).match(/≈/g) || []).length === 1, "«≈» on the other only: " + (await labels()));
-  if (h.layout.width !== 390) await tid("attrs-close").click().catch(() => {});
   await sheetGone(p);
   // the house in 3D: the wall by the photo says «≈» — in its word and in the sum
   await stands();
@@ -109,7 +108,6 @@ exports.run = async (h) => {
     await tid("attr-length-sure").getByRole("button").click();
     await waitFor(async () => (await top()).geom.lengthIn === l0 && !/≈/.test(await labels()), "«Длина верна»: the same length, measured: " + (await labels()));
     h.expect((await tid("attr-length-sure").count()) === 0, "nothing more to say of it");
-    await tid("attrs-close").click().catch(() => {});
     await sheetGone(p);
   }
 

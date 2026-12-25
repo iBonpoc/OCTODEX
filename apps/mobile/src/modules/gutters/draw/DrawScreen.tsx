@@ -1882,6 +1882,15 @@ function DrawCanvas() {
   const camInMenu = headRoom > 0 && nameW > headRoom + (camShown.current ? 0 : -CAM);
   camShown.current = photosOpen && !camInMenu;
   // #4281 (rule 32): every item its own drawing (icons.json); the dangerous one — `trash`, never `close`
+  // nothing drawn (the last gutter taken back) — there is no house to show
+  const on3 = want3 && !planRuler.waits && drawing.runs.length > 0 && size.w > 0;
+  const fine = useMemo(() => finePointer(), []);
+  // «Как рисовать» speaks to the device (#4097): a phone — fingers only; the tablet app — fingers and its trackpad or mouse; a computer — the mouse
+  const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
+  /** «?» tells about what is on the screen: the plan or the house in volume — in the header or, on a phone, in «⋯» */
+  const help = on3
+    ? { q: t("mod.gutters.three.help.q"), text: `${t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help.touch")}\n\n${t("mod.gutters.three.help.more")}` }
+    : { q: t("mod.gutters.draw.help.q"), text: `${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}` };
   const whoItems: { key: WhoKey; label: string; icon: IconKey; group?: boolean; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
@@ -1896,7 +1905,7 @@ function DrawCanvas() {
     // «Клиент…»: the window of the link — pick another, and «Отвязать» when it is linked
     ...(inStore ? [{ key: "client" as const, label: t("mod.gutters.link.menu"), icon: "link" as const, testID: "draw-who-client" }] : []),
     // the phone's header is for the client's name (#3557, design-review): «?» is here; the camera too when the name would be cut
-    ...(!wide ? [{ key: "help" as const, label: t("mod.gutters.draw.help.q"), icon: "help" as const, testID: "draw-who-help" }] : []),
+    ...(!wide ? [{ key: "help" as const, label: help.q, icon: "help" as const, testID: "draw-who-help" }] : []),
     ...(photosOpen && camInMenu ? [{ key: "photos" as const, label: photoN ? `${t("mod.gutters.photo.open")} · ${photoN}` : t("mod.gutters.photo.open"), icon: "camera" as const, testID: "draw-who-photos" }] : []),
     ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
@@ -2285,9 +2294,6 @@ function DrawCanvas() {
     setHint("move");
   }, [selected, canSave, drawing.runs, quickRun]);
   // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
-  const fine = useMemo(() => finePointer(), []);
-  // «Как рисовать» speaks to the device (#4097): a phone — fingers only; the tablet app — fingers and its trackpad or mouse; a computer — the mouse
-  const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
   const hintText = planRuler.waits ? t(planRuler.second ? "mod.gutters.plan.ruler.hint2" : planRuler.ready ? "mod.gutters.plan.ruler.hint" : store.online ? "mod.gutters.plan.loading" : "mod.gutters.plan.loadingOffline") : traced(planU) && !drawing.runs.length ? t("mod.gutters.plan.ruler.next") : hint && !planShown && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
   const shortRun = short[0] ? settled.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
@@ -2347,8 +2353,6 @@ function DrawCanvas() {
   // no line and no plan yet: «Обвести по фото» stands beside «Как рисовать» — the row of «⋯», the same step (#3557)
   const planStart = canSave && m && !planU?.scale ? <PlanStart onPress={() => onWho("plan")} /> : undefined;
   const rulerSeen = planRuler.aim ?? (planNode ? rulerNow : null);
-  // nothing drawn (the last gutter taken back) — there is no house to show
-  const on3 = want3 && !planRuler.waits && drawing.runs.length > 0 && size.w > 0;
   /** the parts of the plan under and over the volume: they keep their place and size (the plan's fit and «План» stand on them), unseen, out of reach
    *  of a finger, the keys and a screen reader (#5399: the toolbar stuck to the top still took presses) */
   const away3 = on3 ? { pointerEvents: "none" as const, "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const, ...(Platform.OS === "web" ? ({ inert: true } as object) : {}) } : { pointerEvents: "box-none" as const };
@@ -2432,7 +2436,7 @@ function DrawCanvas() {
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             {wide ? (
               <View style={{ marginLeft: space[3] }}>
-                {on3 ? <HelpButton title={t("mod.gutters.three.help.q")} text={`${t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help.touch")}\n\n${t("mod.gutters.three.help.more")}`} testID="draw-help" /> : <HelpButton title={t("mod.gutters.draw.help.q")} text={`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`} testID="draw-help" />}
+                <HelpButton title={help.q} text={help.text} testID="draw-help" />
               </View>
             ) : null}
           </View>
@@ -2961,7 +2965,7 @@ function DrawCanvas() {
         </View>
       </Sheet>
       {planSource.node}
-      <Sheet visible={helpOpen} onClose={() => setHelpOpen(false)} title={t("mod.gutters.draw.help.q")}><T v="body">{`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`}</T></Sheet>
+      <Sheet visible={helpOpen} onClose={() => setHelpOpen(false)} title={help.q}><T v="body">{help.text}</T></Sheet>
       {planNode ? <Loupe ref={loupe} {...loupeOf} /> : null}
       <Sheet visible={!wide && photoSheet && !!mPhotos} onClose={() => setPhotoSheet(false)}>
         {mPhotos}
