@@ -182,7 +182,8 @@ const keyParts = (key: string) => {
 };
 /** the properties of a line's key that an answer may change; none — nothing was open in it */
 function freeOf(at: Readonly<Record<string, string>>): Set<string> {
-  const open = [...openInSize(at.size), ...openInSize(at.gutterSize)];
+  // (an older build wrote an open size as the bare word, with no list of what waits: its size at least)
+  const open = [...openInSize(at.size), ...openInSize(at.gutterSize), ...(at.size === OPEN_COLOR || at.gutterSize === OPEN_COLOR ? ["size"] : [])];
   const free = new Set<string>();
   if (open.length) for (const k of ["size", "gutterSize", "gauge"]) free.add(k);
   if (open.includes("profile")) free.add("profile");
@@ -224,7 +225,7 @@ export interface DrawingCount {
   without: (ids: readonly string[]) => ReadonlyMap<string, string>;
 }
 /** a line of the estimate a person deleted (or wrote) while its choice was open: its key then and the drawing's lines it was of */
-export interface Pin { k: string; e: string[] }
+export interface Pin { k: string; e: string[]; /** the line itself (its id, a line of these alone, the part's own line): an older build that rewrites the line's source keeps none of it */ i?: string; o?: true; w?: true }
 /** a quantity typed by hand: of the line made of exactly these (`c` — what it is of, `compOf`) */
 export interface HandQty { c: string; e: string[]; q: string; /** the plain part of this key is in the line too */ k?: string }
 /** what the estimate remembers besides its lines (the module's section, `deletedLines.ts`): the parts a person deleted (#536) and, of the lines
@@ -303,8 +304,10 @@ export interface Settled {
  *   the drawing (`recounted`) — and has it again once they are one line again;
  * - a line stays itself (its id, its place) while its gutters stay together; a part that leaves it gets an id of its own, never a taken one.
  * `taken` — every id of the option. Pure.
+ * `asSigned` (the supplier's order): no line is counted anew but the ones that waited, so a gutter answered into a part that has a line is still
+ * the waiting line's — its feet are bought with that line, never lost; of gutters that are the same part either may be it.
  */
-export function settleLots(old: readonly Ours[], next: readonly Ours[], d: DrawingCount | undefined, catalog: readonly CatalogItem[] = [], memo: LotMemo = NO_MEMO, taken: Iterable<string> = []): Settled {
+export function settleLots(old: readonly Ours[], next: readonly Ours[], d: DrawingCount | undefined, catalog: readonly CatalogItem[] = [], memo: LotMemo = NO_MEMO, taken: Iterable<string> = [], /** the supplier's order: the other lines stay as signed, whatever the drawing says now */ asSigned = false): Settled {
   const out: Settled = { lines: new Map(), extra: [], keys: new Set(), dropped: new Set(), gone: [], cut: [], hq: [], recounted: [] };
   const all = new Set([...(d?.runs ?? []), ...(d?.downspouts ?? [])]);
   const here = (xs: readonly string[]) => xs.filter((x) => all.has(x));
@@ -317,24 +320,97 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   interface Holder { id: string; key: string; els: Set<string>; row?: Ours }
   const holders: Holder[] = [];
   const held = new Set<string>();
+  /** … and as which part of the job (a gutter's end caps may have a line of their own while its feet have none) */
+  const heldAs = new Set<string>();
+  const hold = (key: string, els: readonly string[]) => {
+    for (const e of els) held.add(e), heldAs.add(`${kindOfKey(key)}#${e}`);
+  };
   for (const l of live) {
     const els = here(elsOf(l));
     if (els.length) holders.push({ id: l.id, key: l.source.key, els: new Set(els), row: l });
-    for (const e of els) held.add(e);
+    hold(l.source.key, els);
   }
   const dead = memo.gone.map((g) => ({ g, els: here(g.e) })).filter((x) => x.els.length);
   for (const [i, x] of dead.entries()) {
     holders.push({ id: `gone:${i}`, key: x.g.k, els: new Set(x.els) });
-    for (const e of x.els) held.add(e);
+    hold(x.g.k, x.els);
   }
   // a line written before the estimate kept its gutters (an older build of this one): the open ones nobody holds are its own
-  const free = (d?.open ?? []).filter((e) => all.has(e) && !held.has(e));
-  // (written over by such a build and answered since: no gutter waits, so its line answers for the ones no line keeps — the feet of its
-  // part go on with it, in the estimate and in the supplier's order; fifth review №1)
+  const free = (d?.open ?? []).filter((e) => all.has(e));
+  const theirs = new Set<string>();
   const lost = live.filter((l) => openKey(l.source.key) && !Array.isArray(l.source.els));
-  const theirs = free.length || !lost.length ? free : [...all].filter((e) => !held.has(e));
-  for (const l of lost) if (theirs.length) holders.push({ id: l.id, key: l.source.key, els: new Set(theirs), row: l });
-  const pinned = [...new Set([...held, ...theirs])].sort();
+  // … and, written over by such a build and answered since, the answered ones — only where that is the one reading of the estimate (the
+  // sixth review): a gutter whose part has a line of its own, or one a person deleted, is never such a line's; and the line's feet must
+  // be exactly theirs. No one reading — the decisions go nowhere: the line is of a part the measurement has no more («нет в замере»),
+  // and the plain lines stay as they are
+  if (d && lost.length) {
+    const full = d.without([]);
+    // what each gutter and downspout adds to each part, one by one in the drawing's own order (downspouts first, as below)
+    const adds = new Map<string, Map<string, Dec>>();
+    {
+      const gutters = new Set(d.runs);
+      const away: string[] = [];
+      let before = full;
+      for (const e of [...[...all].filter((x) => !gutters.has(x)).sort(), ...[...all].filter((x) => gutters.has(x)).sort()]) {
+        away.push(e);
+        const after = d.without([...away].sort());
+        const m = new Map<string, Dec>();
+        for (const k of now.keys()) {
+          const q = (num(before.get(k) ?? "0") ?? dec(0)).sub(num(after.get(k) ?? "0") ?? dec(0));
+          if (q.gt(0)) m.set(k, q);
+        }
+        adds.set(e, m);
+        before = after;
+      }
+    }
+    const less = (ids: readonly string[], kind: string) => ids.reduce((a, e) => [...(adds.get(e) ?? [])].reduce((x, [k, q]) => (kindOfKey(k) === kind ? x.add(q) : x), a), dec(0));
+    // (the open ones that add to the line's own part of the job: a downspout's line is not of the gutters)
+    const freeOfKind = (kind: string) => free.filter((e) => !heldAs.has(`${kind}#${e}`) && [...(adds.get(e)?.keys() ?? [])].some((k) => kindOfKey(k) === kind));
+    for (const l of lost) {
+      const mine = freeOfKind(kindOfKey(l.source.key));
+      if (mine.length) holders.push({ id: l.id, key: l.source.key, els: new Set(mine), row: l });
+    }
+    const hasLine = (key: string) => old.some((l) => l.source.key === key && (!l.source.gone || touched(l)));
+    const openNow = new Set(d.open ?? []);
+    const answered = [...all].filter((e) => !openNow.has(e)).sort();
+    const claims = new Map<string, Set<string>>();
+    const given = new Set<string>();
+    for (const l of lost) {
+      const kind = kindOfKey(l.source.key);
+      const want = num(l.source.qty);
+      if (!want || less(freeOfKind(kind), kind).eq(want)) continue;
+      // the answered gutters that add to this part of the job — every part of it they add to being nobody's
+      const partsOf = (e: string) => [...(adds.get(e)?.keys() ?? [])].filter((k) => kindOfKey(k) === kind);
+      const fits = (xs: readonly string[]) => less([...freeOfKind(kind), ...xs], kind).eq(want);
+      const read = (mayBe: readonly string[], anyAlike: boolean): string[] => {
+        if (!mayBe.length) return [];
+        const one = mayBe.filter((e) => fits([e]));
+        const alike = anyAlike && one.length > 1 && one.every((e) => partsOf(e).join() === partsOf(one[0]!).join());
+        // (of the alike, one no other line has)
+        const free1 = alike ? one.find((e) => !given.has(`${kind}#${e}`)) : one[0];
+        return fits(mayBe) ? [...mayBe] : (one.length === 1 || alike) && free1 ? [free1] : [];
+      };
+      const mine = answered.filter((e) => !heldAs.has(`${kind}#${e}`) && partsOf(e).length > 0 && partsOf(e).every((k) => !memo.is(k)));
+      const strict = read(mine.filter((e) => partsOf(e).every((k) => !hasLine(k))), asSigned);
+      // (as signed: a part whose lines have all its feet already is not short of a gutter — the line's gutter is of a part that is)
+      const short = (k: string) => old.filter((x) => x.source.key === k && !x.source.gone).reduce((q, x) => q.add(num(x.source.qty) ?? dec(0)), dec(0)).lt(num(full.get(k) ?? "0") ?? dec(0));
+      const pick = strict.length || !asSigned ? strict : read(mine.filter((e) => partsOf(e).every(short)), true);
+      if (pick.length) claims.set(l.id, new Set(pick));
+      for (const e of pick) given.add(`${kind}#${e}`);
+    }
+    // two lines after the same gutter: neither reading is the one
+    const asked = new Map<string, number>();
+    for (const [id, c] of claims) for (const e of c) asked.set(`${kindOfKey(lost.find((l) => l.id === id)!.source.key)}#${e}`, (asked.get(`${kindOfKey(lost.find((l) => l.id === id)!.source.key)}#${e}`) ?? 0) + 1);
+    for (const l of lost) {
+      const c = claims.get(l.id);
+      if (!c || [...c].some((e) => (asked.get(`${kindOfKey(l.source.key)}#${e}`) ?? 0) > 1)) continue;
+      const h = holders.find((x) => x.row === l);
+      if (h) for (const e of c) h.els.add(e);
+      else holders.push({ id: l.id, key: l.source.key, els: new Set(c), row: l });
+      for (const e of c) theirs.add(e);
+    }
+  }
+  const pinned = [...new Set([...held, ...free, ...theirs])].sort();
   const plainKeys = new Set(memo.hq.flatMap((x) => (x.k && now.has(x.k) ? [x.k] : [])));
   // no drawing to count from: nothing is counted and nothing is forgotten
   if (!d) return { ...out, gone: [...memo.gone], hq: [...memo.hq] };

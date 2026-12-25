@@ -194,6 +194,28 @@ describe("unit:undoOwnStore — #1193 п.6", () => {
     await tick();
     expect(server.sends.filter((x) => x.op.k === "payment.record").length).toBe(2);
   });
+  it("#5386: «Отменить оплату» — waiting: taken back, never sent; being sent and sent: too late, the payment stays (the receipt relies on it)", async () => {
+    const r = await signedIn();
+    const pays = () => valueOf(r).db.payments.filter((p) => p.invoiceId === "i1").length;
+    const recs = () => server.sends.filter((x) => x.op.k === "payment.record");
+    const had = pays();
+    const waiting = valueOf(r).recordPayment("i1", 100, "cash");
+    await settle();
+    expect(waiting()).toBe(true);
+    await settle();
+    expect(pays()).toBe(had);
+    await tick();
+    expect(recs()).toEqual([]);
+    const undo = valueOf(r).recordPayment("i1", 100, "cash");
+    await tick();
+    expect(recs().length).toBe(1); // being sent
+    expect(undo()).toBe(false);
+    recs()[0]!.d.resolve();
+    await settle();
+    expect(undo()).toBe(false); // there
+    await settle();
+    expect(pays()).toBe(had + 1);
+  });
   it("an action the server dropped (a template changed on another phone first) → «Отменить»: nothing to take back, the toast just closes — not «too late» (remark 2)", async () => {
     const settings = { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: false, labor: false, material: false } }, deposit: { kind: "none" as const } };
     const tpl = { id: "tpl-1", name: "Visit (test)", rowVersion: 3, doc: { options: [{ id: "o", name: "A", lines: [{ id: "l", name: "Call (test)", group: "service", quantity: "1", unit: "ea", unitPriceCents: 100 }] }], settings } } as unknown as EstimateTemplate;

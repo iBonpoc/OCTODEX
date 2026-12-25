@@ -3,7 +3,7 @@
  * decisions (`settleLots`), never from what the estimate said before. The seven finds of the third review, each red on 3c392989e, and the
  * properties checked on random chains of answers, hand changes, deletions and updates (a fixed seed).
  */
-import { computeGutterParts } from "@octo/estimating-engine";
+import { computeGutterParts, GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
@@ -24,7 +24,11 @@ import { countOfDrawing } from "@/modules/gutters/drawingCount";
 import { linesFromParts, resyncAll, waitedForChoice, type DrawingCount, type ModuleLine } from "@/modules/gutters/estimate";
 import { docWithLines, estimateAction, staleMeasurements } from "@/modules/gutters/estimateLink";
 import { toElements } from "@/modules/gutters/canvas/model";
+import { toStored } from "@/modules/gutters/canvas/undecided";
 import { chosenEstimate } from "@/modules/gutters/purchase";
+import { docWithLines as olderDocWithLines } from "./support/olderBuild/docWithLines";
+import { linesFromParts as olderLinesFromParts } from "./support/olderBuild/estimate";
+import { handChanges } from "@/modules/gutters/estimate";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import gutters from "@/modules/gutters/module";
 import { choicesFor } from "@/modules/gutters/settings";
@@ -290,6 +294,7 @@ const nextRun = (a: RunA, r: () => number): RunA => {
   const to = a === OPEN ? [NO_COLOR, WHITE, BROWN, WHITE6, NO_SIZE] : a === NO_SIZE ? [WHITE, WHITE6] : a === NO_COLOR ? [WHITE, BROWN] : a === WHITE ? [BROWN] : [WHITE];
   return to[Math.floor(r() * to.length)]!;
 };
+let copies = 0;
 interface Chain { plan: Plan; ops: Op[]; decide: (doc: EstimateDoc, r: () => number) => EstimateDoc }
 function chainOf(seed: number, anyOpen: boolean): Chain {
   const r = rnd(seed);
@@ -325,7 +330,7 @@ function chainOf(seed: number, anyOpen: boolean): Chain {
       if (rr() < 0.2) out = edit(out, on, { name: `Свой ${Math.floor(rr() * 2)}` });
       if (rr() < 0.25) out = edit(out, on, { quantity: String(Number(l.quantity) + 7) });
       // a copy of a line with no price yet (a priced line's copy is the person's own line on that item: it holds the item's part back, П23.1)
-      if (rr() < 0.3 && l.unitPriceCents === 0) out = { ...out, options: [{ ...out.options[0]!, lines: duplicateLine(out.options[0]!.lines, l.id, () => `copy-${l.id}`)!.lines }] };
+      if (rr() < 0.3 && l.unitPriceCents === 0) out = { ...out, options: [{ ...out.options[0]!, lines: duplicateLine(out.options[0]!.lines, l.id, () => `copy-${l.id}-${copies++}`)!.lines }] };
     }
     return out;
   };
@@ -362,6 +367,105 @@ function ownFeet(p: Plan, id: string): { key: string; qty: number } | null {
   }
   return alone.get(k)!;
 }
+
+/* ---------- the sixth review: the build before «Не выбрано» rewrites the estimate ---------- */
+/** the drawing as the older build reads it from the base: what waits is stored as the word «TBD» in the size or the colour (`toStored`),
+ *  and the list of what waits is a field it does not know — so its count has no mark of it */
+const asOlder = <A extends object>(attrs: A): A => { const { tbd: _t, ...a } = toStored(attrs as never) as A & { tbd?: string }; return a as A; };
+const olderDrawing = (d: Drawing): Drawing => ({
+  ...d,
+  runs: d.runs.map((r) => ({ ...r, attrs: asOlder(r.attrs) })),
+  downspouts: d.downspouts.map(({ id, runId, atIn, ...x }) => ({ id, runId, atIn, ...asOlder(x) }) as Drawing["downspouts"][number]),
+});
+/** «Обновить смету» of the older build — its own code (test/support/olderBuild, main word for word) */
+const olderUpdate = (prev: EstimateDoc | undefined, p: Plan): EstimateDoc =>
+  olderDocWithLines(prev, olderLinesFromParts(computeGutterParts(toMeasurement(olderDrawing(drawingOf(p)))).parts, catalog, (x) => x.key, () => `old${n++}`, undefined, M) as never, M, () => newDoc(undefined), catalog, "Gutters");
+const dbFor = (e: unknown, p: Plan) => ({ catalog, company: undefined, estimates: [e], moduleData: { gutters: { measurements: [{ id: M, label: null, status: "ready", propertyId: "p1", leadId: null }], elements: toElements(drawingOf(p), M), revisions: [] } } }) as never;
+/** the supplier's order of the estimate as it is, signed now */
+/** (its lines say the version of the count that wrote them, as «Смета» of either build stamps it: the order counts by that one) */
+const stamped = (doc: EstimateDoc): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (isModule(l) ? { ...l, source: { ...(l.source as object), engineVersion: GUTTER_PARTS_VERSION } } : l)) })) }) as EstimateDoc;
+const orderOf = (doc0: EstimateDoc, p: Plan) => { const doc = stamped(doc0); const e = { id: "e-1", status: "approved", approval: { addonIds: [] }, doc }; return chosenEstimate({ estimateId: "e-1" }, dbFor(e, p), e as never).doc!; };
+const stock = (l: { source?: unknown }) => isModule(l) && (isGutter(l) || isPipe(l));
+const liveStock = (doc: EstimateDoc) => linesOf(doc).filter((l) => stock(l) && !(l.source as { gone?: boolean }).gone);
+const row5 = (l: Line) => [prop(l, "color"), String(l.quantity), l.unitPriceCents, !!l.optional];
+
+describe("#5314 the sixth review — the older build wrote the estimate (red before)", () => {
+  const P2 = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 100, a }, { id: "r2", ft: 40, a: b }] });
+  const P3 = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 100, a: WHITE }, { id: "r2", ft: 40, a }, { id: "r3", ft: 20, a: b }] });
+  const white = (l: Line) => isGutter(l) && !open(l);
+  /** the estimate and the supplier's order after r2 is answered «Brown» */
+  const both = (doc: EstimateDoc) => [g(update(doc, P2(WHITE, BROWN))), linesOf(orderOf(doc, P2(WHITE, BROWN))).filter(isGutter).map(row5).sort()];
+  it("the older build's own code writes an open size as the bare word and keeps no gutters with its lines", () => {
+    const doc = olderUpdate(undefined, P2(WHITE, NO_SIZE));
+    expect(linesOf(doc).filter(isGutter).map((l) => [prop(l, "size"), String(l.quantity), elsOfLine(l)]).sort()).toEqual([["5", "100", []], ["TBD", "40", []]]);
+    expect(linesOf(olderUpdate(undefined, P2(WHITE, NO_COLOR))).filter(isGutter).map((l) => prop(l, "color")).sort()).toEqual(["TBD", "white"]);
+  });
+  for (const [name, o] of [["colour", NO_COLOR], ["size (№3: the bare «TBD» is a line that waited)", NO_SIZE]] as const) {
+    const base = () => olderUpdate(undefined, P2(WHITE, o));
+    it(`${name}: «на выбор» of the line that waited stays with its gutter — the plain line is not «на выбор»`, () => {
+      const out = [["brown", "40", 193, true], ["white", "100", 193, false]];
+      expect(both(edit(base(), open, extra))).toEqual([out, out]);
+    });
+    it(`${name}: its hand price stays with its gutter`, () => {
+      const out = [["brown", "40", 900, false], ["white", "100", 193, false]];
+      expect(both(edit(base(), open, { unitPriceCents: 900 }))).toEqual([out, out]);
+    });
+    it(`${name}: a price typed into the plain line — one plain line, as typed`, () => {
+      const out = [["brown", "40", 193, false], ["white", "100", 777, false]];
+      expect(both(edit(base(), white, { unitPriceCents: 777 }))).toEqual([out, out]);
+    });
+    it(`${name}: a quantity typed into the plain line stays`, () => {
+      const out = [["brown", "40", 193, false], ["white", "110", 193, false]];
+      expect(both(edit(base(), white, { quantity: "110" }))).toEqual([out, out]);
+    });
+    it(`${name}: the plain line a person deleted is not back`, () => {
+      const out = [["brown", "40", 193, false]];
+      expect(both(edit(base(), white, null))).toEqual([out, out]);
+    });
+    it(`${name}: a quantity typed into the line that waited stays — while it waits, and with its one answer`, () => {
+      const typed = edit(base(), open, { quantity: "47" });
+      expect(g(update(typed, P2(WHITE, o))).map((x) => x[1]).sort()).toEqual(["100", "47"]);
+      const out = [["brown", "47", 193, false], ["white", "100", 193, false]];
+      expect(both(typed)).toEqual([out, out]);
+      expect(g(update(update(typed, P2(WHITE, o)), P2(WHITE, BROWN)))).toEqual(out);
+    });
+    it(`${name}: nothing typed — the estimate of the drawing, each foot once`, () => {
+      const out = [["brown", "40", 193, false], ["white", "100", 193, false]];
+      expect(both(base())).toEqual([out, out]);
+    });
+  }
+  it("№2: one line of two gutters «на выбор», one of them answered — it is «на выбор» still, in the estimate and in the order", () => {
+    const doc = edit(olderUpdate(undefined, P3(NO_COLOR, NO_COLOR)), open, extra);
+    const one = update(doc, P3(BROWN, NO_COLOR));
+    expect(g(one)).toEqual([["TBD", "20", 193, true], ["brown", "40", 193, true], ["white", "100", 193, false]]);
+    expect(g(update(one, P3(BROWN, BROWN)))).toEqual([["brown", "60", 193, true], ["white", "100", 193, false]]);
+    expect(linesOf(orderOf(doc, P3(BROWN, BROWN))).filter(isGutter).map(row5).sort()).toEqual([["brown", "60", 193, true], ["white", "100", 193, false]]);
+  });
+  it("no one reading — the decision goes nowhere: answered into a part that has a line (the plain line as it was), or with a gutter drawn since (the line is «нет в замере»)", () => {
+    // r2 answered «White»: the plain White line is the person's, the «на выбор» of the other line is not its
+    const doc = edit(olderUpdate(undefined, P2(WHITE, NO_COLOR)), open, extra);
+    const same = update(doc, P2(WHITE, WHITE));
+    expect(liveStock(same).map(row5)).toEqual([["white", "140", 193, false]]);
+    expect(linesOf(same).filter((l) => isGutter(l) && (l.source as { gone?: boolean }).gone).map((l) => [String(l.quantity), !!l.optional])).toEqual([["40", true]]);
+    // r2 answered «Brown» and another Brown gutter drawn since: the line's 40′ are r2's — the 30′ of the other are plain
+    const more = (ft: number): Plan => ({ runs: [...P2(WHITE, BROWN).runs, { id: "r3", ft, a: BROWN }] });
+    const told = [["brown", "30", 193, false], ["brown", "40", 193, true], ["white", "100", 193, false]];
+    expect(liveStock(update(doc, more(30))).map(row5).sort()).toEqual(told);
+    // (the order is of what the estimate sold: a gutter drawn after it is not in it)
+    expect(liveStock(orderOf(doc, more(30))).map(row5).sort()).toEqual(told.slice(1));
+    // … and of 40′ too: either may be the line's — neither is; all the Brown is plain, the line is «нет в замере»
+    const none = [["brown", "80", 193, false], ["white", "100", 193, false]];
+    expect(liveStock(update(doc, more(40))).map(row5).sort()).toEqual(none);
+    // the supplier's order is of what was sold, line by line as signed — there the 40′ sold at $9.00 are bought with their own line
+    // whichever of the two alike it is, and beside the plain line when the answer is its part: never lost
+    const priced = edit(olderUpdate(undefined, P2(WHITE, NO_COLOR)), open, { unitPriceCents: 900 });
+    expect(liveStock(update(priced, more(40))).map(row5).sort()).toEqual(none);
+    expect(liveStock(orderOf(priced, more(40))).map(row5).sort()).toEqual([["brown", "40", 900, false], ["white", "100", 193, false]]);
+    expect(liveStock(update(priced, P2(WHITE, WHITE))).map(row5)).toEqual([["white", "140", 193, false]]);
+    expect(liveStock(orderOf(priced, P2(WHITE, WHITE))).map(row5).sort()).toEqual([["white", "100", 193, false], ["white", "40", 900, false]]);
+    expect(linesOf(update(doc, more(40))).filter((l) => isGutter(l) && (l.source as { gone?: boolean }).gone).map((l) => [String(l.quantity), !!l.optional])).toEqual([["40", true]]);
+  });
+});
 
 describe("#5314 random chains (fixed seed)", () => {
   const CHAINS = 1000;
@@ -477,6 +581,117 @@ describe("#5314 random chains (fixed seed)", () => {
     expect(deletedSeen).toBeGreaterThan(CHAINS / 10);
     expect(handEdits).toBeGreaterThan(CHAINS);
   }, 120_000);
+
+  const REWRITES = 600;
+  it(`${REWRITES} chains where the older build (its own code) writes the estimate between the updates: each foot is counted once or its line is marked, a decision stays with its own gutters, a plain line nobody answered into is as it was`, () => {
+    let rewrites = 0, carried = 0, marked = 0, orders = 0;
+    const hand = (l: Line) => { const h = handChanges(l as never); return !!l.optional || h.price || h.name || h.qty; };
+    const waits = (l: { source?: unknown }) => keyOf(l).includes("TBD");
+    const kindOf = (l: { source?: unknown }) => (isGutter(l) ? "g" : "p");
+    for (let seed = 1; seed <= REWRITES; seed++) {
+      const c = chainOf(seed, true);
+      const r = rnd(seed * 31 + 7);
+      let p = c.plan;
+      const openEls = (plan: Plan, kind: string) => (kind === "g" ? plan.runs.filter((x) => isOpenA(x.a)).map((x) => x.id) : (plan.ds ?? []).filter((x) => isOpenA(x.a) && plan.runs.some((q) => q.id === x.run)).map((x) => x.id));
+      const elsNow = (plan: Plan) => [...plan.runs.map((x) => x.id), ...(plan.ds ?? []).filter((x) => plan.runs.some((q) => q.id === x.run)).map((x) => x.id)];
+      /** the parts of the drawing: the feet of each, and whose they are */
+      const partsOf = (plan: Plan) => {
+        const m = new Map<string, { qty: number; of: string[] }>();
+        for (const l of fresh(drawingOf(plan)).filter(stock)) m.set(keyOf(l), { qty: Number((l.source as { qty: string }).qty), of: [] });
+        for (const e of elsNow(plan)) { const own = ownFeet(plan, e); if (own) m.get(own.key)?.of.push(`${e}:${own.qty}`); }
+        return m;
+      };
+      // whose decisions there are: the gutters of the lines a person changed, and the plain parts they changed
+      const decidedEls = new Set<string>();
+      const decidedKeys = new Set<string>();
+      let deleted = false;
+      /** the lines of their own gutters, as the section remembers them (an older build keeps the line and not whose it is) */
+      const memOf = (d: EstimateDoc) => new Map((((d.options[0]!.sections ?? []) as { pins?: { i?: string; k: string; e: string[] }[] }[])[0]?.pins ?? []).flatMap((x) => (x.i && linesOf(d).some((l) => l.id === x.i && keyOf(l) === x.k) ? [[x.i, x.e] as const] : [])));
+      const person = (before: EstimateDoc, after: EstimateDoc, plan: Plan) => {
+        const now = new Map(linesOf(after).map((l) => [l.id, l]));
+        const mem = memOf(before);
+        for (const l of linesOf(before).filter(stock)) {
+          const x = now.get(l.id);
+          if (x && JSON.stringify([x.quantity, x.unitPriceCents, x.name, !!x.optional]) === JSON.stringify([l.quantity, l.unitPriceCents, l.name, !!l.optional])) continue;
+          if (!x) deleted = true;
+          // (a line of its own gutters is theirs after the older build too: the section remembers whose it is)
+          const own = elsOfLine(l).length ? elsOfLine(l) : (mem.get(l.id) ?? []);
+          if (own.length) for (const e of own) decidedEls.add(e);
+          else if (waits(l)) for (const e of openEls(plan, kindOf(l))) decidedEls.add(e);
+          else decidedKeys.add(keyOf(l));
+        }
+        for (const l of linesOf(after)) if (!linesOf(before).some((y) => y.id === l.id) && stock(l)) decidedKeys.add(keyOf(l)); // a copy is the person's own line
+      };
+      const decide = (doc: EstimateDoc, plan: Plan) => { const out = freeze(c.decide(doc, rnd(seed * 7919 + rewrites))); person(doc, out, plan); return out; };
+      let doc = freeze(r() < 0.5 ? olderUpdate(undefined, p) : update(undefined, p));
+      if (r() < 0.7) doc = decide(doc, p);
+      /** the drawing the estimate was last written from, by either build */
+      let seen = p;
+      let sold: { doc: EstimateDoc; changed: boolean } | undefined;
+      const at = Math.floor(r() * (c.ops.length + 1));
+      const step = (i: number) => {
+        if (i === at) {
+          // the older build opens the estimate and presses «Обновить»; the person may type into what it wrote
+          doc = freeze(olderUpdate(doc, p));
+          rewrites++;
+          seen = p;
+          if (r() < 0.6) doc = decide(doc, p);
+          sold = { doc, changed: false };
+        }
+      };
+      const newer = (where: string, before: Plan) => {
+        const was = doc;
+        const next = freeze(update(doc, p));
+        expect(update(next, p), `${where}: again`).toEqual(next);
+        const ls = linesOf(next);
+        expect(new Set(ls.map((l) => l.id)).size, `${where}: ids`).toBe(ls.length);
+        // each foot once: no part has more feet in its lines than the drawing has, and no line is of a part the drawing has not (it is marked)
+        const want = partsOf(p);
+        const have = new Map<string, number>();
+        // (a copy a person made is their own line, beside the count)
+        for (const l of liveStock(next)) if (!l.id.startsWith("copy-")) have.set(keyOf(l), (have.get(keyOf(l)) ?? 0) + Number((l.source as { qty: string }).qty));
+        for (const [k, q] of have) expect([k, q <= (want.get(k)?.qty ?? 0)], `${where}: feet twice or of nothing (${q} of ${want.get(k)?.qty ?? 0})`).toEqual([k, true]);
+        if (!deleted) for (const [k, x] of want) expect([k, have.get(k) ?? 0], `${where}: feet`).toEqual([k, x.qty]);
+        // a decision is on the lines of its own gutters, or of the part it was typed into
+        const may = new Set([...decidedKeys, ...[...decidedEls].flatMap((e) => ownFeet(p, e)?.key ?? [])]);
+        for (const l of liveStock(next)) if (hand(l)) expect([keyOf(l), may.has(keyOf(l))], `${where}: a decision on a line that is not its`).toEqual([keyOf(l), true]);
+        // a plain line of a part nothing was answered into or taken from is as it was
+        const parts0 = partsOf(before);
+        for (const l of liveStock(was)) {
+          // (the only line of its part: two lines of one part after the older build are its double count of a divided line — put right)
+          if (waits(l) || elsOfLine(l).length || memOf(was).has(l.id) || JSON.stringify(parts0.get(keyOf(l))) !== JSON.stringify(want.get(keyOf(l))) || !want.has(keyOf(l)) || liveStock(was).filter((y) => keyOf(y) === keyOf(l)).length > 1) continue;
+          const x = ls.find((y) => y.id === l.id);
+          expect([x?.id, String(x?.quantity), x?.unitPriceCents, x?.name, !!x?.optional], `${where}: the plain line ${keyOf(l)}`).toEqual([l.id, String(l.quantity), l.unitPriceCents, l.name, !!l.optional]);
+        }
+        if (ls.some((l) => stock(l) && (l.source as { gone?: boolean }).gone)) marked++;
+        if (liveStock(next).some((l) => hand(l) && !waits(l) && [...decidedEls].some((e) => ownFeet(p, e)?.key === keyOf(l)))) carried++;
+        doc = next;
+      };
+      c.ops.forEach((op, i) => {
+        step(i);
+        // (an answer is to what waits: another choice for what was chosen is a change of the drawing, as a longer gutter is)
+        const waited = op.kind === "run" ? isOpenA(p.runs.find((x) => x.id === op.el)?.a ?? {}) : op.kind === "ds" ? isOpenA((p.ds ?? []).find((x) => x.id === op.el)?.a ?? {}) : false;
+        p = apply(p, op);
+        if (sold && !waited) sold.changed = true;
+        if (r() < 0.6 || i === c.ops.length - 1) { newer(`seed ${seed} op ${i}`, seen); seen = p; }
+      });
+      step(c.ops.length);
+      newer(`seed ${seed} end`, seen);
+      // the supplier's order of what the older build wrote, answered since and nothing else changed: every foot sold is bought, none twice
+      const done = !p.runs.some((x) => isOpenA(x.a)) && !(p.ds ?? []).some((x) => isOpenA(x.a));
+      if (sold && !sold.changed && done) {
+        const feet = (d: EstimateDoc) => ["g", "p"].map((k) => liveStock(d).filter((l) => kindOf(l) === k).reduce((a, l) => a + Number((l.source as { qty: string }).qty), 0));
+        const order = orderOf(sold.doc, p);
+        expect(liveStock(order).some(waits), `seed ${seed}: the order waits for nothing`).toBe(false);
+        expect(feet(order), `seed ${seed}: the order's feet`).toEqual(feet(sold.doc));
+        orders++;
+      }
+    }
+    expect(rewrites).toBe(REWRITES);
+    expect(carried).toBeGreaterThan(REWRITES / 10);
+    expect(marked).toBeGreaterThan(0);
+    expect(orders).toBeGreaterThan(REWRITES / 20);
+  }, 240_000);
 
   it("600 chains with nothing open: the estimate is counted as before — the drawing's count changes nothing, the estimate keeps no memory of it", () => {
     for (let seed = 1; seed <= 600; seed++) {

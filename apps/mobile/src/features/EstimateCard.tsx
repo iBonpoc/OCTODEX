@@ -30,7 +30,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { identicalPair, ownAddons } from "@/features/estimate/compareOptions";
-import { SignBlock, SignConsent } from "@/features/SignBlock";
+import { SignBlock, SignConsent, useConsentShown } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -47,6 +47,7 @@ import { canServe } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { estimateLanguage, peopleOf } from "@/data/people";
+import type { ConsentShown } from "@/data/esign";
 import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { useRequiredForm } from "@/ui/requiredForm";
@@ -64,6 +65,8 @@ import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
+import { joinAddress } from "@/features/addressLine";
+import { ClientView } from "@/features/estimate/ClientView";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -90,7 +93,7 @@ import { mailtoHref, smsHref, telHref } from "@/features/contactLinks";
 export function estimateSubtitle(db: DB, e: Estimate): string {
   const customer = db.customers.find((c) => c.id === e.customerId);
   const property = db.properties.find((p) => p.id === e.propertyId);
-  return [customer?.name, [property?.address, property?.city].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  return [customer?.name, joinAddress(property?.address, property?.city)].filter(Boolean).join(" · ");
 }
 
 /**
@@ -1060,11 +1063,11 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
               key={e.customerId}
               defaultName={customer?.name ?? ""}
               onActive={onActive}
-              onSign={(name, svg) => {
+              onSign={(name, svg, shown) => {
                 haptics.success();
                 // #5243: another client at the very moment — never «signed»
                 if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId);
+                const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId, shown);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
@@ -1196,79 +1199,85 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, dim: why, onPress: () => go("email") }] : []),
     { key: "copy", title: t("est.menu.copyLink"), icon: "link", dim: why, onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
   ];
-  /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
-  const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${link.token}`) }] : [];
+  /** «Как увидит клиент ›» — a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10). What goes out
+   *  NOW (#5381): the editor's `ClientView` over the estimate as it stands — `/p/<token>` of one changed and not sent again says «being
+   *  updated» to everyone, its owner too. An old estimate without a document — its `/p/` page */
+  const [looking, setLooking] = useState(false);
+  const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => (e.doc ? setLooking(true) : router.push(`/p/${link.token}`)) }] : [];
   return (
-    <Sheet visible={visible} onClose={close} title={t("ue.send")} help={{ body: t("c5280.sheet.sendEstimate") }}>
-      <View style={{ gap: space[3] }}>
-        <T v="caption" tone="mut">
-          {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
-        </T>
-        {/* #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать»): the estimate in the red — a `warn` line here, never a second
-            window at the send (DS Б3); only for who sees costs */}
-        {loss ? (
-          <View testID="send-loss">
-            <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
-          </View>
-        ) : null}
-        {twins ? (
-          <StatusNote
-            tone="warn"
-            testID="send-same"
-            action={
-              isEstimateEditable(e.status)
-                ? {
-                    label: t("ue.edit"),
-                    testID: "send-same-edit",
-                    onPress: () => {
+    <>
+      {e.doc ? <ClientView visible={looking} estimateId={e.id} existing={e} doc={e.doc} title={e.title} customer={customer} property={store.db.properties.find((p) => p.id === e.propertyId)} leadId={e.leadId} onClose={() => setLooking(false)} /> : null}
+      <Sheet visible={visible} onClose={close} title={t("ue.send")} help={{ body: t("c5280.sheet.sendEstimate") }}>
+        <View style={{ gap: space[3] }}>
+          <T v="caption" tone="mut">
+            {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
+          </T>
+          {/* #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать»): the estimate in the red — a `warn` line here, never a second
+              window at the send (DS Б3); only for who sees costs */}
+          {loss ? (
+            <View testID="send-loss">
+              <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
+            </View>
+          ) : null}
+          {twins ? (
+            <StatusNote
+              tone="warn"
+              testID="send-same"
+              action={
+                isEstimateEditable(e.status)
+                  ? {
+                      label: t("ue.edit"),
+                      testID: "send-same-edit",
+                      onPress: () => {
+                        close();
+                        router.push(`/estimate/new?id=${e.id}&option=${twins[1].id}`);
+                      },
+                    }
+                  : undefined
+              }
+            >
+              {t("est5146.var.twins", { a: twins[0].name, b: twins[1].name })}
+            </StatusNote>
+          ) : null}
+          {issues ? (
+            <SendCheck
+              id="send-check"
+              onChoose={chooseOf(estimateNotes(store.db, e), close)}
+              issues={issues.issues}
+              notes={notes}
+              canForce={issues.canForce}
+              optionName={optionNameOf(e.doc)}
+              onEdit={
+                isEstimateEditable(e.status)
+                  ? () => {
                       close();
-                      router.push(`/estimate/new?id=${e.id}&option=${twins[1].id}`);
-                    },
-                  }
-                : undefined
-            }
-          >
-            {t("est5146.var.twins", { a: twins[0].name, b: twins[1].name })}
-          </StatusNote>
-        ) : null}
-        {issues ? (
-          <SendCheck
-            id="send-check"
-            onChoose={chooseOf(estimateNotes(store.db, e), close)}
-            issues={issues.issues}
-            notes={notes}
-            canForce={issues.canForce}
-            optionName={optionNameOf(e.doc)}
-            onEdit={
-              isEstimateEditable(e.status)
-                ? () => {
-                    close();
-                    router.push(`/estimate/new?id=${e.id}`);
-                  }
-                : undefined
-            }
-            onForce={() => setForce(true)}
-          />
-        ) : (
-          <>
-            <View testID="send-preview">
-              <Card>
-                <T v="body" numberOfLines={3}>{preview}</T>
-              </Card>
-            </View>
-            {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
-            {/* the group's own head (DS §12 GroupedList; «Одна ДС» №4), not a free text line */}
-            <View style={{ gap: rhythm.headGap }}>
-              <GroupHead title={t("ue.sendWays.title")} />
-              <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
-            </View>
-          </>
-        )}
-        {store.mode === "demo" ? (
-          <StatusNote tone="warn">{t("ue.demoLink")}</StatusNote>
-        ) : null}
-      </View>
-    </Sheet>
+                      router.push(`/estimate/new?id=${e.id}`);
+                    }
+                  : undefined
+              }
+              onForce={() => setForce(true)}
+            />
+          ) : (
+            <>
+              <View testID="send-preview">
+                <Card>
+                  <T v="body" numberOfLines={3}>{preview}</T>
+                </Card>
+              </View>
+              {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
+              {/* the group's own head (DS §12 GroupedList; «Одна ДС» №4), not a free text line */}
+              <View style={{ gap: rhythm.headGap }}>
+                <GroupHead title={t("ue.sendWays.title")} />
+                <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
+              </View>
+            </>
+          )}
+          {store.mode === "demo" ? (
+            <StatusNote tone="warn">{t("ue.demoLink")}</StatusNote>
+          ) : null}
+        </View>
+      </Sheet>
+    </>
   );
 }
 
@@ -1378,12 +1387,13 @@ function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce
 }
 
 /** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
-function LegacySign({ company, onSign }: { company: string | null | undefined; onSign: (path: string) => void }) {
+function LegacySign({ company, onSign }: { company: string | null | undefined; onSign: (path: string, shown: ConsentShown) => void }) {
+  const shown = useConsentShown();
   const [consent, setConsent] = useState(false);
   return (
     <SignConsent company={company} value={consent} onChange={setConsent}>
       <StackBackGestureOff />
-      <SignaturePad consent="est.signConsent" onConfirm={onSign} />
+      <SignaturePad consent="est.signConsent" onConfirm={(path) => onSign(path, shown)} />
     </SignConsent>
   );
 }
@@ -1445,10 +1455,10 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
                 <LegacySign
                   company={companyForPortal(store.db, store.companyName ?? "").name}
                   key={e.customerId}
-                  onSign={(path) => {
+                  onSign={(path, shown) => {
                     haptics.success();
                     if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                    toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
+                    toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId, shown));
                   }}
                 />
               </I18nOverride>

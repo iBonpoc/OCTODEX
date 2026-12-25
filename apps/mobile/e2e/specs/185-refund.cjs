@@ -52,6 +52,7 @@ exports.run = async (h) => {
   await sheet.getByRole("radio", { name: "Уступка клиенту" }).click();
   await next.click();
   await sheet.getByTestId("refund-confirm").waitFor({ timeout: 3000 });
+  h.expect(/отдайте деньги клиенту сами/.test(await sheet.getByTestId("refund-confirm").innerText()), "cash / check: a record, never «the money goes to the client»");
   h.expect(/Это нельзя отменить/.test(await sheet.innerText()), "it says it cannot be undone");
   h.expect((await h.db()).payments.find((x) => x.id === pay.id).amountCents === pay.amountCents, "nothing changed before the confirmation");
   await h.shot("confirm");

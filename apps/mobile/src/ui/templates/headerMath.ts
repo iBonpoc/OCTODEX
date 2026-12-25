@@ -5,10 +5,11 @@
  *
  * Root of a tab (0–64): the 13 line fades 0–24; the big block stands still for the first 16 (`hold`) and then goes up with the page —
  * «уезжает вверх на 48» on 16–64; the 30 title shrinks to `foldScale` on 16–64 and fades on 40–64; the small title in the row comes
- * in on 40–64 (and slides 8 → 0); the row's plate + line fade in on 48–64; the avatar 40 → 36. Folded from 64.
+ * in on 40–64 (and slides 8 → 0); the avatar 40 → 36 on 48–64. Folded from 64. The row's plate + line — on every kind as soon as
+ * the page goes under the row (`plateAt`, #5372).
  * Object (0–112): the quick actions fade 0–48 and go up 12; the two lines right of the rule fade 32–72; the name waits on 0–56
  * (`hold`), then shrinks 56–112 (30 → 17), goes up into the row and right to the place right of «←» (`shiftX` 48), fades 80–112
- * while the small one comes in; the parent's word fades 56–80; the plate 96–112; «＋» leaves the row 96–112 (into «⋯»).
+ * while the small one comes in; the parent's word fades 56–80; «＋» leaves the row 96–112 (into «⋯»).
  * Nothing is drawn over the row: the big block is cut at the row's bottom (`bigClip`) — it goes UNDER the row, never over «←», the
  * avatar or the small title, at every `y`.
  * Let go between the ends: the nearer end (the half 32 / 56), `durBase` easeOut; a fling down folds at once. Reduce Motion: no shift
@@ -42,6 +43,20 @@ export function fitScale(nat: number, room: number, min: number = font.fitMinSca
   "worklet";
   if (!(nat > 0) || !(room > 0) || room >= nat - 0.5) return 1;
   return Math.max(min, room / nat);
+}
+
+/**
+ * #5377: may the big title and its «⌄» / «?» be shown — its width measured, the line's room known, and for a wrapped name its
+ * widest line too. Before that the title is one long line in a narrow box and the marks would stand on its letters.
+ */
+export function fitReady(nat: number, room: number, wrap: boolean, shareKnown: boolean): boolean {
+  return nat > 0 && room > 0 && (!wrap || shareKnown);
+}
+
+/** #5280: how much of a wrapped name's box its widest line takes (0…1); nothing measured — all of it */
+export function widestShare(lines: readonly number[], box: number): number {
+  const widest = Math.max(0, ...lines);
+  return box > 0 && widest > 0 ? Math.min(1, widest / box) : 1;
 }
 
 /**
@@ -144,6 +159,15 @@ export interface HeaderFrame {
 const OPEN: HeaderFrame = { kick: 1, title: 1, titleScale: 1, titleY: 0, titleX: 0, sub: 1, actions: 1, actionsY: 0, mini: 0, miniY: H.root.miniShift, plate: 0, plus: 1, demoDot: 0, avatarScale: 1 };
 
 /**
+ * #5372: the folded row's ground at scroll `y` — as soon as the page goes under the row (a quarter of `bar`), on every kind: the
+ * row's words are never read over the page's words, whatever stands under the row and however fast it came there.
+ */
+export function plateAt(y: number, reduce = false): number {
+  "worklet";
+  return reduce ? (y > 0 ? 1 : 0) : ramp(y, 0, H.bar / 4);
+}
+
+/**
  * The look at scroll `y`. `reduce` (Reduce Motion): the parts are only 0 or 1 by the half — the caller fades between them in
  * `durFast` — and nothing moves or scales.
  */
@@ -152,18 +176,16 @@ export function headerFrame(kind: HeaderKind, y: number, reduce = false, holdMax
   const yy = y > 0 ? y : 0;
   if (kind === "editor") {
     // one line, never folds: the plate only says the page went under it
-    const plate = reduce ? (y > 0 ? 1 : 0) : ramp(y, 0, H.bar / 4);
-    return { ...OPEN, kick: 1, mini: 1, miniY: 0, plate, plus: 1 };
+    return { ...OPEN, kick: 1, mini: 1, miniY: 0, plate: plateAt(y, reduce), plus: 1 };
   }
   if (reduce) {
     const past = y >= foldHalf(kind) ? 1 : 0;
     const off = 1 - past;
-    return { kick: off, title: off, titleScale: 1, titleY: 0, titleX: 0, sub: off, actions: off, actionsY: 0, mini: past, miniY: 0, plate: past, plus: kind === "object" ? off : 1, demoDot: past, avatarScale: 1 };
+    return { kick: off, title: off, titleScale: 1, titleY: 0, titleX: 0, sub: off, actions: off, actionsY: 0, mini: past, miniY: 0, plate: plateAt(y, true), plus: kind === "object" ? off : 1, demoDot: past, avatarScale: 1 };
   }
   if (kind === "root") {
     const r = H.root;
     const kick = 1 - ramp(y, 0, r.kickEnd);
-    const plate = ramp(y, r.plateFrom, r.end);
     return {
       kick,
       title: 1 - ramp(y, r.titleFadeFrom, r.end),
@@ -175,10 +197,10 @@ export function headerFrame(kind: HeaderKind, y: number, reduce = false, holdMax
       actionsY: 0,
       mini: ramp(y, r.miniFrom, r.end),
       miniY: lerp(r.miniShift, 0, ramp(y, r.miniFrom, r.end)),
-      plate,
+      plate: plateAt(y),
       plus: 1,
       demoDot: 1 - kick,
-      avatarScale: lerp(1, H.avatarFold, plate),
+      avatarScale: lerp(1, H.avatarFold, ramp(y, r.avatarFrom, r.end)),
     };
   }
   const o = H.object;
@@ -195,7 +217,7 @@ export function headerFrame(kind: HeaderKind, y: number, reduce = false, holdMax
     actionsY: -o.actionsShift * actionsP,
     mini: ramp(y, o.miniFrom, o.end),
     miniY: lerp(o.miniShift, 0, ramp(y, o.miniFrom, o.end)),
-    plate: ramp(y, o.plateFrom, o.end),
+    plate: plateAt(y),
     plus: 1 - ramp(y, o.plusFrom, o.end),
     demoDot: 1 - parent,
     avatarScale: 1,
@@ -268,7 +290,8 @@ export function foldStage(kind: HeaderKind, y: number): 0 | 1 | 2 {
 
 /**
  * Reduce Motion: between the open and the folded look by `p` (0 … 1, the caller's fade of `durFast` started at the half) — only the
- * opacities mix; the scale, the slides and the avatar stay as they are (1 / 0) in both looks, so nothing moves.
+ * opacities mix; the scale, the slides and the avatar stay as they are (1 / 0) in both looks, so nothing moves. The row's two words
+ * stand in one place (#5372): the parent's is gone by the middle of the fade, only then the small title comes (and back the same way).
  */
 export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
   "worklet";
@@ -280,7 +303,7 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
     return x + (z - x) * q;
   };
   return {
-    kick: m(a.kick, b.kick),
+    kick: a.kick * Math.max(0, 1 - 2 * q),
     title: m(a.title, b.title),
     titleScale: 1,
     titleY: 0,
@@ -288,7 +311,7 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
     sub: m(a.sub, b.sub),
     actions: m(a.actions, b.actions),
     actionsY: 0,
-    mini: m(a.mini, b.mini),
+    mini: b.mini * Math.max(0, 2 * q - 1),
     miniY: 0,
     plate: m(a.plate, b.plate),
     plus: m(a.plus, b.plus),
@@ -304,7 +327,8 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
  */
 export function frameNow(kind: HeaderKind, y: number, reduce: boolean, fade: number, holdMax?: number): HeaderFrame {
   "worklet";
-  return reduce && kind !== "editor" ? reducedFrame(kind, fade) : headerFrame(kind, y, reduce, holdMax);
+  // the plate follows the scroll, not the fade: a jump puts the page under the row before the fade has run (#5372)
+  return reduce && kind !== "editor" ? { ...reducedFrame(kind, fade), plate: plateAt(y, true) } : headerFrame(kind, y, reduce, holdMax);
 }
 
 /**

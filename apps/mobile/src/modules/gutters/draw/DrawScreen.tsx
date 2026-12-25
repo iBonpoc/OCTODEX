@@ -123,7 +123,7 @@ import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementS
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
 import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
-import { localUndo } from "@/data/undo";
+import { localUndo, withAfter } from "@/data/undo";
 import { drawingChecks, markOk, PUT_CODES, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
@@ -1904,11 +1904,12 @@ function DrawCanvas() {
       // a sent estimate is what the client has: not touched here, its own «Обновить» asks (recountsNow)
       const r = row && ready && recountsNow(store.db, row.m.id) ? estimateFromDrawing(store, row.m, row.elements) : null;
       const sent = ready && !r;
-      toast.show([(r?.ok ? recountedText(t, r.recounted) : null) ?? said ?? t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), sent ? t("mod.gutters.open.sentKept") : ""].filter(Boolean).join(". "), localUndo(() => {
-        if (r?.ok) r.undo?.();
+      // the drawing goes back only with its estimate: too late for the estimate — neither does, and the toast says so (#5386)
+      const back = localUndo(() => {
         setNewDefaults(storeRef.current, mm.id, nd);
         void saver.flush(mm, toElements(before, mm.id)).then(() => restoreStatus(storeRef.current, mm.id, status));
-      }));
+      });
+      toast.show([(r?.ok ? recountedText(t, r.recounted) : null) ?? said ?? t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), sent ? t("mod.gutters.open.sentKept") : ""].filter(Boolean).join(". "), r?.ok ? withAfter(r.undo, back) : back);
       return go();
     }
     // by itself on the way out: never with a question over the screen left — then the lead's step «Сделать смету» asks (#4841)

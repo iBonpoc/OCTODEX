@@ -17,7 +17,7 @@ import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
 import { countable } from "./canvas/undecided";
 import { linesFromParts, openKey, settleLots, waitedForChoice, type LineSource, type ModuleLine } from "./estimate";
-import { deletedOf, ofMeasurement } from "./deletedLines";
+import { deletedOf, ofMeasurement, withLots } from "./deletedLines";
 import { drawingCount } from "./drawingCount";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
@@ -136,19 +136,24 @@ export function chosenEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate
   });
   const added = new Set(e.approval?.addonIds ?? []);
   const kept = (l: { source?: unknown }) => Array.isArray((l.source as LineSource | undefined)?.els);
-  const options = e.doc.options.map((o) => {
+  const options = e.doc.options.map((o0) => {
+    const o = next.reduce((x, m) => withLots(x, m.id), o0);
     // taken or not is the client's decision on the line: a taken extra joins the obligatory lines of its part, never one not taken
     let lines = o.lines.map((l) => (l.optional && added.has(l.id) ? { ...l, optional: false } : l));
     for (const m of next) {
       const mine = lines.filter((l) => ofMeasurement(l, m.id)) as Ours[];
-      const { lines: to } = settleLots(mine, m.lines, m.drawing, db.catalog, deletedOf(o, m.id), lines.map((l) => l.id));
+      const { lines: to } = settleLots(mine, m.lines, m.drawing, db.catalog, deletedOf(o, m.id, o0), lines.map((l) => l.id), true);
       // a line that never waited and took no other in is as signed (the drawing may have changed since: that is a change order's)
       lines = lines.flatMap((l) => {
         const now = to.get(l.id) as typeof lines | undefined;
         return !now || (!kept(l) && !waitedForChoice(l) && now.length === 1 && !kept(now[0]!)) ? [l] : now;
       });
     }
-    return { ...o, lines: lines.filter((l) => !waitedForChoice(l)) };
+    // what still waits is not bought (the order itself waits: `purchaseHold`). A line that waited when nothing in its drawing waits any more,
+    // and that no gutter could be told to be its (an older build wrote the estimate and the drawing changed since), stays as signed: seen
+    // in the order, never dropped in silence
+    const settled = new Set(next.filter((m) => !m.drawing?.open?.length).map((m) => m.id));
+    return { ...o, lines: lines.filter((l) => !waitedForChoice(l) || settled.has(String((l.source as LineSource).measurementId))) };
   });
   return { ...e, doc: { ...e.doc, options } };
 }

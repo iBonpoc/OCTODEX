@@ -21,7 +21,7 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
-import { deletedOf, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { drawingCount } from "./drawingCount";
@@ -377,8 +377,9 @@ export function docWithLines(prev: EstimateDoc | undefined, next: readonly Modul
   const sec = (d: EstimateDoc): EstimateDoc => ({ ...d, options: d.options.map((o) => withKeys(section ? withSection(o, measurementId, section) : o, measurementId, memo.get(o.id))) });
   const memo = new Map<string, Memo>();
   const other = (l: ModuleLine) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId);
-  const sync = <O extends EstimateDoc["options"][number]>(o: O): O => {
-    const gone = deletedOf(o, measurementId);
+  const sync = <O extends EstimateDoc["options"][number]>(o0: O): O => {
+    const o = withLots(o0, measurementId);
+    const gone = deletedOf(o, measurementId, o0);
     const r = resyncAll(o.lines as ModuleLine[], next, other, catalog, gone, drawing);
     memo.set(o.id, { keys: new Set([...gone.keys, ...r.dropped]), gone: r.gone, hq: r.hq });
     if (r.recounted.length) onRecounted?.(r.recounted);

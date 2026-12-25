@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { logoBox } from "@/features/logoBox";
 import { joinAddress } from "@/features/addressLine";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Platform, View } from "react-native";
@@ -11,6 +12,7 @@ import { useStore } from "@/data/store";
 import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
+import type { ConsentShown } from "@/data/esign";
 import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
@@ -238,15 +240,15 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   const tot = optionTotals(doc, withAddons(base, addons));
   const deposit = approved ? data.approval!.depositCents ?? tot.deposit : tot.deposit;
 
-  const sign = async (name: string, svg: string) => {
+  const sign = async (name: string, svg: string, shown: ConsentShown) => {
     // the office's preview never signs: the client signs by the link (the server refuses a member's portal signature too)
     if (data.preview) return;
     setBusy(true);
     try {
       if (data.source === "local" && data.estimateId) {
-        store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" }, store.db.estimates.find((x) => x.id === data.estimateId)?.customerId ?? "");
+        store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" }, store.db.estimates.find((x) => x.id === data.estimateId)?.customerId ?? "", shown);
       } else {
-        setRemote(await acceptPortal(token, { optionId: base.id, addonIds: addons, signer: name, svg }));
+        setRemote(await acceptPortal(token, { optionId: base.id, addonIds: addons, signer: name, svg, shown }));
       }
     } catch (e) {
       toast.show(portalFail(t, e));
@@ -466,6 +468,10 @@ function ExpiredPage({ data, back }: { data: PortalData; back?: () => void }) {
 }
 
 function CompanyHeader({ company }: { company: PortalData["company"] }) {
+  const [logo, setLogo] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    if (company.logo) Image.getSize(company.logo, (w, h) => setLogo({ w, h }), () => undefined);
+  }, [company.logo]);
   const lines = [
     company.address,
     ...company.contacts.map((x) => [[x.name, x.title].filter(Boolean).join(", "), x.phone].filter(Boolean).join(" · ")),
@@ -479,7 +485,7 @@ function CompanyHeader({ company }: { company: PortalData["company"] }) {
     <Card>
       <RowView style={{ alignItems: "flex-start" }}>
         {company.logo ? (
-          <Image source={{ uri: company.logo }} style={{ width: component.logo / 2, height: component.logo / 2, borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
+          <Image testID="portal-logo" source={{ uri: company.logo }} resizeMode="contain" style={{ ...logoBox(logo?.w, logo?.h), borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
         ) : null}
         <View style={{ flex: 1, gap: space[1] }}>
           {lines.map((l, i) => (
