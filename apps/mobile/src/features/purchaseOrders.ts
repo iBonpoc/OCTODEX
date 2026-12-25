@@ -511,7 +511,7 @@ export const isEmptyDraft = (o: Pick<PurchaseOrder, "status" | "lines" | "jobId"
   o.status === "draft" && !o.lines.length && !!o.jobId && !o.note && !o.neededOn;
 
 /** a line's note as the supplier and the screen read it: «… code not set» is our own gap, not his (the colour is in the name, in words) */
-export const lineNote = (note: string | undefined): string => (note ?? "").replace(/(^|, )[^,·]*? code not set(?=, |$)/g, "").replace(/^, /, "");
+export const shownNote = (note: string | undefined): string => (note ?? "").replace(/(^|, )[^,·]*? code not set(?=, |$)/g, "").replace(/^, /, "");
 
 /** a line bought in another unit than the item is counted in, with no pack size: how many packs it takes is not known */
 export const packUnknown = (l: Pick<PurchaseOrderLine, "checkPack" | "unit" | "itemUnit">): boolean => l.checkPack && !!l.itemUnit && word(l.unit) !== word(l.itemUnit);

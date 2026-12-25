@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { rowOver, rowReceived, rowSupplier, rowWanted } from "../src/features/jobMaterialsView";
-import { isEmptyDraft, lineLeft, lineNote, packUnknown } from "../src/features/purchaseOrders";
+import { isEmptyDraft, lineLeft, shownNote, packUnknown } from "../src/features/purchaseOrders";
 
 const row = (over: object) => ({ item: { id: "i", unit: "ft" }, need: "8", skipped: false, over: "0", ready: true, draftIds: [], inOrders: [], ...over }) as never;
 const db = (orders: object[]) => ({ purchaseOrders: orders }) as never;
@@ -44,10 +44,10 @@ describe("unit:stock90Walk", () => {
     expect(isEmptyDraft({ ...o, lines: [{} as never] })).toBe(false);
   });
   it("6: «… code not set» is not said; the pack is asked about only where the number depends on it", () => {
-    expect(lineNote("color code not set")).toBe("");
-    expect(lineNote("part of a set, color code not set")).toBe("part of a set");
-    expect(lineNote("color code not set, galvanized")).toBe("galvanized");
-    expect(lineNote("galvanized")).toBe("galvanized");
+    expect(shownNote("color code not set")).toBe("");
+    expect(shownNote("part of a set, color code not set")).toBe("part of a set");
+    expect(shownNote("color code not set, galvanized")).toBe("galvanized");
+    expect(shownNote("galvanized")).toBe("galvanized");
     expect(packUnknown({ checkPack: true, unit: "box", itemUnit: "ea" })).toBe(true);
     expect(packUnknown({ checkPack: true, unit: "ea", itemUnit: "ea" })).toBe(false);
     expect(packUnknown({ checkPack: false, unit: "box", itemUnit: "ea" })).toBe(false);

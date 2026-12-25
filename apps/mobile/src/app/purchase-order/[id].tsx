@@ -19,7 +19,7 @@ import { CatalogPicker } from "@/features/estimatePickers";
 import { SupplierPicker } from "@/features/SupplierParts";
 import { isUnreadOrder } from "@/data/purchaseOrderVersion";
 import { useConfirm } from "@/ui/confirmDialog";
-import { lineLeft, lineNote, packUnknown, canEditOrders, canReceive, fillCostsFromCatalog, isoDate, lineOfItem, linesEditable, linesWithoutCost, packCost, variantAsk, type VariantAsk, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
+import { lineLeft, shownNote, packUnknown, canEditOrders, canReceive, fillCostsFromCatalog, isoDate, lineOfItem, linesEditable, linesWithoutCost, packCost, variantAsk, type VariantAsk, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
 import { poHtml } from "@/features/poPdf";
 import { poTaxPpm } from "@/features/purchaseOrderRows";
 import { QtyField, RatePctField, useWrongNumbers } from "@/features/fields";
@@ -507,7 +507,7 @@ export default function PurchaseOrderScreen() {
               <View style={{ flex: 1 }}>
                 <T v="body">{l.name}</T>
                 <T v="caption" tone="mut">
-                  {[l.supplierSku, lineNote(l.note), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
+                  {[l.supplierSku, shownNote(l.note), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
                 </T>
                 {unpricedLines.includes(l) ? (
                   <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>
