@@ -433,8 +433,9 @@ export default function JobScreen() {
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
-    ...(j.status !== "done" && (store.role === "director" || store.role === "dispatcher")
-      ? [{ key: "cancel", label: t("job.cancel.menu"), icon: "close" as const, destructive: true, dim: !!cancelBlocked, testID: "job-act-cancel" }]
+    // #5432: a done one keeps it too — pale, the press says why (rule 33); its sheet is its own question (`ownAsk`)
+    ...(store.role === "director" || store.role === "dispatcher"
+      ? [{ key: "cancel", label: t("job.cancel.menu"), icon: "close" as const, destructive: true, ownAsk: true, dim: !!cancelBlocked, testID: "job-act-cancel" }]
       : []),
     ...lookItems(look, t, "job"),
   ];

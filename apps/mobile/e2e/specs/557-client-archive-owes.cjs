@@ -1,7 +1,7 @@
 /**
  * e2e 557 — a client who owes is not made inactive (#3044, spec 04 §4; the word «Неактивный» — founder #3040). Every view, the director:
  * - David Kim (c2, an overdue invoice): in the header's status sheet «Неактивный» is pale with «Должен $… — неактивным после оплаты»,
- *   a tap does nothing; the list's swipe has no «в архив» for him;
+ *   a tap does nothing; the list's swipe keeps «в архив» pale, the press says why (#5432);
  * - a paid-up client becomes «Неактивный» from the header and comes back «Активный» (the manual move back, map §5).
  * By testID / roles; waits on what it checks.
  */
@@ -47,7 +47,7 @@ exports.run = async (h) => {
     await pressEscUntilClosed(p);
     return has;
   };
-  h.expect(!(await swipeArchive(debtor)), "the debtor's swipe has no «в архив»");
+  h.expect(await swipeArchive(debtor), "the debtor's swipe keeps «в архив», pale (#5432)");
   h.expect(await swipeArchive(free), "the paid-up client's swipe has «в архив»");
 
   // the paid-up client: inactive and back

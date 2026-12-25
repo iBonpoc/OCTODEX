@@ -118,7 +118,8 @@ export function useClientFacts(c: Customer) {
   const status = statusOf(c);
   const state: ClientState = clientStateOf(status, { owesCents: office ? m.owesCents : 0, jobs: r.jobs.length, paidCents: office ? m.paidTotalCents : 0, toBillCents });
   const advanceCents = office ? (db.advances ?? []).filter((a) => a.customerId === c.id).reduce((s, a) => s + a.amountCents, 0) : 0;
-  const hasMoney = office && (r.invoices.length > 0 || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0 || (db.creditNotes ?? []).some((n) => n.customerId === c.id));
+  // #5432: a client whose only invoice is voided keeps «Счета» (it lists the voided ones)
+  const hasMoney = office && (r.invoices.length > 0 || (db.voidInvoices ?? []).some((i) => i.customerId === c.id) || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0 || (db.creditNotes ?? []).some((n) => n.customerId === c.id));
   const nextVisit = visits.find((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0);
   // the tech's own visit of today or tomorrow: his «В путь»
   const techVisit = !office ? visits.find((v) => isOpenVisit(v) && [0, 1].includes(dayOffsetOf(isoDayKey(v.start))) && v.jobId) : undefined;
