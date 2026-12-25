@@ -210,7 +210,8 @@ export interface Job {
   /** #5146: the server gave it without its sum (a technician). `amountCents` is then only what is still to take on its contract (the server's
    *  visit_dues): what a visit takes is counted from it as before, also after an extra signed on site; never shown as the job's sum */
   amountHidden?: true;
-  /** with amountHidden: by how much the job is billed above its sum — nothing to take until an extra covers it */
+  /** a tech's phone only: with amountHidden — by how much the job is billed above its sum, nothing to take until an extra covers it; #5161: also
+   *  how much a refund takes off the final he makes (visit_dues is already less by it) */
   overbilledCents?: number;
   /** wave П-2a: tax of a job without an estimate (server: jobs.tax_enabled / tax_rate_bps); an exempt client → off */
   taxEnabled?: boolean;
@@ -1176,6 +1177,9 @@ export interface Invoice {
   onItsWay?: true;
   /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
   creditedCents?: number;
+  /** #5161 part 4, the cloud's phone only: of creditedCents — the refund this phone counted off an invoice it has just issued; its notes and
+   *  rows are the server's, and the server's copy of the invoice comes without this mark */
+  creditHereCents?: number;
   dueDate: string;
   paidAt?: string;
   method?: PaymentMethod;

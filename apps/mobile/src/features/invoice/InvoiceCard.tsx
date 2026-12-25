@@ -9,7 +9,8 @@ import { hidesPrices } from "@/features/techPrices";
 import { canOpen } from "@/nav/roles";
 import { rhythm, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import type { Invoice } from "@/data/types";
+import type { CreditNote, Invoice } from "@/data/types";
+import { sumCents } from "@octo/estimating-engine";
 import { useI18n } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal } from "@/cloud/portal";
@@ -18,7 +19,7 @@ import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/fea
 import { invoiceLanguage, invoiceRemindLanguage, peopleOf } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
-import { invoiceBalance, invoiceState } from "@/features/invoiceStatus";
+import { invoiceBalance, invoiceState, moneyIn } from "@/features/invoiceStatus";
 import { remindersOf } from "@/features/invoiceRemind";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
@@ -26,6 +27,7 @@ import { propertyTitle } from "@/features/properties";
 import { useVoidInvoice } from "@/features/invoice/VoidInvoice";
 import { initialsOf, invoiceStep } from "@/features/invoice/moneySummary";
 import { useInvoiceRemind } from "@/features/invoice/useRemind";
+import { dueNotSure } from "@/features/payments/creditNote";
 import { PaySheet } from "@/features/payments/PaySheet";
 import { Button } from "@/ui/controls";
 import { GroupRow, GroupedList, ListGroup } from "@/ui/groupedList";
@@ -52,7 +54,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
 import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "@/features/changeOrder/contractParts";
 import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
-import { creditText, finalLess } from "@/features/contractKind";
+import { creditsAhead, creditText, finalLess } from "@/features/contractKind";
 import { tFor } from "@/i18n/translate";
 import { docMoney } from "@/features/docPdf";
 
@@ -110,11 +112,13 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // #5062: the invoice (its PDF and the message that brings it) keeps the language it went in; a reminder is a new message
   const lang = invoiceLanguage(db, inv);
   const remindLang = invoiceRemindLanguage(db, inv);
-  const msg = () => invoiceMessage(db, inv, company, lang, link);
+  // #5161: the server has not answered yet, a refund may come off it — the client is told no sum, the card says it is not final
+  const notSure = dueNotSure(db, inv, store.mode);
+  const msg = () => invoiceMessage(db, inv, company, lang, link, notSure);
   // #1883 C-18: a window that did not open says so (it was silent)
   const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
   const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
-  const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang, payUrl: link }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
+  const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang, payUrl: link, notSure: !!notSure }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
   // #2017: no way to pay filled in — the office is told before it sends; only the director can fill them in
   const noHow = balance > 0 && !paymentHow(db, t) && canOpen(store.role, "/company/documents");
   const howHint = (inSheet: boolean) =>
@@ -163,9 +167,10 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
     const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
     const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
-    const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
+    const again = invoiceMessage(db, inv, company, remindLang, link, notSure);
+    const full = notSure ? again.text : link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
     // #1883 C-18: logged only once the window opened; no «Вернуть»: the message has left by the phone's own app (rule 5)
-    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, invoiceMessage(db, inv, company, remindLang, link).subject, full),
+    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, again.subject, full),
       () => {
         store.remindInvoice(inv.id, ch);
         toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
@@ -267,20 +272,37 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const what = invoiceTitle(inv, t);
   const whatInLine = what === inv.title?.trim() ? what : what.charAt(0).toLocaleLowerCase() + what.slice(1);
   const pdfSquare = { icon: "doc" as const, a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" };
+  // #5161: the refund taken off it — its own rows, never «Оплачено»; each opens its note. One whose note this person does not read — the sum alone
+  const noMoney = paid && !inv.amountHidden && inv.totalCents > 0 && moneyIn(inv) === 0 && (inv.creditedCents ?? 0) > 0;
+  const deducted = noPrice || !inv.creditedCents ? [] : creditsAhead(db).creditApplications.filter((a) => a.invoiceId === inv.id);
+  const deductedRows: { id: string; cents: number; note?: CreditNote }[] =
+    sumCents(deducted.map((a) => a.amountCents)) === (inv.creditedCents ?? 0)
+      ? deducted.map((a) => ({ id: a.id, cents: a.amountCents, note: (db.creditNotes ?? []).find((n) => n.id === a.creditNoteId) }))
+      : noPrice || !inv.creditedCents ? [] : [{ id: "sum", cents: inv.creditedCents }];
+  const deductedCard = deductedRows.length ? (
+    <ListGroup testID="invoice-deducted">
+      {deductedRows.map((r) => {
+        const open = r.note && canOpen(store.role, `/credit-note/${r.note.id}`) ? () => router.push(`/credit-note/${r.note!.id}`) : undefined;
+        return <GroupRow key={r.id} compact testID={`invoice-deducted-${r.note?.id ?? "sum"}`} title={t("c5161.next.taken")} subtitle={r.note?.number || undefined} value={`−${money(r.cents)}`} chevron={!!open} onPress={open} />;
+      })}
+    </ListGroup>
+  ) : null;
   const summary = (
     <HeadSummary
       testID="invoice-balance"
       // #5146: its sums did not come: what is left to take is known, the total and what came in — not; nothing to take is not always «paid»
-      label={paid ? (inv.amountHidden && invoiceState(inv) !== "paid" ? t("inv.balance") : t("proto.money.paidFull")) : `${t("inv.balance")} · ${whatInLine}`}
-      figure={paid && inv.amountHidden ? t("foreign.hidden") : money(paid ? inv.paidCents : balance)}
-      aside={paid || inv.amountHidden ? undefined : [...(noPrice ? [] : [t("c5105.billSum", { sum: money(inv.totalCents) })]), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
+      // #5161: closed by a refund alone — nobody paid it: «К оплате $0.00», the refund's row below says why
+      label={paid ? ((inv.amountHidden && invoiceState(inv) !== "paid") || noMoney ? t("inv.balance") : t("proto.money.paidFull")) : `${t("inv.balance")} · ${whatInLine}`}
+      figure={paid && inv.amountHidden ? t("foreign.hidden") : money(paid ? moneyIn(inv) : balance)}
+      aside={paid || inv.amountHidden ? undefined : [...(noPrice ? [] : [t("c5105.billSum", { sum: money(inv.totalCents) })]), t("c5105.paid", { sum: moneyIn(inv) ? money(moneyIn(inv)) : "$0" })]}
       note={
         [
           // paid: how it came in and the day it was paid in full — a credit closes an invoice later than its last money (#5190)
           paid && lastPayment ? paymentWayName(lastPayment, t) : undefined,
-          paid && inv.paidAt ? t("c5105.paidOn", { when: day(inv.paidAt) }) : undefined,
+          paid && !noMoney && inv.paidAt ? t("c5105.paidOn", { when: day(inv.paidAt) }) : undefined,
           // no step (sales with no way to write) — no bar and no line under a step: the due day stands here
           !paid && !main ? t("card.hint.due", { date: due }) : undefined,
+          !paid && notSure && !noPrice ? t("c5161.next.unsure") : undefined,
           !paid && !noPrice && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
         ]
           .filter(Boolean)
@@ -350,8 +372,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       </View>
     ) : null;
   const underSum =
-    remindCard || howCard || techNote ? (
+    deductedCard || remindCard || howCard || techNote ? (
       <View style={{ gap: rhythm.cardGap }}>
+        {deductedCard}
         {techNote}
         {remindCard}
         {howCard}

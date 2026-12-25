@@ -5,7 +5,7 @@
  * Unit-tested in test/invoiceStatus.test.ts.
  */
 import type { StatusName } from "@octo/design-tokens";
-import { invoiceOwes } from "@octo/estimating-engine";
+import { invoiceOwes, sumCents } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import type { Invoice } from "@/data/types";
 
@@ -22,6 +22,14 @@ const VIEW: Record<InvoiceState, { s: StatusName; l: DictKey }> = {
 export function invoiceBalance(i: Pick<Invoice, "totalCents" | "paidCents">): { owesCents: number; paidCents: number } {
   return { owesCents: invoiceOwes(i), paidCents: i.paidCents };
 }
+
+/** #5161: what came in as money — a refund taken off the invoice closes it too, but nobody paid it */
+export const moneyIn = (i: Pick<Invoice, "paidCents" | "creditedCents">): number => Math.max(0, sumCents([i.paidCents, -(i.creditedCents ?? 0)]));
+/** what an invoice paid in part has, in words: «оплачено $300» and «вычли возврат $500» apart; none — not paid in part */
+export const paidPartWords = (i: Pick<Invoice, "totalCents" | "paidCents" | "creditedCents">, t: (k: DictKey, p?: Record<string, string>) => string, money: (c: number) => string): string[] =>
+  i.paidCents <= 0 || i.paidCents >= i.totalCents
+    ? []
+    : [...(moneyIn(i) > 0 ? [t("inv.paidPart", { amount: money(moneyIn(i)) })] : []), ...((i.creditedCents ?? 0) > 0 ? [t("c5161.next.part", { amount: money(i.creditedCents!) })] : [])];
 
 /** #5146: nothing known to take of an invoice whose sums did not come, and it is not paid (money on its way, a recurring one): never «$0» */
 export const dueUnknown = (i: Pick<Invoice, "totalCents" | "paidCents" | "amountHidden" | "payState" | "onItsWay">): boolean =>

@@ -23297,8 +23297,9 @@ select tst.ok((select (r ->> 'credit_cents', r ->> 'invoice') = ('0', 'new') fro
               'T613 +$100.00 after the credit notes: no credit note, a new invoice $100.00 (the over-contract check counts the notes)');
 select tst.ok((tst.cn_approve('617', 'a4', -30000) ->> 'credit_cents') = '30000', 'T613 −$300.00: nothing unbilled — CN $300.00');
 reset role;
-select tst.ok((select (amount_cents, applied_cents) = (30000::bigint, 10000::bigint) from public.credit_notes
-                where change_order_id = tst.co_id('617', 'a4')), 'T613 … it pays the new unpaid $100.00 at once, $200.00 wait');
+-- since 20261226270000 (#5161): the new $100.00 has taken the two notes before ($70.00 and $30.00), nothing of it is left to pay
+select tst.ok((select array_agg(applied_cents order by number) = array[7000, 3000, 0]::bigint[] from public.credit_notes
+                where company_id = tst.co_id('617', '01')), 'T613 … the new $100.00 took the earlier notes, $20.00 and $300.00 wait');
 select tst.ok((select array_agg(number order by created_at, number) = array['CN-0001', 'CN-0002', 'CN-0003'] from public.credit_notes
                 where company_id = tst.co_id('617', '01')), 'T613 CN-0001…0003 — the company''s own numbers');
 rollback;
@@ -27222,13 +27223,13 @@ select tst.co_inv('787', 'progress', 300000, 300000) as t787_stage \gset
 reset role; select tst.co_as('787', '12'); set role authenticated;
 select tst.ok((tst.cn_approve('787', 'a1', -50000, false, -50000) ->> 'credit_cents') = '50000', 'T787 the credit note $500.00');
 reset role; select tst.co_as('787', '13'); set role authenticated;
-select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 0)), 'T787 right after the note: the rest is 0 (the phone reads the note from it)');
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', -50000)), 'T787 right after the note: nothing to bill, $500.00 to give back (the phone counts on from it)');
 reset role; select tst.co_as('787', '12'); set role authenticated;
 select tst.ok((tst.cn_approve('787', 'a2', 80000, false, 80000) ->> 'contract_total_cents') = '330000', 'T787 the job $3,300.00');
 reset role; select tst.co_as('787', '13'); set role authenticated;
 select tst.ok((select count(*) from public.credit_notes) = 0, 'T787 the tech reads no credit note');
-select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 80000)), 'T787 to take $800.00, not $300.00');
-select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 80000) ->> 'amount_cents') = '80000', 'T787 $800.00 taken');
+select tst.ok(public.visit_dues(tst.co_id('787', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('787', '31'), 'invoice_id', null, 'amount_cents', 30000)), 'T787 to take $300.00: the next invoice $800.00 takes the $500.00 (20261226270000, #5161)');
+select tst.ok((public.record_visit_payment(tst.co_id('787', '41'), tst.co_id('787', 'b1'), tst.co_id('787', 'e1'), 'cash', null, 30000) ->> 'amount_cents') = '30000', 'T787 $300.00 taken');
 rollback;
 
 -- an unpaid company (as T777): the tech's cash is recorded by parts too
@@ -27419,6 +27420,7 @@ select tst.co_inv('739', 'progress', 100000, 100000) as t5139_p \gset
 select tst.co_inv('739', 'final', 100000, 100000) as t5139_f \gset
 select tst.co_as('739', '12'); set role authenticated;
 select tst.cn_approve('739', 'a1', -30000) ->> 'credit_note_id' as t5139_cn \gset
+select public.credit_note_pay_back(:'t5139_cn', true);   -- else the next invoice takes it by itself (#5161 part 4)
 select public.change_order_save(tst.co_id('739', 'a2'), tst.co_id('739', '31'), tst.co_doc(tst.co_line('b', '1', -10000)), 'Took off more', -10000);
 select public.send_change_order(tst.co_id('739', 'a2')) ->> 'token' as t5139_tok \gset
 reset role;
@@ -27449,6 +27451,7 @@ select tst.co_inv('790', 'progress', 100000, 100000) as t5190_p \gset
 select tst.co_inv('790', 'final', 100000, 100000) as t5190_f \gset
 select tst.co_as('790', '12'); set role authenticated;
 select tst.cn_approve('790', 'a1', -30000) ->> 'credit_note_id' as t5190_cn \gset
+select public.credit_note_pay_back(:'t5190_cn', true);   -- else the next invoice takes it by itself (#5161 part 4)
 -- the plus goes to the client first (its page), then the office approves it: the final is paid — its own invoice of $300.00
 select public.change_order_save(tst.co_id('790', 'a2'), tst.co_id('790', '31'), tst.co_doc(tst.co_line('b', '1', 30000)), 'More', 30000);
 select public.send_change_order(tst.co_id('790', 'a2')) ->> 'token' as t5190_tok \gset
@@ -29092,8 +29095,10 @@ select public.send_change_order(tst.co_id('798', 'a2')) ->> 'token' as t798_tok 
 select tst.co_as('798', '11');
 select public.credit_note_refund(:'t798_cn', tst.cn_pay(:'t798_f'), 5000, 'x', 'key-t798-0003');
 select tst.co_as('798', '12');
--- a plus after the paid final: its own invoice of $300.00, in the job's sum
+-- a plus after the paid final: its own invoice of $300.00, in the job's sum («give it back as money» meanwhile, or it would take the note: #5161 part 4)
+select public.credit_note_pay_back(:'t798_cn', true);
 select tst.cn_approve('798', 'a3', 30000);
+select public.credit_note_pay_back(:'t798_cn', false);
 reset role;
 create function tst.t798p(p_tok text) returns text language sql stable security definer set search_path = '' as $$
   select (x ->> 'credit_notes_cents', x ->> 'credit_notes_refunded_cents', x ->> 'credit_notes_sent_cents', x ->> 'credit_notes_applied_cents',
@@ -29169,6 +29174,215 @@ select tst.ok(tst.t798_said(format('update public.invoices set subtotal_cents = 
               'T798 the refusal is words, no sums');
 rollback;
 \echo 'T798 the money of a reduced order given back in parts ok'
+
+-- ================================================================ T799 (20261226270000, #5161 part 4; spec 82 §15.9а): what is not given back comes off the job's next invoice
+-- $3,000.00 paid, −$500.00 → the note $500.00, +$800.00 → the job $3,300.00: the next invoice $800.00 is due $300.00
+create function tst.t799_fix(p_n text) returns void language plpgsql set search_path = '' as $$
+begin
+  perform tst.co_fix(p_n, true, 300000);
+  perform tst.co_inv(p_n, 'progress', 300000, 300000);
+end $$;
+-- the note in a moment before the next invoices, the first invoice before the note (one transaction has one clock)
+create function tst.t799_past(p_n text) returns void language sql security definer set search_path = '' as $$
+  set local session_replication_role = replica;
+  update public.credit_notes set created_at = now() - interval '1 day' where company_id = tst.co_id(p_n, '01');
+  update public.credit_applications set created_at = now() - interval '1 day' where company_id = tst.co_id(p_n, '01');
+  update public.invoices set sent_at = now() - interval '2 days' where company_id = tst.co_id(p_n, '01');
+  set local session_replication_role = origin;
+$$;
+create function tst.t799n(p_n text) returns text language sql stable security definer set search_path = '' as $$
+  select string_agg((applied_cents, amount_cents - refunded_cents - applied_cents, status)::text, ' ' order by created_at, id) from public.credit_notes where job_id = tst.co_id(p_n, '31');
+$$;
+create function tst.t799i(p_inv uuid) returns text language sql stable security definer set search_path = '' as $$
+  select (total_cents, paid_cents, credited_cents, total_cents - paid_cents, payment_status, status)::text from public.invoices where id = p_inv;
+$$;
+grant execute on function tst.t799_fix(text), tst.t799_past(text), tst.t799n(text), tst.t799i(uuid) to anon, authenticated;
+
+-- 1) $800.00 − $500.00 = $300.00 to pay, by itself; the office is told; the total and the tax stay
+begin;
+select tst.t799_fix('799');
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+select tst.cn_approve('799', 'a2', 80000);
+reset role; reset request.jwt.claim.sub;
+select tst.t799_past('799');
+select tst.co_as('799', '12'); set role authenticated;
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b2'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'draft', 80000, 80000);
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,0,0,80000,unpaid,draft)' and tst.t799n('799') = '(0,50000,open)', 'T799 a draft takes nothing');
+update public.invoices set status = 'sent' where id = tst.co_id('799', 'b2');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)', 'T799 sent: $800.00 − $500.00 = $300.00 to pay');
+select tst.ok(tst.t799n('799') = '(50000,0,closed)', 'T799 nothing is left to give back');
+select tst.ok((select count(*) from public.notifications where kind = 'credit_note.applied' and invoice_id = tst.co_id('799', 'b2')) = 1, 'T799 the office is told once');
+-- voided: the $500.00 waits again; the next one takes it once
+select tst.co_as('799', '11'); set role authenticated;
+update public.invoices set status = 'void', void_reason = 'T799' where id = tst.co_id('799', 'b2');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,0,0,80000,unpaid,void)' and tst.t799n('799') = '(0,50000,open)', 'T799 voided: $500.00 waits again');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b3'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
+select tst.ok(tst.t799i(tst.co_id('799', 'b3')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 sent again: taken once');
+select tst.ok((select count(*) from public.credit_applications where credit_note_id = (tst.cn_of('799')).id and voided_at is null) = 1, 'T799 …one live credit');
+-- money on it too: the void is refused as before
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('799', '01'), tst.co_id('799', 'b3'), tst.co_id('799', '21'), 'cash', 10000, 'succeeded', 'k-t799-1');
+select tst.ok(tst.co_err(format($q$update public.invoices set status = 'void', void_reason = 'x' where id = %L$q$, tst.co_id('799', 'b3'))) = '23514 invoice_has_payments', 'T799 money on it: not voided');
+reset role;
+rollback;
+
+-- 2) the invoice the change order had counted keeps its credit: its void is refused, whether by the clock or by the moment of the note
+begin;
+select tst.co_fix('799', true, 300000);
+select tst.co_inv('799', 'progress', 200000, 200000);
+select tst.co_inv('799', 'progress', 100000) as t799_open \gset
+select tst.co_as('799', '11'); set role authenticated;
+select tst.cn_approve('799', 'a1', -150000);
+reset role;
+select tst.ok(tst.t799i(:'t799_open') = '(100000,100000,100000,0,paid,sent)' and tst.t799n('799') = '(100000,50000,open)', 'T799 the unpaid stage is credited by the approval');
+set local session_replication_role = replica;
+update public.invoices set sent_at = now() + interval '1 hour' where id = :'t799_open';
+set local session_replication_role = origin;
+set role authenticated;
+select tst.ok(tst.co_err(format($q$update public.invoices set status = 'void', void_reason = 'x' where id = %L$q$, :'t799_open')) = '23514 invoice_has_payments', 'T799 credited by the approval itself: refused whatever the clock says');
+reset role;
+select tst.t799_past('799');
+update public.credit_applications set created_at = now() where invoice_id = :'t799_open';
+set role authenticated;
+select tst.ok(tst.co_err(format($q$update public.invoices set status = 'void', void_reason = 'x' where id = %L$q$, :'t799_open')) = '23514 invoice_has_payments', 'T799 sent before the note, credited later: refused');
+reset role;
+rollback;
+
+-- 3) $200.00 of $500.00 given back (a refund on its way counts) → $500.00 to pay; 4) smaller than what is left; 5) another job; 6) «give it back as money»
+begin;
+select tst.t799_fix('799');
+select tst.co_as('799', '11'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+select public.credit_note_refund((tst.cn_of('799')).id, tst.cn_pay((select id from public.invoices where job_id = tst.co_id('799', '31'))), 12000, 'x', 'key-t799-0001');
+reset role; reset request.jwt.claim.sub;
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id)
+select tst.co_id('799', 'e1'), company_id, id, 8000, 'pending', 'k-t799-2', (tst.cn_of('799')).id from public.payments where company_id = tst.co_id('799', '01');
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
+  (tst.co_id('799', '32'), tst.co_id('799', '01'), 'T799 another', tst.co_id('799', '21'), tst.co_id('799', '22'), 'scheduled');
+savepoint s;
+select tst.co_as('799', '12'); set role authenticated;
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b4'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '32'), 'standalone', 'sent', 10000, 10000),
+  (tst.co_id('799', 'b5'), tst.co_id('799', '01'), tst.co_id('799', '21'), null, 'standalone', 'sent', 10000, 10000);
+select tst.ok(tst.t799n('799') = '(0,30000,open)', 'T799 an invoice of another job or of none takes nothing without the office''s choice');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b6'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'standalone', 'sent', 10000, 10000);
+select tst.ok(tst.t799i(tst.co_id('799', 'b6')) = '(10000,10000,10000,0,paid,sent)' and tst.t799n('799') = '(10000,20000,open)', 'T799 smaller than what is left: closed, $200.00 waits on');
+reset role;
+rollback to savepoint s;
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a2', 80000);
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b7'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
+select tst.ok(tst.t799i(tst.co_id('799', 'b7')) = '(80000,30000,30000,50000,partially_paid,sent)', 'T799 $200.00 given back or on its way: $500.00 to pay');
+reset role;
+rollback to savepoint s;
+select tst.co_as('799', '12'); set role authenticated;
+select public.credit_note_pay_back((tst.cn_of('799')).id, true);
+select tst.cn_approve('799', 'a2', 80000);
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b7'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
+select tst.ok(tst.t799i(tst.co_id('799', 'b7')) = '(80000,0,0,80000,unpaid,sent)' and tst.t799n('799') = '(0,30000,open)', 'T799 «give it back as money»: the invoice is whole');
+-- the mark outlives the note closed by hand: opened again by a void, it is still money to give back
+select public.credit_note_apply((tst.cn_of('799')).id, tst.co_id('799', 'b7'), 30000);
+select tst.ok(tst.t799n('799') = '(30000,0,closed)' and (select pay_back from public.credit_notes where id = (tst.cn_of('799')).id), 'T799 credited by hand: closed, the mark stays');
+reset role;
+rollback;
+
+-- 7) the job's own note first, then the one the office sent «to the next invoice», though it is older
+begin;
+select tst.t799_fix('799');
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+reset role; reset request.jwt.claim.sub;
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
+  (tst.co_id('799', '32'), tst.co_id('799', '01'), 'T799 another', tst.co_id('799', '21'), tst.co_id('799', '22'), 'scheduled');
+insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
+  (tst.co_id('799', 'a9'), tst.co_id('799', '01'), tst.co_id('799', '32'), 1, 'T799-9', -40000, 'approved', 'manual', now());
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, auto_credit, created_at) values
+  (tst.co_id('799', 'c9'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '32'), tst.co_id('799', 'a9'), 'CN-T799', 40000, true, now() - interval '9 days');
+-- the tech is told the same: $600.00 to bill − $500.00 − $400.00, below 0 — nothing to take
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a2', 60000);
+select tst.co_as('799', '13');
+select tst.ok(public.visit_dues(tst.co_id('799', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('799', '31'), 'invoice_id', null, 'amount_cents', -30000)), 'T799 the tech: $600.00 less both notes');
+select tst.co_as('799', '12');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b8'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 60000, 60000);
+reset role;
+select tst.ok(tst.t799n('799') = '(50000,0,closed)' and (select applied_cents = 10000 from public.credit_notes where id = tst.co_id('799', 'c9')), 'T799 the job''s own $500.00 first, $100.00 of the other');
+rollback;
+
+-- 8) a visit: the tech is told $300.00 and takes it, a cent more is refused; the office's record of $800.00 in cash moves the credit back
+begin;
+select tst.t799_fix('799');
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+select tst.cn_approve('799', 'a2', 80000);
+select tst.co_as('799', '13');
+select tst.ok(public.visit_dues(tst.co_id('799', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('799', '31'), 'invoice_id', null, 'amount_cents', 30000)), 'T799 the tech is told $300.00');
+savepoint s;
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 30001)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 a cent more: refused');
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 80000)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 an older phone''s $800.00: refused');
+select tst.ok(tst.t799n('799') = '(0,50000,open)' and tst.t799i(tst.co_id('799', 'b1')) is null, 'T799 …and nothing is written');
+select tst.ok((public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 30000) ->> 'amount_cents') = '30000', 'T799 $300.00 taken');
+select tst.ok(tst.t799i(tst.co_id('799', 'b1')) = '(80000,80000,50000,0,paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 the final $800.00: $500.00 credited, $300.00 in cash');
+rollback to savepoint s;
+select tst.co_as('799', '12'); set role authenticated;
+select public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 80000);
+select tst.ok(tst.t799i(tst.co_id('799', 'b1')) = '(80000,80000,0,0,paid,sent)' and tst.t799n('799') = '(0,50000,open)', 'T799 the office records $800.00 in cash: the money stands, $500.00 waits again');
+reset role; reset request.jwt.claim.sub;
+rollback to savepoint s;
+-- a draft final sent by the payment
+select tst.co_inv('799', 'final', 80000, 0, 'draft') as t799_d \gset
+select tst.co_as('799', '13'); set role authenticated;
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 80000)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 a draft final: more than $300.00 refused');
+select public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 30000);
+select tst.ok(tst.t799i(:'t799_d') = '(80000,80000,50000,0,paid,sent)', 'T799 a draft final: $300.00 taken');
+reset role;
+rollback;
+
+-- 8а) money taken by a tech with no network, sent after the office had billed the rest with the credit: never lost, never twice
+begin;
+select tst.t799_fix('799');
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+select tst.cn_approve('799', 'a2', 80000);
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b2'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
+savepoint s;
+select tst.co_as('799', '13');
+select public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 30000);
+select tst.ok((public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 30000) ->> 'status') = 'replay', 'T799 the queue sends it again: a replay');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,80000,50000,0,paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 $300.00 taken offline goes into the office''s final, once');
+rollback to savepoint s;
+select tst.co_as('799', '13');
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 80000)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 $800.00 taken offline by the older sum: refused, the phone tells to hand it to the office');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 …the credit stands meanwhile');
+select tst.co_as('799', '12');
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('799', '01'), tst.co_id('799', 'b2'), tst.co_id('799', '21'), 'cash', 80000, 'succeeded', 'k-t799-8');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,80000,0,0,paid,sent)' and tst.t799n('799') = '(0,50000,open)', 'T799 the office records the $800.00: the credit gives way, $500.00 is owed to the client again');
+reset role;
+select tst.ok((select sum(amount_cents) from public.payments where company_id = tst.co_id('799', '01')) = 380000, 'T799 $3,800.00 received for the $3,300.00 job: the note''s $500.00 is exactly what is over');
+rollback;
+
+-- 9) a change order's own invoice takes it too; the rule itself is nobody's to call
+begin;
+select tst.co_fix('799', true, 300000);
+select tst.co_inv('799', 'final', 300000, 300000);
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+select tst.cn_approve('799', 'a2', 80000) ->> 'invoice_id' as t799_co \gset
+reset role;
+select tst.ok(tst.t799i(:'t799_co') = '(80000,50000,50000,30000,partially_paid,sent)', 'T799 the invoice of a change order: $300.00 to pay');
+select tst.ok(not has_function_privilege(r, 'app.credit_goes_to(public.credit_notes, uuid)', 'EXECUTE'), 'T799 credit_goes_to is closed to ' || r) from unnest(array['anon', 'authenticated']) r;
+rollback;
+\echo 'T799 what is not given back comes off the job''s next invoice ok'
 
 -- ---------------------------------------------------------------- T801: what is decided about a job's materials (spec 90 §3.11, §4.1, #5318)
 -- the office writes, the job's tech reads, sales / subcontractors / another tech / another company — nothing; one row per job, item and
