@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const tables: { table: string; kind: string }[] = [];
 const rpcs: { fn: string; args: Record<string, unknown> }[] = [];
 let answers: { error: { code?: string; message: string; hint?: string } | null; status?: number }[] = [];
-const found: Record<string, unknown> = { estimates: { status: "draft", current_version_id: "v-1" }, estimate_versions: { locked_at: null, version_no: 1 }, estimate_options: [] };
+const found: Record<string, unknown> = { estimates: { status: "draft", current_version_id: "v-1" }, estimate_versions: { locked_at: null, version_no: 1, updated_by: "u-1" }, estimate_options: [] };
 const chain = (table: string): Record<string, unknown> => {
   const c: Record<string, unknown> = { then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => Promise.resolve({ data: found[table] ?? null, error: null }).then(r, j) };
   for (const k of ["insert", "upsert", "update", "delete"]) c[k] = () => (tables.push({ table, kind: k }), c);
