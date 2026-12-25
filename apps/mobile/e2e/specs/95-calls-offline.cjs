@@ -19,8 +19,11 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: "Проверка: режим без сети" }).click(); await p.waitForTimeout(300);
   const before = (await queue(p)).length;
 
-  // a call
-  await go("Звонки");
+  // a call — #5230: the calls are a view of «Сообщения и звонки», one row in the menu
+  await m.open();
+  await m.menu().getByRole("button", { name: /^Сообщения/ }).locator("visible=true").first().click();
+  await p.getByTestId("messages-view-calls").locator("visible=true").first().click();
+  await p.getByTestId("calllog-list").locator("visible=true").first().waitFor({ timeout: 8000 });
   await plus().click(); await p.waitForTimeout(400);
   await h.sheet().getByText("Записать звонок", { exact: true }).last().click(); await p.waitForTimeout(500);
   await h.sheet().getByPlaceholder("Лид или клиент").fill("Tom"); await p.waitForTimeout(300);

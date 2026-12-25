@@ -559,11 +559,13 @@ export function Segmented<K extends string>({
             testID={testID ? `${testID}-${it.key}` : undefined}
             onPress={() => onChange(it.key)}
             disabled={ro}
-            visibleHeight={h}
+            // the zone is counted from the segment itself (the track less its inset): from the track it came to 38, not 44
+            visibleHeight={h - pad * 2}
             containerStyle={same ? { flex: 1 } : onCard ? { minWidth: sizes.hitMin } : undefined}
             accessibilityRole={radio ? "radio" : "tab"}
             accessibilityState={radio ? { selected: sel, checked: sel } : { selected: sel }}
-            {...(radio ? ({ "aria-checked": sel } as object) : null)}
+            // react-native-web does not read accessibilityState: the reader is told in its own words
+            {...((radio ? { "aria-checked": sel } : { "aria-selected": sel }) as object)}
             onLayout={(e: LayoutChangeEvent) => {
               const { x, width: w } = e.nativeEvent.layout;
               setLayouts((p) => (p[it.key]?.x === x && p[it.key]?.w === w ? p : { ...p, [it.key]: { x, w } }));

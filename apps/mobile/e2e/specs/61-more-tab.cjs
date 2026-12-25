@@ -2,9 +2,9 @@
  * Wave 2c-1б — variant Б of the navigation (founder 06.11; docs/specs/13 v2 §2.1, §2.3, §2.4, §2.5), DS §12.11:
  * - phone: 5 tabs Главная · План · Клиенты · Деньги · Лиды; no «Звонки» tab, no ☰ in the header; «Ещё» is the avatar;
  * - «Ещё»: the profile card with the connection status, then the rows of the sections by rights;
- *   a row opens its section, no tab is lit there (HIG), «‹ Ещё» comes back; Звонки and Сообщения are rows;
+ *   a row opens its section, no tab is lit there (HIG), «‹ Ещё» comes back; Сообщения is a row (the calls are its view);
  * - the floating «＋» never covers the last card of a list;
- * - 820/1280: no bottom tabs; the side menu has Звонки and no «Ещё»; /more still shows the tiles.
+ * - 820/1280: no bottom tabs; the side menu has Сообщения and no «Ещё»; /more still shows the tiles.
  */
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
@@ -30,7 +30,7 @@ exports.run = async (h) => {
     h.expect(path(h) === "/more", `the avatar → /more (${p.url()})`);
   } else {
     h.expect((await p.getByRole("tab", { name: "Ещё", exact: true }).count()) === 0, "820/1280: no «Ещё» tab");
-    h.expect((await p.getByTestId("side-calls").count()) === 1 && (await p.getByTestId("side-more").count()) === 0, "the side menu: Звонки, no «Ещё»");
+    h.expect((await p.getByTestId("side-messages").count()) === 1 && (await p.getByTestId("side-more").count()) === 0, "the side menu: Сообщения, no «Ещё»");
     await h.go("/more");
   }
 
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await screen().waitFor({ timeout: 3000 });
   h.expect((await p.locator('[data-testid="more-profile"]:visible').count()) === 1, "the profile card");
   h.expect(/Онлайн · всё сохранено/.test(await p.locator('[data-testid="more-sync"]:visible').innerText()), "the connection status");
-  for (const id of ["messages", "jobs", "calls", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company"]) h.expect((await tile(id).count()) === 1, `director: tile «${id}»`);
+  for (const id of ["messages", "jobs", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company"]) h.expect((await tile(id).count()) === 1, `director: tile «${id}»`);
   for (const id of ["home", "plan", "clients", "finance", "leads", "more"]) h.expect((await tile(id).count()) === 0, `the tab «${id}» is not repeated`);
   await h.shot("more");
 
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   await h.go("/more");
   await screen().waitFor({ timeout: 3000 });
   for (const id of ["invoices", "payments", "reports", "money", "team", "company"]) h.expect((await tile(id).count()) === 0, `tech: no tile «${id}»`);
-  for (const id of ["jobs", "estimates", "catalog", "calls"]) h.expect((await tile(id).count()) === 1, `tech: tile «${id}»`);
+  for (const id of ["jobs", "estimates", "catalog", "messages"]) h.expect((await tile(id).count()) === 1, `tech: tile «${id}»`);
   h.expect((await tile("leads").count()) === 0, "tech: «Лиды» is a tab, not a tile");
   await setRole(h, "director");
 
