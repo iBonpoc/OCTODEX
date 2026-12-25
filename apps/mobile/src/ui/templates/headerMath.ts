@@ -44,6 +44,12 @@ export function fitScale(nat: number, room: number, min: number = font.fitMinSca
   return Math.max(min, room / nat);
 }
 
+/** #5280: how much of a wrapped name's box its widest line takes (0…1); nothing measured — all of it */
+export function widestShare(lines: readonly number[], box: number): number {
+  const widest = Math.max(0, ...lines);
+  return box > 0 && widest > 0 ? Math.min(1, widest / box) : 1;
+}
+
 /**
  * #4593 (founder 17.12, #4588 п.5 А; DS §12.12): an object's big title — up to `font.fitLines` (2) lines at full size, with a large
  * system text size (`fontScale` ≥ `fitLinesLargeFrom`) up to `fitLinesLarge` (3); a longer one shrinks down to `fitMinScale` in those

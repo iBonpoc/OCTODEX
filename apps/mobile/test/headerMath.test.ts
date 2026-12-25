@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { component, motion } from "@octo/design-tokens";
-import { foldEnd, foldHalf, foldRoom, foldStage, headerFrame, pauseTarget, ramp, settleTarget, type HeaderKind } from "../src/ui/templates/headerMath";
+import { foldEnd, foldHalf, foldRoom, foldStage, headerFrame, pauseTarget, ramp, settleTarget, widestShare, type HeaderKind } from "../src/ui/templates/headerMath";
 
 /** design/gorix-ds/GORIX-DS.md §12.12 «Сворачивающаяся шапка» (rule 27а: the motion's math, the phone is not a browser) */
 const H = component.header;
 const ys = (to: number) => Array.from({ length: to * 2 + 1 }, (_, i) => i / 2);
 const keys = ["kick", "title", "titleScale", "sub", "actions", "actionsY", "mini", "miniY", "plate", "plus", "demoDot", "avatarScale"] as const;
+
+describe("#5280: the empty tail of a wrapped title", () => {
+  it("the widest line's share of the box; nothing measured or wider than the box — the whole box", () => {
+    expect(widestShare([150, 90], 200)).toBe(0.75);
+    expect(widestShare([], 200)).toBe(1);
+    expect(widestShare([150], 0)).toBe(1);
+    expect(widestShare([240], 200)).toBe(1);
+  });
+});
 
 describe("the header's scroll points (DS numbers)", () => {
   it("root folds at 64, object at 112, the editor never; the half is 32 / 56", () => {

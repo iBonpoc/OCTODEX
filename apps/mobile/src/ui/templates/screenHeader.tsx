@@ -27,7 +27,7 @@ import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, roomFor, frameNow, widestShare, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -448,12 +448,27 @@ function FirstLine({ children }: { children: ReactNode }) {
 
 /* ---------- the big block ---------- */
 /**
+ * #5280: on the web, the widest drawn line of a wrapped name as a share of its block (the text node's range gives one rect per
+ * line, in screen px — the scale cancels out in the share). iOS / Android give the lines to `onTextLayout`.
+ */
+function measureWeb(block: unknown, set: (share: number) => void) {
+  if (Platform.OS !== "web" || !block) return;
+  const node = block as HTMLElement;
+  const words = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+  if (!words) return;
+  const range = document.createRange();
+  range.selectNodeContents(words);
+  const box = node.getBoundingClientRect();
+  set(widestShare(Array.from(range.getClientRects(), (r) => r.right - box.left), box.width));
+}
+
+/**
  * The title on one line, the same on every platform (DS: «сжимается до 22,5 по fitMinScale, потом «…»»; no `adjustsFontSizeToFit`):
  * its natural width is measured once in a wide box, then it is drawn (#4593: in up to 2 lines, 3 with a large system text — `fitLines`) scaled from its left (transform, as the fold's
  * scale) in the room it has; past `font.fitMinScale` it is cut with «…» at that scale. The room the title takes in the line is its
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
-export function FitTitle({ text, track, oneLine }: { text: string; track?: number; oneLine?: boolean }) {
+export function FitTitle({ text, track, oneLine, onSlack }: { text: string; track?: number; oneLine?: boolean; onSlack?: (px: number) => void }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
@@ -471,6 +486,11 @@ export function FitTitle({ text, track, oneLine }: { text: string; track?: numbe
   const wrap = !measuring && lines > 1;
   // the wrapped block's own height (its lines at full size) — the box takes it times the scale, so what is under the title moves down
   const [wrapH, setWrapH] = useState(0);
+  // #5280: the widest line's share of a wrapped block — what is left of the line «⌄» and «?» move over
+  const [share, setShare] = useState(1);
+  const block = useRef<ComponentRef<typeof View>>(null);
+  const slack = wrap ? Math.max(0, Math.floor(room * (1 - share))) : 0;
+  useEffect(() => onSlack?.(slack), [slack, onSlack]);
   return (
     <View
       onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })}
@@ -494,8 +514,8 @@ export function FitTitle({ text, track, oneLine }: { text: string; track?: numbe
           transformOrigin: "left center",
         }}
       >
-        <View key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : wrap ? (e) => setWrapH(e.nativeEvent.layout.height) : undefined} style={{ maxWidth: "100%" }}>
-          <T v="display" w="semibold" numberOfLines={wrap ? lines : 1} style={{ letterSpacing: track }}>
+        <View ref={block} key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : wrap ? (e) => { setWrapH(e.nativeEvent.layout.height); measureWeb(block.current, setShare); } : undefined} style={{ maxWidth: "100%" }}>
+          <T v="display" w="semibold" numberOfLines={wrap ? lines : 1} style={{ letterSpacing: track }} onTextLayout={wrap && Platform.OS !== "web" ? (e) => setShare(widestShare(e.nativeEvent.lines.map((l) => l.width), room / s)) : undefined}>
             {text}
           </T>
         </View>
@@ -574,9 +594,12 @@ export function HeaderBig({
   // #5029: beside another control the «?»'s zone goes outward (44 − 18 − the 4 towards the neighbour = 22); this much of the line
   // is kept free right of it, so it covers no button of the next block (`next` — the gap to that block, or the page's margin)
   const helpRoom = (next: number) => Math.max(0, component.button.hit - component.help.visible - space[2] / 2 - next);
+  // #5280: the empty tail of a wrapped name — «⌄» and «?» move left over it (a transform: the measured layout does not change)
+  const [slack, setSlack] = useState(0);
+  const pull = slack > 0 ? { transform: [{ translateX: -slack }] } : null;
   const titleText = (
     <View ref={titleRef} role="heading" aria-level={1} aria-label={title} tabIndex={-1} style={[{ flexShrink: 1, minWidth: 0 }, noRing]} testID="screen-title">
-      <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} />
+      <FitTitle text={title} track={H.titleTrack} oneLine={kind === "root"} onSlack={setSlack} />
     </View>
   );
   const chevron = expand ? (
@@ -675,6 +698,7 @@ export function HeaderBig({
         <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
           {titleText}
           {/* #5029: both — each zone stops in the middle of the gap between them */}
+          <View style={[{ flexDirection: "row", gap: space[2] }, pull]}>
           {chevron && help ? (
             <FirstLine>
               <HitBound.Provider value={{ right: space[2] / 2 }}>{chevron}</HitBound.Provider>
@@ -683,6 +707,7 @@ export function HeaderBig({
               </View>
             </FirstLine>
           ) : chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
+          </View>
         </Animated.View>
         {sub && (sub.line1 || sub.line2) ? (
           <Animated.View style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[3], minWidth: 0 }, subLook]}>

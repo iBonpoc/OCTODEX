@@ -53,6 +53,24 @@ exports.run = async (h) => {
   // PR 3: the settings screens (the profile keeps its own «?»)
   await check("/settings/profile", /^Здесь ваше имя/, "help-profile");
   await check("/settings/delete-account", /^Здесь можно навсегда удалить/, "help-delete-account");
+  // the delete screen's name wraps on a phone: «?» stands after its words, not at the end of the line
+  await h.go("/settings/delete-account");
+  await settle(p);
+  const gap = await p.evaluate(() => {
+    const title = [...document.querySelectorAll('[data-testid="screen-title"]')].find((n) => n.offsetParent && n.textContent.includes("Удалить"));
+    const range = document.createRange();
+    // the drawn words, not the empty line that holds the height
+    const walk = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    let words = walk.nextNode();
+    while (words && !words.textContent.trim()) words = walk.nextNode();
+    range.selectNodeContents(words);
+    const right = Math.max(...[...range.getClientRects()].map((r) => r.right));
+    // the «?» of this very header: the nearest block around the title that has one (a screen under this one stays in the DOM)
+    let head = title;
+    while (head && !head.querySelector('[aria-label^="Справка: "]')) head = head.parentElement;
+    return head.querySelector('[aria-label^="Справка: "]').getBoundingClientRect().left - right;
+  });
+  if (!(gap >= 0 && gap <= 24)) throw new Error(`«?» is ${gap}px from the words of a wrapped title`);
   await check("/company/checklists", /^Чек-лист — это список/, "help-checklists");
   await check("/company/checklist/new", /^Это один шаблон чек-листа/, "help-checklist");
   await check("/company/intake", /^Здесь приём заявок/, "help-intake");
