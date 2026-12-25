@@ -7699,7 +7699,7 @@ export const en: Dict = {
   // #5381: a sent estimate edited and left without «Готово»
   "uns5381.title": "Unsent edits",
   "uns5381.continue": "Continue",
-  "uns5381.onPhone": "saved on this phone",
+  "uns5381.onPhone": "on this phone",
   "uns5381.canSign": "The edits are only on this phone. The client can still sign at the old price.",
   "uns5381.signed": "The edits are only on this phone. The client has already signed the previous estimate.",
   "uns5381.notSent": "The edits are only on this phone, not sent to the client.",
