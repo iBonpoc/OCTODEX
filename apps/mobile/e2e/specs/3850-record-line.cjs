@@ -78,13 +78,13 @@ exports.run = async (h) => {
     h.expect(!/Изменение заказа/.test(await name()), `the extra work: its reason big (${await name()})`);
   } else h.expect((await name()).startsWith(coWord), `the extra work without a reason: «${coWord}» big (${await name()})`);
   await h.shot("co");
-  // the credit note and the receipt: the client big, «Переплата · CN-…» / «Квитанция · RCT-…» over it
+  // the credit note and the receipt: the client big, «Возврат клиенту · CN-…» / «Квитанция · RCT-…» over it
   const db2 = await h.db();
   const cn = db2.creditNotes.find((x) => x.number && x.customerId);
   if (cn) {
     await open(`/credit-note/${cn.id}`, "cn-screen");
     const cw = db2.customers.find((x) => x.id === cn.customerId).name;
-    h.expect((await line()) === `Переплата · ${cn.number}`, `the credit note: «Переплата · ${cn.number}» over it (${await line()})`);
+    h.expect((await line()) === `Возврат клиенту · ${cn.number}`, `the credit note: «Возврат клиенту · ${cn.number}» over it (${await line()})`);
     h.expect((await name()).startsWith(cw.slice(0, 8)), `the credit note: the client big (${await name()})`);
   }
   const pay = db2.payments.find((x) => x.receiptNumber && x.customerId);

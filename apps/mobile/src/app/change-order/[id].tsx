@@ -22,7 +22,7 @@ import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
-import { changeOrderJobTotal, creditThen, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -270,7 +270,7 @@ export default function ChangeOrderScreen() {
           </ListGroup>
           {creditThen(jobTotal) ? (
             <View testID="co-job-credit-then">
-              <T v="caption" tone="mut">{t("c5093.then.office")}</T>
+              <T v="caption" tone="mut">{t(creditThenKey(jobTotal, "office"))}</T>
             </View>
           ) : null}
           {/* the document's number never breaks at its hyphen («INV-» / «0102»): a word joiner after it, as the PDF's .nw */}
