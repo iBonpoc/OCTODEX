@@ -221,6 +221,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
       visible={visible}
       onClose={close}
       title={t("inv.takePayment")}
+      help={{ body: t("c5280.sheet.pay") }}
       footer={
         <View testID="pay-record">
           <Button
