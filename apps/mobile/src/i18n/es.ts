@@ -6325,7 +6325,6 @@ export const es: Dict = {
   "proto.client.docLang": "docs {lang}",
   "proto.client.expand": "Expandir",
   "proto.client.facts": "Datos",
-  "proto.client.form.address": "Falta la dirección de la primera propiedad",
   "proto.client.form.addressTitle": "Dirección",
   "proto.client.form.billing": "Complete la dirección de facturación",
   "proto.client.form.more": "Más",
@@ -7610,7 +7609,10 @@ export const es: Dict = {
   "ds.fields.requiredHint": "* — sin este campo no se guarda. Los demás campos no llevan marca.",
   "form.oneOf.name": "Se necesita uno de los dos: nombre o empresa",
   "form.oneOf.reach": "Se necesita uno de los dos: teléfono o correo",
-  "form.oneOf.address": "Se necesita uno de los dos: calle o ciudad",
+  // #5331 (forms): the tech and a client without an address
+  "w5331.replySubject": "Su solicitud",
+  "w5331.callOffice": "Llamar a la oficina",
+  "w5331.techNoAddress": "Este cliente no tiene dirección. Pida a la oficina que agregue la dirección y una visita",
   // #5305: the invoice's warning as the common banner
   "c5305.noHowTitle": "Aún no hay formas de pago",
   "c5305.noHowHint": "El mensaje no dirá al cliente cómo pagar",
@@ -7626,9 +7628,9 @@ export const es: Dict = {
   "c5280.tech.clients": "Aquí están los clientes con los que tiene visitas y trabajos. Toque un cliente para ver direcciones, trabajos y mensajes, o el teléfono para llamar. Añada uno nuevo con «＋».",
   "c5280.tech.expense": "Este es un gasto suyo: cuánto, dónde, en qué y para qué trabajo. Si algo está mal, corríjalo y toque «Guardar». Sin internet se guarda y se envía después.",
   // #5280 PR 1: «?» на формах пути заказа
-  "c5280.leadNew": "Anote aquí a quien le llamó o escribió. Solo son obligatorios el nombre y un teléfono de 10 dígitos; lo demás, después. Toque «Guardar» y se abre su ficha con el siguiente paso.",
-  "c5280.clientEdit": "Aquí anota un cliente: quién es, cómo contactarlo y dónde se trabaja. Hace falta nombre o empresa, teléfono o email y calle o ciudad. Luego toque «Crear cliente», o «Guardar» si lo está editando.",
-  "c5280.tech.clientEdit": "Anote a alguien que conoció en la obra. Hace falta nombre, teléfono o email y calle o ciudad. Toque «Crear cliente» y se abre su ficha.",
+  "c5280.leadNew": "Anote aquí a quien le llamó o escribió. Son obligatorios el nombre y un teléfono o email; la dirección y lo demás, después. Toque «Guardar» y se abre su ficha con el siguiente paso.",
+  "c5280.clientEdit": "Aquí anota un cliente: quién es, cómo contactarlo y dónde se trabaja. Hace falta nombre o empresa y teléfono o email; la dirección se puede agregar después. Luego toque «Crear cliente», o «Guardar» si lo está editando.",
+  "c5280.tech.clientEdit": "Anote a alguien que conoció en la obra. Hace falta nombre y teléfono o email; la dirección se puede agregar después. Toque «Crear cliente» y se abre su ficha.",
   "c5280.jobNew": "Aquí crea un trabajo cuando no hace falta presupuesto o ya acordaron de palabra. Elija cliente y dirección, escriba un nombre y toque «Crear trabajo». El dueño, el administrador y la oficina ponen la fecha al momento; si no, el trabajo la espera.",
   "c5280.jobSchedule": "Aquí fija cuándo ir a este trabajo y quién va. Elija día, hora y técnico (puede ser después) y toque «Programar». La app le propone avisar al cliente.",
   "c5280.estimateTemplates": "Una plantilla es un presupuesto listo para trabajos frecuentes. Toque «Nuevo presupuesto» en una y las líneas ya vienen puestas. El dueño, el administrador y la oficina crean la suya desde un presupuesto con su menú «⋯».",

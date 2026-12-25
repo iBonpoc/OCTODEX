@@ -6325,7 +6325,6 @@ export const en: Dict = {
   "proto.client.docLang": "docs {lang}",
   "proto.client.expand": "Expand",
   "proto.client.facts": "Details",
-  "proto.client.form.address": "Add the first property's address",
   "proto.client.form.addressTitle": "Address",
   "proto.client.form.billing": "Fill in the billing address",
   "proto.client.form.more": "More",
@@ -7610,7 +7609,10 @@ export const en: Dict = {
   "ds.fields.requiredHint": "* — nothing is saved without this field. Other fields have no mark.",
   "form.oneOf.name": "One of the two is needed: a name or a company",
   "form.oneOf.reach": "One of the two is needed: a phone or an email",
-  "form.oneOf.address": "One of the two is needed: a street or a city",
+  // #5331 (forms): the tech and a client without an address
+  "w5331.replySubject": "Your request",
+  "w5331.callOffice": "Call the office",
+  "w5331.techNoAddress": "This client has no address. Ask the office to add the address and a visit",
   // #5305: the invoice's warning as the common banner
   "c5305.noHowTitle": "No payment methods yet",
   "c5305.noHowHint": "The message won't tell the client how to pay",
@@ -7626,9 +7628,9 @@ export const en: Dict = {
   "c5280.tech.clients": "These are the clients you have visits and jobs for. Tap a client to see addresses, jobs and messages, or the phone icon to call. Add a new one with “＋”.",
   "c5280.tech.expense": "This is one of your expenses: how much, where, on what and for which job. If something is wrong, fix it and tap “Save”. With no internet it is saved and sent later.",
   // #5280 PR 1: «?» на формах пути заказа
-  "c5280.leadNew": "Write down here someone who called or wrote to you. Only a name and a 10-digit phone are required; add the rest later. Tap “Save lead” and their card opens with what to do next.",
-  "c5280.clientEdit": "Here you record a client: who they are, how to reach them and where the work is. You need a name or company, a phone or email, and a street or city. Then tap “Create client”, or “Save” when editing.",
-  "c5280.tech.clientEdit": "Record someone you met on site. You need a name, a phone or email, and a street or city. Tap “Create client” and their card opens.",
+  "c5280.leadNew": "Write down here someone who called or wrote to you. A name and a phone or email are required; add the address and the rest later. Tap “Save lead” and their card opens with what to do next.",
+  "c5280.clientEdit": "Here you record a client: who they are, how to reach them and where the work is. You need a name or company and a phone or email; the address can be added later. Then tap “Create client”, or “Save” when editing.",
+  "c5280.tech.clientEdit": "Record someone you met on site. You need a name and a phone or email; the address can be added later. Tap “Create client” and their card opens.",
   "c5280.jobNew": "Here you add a job when no estimate is needed or you already agreed by word. Pick the client and address, type a name and tap “Create job”. The owner, admin and office can set the date right away; otherwise the job waits for one.",
   "c5280.jobSchedule": "Here you set when to go to this job and who goes. Pick the day, time and tech (the tech can wait) and tap “Schedule”. The app then offers to tell the client.",
   "c5280.estimateTemplates": "A template is a ready estimate for work you do often. Tap “New estimate” on a template and the lines are already filled in. The owner, admin and office make their own from an estimate with its “⋯” menu.",
