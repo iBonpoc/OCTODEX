@@ -7,6 +7,7 @@
  * 4) the sign-in's token is over and there is no network: still signed in, the change waits, nothing goes out as a stranger's and nothing is
  *    refused; the token renewed — it goes;
  * 5) «Выйти» without the network: the company, its list and the sign-in leave the phone; the queue stays.
+ * 6) two tabs: that «Выйти» closes the company in the other tab too.
  * The server is put in by the browser (page.route), as 5171: the pages themselves come from the test's own site.
  */
 const UID = "a5370000-0000-4000-8000-000000000001";
@@ -171,10 +172,18 @@ exports.run = async (h) => {
   await h.expectText(/Maria/, "signed in again");
   await gone("signed in again");
   await p.waitForFunction(([l, c]) => localStorage.getItem(l) && localStorage.getItem(c), [LIST, COPY], { timeout: 8000 });
-  await h.go("/settings/profile");
+  // two tabs, the token over: «Выйти» in one closes the company in the other too
   server = "off";
+  await seed(KEY, session(-600));
+  const tab = await p.context().newPage();
+  await tab.route("**/*.supabase.co/**", (r) => r.abort("internetdisconnected"));
+  await tab.goto(new URL("/clients", p.url()).href);
+  await tab.getByText(/Maria/).locator("visible=true").first().waitFor({ timeout: 40000 });
+  await h.go("/settings/profile");
   await seen("account-sign-out").click();
   await p.waitForFunction(([k, l, c]) => ![k, l, c].some((x) => localStorage.getItem(x)), [KEY, LIST, COPY], { timeout: 15000 }).catch(async () => {
     throw new Error(`the sign-out left on the phone: ${await p.evaluate((ks) => ks.filter((x) => localStorage.getItem(x)).join(", "), [KEY, LIST, COPY])}`);
   });
+  await tab.getByText(/Maria Lopez/).first().waitFor({ state: "detached", timeout: 15000 });
+  await tab.close();
 };

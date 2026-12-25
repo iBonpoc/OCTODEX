@@ -23,6 +23,22 @@ export async function storedSession(auth: unknown): Promise<Session | null> {
   return key ? parseSession(await sessionStore.getItem(key)) : null;
 }
 
+/**
+ * The sign-in was forgotten here without supabase-js's own «signed out»: the other tabs hear it on its channel, in its form
+ * (auth-js 2.118 GoTrueClient: BroadcastChannel(storageKey), `{ event, session }`). A phone has no such channel and no other tabs.
+ */
+export function tellTabsSignedOut(auth: unknown): void {
+  const key = (auth as { storageKey?: string }).storageKey;
+  if (!key || typeof BroadcastChannel === "undefined") return;
+  try {
+    const tabs = new BroadcastChannel(key);
+    tabs.postMessage({ event: "SIGNED_OUT", session: null });
+    tabs.close();
+  } catch {
+    // not told: the next read of the companies in that tab finds the sign-in gone
+  }
+}
+
 /** what a request says instead of going out while the sign-in waits to be renewed: read as «no network» (outboxRetry.classify) */
 export const NOT_RENEWED = "Network request failed: the sign-in is not renewed yet";
 /** what works without a sign-in: the sign-in itself and the client's page by its link */

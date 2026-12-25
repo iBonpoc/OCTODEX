@@ -9,8 +9,8 @@ import { supabase } from "./client";
 import { forgetThisPhone } from "@/features/pushNative";
 import { acceptLegal, legalStatus } from "./legal";
 import { finishDeletion, forgetSession, profileDeleted, wipeIfPending } from "./account";
-import { readSavedCompanies, saveCompanies } from "./savedCompanies";
-import { storedSession } from "./storedSession";
+import { readSavedCompanies, saveCompanies, savedPeople } from "./savedCompanies";
+import { storedSession, tellTabsSignedOut } from "./storedSession";
 import { motion } from "@octo/design-tokens";
 import { forgetSeenPhotos } from "./seenPhotos";
 import { forgetSignedPhotos } from "./signedPhotos";
@@ -314,12 +314,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) {
       // #5370: the token is over and there was no network to renew it — signed in all the same, only no answer
-      const kept = await storedSession(supabase.auth).catch(() => null);
+      const kept = await storedSession(supabase.auth).catch(() => "locked" as const);
+      if (kept === "locked") return null; // the protected store refused the read: nothing is known, nothing changes
       if (kept) {
         if (ticket === memTicket.current) await withoutAnswer(kept, true);
         return null;
       }
-      if (ticket === memTicket.current) {
+      // the sign-in is gone from the store and this tab was not told (signed out in another one): as any sign-out
+      if (ticket === memTicket.current && signedUid.current) leave();
+      else if (ticket === memTicket.current) {
         setMems([]);
         memCache = null;
         activeRef.current = new Set();
@@ -444,15 +447,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [reloadMemberships, checkLegal, gone],
   );
 
+  /** what `people` leave on this phone goes (never the queue, never what only the phone has); one at a time — the wipe has one mark */
+  const wipePeople = useCallback(async (people: readonly string[]) => {
+    if (!people.length) return;
+    forgetSignedPhotos(); // #1080: the person's photo addresses and the photos kept when seen leave the phone too
+    forgetSeenPhotos();
+    for (const uid of people) await wipeAfterSignOut(uid, { signedIn: () => signedUid.current });
+  }, []);
   /** #1633: the person is out (this tab, another tab, another device): their company leaves the phone */
   const leave = useCallback(() => {
     const prev = signedUid.current;
     signedUid.current = null;
-    if (prev) {
-      void wipeAfterSignOut(prev, { signedIn: () => signedUid.current });
-      forgetSignedPhotos(); // #1080: the person's photo addresses and the photos kept when seen leave the phone too
-      forgetSeenPhotos();
-    }
+    if (prev) void wipePeople([prev]);
     setSession(null);
     checkedUid.current = null;
     gone.forget();
@@ -460,10 +466,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearClosed();
     setLegal("unknown");
     setLegalChecked(false);
-  }, [gone]);
+  }, [gone, wipePeople]);
 
   useEffect(() => {
     let alive = true;
+    /** #5370: whose things are on this phone as the app starts — the server may refuse the sign-in before the app knows whose it was */
+    const here = new Set<string>();
     void wipeIfPending();
     // #5370: the server is silent — the companies kept here open; none here — «Нет связи» once the wait is long
     const silent = (last: boolean) => () =>
@@ -472,10 +480,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .catch(() => {}); // the protected store is locked: the start below waits for it
     const waits = [setTimeout(silent(false), KNOWN_AFTER_MS), setTimeout(silent(true), motion.actionTimeoutMs)];
     // #1634: the protected store may refuse the read before the first unlock — tried again, never «signed out»
-    void readSessionRetrying(async () => ({ session: await signedIn() }), () => alive).then(async (data) => {
+    void readSessionRetrying(async () => {
+      for (const uid of await savedPeople()) here.add(uid);
+      const was = (await storedSession(supabase.auth))?.user.id;
+      if (was) here.add(was);
+      return { session: await signedIn() };
+    }, () => alive).then(async (data) => {
       if (!data) return;
       // #1633: a sign-out wipe the app did not finish (never of the person signed in now)
-      void wipeSignOutIfPending(data.session?.user.id ?? null);
+      here.delete(data.session?.user.id ?? "");
+      void wipeSignOutIfPending(data.session?.user.id ?? null).then(() => wipePeople([...here]));
       if (!alive) return;
       // the memberships kept from before the remount are this person's only
       if (boot && boot.uid !== data.session?.user.id) {
@@ -498,6 +512,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!s) return e === "INITIAL_SESSION" ? undefined : leave();
       // another person straight after this one (no sign-out between): the companies of the one before are not theirs, not for a moment
       if (signedUid.current && signedUid.current !== s.user.id) {
+        void wipePeople([signedUid.current]);
         forgetMems();
         clearClosed();
       }
@@ -521,7 +536,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (rereadTimer.current) clearTimeout(rereadTimer.current);
       rereadTimer.current = null;
     };
-  }, [afterSession, leave, withoutAnswer]);
+  }, [afterSession, leave, wipePeople, withoutAnswer]);
 
   // the answer is unknown (no network): ask again on coming back to the app, on «online», and every minute (M2)
   useEffect(() => {
@@ -627,9 +642,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           undefined,
           { wipeDrafts: o?.wipeDrafts === true, askedAt: o?.wipeDrafts === true ? o.askedAt : undefined }, // onPress={auth.signOut} passes the press event: never «wipe»
         );
-        // …then it is forgotten here, with no event of its own
+        // …then it is forgotten here, with no event of its own: the other tabs are told as supabase-js tells them
         if (await storedSession(supabase.auth).catch(() => null)) {
           await forgetSession();
+          tellTabsSignedOut(supabase.auth);
           leave();
         }
       },

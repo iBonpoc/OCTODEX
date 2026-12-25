@@ -96,3 +96,9 @@ export async function saveCompanies(userId: string, list: readonly Membership[])
     // the next confirmed answer tries again
   }
 }
+
+/** whose lists are on this phone (normally only the person signed in). Never throws */
+export async function savedPeople(): Promise<string[]> {
+  const keys = (await AsyncStorage.getAllKeys().catch(() => [])) as readonly string[];
+  return keys.filter((k) => k.startsWith(SAVED_PREFIX)).map((k) => k.slice(SAVED_PREFIX.length));
+}

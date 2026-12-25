@@ -20,7 +20,9 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 // the protected store is the web's here (react-native itself is not loaded in node)
-vi.mock("@/cloud/sessionStore", async (real) => ({ ...(await real<object>()), sessionStore: { getItem: async (k: string) => storage.get(k) ?? null } }));
+vi.mock("@/cloud/sessionStore", async (real) => ({ ...(await real<object>()), sessionStore: { getItem: async (k: string) => { if (store.locked) throw new Error("locked"); return storage.get(k) ?? null; } } }));
+/** iOS before the first unlock: the protected store refuses the read */
+const store = { locked: false };
 const KEY = "sb-test-auth-token";
 type Answer = { data: unknown; error: unknown };
 const srv = {
@@ -29,6 +31,8 @@ const srv = {
   waiting: [] as ((a: Answer) => void)[],
   /** the token is over and there is no network to renew it */
   over: false,
+  /** the token is over and the server refuses to renew it (400 / 403): supabase-js takes the sign-in out and says SIGNED_OUT */
+  refused: false,
   on: (() => {}) as (e: string, s: unknown) => void,
   signOuts: 0,
 };
@@ -43,7 +47,14 @@ vi.mock("@/cloud/client", () => ({
   supabase: {
     auth: {
       storageKey: "sb-test-auth-token",
-      getSession: async () => ({ data: { session: srv.over ? null : stored() }, error: srv.over ? { name: "AuthRetryableFetchError" } : null }),
+      getSession: async () => {
+        if (srv.refused && storage.has("sb-test-auth-token")) {
+          await new Promise((r) => setTimeout(r, 5)); // the round trip
+          storage.delete("sb-test-auth-token");
+          srv.on("SIGNED_OUT", null);
+        }
+        return { data: { session: srv.over ? null : stored() }, error: srv.over ? { name: "AuthRetryableFetchError" } : null };
+      },
       // supabase-js: with the token over and no network the sign-in is kept, no event
       signOut: async () => {
         srv.signOuts += 1;
@@ -60,6 +71,9 @@ vi.mock("@/cloud/client", () => ({
 }));
 vi.mock("@/cloud/legal", () => ({ acceptLegal: async () => ({}), legalStatus: async () => ({ ok: true }) }));
 vi.mock("@/cloud/account", () => ({ finishDeletion: async () => {}, profileDeleted: async () => null, wipeIfPending: async () => {}, forgetSession: async () => void storage.delete(KEY) }));
+const photos = { seen: 0, signed: 0 };
+vi.mock("@/cloud/seenPhotos", () => ({ forgetSeenPhotos: () => void (photos.seen += 1) }));
+vi.mock("@/cloud/signedPhotos", () => ({ forgetSignedPhotos: () => void (photos.signed += 1) }));
 vi.mock("@/features/pushNative", () => ({ forgetThisPhone: async () => {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://x" }));
 
@@ -100,7 +114,8 @@ let me = "";
 beforeEach(() => {
   root?.unmount();
   storage.clear();
-  Object.assign(srv, { answer: FAILED, waiting: [], over: false, signOuts: 0 });
+  Object.assign(srv, { answer: FAILED, waiting: [], over: false, refused: false, signOuts: 0 });
+  store.locked = false;
   forgetAuthMemory();
   me = `p${++n}`;
   signedAs(me);
@@ -174,6 +189,30 @@ describe("unit:membershipOffline — signed in, the server gives no answer (#537
     await settle();
     expect(v()).toMatchObject({ company: null, session: { user: { id: "other" } } });
   });
+  it("…and their copy, list and seen photos leave the phone; their queue and a photo only this phone has stay", async () => {
+    const outbox = JSON.stringify([{ id: "op1", owner: { userId: me, companyId: "c1" } }]);
+    const photo = JSON.stringify({ day: "cloud", db: { me, visits: [{ photos: [{ upload: { failed: true } }] }], expenses: [] } });
+    storage.set("octo.outbox.v1", outbox);
+    storage.set(savedCompaniesKey(me), saved(["c1", "owner"], ["c2", "owner"]));
+    storage.set(`octo.cloud.v1.c1.${me}`, copy(me));
+    storage.set(`octo.cloud.v1.c2.${me}`, photo);
+    await open();
+    photos.seen = photos.signed = 0;
+    srv.answer = yes(["c9", "tech"]);
+    signedAs("other");
+    storage.set("octo.cloud.v1.c9.other", copy("other", "tech"));
+    srv.on("SIGNED_IN", stored());
+    await wait(50);
+    await settle();
+    expect(storage.has(`octo.cloud.v1.c1.${me}`)).toBe(false);
+    expect(storage.has(savedCompaniesKey(me))).toBe(false);
+    expect(photos).toEqual({ seen: 1, signed: 1 });
+    expect(storage.get("octo.outbox.v1")).toBe(outbox);
+    expect(storage.get(`octo.cloud.v1.c2.${me}`)).toBe(photo);
+    // the person signed in now keeps everything
+    expect(storage.has("octo.cloud.v1.c9.other")).toBe(true);
+    expect(v().company?.companyId).toBe("c9");
+  });
 });
 
 describe("unit:membershipOffline — the token is over (#5370)", () => {
@@ -234,5 +273,64 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
     expect(v()).toMatchObject({ session: null, company: null, noAnswer: false });
     expect(storage.has(savedCompaniesKey(me))).toBe(false);
     expect(storage.get("octo.outbox.v1")).toBe(outbox);
+  });
+  it("«Выйти» without the network is said to the other tabs, in the words of supabase-js", async () => {
+    srv.over = true;
+    signedAs(me);
+    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    const tab = new BroadcastChannel(KEY);
+    const heard: unknown[] = [];
+    tab.onmessage = (e: MessageEvent) => void heard.push(e.data);
+    await open();
+    await v().signOut();
+    await wait(50);
+    tab.close();
+    expect(heard).toEqual([{ event: "SIGNED_OUT", session: null }]);
+  });
+  it("the other tab, even if it did not hear: the sign-in is gone from the store — the next read closes the company", async () => {
+    srv.answer = yes(["c1", "tech"]);
+    storage.set(`octo.cloud.v1.c1.${me}`, copy(me, "tech"));
+    await open();
+    expect(v().company?.companyId).toBe("c1");
+    storage.delete(KEY); // signed out in another tab, no event here
+    await v().askAgain();
+    await wait(50);
+    await settle();
+    expect(v()).toMatchObject({ session: null, company: null, noAnswer: false });
+    expect(storage.has(`octo.cloud.v1.c1.${me}`)).toBe(false);
+    expect(storage.has(savedCompaniesKey(me))).toBe(false);
+  });
+  it("a store that cannot be read is not a sign-out: the company stays", async () => {
+    srv.answer = yes(["c1", "tech"]);
+    await open();
+    srv.over = true;
+    store.locked = true;
+    await v().askAgain();
+    await settle();
+    expect(v()).toMatchObject({ session: { user: { id: me } }, company: { companyId: "c1" } });
+    expect(storage.has(savedCompaniesKey(me))).toBe(true);
+  });
+  it("refused at the start (400 / 403), before the app knows who it was: the copy and the list go, the queue stays", async () => {
+    const outbox = JSON.stringify([{ id: "op1", owner: { userId: me, companyId: "c1" } }]);
+    storage.set("octo.outbox.v1", outbox);
+    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    storage.set(`octo.cloud.v1.c1.${me}`, copy(me, "tech"));
+    srv.refused = true;
+    await open();
+    await wait(50);
+    await settle();
+    expect(v()).toMatchObject({ ready: true, session: null, company: null, noAnswer: false });
+    expect(storage.has(`octo.cloud.v1.c1.${me}`)).toBe(false);
+    expect(storage.has(savedCompaniesKey(me))).toBe(false);
+    expect(storage.get("octo.outbox.v1")).toBe(outbox);
+  });
+  it("refused before the app looked at all: the list says whose copies to take", async () => {
+    storage.delete(KEY);
+    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    storage.set(`octo.cloud.v1.c1.${me}`, copy(me, "tech"));
+    await open();
+    await wait(50);
+    expect(storage.has(`octo.cloud.v1.c1.${me}`)).toBe(false);
+    expect(storage.has(savedCompaniesKey(me))).toBe(false);
   });
 });
