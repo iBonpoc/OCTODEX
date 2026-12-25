@@ -88,6 +88,8 @@ export const ru = {
   "nav.calls.noAnswer": "Не ответил",
   "nav.calls.voicemail": "Автоответчик",
   "nav.messages.hint": "SMS и письма, отправленные из приложения.",
+  "more.msg.threads": "Переписка",
+  "more.msg.row": "Сообщения и звонки",
   "nav.messages.empty": "Сообщений пока нет",
   "nav.messages.emptyHint": "SMS и письма из карточки лида или клиента появятся здесь.",
   "nav.comms.call": "Звонок",
@@ -7475,7 +7477,7 @@ export const ru = {
   "helpscr.to.markup": "Открыть наценку на материалы",
   "mod.gutters.help.toSettings": "Открыть настройки Gutters",
   "mod.gutters.help.toPrices": "Открыть «Цены и прайс»",
-  "helpscr.to.messages": "Открыть «Сообщения»",
+  "helpscr.to.messages": "Открыть переписку",
   "helpscr.to.calls": "Открыть «Звонки»",
   // #5105: карточки по одному шаблону (клиент)
   "c5105.jobsN.one": "{n} работа",
