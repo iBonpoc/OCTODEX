@@ -67,7 +67,7 @@ exports.run = async (h) => {
     if (q !== undefined) await field().fill(q);
   };
   const got = async (n, what) => {
-    await p.waitForFunction((v) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.find((o) => o.id === "po-s").lines[0].receivedQty === v, n, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction((v) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.find((o) => o.id === "po-s").lines[0].receivedQty === v, n, { timeout: 5000 });
     const v = (await stored("po-s")).lines[0].receivedQty;
     h.expect(v === n, `${what} (${v})`);
   };
