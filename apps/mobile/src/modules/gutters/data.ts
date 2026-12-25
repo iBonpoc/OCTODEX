@@ -11,7 +11,7 @@
  *   photo.remove      {id}  deleted_at of that files row; no key
  *   photo.retry       {id, uri} «Повторить» on a photo the cloud refused (#1441): its file sent again, as the core's photo.retry;
  *                           an older build without this kind never queued one (only this build offers «Повторить»)
- *   measurement.underlay {id, underlay|null} «Чертёж по фото» (#3557, spec 83 §8 №1): the underlay column only, coalesceKey
+ *   measurement.underlay {id, underlay|null} «Обвести по фото» (#3557, spec 83 §8 №1): the underlay column only, coalesceKey
  *                           `underlay:<id>`; after photo.add — the server's trigger wants the photo's row; its refusal does not take
  *                           the measurement's save with it. measurement.save never carries the underlay (old phones keep it, T492)
  *   measurement.newDefaults {id, newDefaults|null} «Для новых …» of the drawing (#4996): the new_defaults column only, coalesceKey
@@ -445,11 +445,12 @@ export function addPhoto(store: ModuleStore, x: { id: string; measurementId: str
  * through the queue; a second refusal puts the mark back with its reason (the store's `markPhoto` on the op's answer). Only a
  * plain refusal of a file still on this phone (`canRetry`, as a visit's photo).
  */
+export const retryable = (f: FileItem): boolean => { const uri = liveUri(f.uri); return !!uri && canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) }); };
 export function retryPhoto(store: ModuleStore, id: string) {
   const f = (store.db.files ?? []).find((x) => x.id === id);
   // the same rule as a visit's photo (`canRetry`), on the file this page can still read (a dead `blob:` of another page — nothing to send)
   const uri = liveUri(f?.uri);
-  if (!f || !uri || !canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) })) return null;
+  if (!f || !uri || !retryable(f)) return null;
   return asUndo(store.moduleOp(KEY, { kind: K.pRetry, payload: { id, uri }, apply: (d) => markPhoto(d, id, null, "") }));
 }
 
@@ -458,7 +459,7 @@ export function removePhoto(store: ModuleStore, id: string) {
   return asUndo(store.moduleOp(KEY, { kind: K.pRemove, payload: { id }, apply: (d) => ({ ...d, files: (d.files ?? []).filter((y) => y.id !== id) }) }));
 }
 
-/* ---------- «Чертёж по фото» (#3557, spec 83 §8) ---------- */
+/* ---------- «Обвести по фото» (#3557, spec 83 §8) ---------- */
 /** «по чертежу — проверьте на месте» (§5.1 п.5, §8 №6): drawn over a plan and not checked with a tape — worked out, no new value */
 export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.underlay && m.accuracy !== "tape";
 

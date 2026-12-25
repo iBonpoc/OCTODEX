@@ -1,8 +1,8 @@
 /**
  * e2e 3560 — a new drawing begins with a picture of the roof (#3557, founder 24.12, 25.12: «просто… загрузить картинку»; DS §19а «Снимок сразу на
- * холсте»). Every view. One way: drew a line, entered its length, «Готово» — then the house.
+ * холсте»). Every view. One way: the crop, two points, the length — then the house (a mouse draws the line in one go here; fingers — 3563).
  * - an empty canvas: «Обвести по фото» stands beside «Как рисовать», clear of the header and the toolbar (also a phone on its side); 6″ is picked for new;
- * - no network: a picture picked → it is under the SAME canvas, no step between; one hint, nothing else on the canvas; «⋯ → Убрать фото» → «Вернуть»; a reload keeps it;
+ * - no network: a picture picked and cropped → it is under the SAME canvas, no step between; one hint, nothing else on the canvas; «⋯ → Убрать фото» → «Вернуть»; a reload keeps it;
  * - the first line → «Линейка: какая длина этой линии?»; «Отмена» → nothing is left; again, 60′ → the ruler with its length, no gutter, no downspout, no estimate, nothing moved;
  * - the walls traced → each has its feet at once, «≈», no window; the review and the estimate count the walls alone;
  * - the ruler pressed: 30′ → every wall is half; «Вернуть» → as it was; a reload keeps it.
@@ -42,15 +42,14 @@ exports.run = async (h) => {
   // no step between, with no network
   await p.context().setOffline(true);
   await pickShot();
-  h.expect((await tid("plan-photo").count()) === 0 && (await tid("plan-scale-sheet").count()) === 0, "no «Выпрямить лист», no «Масштаб» on the way");
   h.expect((await p.getByTestId("draw-surface").count()) === 1, "one canvas, not a second one over the first");
   await waitFor(() => !!new URL(p.url()).searchParams.get("m"), "the address names the measurement");
   const mid = new URL(p.url()).searchParams.get("m");
   const row = async () => (await g()).measurements.find((m) => m.id === mid);
   h.expect((await els()).length === 0, "no gutter of its own");
   await waitFor(async () => (await row())?.newDefaults?.run?.size === "6", "the size picked before is the measurement's");
-  h.expect((await tid("draw-empty").count()) === 0, "nothing lies over the plan");
-  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Проведите линию там, где знаете длину|Например, ворота гаража или шкала карты", "the one thing to do is said");
+  h.expect((await tid("draw-empty").count()) === 0 && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "nothing lies over the photo: no help, no line of its own");
+  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Поставьте первую точку|Например, на краю шкалы карты или ворот гаража", "the one thing to do is said");
   for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-photos-open", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
   h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-who").count()) === 1, "back and «⋯» are");
   await h.shot("2-picture");
@@ -78,6 +77,7 @@ exports.run = async (h) => {
   h.expect((await tid("quick-length-bad").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Проверьте длины на месте", "one note under the fields");
   h.expect((await tid("quick-length-apply").innerText()).trim() === "Готово" && (await tid("quick-length-cancel").innerText()).trim() === "Отмена", "«Готово» and «Отмена»");
   h.expect((await p.getByTestId("draw-ruler").count()) === 1, "the line is seen while the window is open");
+  h.expect((await tid("draw-hint").count()) === 0, "the step's line is gone: the points are put");
   await stillWin();
   h.expect(await tid("quick-length-ft").locator("input").evaluate((e) => e === document.activeElement), "the number can be typed at once");
   await h.shot("3-ask");

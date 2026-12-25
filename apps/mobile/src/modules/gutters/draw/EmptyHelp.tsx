@@ -32,7 +32,8 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
         <View pointerEvents="none" style={two ? { width: "100%" } : undefined}>
           <T v={bare ? "title" : "heading"} w="semibold">{t(k("title"))}</T>
         </View>
-        {action ? <View style={two ? { width: "100%" } : undefined}>{action}</View> : null}
+        {/* two ways to begin, said as two (#3557): over a photo, or on the empty grid by the steps */}
+        {action ? <View pointerEvents="box-none" style={{ gap: space[3], ...(two ? { width: "100%" } : null) }}>{action}<View pointerEvents="none"><T v="body" tone="mut">{t(k("or"))}</T></View></View> : null}
         {stepsFor(device).map((s) => (
           <View key={s.key} pointerEvents="none" testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
@@ -44,7 +45,7 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
           </View>
         ))}
         <View pointerEvents="none" style={two ? { width: "100%" } : undefined}>
-          <T v="caption" tone="mut">{t(k("more"))}</T>
+          <T v="caption" tone="mut">{t(k(bare ? "more" : "moreMenu"))}</T>
         </View>
       </View>
     </View>

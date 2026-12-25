@@ -1,4 +1,4 @@
-/** A plan-like photo for the e2e of «Чертёж по фото» (#3557): a paper-white sheet with a dark house outline, a dimension line and a scale bar — so a screenshot shows a plan, not a flat grey. */
+/** A plan-like photo for the e2e of «Обвести по фото» (#3557): a paper-white sheet with a dark house outline, a dimension line and a scale bar — so a screenshot shows a plan, not a flat grey. */
 const zlib = require("zlib");
 const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = table[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };

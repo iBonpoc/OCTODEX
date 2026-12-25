@@ -848,15 +848,13 @@ export const print = {
  *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
- *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — the canvas's handle ring (`labelGap`
- *  thick, `drawing.node`, `radius.chip`), `handle` across (the touch zone is `size.hitMin`); over a photo every mark (the ring, the sheet's
- *  frame, the scale line, the loupe's cross) has an `edgeW` edge of the theme's `bg` outside — one of the two is ≥ 3:1 over ANY photo
- *  (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo `loupeZoom` times larger, `loupeGap` beyond the finger's
- *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
- *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
- *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep`. A photo or a screenshot of a house (not a sheet of lines) needs more to
- *  be traced: `underlayShot` / `underlayShotDark` by default, up to `underlayShotMax`; every line over it has the `edgeW` edge (test/underlay.test.ts) */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05, underlayShot: 0.6, underlayShotDark: 0.6, underlayShotMax: 0.8 } as const;
+ *  «Обвести по фото» (#3557, DS §19а): the photo's ruler — a thin straight line `rulerW`; a point put on the photo — an aim: a ring `aim`
+ *  across with four ticks `aimTick`, `rulerW` thick, `drawing.node`; over a photo every mark has an `edgeW` edge of the theme's `bg`
+ *  outside — one of the two is ≥ 3:1 over ANY photo (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo
+ *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone. How strong the photo is by default: `underlayShot` /
+ *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
+ *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

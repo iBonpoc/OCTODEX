@@ -1,5 +1,5 @@
 /**
- * «Чертёж по фото» — where the plan lies on the screen (spec 83 §5.1 п.4, #3557 83-1б-2). Pure; the worklet of the layer calls the same.
+ * «Обвести по фото» — where the plan lies on the screen (spec 83 §5.1 п.4, #3557 83-1б-2). Pure; the worklet of the layer calls the same.
  *
  * The photo is drawn stretched into a square box of `UNDERLAY_BOX` layout px, so its corners (kept 0..1 of the photo) are `corner × BOX`.
  * A homography is fixed by its four corner pairs, so the stretch changes nothing: straightening the stretched photo gives the same sheet

@@ -1,4 +1,4 @@
-/** «Чертёж по фото» on an empty canvas (#3557): the row of «⋯» — the same word, icon and step —, while there is nothing drawn and no plan */
+/** «Обвести по фото» on an empty canvas (#3557): the row of «⋯» — the same word, icon and step —, while there is nothing drawn and no plan */
 import { View } from "react-native";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";

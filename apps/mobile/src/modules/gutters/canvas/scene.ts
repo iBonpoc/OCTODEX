@@ -332,8 +332,12 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const onScreen = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
     // #4159: the number («№ 2 · …») only where it fits — a short gutter keeps its length rather than lose both (the length is the
     // measurement, the number is said again in the windows and on paper); the picked one always says it all
-    const text = s.selected || onScreen >= labelWidth(full, o.fontSize, o.padX) ? full : bare;
-    const must = s.selected || onScreen >= labelWidth(text, o.fontSize, o.padX);
+    // what the words take ALONG the gutter: a wall going down the screen needs their height, not their width (#3557: «≈ 14′» at the screen's edge had
+    // no number while the same wall beside it had one); with no room outside they stand inside the house
+    const [oa, ob] = [outP(s.a), outP(s.b)];
+    const need = (x: string) => (onScreen > 0 ? (Math.abs(ob[0] - oa[0]) * labelWidth(x, o.fontSize, o.padX) + Math.abs(ob[1] - oa[1]) * Math.ceil(o.fontSize * 1.4)) / onScreen : Infinity);
+    const text = s.selected || onScreen >= need(full) ? full : bare;
+    const must = s.selected || onScreen >= labelWidth(bare, o.fontSize, o.padX);
     if (text !== bare) numbered.set(`len:${r.id}`, bare);
     // the length stands OUTSIDE from the house: on the side of the face line (founder 12.11, #1275)
     const fx = s.face[0][0] - s.a[0], fy = s.face[0][1] - s.a[1], fl = Math.hypot(fx, fy);

@@ -1,5 +1,5 @@
 /**
- * unit:gutterPlanBegin — «Чертёж по фото» on a drawing with no line yet (#3557, founder 24.12). Before: the canvas writes a measurement with its first
+ * unit:gutterPlanBegin — «Обвести по фото» on a drawing with no line yet (#3557, founder 24.12). Before: the canvas writes a measurement with its first
  * line only, so a plan had nothing to hang on (`setUnderlay` of an unknown measurement — nothing) and a needless gutter was drawn first.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ import type { NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
 import { calibrate, type Pt } from "../src/modules/gutters/canvas/underlay";
 import { planBounds } from "../src/modules/gutters/canvas/underlayPlace";
 import { gutterData, K, removePlan, setUnderlay } from "../src/modules/gutters/data";
-import { canvasBelow, putPlan } from "../src/modules/gutters/draw/planBegin";
+import { putPlan } from "../src/modules/gutters/draw/planBegin";
 import type { ModuleStore } from "../src/modules/registry";
 import { runLengthIn, type DrawnRun } from "../src/modules/gutters/geometry";
 
@@ -67,7 +67,7 @@ describe("the plan of a drawing with no line", () => {
     expect(await put(s, { fresh: undefined })).toBe(true);
     expect(s.ops.map((o) => o.kind)).toEqual([K.pAdd, K.mUnderlay]);
   });
-  it("«Убрать план» of a drawing with a line leaves the measurement", async () => {
+  it("«Убрать фото» of a drawing with a line leaves the measurement", async () => {
     const s = screenStore();
     await put(s);
     await makeSaver(makeModuleStore(() => s.render(), "m1")).flush(M, toElements({ runs: [{ id: "r", a: [0, 0], b: [100, 0], attrs: {} as never }], downspouts: [] }, "m1"));
@@ -86,7 +86,7 @@ describe("the plan of a drawing with no line", () => {
     undo!();
     expect(s.now()).toEqual(full);
   });
-  it("«Убрать план»: the plan and its photo go, «Вернуть» puts both back", async () => {
+  it("«Убрать фото»: the plan and its photo go, «Вернуть» puts both back", async () => {
     const s = screenStore();
     await put(s);
     const full = s.now();
@@ -129,14 +129,4 @@ describe("the wall the scale was set on, traced on the canvas, is as long as was
       const got = runLengthIn({ a: e!.geom.a, b: e!.geom.b } as DrawnRun);
       expect(Math.abs(got - ft * 12)).toBeLessThanOrEqual(1 / view.k + 1);
     });
-});
-
-describe("where the steps lead", () => {
-  it("the canvas right under the step is gone back to; anything else — a canvas in its place", () => {
-    const r = (screen?: string) => ({ params: screen ? { screen } : undefined });
-    expect(canvasBelow({ index: 2, routes: [r(), r("draw"), r("scale")] })).toBe(true);
-    expect(canvasBelow({ index: 1, routes: [r(), r("scale")] })).toBe(false);
-    expect(canvasBelow({ index: 0, routes: [r("scale")] })).toBe(false);
-    expect(canvasBelow(undefined)).toBe(false);
-  });
 });

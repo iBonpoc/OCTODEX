@@ -1,6 +1,6 @@
 /**
  * «Обвести по фото» — the ruler (#3557, founder 25.12; DS §19а «Снимок сразу на холсте»; the math — canvas/planSide.ts). The canvas's side of
- * it, apart from DrawScreen: does the picture wait for its ruler, the line just drawn, the window with one question — how long it is
+ * it, apart from DrawScreen: does the picture wait for its ruler, its two points under the finger (canvas/aim.ts), the line they made, the window with one question — how long it is
  * (InputWindow + QuickLength over the canvas, the line in sight under it, usePeek) —, the scale put on the picture and the drawing, «Вернуть»
  * on the toast of a correction (rule 5), a scale that came from another phone.
  */
@@ -8,12 +8,14 @@ import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } fr
 import { space } from "@octo/design-tokens";
 import { localUndo } from "@/data/undo";
 import { useStore } from "@/data/store";
-import { useI18n } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { useToast } from "@/ui/overlays";
+import { aimAt, type Aim } from "../canvas/aim";
 import { fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import type { History } from "../canvas/edit";
-import { mapHistory, oddWidth, planPer, planWaits, putScale, rescale, rulerOf, setRuler, settle, traced } from "../canvas/planSide";
+import { mapHistory, oddWidth, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, traced } from "../canvas/planSide";
+import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
 import type { Underlay } from "../canvas/underlay";
 import { setUnderlay } from "../data";
@@ -40,9 +42,12 @@ export interface RulerCanvas {
   touched: MutableRefObject<boolean>;
 }
 
+/** the ruler's length in the unit it was entered in, the unit in the app's language: «9 м» as on the map */
+export const rulerLen = (t: (k: DictKey) => string, lengthIn: number, unit: LenUnit) => fmtLen(lengthIn, unit).replace(/ (mm|cm|m)$/, (_x, u: string) => `\u00a0${t(`mod.gutters.attr.unit.${u}` as DictKey)}`);
+
 const RULER: Omit<DrawnRun, "a" | "b"> = { id: "ruler", attrs: {} as DrawnRun["attrs"] };
 
-export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, unit, onUnit, canvas }: { measurementId: string | undefined; plan: Underlay | undefined; /** the photo is on this device: nothing is drawn over one not seen */ seen: boolean; canSave: boolean; fmt: LenFormat; unit: LenUnit | null; onUnit: (u: LenUnit) => void; canvas: RulerCanvas }) {
+export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, loupe }: { measurementId: string | undefined; plan: Underlay | undefined; /** the photo is on this device: nothing is drawn over one not seen */ seen: boolean; canSave: boolean; fmt: LenFormat; canvas: RulerCanvas; /** what the loupe beside the finger shows */ loupe: LoupeOf }) {
   const { t } = useI18n();
   const toast = useToast();
   const store = useStore();
@@ -51,6 +56,15 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, unit, on
   live.current = { store, plan, canvas };
   /** a line just drawn, its length not entered yet (or the ruler's ends moved in the window): kept nowhere — «Отмена» and it is gone */
   const [line, setLine] = useState<{ a: P; b: P } | null>(null);
+  const [known, setKnown] = useState<number | null>(null); // the line came with its length: the window has it already
+  /** the points being put: the first one let go, and what is under the finger now */
+  const [first, setFirst] = useState<P | null>(null);
+  const [aim, setAim] = useState<Aim | null>(null);
+  const at = useRef<{ first: P | null; down: P | null }>({ first: null, down: null });
+  at.current.first = first;
+  /** the units of this window only: a map's bar says «9 m», the drawing's own lengths stay in feet */
+  const [unit, setUnit] = useState<LenUnit | null>(null);
+  const unitNow: LenUnit = unit ?? rulerUnit(plan) ?? fmt;
   const [fix, setFix] = useState(false); // the ruler was pressed: another length
   const [side, setSide] = useState<{ a: P; b: P } | null>(null); // what the view brings in sight: the line as the window opened (its ends moved — the view stands)
   const [focusN, setFocusN] = useState(0); // an end let go: the number again
@@ -121,31 +135,51 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, unit, on
     return true;
   };
   const enter = (lengthIn: number) => {
-    if (waits) return void (line && set((u) => setRuler(u, lengthIn, line)));
-    const was = plan?.scale;
-    if (!was || (was.lengthIn === lengthIn && !line) || !set((u) => setRuler(u, lengthIn, line ?? undefined))) return;
-    toast.show(t("mod.gutters.plan.ruler.changed", { len: fmtLen(lengthIn, fmt) }), localUndo(() => {
+    if (waits) return void (line && set((u) => setRuler(u, lengthIn, line, unitNow)));
+    const was = plan?.scale, wasUnit = rulerUnit(plan);
+    // only the unit: the label says it so, nothing is counted anew
+    if (was && plan && measurementId && was.lengthIn === lengthIn && !line && unit && unit !== (wasUnit ?? fmt)) return void setUnderlay(store, measurementId, { ...plan, rulerUnit: unit });
+    if (!was || (was.lengthIn === lengthIn && !line) || !set((u) => setRuler(u, lengthIn, line ?? undefined, unitNow))) return;
+    toast.show(t("mod.gutters.plan.ruler.changed", { len: rulerLen(t, lengthIn, unitNow) }), localUndo(() => {
       // another phone has set it since: that one is not taken back
-      if (rulerOf(live.current.plan)?.lengthIn === lengthIn) set((u) => putScale(u, was));
+      if (rulerOf(live.current.plan)?.lengthIn === lengthIn) set((u) => putScale(u && { ...u, rulerUnit: wasUnit ?? undefined }, was));
     }));
   };
 
   /** 1 for 10, inches for feet: what the photo would be then */
   const doubt = (lengthIn: number) => {
     const w = oddWidth(plan, lengthIn, line ?? undefined);
-    return w === null ? null : t("mod.gutters.plan.ruler.doubt", { len: fmtLen(lengthIn, fmt), w: fmtLen(Math.round(w), fmt) });
+    return w === null ? null : t("mod.gutters.plan.ruler.doubt", { len: rulerLen(t, lengthIn, unitNow), w: fmtLen(Math.round(w), fmt) });
   };
-  const close = () => { setLine(null); setSide(null); setFix(false); setBottom(0); };
+  const close = () => { setLine(null); setKnown(null); setFirst(null); setAim(null); setSide(null); setFix(false); setBottom(0); };
+  const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFirst(null); setAim(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
+  // another picture: its points are not this one's
+  const pic = waits ? plan?.photoId : undefined;
+  useEffect(() => { setFirst(null); setAim(null); }, [pic]);
+  /** a finger on a photo that waits: `p` — where it is on the drawing */
+  const touch = (phase: "down" | "move" | "up" | "cancel", p: P, held: boolean) => {
+    const s = at.current;
+    if (phase === "down") s.down = p;
+    if (!s.down) return;
+    const v = live.current.canvas.view;
+    const now = aimAt(s.first, s.down, p, held, 1 / (v?.k || 1));
+    if (phase === "down" || phase === "move") return setAim(now);
+    s.down = null;
+    setAim(null);
+    if (phase === "cancel") return;
+    if (now.b) drew(now.a, now.b);
+    else setFirst(now.a);
+  };
   const run = asked && { ...RULER, a: asked.a, b: asked.b };
   const window: ReactNode = (
-    <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
+    <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
       {run ? (
         <QuickLength
           run={run}
-          fmt={unit ?? fmt}
-          onUnit={onUnit}
-          start={waits ? undefined : has?.lengthIn}
-          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits, doubt }}
+          fmt={unitNow}
+          onUnit={setUnit}
+          start={waits ? (known ?? undefined) : has?.lengthIn}
+          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt }}
           onLength={enter}
           onDone={close}
           onCancel={close}
@@ -158,8 +192,15 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, unit, on
     waits,
     /** …and the photo is there to draw it over */
     ready: waits && seen,
-    /** a line drawn while the picture waits */
-    drew: (a: P, b: P) => { setFix(false); setLine({ a, b }); setSide({ a, b }); },
+    /** the length is asked: the steps are over, their line goes */
+    asking: !!run,
+    /** the first point stands, the second is asked for */
+    second: waits && !!first,
+    /** the points under the finger and let go — what the canvas shows while the photo waits */
+    aim: waits && !line ? (aim ?? (first ? { a: first, b: null } : null)) : null,
+    touch,
+    /** the ruler's ends and, when it is known, its length — by hand, or found on the picture (`planSide.photoPoint`): the same window asks to confirm it */
+    drew,
     /** the ruler on the canvas pressed */
     press: () => { if (canSave && has) { setLine(null); setSide({ a: has.a, b: has.b }); setFix(true); } },
     /** what the canvas shows: the ruler, or the line whose length is asked */

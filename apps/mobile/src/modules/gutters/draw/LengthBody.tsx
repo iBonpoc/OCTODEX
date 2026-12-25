@@ -282,7 +282,7 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
     <View testID="quick-length" style={{ gap: space[3], flexShrink: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
         <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{ask?.title ?? t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} noTape={!!ask} need={ask && pressed && e.blank ? ask.need : undefined} note={ask ? ask.note : run.byPhoto && typedNow === null ? t("mod.gutters.plan.ruler.wall") : fromDrawing ? t(k("drawnNote")) : undefined} />
-        {odd && asked === odd ? <StatusNote testID="quick-length-doubt" tone="warn">{odd}</StatusNote> : null}
+        {odd && asked === odd ? <StatusNote testID="quick-length-doubt" tone="warn" action={{ label: t("mod.gutters.plan.ruler.fix"), testID: "quick-length-fix", onPress: () => e.focus(e.fields[0]!) }}>{odd}</StatusNote> : null}
         {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7).
             #4163 (founder 10.12: «надпись по рисунку — что она значит?»): no row «По рисунку 14′ 8″» repeating the fields — the line under them says it */}
         {onMore ? (

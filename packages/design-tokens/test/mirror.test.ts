@@ -106,10 +106,9 @@ describe("app tokens mirror the founder's DS css", () => {
   it("drawing canvas sizes", () => {
     expect(drawing).toEqual({ ringW: px("draw-ring-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
       guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
-      handle: px("draw-handle"), edgeW: px("draw-edge-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"), loupeCross: px("draw-loupe-cross"),
+      edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), aim: px("draw-aim"), aimTick: px("draw-aim-tick"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"),
       underlayOpacity: parseFloat(v("draw-underlay-opacity")), underlayOpacityDark: parseFloat(v("draw-underlay-opacity-dark")),
-      underlayOpacityMin: parseFloat(v("draw-underlay-opacity-min")), underlayOpacityMax: parseFloat(v("draw-underlay-opacity-max")), underlayOpacityStep: parseFloat(v("draw-underlay-opacity-step")),
-      underlayShot: parseFloat(v("draw-underlay-shot")), underlayShotDark: parseFloat(v("draw-underlay-shot-dark")), underlayShotMax: parseFloat(v("draw-underlay-shot-max")) });
+      underlayShot: parseFloat(v("draw-underlay-shot")), underlayShotDark: parseFloat(v("draw-underlay-shot-dark")) });
   });
   it("dialog, sheet and popover sizes, the brand splash", () => {
     expect([component.alertMaxW, component.sheetMediumRatio, component.popoverW]).toEqual([px("alert-max-w"), parseFloat(v("sheet-medium-ratio")), px("popover-w")]);

@@ -10,7 +10,7 @@ import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { drawSnap, moveEnd, setLength, SNAP_PHOTO_DEG, swingEnd } from "../src/modules/gutters/canvas/edit";
 import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { anchor, follow, mapHistory, nearLine, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, setRuler, settle, shownPlan, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { anchor, follow, mapHistory, nearLine, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, waitingPlan } from "../src/modules/gutters/canvas/planSide";
 import { drawingOf, drawnNow } from "../src/modules/gutters/canvas/readDrawing";
 import { buildScene } from "../src/modules/gutters/canvas/scene";
 import { underlayFits, underlayFromJson, type Pt, type Underlay } from "../src/modules/gutters/canvas/underlay";
@@ -41,6 +41,14 @@ const ends = (d: Drawing) => d.runs.map((r) => [r.id, r.a, r.b]);
 const joined = (d: Drawing, a: string, b: string) => { const p = d.runs.find((r) => r.id === a)!, q = d.runs.find((r) => r.id === b)!; return p.b[0] === q.a[0] && p.b[1] === q.a[1]; };
 
 describe("the picture and its ruler", () => {
+  it("keeps the unit the ruler was entered in («9 м» on a map's bar): a key of the same JSON — read back, kept by the next correction", () => {
+    const u = setRuler(WAITS, 354.33, { a: at(WAITS, [0.1, 0.9]), b: at(WAITS, [0.3, 0.9]) }, "m")!.underlay;
+    expect([rulerUnit(WAITS), rulerUnit(u), rulerUnit(underlayFromJson(JSON.parse(JSON.stringify(u))))]).toEqual([null, "m", "m"]);
+    expect(rulerUnit(again(u, 400))).toBe("m");
+    expect(rulerUnit(setRuler(u, 400, undefined, "ftin")!.underlay)).toBe("ftin");
+    expect(rulerUnit({ ...u, rulerUnit: "parsec" })).toBeNull();
+  });
+
   it("lies whole at a provisional scale till the ruler is drawn; a plan kept before is as it was: no ruler", () => {
     expect([planWaits(WAITS), rulerOf(WAITS)]).toEqual([true, null]);
     const b = planBounds(shownPlan(WAITS));

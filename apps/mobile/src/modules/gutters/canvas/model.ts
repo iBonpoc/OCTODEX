@@ -19,7 +19,7 @@ export interface MeasurementRow {
   /** how it was measured, for the whole drawing (founder 08.11, П20.16): a tape — good to cut by; rough — a satellite,
    *  a wheel or by eye. Old drafts on a phone have none: rough. */
   accuracy?: "rough" | "tape";
-  /** «Чертёж по фото» (#3557, spec 83 §5.2): the photo of a plan under the drawing; written by its own op, never by measurement.save */
+  /** «Обвести по фото» (#3557, spec 83 §5.2): the photo of a plan under the drawing; written by its own op, never by measurement.save */
   underlay?: Underlay;
   /** #4996: «Для новых …» of this drawing (`new_defaults`); written by its own op, never by measurement.save */
   newDefaults?: NewDefaults;

@@ -11,9 +11,10 @@
  *  - Nothing is traced while there is no scale: a gutter without a length does not exist.
  */
 import type { History } from "./edit";
+import { LEN_UNITS, type LenUnit } from "./format";
 import { setLength } from "./edit";
 import { apply, calibrate, invert, straighten, type H, type Paper, type Pt, type Underlay } from "./underlay";
-import { boxCorners, planArea } from "./underlayPlace";
+import { boxCorners, planArea, UNDERLAY_BOX } from "./underlayPlace";
 import { drawnLengthIn, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
 /** how long the longer side of a picture with no scale is drawn over an empty canvas */
@@ -22,6 +23,8 @@ export type Sheet = { corners: [Pt, Pt, Pt, Pt]; paper: Paper; landscape: boolea
 /** the lines the picture was put under: the start of their ids, the middle they lie about, how long the picture's longer side is drawn till it is measured */
 interface Own { ids: string[]; mid: Pt; span: number }
 
+/** the unit the ruler was entered in (a map's bar: «9 м») — its label says it so; the gutters stay in the company's format. A key of the underlay's JSON (spec 83 §8 №5) */
+export const rulerUnit = (u: Underlay | null | undefined): LenUnit | null => (LEN_UNITS as readonly unknown[]).includes(u?.rulerUnit) ? (u!.rulerUnit as LenUnit) : null;
 /** a picture put this way: the ruler is its scale, the gutters drawn over it follow it */
 export const traced = (u: Underlay | null | undefined): u is Underlay & { trace: true } => !!u && u.trace === true;
 /** the picture lies on the canvas, its ruler is not drawn yet */
@@ -77,6 +80,13 @@ export const planPer = (u: Underlay | null | undefined): number => lie(u)?.per ?
 const sheetAt = (l: Lie, p: P): Pt => [(p[0] - l.at[0]) / l.per, (l.at[1] - p[1]) / l.per];
 const canvasAt = (l: Lie, s: Pt): P => [l.at[0] + s[0] * l.per, l.at[1] - s[1] * l.per];
 
+/** a point of the PHOTO (0..1 across and down) on the canvas — where a line found on the picture lies: `usePlanRuler.drew` takes its ends and its length (#3557: the scale bar of a map) */
+export function photoPoint(u: Underlay | null | undefined, p: Pt): P | null {
+  const l = lie(u);
+  const s = l && apply(l.h, [p[0] * UNDERLAY_BOX, p[1] * UNDERLAY_BOX]);
+  return l && s ? canvasAt(l, s) : null;
+}
+
 /** the ruler on the canvas; null — none (it is not drawn yet, or the plan is of the way before) */
 export function rulerOf(u: Underlay | null | undefined): { a: P; b: P; lengthIn: number } | null {
   const l = traced(u) && u.scale ? lie(u) : null;
@@ -93,11 +103,11 @@ export function nearLine(p: P, a: P, b: P): number {
 const fine = (p: Pt): Pt => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4];
 
 /** the plan with its ruler `lengthIn` long: `line` — just drawn on the canvas; none — the one it has. `k` — how many times bigger it is than it was, about `at` */
-export function setRuler(u: Underlay | null | undefined, lengthIn: number, line?: { a: P; b: P }): { underlay: Underlay; k: number; at: Pt } | null {
+export function setRuler(u: Underlay | null | undefined, lengthIn: number, line?: { a: P; b: P }, unit?: LenUnit | null): { underlay: Underlay; k: number; at: Pt } | null {
   const l = traced(u) ? lie(u) : null;
   if (!u || !l || !(lengthIn > 0) || !Number.isFinite(lengthIn)) return null;
   const [a, b] = line ? [fine(sheetAt(l, line.a)), fine(sheetAt(l, line.b))] : [u.scale?.a, u.scale?.b];
-  return a && b ? putScale(u, { a, b, lengthIn }) : null;
+  return a && b ? putScale(unit === undefined ? u : { ...u, rulerUnit: unit ?? undefined }, { a, b, lengthIn }) : null;
 }
 /** the plan with this very scale — «Вернуть» of a correction: its ends on the sheet and its length as they were */
 export function putScale(u: Underlay | null | undefined, scale: NonNullable<Underlay["scale"]>): { underlay: Underlay; k: number; at: Pt } | null {

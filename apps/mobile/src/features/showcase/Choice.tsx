@@ -1,6 +1,6 @@
 import { space } from "@octo/design-tokens";
 import { useState } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import { localUndo } from "@/data/undo";
 import { useI18n } from "@/i18n";
 import { Button, StatusChip } from "@/ui/controls";
@@ -15,11 +15,18 @@ import { ActionRow, MultiValueField, type MultiValue } from "@/ui/multiValueFiel
 import { OptionRows } from "@/ui/optionRow";
 import { OptionTiles } from "@/ui/optionTile";
 import { PctUsdField, type PctUsdUnit } from "@/ui/pctUsdField";
+import { PhotoCrop } from "@/ui/photoCrop";
 import { T } from "@/ui/primitives";
+import { Slider } from "@/ui/slider";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { SECTIONS } from "./registry";
+
+/** a picture the app has anyway: the slider and the crop are shown on it */
+const PICTURE = require("../../../assets/icon.png");
+// react-native-web has no `resolveAssetSource`: there the bundler gives the address itself
+const PICTURE_URI: string = typeof PICTURE === "number" ? Image.resolveAssetSource(PICTURE)?.uri ?? "" : (PICTURE.uri ?? PICTURE);
 
 type Who = "me" | "crew" | "nobody";
 type Tag = "vip" | "warranty" | "repeat";
@@ -50,6 +57,8 @@ export function ChoiceSection() {
   const [nextId, setNextId] = useState(2);
   const [done, setDone] = useState<Record<string, boolean>>({ a: true, b: false });
   const [frac, setFrac] = useState<FracKey>("3/8");
+  const [dim, setDim] = useState(15);
+  const [crop, setCrop] = useState(false);
   const whoItems = [
     { key: "me" as const, title: t("ds.ch.row.me"), icon: "user" as const },
     { key: "crew" as const, title: t("ds.ch.row.crew"), subtitle: t("ds.ch.row.crewSub"), icon: "users" as const },
@@ -174,6 +183,21 @@ export function ChoiceSection() {
           inexact={inexact ? { pct: "12.32", price: "$1,234.56", dir: "more", onPct: () => (setUnit("pct"), setInexact(false)), onKeep: () => setInexact(false) } : null}
         />
         {unit === "usd" && !inexact ? <Button variant="ghost" size="sm" label={t("ds.ch.pct.inexact")} onPress={() => setInexact(true)} testID="showcase-pct-usd-ask" /> : null}
+      </Card>
+      <Card>
+        <T v="heading">{t("ds.ch.sl.title")}</T>
+        <T v="caption" tone="mut">{t("ds.ch.sl.hint")}</T>
+        <Image source={PICTURE} accessibilityIgnoresInvertColors style={{ width: space[8] * 3, height: space[8] * 3, opacity: 1 - dim / 100 }} />
+        <RowView style={{ gap: space[3] }}>
+          <View style={{ flex: 1 }}><Slider testID="showcase-slider" value={dim} label={t("ds.ch.sl.label")} valueText={`${dim} %`} onChange={setDim} /></View>
+          <T v="body" w="semibold" tabular>{`${dim} %`}</T>
+        </RowView>
+      </Card>
+      <Card>
+        <T v="heading">{t("ds.ch.crop.title")}</T>
+        <T v="caption" tone="mut">{t("ds.ch.crop.hint")}</T>
+        <View testID="showcase-crop-open"><Button variant="outline" label={t("ds.ch.crop.open")} onPress={() => setCrop(true)} /></View>
+        {crop ? <PhotoCrop uri={PICTURE_URI} title={t("ds.ch.crop.open")} hint={t("ds.ch.crop.help")} onCancel={() => setCrop(false)} onDone={() => setCrop(false)} onBroken={() => setCrop(false)} busy={false} fail={null} /> : null}
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.mv.title")}</T>

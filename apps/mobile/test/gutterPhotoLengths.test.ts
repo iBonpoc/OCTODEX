@@ -16,7 +16,7 @@ import { makeSeed } from "../src/data/seed";
 import { tFor } from "../src/i18n/translate";
 import { layoutLabels } from "../src/modules/gutters/canvas/labels";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { oddWidth, PHOTO_MAX_W_IN, PHOTO_MIN_W_IN, setRuler, shownPlan, tracedOver, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { oddWidth, photoPoint, PHOTO_MAX_W_IN, PHOTO_MIN_W_IN, setRuler, shownPlan, tracedOver, waitingPlan } from "../src/modules/gutters/canvas/planSide";
 import type { DocPrim } from "../src/features/docPages";
 import { planBounds } from "../src/modules/gutters/canvas/underlayPlace";
 import { dropWalls } from "../src/modules/gutters/draw/otherPhoto";
@@ -117,6 +117,18 @@ describe("a ruler that is not believable", () => {
     expect(oddWidth(u, 3599, line)).toBeNull();
     expect(oddWidth(u, 3700, line)).toBeCloseTo(37000, -1);
     expect(oddWidth(setRuler(u, 720, line)!.underlay, 12)).toBeCloseTo(120, 0); // corrected later: the same question
+  });
+});
+
+describe("a line whose ends and length are known already (a map's scale bar found on the picture)", () => {
+  it("its ends on the PHOTO become the ruler: everything on it is in that scale", () => {
+    const u = waitingPlan("0b6f1c2e-5d1a-4f6e-9b1a-2c3d4e5f6a7b", shotSheet(1110 / 1989)!);
+    const at = (x: number, y: number) => [x / 1110, y / 1989] as P;
+    const nineM = 900 / 2.54; // «9 м»
+    const { underlay } = setRuler(u, nineM, { a: photoPoint(u, at(52, 1938))!, b: photoPoint(u, at(629, 1938))! })!;
+    const [p, q] = [photoPoint(underlay, at(665, 1300))!, photoPoint(underlay, at(705, 1583))!]; // a car across the bar's direction
+    expect(Math.hypot(q[0] - p[0], q[1] - p[1])).toBeCloseTo((Math.hypot(40, 283) / 577) * nineM, 0);
+    expect(photoPoint(null, [0, 0])).toBeNull();
   });
 });
 

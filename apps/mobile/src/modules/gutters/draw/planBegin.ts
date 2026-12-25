@@ -1,5 +1,5 @@
 /**
- * «Чертёж по фото» on a drawing with no line yet (#3557, founder 24.12). The canvas writes a measurement with its first line only — an opened
+ * «Обвести по фото» on a drawing with no line yet (#3557, founder 24.12). The canvas writes a measurement with its first line only — an opened
  * and left canvas makes no empty draft (`makeSaver`) —, and the plan hangs on the measurement's row: `measurement.underlay` changes a row that
  * is there, and the photo's file points at it. So the plan of a new drawing brings its measurement with it: the row, «для новых» (the kind and
  * size picked before), the photo and the underlay — in this order, one after another in the queue. Nothing is written before the plan is set:
@@ -58,12 +58,4 @@ export async function putPlan(store: ModuleStore, x: { measurementId: string; ur
   }
   removePhoto(s, x.underlay.photoId);
   return false;
-}
-
-type Route = { params?: object };
-/** the canvas the step was opened from lies right under it: the step goes BACK to it — a second canvas over the first would leave the first
- *  with an old drawing under «‹» */
-export function canvasBelow(state: { index?: number; routes: readonly Route[] } | undefined): boolean {
-  const under = state?.routes[(state.index ?? state.routes.length - 1) - 1]?.params as { screen?: unknown } | undefined;
-  return under?.screen === "draw";
 }
