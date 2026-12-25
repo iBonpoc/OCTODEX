@@ -10,7 +10,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Image, Platform, useWindowDimensions, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
-import { router, useLocalSearchParams, type Href } from "expo-router";
+import { router, useLocalSearchParams, useNavigation, type Href } from "expo-router";
 import { drawing, radius, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
@@ -27,6 +27,8 @@ import { liveUri } from "@/features/photoUri";
 import { InputWindow } from "./InputWindow";
 import { QuickLength } from "./LengthBody";
 import { PlanHandle } from "./PlanHandle";
+import { canvasBelow } from "./planBegin";
+import { useKeptPlan } from "./useKeptPlan";
 
 const MARGIN = size.hitMin / 2;
 
@@ -46,9 +48,11 @@ export default function ScaleScreen() {
   const { t } = useI18n();
   const { c } = useTheme();
   const store = useStore();
+  const nav = useNavigation();
   const win = useWindowDimensions();
   const row = m ? gutterData(store.db).measurements.find((x) => x.id === m) : undefined;
   const u = row?.underlay;
+  useKeptPlan();
   const uri = u ? liveUri((store.db.files ?? []).find((f) => f.id === u.photoId)?.uri) : undefined;
   const sheet = useMemo(() => (u ? straighten(boxCorners(u.corners), u.paper, u.landscape) : null), [u]);
   const draw = `${moduleHref("gutters", "draw")}?m=${encodeURIComponent(m ?? "")}`;
@@ -111,7 +115,9 @@ export default function ScaleScreen() {
     setWin2(false);
     setDirty(false);
     setUnderlay(store, m, { ...u, scale: s });
-    router.replace(draw as Href);
+    // back to the canvas the step came from; opened by its address (or after a reload) — a canvas in its place
+    if (canvasBelow(nav.getState()) && router.canGoBack()) router.back();
+    else router.replace(draw as Href);
   };
 
   if (!u || !sheet || !uri || !m) {

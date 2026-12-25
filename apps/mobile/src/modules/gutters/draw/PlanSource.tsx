@@ -11,22 +11,24 @@ import { Sheet } from "@/ui/overlays";
 import { moduleHref } from "../../registry";
 import { hasCameraSource, pickPlanPhoto } from "./planPick";
 import { setPlanDraft } from "./planDraft";
+import { drawnFor, type FreshDrawing } from "./planBegin";
 
 /** the photo of the sheet picked and the step «Выпрямить лист» opened with it; null — nothing picked (cancelled) */
-export async function startPlanPhoto(measurementId: string, kind: "camera" | "library"): Promise<boolean> {
+export async function startPlanPhoto(measurementId: string, kind: "camera" | "library", fresh?: FreshDrawing): Promise<boolean> {
   const uri = await pickPlanPhoto(kind);
   if (!uri) return false;
-  setPlanDraft({ measurementId, uri });
-  router.push(`${moduleHref("gutters", "plan")}?m=${encodeURIComponent(measurementId)}` as Href);
+  setPlanDraft({ measurementId, uri, ...(fresh ? { fresh } : {}) });
+  const link = fresh ? drawnFor(fresh.m) : "";
+  router.push(`${moduleHref("gutters", "plan")}?m=${encodeURIComponent(measurementId)}${link ? `&${link}` : ""}` as Href);
   return true;
 }
 
-export function PlanSource({ visible, measurementId, onClose }: { visible: boolean; measurementId: string; onClose: () => void }) {
+export function PlanSource({ visible, measurementId, fresh, onClose }: { visible: boolean; measurementId: string; /** a drawing with no line yet (planBegin.ts) */ fresh?: FreshDrawing; onClose: () => void }) {
   const { t } = useI18n();
   // the sheet closes first: a sheet left over the full-screen step shows through it (design-review of #4734 №2)
   const go = async (kind: "camera" | "library") => {
     onClose();
-    await startPlanPhoto(measurementId, kind);
+    await startPlanPhoto(measurementId, kind, fresh);
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={t("mod.gutters.plan.src.title")}>

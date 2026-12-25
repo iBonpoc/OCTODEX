@@ -24,20 +24,20 @@ import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { EditorScreen } from "@/ui/templates/EditorScreen";
 import { moduleHref } from "../../registry";
-import { addPhoto, gutterData, removePhoto, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
+import { gutterData, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { liveUri } from "@/features/photoUri";
-import { underlayFits, underlayFromJson } from "../canvas/underlay";
 import { PAPERS, type Paper } from "../canvas/underlay";
 import { cornersError, defaultCorners, dragCorner, guessKind, isShot, nudgeCorner, offered, PAPER_LIST, shotSheet, type Corners, type PlanKind } from "../canvas/planCorners";
 import { PlanHandle } from "./PlanHandle";
 import { getPlanDraft, setPlanDraft } from "./planDraft";
 import { pickPlanPhoto } from "./planPick";
+import { drawnFor, putPlan } from "./planBegin";
 
 const MARGIN = size.hitMin / 2;
 const CORNER_KEYS = ["tl", "tr", "br", "bl"] as const;
 
 export default function PlanScreen() {
-  const { m } = useLocalSearchParams<{ m?: string }>();
+  const { m, lead, property } = useLocalSearchParams<{ m?: string; lead?: string; property?: string }>();
   const { t } = useI18n();
   const { c } = useTheme();
   const store = useStore();
@@ -57,7 +57,9 @@ export default function PlanScreen() {
   const [dirty, setDirty] = useState(false);
   const [width, setWidth] = useState(0);
   const grab = useRef<{ i: number; start: [number, number] } | null>(null);
-  const draw = `${moduleHref("gutters", "draw")}?m=${encodeURIComponent(m ?? "")}`;
+  // a new drawing's step after a reload: nothing was written, there is no such measurement — a new canvas for the same lead or address
+  const isNew = !gutterData(store.db).measurements.some((x) => x.id === m);
+  const draw = `${moduleHref("gutters", "draw")}?${isNew ? drawnFor({ leadId: lead ?? null, propertyId: property ?? null }) : `m=${encodeURIComponent(m ?? "")}`}`;
   const back = () => (router.canGoBack() ? router.back() : router.replace(draw as Href));
 
   // the photo's size: the frame is the photo's own shape
@@ -118,7 +120,7 @@ export default function PlanScreen() {
   const choose = async () => {
     const next = await pickPlanPhoto("library");
     if (!next || !m) return;
-    setPlanDraft({ measurementId: m, uri: next });
+    setPlanDraft({ ...draftIn, measurementId: m, uri: next });
     setUri(next);
     setPicked(null);
     setFailed(false);
@@ -127,7 +129,7 @@ export default function PlanScreen() {
   };
   const [failed, setFailed] = useState(false); // the plan could not be set (a sheet the server would refuse): the words and the way out beside them (rule 33)
   const going = useRef(false); // a second press while the first is being done adds no second photo
-  const next = () => {
+  const next = async () => {
     if (!uri || !m || broken || aspect === null || going.current) return;
     if (error) return setAsked(true);
     going.current = true;
@@ -142,17 +144,8 @@ export default function PlanScreen() {
       // null here is «nothing changed» (the same corners and paper again): the step goes on; only a sheet too big is a failure
       if (r === UNDERLAY_TOO_BIG) return fail();
     } else {
-      const id = Crypto.randomUUID();
-      const u = { photoId: id, ...sheet, scale: null };
-      // said BEFORE the photo is added: a photo left with no plan is a file nobody sees
-      const v = underlayFromJson(u);
-      if (!v || !underlayFits(v)) return fail();
-      addPhoto(store, { id, measurementId: m, uri, at: new Date().toISOString() });
-      const r = setUnderlay(store, m, u);
-      if (r === UNDERLAY_TOO_BIG || r === null) {
-        removePhoto(store, id);
-        return fail();
-      }
+      const ok = await putPlan(store, { measurementId: m, uri, at: new Date().toISOString(), underlay: { photoId: Crypto.randomUUID(), ...sheet, scale: null }, fresh: draftIn?.fresh });
+      if (!ok) return fail();
     }
     setPlanDraft(null);
     setDirty(false);
@@ -165,7 +158,7 @@ export default function PlanScreen() {
     <EditorScreen
       testID="plan-straighten"
       title={t("mod.gutters.plan.straight.title")}
-      save={{ label: t("mod.gutters.plan.next"), onPress: next, testID: "plan-next" }}
+      save={{ label: t("mod.gutters.plan.next"), onPress: () => void next(), testID: "plan-next" }}
       more={shot ? undefined : [{ key: "reset", label: t("mod.gutters.plan.reset"), icon: "undo" }]}
       onMore={(k) => k === "reset" && reset()}
       dirty={dirty}

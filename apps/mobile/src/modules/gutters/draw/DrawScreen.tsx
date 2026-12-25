@@ -89,6 +89,9 @@ import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds } from "../canvas/underlayPlace";
 import { PlanLayers } from "./PlanLayers";
 import { PlanSource, startPlanPhoto } from "./PlanSource";
+import { PlanStart } from "./PlanStart";
+import type { FreshDrawing } from "./planBegin";
+import { useKeptPlan } from "./useKeptPlan";
 import { hasCameraSource } from "./planPick";
 import { liveUri } from "@/features/photoUri";
 import { joinedSaid } from "../view/autoStep";
@@ -1282,6 +1285,7 @@ function DrawCanvas() {
   // the plan under the drawing: the measurement's underlay and its photo as this page can read it (a photo only the server has — no plan drawn)
   const planU = m ? stored.measurements.find((x) => x.id === m.id)?.underlay : undefined;
   planPtsRef.current = planU && showPlan ? planBounds(planU) : [];
+  useKeptPlan();
   const planUri = planU ? liveUri((store.db.files ?? []).find((f) => f.id === planU.photoId)?.uri) : undefined;
   const has = (elementId?: string) => !!m && photosOf(store.db, m.id, elementId).length > 0;
   const elPhotos =
@@ -1782,16 +1786,17 @@ function DrawCanvas() {
     // #4750 (founder 19.12, #4787, #4793): four flat rows — Слои · Чертёж по фото · Клиент… · Удалить замер. «Просмотр замера» is the plate's (also «Готово», the list and the lead's card), «Весь рисунок» the button under the compass; the picked one's window opens by a press on it, the new ones' — by a press on the tool that is already chosen (no «Свойства» row)
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
     { key: "layers", label: t("mod.gutters.draw.layersItem"), icon: "layers" },
-    // «Чертёж по фото» (#3557, DS §19а): the photo of a plan under the drawing — only of a measurement the server can hold a photo of; with a plan
+    // «Чертёж по фото» (#3557, DS §19а): the photo of a plan under the drawing — with no line yet too (the plan brings its measurement, planBegin.ts); with a plan
     // already set it leads to «Слои → Чертёж» (one place to set it, no second way in)
-    ...(canSave && inStore ? [{ key: "plan" as const, label: t("mod.gutters.plan.src.title"), icon: "image" as const, testID: "draw-who-plan" }] : []),
+    ...(canSave && m ? [{ key: "plan" as const, label: t("mod.gutters.plan.src.title"), icon: "image" as const, testID: "draw-who-plan" }] : []),
     // «Клиент…»: the window of the link — pick another, and «Отвязать» when it is linked
     ...(inStore ? [{ key: "client" as const, label: t("mod.gutters.link.menu"), icon: "link" as const, testID: "draw-who-client" }] : []),
     ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
+  const newDrawing: FreshDrawing | undefined = m && !inStore ? { m, newDefaults: newDef } : undefined;
   const onWho = (k: WhoKey) => {
     if (k === "layers") return setMoreSheet(k);
-    if (k === "plan") return planU ? setMoreSheet("layers") : hasCameraSource ? setPlanSource(true) : void (m && startPlanPhoto(m.id, "library"));
+    if (k === "plan") return planU ? setMoreSheet("layers") : hasCameraSource ? setPlanSource(true) : void (m && startPlanPhoto(m.id, "library", newDrawing));
     if (!m) return;
     flush();
     if (k === "client") setLinkSheet(true);
@@ -1922,6 +1927,8 @@ function DrawCanvas() {
   // one way to the review at a time (#4776): `done` waits for the write, a second press in that wait would open a second review over the first
   const going = useRef(false);
   useEffect(() => { if (focused) going.current = false; }, [focused]);
+  // a new drawing's measurement made by its plan (planBegin.ts): the address names it once the canvas is back on the screen
+  useEffect(() => { if (focused && planU) nameIt(); }, [focused, !!planU]);
   const done = async () => {
     const mm = cur.current.m;
     if (!mm || going.current) return;
@@ -1987,6 +1994,9 @@ function DrawCanvas() {
     const f = fit(drawing, size, turnRad);
     return !!f && (Math.abs(f.k - view.k) > f.k * 0.02 || Math.abs(f.ox - view.ox) > space[2] || Math.abs(f.oy - view.oy) > space[2]);
   }, [view, size, drawing, fit, turnRad, planU, showPlan, covers]);
+  // a plan just put or measured anew under this canvas: the view takes it in, as at the opening
+  const planScale = planU?.scale ? JSON.stringify([planU.photoId, planU.scale]) : null;
+  useEffect(() => { if (planScale) touched.current = false; }, [planScale]);
   useEffect(() => {
     if (!m || size.w <= 0 || size.h <= 0) return;
     const next = autoFitView(touched.current, view, fit(drawing, size, turnRad));
@@ -2171,6 +2181,8 @@ function DrawCanvas() {
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
   const planNode = showPlan && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null;
+  // no line and no plan yet: «Чертёж по фото» stands beside «Как рисовать» — the row of «⋯», the same step (#3557)
+  const planStart = canSave && m && !planU?.scale ? <PlanStart onPress={() => onWho("plan")} /> : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="draw-screen" onStartShouldSetResponderCapture={() => { touched.current = true; return false; }}>
@@ -2323,12 +2335,12 @@ function DrawCanvas() {
         <View style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-loading">
           <Empty icon="clock" title={t(store.online ? "mod.gutters.draw.loading" : "mod.gutters.draw.loadingOffline")} hint={store.online ? undefined : t("mod.gutters.draw.loadingOfflineHint")} />
         </View>
-      ) : !drawing.runs.length && !ghost && !wide && !waitRead ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-empty">
+      ) : !drawing.runs.length && !ghost && !wide && !waitRead && !(planNode && planU?.scale) ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-empty">
           {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
               Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
               the steps in two columns, so the card fits the low canvas */}
-          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} cols={flat ? 2 : 1} />
+          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} cols={flat ? 2 : 1} action={flat ? undefined : planStart} />
         </View>
       ) : null}
       {/* the live length beside the line being drawn (founder 09.11, #689), not at the top of the screen */}
@@ -2398,6 +2410,7 @@ function DrawCanvas() {
           }}
           style={[row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }, chipsAside ? { opacity: 0 } : null]}
         >
+        {flat && !drawing.runs.length && !ghost ? planStart : null}
         {hintText && !gripping ? (
           <View pointerEvents="none" testID="draw-hint" style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
             <T v="caption" w="semibold" center>{hintText}</T>
@@ -2504,7 +2517,7 @@ function DrawCanvas() {
                 // where the properties will be (as Freeform keeps its canvas empty); after the first line — the panel's own words
                 // at the top of the panel, as the properties will stand (an inspector reads from the top; design review of #2195 п.4)
                 <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "flex-start" }}>
-                  <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} bare />
+                  <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} bare action={planStart} />
                 </View>
               ) : (
                 <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
@@ -2714,7 +2727,7 @@ function DrawCanvas() {
           ) : null}
         </View>
       </Sheet>
-      {m && inStore ? <PlanSource visible={planSource} measurementId={m.id} onClose={() => setPlanSource(false)} /> : null}
+      {m ? <PlanSource visible={planSource} measurementId={m.id} fresh={newDrawing} onClose={() => setPlanSource(false)} /> : null}
       <Sheet visible={!wide && photoSheet && !!mPhotos} onClose={() => setPhotoSheet(false)}>
         {mPhotos}
       </Sheet>
