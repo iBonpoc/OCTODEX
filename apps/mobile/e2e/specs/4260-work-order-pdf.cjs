@@ -4,13 +4,13 @@
  * - the job JOB-0001: the round «PDF» button `job-pdf` beside the step, VoiceOver «Наряд — PDF без цен»;
  * - pressed (web: the document view, #4821): the paper says «Наряд JOB-0001», the address, «Без цен — для бригады», and no $ at all;
  * - the technician on the job: the same circle, the same paper without a $.
- * - #4295: «Наряд» by its name in the job's «⋯» (`job-act-work-order`); the visit's «⋯» (`visit-act-work-order`) makes THAT visit's
- *   paper — V7 (tomorrow) shows its own checklist item, not V1's; the paper ends with «Выполнено — подпись» and «Дата»; no $.
+ * - #4295, #5305: the visit's button `visit-work-order` — the same word and icon as the job's, not in «⋯» — makes THAT visit's
+ *   paper: V7 (tomorrow) shows its own checklist item, not V1's; no $. A cancelled visit has no «Наряд» — no button, no «⋯».
  * - #4901 (rule 7): the visit's crew is Dmitry, whose app is in Spanish (the demo's m-dima) — the paper is in Spanish
  *   («Orden de trabajo JOB-0001»), though the one who prints it works in Russian.
  * Finds things by testID; waits on what it checks (the document view's text).
  */
-const { visitAct } = require("../visitScreen.cjs");
+const { visitHas } = require("../visitScreen.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 exports.run = async (h) => {
@@ -46,12 +46,17 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("job-act-work-order").count()) === 0, "the job's «⋯» has no second «Наряд»");
   await pressEscUntilClosed(p);
 
-  // #4295: the visit's «⋯» — THAT visit's paper (V7 tomorrow: its own checklist item, not V1's)
+  // #4295: the visit's button — THAT visit's paper (V7 tomorrow: its own checklist item, not V1's)
   const raw = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));
   raw.db.visits = raw.db.visits.map((v) => (v.id === "v7" ? { ...v, checklist: [{ id: "k7", label: "Second day: downspouts", done: false }] } : v));
   await h.seed("octo.db.v5", raw);
   await h.go("/visit/v7");
-  const visitPaper = await paper(() => visitAct(p, "visit-act-work-order"));
+  // #5305: «Наряд» is a button on the visit as on the job — the same word, and not in «⋯»
+  await tid("visit-work-order").waitFor({ timeout: 8000 });
+  h.expect((await tid("visit-work-order").getAttribute("aria-label")) === "Наряд", "the visit: the button says «Наряд», as the job's");
+  h.expect(!(await visitHas(p, "visit-act-work-order")), "the visit's «⋯» has no second «Наряд»");
+  await h.shot("visit");
+  const visitPaper = await paper(() => tid("visit-work-order").click());
   h.expect(/Наряд JOB-0001/.test(visitPaper) && /Second day: downspouts/.test(visitPaper), `the visit's «Наряд»: its own checklist (${visitPaper.slice(0, 200)})`);
   h.expect(!/\$/.test(visitPaper), "the visit's paper: no $");
 
@@ -60,8 +65,18 @@ exports.run = async (h) => {
   raw2.db.visits = raw2.db.visits.map((v) => (v.id === "v7" ? { ...v, techId: "m-dima", assigneeIds: ["m-dima"] } : v));
   await h.seed("octo.db.v5", raw2);
   await h.go("/visit/v7");
-  const esPaper = await paper(() => visitAct(p, "visit-act-work-order"));
+  const esPaper = await paper(() => tid("visit-work-order").click());
   h.expect(/Orden de trabajo JOB-0001/.test(esPaper) && !/Наряд JOB-0001/.test(esPaper), `#4901: the Spanish crew's paper is in Spanish (${esPaper.slice(0, 120)})`);
+
+  // #5305: a cancelled visit — no paper: it leaves `visits` (as store.cancelVisit and the cloud read do), no button and no «⋯»
+  const raw3 = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));
+  const gone = raw3.db.visits.find((v) => v.id === "v7");
+  raw3.db.visits = raw3.db.visits.filter((v) => v.id !== "v7");
+  raw3.db.cancelledVisits = [...(raw3.db.cancelledVisits ?? []), { ...gone, cancelReason: "client_cancelled", cancelledAt: new Date().toISOString() }];
+  await h.seed("octo.db.v5", raw3);
+  await h.go("/visit/v7");
+  await p.getByText("Ничего не найдено").or(p.getByTestId("visit-screen")).first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("visit-work-order").count()) === 0 && (await p.getByTestId("visit-screen-more").count()) === 0, "a cancelled visit: no «Наряд», no «⋯»");
 
   // the technician on the job (the demo's me, on V1 today)
   await h.seed("octo.role.v1", "tech");
