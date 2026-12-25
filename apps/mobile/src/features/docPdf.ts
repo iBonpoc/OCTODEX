@@ -230,11 +230,12 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
 
 /** what a change order's paper prints — of this device's data (`changeOrderHtml`) or of the client's page (`signedChangeOrderHtml`) */
 interface ChangeOrderPaper {
+  /** not known — the paper says «Change order» without a number, never a guess */
   seq?: number;
   number?: string;
   status: ChangeOrder["status"];
-  approvedAt?: string;
-  declinedAt?: string;
+  /** when the client said yes or no, in words */
+  dateLine: string;
   reason?: string;
   lines: readonly { name: string; description?: string; quantity: string; unit?: string; unitPriceCents: number }[];
   amountCents: number;
@@ -248,7 +249,6 @@ interface ChangeOrderPaper {
   /** #5330: the signed copy's end — the signature and its record, safe html — and the day its payments are of */
   end?: string;
   payAsOf?: string;
-  timezone?: string;
 }
 
 /**
@@ -265,6 +265,13 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   return changeOrderPaper(
     {
       ...co,
+      seq: co.seq ?? 1,
+      dateLine:
+        co.status === "approved" && co.approvedAt
+          ? t("doc.co.approvedOn", { date: docDay(co.approvedAt) })
+          : co.status === "declined" && co.declinedAt
+            ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
+            : "",
       lines: coShownLines(co),
       estimateNumber: est?.number,
       how: coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
@@ -303,7 +310,8 @@ export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrde
       seq: d.seq ?? d.jobTotal?.thisSeq,
       number: d.number,
       status: "approved",
-      approvedAt: d.approvedAt,
+      // one day on the paper — the signature's: the «yes» by word days before is not what this copy proves
+      dateLine: t("chg.p.signedOn", { date: day }),
       reason: d.reason,
       lines: d.lines,
       amountCents: d.amountCents,
@@ -314,7 +322,6 @@ export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrde
       jobTotal,
       end,
       payAsOf: d.jobTotal?.companyToday,
-      timezone: tz,
     },
     copy.company,
     opts,
@@ -363,15 +370,10 @@ function changeOrderPaper(co: ChangeOrderPaper, company: PortalData["company"], 
   const work = block(t("doc.work"), sheetTable({ cols: ["", "q", "p", "a"], head: [t("doc.item"), t("chg.pdf.qty"), t("doc.unitPrice"), t("doc.amount")], rows, num: 3 }) + totals, "flow");
   return sheetPage({
     lang: opts.lang,
-    kind: t("chg.row", { n: co.seq ?? 1 }),
+    kind: co.seq === undefined ? t("doc.co.extraWork") : t("chg.row", { n: co.seq }),
     number: co.number,
     // the header's date is when the client said yes or no (the key block says how, without repeating the date)
-    dateLine:
-      co.status === "approved" && co.approvedAt
-        ? t("doc.co.approvedOn", { date: docDay(co.approvedAt, co.timezone) })
-        : co.status === "declined" && co.declinedAt
-          ? t("doc.co.declinedOn", { date: docDay(co.declinedAt, co.timezone) })
-          : "",
+    dateLine: co.dateLine,
     company,
     pageLabel: docPageLabel(t),
     blocks: [key, co.who, reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work, jobTotalBlock(co.jobTotal, t, co.payAsOf), co.end ?? ""],

@@ -94,8 +94,8 @@ export function sheetCss({ tint, family = "client", small = D.fontPt.small, page
   const bad = work ? D.work.ink : D.bad;
   const pg = D.page;
   const C = D.colMm;
-  // a CSS string: quotes and backslashes escaped, «<» as \3C (a company name never closes the <style>), one line
-  const str = (v: string) => `"${v.replace(/[\\"]/g, "\\$&").replace(/</g, "\\3C ").replace(/[\r\n]+/g, " ")}"`;
+  // a CSS string: quotes and backslashes escaped, «<» as \3C (a company name never closes the <style>), one line (a form feed ends a CSS line too)
+  const str = (v: string) => `"${v.replace(/[\\"]/g, "\\$&").replace(/</g, "\\3C ").replace(/[\r\n\f]+/g, " ")}"`;
   const [before, middle, after] = pageLabel;
   // where the right half of the page starts: the content width (A4 less the side margins) split by the column gap
   const half = (P.page.wMm - 2 * pg.sideMm + D.colGapMm) / 2;

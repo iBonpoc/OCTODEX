@@ -38,7 +38,7 @@ describe("unit:signedChangeOrderPdf", () => {
     // 04:30 UTC on the 10th is still the 9th in New York
     expect(h).toContain("Signed 12/09/2026 by Ann &lt;b&gt;Client&lt;/b&gt;");
     expect(h).toMatch(/12\/09\/2026 11:30\sPM/);
-    expect(h).toContain("Agreed 12/05/2026");
+    expect(h).not.toContain("12/05/2026");
     expect(h).not.toContain("<b>Client</b>");
     expect(h).not.toContain("12/10/2026");
   });
@@ -73,6 +73,16 @@ describe("unit:signedChangeOrderPdf", () => {
     for (const k of ["signer_name", "signed_at", "signature_svg"]) expect(fromServer(answer({ signature: { ...signature, [k]: null } }))!.signedCopy, k).toBeUndefined();
     expect(fromServer(answer({ signature: { ...signature, signed_at: "soon" } }))!.signedCopy).toBeUndefined();
     for (const status of ["sent", "declined", "revoked"]) expect(fromServer(answer({ status }))!.signedCopy, status).toBeUndefined();
+  });
+  it("кривой ответ не роняет страницу: шапка без списков, росчерк без штриха — копии нет, номер неизвестен — без номера", () => {
+    const d = fromServer(answer({ company: { name: "Acme", licenses: {}, contacts: [null] } }))!;
+    expect(d.signedCopy!.company).toMatchObject({ name: "Acme", licenses: [], contacts: [] });
+    expect(fromServer(answer({ signature: { ...signature, signature_svg: "zzz" } }))!.signedCopy).toBeUndefined();
+    expect(pdf({ job_total: null })).toContain("<h1>Change order</h1>");
+  });
+  it("название компании с концом строки CSS (\\f) не выходит из подвала документа", () => {
+    const css = pdf({ company: { name: "Acme\f;}} body{color:red}", licenses: [], contacts: [] } }).split("</style>")[0]!;
+    expect(css).not.toContain("\f");
   });
   it("демо: скрытая и невыбранная необязательная строка на странице клиента не печатаются", () => {
     const line = (id: string, over = {}) => ({ id, name: id, quantity: "1", unitPriceCents: 100, ...over });

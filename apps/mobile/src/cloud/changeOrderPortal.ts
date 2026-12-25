@@ -11,6 +11,7 @@ import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/
 import type { DocLang } from "@/i18n/translate";
 import { sumCents } from "@octo/estimating-engine";
 import { contractInvoices } from "@/features/contractKind";
+import { strokeCount } from "@/features/signatureInk";
 import { supabase } from "./client";
 import { companyFromRaw, placeFromRaw, type PortalData } from "./portal";
 
@@ -158,14 +159,14 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
   };
 }
 
-/** #5330: the server's `signature`, `company`, `property` → the signed copy; without the name, the moment or the drawing — none */
+/** #5330: the server's `signature`, `company`, `property` → the signed copy; without the name, the moment or a drawn stroke — none */
 function signedCopyFrom(r: Record<string, unknown>): Pick<ChangeOrderPortalData, "signedCopy"> {
   if (!r.signature || typeof r.signature !== "object") return {};
   const s = r.signature as Record<string, unknown>;
   const signerName = str(s.signer_name);
   const signedAt = str(s.signed_at);
   const signature = str(s.signature_svg);
-  if (!signerName || !signedAt || Number.isNaN(Date.parse(signedAt)) || !signature) return {};
+  if (!signerName || !signedAt || Number.isNaN(Date.parse(signedAt)) || !signature || strokeCount(signature) === 0) return {};
   return {
     signedCopy: {
       signerName,

@@ -108,12 +108,14 @@ export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" 
 
 /** the letterhead the server gives a client's page (app.client_letterhead) — the estimate's and the signed change order's (#5330) */
 export function companyFromRaw(c: Raw["company"]): PortalData["company"] {
+  // a list that is not one is no list: a bad letterhead never takes the client's page down
+  const list = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x.filter((v) => !!v && typeof v === "object") : []);
   return {
     name: c?.name ?? "", phone: c?.phone, email: c?.email, website: c?.website,
     address: c?.address || undefined, logo: c?.logo, color: c?.color, terms: c?.terms,
     timezone: c?.timezone || undefined,
-    licenses: (c?.licenses ?? []).map((l) => ({ kind: l.kind, number: l.number, classes: l.classes ?? [] })),
-    contacts: c?.contacts ?? [],
+    licenses: list(c?.licenses).map((l) => ({ kind: l.kind, number: l.number, classes: Array.isArray(l.classes) ? l.classes : [] })),
+    contacts: list(c?.contacts),
   };
 }
 

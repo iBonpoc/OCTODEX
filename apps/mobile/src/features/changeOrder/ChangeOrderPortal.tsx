@@ -94,10 +94,14 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
 
   // #5330: the signed copy the consent promises — only when the server gives the signature
   const copy = data.signedCopy;
-  const pdf = () => {
+  const pdf = async () => {
     if (!copy) return;
-    const html = signedChangeOrderHtml(data, copy, jobTotal, { lang: data.lang });
-    saveEstimatePdf(html, estimateFileName({ number: data.number, customer: { name: copy.signerName } })).catch(() => toast.show(t("err.pdfSave")));
+    // the paper is built inside the try: a bad answer of the server says so too, never a press without an answer
+    try {
+      await saveEstimatePdf(signedChangeOrderHtml(data, copy, jobTotal, { lang: data.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }));
+    } catch {
+      toast.show(t("err.pdfSave"));
+    }
   };
 
   // #5161: the card does not repeat the refunds the table above shows; with nothing to say it is not drawn
@@ -179,7 +183,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           </Card>
           {copy ? (
             <View testID="cop-pdf">
-              <Button label={t("est.portal.downloadSigned")} icon="invoice" variant="secondary" full onPress={pdf} />
+              <Button label={t("est.portal.downloadSigned")} icon="invoice" variant="secondary" full onPress={() => void pdf()} />
             </View>
           ) : null}
         </View>
