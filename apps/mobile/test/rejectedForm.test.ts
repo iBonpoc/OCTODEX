@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { Op } from "@/cloud/ops";
 import { leadCols, leadFields } from "../src/cloud/leadCols";
 import { freshRejected, keepRejected, rejectedOf } from "../src/data/outboxRejected";
-import { heldBack, cardsWaiting, withWaiting } from "../src/data/refusedHandover";
+import { cardsWaiting, hasCard, heldBack, refusedItem, withoutCards, withWaiting } from "../src/data/refusedHandover";
+import { dependentsOf } from "../src/data/outboxDeps";
 import { withLaterEdits } from "../src/data/rejectedForm";
 import type { OwnedItem } from "../src/data/outboxOwner";
 
@@ -147,6 +148,23 @@ describe("unit:rejectedForm — nothing else is kept", () => {
     const list = withWaiting([], cards);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject(want);
+  });
+  it("an older edit held back and a newer one's card behind it, a restart: the newer value stays, and the queue ends empty", () => {
+    const newer = card(it_("b", { k: "lead.update", id: L(1), cols: { message: "NEW" } }), Date.now() - 1000);
+    let queue = [it_("mixed-old", { k: "Lead.update", id: L(1), cols: { message: "OLD", email: "a@x.co" } }), refusedItem("b", [newer])];
+    let list: ReturnType<typeof card>[] = [];
+    for (let i = 0; i < 4 && queue.length; i++) {
+      list = withWaiting(list, cardsWaiting(queue));
+      const there = list;
+      queue = withoutCards(queue, (c) => hasCard(there, c));
+    }
+    expect(queue).toEqual([]);
+    expect(list.map((c) => c.form)).toMatchObject([{ lead: { message: "NEW", email: "a@x.co" } }]);
+  });
+  it("what an edit was before ties it to nothing: taking back the new source it had leaves the later change to another", () => {
+    const source = it_("s", { k: "source.save", source: { id: L(20), name: "S1", kind: "other", active: true } });
+    const edit = it_("e", { k: "lead.update", id: L(1), cols: { source_id: L(21) }, was: { source_id: L(20) } });
+    expect(dependentsOf([source, edit], who, "s")).toEqual([]);
   });
   it("held back on a full device, then made again after a restart: the same typed fields, also over an earlier card of the record", () => {
     const first = card(it_("a", { k: "lead.update", id: L(1), cols: { email: "a@x.co" } }));

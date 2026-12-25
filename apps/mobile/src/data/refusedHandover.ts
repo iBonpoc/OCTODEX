@@ -53,9 +53,13 @@ const cardsIn = (o: OwnedItem): RejectedOp[] => {
   const cards = isRefused(o) && o.op.k === "module.op" ? o.op.payload.cards : undefined;
   return Array.isArray(cards) ? (cards as RejectedOp[]) : [];
 };
-/** every card still in the queue, whoever's; two of one record (each held back on its own) — one, in the order of the queue */
+/** every card still in the queue, whoever's; two of one record — one, in the order of the queue, dated by the latest of the
+ *  two: on the list it covers both, and they leave the queue together (one held back is dated anew after a restart) */
 export const cardsWaiting = (items: readonly OwnedItem[]): RejectedOp[] =>
-  items.flatMap(cardsIn).reduce<RejectedOp[]>((l, c) => [...l.filter((x) => x.id !== c.id), overCard(l.find((x) => x.id === c.id), c)], []);
+  items.flatMap(cardsIn).reduce<RejectedOp[]>((l, c) => {
+    const was = l.find((x) => x.id === c.id);
+    return was ? [...l.filter((x) => x !== was), { ...overCard(was, c), at: was.at > c.at ? was.at : c.at }] : [...l, c];
+  }, []);
 
 /** is this card (or a later one of the same record) on the list */
 export const hasCard = (list: readonly RejectedOp[], c: RejectedOp): boolean => list.some((x) => x.id === c.id && x.at >= c.at);

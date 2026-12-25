@@ -1401,7 +1401,8 @@ export function StoreProvider({
     const before = rejectedRef.current;
     const next = [...add(before)];
     rejectedRef.current = next;
-    const cards = next.filter((x) => !before.includes(x));
+    // by id and time: an old card may come back as another object (freshRejected takes an expired form off it)
+    const cards = next.filter((x) => !before.some((b) => b.id === x.id && b.at === x.at));
     deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
     if (cards.length) {
       const waits = refusedItem(item.id, cards);

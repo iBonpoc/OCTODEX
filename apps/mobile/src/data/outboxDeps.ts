@@ -53,7 +53,8 @@ function idsOf(op: unknown): { own: Set<string>; refs: Set<string> } {
     } else if (Array.isArray(v)) for (const x of v) walk(x, depth + 1, ref);
     else if (typeof v === "object") for (const [k, x] of Object.entries(v as Record<string, unknown>)) walk(x, depth + 1, ref || REF_KEYS.has(k));
   };
-  walk(op, 0, false);
+  // #5387: what a lead's edit was before is only for the card of its refusal — it ties the edit to nothing
+  walk((op as Op | null)?.k === "lead.update" ? { ...(op as object), was: undefined } : op, 0, false);
   return { own, refs };
 }
 /** the ids of the objects the op is about (lowercase), at any depth, without the REF_KEYS */
