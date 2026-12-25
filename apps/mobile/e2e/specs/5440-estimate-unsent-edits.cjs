@@ -2,7 +2,7 @@
  * e2e 5440 — a sent estimate edited and left without «Готово» (#5381): the edits are on this phone, the client has the old price and may
  * sign it. Every view, the director, the sent EST-0006 (e6, the lead l5), by testID:
  * - untouched: neither card says anything, the editor says when it was saved;
- * - edited: the editor's state line (a phone) says «сохранено на телефоне» (never «сохранено 12:00») and, beside it, that the client can sign the old price;
+ * - edited: the editor's state line (a phone) says «· на телефоне» (never «сохранено 12:00») and, beside it, that the client can sign the old price;
  * - the app closed: the estimate's card and the lead's say «Есть неотправленные правки»; «Продолжить» opens the editor with the edits;
  * - «Отменить изменения» in the editor: back on the card the words are gone without a reload.
  */
@@ -13,7 +13,7 @@ exports.run = async (h) => {
   const count = (id) => p.getByTestId(id).locator("visible=true").count();
   const title = () => tid("ue-title").locator("input, textarea").first();
   // the header's state line has no testID of its own (and stands beside the editor's body, not in it)
-  const seen = async () => (await p.getByText(/сохранено/).locator("visible=true").allInnerTexts()).join(" | ");
+  const seen = async () => (await p.getByText(/сохранено|на телефоне/).locator("visible=true").allInnerTexts()).join(" | ");
 
   await h.go("/estimate/e6");
   await tid("estimate-head-status").waitFor({ timeout: 8000 });
@@ -21,12 +21,12 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?id=e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
-  h.expect(!/сохранено на телефоне/.test(await seen()) && (await count("ue-client-can-sign")) === 0, "untouched: the editor says neither");
+  h.expect(!/· на телефоне/.test(await seen()) && (await count("ue-client-can-sign")) === 0, "untouched: the editor says neither");
   await title().fill("Правка 5440");
   await tid("ue-client-can-sign").waitFor({ timeout: 5000 });
   const said = await seen();
   // the state line is the phone's header; from 820 the page's head has none (it says no hour either)
-  if (h.layout.width < 820) h.expect(/сохранено на телефоне/.test(said), `the state line: «сохранено на телефоне» (${said})`);
+  if (h.layout.width < 820) h.expect(/· на телефоне/.test(said), `the state line: «· на телефоне» (${said})`);
   h.expect(!/сохранено (\d|вчера|пн|вт|ср|чт|пт|сб|вс)/.test(said), "never the hour of the last save");
   h.expect(/старой цене/.test(await tid("ue-client-can-sign").innerText()), "beside it: the client can sign at the old price");
   await p.waitForFunction(() => (localStorage.getItem("octo.drafts.v1.demo") || "").includes("Правка 5440"), null, { timeout: 5000 });
