@@ -9,6 +9,7 @@
  * «＋» makes from the client (estimate, job, task, property, note); «⋯» holds the rare: «Изменить», status, tags, people.
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
+import { isClientSigned } from "@/features/estimateStatus";
 import { useMemo, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -220,7 +221,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
             return { testID, label: word, reason: t("w2b.client.payWhy", { n: docNo(step.invoice) }), onPress: () => router.push(`${step.href}?pay=1` as Href) };
           case "bill":
             // v2 макет 3 «задаток оплачен, …»: the deposit of the «Сейчас» job paid — say so; else the plain reason
-            return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t("w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
+            return { testID, label: word, reason: depositPaid ? t("px2.cv.billWhyDeposit") : t(isClientSigned(step.estimate) ? "c5332.billWhy" : "w2b.client.billWhy"), onPress: () => router.push(step.href as Href) };
           case "send":
             return { testID, label: word, reason: t("cc.why.send", { n: docNo(step.estimate) }), onPress: () => router.push(step.href as Href) };
           case "estimate":

@@ -52,7 +52,7 @@ exports.run = async (h) => {
 
   // S8: signs
   await h.sign("Kevin Brooks");
-  await h.expectText(/Estimate approved/, "approved on the client page (in the client's language, rule 7)");
+  await h.expectText(/Estimate signed/, "approved on the client page (in the client's language, rule 7)");
   db = await h.db();
   h.expect(db.estimates.find((e) => e.id === est.id).status === "awaiting_countersign", "S8: the client signed, awaiting the company");
   h.expect(!db.jobs.some((j) => j.estimateId === est.id), "S8: no job before the company signs");

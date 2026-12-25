@@ -16,7 +16,7 @@ import type { DictKey } from "@/i18n";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
 import { tFor } from "@/i18n/translate";
-import { sentOnceAt } from "@/features/estimateStatus";
+import { isClientSigned, sentOnceAt } from "@/features/estimateStatus";
 import { moduleLeadStep } from "@/modules/registry";
 
 export const leadStatusView: Record<LeadStatus, { status: StatusName; label: DictKey }> = {
@@ -525,7 +525,7 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
     const doc = { number: e.number, href: `/estimate/${e.id}` };
     if (e.sentAt) out.push({ id: `es-${e.id}`, at: e.sentAt, icon: "invoice", key: "tl.estSent", doc });
     if (e.viewedAt) out.push({ id: `ev-${e.id}`, at: e.viewedAt, icon: "invoice", key: "tl.estViewed", doc });
-    if (e.approvedAt) out.push({ id: `ea-${e.id}`, at: e.approvedAt, icon: "check", key: "tl.estApproved", doc });
+    if (e.approvedAt) out.push({ id: `ea-${e.id}`, at: e.approvedAt, icon: "check", key: isClientSigned(e) ? "tl.estApproved" : "c5332.tlApproved", doc });
   }
   for (const v of db.visits.filter((x) => isInspectionOf(db, x, l))) {
     out.push({ id: `v-${v.id}`, at: v.start, icon: "calendar", key: "tl.visit", doc: { href: `/visit/${v.id}` } });
