@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { work } from "../src/modules/gutters/canvas/labels";
-import { fitDrawing, frameView, keepFit } from "../src/modules/gutters/canvas/fitDrawing";
+import { clearOfCompass, fitDrawing, frameView, keepFit } from "../src/modules/gutters/canvas/fitDrawing";
 import type { Scene, View } from "../src/modules/gutters/canvas/scene";
 import type { Drawing } from "../src/modules/gutters/geometry";
 import { DEMO_HOUSES, demoHouseOf } from "./fixtures/gutterHouses";
@@ -38,6 +38,38 @@ describe("the whole drawing (canvas/fitDrawing.ts)", () => {
     fitOf(demoHouseOf("h04"), PHONE, { words: false });
     fitOf({ runs: [], downspouts: [] } as unknown as Drawing, PHONE);
     expect(work.layouts).toBe(0);
+  });
+});
+
+/** #5399: «шаг вбок» — a drawing in the corner of «3D» and the compass goes aside when that costs it less than going down */
+describe("clear of «3D» and the compass (clearOfCompass)", () => {
+  type Pts = readonly (readonly [number, number])[];
+  const s = { w: 390, h: 844 }, m = { t: 100, r: 20, b: 100, l: 20 }, box = { x0: 277, y0: 108, x1: 378, y1: 152 };
+  const at = (pts: Pts) => (i: typeof m): View => {
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), W = Math.max(...xs) - Math.min(...xs), H = Math.max(...ys) - Math.min(...ys);
+    const k = Math.min((s.w - i.l - i.r) / W, (s.h - i.t - i.b) / H);
+    return { k, ox: i.l + (s.w - i.l - i.r - W * k) / 2 - Math.min(...xs) * k, oy: i.t + (s.h - i.t - i.b - H * k) / 2 + Math.max(...ys) * k } as View;
+  };
+  const inCorner = (v: View, pts: Pts) => pts.some(([x, y]) => v.ox + v.k * x >= box.x0 && v.oy - v.k * y <= box.y1);
+  it("a tall narrow house steps aside: larger than a step down leaves it", () => {
+    const tall = [[0, 0], [300, 0], [300, 900], [0, 900]] as const, made = at(tall), v = clearOfCompass(made, tall, 0, s, m, box);
+    const down = made({ ...m, t: 152 + 49 });
+    expect(inCorner(made(m), tall)).toBe(true);
+    expect(inCorner(v, tall)).toBe(false);
+    expect(v.k).toBeGreaterThan(down.k * 1.05);
+    expect(v.ox + v.k * 300).toBeLessThan(box.x0);
+  });
+  it("a wide one steps down; an empty corner — as it was", () => {
+    const wide = [[0, 0], [900, 0], [900, 1600], [0, 1600]] as const, made = at(wide), v = clearOfCompass(made, wide, 0, s, m, box);
+    expect(inCorner(v, wide)).toBe(false);
+    const low = [[0, 0], [900, 0], [900, 300], [0, 300]] as const;
+    expect(clearOfCompass(at(low), low, 0, s, m, box)).toEqual(at(low)(m));
+    expect(clearOfCompass(at(wide), wide, 0, s, m, null)).toEqual(at(wide)(m));
+  });
+  it("h14 on the phone keeps the length of every wall by it", () => {
+    const d = demoHouseOf("h14"), v = fitOf(d, PHONE);
+    expect(v.k).toBeGreaterThan(0.48); // (a step down — 0.445 and a wall without its length)
+    expect(mute(d, sceneOf(d, v, PHONE))).toBe(0);
   });
 });
 

@@ -38,7 +38,7 @@ import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
 import { madeSummary, madeText, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "./makeMissing";
-import { canSeeSuppliers } from "@/features/suppliers";
+import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
 export default function GutterPricesScreen() {
@@ -135,8 +135,9 @@ export default function GutterPricesScreen() {
     if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);
   };
   // «Одна цена на все цвета» (#1913 PR3): the company's coloured items gathered into price groups once; done by who sees our costs
-  const groups = useMemo(() => (active ? transitionGroups(catalog) : []), [active, catalog]);
+  const groups = useMemo(() => (active ? transitionGroups(catalog, (it) => supplierOf(store.db, it.supplierId)?.taxBps) : []), [active, catalog, store.db]);
   const canGroup = staff && seeCosts(store.db, store.role, store.mode);
+  const onePrice = useMemo(() => new Set(canGroup ? groups.map((g) => g.key) : []), [canGroup, groups]);
   const [pgOpen, setPgOpen] = useState(false);
   /** one «Сделать одну цену» at a time: a second press before the page redraws writes nothing and never puts an empty «Отменить»
    *  in place of the first one's (rule 5; review of PR3 №2, as `made` above) */
@@ -271,7 +272,7 @@ export default function GutterPricesScreen() {
 
         {/* spec 51 §14 (#3321): who supplies which group — above the prices: chosen before «Создать позиции сразу», the new items
             get it (С4; design and CRM review of 51-4а); seen by who sees suppliers (owner, admin, office), changed by the owner and admin */}
-        {active && canSeeSuppliers(store.role) ? <SupplierGroups raw={raw} /> : null}
+        {active && canSeeSuppliers(store.role) ? <SupplierGroups raw={raw} onePrice={onePrice} onOnePrice={() => setPgOpen(true)} /> : null}
         <View style={{ gap: space[2] }} testID="gpr-labor">
           <T v="heading">{t(k("labor"))}</T>
           <T v="caption" tone="mut">{t(k("laborHint"))}</T>
