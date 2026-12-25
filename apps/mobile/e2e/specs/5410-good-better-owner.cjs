@@ -17,7 +17,7 @@ exports.run = async (h) => {
   const flat = async (id) => (await tid(id).innerText()).replace(/\s+/g, " ").trim();
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter 6 in", 100);
   for (let i = 1; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
   // from the top of the page the way to the variants is DOWN — the scroll that folds the panel under a finger

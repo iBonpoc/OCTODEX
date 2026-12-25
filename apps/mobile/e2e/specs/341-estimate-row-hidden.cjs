@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const count = (sel) => p.locator(sel).count();
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await vis(`[data-testid="est-name-${id}"] input`).first().fill("Haul-away (тестовые)");

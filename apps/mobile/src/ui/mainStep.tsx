@@ -216,14 +216,24 @@ export function MainStep({
   );
 }
 
-/** #5381: «Итого · налог $14.52  $772.36» in one low line, always one: the words give way («…»), the sum is never cut nor moved */
+/** #5381: «Итого · налог $14.52  $772.36» in one low line, always one: the sum is never cut nor moved */
 function CompactTotal({ total }: { total: MainStepTotal }) {
+  const [line, setLine] = useState(0);
   return (
     <View testID={total.testID} style={{ flexDirection: "row", alignItems: "baseline", gap: space[2], maxWidth: "100%" }}>
-      <View testID={total.testID ? `${total.testID}-caption` : undefined} style={{ flexShrink: 1, minWidth: 0 }}>
-        <T v="caption" tone="mut" numberOfLines={1}>
-          {total.sub ? `${total.label} · ${total.sub}` : total.label}
-        </T>
+      {/* one line high: the tax that has no room beside the sum wraps out of sight whole — a figure is never cut in the middle (it
+          is in the totals card too); the word alone gives way with «…» */}
+      <View testID={total.testID ? `${total.testID}-caption` : undefined} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space[1], maxHeight: line || undefined, overflow: "hidden", flexShrink: 1, minWidth: 0 }}>
+        <View onLayout={(e) => setLine(e.nativeEvent.layout.height)} style={{ maxWidth: "100%" }}>
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {total.label}
+          </T>
+        </View>
+        {total.sub ? (
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {`· ${total.sub}`}
+          </T>
+        ) : null}
       </View>
       <View testID={total.testID ? `${total.testID}-sum` : undefined} style={{ flexShrink: 0 }}>
         <T v="body" w="semibold" tabular numberOfLines={1}>

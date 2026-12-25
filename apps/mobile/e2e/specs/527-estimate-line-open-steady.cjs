@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const box = async (id) => ((await tid(id).count()) ? await tid(id).boundingBox() : null) ?? { x: -99, y: -99, width: 0, height: 0 };
   const near = (a, b, d = 1.5) => Math.abs(a - b) <= d;
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Railing bracket (тестовые)", 12, 3);
   const id = (await vis('[data-testid^="est-title-"]').getAttribute("data-testid")).replace("est-title-", "");
 

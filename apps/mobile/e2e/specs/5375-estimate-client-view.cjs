@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.map((e) => ({ id: e.id, status: e.status, token: e.token })) ?? []);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await vis(`[data-testid="est-name-${a}"] input`).first().fill("Gutter clean (тестовые)");

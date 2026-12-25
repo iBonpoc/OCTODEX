@@ -17,7 +17,7 @@ exports.run = async (h) => {
   const order = () => p.locator('[data-testid^="est-line-"], [data-testid^="est-section-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-line-", "l:").replace("est-section-", "s:")));
   const drag = require("../estimateDrag.cjs").makeDrag(h, line);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Alpha", 10);
   await line.addCustom(h, "Bravo", 20);
   await line.addCustom(h, "Charlie", 30);
@@ -187,7 +187,7 @@ exports.run = async (h) => {
   for (let i = 0; i < 3; i++) o0.lines[i] = { ...o0.lines[i], sectionId: "MOD", source: { module: "gutters", key: `run${i}` } };
   await h.seed("octo.db.v5", raw2);
   await h.go(`/estimate/new?id=${est.id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   const modLine = o0.lines[0].id;
   await p.getByTestId(`sort-handle-l:${modLine}`).first().waitFor({ timeout: 5000 }); // the module's line has its handle (#4839: it is carried inside its section)
   const other = o0.lines[3].id;

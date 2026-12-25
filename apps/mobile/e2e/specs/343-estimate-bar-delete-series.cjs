@@ -17,7 +17,7 @@ exports.run = async (h) => {
   const phone = h.layout.width < 820;
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
 
   // the bar (DS #2350, the founder 21.11 «одна компактная строка»): ONE row — «Итого $…» on the left, the one step on the right
   // («Добавить позицию» while there is no line), the button at least 40 high; «Сохранить и отправить» is an item of «⋯», not in
@@ -109,7 +109,7 @@ exports.run = async (h) => {
   // the tech saves, the office sends (#1113): no «Сохранить и отправить» in «⋯», «Отправит офис» stands (every width)
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   h.expect(!(await line.editorMenuHas(h, "ue-save-send")) && (await tid("est-bar-send").count()) === 0, "the tech: no «Отправить»");
   h.expect(/Отправит офис/.test(await tid("est-bar-office").innerText()), "the tech: «Отправит офис»");
   await h.shot("tech");

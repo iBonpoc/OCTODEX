@@ -36,7 +36,7 @@ exports.run = async (h) => {
     // the new estimate is kept as a draft on the device: each part starts from an empty one
     if (p.url().startsWith("http")) await p.evaluate(() => localStorage.clear());
     await h.go("/estimate/new?customerId=c2&propertyId=p2");
-    await tid("est-add-new").waitFor({ timeout: 8000 });
+    await require("../estimateLine.cjs").ready(h);
   };
 
   /* п.1 — the menu of a hold, once */

@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const rows = () => vis('[data-testid^="est-line-"]');
   const waitCount = (sel, n, what) => p.waitForFunction(([s, k]) => document.querySelectorAll(s).length === k, [sel, n], { timeout: 5000 }).catch(() => h.expect(false, what));
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   h.expect((await vis('[data-testid^="est-line-"]').count()) === 0, "a fresh estimate: no rows");
 
   // «Новая позиция»: open in place, the cursor in the name
@@ -67,6 +67,7 @@ exports.run = async (h) => {
   // wave 1 п.6: «Каталог» is one of the four add buttons over the lines (no «˅» menu any more)
   h.expect((await p.getByTestId("est-add-layers").count()) === 0, "no «˅» menu beside «＋ Позиция»");
   await tid("est-add").click();
+  await tid("est-add-menu-new").waitFor({ timeout: 3000 });
   for (const b of ["new", "section", "catalog", "template"]) h.expect((await p.getByTestId(`est-add-menu-${b}`).locator("visible=true").count()) === 1, `«＋ Добавить» holds ${b}`);
   await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
   await require("../estimateLine.cjs").press(h, "catalog");

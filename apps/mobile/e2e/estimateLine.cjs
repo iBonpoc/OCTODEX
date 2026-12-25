@@ -9,6 +9,8 @@ const vis = (h, sel) => h.page.locator(sel).locator("visible=true");
  * (`est-add-new` / `est-add-catalog`, #4590); else — «＋ Добавить» beside «Итого» (`est-add`) and its menu.
  * `kind`: "new" | "catalog" | "section" | "template".
  */
+/** the editor is there and can add: the empty estimate's tile, a group's pair or «＋ Добавить» (#5381) */
+exports.ready = (h, timeout = 8000) => h.page.getByTestId("est-add-new").or(h.page.getByTestId("est-add")).locator("visible=true").first().waitFor({ timeout });
 const UNDER = { new: "est-add-new", catalog: "est-add-catalog", section: "est-add-section", template: "est-from-template" };
 exports.press = async (h, kind) => {
   const under = h.page.getByTestId(UNDER[kind]).locator("visible=true");

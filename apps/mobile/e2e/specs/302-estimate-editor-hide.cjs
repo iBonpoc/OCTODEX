@@ -22,7 +22,7 @@ exports.run = async (h) => {
   };
   const catalogLen = async () => ((await h.db()).catalog ?? []).length;
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
 
   // a row with a price cannot be hidden: the pale «Скрыть от клиента» in «⋯» says why when pressed (#2424: no switch in «Ещё»)
   await require("../estimateLine.cjs").press(h, "new");
@@ -90,7 +90,7 @@ exports.run = async (h) => {
 
   // a material with no cost is refused, with the reason; the tech sees no switch
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-name-"]').first().locator("input").fill("Fastener (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("9");
@@ -105,7 +105,7 @@ exports.run = async (h) => {
   h.expect((await catalogLen()) === cat1, "a material with no cost: the reason in a toast, nothing goes to the catalog");
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-price-"]').first().waitFor({ timeout: 3000 });
   const tid2 = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");

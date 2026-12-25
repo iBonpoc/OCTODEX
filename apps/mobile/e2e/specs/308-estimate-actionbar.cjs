@@ -8,7 +8,7 @@
  * - the hint goes when ITS thing is there: no client → «Выберите клиента», the client chosen → gone (the empty list is another hint);
  * - the missing thing is scrolled into view ABOVE the bar;
  * - a double press saves once (one catalog item for the line that is sent to the catalog);
- * - review 27.11 (#2935 п.1–2): a long sum and its tax are never cut — $123,456.78 and «налог $9,144.95» whole on every view (on a
+ * - review 27.11 (#2935 п.1–2): a long sum and its tax are never cut (#5381: a tax with no room in the compact line is not shown at all, never cut) — $123,456.78 and «налог $9,144.95» whole on every view (on a
  *   phone: «Итого · налог» on the caption line of the bar, the sum under it, clear of «Готово» / «Отправить»; it takes its own line
  *   when they do not stand in one row); an estimate the client already has says «Отправить снова» (its words and VoiceOver's).
  */
@@ -20,7 +20,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const phone = h.layout.width < 820;
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   // DS #2350: the bar's one step — «Добавить позицию» while there is no line, «Готово» with lines; «Итого» beside it on a phone
   await tid("est-bar-add").waitFor({ timeout: 5000 });
   const bar = p.getByTestId("est-bar-add-bar").locator("visible=true");
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   const SUM = "$123,456.78";
   const TAX = "$9,144.95";
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Whole house", "114311.83");
   await totals.setTax(h, "8");
   h.expect((await totals.sumIs(h, "est-tax-row", TAX)) === TAX, `the tax ${TAX}`);

@@ -28,7 +28,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter clean", 100);
 
   // the discount: three positions, off at first

@@ -20,7 +20,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
 
   // a blank row folds without a trace
   await require("../estimateLine.cjs").press(h, "new");
@@ -65,7 +65,7 @@ exports.run = async (h) => {
   // the tech: no cost field, no profit
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-price-"]').first().waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-cost-"]')) === 0, "the tech: no cost field");

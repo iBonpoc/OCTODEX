@@ -23,7 +23,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 200);
 
   for (const [row, field, bad, sum10, sum100, sum50] of [

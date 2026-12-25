@@ -10,7 +10,7 @@ exports.run = async (h) => {
   const shown = (id) => p.getByTestId(id).locator("visible=true");
   const box = async (id) => shown(id).first().boundingBox();
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await shown("est-add-new").first().waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 7; i++) await line.addCustom(h, `Line ${i}`, 100);
   await shown("est-add").first().waitFor({ timeout: 3000 });
   if (h.layout.width >= 600) {

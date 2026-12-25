@@ -27,7 +27,7 @@ exports.run = async (h) => {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-sec-name-"]').length === 0, null, { timeout: 3000 });
   };
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Alpha work", 10);
   for (let i = 1; i <= 9; i++) await line.addCustom(h, `Extra ${i}`, 1);
   await line.addCatalog(h, "railing bracket", "Railing bracket");

@@ -47,7 +47,7 @@ exports.run = async (h) => {
 
   // the owner: «Good»
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter run", 20, 10);
   await line.addCustom(h, "Haul away", 50);
   await addOn("Leaf guards", 300);

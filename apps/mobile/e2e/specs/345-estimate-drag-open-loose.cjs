@@ -25,7 +25,7 @@ exports.run = async (h) => {
   const listTop = () => p.getByTestId("sort-folded").first().evaluate((el) => el.parentElement.getBoundingClientRect());
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   // short names: one line each, as before #1427 (long names wrap now — the drop places would move; wrapping is e2e 457)
   for (const [n, v] of [["Alpha", 10], ["Bravo", 20], ["Charlie", 30]]) await line.addCustom(h, n, v);
   const [a, , c] = await ids();
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   o0.lines = o0.lines.map((l) => ({ ...l, sectionId: "S1" }));
   await h.seed("octo.db.v5", raw);
   await h.go(`/estimate/new?id=${est.id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   h.expect((await p.getByTestId("est-sec-loose").count()) === 0, "no «Без раздела» while nothing is carried");
   // #4403: the rows carry a chip (taller) — the LAST line of «Roof» is taken: «Без раздела» comes right under it, not down in the edge
   // zone over the bottom panel (taking the first, the place was ~3 rows lower and the page scrolled under the finger)

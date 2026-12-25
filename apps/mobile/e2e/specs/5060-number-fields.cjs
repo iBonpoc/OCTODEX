@@ -28,7 +28,7 @@ exports.run = async (h) => {
 
   // the price of the open line, the draft and a reload
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 200);
   const row = await tid(/^est-line-/).getAttribute("data-testid");
   const id = row.replace("est-line-", "");

@@ -51,6 +51,8 @@ exports.run = async (h) => {
   const addon = sent.find((l) => l.name === "Deep clean after work");
   h.expect(!!addon, "С1: the add-on is there");
   if (h.layout.width === 390) h.expect(addon.rows === 1, `С1: the add-on's name in one row (${addon.rows})`);
+  // #5381: the line opens in place while the client holds the phone (else it leads to the editor, e2e 5460)
+  await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
   const press = sheet().getByTestId(addon.id).getByRole("button").first();
   await press.click();
   await tid(`${addon.id}-open`).waitFor({ timeout: 3000 });

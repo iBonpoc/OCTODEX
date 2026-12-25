@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const named = (text) => p.waitForFunction((t) => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.some((e) => e.title === t), text, { timeout: 8000 });
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter cleaning", 150);
   await line.addCustom(h, "Secret 5377", 0);
   await tid("ue-save").click();

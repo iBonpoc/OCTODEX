@@ -19,7 +19,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   await p.locator('[data-testid^="est-name-"] input:visible').first().fill("Gutter");
   const price = p.locator('[data-testid^="est-price-"]:visible').first();

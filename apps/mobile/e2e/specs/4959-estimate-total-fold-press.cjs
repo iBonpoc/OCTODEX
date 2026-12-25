@@ -7,7 +7,7 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const shown = (id) => p.getByTestId(id).locator("visible=true");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await shown("est-add-new").first().waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 100);
   await shown("est-add").first().waitFor({ timeout: 3000 });
   await p.evaluate(() => {

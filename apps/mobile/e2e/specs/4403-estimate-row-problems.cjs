@@ -35,7 +35,7 @@ exports.run = async (h) => {
   const focusedIn = (id) => p.evaluate((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), id);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   const a = await add("Haul-away (тестовые)", 2, 0, 140); // no price
   const b = await add("Hangers (тестовые)", 4, 25); // no cost
 

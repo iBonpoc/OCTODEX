@@ -33,7 +33,7 @@ exports.run = async (h) => {
 
   // С2: the deposit row of an estimate
   await h.go("/estimate/new?id=e6");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await tid("est-deposit-row").scrollIntoViewIfNeeded();
   const [seg, field, sum] = [await box("est-deposit-row-mode-pct"), await box("est-deposit-row-field"), await box("est-deposit-row-sum")];
   const head = await box("est-deposit-row-head");

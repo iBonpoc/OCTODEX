@@ -26,7 +26,7 @@ exports.run = async (h) => {
     raw.db.estimateTemplates = [];
     await h.seed(DB_KEY, raw);
     await h.go("/estimate/new?customerId=c2&propertyId=p2");
-    await tid("est-add-new").waitFor({ timeout: 8000 });
+    await require("../estimateLine.cjs").ready(h);
   };
   const addLine = async (price, cost) => {
     await require("../estimateLine.cjs").press(h, "new");
