@@ -1,12 +1,29 @@
 /**
- * The estimate's sales tax in the editor (spec 2026-11-12 Р6, #1097): off in every new estimate, once on — one rate typed by
- * hand on the WHOLE amount after the discount (not by kind of line). The pure part: what turning it on or changing the rate does
+ * The estimate's sales tax in the editor (spec 2026-11-12 Р6, #1097): a new estimate takes the company's setting — off while
+ * it is not set (#5154); on — one rate on the WHOLE amount after the discount (not by kind of line). The pure part: what turning it on or changing the rate does
  * to an OLD unsigned estimate whose tax was set «by kind» (only some groups taxed) — that changes the client's sum, so the person
  * is asked first with «was / will be» — and the standard rate it is turned on with (#5147). The money is the engine's (rule 8).
  */
-import { DEFAULT_TAX_PPM, LINE_GROUPS, taxRatePpm, taxWithRatePpm, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
-import type { EstimateDoc } from "@/data/types";
+import { DEFAULT_TAX, DEFAULT_TAX_PPM, LINE_GROUPS, taxRatePpm, taxWithRatePpm, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
+import type { Company, EstimateDoc, SalesTaxSetting } from "@/data/types";
 import { optionTotals } from "./estimateDoc";
+
+/** #5154: the company's setting as it may be used; without a right rate (1 … 1 000 000 ppm) it is not a setting — never a rate of our own */
+export function salesTaxOf(v: unknown): SalesTaxSetting | undefined {
+  const s = v as Partial<SalesTaxSetting> | null | undefined;
+  if (!s || typeof s !== "object" || !Number.isInteger(s.ratePpm) || s.ratePpm! < 1 || s.ratePpm! > 1_000_000) return undefined;
+  return { enabled: s.enabled === true, ratePpm: s.ratePpm! };
+}
+
+/** the setting was changed by this save (company.save sends it only then) */
+export const salesTaxDiffers = (was: SalesTaxSetting | undefined, now: SalesTaxSetting | undefined): boolean =>
+  was?.enabled !== now?.enabled || was?.ratePpm !== now?.ratePpm;
+
+/** #5154: the tax a NEW estimate starts with — the company's setting, on the whole amount; not set or off — no tax */
+export function companyTax(company: { estimate?: Pick<Company["estimate"], "salesTax"> } | null | undefined): TaxSettings {
+  const s = salesTaxOf(company?.estimate?.salesTax);
+  return s?.enabled ? wholeTax(DEFAULT_TAX, { enabled: true, ratePpm: s.ratePpm }) : { ...DEFAULT_TAX, groups: { ...DEFAULT_TAX.groups } };
+}
 
 /** an older document: tax on only some of the kinds of line */
 export const isPartialTax = (t: TaxSettings): boolean => LINE_GROUPS.some((g) => !t.groups[g]);

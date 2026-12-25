@@ -120,7 +120,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const tel = cleanPhone(c.phone);
   const mail = mailtoHref(c.email);
   // «Маршрут»: one address — that one; several — the nearest visit's one, none ahead — the question «which»
-  const target = routeTargetOf(r.properties, f.nextVisit ? visitPropertyId(db, f.nextVisit) : undefined);
+  // #5331: a place without an address has no route; the bar then says «Добавить адрес» and opens that very place, not a second one
+  const routed = r.properties.filter((p) => propertyMapQuery(p));
+  const bare = office ? r.properties.find((p) => !propertyMapQuery(p)) : undefined;
+  const target = routeTargetOf(routed, f.nextVisit ? visitPropertyId(db, f.nextVisit) : undefined);
   const place = target === "ask" ? undefined : target;
   const [routing, setRouting] = useState(false);
   const goRoute = () => (place ? route(place) : target === "ask" ? setRouting(true) : undefined);
@@ -336,7 +339,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         onText: () => sms(),
         onRoute: goRoute,
         onFixPhone: () => (office ? router.push(`/client/edit?id=${c.id}`) : toast.show(t("w2b.client.noPhone"))),
-        onFixAddress: () => (canServe(db, c.id) ? setNewProp(newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
+        onFixAddress: () => (canServe(db, c.id) ? setNewProp(bare ?? newProperty(c.id)) : toast.show(t("w2b.client.noPhone"))),
       }).map((x) => (target === "ask" && x.icon === "route" ? { ...x, accessibilityLabel: t("c5105.routeWhich") } : x))}
       main={mainStep ? { label: mainStep.label, onPress: mainStep.onPress, testID: mainStep.testID, outline: mainStep.outline } : undefined}
     />
@@ -413,7 +416,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       />
       <Sheet visible={routing} onClose={() => setRouting(false)} title={t("c5105.routeWhich")}>
         <View testID="client-route-pick">
-          {r.properties.map((p) => (
+          {routed.map((p) => (
             <View key={p.id} testID={`client-route-pick-${p.id}`}>
               <ListRow title={propertyTitle(p)} subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined} left={<Icon name="home2" />} onPress={() => { setRouting(false); route(p); }} />
             </View>
