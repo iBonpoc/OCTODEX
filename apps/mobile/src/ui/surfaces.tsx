@@ -1378,7 +1378,7 @@ export function Screen({
                   // the glass only once the row has stuck (DS А1п «Прилипание»): in its place on the page it is a plain row, no band (#1416)
                   // #4831: the band reaches `stickOverlap` up under the pinned row — a 1–2 pt rounding gap (web zoom, a phone's safe-area
                   // fraction) never shows the page through; the row's own place is the same (the margin and the padding cancel)
-                  style={{ backgroundColor: stuck ? c.ov : undefined, overflow: "hidden", marginTop: -STICK_OVERLAP, paddingTop: space[2] + STICK_OVERLAP, paddingBottom: space[2], marginHorizontal: -space[4], paddingHorizontal: space[4] }}
+                  style={{ backgroundColor: stuck ? c.ov : undefined, overflow: "hidden", marginTop: -STICK_OVERLAP, paddingTop: space[2] + STICK_OVERLAP, paddingBottom: rhythm.blockGap - space[2], marginHorizontal: -space[4], paddingHorizontal: space[4] }}
                 >
                   {stuck ? <BlurView intensity={c.blur * 3} tint={c.blurTint} style={StyleSheet.absoluteFill} /> : null}
                   {/* the mini header appears at once when the tabs stick (no motion: it is the same name that scrolled away, §14.3) */}
@@ -1405,7 +1405,7 @@ export function Screen({
                   its own provider, not one around all children — the sticky tabs stay child 1 (stickyHeaderIndices) */}
               {tabs ? (
                 <ScrollLockCtx.Provider value={setScrollLocked}>
-                  <View style={[column, { gap: space[3], paddingTop: rhythm.blockGap - space[2], minHeight: hold.on ? winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff : undefined }]}>{below}</View>
+                  <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: hold.on ? winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff : undefined }]}>{below}</View>
                 </ScrollLockCtx.Provider>
               ) : null}
             </Animated.ScrollView>
