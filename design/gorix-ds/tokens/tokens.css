@@ -134,8 +134,6 @@
   --motion-lift-tilt: -2;
   --motion-menu-scale: 0.96;
   --motion-alert-scale: 1.06;
-  --motion-fold-shift: 12;
-  --motion-fold-scale: 0.92;
   --motion-skeleton-cycle: 1800;
   --motion-skeleton-min-ms: 500ms;
   --motion-spring-damping: 16;

@@ -27,18 +27,18 @@ export function loadPhase(loading: boolean, elapsedMs: number): LoadPhase {
 }
 
 /**
- * #2405: how the bar's fold moves (pure; test/totalFoldMotion.test.ts). The capsule slides in from the right (`foldShift`) growing from
- * `foldScale`; the card comes up by `foldShift`; both fade in over `durBase` (easeOut), the one going fades out over `durFast`.
- * Reduced motion — null: the swap is a cut.
+ * #5146 А3 (founder 23.12: «сворачивается очень резко… чтобы оно было плавно»): the estimate's bar folds by `p` 0 → 1 — the
+ * buttons stay, the card's top comes down by `d` (what the two-line total gave up to its one line); the two-line total is gone by
+ * the half, the one line comes after it. Pure: test/totalFoldMotion.test.ts.
  */
-export type FoldFrom = { opacity: number; x?: number; y?: number; scale: number };
-export function foldMotion(reduce: boolean): { capsule: { from: FoldFrom; ms: number }; card: { from: FoldFrom; ms: number }; outMs: number } | null {
-  if (reduce) return null;
-  return {
-    capsule: { from: { opacity: 0, x: motion.foldShift, scale: motion.foldScale }, ms: motion.durBase },
-    card: { from: { opacity: 0, y: motion.foldShift, scale: 1 }, ms: motion.durBase },
-    outMs: motion.durFast,
-  };
+export function totalFoldFrame(p: number, d: number): { shift: number; openOpacity: number; foldedOpacity: number } {
+  "worklet";
+  return { shift: p * Math.max(0, d), openOpacity: Math.max(0, 1 - 2 * p), foldedOpacity: Math.max(0, 2 * p - 1) };
+}
+
+/** how long and by what curve `p` goes: `durBase` easeOut; reduced motion — at once */
+export function totalFoldTiming(reduce: boolean): { ms: number; bezier: readonly [number, number, number, number] } {
+  return { ms: reduce ? 0 : motion.durBase, bezier: motion.easeOut };
 }
 
 /**
