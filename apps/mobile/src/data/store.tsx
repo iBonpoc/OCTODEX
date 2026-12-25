@@ -79,6 +79,7 @@ import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePers
 import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { queueWhat } from "./queueWhat";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
 import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
@@ -92,7 +93,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { copyMoves, describedRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -190,6 +191,8 @@ import { withSignedOption } from "./signedOption";
 import type { ConsentShown } from "./esign";
 import { canAddItem, canAttachPhoto, canEditTemplates, canEditVisitItems, canEditVisitSettings, canRemoveItem, canReview, canSetRequired, canSkip, canTick, checklistFor, cleanTemplate, cleanText, itemKind, itemRequired, itemsFromTemplate, jobServices, moveItem, PHOTOS_PER_ITEM_MAX, photoStageOf, snapshotPhotoMins, templatesOfActiveModules, visitSettingsOf } from "@/features/checklist";
 
+/** why `refresh` did not read the server (the person's «Обновить данные» says it) */
+export type RefreshSkip = { why: "offline" } | { why: "waits"; n: number } | { why: "failed"; error: string };
 /** every action's «Отменить» is a GuardedUndo (#1261): true — back, false — too late, undefined — nothing to take back */
 type Undo = GuardedUndo;
 export type { GuardedUndo };
@@ -367,7 +370,7 @@ interface StoreCtx {
    * «Отменить» windows waited out); the answer is how many of mine are still on the phone for it (0 — all sent).
    */
   sendBeforeSwitch: (ms?: number) => Promise<number>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<RefreshSkip | undefined>;
   /**
    * #4557 (pull to refresh, DS §14.6): my waiting changes go now — a round already on its way is waited out, the pause after a failed
    * try is skipped (as when the network is back); resolves when the round is done. Nothing waiting — nothing sent. Another web window
@@ -1054,7 +1057,8 @@ export function StoreProvider({
     for (const [id] of gone) runTouched.current.delete(id);
     return gone.map(([, t]) => t);
   };
-  const pendingLive = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).some((o) => !o.stuck);
+  const liveCount = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).filter((o) => !o.stuck).length;
+  const pendingLive = () => liveCount() > 0;
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -1111,11 +1115,13 @@ export function StoreProvider({
   };
   /** #4725: when the changes waiting for the plan were last let go (0 — not since the app opened: the first read may probe) */
   const tariffProbeAt = useRef(0);
-  const refresh = useCallback(async () => {
-    if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
+  const refresh = useCallback(async (): Promise<RefreshSkip | undefined> => {
+    if (modeRef.current !== "cloud" || !company || !auth.userId) return;
+    if (!onlineRef.current) return { why: "offline" };
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
     // do not hold the reload (else the phone would never see the server again, docs/specs/23 §3)
-    if (pendingLive()) return;
+    const waits = liveCount();
+    if (waits) return { why: "waits", n: waits };
     const gen = deviceGeneration();
     if (stale(gen)) return;
     setLoading(true);
@@ -1191,7 +1197,9 @@ export function StoreProvider({
     } catch (e) {
       if (stale(gen)) return;
       if (classify(e) !== "refusal") setLink(failedAs(e));
-      setSyncError(e instanceof Error ? e.message : String(e));
+      const error = e instanceof Error ? e.message : String(e);
+      setSyncError(error);
+      return { why: "failed", error };
     } finally {
       setLoading(false);
     }
@@ -1329,7 +1337,13 @@ export function StoreProvider({
   /** #4367: the op on its way to the server — from this window, or another window of the web that holds the lock */
   const sendingNow = () => inFlight.current ?? sendingElsewhere();
   /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
-  const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
+  /** #5362: a card of a refused change is kept with what it is about — the name, taken now, while the phone still shows the change */
+  const refused = useCallback((op: Op | undefined, add: (prev: RejectedOp[]) => readonly RejectedOp[]) => {
+    const of = op ? queueWhat(op, dbRef.current).of : undefined;
+    setRejected((prev) => describedRejected(prev, add(prev), of));
+  }, [setRejected]);
+
+  const sendRound = useCallback(async (): Promise<(() => Promise<unknown>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
     // time an answer comes (review #240 №1); another person or company signs in meanwhile → the loop stops
     const w = whoRef.current;
@@ -1591,7 +1605,7 @@ export function StoreProvider({
             if (left.back) deadOps.current.add(left.back);
             else {
               const rej = rejectedOf(left.card, msg, Date.now(), w, hintOf);
-              if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+              if (rej) refused(left.card.op, (prev) => keepRejected(prev, rej, Date.now()));
               dbRef.current = withFirstClient(dbRef.current, item.op);
               setDb(dbRef.current);
             }
@@ -1608,7 +1622,7 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item.op, (prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1619,7 +1633,7 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, "estimate_client_changed");
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item.op, (prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1632,7 +1646,7 @@ export function StoreProvider({
             }
             dropped = true;
             const rej = templateRejected(item, msg, Date.now(), w);
-            setRejected((prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
+            refused(item.op, (prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1649,7 +1663,7 @@ export function StoreProvider({
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
             dropped = true;
-            setRejected((prev) => itemCostRejected(freshRejected(prev, Date.now()), item, msg, Date.now(), w, supplierTax ? "price.cost.rejSupplierTax" : undefined));
+            refused(item.op, (prev) => itemCostRejected(freshRejected(prev, Date.now()), item, msg, Date.now(), w, supplierTax ? "price.cost.rejSupplierTax" : undefined));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1661,7 +1675,7 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => groupPriceRejected(prev, gone, msg, Date.now(), w, groupDenied ? "price.group.rejRights" : undefined));
+            refused(gone[gone.length - 1]?.op, (prev) => groupPriceRejected(prev, gone, msg, Date.now(), w, groupDenied ? "price.group.rejRights" : undefined));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1675,7 +1689,7 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => supplierTaxRejected(prev, gone, msg, Date.now(), w));
+            refused(gone[gone.length - 1]?.op, (prev) => supplierTaxRejected(prev, gone, msg, Date.now(), w));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1691,7 +1705,7 @@ export function StoreProvider({
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id && !all.gone.includes(x));
             dropped = true;
             const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(all.item.op, (prev) => keepRejected(prev, rej, Date.now()));
           } else {
             outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
           }
@@ -1712,17 +1726,17 @@ export function StoreProvider({
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  }, [setOutbox, setRejected, refused, refresh, sendWaitingPoints, outboxTabs]);
   // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
   // #4557: the round this window runs now (the tick's or anyone's) — `syncNow` waits for it, not skips it
   const flushRun = useRef<Promise<void> | null>(null);
   const flush = useCallback(() => {
     const run = (async () => {
-      let reload: (() => Promise<void>) | null | undefined = null;
+      let reload: (() => Promise<unknown>) | null | undefined = null;
       await withSendLock(async () => {
         reload = await sendRound();
       });
-      if (reload) await (reload as () => Promise<void>)();
+      if (reload) await (reload as () => Promise<unknown>)();
     })();
     flushRun.current = run;
     const done = () => {
@@ -2172,8 +2186,11 @@ export function StoreProvider({
     gone.forEach((x) => opPause.current.delete(x));
     return true;
   };
-  const pendingQueue: QueuedAction[] =
-    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at })) : queue;
+  // #5362: what waits for the plan or a module does not go when the network is back — the line and the sheet say it apart
+  const going = mode === "cloud" ? new Set(sendableOf(outbox, who).map((o) => o.id)) : null;
+  const pendingQueue: QueuedAction[] = going
+    ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...queueWhat(o.op, db, role === "tech"), ...(going.has(o.id) ? {} : { afterPay: true as const }) }))
+    : queue;
   const queuedPhotos = useMemo(
     () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],

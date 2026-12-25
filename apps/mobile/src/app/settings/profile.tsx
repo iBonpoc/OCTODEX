@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { size } from "@octo/design-tokens";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
-import { syncErrorKey } from "@/data/syncErrorText";
 import { useAuth } from "@/cloud/auth";
+import { syncErrorKey } from "@/data/syncErrorText";
 import type { Role } from "@/data/types";
 import { roleLabelKey } from "@/features/team";
 import { useI18n } from "@/i18n";
@@ -13,9 +14,12 @@ import { ClosedCompanies } from "@/features/ClosedCompanyView";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { useToast } from "@/ui/overlays";
-import { T } from "@/ui/primitives";
-import { Card, Divider, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { StuckOps } from "@/features/StuckOps";
+import { useQueueLine } from "@/ui/queueLine";
+import { Icon, T } from "@/ui/primitives";
+import { waitingWords } from "@/ui/queueLineRules";
+import { openSyncSheet } from "@/ui/syncState";
+import { useTheme } from "@/theme/ThemeProvider";
+import { Card, Divider, FieldGroup, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
 import { useHelp } from "@/features/help/useHelp";
 import { AppSettingsSections } from "./index";
 import { useSignOutAsk } from "@/features/SignOutAskView";
@@ -29,6 +33,9 @@ import { useSignOutAsk } from "@/features/SignOutAskView";
 export default function Profile() {
   const { t } = useI18n();
   const { role, setRole, mode, companyName, availableRoles, queue, syncError, refresh, loading, db, setMyName } = useStore();
+  const say = useQueueLine();
+  const { c } = useTheme();
+  const waits = waitingWords(queue)?.map((w) => t(w.key, { n: w.n }));
   const auth = useAuth();
   const help = useHelp("profileSettings");
   const toast = useToast();
@@ -45,12 +52,28 @@ export default function Profile() {
   };
   // the profile sits above the tabs: go DOWN to the new role's home (dismissTo), navigate would leave this card on top
   // (lesson of #274; goTo = dismissTo when it can, else replace)
+  // the store says why it did not read (no network, my live changes go first, the read failed) — say it, not silence (#5362)
+  const refreshNow = async () => {
+    if (loading) return;
+    const no = await refresh();
+    if (!no) return;
+    if (no.why === "offline") toast.show(t("account.refreshOffline"));
+    else if (no.why === "waits") toast.show(t("account.refreshWaits", { n: no.n }));
+    else toast.show(t(syncErrorKey(no.error) === "account.syncErr.network" ? "account.refreshFailed.network" : "account.refreshFailed.server"));
+  };
   const changeRole = (r: Role) => {
     setRole(r);
     goTo(`/${roleHome[r]}`);
   };
   return (
-    <Screen form title={t("nav.profile")} help={help}>
+    <Screen
+      form
+      title={t("nav.profile")}
+      help={help}
+      testID="profile"
+      more={mode === "cloud" ? [{ key: "refresh", label: t("account.refresh"), icon: "sync", testID: "profile-refresh" }] : undefined}
+      onMore={() => void refreshNow()}
+    >
       {db.members.some((m) => m.id === db.me) ? (
         <FieldGroup title={t("profile.name.title")} testID="profile-name-group">
           <TextField type="name" label={t("profile.name.label")} value={shown} onChangeText={setName} onSubmit={changed ? saveName : undefined} testID="profile-name" />
@@ -70,26 +93,14 @@ export default function Profile() {
             <T v="caption" tone="mut">
               {auth.email}
             </T>
-            {/* a status is an icon + a word (rule 2), not coloured text alone (review #289) */}
-            <StatusChip
-              status={syncError ? "bad" : queue.length ? "warn" : "ok"}
-              label={syncError ? t(syncErrorKey(syncError)) : queue.length ? t("account.pending", { n: queue.length }) : t("account.synced")}
-              soft
-            />
-            <RowView style={{ flexWrap: "wrap" }}>
-              <Button label={t("account.refresh")} icon="sync" variant="secondary" disabled={loading} onPress={refresh} />
-              <Button testID="account-sign-out" label={t("account.signOut")} variant="ghost" onPress={signOutAsk.ask} />
-            </RowView>
-            {/* #1673 (founder's check 18.11): a person with one company had no way to a second one — the switcher and its
-                «＋ Создать компанию» show only with two or more */}
-            {auth.memberships.length >= 1 ? (
-              <Button
-                testID="account-create-company"
-                label={t("account.createAnother")}
-                icon="plus"
-                variant="secondary"
-                onPress={() => router.push("/auth/company?new=1")}
-              />
+            {/* #5362: what has not gone is said by the sync line alone; here — «all is well», or that the server's data did not come
+                (an icon + a word, rule 2) */}
+            {say ? null : syncError ? <StatusChip status="bad" label={t("account.syncErr.network")} soft /> : !queue.length ? <StatusChip status="ok" label={t("account.synced")} soft /> : null}
+            {/* what waits is opened from here too: after «Понятно» on the plan's card the line says nothing about it */}
+            {waits ? (
+              <View testID="profile-waiting">
+                <ListRow title={waits[0]!} subtitle={waits[1]} lines={0} left={<Icon name="send" s={size.iconSm} color={c.mut} />} onPress={openSyncSheet} />
+              </View>
             ) : null}
           </>
         ) : auth.session ? (
@@ -99,10 +110,7 @@ export default function Profile() {
             </T>
             {/* 7а-3 «в»: the company was closed by its owner, and what still waits for it (docs/specs/22 §3.6) */}
             <ClosedCompanies />
-            <RowView style={{ flexWrap: "wrap" }}>
-              <Button label={t("company.create")} icon="plus" onPress={() => router.push("/auth/company")} />
-              <Button testID="account-sign-out" label={t("account.signOut")} variant="ghost" onPress={signOutAsk.ask} />
-            </RowView>
+            <Button label={t("company.create")} icon="plus" onPress={() => router.push("/auth/company")} />
           </>
         ) : (
           <>
@@ -118,9 +126,6 @@ export default function Profile() {
           <ListRow title={t("est.sig.settingsRow")} lines={0} onPress={() => router.push("/estimate/signature")} />
         </View>
       </Card>
-
-      {/* docs/specs/23 §3: changes the server keeps answering with an error — under the account and its sync, to retry or discard */}
-      <StuckOps />
 
       {availableRoles.length > 1 ? (
         <Card>
@@ -140,6 +145,17 @@ export default function Profile() {
       ) : null}
 
       <AppSettingsSections />
+
+      {/* #5362: what changes who is signed in stands apart, at the bottom */}
+      {auth.session ? (
+        <Card>
+          {/* #1673 (founder's check 18.11): a person with one company had no way to a second one */}
+          {mode === "cloud" && auth.memberships.length >= 1 ? (
+            <Button testID="account-create-company" label={t("account.createAnother")} icon="plus" variant="secondary" onPress={() => router.push("/auth/company?new=1")} />
+          ) : null}
+          <Button testID="account-sign-out" label={t("account.signOut")} variant="ghost" onPress={signOutAsk.ask} />
+        </Card>
+      ) : null}
 
       {/* 7а-2b (S22, Apple 5.1.1(v)): the very bottom; signed in with or without a company, and in the demo (it explains) */}
       <Card>

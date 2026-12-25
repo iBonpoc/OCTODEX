@@ -26,3 +26,9 @@ export function signOutPlan(queue: number, drafts: number, photos = 0, refused =
   const r = Math.max(0, Math.floor(refused));
   return { ask: q + d + r > 0, queue: q, photos: p, drafts: d, refused: r, exit: d + r > 0 ? "wipe" : "leave" };
 }
+
+/** the words of the queue line: a device that refuses to write the queue is not promised to keep it (#5362) */
+export function queueWords(plan: Pick<SignOutPlan, "photos">, notSaved: boolean) {
+  if (notSaved) return plan.photos > 0 ? ("signout.queuePhotosUnsaved" as const) : ("signout.queueUnsaved" as const);
+  return plan.photos > 0 ? ("signout.queuePhotos" as const) : ("signout.queue" as const);
+}

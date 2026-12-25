@@ -17,7 +17,7 @@ export function pullRefreshPlan(x: { mode: "demo" | "cloud"; online: boolean }):
 /** runs a pull: sends my waiting changes, then reads the server (awaited — the indicator spins until the answer), or says there is no network */
 export async function runPullRefresh(
   plan: PullRefreshPlan,
-  io: { send: () => Promise<void>; refresh: () => Promise<void>; offline: () => void; wait: () => Promise<void> },
+  io: { send: () => Promise<void>; refresh: () => Promise<unknown>; offline: () => void; wait: () => Promise<void> },
 ): Promise<void> {
   if (plan === "read") {
     try {

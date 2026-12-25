@@ -8,6 +8,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -41,13 +42,14 @@ exports.run = async (h, { seed, admin }) => {
       { id: "q-808b", owner, at, tries: 0, op: m(M2, `808 second ${run}`) },
     ]);
     await h.go("/settings/profile");
+    await openSync(h);
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
     // the card by its testID (CHECKS §9 №3): our words — not on the server yet, waits on the phone
     const cardId = `rejected-module.gutters.${a1.userId}.${A}`;
     await tid(cardId).waitFor({ timeout: 30000 });
     const card = await tid(cardId).innerText();
-    h.expect(/пока не на сервере/.test(card) && /ждут на телефоне/.test(card), `the card says the changes wait on the phone (${card})`);
+    h.expect(/пока не на сервере/.test(card) && /ждут на этом устройстве/.test(card), `the card says the changes wait on the phone (${card})`);
     await h.shot("profile");
     // the changes are still on the phone, marked as waiting — never erased (before #808 the outbox was emptied)
     const queued = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").map((x) => ({ id: x.id, parked: !!x.parked })));
@@ -57,7 +59,9 @@ exports.run = async (h, { seed, admin }) => {
 
     // paid: the next read lets them go
     psql(`update public.company_modules set paid_until = now() + interval '30 days' where company_id = '${A}' and module_key = 'gutters';`);
+    // paid: the read may let them go at once, and a sending just started is silent — there may be no line
     await h.go("/settings/profile");
+    await openSync(h, { maybe: true });
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
     const rows = await waitRows(admin, `gutter_measurements?id=in.(${M1},${M2})&select=id,label,created_at&order=created_at.asc`, (r) => r.length === 2, "both measurements saved after the payment", 30000);
     h.expect(rows.some((r) => r.label === `808 first ${run}`) && rows.some((r) => r.label === `808 second ${run}`), `the server has what was drawn (${JSON.stringify(rows)})`);

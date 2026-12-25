@@ -125,8 +125,8 @@ exports.run = async (h) => {
   await tid("gset-profiles-euro").click();
   await done();
   await waitFor(async () => (await off("profiles")).includes("euro"), "offline: saved on the phone");
-  await tid("sync-badge").first().waitFor({ timeout: 5000 });
-  h.expect(/\d/.test((await tid("sync-badge").first().getAttribute("aria-label")) || ""), "offline: the change waits in the queue");
+  await tid("queue-line").first().waitFor({ timeout: 5000 });
+  h.expect(/\d/.test((await tid("queue-line").first().getAttribute("aria-label")) || ""), "offline: the change waits in the queue");
 
   // the trial over: read only, «Подключить» for the director
   await h.go("/today");

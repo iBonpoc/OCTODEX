@@ -4,21 +4,24 @@
  * what goes with it (rule 5) — the changes that wait for it leave the phone too.
  */
 import { useClientResave } from "@/features/client/ClientResave";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { router, type Href } from "expo-router";
 import { useStore, type StuckOp } from "@/data/store";
 import type { RejectedOp } from "@/data/outboxRejected";
-import { rejectedHint, rejectedKeepUntil, rejectedLabel, rejectedOpens } from "@/features/attention";
+import { NO_RECORD_HREF, rejectedHint, rejectedKeepUntil, rejectedLabel, rejectedOpens } from "@/features/attention";
 import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
 import { useI18n } from "@/i18n";
 import { stuckKindKey } from "@/data/syncLink";
 import { Button, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { CardList, Card, ListRow, SectionTitle } from "@/ui/surfaces";
 import { useToast } from "@/ui/overlays";
+
+type ButtonProps = ComponentProps<typeof Button>;
 
 function StuckCard({ op }: { op: StuckOp }) {
   const { t, day, time } = useI18n();
@@ -51,10 +54,10 @@ function StuckCard({ op }: { op: StuckOp }) {
           </View>
         ) : null}
         {!sure ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-            <Button label={t("sync.stuck.retry")} icon="refresh" variant="secondary" disabled={op.sending} onPress={() => retryOp(op.id)} />
-            <Button label={t("sync.stuck.discard")} icon="trash" variant="ghost" disabled={op.sending} onPress={() => (setBusy(false), setSure(true))} />
-          </View>
+          <ButtonPair
+            main={{ label: t("sync.stuck.retry"), icon: "refresh", variant: "secondary", disabled: op.sending, onPress: () => retryOp(op.id) }}
+            second={{ label: t("sync.stuck.discard"), icon: "trash", variant: "ghost", disabled: op.sending, onPress: () => (setBusy(false), setSure(true)) }}
+          />
         ) : (
           <View testID={`stuck-confirm-${op.id}`} style={{ gap: space[2] }}>
             <T v="body">
@@ -68,20 +71,20 @@ function StuckCard({ op }: { op: StuckOp }) {
                 <T v="caption">{op.leaving ? t("sync.stuck.money") : t("sync.stuck.moneySelf")}</T>
               </View>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-              <Button
-                label={t("sync.stuck.discardYes")}
-                icon="trash"
-                variant="secondary"
-                disabled={op.sending}
-                onPress={() => {
+            <ButtonPair
+              second={{ label: t("sync.stuck.keep"), variant: "ghost", onPress: () => setSure(false) }}
+              main={{
+                label: t("sync.stuck.discardYes"),
+                icon: "trash",
+                variant: "secondary",
+                disabled: op.sending,
+                onPress: () => {
                   if (discardOp(op.id)) return;
                   setSure(false);
                   setBusy(true);
-                }}
-              />
-              <Button label={t("sync.stuck.keep")} variant="ghost" onPress={() => setSure(false)} />
-            </View>
+                },
+              }}
+            />
           </View>
         )}
       </View>
@@ -94,53 +97,67 @@ function StuckCard({ op }: { op: StuckOp }) {
  * server's English text, review #259), «Открыть» the record it was about, «Понятно» to take it away
  */
 function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof useRejectedEstimateChoice> }) {
-  const { t, money, day, time } = useI18n();
+  const { t, money, moneyWhole, day, time } = useI18n();
   const { dismissRejected, role } = useStore();
   const toast = useToast();
   // #4601 C: a refused client edit — what the other phone changed and «Сохранить мои»
   const resave = useClientResave(r);
+  // #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить»
+  const kept = !!(r.estimateEdit || r.clientEdit);
+  const dismiss: ButtonProps = {
+    label: t(kept ? "est.rej.choice.reset" : "sync.rejected.ok"),
+    icon: kept ? "trash" : "check",
+    variant: "ghost",
+    onPress: () => toast.show(t(kept ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id)),
+  };
+  // one step beside it: the choice about the kept edits, else «Открыть» (#5362). Grey: a sheet may hold several cards (DS §3.1 п.4)
+  const opens = r.href !== NO_RECORD_HREF && rejectedOpens(r, role);
+  const step: ButtonProps | null = choice.can(r)
+    ? { testID: `rejected-choose-${r.id}`, label: choice.label(r), variant: "secondary", onPress: () => void choice.choose(r) }
+    : (resave.action ?? (opens ? { testID: `rejected-open-${r.id}`, label: t("sync.rejected.open"), variant: "secondary", onPress: () => router.push(r.href as Href) } : null));
+  // #5362: WHAT was not accepted — «Лид · Maria Lopez», «Расход · $45»; several changes of one record are counted and named
+  const kind = t(stuckKindKey(r.kind));
+  const sum = r.amountCents == null ? undefined : r.amountCents % 100 ? money(r.amountCents) : moneyWhole(r.amountCents);
+  const about = r.what === "module" ? null : r.kinds
+    ? [r.of, t("sync.rejected.changes", { n: r.kinds.length, what: [...new Set(r.kinds.map((k) => t(stuckKindKey(k))))].join(", ") }), sum]
+    : [kind, r.of, sum];
   return (
     <Card status="bad">
       <View testID={`rejected-${r.id}`} style={{ gap: space[2] }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
           <T v="body" w="semibold">
             {t(rejectedLabel(r), r.what === "module" ? { count: r.count ?? 0 } : {})}
-            {r.amountCents != null ? ` · ${money(r.amountCents)}` : ""}
           </T>
           {/* rule 2: the status is an icon and a word */}
           <StatusChip status="bad" label={t("att.rejectedChip")} />
         </View>
+        {about ? (
+          <View testID={`rejected-about-${r.id}`}>
+            <T v="caption" w="semibold">
+              {about.filter(Boolean).join(" · ")}
+            </T>
+          </View>
+        ) : null}
         <T v="caption" tone="mut">
           {`${day(r.at)} ${time(r.at)}`} · {t(resave.button ? "client.rej.changedMeanwhileWhyResave" : rejectedHint(r, role, choice.mayCopy(r)))}
           {r.estimateEdit && rejectedKeepUntil(r.at) != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(rejectedKeepUntil(r.at)!).toISOString()) })}` : ""}
         </T>
         {resave.info}
         <ExpenseRejected r={r} />
-        {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is a row «›», the buttons keep the choice and «Сбросить» */}
-        {rejectedOpens(r, role) ? (
+        {/* with a choice of its own, «Открыть» stays a row «›» (#3064, DS §7.5: no column of buttons) */}
+        {opens && (choice.can(r) || resave.action) ? (
           <View testID={`rejected-open-${r.id}`}>
             <ListRow title={t("sync.rejected.open")} onPress={() => router.push(r.href as Href)} />
           </View>
         ) : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-          {/* #2715: first, but grey — «Профиль и аккаунт» lists the cards: one yellow on a screen (DS §3.1 п.4); yellow in «Требует внимания» only */}
-          {choice.can(r) ? <Button testID={`rejected-choose-${r.id}`} label={choice.label(r)} variant="secondary" onPress={() => void choice.choose(r)} /> : null}
-          {resave.button}
-          {/* #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить» */}
-          <Button
-            label={t(r.estimateEdit || r.clientEdit ? "est.rej.choice.reset" : "sync.rejected.ok")}
-            icon={r.estimateEdit || r.clientEdit ? "trash" : "check"}
-            variant="ghost"
-            onPress={() => toast.show(t(r.estimateEdit || r.clientEdit ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
-          />
-        </View>
+        {step ? <ButtonPair main={step} second={dismiss} /> : <Button {...dismiss} />}
       </View>
     </Card>
   );
 }
 
-/** the sections in «Профиль и аккаунт» (spec 26): nothing when nothing is stuck or refused */
-export function StuckOps() {
+/** the cards of the sync sheet (features/SyncSheet, #5362): nothing when nothing is stuck or refused; `titled` — whose heading is said (not the one the sheet's title already says) */
+export function StuckOps({ titled }: { titled?: { rejected: boolean; stuck: boolean } }) {
   const { t } = useI18n();
   const { stuckOps, rejectedOps } = useStore();
   // #2715 М3: one window for the screen, not one per card
@@ -150,7 +167,7 @@ export function StuckOps() {
       {choice.dialog}
       {rejectedOps.length ? (
         <>
-          <SectionTitle title={t("sync.rejected.title")} />
+          {titled?.rejected ? <SectionTitle title={t("sync.rejected.title")} /> : null}
           <CardList>
             {rejectedOps.map((r) => (
               <RejectedCard key={r.id} r={r} choice={choice} />
@@ -160,7 +177,7 @@ export function StuckOps() {
       ) : null}
       {stuckOps.length ? (
         <>
-          <SectionTitle title={t("sync.stuck.title")} />
+          {titled?.stuck ? <SectionTitle title={t("sync.stuck.title")} /> : null}
           <CardList>
             {stuckOps.map((op) => (
               <StuckCard key={op.id} op={op} />

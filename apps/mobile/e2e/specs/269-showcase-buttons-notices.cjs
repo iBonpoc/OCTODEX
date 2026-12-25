@@ -82,10 +82,12 @@ exports.run = async (h) => {
   const lived = Date.now() - t0;
   h.expect(lived >= 4000 && lived <= 8000, `the «Отменить» toast lives about 5 s (${lived} ms)`);
 
-  // offline
-  h.expect((await vis("showcase-note-badge").innerText()).trim() === "", "online: no badge");
+  // offline: the live sync line (#5362) — not the fixed samples of the showcase
+  const live = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="queue-line"]')].filter((e) => !e.closest('[data-testid="showcase-queue-line"]') && e.getBoundingClientRect().width > 0).map((e) => e.getAttribute("aria-label")));
+  const liveIs = (on) => p.waitForFunction((want) => [...document.querySelectorAll('[data-testid="queue-line"]')].some((e) => !e.closest('[data-testid="showcase-queue-line"]') && e.getBoundingClientRect().width > 0 && /Нет сети/.test(e.getAttribute("aria-label") || "")) === want, on, { timeout: 3000 });
+  h.expect((await live()).length === 0, "online: no sync line");
   await vis("showcase-note-offline").getByRole("button").first().click();
-  await p.waitForFunction(() => /Без сети/.test(document.querySelector('[data-testid="showcase-note-badge"]')?.textContent ?? ""), null, { timeout: 3000 });
+  await liveIs(true);
   await vis("showcase-note-offline").getByRole("button", { name: "Включить сеть", exact: true }).click();
-  await p.waitForFunction(() => (document.querySelector('[data-testid="showcase-note-badge"]')?.textContent ?? "").trim() === "", null, { timeout: 3000 });
+  await liveIs(false);
 };

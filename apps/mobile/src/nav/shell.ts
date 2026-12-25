@@ -45,7 +45,7 @@ export function navInsets(insets: Insets, wide: boolean, sideNav: boolean) {
 export const openKey = (me: string) => `octo.nav.open.${me}`;
 
 /**
- * The sync badge in the header (13 v2 §2.2, §2.6): only while there is something to say —
+ * Is there something to say about sending (13 v2 §2.6; the base of data/syncLink.ts) —
  * no network (with what waits in the queue) or the queue is still going out. Otherwise nothing.
  */
 export type SyncState = "offline" | "sending" | null;

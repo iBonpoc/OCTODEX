@@ -7,6 +7,7 @@ import { accEdgeFrame } from "./accEdge";
 import { cardBarMainWidth } from "./cardBarLayout";
 import { Glass } from "./overlays";
 import { Icon, Press, T, type IconKey } from "./primitives";
+import { QueueLine } from "./queueLine";
 
 /**
  * The pinned panel of a screen's main action (DS §8.9, Н-64): a glass bar at the bottom with the buttons — «Сохранить», «Сохранить и
@@ -19,6 +20,7 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 export function ActionBar({ main, second, summary, testID }: { main: ReactNode; second?: ReactNode; summary?: ReactNode; testID?: string }) {
   return (
     <Glass strong testID={testID} style={{ borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, borderBottomWidth: 0, paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3], gap: space[2] }}>
+      <QueueLine />
       {summary}
       <View style={{ flexDirection: "row", alignItems: "stretch", gap: space[2] }}>
         {second ? <View style={{ flex: 2, minWidth: 0 }}>{second}</View> : null}
@@ -84,6 +86,8 @@ export function CardBar({ hint, side, main, testID, hintLines = 1 }: {
         gap: space[2],
       }}
     >
+      {/* #5362: a card has no tab bar — the sync line stands in its own bar */}
+      <QueueLine card />
       {hint ? (
         <View
           testID={testID ? `${testID}-hint` : undefined}

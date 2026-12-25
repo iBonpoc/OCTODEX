@@ -34,7 +34,8 @@ describe("#4601 C: what the other phone changed, in words", () => {
   });
   it("offline: the toast says the edit waits in the queue (rule 6); the reset of a kept client edit says «Сбросить правки»", () => {
     expect(src("features/client/ClientResave.tsx")).toMatch(/online \? t\("client\.rej\.keptMine"\) : t\("offline\.queued"\)/);
-    expect(src("features/StuckOps.tsx")).toMatch(/r\.estimateEdit \|\| r\.clientEdit \? "est\.rej\.choice\.reset"/);
+    expect(src("features/StuckOps.tsx")).toMatch(/const kept = !!\(r\.estimateEdit \|\| r\.clientEdit\);/);
+    expect(src("features/StuckOps.tsx")).toMatch(/kept \? "est\.rej\.choice\.reset"/);
     expect(src("app/(tabs)/triage.tsx")).toMatch(/!!rej\?\.clientEdit/);
     // with «Сохранить мои» the hint says «save yours over it or reset» (not «make your edits again»); without it — as before
     expect(src("features/StuckOps.tsx")).toMatch(/resave\.button \? "client\.rej\.changedMeanwhileWhyResave"/);

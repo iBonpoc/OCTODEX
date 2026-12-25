@@ -23,6 +23,7 @@ import { RouteGuard } from "@/nav/RouteGuard";
 import { NavMenuProvider } from "@/nav/NavMenu";
 import { SideNav } from "@/nav/SideNav";
 import { TabBar } from "@/nav/TabBar";
+import { SyncSheet } from "@/features/SyncSheet";
 import { UpdateDriver } from "@/features/UpdateBar";
 import { ClosedCompanyNotice } from "@/nav/ClosedCompanyNotice";
 import { SlashToSearch } from "@/nav/SearchEntry";
@@ -59,6 +60,9 @@ function Shell() {
               <RootStack />
               {/* the phone's bottom bar over every screen but forms (docs/specs/28); 820/1280: SideNav instead */}
               <TabBar />
+              {/* #5362: the one sheet of the sync line. Keep it inside this shell — a change of the frame (#5376, the «Обновить» strip)
+                  must not take it out */}
+              <SyncSheet />
               <RouteGuard />
               <LegalGate />
               {/* 7а-3 «в»: once per company its owner closed (docs/specs/22 §3.6) */}

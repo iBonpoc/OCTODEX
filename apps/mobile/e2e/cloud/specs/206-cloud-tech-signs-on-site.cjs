@@ -10,6 +10,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, waitRows, seedOutbox } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -66,6 +67,7 @@ exports.run = async (h, { seed, admin }) => {
   };
   await seedOutbox(h, [{ id: "q-196", op, at, tries: 0, owner: ownerOf }]);
   await h.go("/settings/profile");
+  await openSync(h, { maybe: true });
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // the server has the client's signature: awaiting the company, on site, on the tech's device
@@ -77,7 +79,7 @@ exports.run = async (h, { seed, admin }) => {
   const queued = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").length);
   for (let i = 0; i < 40 && (await queued()) > 0; i++) await p.waitForTimeout(250);
   h.expect((await queued()) === 0, "the queue is empty");
-  h.expect((await p.getByTestId("rejected-q-196").count()) === 0, "no «Нужно проверить изменение» card");
+  h.expect((await p.getByTestId("rejected-q-196").count()) === 0, "no card of a refused change");
   // this run's tech leaves company A (other cloud specs count its people)
   execFileSync("psql", [process.env.DB_URL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c",
     `update public.memberships set status = 'disabled' where user_id = '${tech.id}' and company_id = '${A}'`], { stdio: ["ignore", "ignore", "inherit"] });

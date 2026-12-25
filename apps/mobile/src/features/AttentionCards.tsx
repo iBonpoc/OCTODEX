@@ -11,7 +11,8 @@ import { useStore } from "@/data/store";
 import { visitContext } from "@/data/selectors";
 import { canRetry } from "@/data/photoUpload";
 import { useI18n } from "@/i18n";
-import { attentionHref, type AttentionItem } from "./attention";
+import { type AttentionItem } from "./attention";
+import { openAttention } from "./openAttention";
 import { attentionPeople, subjectOf } from "./attentionPeople";
 import { AssignSheet, ReplySheet } from "./sheets";
 import { cleanPhone, telHref } from "./contactLinks";
@@ -52,7 +53,7 @@ export function useAttentionVerbs() {
         return { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${it.refId}`) };
       // #2066 «Клиента не было дома»: plan it again (a job — its planning; an inspection — its lead)
       case "visitNoShow":
-        return { label: t("sch.title"), onPress: () => router.push(attentionHref(it)) };
+        return { label: t("sch.title"), onPress: () => openAttention(it) };
       case "late": {
         const v = db.visits.find((x) => x.id === it.refId);
         const phone = v ? visitContext(db, v).customer?.phone?.replace(/[^\d+]/g, "") : undefined;
@@ -145,7 +146,7 @@ export function useAttentionNow(items: AttentionItem[]) {
       debt: office && p.debtCents > 0 ? moneyWhole(p.debtCents) : undefined,
       lead: !!l,
       verb: verb(worst),
-      open: () => router.push(c ? `/client/${c.id}` : l ? `/lead/${l.id}` : attentionHref(worst)),
+      open: () => (c ? router.push(`/client/${c.id}`) : l ? router.push(`/lead/${l.id}`) : openAttention(worst)),
     };
   });
   const iconOf = (k: string) => VERB_ICON[attentionPeople(db, items).find((p) => p.key === k)?.items[0]?.kind ?? "overdue"];
@@ -188,27 +189,15 @@ export function useEnRoute(v: Visit | undefined) {
   return { go, sheet: consent.sheet };
 }
 
-/** the header of an Overview (BUILD-SPEC §1 HeaderActions, Greeting): sync (only with something unsent or no network; the queue
- *  as its badge) · search · the bell (the office; unread as its badge); the profile is the Greeting's avatar on 390 (→ «Ещё»), on
+/** the header of an Overview (BUILD-SPEC §1 HeaderActions, Greeting): search · the bell (the office; unread as its badge); the profile is the Greeting's avatar on 390 (→ «Ещё»), on
  *  820/1280 it is at the bottom of the side menu; «＋» — the role's «Главная» set as a Menu at the button */
 export function useHomeHeader() {
-  const { db, role, queue, online } = useStore();
+  const { db, role } = useStore();
   const { t, lang } = useI18n();
   const search = useSearchIcon();
   const { wide } = useDevice();
   const n = unreadCount(db, role);
   const icons: IconAction[] = [
-    ...(queue.length || !online
-      ? [
-          {
-            icon: (online ? "cloudUp" : "wifiOff") as IconKey,
-            a11y: online ? t("proto.home.sync", { n: queue.length }) : t("proto.home.offline", { n: queue.length }),
-            onPress: () => router.push("/settings/profile"),
-            testID: "home-sync",
-            badge: queue.length ? { n: queue.length, tone: "warn" as const } : undefined,
-          },
-        ]
-      : []),
     search,
     ...(role !== "tech" ? [{ icon: "bell" as IconKey, a11y: n ? t("nav.bellNew", { n }) : t("nav.bell"), onPress: () => router.push("/notifications"), testID: "home-bell", badge: n ? { n, dot: true } : undefined }] : []),
   ];
@@ -304,7 +293,7 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
                 // DS §5.5: a row that only opens its screen shows «›»
                 chevron={!v && !actions.length}
                 wrap
-                onPress={() => router.push(attentionHref(it))}
+                onPress={() => openAttention(it)}
               />
             </View>
           );

@@ -9,6 +9,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -46,6 +47,7 @@ exports.run = async (h, { seed, admin }) => {
     { id: "q-489c", owner, at, tries: 0, op: { k: "job.update", id: J, description: `Mine ${run}`, was: { description: "Old text" } } },
   ]);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // the cards themselves, by testID (CHECKS §9 №3): our words

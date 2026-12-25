@@ -69,9 +69,10 @@ exports.run = async (h) => {
     };
   });
   await h.go("/more");
-  const sync = p.locator('[data-testid="more-sync"]:visible');
+  const sync = p.locator('[data-testid="more-screen"]:visible');
   await sync.waitFor({ timeout: 5000 });
-  await sync.locator('[data-testid="storage-not-saved"]').waitFor({ timeout: 5000 });
+  // #5362: said by the one sync line (over the tabs; 820/1280 — in the side menu)
+  await p.locator('[data-testid="queue-line"][aria-label="Не сохранено на устройстве"]:visible').waitFor({ timeout: 5000 });
   h.expect((await sync.locator('[data-testid="more-sync-ok"]').count()) === 0, "never «Онлайн · всё сохранено»");
   await h.shot("not-saved");
 };

@@ -142,14 +142,14 @@ describe("Б2′: право на копию — по назначению, а �
     expect(rejectedHint({ ...base, estimateEdit: edit } as never, "tech", false)).toBe("est.rej.choice.whyOffice");
     expect(rejectedHint({ ...base, estimateEdit: edit } as never, "tech", true)).toBe("est.rej.choice.why");
   });
-  it("Б1: подсказка без права не обещает копию от офиса — правки только на этом телефоне, нужно назначение на объект (RU/EN/ES)", () => {
-    expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/только на этом телефоне/);
+  it("Б1: подсказка без права не обещает копию от офиса — правки только на этом устройстве, нужно назначение на объект (RU/EN/ES)", () => {
+    expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/только на этом устройстве/);
     expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/назначить/);
     expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/может сделать/);
-    expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/only on this phone/);
+    expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/only on this device/);
     expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/assign/);
     expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/can make/);
-    expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/solo en este teléfono/);
+    expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/solo en este dispositivo/);
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/asigne/);
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/puede hacer/);
   });
@@ -250,13 +250,14 @@ describe("#2715: хвосты проверки #2674", () => {
     };
     const tri = "app/(tabs)/triage.tsx";
     expect(tag(tri, "rejected-choose-"), "triage: главная").not.toMatch(/\bvariant=/);
-    // #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is a row «›» (ListRow), not a button, on both screens
+    // #3064/#3065 (DS §7.5, no column of buttons): beside a choice «Открыть» is a row «›» (ListRow), not a third button
     for (const f of [tri, "features/StuckOps.tsx"]) {
       expect(src(f), f).toMatch(/<ListRow title=\{t\("sync\.rejected\.open"\)\}/);
       expect(src(f), f).not.toMatch(/<Button label=\{t\("sync\.rejected\.open"\)\}/);
     }
-    expect(tag("features/StuckOps.tsx", "rejected-choose-"), "профиль: серая").toMatch(/variant="secondary"/);
-    for (const f of [tri, "features/StuckOps.tsx"]) expect(tag(f, "rejected-choose-"), f).not.toMatch(/icon="copy"/);
+    // #5362: in the sync sheet the choice is the grey one of a pair (ButtonPair)
+    expect(src("features/StuckOps.tsx")).toMatch(/testID: `rejected-choose-\$\{r\.id\}`, label: choice\.label\(r\), variant: "secondary"/);
+    for (const f of [tri, "features/StuckOps.tsx"]) expect(src(f), f).not.toMatch(/icon[=:] ?"copy"/);
   });
   it("М3: в профиле одно окно на экран — хук выбора в StuckOps, а не в каждой карточке", () => {
     const s = src("features/StuckOps.tsx");

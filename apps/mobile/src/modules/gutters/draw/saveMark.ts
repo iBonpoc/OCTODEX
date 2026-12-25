@@ -14,6 +14,6 @@ export function saveMark(o: { saved: boolean; online: boolean; pending: number }
 /**
  * Is the banner shown under the canvas's header (#4125, both reviewers; #4129): only on the phone — no network, the drawing waits there.
  * «sending» (online, the queue not empty yet) came after every stroke for a moment: the mark blinked and the header jumped; the
- * network itself is said on «Главная» (`home-sync`). «sent» and «none» — nothing, as before.
+ * network itself is said by the sync line (DS §15.3б). «sent» and «none» — nothing, as before.
  */
 export const markShown = (m: SaveMark): m is "phone" => m === "phone";

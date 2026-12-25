@@ -1,6 +1,6 @@
 /** The sync badge: «no network» vs «server unavailable» (docs/specs/23 §3, review #244 №3). */
 import { describe, expect, it } from "vitest";
-import { badgeState, leavingSummary, MONEY_KINDS, showsSyncLine, stuckKindKey } from "../src/data/syncLink";
+import { badgeState, leavingSummary, MONEY_KINDS, stuckKindKey } from "../src/data/syncLink";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
@@ -25,13 +25,11 @@ describe("unit:syncLink — what the badge says", () => {
     expect(badgeState(false, "server", 3, 1)).toBe("server");
     expect(badgeState(true, "ok", 2, 0)).toBe("sending");
   });
-  it("the words differ in every language and keep the count", () => {
+  it("the words differ in every language and keep the count (the sync line, #5362)", () => {
     for (const d of [ru, en, es] as Record<string, string>[]) {
-      expect(d["sync.server.badge"]).toContain("{n}");
-      expect(d["sync.server.badge"]).not.toBe(d["offline.badge"]);
-      expect(d["sync.stuck.badge"]).toContain("{n}");
-      expect(d["sync.stuck.sureWaiting"]).toContain("{what}"); // the kinds and counts that leave (review #259)
-      expect(d["sync.stuck.leaving"]).toContain("{n}");
+      const keys = ["ql.offline", "ql.server", "ql.stuck", "ql.rejected", "ql.waiting"];
+      for (const k of keys) expect(d[k]).toContain("{n}");
+      expect(new Set(keys.map((k) => d[k])).size).toBe(keys.length);
     }
   });
 
@@ -64,14 +62,5 @@ describe("unit:syncLink — what leaves with a discarded change (review #259)", 
   it("no money: a job line, a note, a lead change", () => {
     expect(leavingSummary(["jobLine.save", "note.add", "lead.update"]).money).toBe(false);
     expect(leavingSummary([])).toEqual({ kinds: [], money: false });
-  });
-});
-
-describe("unit:syncLink — «Ещё»: the sync line or «всё сохранено» (A-02, #756)", () => {
-  it("the device refused a write: never «всё сохранено», also online with nothing to send", () => {
-    expect(showsSyncLine(true, 0, false)).toBe(false);
-    expect(showsSyncLine(true, 0, true)).toBe(true);
-    expect(showsSyncLine(false, 0, false)).toBe(true);
-    expect(showsSyncLine(true, 2, false)).toBe(true);
   });
 });

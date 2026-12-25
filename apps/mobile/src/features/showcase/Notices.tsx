@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n";
 import { Button, Segmented } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { Card, Empty, SectionTitle, SyncBadge } from "@/ui/surfaces";
+import { Card, Empty, SectionTitle } from "@/ui/surfaces";
 import { EmptyFilter, EmptySearch, LoadFailed, NotFound, PageNotFound } from "@/ui/emptyStates";
 import { DemoBadge } from "@/features/DemoBadgeView";
 import { StatusNote } from "@/ui/statusNote";
@@ -20,7 +20,7 @@ import { queueLine } from "@/ui/queueLineRules";
 import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 
-/** Notices (DS §15): a toast, a toast with «Отменить» for 5 seconds, the «no network» badge. Each one is live. */
+/** Notices (DS §15): a toast, a toast with «Отменить» for 5 seconds, the sync line. Each one is live. */
 export function NoticesSection() {
   const { t } = useI18n();
   const toast = useToast();
@@ -176,9 +176,13 @@ export function NoticesSection() {
         <T v="heading">{t("ds.note.queue")}</T>
         <T v="caption" tone="mut">{t("ds.note.queueHint")}</T>
         <View testID="showcase-queue-line" style={{ gap: space[2] }}>
-          <QueueLine say={queueLine(true, "ok", 3)} />
-          <QueueLine say={queueLine(false, "offline", 2)} />
-          <QueueLine say={queueLine(false, "offline", 0)} />
+          <QueueLine say={queueLine({ online: false, link: "offline", queued: 2 })} />
+          <QueueLine say={queueLine({ online: false, link: "offline", queued: 0 })} />
+          <QueueLine say={queueLine({ online: false, link: "server", queued: 3 })} />
+          <QueueLine say={queueLine({ online: true, link: "ok", queued: 3, stalled: true })} />
+          <QueueLine say={queueLine({ online: true, link: "ok", queued: 0, stuck: 1 })} />
+          <QueueLine say={queueLine({ online: true, link: "ok", queued: 0, rejected: 1 })} />
+          <QueueLine say={queueLine({ online: true, link: "ok", queued: 0, notSaved: true })} />
         </View>
       </Card>
       {/* #2215: the smooth pen — draw slowly and fast; «Отменить штрих» takes the last stroke back; nothing is saved here */}
@@ -214,9 +218,6 @@ export function NoticesSection() {
             />
           </View>
         )}
-        <View testID="showcase-note-badge" style={{ minHeight: space[6] }}>
-          <SyncBadge />
-        </View>
       </Card>
       <Card>
         <T v="heading">{t("ds.note.demo")}</T>

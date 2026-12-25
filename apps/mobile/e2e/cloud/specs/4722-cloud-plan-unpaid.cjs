@@ -8,6 +8,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -41,6 +42,7 @@ exports.run = async (h, { seed, admin }) => {
     // tries 0: the card comes at once
     await seedOutbox(h, [{ id: "q-4722", owner, at, tries: 0, op: { k: "customer.update", id: client.id, name } }]);
     await h.go("/settings/profile");
+    await openSync(h);
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
     // the card by its testID (CHECKS §9 №3): our words — not on the server yet, the plan is not paid
@@ -55,9 +57,16 @@ exports.run = async (h, { seed, admin }) => {
     const [still] = await admin(`customers?id=eq.${client.id}&select=display_name`);
     h.expect(still.display_name === client.display_name, `nothing on the server while the plan is not paid (${still.display_name})`);
 
+    // #5362: «Понятно» takes the card away, the change stays — and «Профиль» still opens it, apart: «Уйдёт после оплаты»
+    await tid(cardId).getByText("Понятно", { exact: true }).click();
+    await tid("profile-waiting").getByRole("button").click();
+    await p.getByTestId("sync-after-pay").getByTestId("queue-item-q-4722").first().waitFor({ timeout: 10000 });
+
     // paid: the next read lets it go
     psql(`update public.company_plans set status = 'active', read_only_since = null, paid_until = now() + interval '30 days', row_version = row_version + 1 where company_id = '${A}';`);
+    // the card was dismissed and the read may let the change go at once: there may be no line
     await h.go("/settings/profile");
+    await openSync(h, { maybe: true });
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
     await waitRows(admin, `customers?id=eq.${client.id}&select=display_name`, (r) => r[0]?.display_name === name, "the client's change saved after the payment", 30000);
     await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").some((x) => x.id === "q-4722"), null, { timeout: 15000 });
