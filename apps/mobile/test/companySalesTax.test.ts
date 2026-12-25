@@ -9,7 +9,7 @@ import { companyFromDb, companyToDb } from "../src/cloud/companyMap";
 import { copyOfRejectedEstimate } from "../src/data/rejectedEstimateCopy";
 import { exemptDoc, newDoc, optionTotals } from "../src/features/estimateDoc";
 import { fromTemplate } from "../src/features/estimateTemplate";
-import { companyTax, salesTaxOf } from "../src/features/estimateTax";
+import { companyTax, salesTaxDiffers, salesTaxOf } from "../src/features/estimateTax";
 import type { EstimateDoc } from "../src/data/types";
 
 const row = (sales_tax?: unknown) => ({ id: "co-1", name: "Co", estimate_settings: { valid_days: 15, ...(sales_tax === undefined ? {} : { sales_tax }) } });
@@ -35,14 +35,23 @@ describe("unit:companySalesTax — the setting", () => {
   it("read and written back; off keeps the rate; the other keys stay", () => {
     const c = read({ enabled: true, rate_ppm: 88750 });
     expect(c.estimate.salesTax).toEqual(on);
-    const out = companyToDb({ ...c, estimate: { ...c.estimate, salesTax: { enabled: false, ratePpm: 88750 } } }, { estimate_settings: { other: 1, sales_tax: { enabled: true, rate_ppm: 88750 } } }).estimate_settings;
-    expect(out).toMatchObject({ other: 1, valid_days: 15, sales_tax: { enabled: false, rate_ppm: 88750 } });
+    const out = companyToDb({ ...c, estimate: { ...c.estimate, salesTax: { enabled: false, ratePpm: 88750 } } }, { estimate_settings: { other: 1, sales_tax: { enabled: true, rate_ppm: 88750, later: 1 } } }, false, true).estimate_settings;
+    expect(out).toMatchObject({ other: 1, valid_days: 15, sales_tax: { enabled: false, rate_ppm: 88750, later: 1 } });
     expect(companyTax(read({ enabled: false, rate_ppm: 88750 })).enabled).toBe(false);
   });
   it("a phone that does not know the setting never wipes another admin's", () => {
     const out = companyToDb(read(), { estimate_settings: { sales_tax: { enabled: true, rate_ppm: 88750 } } }).estimate_settings;
     expect(out).toMatchObject({ sales_tax: { enabled: true, rate_ppm: 88750 } });
-    expect("sales_tax" in companyToDb(read(), {}).estimate_settings).toBe(false);
+    expect("sales_tax" in companyToDb(read(), {}, false, true).estimate_settings).toBe(false);
+  });
+  it("a phone with an old copy that saves something else (an older op has no flag either): another admin's «off» stays", () => {
+    const stored = { estimate_settings: { sales_tax: { enabled: false, rate_ppm: 95000 } } };
+    for (const flag of [false, undefined]) expect(companyToDb(read({ enabled: true, rate_ppm: 88750 }), stored, false, flag).estimate_settings).toMatchObject(stored.estimate_settings);
+  });
+  it("changed or not: by the values, not by the object", () => {
+    expect(salesTaxDiffers(on, { ...on })).toBe(false);
+    expect(salesTaxDiffers(undefined, undefined)).toBe(false);
+    for (const x of [undefined, { ...on, enabled: false }, { ...on, ratePpm: 1 }]) expect(salesTaxDiffers(on, x)).toBe(true);
   });
 });
 
@@ -57,6 +66,10 @@ describe("unit:companySalesTax — a new estimate", () => {
     expect(taxRatePpm(d.settings.tax)).toBe(88750);
     expect(totals(d)).toMatchObject({ tax: 2958, total: 36291 });
   });
+  it("the tax is counted after the discount: $333.33 − $33.33 = $300.00, 8.875 % of it = $26.63", () => {
+    const d = withLines(newDoc(1000, companyTax({ estimate: { salesTax: on } })));
+    expect(totals({ ...d, settings: { ...d.settings, discount: { kind: "fixed", cents: 3333 } } })).toMatchObject({ tax: 2663, total: 32663 });
+  });
   it("a tax-exempt client: none, whatever the setting", () => {
     expect(totals(exemptDoc(withLines(newDoc(1000, companyTax({ estimate: { salesTax: on } }))), true))).toMatchObject({ tax: 0, total: 33333 });
   });
@@ -70,6 +83,11 @@ describe("unit:companySalesTax — a new estimate", () => {
     tax.groups.material = false;
     expect(DEFAULT_TAX.groups.material).toBe(true);
     expect(newDoc(1000, DEFAULT_TAX).settings.tax.groups).not.toBe(DEFAULT_TAX.groups);
+    const given = companyTax({ estimate: { salesTax: on } });
+    const tpl = withLines(newDoc());
+    const made = [newDoc(1000, given), fromTemplate(tpl, [], {}, false, false, [], given).doc, copyOfRejectedEstimate({ title: "T", customerId: "c", propertyId: "p", doc: tpl }, () => crypto.randomUUID(), given).doc];
+    made.forEach((d) => (d.settings.tax.groups.labor = false));
+    expect(given.groups.labor).toBe(true);
   });
 });
 

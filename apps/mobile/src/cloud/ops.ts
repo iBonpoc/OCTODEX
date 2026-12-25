@@ -209,7 +209,8 @@ export type Op =
   | { k: "job.cancel"; jobId: string; reason: string }
   | { k: "job.schedule"; jobId: string; visitId: string; start: string; end: string; techId: string | null; assigneeIds?: string[]; note?: string; scope: string[]; allDay?: boolean }
   | { k: "company.save"; company: Company; einChanged: boolean; /** the zone was chosen (docs/specs/22 §1.3); absent in older ops */ tzChanged?: boolean;
-      /** Р-7: the default lead assignee was chosen in this save; absent in older ops */ assigneeChanged?: boolean }
+      /** Р-7: the default lead assignee was chosen in this save; absent in older ops */ assigneeChanged?: boolean;
+      /** #5154: the sales tax of new estimates was changed in this save; absent in older ops — not sent */ salesTaxChanged?: boolean }
   | { k: "license.save"; license: CompanyLicense }
   | { k: "license.remove"; id: string }
   | { k: "contact.save"; contact: CompanyContact }
@@ -1257,7 +1258,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     case "company.save": {
       const { data: stored } = await read(supabase.from("companies").select([...COMPANY_STORED_COLUMNS, "timezone", "lead_default_assignee_id"].join(", ")).eq("id", c).maybeSingle());
       const st = (stored ?? {}) as Record<string, unknown>;
-      await run(supabase.from("companies").update(companyToDb(op.company, st, op.tzChanged)).eq("id", c));
+      await run(supabase.from("companies").update(companyToDb(op.company, st, op.tzChanged, op.salesTaxChanged)).eq("id", c));
       // Р-7: the lead assignee by its own request, after the rest — the server refuses one who has left the team
       // (42501), and that drops only the assignee, not the name, hours and brand saved above
       if (assigneeToSend(op.company.leadDefaultAssigneeId, st.lead_default_assignee_id, op.assigneeChanged)) {

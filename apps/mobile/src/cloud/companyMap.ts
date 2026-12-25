@@ -23,10 +23,12 @@ const salesTaxFrom = (v: unknown): { salesTax?: SalesTaxSetting } => {
   const s = salesTaxOf(r && typeof r === "object" ? { enabled: r.enabled, ratePpm: r.rate_ppm } : undefined);
   return s ? { salesTax: s } : {};
 };
-/** written only when the phone knows it: an older build's or an unaware phone's save never resets another admin's choice */
-const salesTaxToDb = (c: Company) => {
-  const s = salesTaxOf(c.estimate.salesTax);
-  return s ? { sales_tax: { enabled: s.enabled, rate_ppm: s.ratePpm } } : {};
+/** written only by the save that changed it (`salesTaxChanged`): a phone with an old copy that saves the hours never turns another
+ *  admin's tax back on. Keys a newer version put beside it stay */
+const salesTaxToDb = (c: Company, stored: Row, changed?: boolean) => {
+  const s = changed ? salesTaxOf(c.estimate.salesTax) : undefined;
+  const was = (stored.estimate_settings as Row | null | undefined)?.sales_tax;
+  return s ? { sales_tax: { ...(was && typeof was === "object" && !Array.isArray(was) ? was : {}), enabled: s.enabled, rate_ppm: s.ratePpm } } : {};
 };
 
 export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], contacts: Row[]): Company {
@@ -160,7 +162,7 @@ function termsToDb(c: Company): Row {
 }
 
 /** Columns of `companies` (jsonb settings are merged with what is already stored). */
-export function companyToDb(c: Company, stored: Row, tzChanged?: boolean) {
+export function companyToDb(c: Company, stored: Row, tzChanged?: boolean, salesTaxChanged?: boolean) {
   const n = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
   return {
     name: c.name.trim(),
@@ -180,7 +182,7 @@ export function companyToDb(c: Company, stored: Row, tzChanged?: boolean) {
     doc_language: c.docLanguage ?? "en",
     brand: { ...((stored.brand as Row) ?? {}), logo: c.brand.logo ?? null, color: c.brand.color ?? null },
     contract_settings: { ...((stored.contract_settings as Row) ?? {}), insurance: c.insurance, cancel_email: n(c.cancelEmail) },
-    estimate_settings: { ...((stored.estimate_settings as Row) ?? {}), valid_days: c.estimate.validDays, deposit_bps: c.estimate.depositBps, ...termsToDb(c), ...salesTaxToDb(c) },
+    estimate_settings: { ...((stored.estimate_settings as Row) ?? {}), valid_days: c.estimate.validDays, deposit_bps: c.estimate.depositBps, ...termsToDb(c), ...salesTaxToDb(c, stored, salesTaxChanged) },
     // #3866: the terms only when the phone knows them (an older build's op never resets another admin's choice)
     payment_settings: { ...((stored.payment_settings as Row) ?? {}), ...payWaysToDb(c.payment), ...(c.payment.invoiceDueDays !== undefined ? { invoice_due_days: invoiceDueDaysOf(c.payment.invoiceDueDays) } : {}) },
     onboarding_state: { ...((stored.onboarding_state as Row) ?? {}), skipped: c.skipped },

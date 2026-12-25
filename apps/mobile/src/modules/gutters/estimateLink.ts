@@ -541,9 +541,10 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
   const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
-  // #5154: a new estimate takes the company's sales tax; a client who is tax exempt — none (the server refuses it)
+  // #5154: a NEW estimate takes the company's sales tax (a tax-exempt client — none); one already saved without a document (an old
+  // quick estimate) comes here too and gets no tax it did not have
   const taxFree = db.customers.find((c) => c.id === target?.customerId)?.taxExempt;
-  const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, companyTax(db.company)), taxFree);
+  const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, e ? undefined : companyTax(db.company)), taxFree);
   const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;

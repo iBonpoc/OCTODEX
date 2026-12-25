@@ -30,7 +30,7 @@ import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate
 import { laborRows, materialRows, missingItems, partName, sampleJob } from "../src/modules/gutters/prices";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
 import { tFor } from "../src/i18n/translate";
-import { newDoc } from "../src/features/estimateDoc";
+import { newDoc, optionTotals } from "../src/features/estimateDoc";
 import { markUndo, type GuardedUndo } from "../src/data/undo";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -187,7 +187,21 @@ describe("makeEstimate — through the core's store", () => {
     h.s.db = taxed(h.s.db);
     ok(makeEstimate(h.s, input(M)));
     expect(h.saved).toHaveLength(2);
+    const sum = (d: EstimateDoc) => optionTotals(d, d.options[0]!);
     expect(h.saved[1]!.doc.settings.tax).toEqual(h.saved[0]!.doc.settings.tax);
+    expect(sum(h.saved[1]!.doc)).toMatchObject({ tax: 0, total: sum(h.saved[0]!.doc).total });
+  });
+  it("#5154 saved before and joined by the drawing — sent, or an old quick estimate without a document: no tax it did not have", () => {
+    for (const status of ["draft", "sent"] as const)
+      for (const doc of [undefined, newDoc()]) {
+        const seed = on(withGutterData(makeSeed(), putMeasurement(M)));
+        const old = { ...seed.estimates[0]!, id: "e-old", leadId: "l1", status, doc } as Estimate;
+        const db: DB = { ...seed, estimates: [old], company: { ...seed.company!, estimate: { ...seed.company!.estimate, salesTax: { enabled: true, ratePpm: 88750 } } } };
+        const h = harness(db);
+        ok(makeEstimate(h.s, input(M)));
+        expect(h.saved[0]!.id, `${status} ${doc ? "doc" : "no doc"}`).toBe("e-old");
+        expect(h.saved[0]!.doc.settings.tax.enabled, `${status} ${doc ? "doc" : "no doc"}`).toBe(false);
+      }
   });
   it("«Смета» of a lead: the client from the lead, a revision first, the measurement ready, then the estimate", () => {
     const h = harness(on(withGutterData(makeSeed(), putMeasurement(M))));
