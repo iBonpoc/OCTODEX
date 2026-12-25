@@ -38,9 +38,9 @@ exports.run = async (h) => {
   const ord = db.purchaseOrders.find((o) => o.jobId === "j2");
   h.expect(ord.status === "draft" && ord.supplierId === "sup-hd", "a draft for the job's supplier");
   const br = ord.lines.find((l) => l.catalogItemId === "cat-bracket");
-  h.expect(br && br.qty === "12" && br.checkPack === true && ord.lines.some((l) => l.catalogItemId === "cat-led"), "the job's materials, in purchase units, «check the pack size»");
-  h.expect(/проверьте упаковку/.test(await p.getByTestId("po-line-0").locator("visible=true").first().innerText()) ||
-    /проверьте упаковку/.test(await p.getByTestId("po-line-1").locator("visible=true").first().innerText()), "the line says «проверьте упаковку»");
+  h.expect(br && br.qty === "12" && br.checkPack === true && ord.lines.some((l) => l.catalogItemId === "cat-led"), "the job's materials, in purchase units, the line keeps that the pack size is not known");
+  // #5318: our own gap is not a word on a line; it is said only where it can be set right (a pack of no known size makes the number wrong)
+  h.expect(!/проверьте упаковку/.test(await p.locator("body").innerText()), "no «проверьте упаковку» without a way to set it right"); // i18n-old: ok
   await h.shot("draft");
   // a second tap opens the same draft, no double
   await h.go("/job/j2");

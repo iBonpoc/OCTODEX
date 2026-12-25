@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import type { PurchaseOrder } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
+import { isEmptyDraft, PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
 import { Button } from "@/ui/controls";
 import { FilterBar } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
@@ -36,6 +36,7 @@ export default function PurchaseOrders() {
   const list = useMemo(
     () =>
       all
+        .filter((o) => !isEmptyDraft(o))
         .filter((o) => (lane === "open" ? OPEN.has(o.status) : !OPEN.has(o.status)))
         .filter((o) => !q.trim() || [o.number, supName(o), jobOf(o)?.title, jobOf(o)?.number].some((w) => (w ?? "").toLowerCase().includes(q.trim().toLowerCase())))
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),

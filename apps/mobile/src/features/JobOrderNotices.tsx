@@ -40,7 +40,7 @@ export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: J
       {plan.noVariant.map((x) => (
         <Banner key={x.lineId} tone="warn" testID="mat-line-color" title={t("stock90.draftNoColor", { name: x.name })} hint={t("stock90.draftNoColorHint")} action={{ label: t("stock90.openOrder"), onPress: () => openOrder(x.orderId) }} />
       ))}
-      {plan.elsewhere.map((x) => (
+      {plan.elsewhere.filter((x) => x.supplierId).map((x) => (
         <Banner key={x.lineId} tone="warn" testID="mat-elsewhere" title={t("stock90.elsewhere", { name: x.name })} hint={t("stock90.elsewhereHint", { supplier: nameOf(x.supplierId) })} action={{ label: t("stock90.move"), onPress: () => move(x.orderId, x.lineId) }} />
       ))}
       {plan.spare.map((x) => (

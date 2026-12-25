@@ -12,7 +12,7 @@ import type { PurchaseOrder } from "@/data/types";
 import { useHelp } from "@/features/help/useHelp";
 import { JobMaterialSheet } from "@/features/JobMaterialSheet";
 import { JobOrderNotices } from "@/features/JobOrderNotices";
-import { materialsBlock, rowName, rowNoColor, rowSupplierId } from "@/features/jobMaterialsView";
+import { materialsBlock, rowName, rowNoColor, rowOver, rowReceived, rowSupplier, rowWanted } from "@/features/jobMaterialsView";
 import type { JobMaterialRow } from "@/features/jobMaterials";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useSyncDrafts } from "@/features/useSyncDrafts";
@@ -57,8 +57,13 @@ export default function JobMaterials() {
   const line = (r: JobMaterialRow) => {
     const unit = r.item.unit;
     const behind = plan.behind.find((b) => b.key === r.key);
+    const came = rowReceived(db, r);
+    const over = rowOver(r);
     const lines = [
-      ...(r.inOrders.length ? [{ text: sentTo(r) ? t("stock90.inOrderQty", { po: sentTo(r), qty: `${r.ordered} ${unit}` }) : t("stock90.orderedNoNum", { qty: `${r.ordered} ${unit}` }), icon: "send" as const, wrap: true, testID: `mat-in-order-${r.item.id}` }] : []),
+      ...(came ? [{ text: came.all ? t("stock90.cameAll") : t("stock90.cameOf", { got: came.got, of: `${came.of} ${unit}` }), icon: "check" as const, testID: `mat-came-${r.item.id}` }] : []),
+      ...(over ? [{ text: t("stock90.over", { ordered: `${r.ordered} ${unit}`, need: `${rowWanted(r)} ${unit}`, over: `${over} ${unit}` }), icon: "warn" as const, wrap: true, testID: `mat-over-${r.item.id}` }] : []),
+      // with «лишних» the quantities are said there: without a number of an order there is nothing to add
+      ...(r.inOrders.length && (!over || sentTo(r)) ? [{ text: sentTo(r) ? t("stock90.inOrderQty", { po: sentTo(r), qty: `${r.ordered} ${unit}` }) : t("stock90.orderedNoNum", { qty: `${r.ordered} ${unit}` }), icon: "send" as const, wrap: true, testID: `mat-in-order-${r.item.id}` }] : []),
       ...(!r.skipped && Number(r.own) > 0 ? [{ text: t("stock90.ownLine", { qty: `${r.own} ${unit}` }), icon: "box" as const, testID: `mat-own-${r.item.id}` }] : []),
     ];
     const extraStatus = !r.ready
@@ -78,7 +83,7 @@ export default function JobMaterials() {
         testID={`mat-row-${r.item.id}`}
         title={rowName(r)}
         // «Нужно» only where it is another number than the one beside it
-        subtitle={(figure && r.ready && r.order === r.need) || (!figure && r.inOrders.length && Number(r.ordered) === Number(r.need)) ? undefined : t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
+        subtitle={rowOver(r) || (figure && r.ready && r.order === r.need) || (!figure && r.inOrders.length && Number(r.ordered) === Number(r.need)) ? undefined : t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
         lines={lines}
         extraStatus={extraStatus}
         cols={figure && r.ready ? [{ label: t("stock90.toOrder"), value: `${r.order} ${r.item.unit}` }] : undefined}
@@ -94,7 +99,7 @@ export default function JobMaterials() {
   const ordered = rest.filter((r) => r.inOrders.length || Number(r.ordered) > 0);
   const own = rest.filter((r) => !ordered.includes(r));
   const skipped = rows.filter((r) => r.skipped);
-  const suppliers = [...new Set(toOrder.map((r) => rowSupplierId(r) ?? ""))];
+  const suppliers = [...new Set(toOrder.map((r) => rowSupplier(db, r) ?? ""))];
   /** a row of an order: how much is in it and where it stands («3 позиции · черновик», «3 позиции · отправлен сегодня») */
   const orderState = (o: PurchaseOrder) => [
     tn("c5105.posN" as never, o.lines.length, { n: o.lines.length }),
@@ -141,15 +146,14 @@ export default function JobMaterials() {
         save={step}
       >
         {canEditOrders(role) ? <JobOrderNotices job={job} plan={plan} block={block} onRow={setOpen} /> : null}
-        {allOrdered ? (
-          <>
-            <Banner tone="info" testID="mat-all-ordered" title={t("stock90.allOrdered")} hint={t("stock90.allOrderedHint")} />
-            <ListGroup separate testID="mat-sent">
-              {sent.map((o, i) => (
-                <GroupRow key={o.id} testID={`mat-sent-${i}`} title={[o.number, supName(o.supplierId ?? "")].filter(Boolean).join(" · ")} subtitle={orderState(o)} chevron onPress={() => openOrder(o.id)} />
-              ))}
-            </ListGroup>
-          </>
+        {allOrdered ? <Banner tone="info" testID="mat-all-ordered" title={t("stock90.allOrdered")} hint={t("stock90.allOrderedHint")} /> : null}
+        {/* a sent order opens from here always — also while there is more to order */}
+        {sent.length ? (
+          <ListGroup title={t("po.jobBlock")} count={sent.length} separate testID="mat-sent">
+            {sent.map((o, i) => (
+              <GroupRow key={o.id} testID={`mat-sent-${i}`} title={[o.number, supName(o.supplierId ?? "")].filter(Boolean).join(" · ")} subtitle={orderState(o)} chevron onPress={() => openOrder(o.id)} />
+            ))}
+          </ListGroup>
         ) : null}
         {drafts.length > 1 && !pending && !noColor.length ? (
           <ListGroup title={t("stock90.drafts")} count={drafts.length} separate testID="mat-drafts">
@@ -168,7 +172,7 @@ export default function JobMaterials() {
           />
         ) : null}
         {suppliers.map((id) => {
-          const list = toOrder.filter((r) => (rowSupplierId(r) ?? "") === id);
+          const list = toOrder.filter((r) => (rowSupplier(db, r) ?? "") === id);
           const draft = drafts.find((o) => (o.supplierId ?? "") === id);
           return (
             <ListGroup key={id || "none"} title={supName(id)} count={list.length} separate testID={`mat-group-${id || "none"}`} all={draft ? { label: t("stock90.draftLink"), onPress: () => openOrder(draft.id), testID: `mat-group-draft-${id || "none"}` } : undefined}>

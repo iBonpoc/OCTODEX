@@ -2,11 +2,11 @@
  * Words and places of a job's materials for the screens (docs/specs/90 §3.1, #5318 PR 90-2): the name of a row, its supplier, whether
  * the drafts of the job can be counted now. Pure; the numbers are jobMaterials / jobOrderPlan.
  */
-import { orderNeed } from "@octo/estimating-engine";
+import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
 import type { DB, ID, Job, PurchaseOrderLine } from "@/data/types";
 import { modulePurchaseKnown } from "@/modules/registry";
 import { lineKey, type JobMaterialRow } from "./jobMaterials";
-import { needPackSize, variantAsk } from "./purchaseOrders";
+import { linePack, needPackSize, variantAsk } from "./purchaseOrders";
 import { needsKnown } from "./jobOrderPlan";
 
 /** why the drafts of the job are left as they are now (the store says the same: DraftsRefusal) */
@@ -38,4 +38,34 @@ export function rowOfLine(db: Pick<DB, "catalog">, rows: readonly JobMaterialRow
   if (!found) return undefined;
   const byName = rows.find((r) => r.item.id === found.item.id && line.name === rowName(r));
   return rows.find((r) => r.key === found.key) ?? byName ?? (found.key ? undefined : rows.find((r) => r.key === found.item.id));
+}
+
+/** the supplier a material is listed under: the price list's; none there — the one of its draft or its order (chosen for the whole order) */
+export function rowSupplier(db: Pick<DB, "purchaseOrders">, r: JobMaterialRow): ID | undefined {
+  const own = rowSupplierId(r);
+  if (own) return own;
+  const at = [...r.draftIds, ...r.inOrders.map((x) => x.orderId)];
+  return at.map((id) => db.purchaseOrders?.find((o) => o.id === id)?.supplierId).find(Boolean);
+}
+
+/** what the job takes from a supplier now: the need − our own; «do not order» — nothing */
+export const rowWanted = (r: Pick<JobMaterialRow, "need" | "skipped" | "decision">): string =>
+  orderNeed({ need: r.need, own: r.decision?.ownQty ?? "0", skipped: r.skipped }).order;
+
+/** more is ordered than the job takes (the engine's `over`: what rounding up to whole packs added does not count) */
+export const rowOver = (r: Pick<JobMaterialRow, "over" | "ready">): string | undefined => (r.ready && Number(r.over) > 0 ? r.over : undefined);
+
+/** how much of an ordered material came, in the item's unit; nothing came — null */
+export function rowReceived(db: Pick<DB, "purchaseOrders">, r: JobMaterialRow): { got: string; of: string; all: boolean } | null {
+  const lines = r.inOrders.flatMap((x) => {
+    const l = db.purchaseOrders?.find((o) => o.id === x.orderId)?.lines.find((y) => y.id === x.lineId);
+    const pack = l ? linePack(l, r.item) : undefined;
+    return l && pack ? [{ l, pack, qty: x.qty }] : [];
+  });
+  if (!lines.some((x) => Number(x.l.receivedQty) > 0)) return null;
+  return {
+    got: sumQty(lines.map((x) => packsToUnits(x.l.receivedQty, x.pack))),
+    of: sumQty(lines.map((x) => x.qty)),
+    all: lines.every((x) => Number(x.l.receivedQty) >= Number(x.l.qty)),
+  };
 }

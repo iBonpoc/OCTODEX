@@ -13,7 +13,7 @@ import { estimateRow, visitRow, type RowWords } from "@/features/recordRows";
 import { jobSectionKeys, jobSectionOf, jobShortLine, type JobSectionKey } from "@/features/job/sections";
 import { canOpen, canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
-import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
+import { canEditOrders, isEmptyDraft, ordersOfJob } from "@/features/purchaseOrders";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { expenseTitle } from "@/features/expenseAmount";
@@ -242,7 +242,7 @@ export default function JobScreen() {
   const dueCents = invoicesOwe(invoices);
   const openInvoice = invoices.find((i) => i.totalCents > i.paidCents);
   const estimates = db.estimates.filter((e) => e.id === j.estimateId);
-  const orders = ordersOfJob(db, j.id).filter((o) => o.status !== "cancelled");
+  const orders = ordersOfJob(db, j.id).filter((o) => !isEmptyDraft(o) && (o.status !== "cancelled" || o.lines.length > 0));
   const photos = visits.flatMap((v) => v.photos ?? []);
   const crew = [...new Set(visits.flatMap((v) => v.assigneeIds ?? (v.techId ? [v.techId] : [])))].map((mid) => memberName(db, mid, t) ?? "").filter(Boolean);
   const team = crew.join(", ");
