@@ -7445,6 +7445,10 @@ export const es: Dict = {
   "mod.gutters.help.toPrices": "Abrir Precios y lista de precios",
   "helpscr.to.messages": "Abrir conversaciones",
   "helpscr.to.calls": "Abrir Llamadas",
+  "helpscr.to.profile": "Abrir «Perfil y ajustes»",
+  "helpscr.to.clients": "Abrir «Clientes»",
+  "helpscr.to.today": "Abrir «Inicio»",
+  "helpscr.to.terms": "Abrir los términos de uso",
   // #5105: client card
   "c5105.jobsN.one": "{n} trabajo",
   "c5105.jobsN.few": "{n} trabajos",
@@ -7622,4 +7626,12 @@ export const es: Dict = {
   "c5280.tech.receipt": "Este es un pago del cliente. Toque «Enviar recibo» y envíe el mensaje que se abre. Si no hay botón, el cliente no tiene teléfono ni email anotados.",
   "c5280.tech.invoice": "Esta es la factura de un cliente: lo pagado y lo que falta. Si el cliente paga en el sitio, cobre con el botón principal. La oficina envía la factura.",
   "c5280.messageThread": "Aquí está todo lo que escribió a esta persona. Toque «Escribir», elija SMS o correo y envíelo en la app del teléfono que se abre. GoRix no sabe si llegó.",
+  "c5280.more": "Aquí están las demás secciones de la app. Toque una fila para abrir la sección; el número de la derecha muestra cuánto le espera allí. La tarjeta con su nombre arriba abre su perfil: tema, idioma y su nombre.",
+  "c5280.tasks": "Aquí está lo que no debe olvidar: llamar, llevar, revisar. Para añadir una tarea, toque «＋» arriba y elija a quién o a qué corresponde. Cuando esté hecha, toque el círculo de la izquierda y la tarea deja de estar pendiente. Las tareas que pone en el calendario también se ven en «Calendario».",
+  "c5280.search": "Aquí busca clientes, trabajos y documentos: escriba nombre, teléfono, dirección, email o número. Toque un resultado para abrirlo, y llame al cliente al momento con el icono del teléfono. Si no aparece nada, puede crear un cliente desde aquí.",
+  "c5280.tech.search": "Aquí busca entre sus clientes y trabajos: escriba nombre, teléfono, dirección o número. Toque un resultado para abrirlo, y llame al cliente al momento con el icono del teléfono. Si no aparece nada, puede crear un cliente desde aquí.",
+  "c5280.notifications": "Aquí están las novedades de sus clientes: quién abrió o firmó un presupuesto y quién pagó. El dueño, el administrador y la oficina también ven si un técnico va tarde. Toque una fila para abrir aquello de lo que trata, y el icono de la marca arriba las marca como leídas.",
+  "c5280.tech.notifications": "Por ahora esta lista es solo para la oficina, por eso la suya está vacía. Vea sus visitas en «Calendario».",
+  "c5280.figures": "Esto es lo que hay detrás de la cifra que tocó en «Inicio»: leads, presupuestos o pagos. Bajo el título ve de qué período son y cuántos hay. Toque una fila para abrir el registro.",
+  "c5280.support": "Aquí puede escribirnos y leer los documentos de la app. «Escribir a soporte» y «Informar un problema» abren un mensaje en su correo: complételo y envíelo. El segundo ya lleva la versión de la app y la plataforma (web, iOS o Android). Abajo están los términos de uso y la política de privacidad.",
 };

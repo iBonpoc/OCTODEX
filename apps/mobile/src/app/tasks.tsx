@@ -3,6 +3,7 @@ import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
 import type { Task } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { memberName } from "@/features/team";
 import { defaultTaskScope, matchTask, SUBJECT_KIND, taskSubject, taskWhen, tasksOf, type TaskScope } from "@/features/tasks/tasks";
@@ -34,6 +35,7 @@ export default function Tasks() {
   const { db, role } = store;
   const { t, day, time } = useI18n();
   const toast = useToast();
+  const help = useHelp("tasks");
   const key = filterStoreKey("tasks");
   const [keptScope, setScope] = usePersistentState<TaskScope | null>(`${key}.scope`, null);
   const scope: TaskScope = keptScope ?? defaultTaskScope(role);
@@ -85,6 +87,7 @@ export default function Tasks() {
         // #3018 (founder #3017): each task its own card
         separate
         testID="tasks"
+        help={help}
         title={t("task.title")}
         // DS §12.13 «Шапка» (#2841, ревью design/crm): no number in the title, no chips — the count is the line under it
         subtitle={t("task.openN", { n: openN })}
