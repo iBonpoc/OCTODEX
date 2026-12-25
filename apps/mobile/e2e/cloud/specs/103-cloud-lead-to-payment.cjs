@@ -125,6 +125,12 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   const [paid] = await waitRows(admin, `invoices?id=eq.${inv.id}&select=paid_cents,total_cents`, (r) => r[0]?.paid_cents === r[0]?.total_cents, "the invoice paid by the trigger");
   h.expect(paid.paid_cents === inv.total_cents, "the invoice's paid_cents = its payments (the trigger)");
   await h.expectText(/RCT-\d+/, "the app shows the server's receipt number");
+  // #5386: the payment is on the server — «Отменить оплату» says so and keeps the receipt (it went back to the sum: recorded twice)
+  await p.getByTestId("pay-receipt-undo").locator("visible=true").last().getByRole("button").click();
+  await p.getByTestId("pay-receipt-late").locator("visible=true").last().waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("pay-sheet").locator("visible=true").count()) === 0, "#5386: no sum to record again");
+  await p.getByTestId("pay-receipt-open").locator("visible=true").last().click();
+  await p.waitForURL(new RegExp(`/receipt/${pay.id}`), { timeout: 5000 });
   await h.go(`/invoice/${inv.id}`);
   // after a reload the screen shows what the SERVER keeps (due_date «YYYY-MM-DD»): the due day on the screen is the server's calendar day, not a day earlier (a date column read as UTC midnight
   // and shown in LA — found by this spec 07.11, fixed in zone.ts dayLabel)

@@ -30,6 +30,8 @@ import { webPhotosReady } from "@/data/webPhotos";
 import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRetry";
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
+import { consentArgs, rpcShown } from "./consentShown";
+import type { ConsentShown } from "@/data/esign";
 
 /** #5243: whom the person saw, and the op's own id */
 export interface SeenClient { customerId?: string; opId?: string }
@@ -202,6 +204,8 @@ export type Op =
       signer: string;
       svg: string;
       channel: "on_site" | "portal";
+      /** #5330: which consent the client saw; absent in older builds */
+      shown?: ConsentShown;
       jobId: string;
       invoiceId?: string;
       /** on site: the total the client saw — the server refuses another (#1147; an older app's op has none) */
@@ -387,14 +391,14 @@ export type Op =
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
-  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number } & SeenClient)
+  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number; shown?: ConsentShown } & SeenClient)
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
   | ({ k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string } & SeenClient)
   | { k: "estimate.revoke"; id: string }
   /* ---- «Доп. работы» (spec 82 §4.3–§4.4, #3131): the server counts the amount and refuses another; rowVersion — the
    *  server's last answer (absent only while this phone's own save of it is still queued) ---- */
   | { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number }
-  | { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; expectedCents: number; rowVersion?: number }
+  | { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; shown?: ConsentShown; expectedCents: number; rowVersion?: number }
   | { k: "co.delete"; id: string; jobId: string }
   /* #3131 В2 (server 20261117890000): the client's link — draft → sent (send_change_order, the token comes from the server),
    * the office ends it (sent → draft), the client's «no» by phone (sent → declined, the reason on one line ≤ 1000) */
@@ -505,6 +509,11 @@ async function forClient(fn: string, op: { id: string } & SeenClient, args: Reco
   if (!op.customerId || !op.opId) return old();
   const r = await supabase.rpc(fn, { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, ...args });
   return r.error?.code === "PGRST202" ? old() : r;
+}
+/** #5330: …with the consent the client saw; a server before 20261226330000 has the same door without the two — then `old`, as before */
+async function forClientSigned(fn: string, op: { id: string; shown?: ConsentShown } & SeenClient, args: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>): Promise<RpcAnswer> {
+  const plain = () => forClient(fn, op, args, old);
+  return op.shown ? forClient(fn, op, { ...args, ...consentArgs(op.shown) }, plain) : plain();
 }
 type RpcAnswer = { error: { message: string; code?: string; hint?: string } | null; status?: number };
 
@@ -1245,15 +1254,15 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
           if (!(e instanceof PermanentError && e.code === "42501")) throw e;
         }
         const args = { p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true, p_job_id: op.jobId, p_invoice_id: op.invoiceId ?? null };
-        const { error, status } = await forClient("accept_on_site_as", op, { ...args, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("accept_on_site", { p_estimate_id: op.id, ...args }, op.totalCents));
+        const { error, status } = await forClientSigned("accept_on_site_as", op, { ...args, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("accept_on_site", { p_estimate_id: op.id, ...args }, op.totalCents));
         // a server without the door yet (PostgREST «no such function»): the old way — by the token, as before
         if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
       }
       await applyOp({ k: "estimate.send", id: op.id, token: op.token, customerId: op.customerId, opId: op.opId }, c, userId);
-      const { error, status } = await supabase.rpc("portal_accept", {
+      const { error, status } = await rpcShown("portal_accept", {
         p_token: op.token, p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true,
         p_channel: op.channel, p_job_id: op.jobId, p_visit_id: null, p_invoice_id: op.invoiceId ?? null,
-      });
+      }, op.shown);
       return run(Promise.resolve({ error, status }));
     }
     case "co.save":
@@ -1262,10 +1271,10 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         p_expected_cents: op.expectedCents, p_row_version: op.rowVersion ?? null,
       }));
     case "co.approve":
-      return run(supabase.rpc("change_order_approve", {
+      return run(rpcShown("change_order_approve", {
         p_id: op.id, p_method: op.method, p_signature_svg: op.svg ?? null, p_consent: op.consent === true,
         p_expected_cents: op.expectedCents, p_row_version: op.rowVersion ?? null,
-      }));
+      }, op.shown));
     case "co.delete":
       return run(supabase.rpc("change_order_delete", { p_id: op.id }));
     case "co.send":
@@ -1688,7 +1697,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         if (!(op.sent && e instanceof PermanentError && e.code === "42501")) throw e;
       }
       const args = { p_estimate_id: op.id, p_signer: op.signer ?? "Client", p_svg: op.svg };
-      return run(forClient("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
+      return run(forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
     }
     case "estimate.countersign": {
       const args = { p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null };
