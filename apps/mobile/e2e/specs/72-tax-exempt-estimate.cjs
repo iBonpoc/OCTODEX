@@ -6,6 +6,7 @@
 exports.run = async (h) => {
   const p = h.page;
   // a draft with 9.5% tax on materials for David Kim (not exempt yet)
+  await require("../estimateTotals.cjs").companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").addCatalog(h, "carpet", "Carpet removal", "100"); await require("../estimateLine.cjs").fold(h);
   // DS §8.7а (#2454): the tax is set right in its row (setTax waits for the rate in the field)

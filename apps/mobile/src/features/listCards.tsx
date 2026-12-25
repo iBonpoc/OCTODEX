@@ -13,7 +13,7 @@ import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import type { Estimate, Invoice, Lead, Payment } from "@/data/types";
-import { estimateStatusView } from "@/features/estimateStatus";
+import { estimateStatusView, isClientSigned } from "@/features/estimateStatus";
 import { estimateListAmount } from "@/features/estimateDoc";
 import { estimateSigns, invoiceSigns, leadSigns } from "@/features/listSigns";
 import { invoiceBalance, invoiceStatusView, moneyIn, paidPartWords } from "@/features/invoiceStatus";
@@ -109,7 +109,7 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
   const { t, money, day } = useI18n();
   const c = db.customers.find((x) => x.id === e.customerId);
   const prop = db.properties.find((x) => x.id === e.propertyId);
-  const v = estimateStatusView(e.status);
+  const v = estimateStatusView(e.status, isClientSigned(e));
   const wait = estimateWaitOf(db, e, leadSettingsOf(db.company));
   const sign = estimateSigns(e, Date.now(), wait)[0];
   // amount rule of the estimates chat: signed option / «from» the cheapest / the total (money through the engine)

@@ -14,7 +14,7 @@ exports.run = async (h) => {
   await p.getByTestId("portal-sign").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("portal-preview-note").count()) === 0, `С2 ${h.layout}: the demo has no preview note`);
   await h.sign("Linda Alvarez");
-  await h.expectText(/Estimate approved/, `С2 ${h.layout}: the demo signs as the client did`);
+  await h.expectText(/Estimate signed/, `С2 ${h.layout}: the demo signs as the client did`);
   const db = await h.db();
   h.expect(db.estimates.find((e) => e.id === "e6").status === "awaiting_countersign", `С2 ${h.layout}: awaiting the company`);
   await h.shot("demo-signed");
