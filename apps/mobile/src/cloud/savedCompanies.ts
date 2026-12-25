@@ -46,7 +46,7 @@ const HOLDS: Record<DbRole, readonly DbRole[]> = {
   subcontractor: [],
 };
 /** the role to open with while the server is silent: of the list's and the copy's — the narrower; the two cannot be compared — the copy's
- *  (its data was read for that role). No copy (or an older one without a role) — the list's: there is nothing to see yet */
+ *  (its data was read for that role). An older copy without a role — the list's */
 export function roleOffline(saved: DbRole, copy: DbRole | null): DbRole {
   if (!copy || copy === saved) return saved;
   return HOLDS[copy].includes(saved) ? saved : copy;
@@ -57,14 +57,16 @@ async function copyOf(companyId: string, userId: string): Promise<{ role: DbRole
   try {
     const raw = await AsyncStorage.getItem(cloudCacheKey(companyId, userId));
     const v = raw === null ? null : (JSON.parse(raw) as { day?: unknown; role?: unknown; db?: { me?: unknown; company?: { name?: unknown } } } | null);
-    if (v?.day !== "cloud" || v.db?.me !== userId) return null;
-    return { role: isRole(v.role) ? v.role : null, name: typeof v.db.company?.name === "string" ? v.db.company.name : "" };
+    // `company` null — opened once, never loaded: nothing to work in
+    if (v?.day !== "cloud" || v.db?.me !== userId || !v.db.company) return null;
+    return { role: isRole(v.role) ? v.role : null, name: typeof v.db.company.name === "string" ? v.db.company.name : "" };
   } catch {
     return null;
   }
 }
 
-/** the person's companies known here, in no order; none known (or the last answer was «none») — an empty list. Never throws */
+/** the person's companies that can be opened here — each has its copy on this phone (without one it would open empty), in no order; none
+ *  (or the last answer was «none») — an empty list. Never throws */
 export async function readSavedCompanies(userId: string): Promise<Membership[]> {
   let raw: string | null;
   try {
@@ -73,7 +75,10 @@ export async function readSavedCompanies(userId: string): Promise<Membership[]> 
     return []; // the phone did not give it: not known now
   }
   const saved = parseSaved(raw);
-  if (saved) return Promise.all(saved.map(async (m) => ({ ...m, role: roleOffline(m.role, (await copyOf(m.companyId, userId))?.role ?? null) })));
+  if (saved) {
+    const found = await Promise.all(saved.map(async (m) => ({ m, copy: await copyOf(m.companyId, userId) })));
+    return found.flatMap(({ m, copy }) => (copy ? [{ ...m, role: roleOffline(m.role, copy.role) }] : []));
+  }
   const last = await AsyncStorage.getItem(lastCompanyKey(userId)).catch(() => null);
   const copy = last ? await copyOf(last, userId) : null;
   return last && copy?.role ? [{ companyId: last, companyName: copy.name, role: copy.role }] : [];
@@ -87,7 +92,12 @@ export async function saveCompanies(userId: string, list: readonly Membership[])
   } catch {
     // the phone is full: an older list beats a closed app — unless it opens what the person does not have any more
     const old = parseSaved(await AsyncStorage.getItem(key).catch(() => null));
-    if (old?.some((o) => list.find((m) => m.companyId === o.companyId)?.role !== o.role)) await AsyncStorage.removeItem(key).catch(() => {});
+    const copies = old ?? (await readSavedCompanies(userId));
+    if (copies.some((o) => list.find((m) => m.companyId === o.companyId)?.role !== o.role)) {
+      await AsyncStorage.removeItem(key).catch(() => {});
+      // its place is free now. Still no room — the old copy's role is not to be believed: without the last company nothing opens from it
+      await AsyncStorage.setItem(key, JSON.stringify(list)).catch(() => AsyncStorage.removeItem(lastCompanyKey(userId)).catch(() => {}));
+    }
   }
   try {
     const others = ((await AsyncStorage.getAllKeys()) as readonly string[]).filter((k) => k.startsWith(SAVED_PREFIX) && k !== key);

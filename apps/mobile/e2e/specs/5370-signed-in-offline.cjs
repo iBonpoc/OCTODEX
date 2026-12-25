@@ -8,6 +8,7 @@
  *    refused; the token renewed — it goes;
  * 5) «Выйти» without the network: the company, its list and the sign-in leave the phone; the queue stays.
  * 6) two tabs: that «Выйти» closes the company in the other tab too.
+ * 7) signed in in the open app while the server is silent: the app is covered, then «Нет связи».
  * The server is put in by the browser (page.route), as 5171: the pages themselves come from the test's own site.
  */
 const UID = "a5370000-0000-4000-8000-000000000001";
@@ -20,7 +21,7 @@ exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DI
 
 exports.run = async (h) => {
   const p = h.page;
-  /** "up" | "off" (no network) | "down" (503) */
+  /** "up" | "off" (no network) | "down" (503) | "silent" (never answers) */
   let server = "off";
   const sent = [];
   const strangers = [];
@@ -43,6 +44,7 @@ exports.run = async (h) => {
     const auth = u.pathname.startsWith("/auth/v1/");
     if (!auth && !/\/rpc\/portal_/.test(u.pathname) && req.method() !== "OPTIONS" && !/^Bearer .+\..+\.sig$/.test(req.headers().authorization ?? "")) strangers.push(`${req.method()} ${u.pathname}`);
     if (server === "off") return route.abort("internetdisconnected");
+    if (server === "silent") return; // left hanging
     if (server === "down") return route.fulfill({ status: 503, contentType: "application/json", body: '{"message":"Service Unavailable"}' });
     if (u.pathname === "/auth/v1/token") return json(session(3600));
     if (u.pathname.startsWith("/auth/v1/user")) return json(session(3600).user);
@@ -102,6 +104,9 @@ exports.run = async (h) => {
   await h.go("/auth/company");
   await seen("no-connection").waitFor({ timeout: 30000 });
   h.expect((await count("company-fields")) === 0, "not «create a company»");
+  // back from Google: not «Входим…» for ever
+  await h.go("/auth/callback");
+  await seen("no-connection").waitFor({ timeout: 30000 });
   // the client's page needs no company: it says its own words
   await h.go("/p/tok5370");
   await p.getByText(/Проверьте интернет и обновите|Check the internet and reload/).first().waitFor({ timeout: 40000 });
@@ -186,4 +191,23 @@ exports.run = async (h) => {
   });
   await tab.getByText(/Maria Lopez/).first().waitFor({ state: "detached", timeout: 15000 });
   await tab.close();
+  // both tabs have finished their wipes: nobody wrote the copy back
+  await p.waitForFunction(() => !localStorage.getItem("octo.signoutWipe.v1"), null, { timeout: 15000 });
+  h.expect((await kept(COPY)) === null && (await kept(LIST)) === null, "the other tab wrote nothing back");
+
+  // 7. a sign-in in the open app with a silent server: covered, then «Нет связи» — never the demo
+  server = "silent";
+  await p.evaluate(([k, x]) => {
+    localStorage.setItem(k, JSON.stringify(x));
+    const tabs = new BroadcastChannel(k);
+    tabs.postMessage({ event: "SIGNED_IN", session: x });
+    tabs.close();
+  }, [KEY, session(3600)]);
+  await seen("company-wait").waitFor({ timeout: 5000 });
+  await notDemo("waiting for a silent server");
+  await seen("no-connection").waitFor({ timeout: 20000 });
+  await notDemo("a silent server");
+  server = "up";
+  await seen("no-connection-retry").getByRole("button").click();
+  await p.waitForFunction((k) => (localStorage.getItem(k) || "").includes("Maria"), COPY, { timeout: 20000 });
 };

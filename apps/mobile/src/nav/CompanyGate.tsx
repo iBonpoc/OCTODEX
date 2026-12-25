@@ -1,5 +1,6 @@
 /**
- * #5370: signed in, but the server has not said which companies the person has and this phone has not opened one yet. Neither the demo nor
+ * #5370: stands between the sign-in and the app; what it shows is decided in one place (cloud/companyState.ts, companyGateRule.ts). While the
+ * server is asked the app is covered. Signed in, but the server has not said which companies the person has and this phone has not opened one yet. Neither the demo nor
  * «create a company» is true then: «Нет связи» stands instead of the app — the store is not mounted, so nothing can be written into the
  * demo. «Повторить» asks again (the app asks by itself too: back in the app, the network is back, every minute); «Выйти» — nobody is locked
  * in. What waits to be sent is named: it stays on the phone. The pages that need no company (the client's page, the lead form, the sign-in,
@@ -9,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { usePathname } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { layout, space } from "@octo/design-tokens";
 import { useAuth } from "@/cloud/auth";
@@ -18,16 +20,38 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
+import { Skeleton, useSkeleton } from "@/ui/skeleton";
 import { Empty } from "@/ui/surfaces";
-import { opensWithoutCompany } from "./companyGateRule";
+import { gate } from "./companyGateRule";
 
 export function CompanyGate({ children }: { children: ReactNode }) {
-  const { noAnswer } = useAuth();
+  const { ready, companyState } = useAuth();
   const path = usePathname();
   // once it stands, the pages under it are gone and the address may read as another one: it stays until the answer
   const stands = useRef(false);
-  stands.current = noAnswer && (stands.current || !opensWithoutCompany(path));
-  return stands.current ? <NoConnection /> : <>{children}</>;
+  const now = gate(companyState, path);
+  stands.current = companyState === "noAnswer" && (stands.current || now === "noConnection");
+  if (stands.current) return <NoConnection />;
+  const wait = ready && now === "wait"; // before `ready` the boot layer stands (features/boot)
+  return (
+    <View style={{ flex: 1 }}>
+      {/* a sign-in is on its way through these pages: covered, not taken away */}
+      <View style={{ flex: 1, display: wait ? "none" : "flex" }}>{children}</View>
+      {wait ? <Waiting /> : null}
+    </View>
+  );
+}
+
+function Waiting() {
+  const { t } = useI18n();
+  const { c } = useTheme();
+  const { top } = useSafeAreaInsets();
+  const phase = useSkeleton(true);
+  return (
+    <View testID="company-wait" style={{ flex: 1, backgroundColor: c.page, padding: space[4], paddingTop: top + space[4] }}>
+      {phase === "skeleton" ? <Skeleton shape="page" label={t("brand.boot.loading")} testID="company-wait-skeleton" /> : null}
+    </View>
+  );
 }
 
 function NoConnection() {

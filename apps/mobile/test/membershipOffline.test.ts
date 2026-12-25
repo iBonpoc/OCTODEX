@@ -78,6 +78,7 @@ vi.mock("@/features/pushNative", () => ({ forgetThisPhone: async () => {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://x" }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { motion } from "@octo/design-tokens";
 import { AuthProvider, forgetAuthMemory, KNOWN_AFTER_MS } from "../src/cloud/auth";
 import { lastCompanyKey, type Membership } from "../src/cloud/membershipSync";
 import { savedCompaniesKey } from "../src/cloud/savedCompanies";
@@ -89,6 +90,7 @@ interface V {
   memberships: Membership[];
   membershipsFor: string | null;
   noAnswer: boolean;
+  companyState: string;
   askAgain: () => Promise<string>;
   signOut: () => Promise<void>;
 }
@@ -100,6 +102,11 @@ const DOWN: Answer = { data: null, error: { message: "Service Unavailable", code
 const yes = (...cs: [string, string][]): Answer => ({ data: cs.map(([c, role]) => ({ company_id: c, role, status: "active", companies: { name: c } })), error: null });
 const signedAs = (id: string) => storage.set(KEY, JSON.stringify({ access_token: "a", refresh_token: "r", expires_at: srv.over ? 1 : 9e9, user: { id, email: "a@b.c" } }));
 const copy = (me: string, role = "owner") => JSON.stringify({ day: "cloud", role, db: { me, visits: [], expenses: [], company: { name: "Kept Co" } } });
+/** the list of `me`'s companies, each with its copy here */
+const known = (...cs: [string, string][]) => {
+  storage.set(savedCompaniesKey(me), saved(...cs));
+  for (const [c, role] of cs) if (!storage.has(`octo.cloud.v1.${c}.${me}`)) storage.set(`octo.cloud.v1.${c}.${me}`, copy(me, role));
+};
 const saved = (...cs: [string, string][]) => JSON.stringify(cs.map(([companyId, role]) => ({ companyId, companyName: companyId, role })));
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const open = async () => {
@@ -124,7 +131,7 @@ beforeEach(() => {
 describe("unit:membershipOffline — signed in, the server gives no answer (#5370)", () => {
   it.each([["no network", FAILED], ["503", DOWN]])("%s: the kept company opens (the last one first), not confirmed", async (_, a) => {
     srv.answer = a;
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"], ["c2", "owner"]));
+    known(["c1", "tech"], ["c2", "owner"]);
     storage.set(lastCompanyKey(me), "c2");
     await open();
     expect(v()).toMatchObject({ ready: true, noAnswer: false, membershipsFor: null });
@@ -133,7 +140,7 @@ describe("unit:membershipOffline — signed in, the server gives no answer (#537
   });
   it("a silent server: the kept company opens after KNOWN_AFTER_MS, and the late answer confirms it", { timeout: 10_000 }, async () => {
     srv.answer = null;
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     await open();
     expect(v().ready).toBe(false);
     await wait(KNOWN_AFTER_MS);
@@ -180,20 +187,91 @@ describe("unit:membershipOffline — signed in, the server gives no answer (#537
     expect(v()).toMatchObject({ noAnswer: true, company: null });
   });
   it("another person signs in with no sign-out between: the company of the one before is gone at once", async () => {
-    storage.set(savedCompaniesKey(me), saved(["c1", "owner"]));
+    known(["c1", "owner"]);
     await open();
     expect(v().company?.companyId).toBe("c1");
     srv.answer = null;
     signedAs("other");
     srv.on("SIGNED_IN", stored());
     await settle();
-    expect(v()).toMatchObject({ company: null, session: { user: { id: "other" } } });
+    expect(v()).toMatchObject({ company: null, companyState: "waiting", session: { user: { id: "other" } } });
+  });
+  it.each([["after a sign-out", true], ["straight after another person", false]])("signed in in the open app, the server is silent (%s): waiting, then «no answer» — never the demo", { timeout: 20_000 }, async (_, out) => {
+    known(["c1", "owner"]);
+    await open();
+    if (out) {
+      storage.delete(KEY);
+      srv.on("SIGNED_OUT", null);
+      await settle();
+      expect(v().companyState).toBe("out");
+    }
+    srv.answer = null;
+    signedAs(`new${me}`);
+    srv.on("SIGNED_IN", stored());
+    await settle();
+    expect(v()).toMatchObject({ ready: true, companyState: "waiting", company: null });
+    await wait(motion.actionTimeoutMs + 200);
+    await settle();
+    expect(v()).toMatchObject({ companyState: "noAnswer", noAnswer: true, company: null });
+    // the minute's own read hangs too: it stays so
+    void v().askAgain();
+    await wait(50);
+    await settle();
+    expect(v().companyState).toBe("noAnswer");
+    srv.answer = yes(["c5", "tech"]);
+    srv.waiting.forEach((r) => r(srv.answer!));
+    await wait(50);
+    await settle();
+    expect(v()).toMatchObject({ companyState: "company", company: { companyId: "c5" } });
+  });
+  it("signed in in the open app, the server is silent, the copy is here: the company after KNOWN_AFTER_MS", { timeout: 10_000 }, async () => {
+    storage.delete(KEY);
+    await open();
+    srv.answer = null;
+    signedAs(me);
+    known(["c1", "tech"]);
+    srv.on("SIGNED_IN", stored());
+    await wait(KNOWN_AFTER_MS + 100);
+    await settle();
+    expect(v()).toMatchObject({ companyState: "company", company: { companyId: "c1" }, membershipsFor: null });
+  });
+  it("«Повторить» with a silent server ends by itself", { timeout: 15_000 }, async () => {
+    await open();
+    srv.answer = null;
+    expect(await v().askAgain()).toBe("silent");
+  });
+  it("the start's read overtaken by a newer one still on its way: waiting, not «no answer»", async () => {
+    srv.answer = null;
+    await open();
+    srv.on("TOKEN_REFRESHED", stored());
+    await wait(20);
+    srv.waiting.shift()!(FAILED); // the first one fails late: it is not the newest
+    await wait(50);
+    await settle();
+    expect(v().noAnswer).toBe(false);
+    expect(v().companyState).toBe("waiting");
+    srv.waiting.forEach((r) => r(yes(["c1", "tech"])));
+    await wait(50);
+    await settle();
+    expect(v().companyState).toBe("company");
+  });
+  it("a company in the list with no copy here does not open empty; one with a copy opens instead", async () => {
+    known(["c2", "owner"]);
+    storage.set(savedCompaniesKey(me), saved(["c1", "owner"], ["c2", "owner"]));
+    storage.set(lastCompanyKey(me), "c1");
+    await open();
+    expect(v().company?.companyId).toBe("c2");
+    root!.unmount();
+    forgetAuthMemory();
+    storage.delete(`octo.cloud.v1.c2.${me}`);
+    await open();
+    expect(v()).toMatchObject({ companyState: "noAnswer", company: null });
   });
   it("…and their copy, list and seen photos leave the phone; their queue and a photo only this phone has stay", async () => {
     const outbox = JSON.stringify([{ id: "op1", owner: { userId: me, companyId: "c1" } }]);
     const photo = JSON.stringify({ day: "cloud", db: { me, visits: [{ photos: [{ upload: { failed: true } }] }], expenses: [] } });
     storage.set("octo.outbox.v1", outbox);
-    storage.set(savedCompaniesKey(me), saved(["c1", "owner"], ["c2", "owner"]));
+    known(["c1", "owner"], ["c2", "owner"]);
     storage.set(`octo.cloud.v1.c1.${me}`, copy(me));
     storage.set(`octo.cloud.v1.c2.${me}`, photo);
     await open();
@@ -219,7 +297,7 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
   it("no network to renew it: not a sign-out — the kept company opens; an INITIAL_SESSION without a session changes nothing", async () => {
     srv.over = true;
     signedAs(me);
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     await open();
     srv.on("INITIAL_SESSION", null);
     await settle();
@@ -248,7 +326,7 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
     signedAs(me);
     const outbox = JSON.stringify([{ id: "op1", owner: { userId: me, companyId: "c1" } }]);
     storage.set("octo.outbox.v1", outbox);
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     storage.set(`octo.cloud.v1.c1.${me}`, copy(me, "tech"));
     await open();
     await v().signOut();
@@ -263,7 +341,7 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
   it("the server refuses to renew it (supabase-js ends the sign-in): as any sign-out — the list goes, the queue stays", async () => {
     const outbox = JSON.stringify([{ id: "op1", owner: { userId: me, companyId: "c1" } }]);
     storage.set("octo.outbox.v1", outbox);
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     await open();
     expect(v().company?.companyId).toBe("c1");
     storage.delete(KEY);
@@ -277,7 +355,7 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
   it("«Выйти» without the network is said to the other tabs, in the words of supabase-js", async () => {
     srv.over = true;
     signedAs(me);
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     const tab = new BroadcastChannel(KEY);
     const heard: unknown[] = [];
     tab.onmessage = (e: MessageEvent) => void heard.push(e.data);
@@ -313,7 +391,7 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
   it("refused at the start (400 / 403), before the app knows who it was: the copy and the list go, the queue stays", async () => {
     const outbox = JSON.stringify([{ id: "op1", owner: { userId: me, companyId: "c1" } }]);
     storage.set("octo.outbox.v1", outbox);
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     storage.set(`octo.cloud.v1.c1.${me}`, copy(me, "tech"));
     srv.refused = true;
     await open();
@@ -326,7 +404,7 @@ describe("unit:membershipOffline — the token is over (#5370)", () => {
   });
   it("refused before the app looked at all: the list says whose copies to take", async () => {
     storage.delete(KEY);
-    storage.set(savedCompaniesKey(me), saved(["c1", "tech"]));
+    known(["c1", "tech"]);
     storage.set(`octo.cloud.v1.c1.${me}`, copy(me, "tech"));
     await open();
     await wait(50);

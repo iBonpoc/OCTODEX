@@ -27,7 +27,8 @@ import { DB_ROLES, lastCompanyKey, type DbRole, type Membership } from "../src/c
 import { guardedFetch, NOT_RENEWED, parseSession } from "../src/cloud/storedSession";
 import { classify, needsSignIn } from "../src/data/outboxRetry";
 import { unsentKept } from "../src/data/outboxOwner";
-import { opensWithoutCompany } from "../src/nav/companyGateRule";
+import { gate } from "../src/nav/companyGateRule";
+import { companyState, type CompanyState } from "../src/cloud/companyState";
 import { isDeviceKey } from "../src/features/deleteAccount";
 
 const m = (companyId: string, role: DbRole = "tech"): Membership => ({ companyId, companyName: companyId.toUpperCase(), role, createdAt: "2026-11-01T00:00:00Z" });
@@ -43,6 +44,8 @@ describe("unit:savedCompanies — what is kept (#5370)", () => {
     storage.set(savedCompaniesKey("u2"), "[]");
     storage.set(lastCompanyKey("u2"), "c9");
     await saveCompanies("u1", [m("c1", "owner"), m("c2")]);
+    storage.set("octo.cloud.v1.c1.u1", copy("u1", "owner"));
+    storage.set("octo.cloud.v1.c2.u1", copy("u1", "tech"));
     expect(await readSavedCompanies("u1")).toEqual([m("c1", "owner"), m("c2")]);
     expect(await readSavedCompanies("u2")).toEqual([]);
     expect(storage.has(savedCompaniesKey("u2"))).toBe(false);
@@ -73,6 +76,48 @@ describe("unit:savedCompanies — what is kept (#5370)", () => {
       await saveCompanies("u1", now);
       expect(storage.has(savedCompaniesKey("u1"))).toBe(stays);
     }
+  });
+});
+
+describe("unit:savedCompanies — a full phone and a lowered role (#5370)", () => {
+  const before = async () => {
+    storage.set(lastCompanyKey("u1"), "c1");
+    storage.set("octo.cloud.v1.c1.u1", copy("u1", "owner"));
+    await saveCompanies("u1", [m("c1", "owner")]);
+  };
+  it("the old list goes and the new one takes its place: the start without the network opens the new role, not the copy's", async () => {
+    await before();
+    // no room beside the old list (some phones write the new value before they drop the old one)
+    const set = storage.set.bind(storage);
+    const key = savedCompaniesKey("u1");
+    let first = true;
+    storage.set = (k: string, v: string) => {
+      if (k === key && first) {
+        first = false;
+        throw new Error("QuotaExceededError");
+      }
+      return set(k, v);
+    };
+    await saveCompanies("u1", [m("c1", "tech")]);
+    storage.set = set;
+    expect((await readSavedCompanies("u1")).map((x) => x.role)).toEqual(["tech"]);
+  });
+  it("no room at all: the old copy's role is not believed — nothing opens", async () => {
+    await before();
+    dev.full = true;
+    await saveCompanies("u1", [m("c1", "tech")]);
+    dev.full = false;
+    expect(await readSavedCompanies("u1")).toEqual([]);
+  });
+});
+
+describe("unit:savedCompanies — only what has its data here (#5370)", () => {
+  it("a company with no copy, another person's copy or one never loaded does not open empty", async () => {
+    await saveCompanies("u1", [m("c1"), m("c2"), m("c3"), m("c4")]);
+    storage.set("octo.cloud.v1.c2.u1", copy("u1", "tech"));
+    storage.set("octo.cloud.v1.c3.u1", copy("u2", "tech"));
+    storage.set("octo.cloud.v1.c4.u1", JSON.stringify({ day: "cloud", role: "tech", db: { me: "u1", company: null } }));
+    expect((await readSavedCompanies("u1")).map((x) => x.companyId)).toEqual(["c2"]);
   });
 });
 
@@ -148,9 +193,25 @@ describe("unit:storedSession — the token is over and not renewed (#5370)", () 
 });
 
 describe("unit:companyGate (#5370)", () => {
-  it("the pages without a company stay open; the app and «create a company» do not", () => {
-    for (const p of ["/p/abc", "/f/abc", "/legal/terms", "/auth/sign-in", "/auth/callback", "/auth/terms", "/auth/invite"]) expect(opensWithoutCompany(p)).toBe(true);
-    for (const p of ["/", "/today", "/plan", "/payments", "/figures/x", "/auth/company", "/auth/trade", "/client/p"]) expect(opensWithoutCompany(p)).toBe(false);
+  it("the state, every case: a signed-in person without the server's answer is never «none» or «out» (the demo)", () => {
+    for (const uid of [null, "u1"])
+      for (const companies of [0, 1])
+        for (const confirmedFor of [null, "u1", "u2"])
+          for (const waitOver of [false, true]) {
+            const want: CompanyState = !uid ? "out" : companies ? "company" : confirmedFor === "u1" ? "none" : waitOver ? "noAnswer" : "waiting";
+            expect(`${uid}/${companies}/${confirmedFor}/${waitOver}: ${companyState({ uid, companies, confirmedFor, waitOver })}`).toBe(`${uid}/${companies}/${confirmedFor}/${waitOver}: ${want}`);
+          }
+  });
+  it("the screen by the state: public pages are never covered; the way in — not while waiting; the return from Google says «Нет связи»", () => {
+    const pages = { public: ["/p/abc", "/f/abc", "/legal/terms"], wayIn: ["/auth/sign-in", "/auth/terms", "/auth/invite"], back: ["/auth/callback"], app: ["/", "/today", "/plan", "/payments", "/figures/x", "/auth/company", "/auth/trade", "/client/p"] };
+    const want: Record<CompanyState, Record<keyof typeof pages, string>> = {
+      out: { public: "app", wayIn: "app", back: "app", app: "app" },
+      company: { public: "app", wayIn: "app", back: "app", app: "app" },
+      none: { public: "app", wayIn: "app", back: "app", app: "app" },
+      waiting: { public: "app", wayIn: "app", back: "app", app: "wait" },
+      noAnswer: { public: "app", wayIn: "app", back: "noConnection", app: "noConnection" },
+    };
+    for (const [st, row] of Object.entries(want)) for (const [kind, w] of Object.entries(row)) for (const path of pages[kind as keyof typeof pages]) expect(`${st} ${path}: ${gate(st as CompanyState, path)}`).toBe(`${st} ${path}: ${w}`);
   });
   it("what waits to be sent: mine in every company and the ownerless; a broken record says nothing", () => {
     const o = (userId?: string) => ({ id: "x", ...(userId ? { owner: { userId, companyId: "c" } } : {}) });

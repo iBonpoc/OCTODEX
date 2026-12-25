@@ -9,6 +9,7 @@ import { supabase } from "./client";
 import { forgetThisPhone } from "@/features/pushNative";
 import { acceptLegal, legalStatus } from "./legal";
 import { finishDeletion, forgetSession, profileDeleted, wipeIfPending } from "./account";
+import { companyState as companyStateOf, type CompanyState } from "./companyState";
 import { readSavedCompanies, saveCompanies, savedPeople } from "./savedCompanies";
 import { storedSession, tellTabsSignedOut } from "./storedSession";
 import { motion } from "@octo/design-tokens";
@@ -108,10 +109,9 @@ interface AuthCtx {
    */
   membershipsFor: string | null;
   membershipStamp: number;
-  /**
-   * #5370: signed in, the server has not said which companies the person has, and this phone knows none — neither the demo nor «create a
-   * company» is right: the screen «Нет связи» (nav/CompanyGate) stands instead
-   */
+  /** #5370: what is known of the person's companies — the one place that decides «the demo or not» (cloud/companyState.ts) */
+  companyState: CompanyState;
+  /** the same, "noAnswer": the screen «Нет связи» (nav/CompanyGate) stands instead of the app */
   noAnswer: boolean;
   /** «Повторить» there. "expired" — the sign-in could not be renewed: only a restart asks for it again at once */
   askAgain: () => Promise<"answered" | "silent" | "expired">;
@@ -184,7 +184,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [membershipStamp, setMembershipStamp] = useState(0);
   /** the same as `membershipsFor`, for the code between two renders */
   const confirmedFor = useRef<string | null>(null);
-  const [noAnswer, setNoAnswer] = useState(false);
+  /** #5370: the wait for the server's answer is over (it failed, or was silent for `actionTimeoutMs`) */
+  const [waitOver, setWaitOver] = useState(false);
+  const waits = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stopWaits = () => {
+    waits.current.forEach(clearTimeout);
+    waits.current = [];
+  };
   /** grows with every sign-out: a list read from the phone before it opens nothing after it */
   const outs = useRef(0);
   /** a late answer never reaches another person or overwrites a newer one (like closedTicket) */
@@ -200,7 +206,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     memTicket.current += 1;
     outs.current += 1;
     confirmedFor.current = null;
-    setNoAnswer(false);
+    stopWaits();
+    setWaitOver(false);
     if (rereadTimer.current) clearTimeout(rereadTimer.current);
     rereadTimer.current = null;
     lastSignalRead.current = null;
@@ -276,8 +283,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   /**
    * #5370: no answer about the companies of `s`'s person. Confirmed in this run or already open — nothing changes (rule 6); else the
-   * companies this phone knows open (not confirmed: `membershipsFor` stays null, the read is asked again below); none — `noAnswer`, when the
-   * wait is over (`last`).
+   * companies whose copies are on this phone open (not confirmed: `membershipsFor` stays null, the read is asked again below); none — the
+   * wait goes on, or is over (`last`): companyState.ts names what it is then.
    */
   const withoutAnswer = useCallback(async (s: Session, last: boolean): Promise<void> => {
     const uid = s.user.id;
@@ -296,13 +303,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (list.length) {
         setMems(list);
         memCache = { uid, list };
-      }
-      setNoAnswer(!list.length);
+      } else setWaitOver(true);
     }
     signedUid.current = uid;
     setSession((was) => was ?? s);
     setReady(true);
   }, []);
+  /** #5370: a person is here and nothing is confirmed — the start, a sign-in in the open app, another person: the server has KNOWN_AFTER_MS,
+   *  then the companies kept here open; none here — «Нет связи» after `actionTimeoutMs` */
+  const startWait = useCallback(
+    (who: () => Promise<Session | null>) => {
+      stopWaits();
+      const at = outs.current;
+      const silent = (last: boolean) => () =>
+        void who()
+          .then((s) => (s && at === outs.current ? withoutAnswer(s, last) : undefined))
+          .catch(() => {}); // the protected store is locked: the start waits for it
+      waits.current = [setTimeout(silent(false), KNOWN_AFTER_MS), setTimeout(silent(true), motion.actionTimeoutMs)];
+    },
+    [withoutAnswer],
+  );
   /**
    * #1633 A2: only a confirmed answer changes the memberships — an error, a broken answer or a late one (a newer ask, or
    * another person signed in meanwhile) changes nothing (it set [] before: the phone fell back to the demo and back).
@@ -327,7 +347,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         memCache = null;
         activeRef.current = new Set();
         confirmedFor.current = null;
-        setNoAnswer(false);
         setMembershipsFor(null);
         clearClosed();
       }
@@ -380,12 +399,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSwitched({ to: list[0], back: before, why, at: Date.now() });
     activeRef.current = new Set(list.map((m) => m.companyId));
     confirmedFor.current = uid;
-    setNoAnswer(false);
-    void saveCompanies(uid, list);
+    stopWaits();
     setMembershipsFor(uid);
     setMembershipStamp((n) => n + 1);
     if (signal) setMembershipCheckedAt(Date.now());
-    if (list[0]) void AsyncStorage.setItem(lastCompanyKey(uid), list[0].companyId).catch(() => {});
+    // the list after the last company: on a full phone saveCompanies takes that one away when the old copy's role is not true any more
+    void (list[0] ? AsyncStorage.setItem(lastCompanyKey(uid), list[0].companyId).catch(() => {}) : Promise.resolve()).then(() => saveCompanies(uid, list));
     // a switch not yet on the server (no network then): written now, if that company is still the person's
     if (pending && list[0]?.companyId === pending) void writeLastActive(uid, pending);
     else if (pending) void AsyncStorage.removeItem(pendingLastKey(uid)).catch(() => {});
@@ -438,8 +457,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   ).current;
   /** a session is here: memberships, then «is it deleted» (only without them), then the consent */
   const afterSession = useCallback(
-    async (s: Session) => {
-      const mems = await reloadMemberships();
+    async (s: Session, read: Promise<unknown> = reloadMemberships()) => {
+      const mems = (await read) as Membership[] | null;
       const r = await gone.run(s.user.id, !!mems?.length);
       if (r === false) await checkLegal(s.user.email, { providers: s.user.app_metadata?.providers as string[] | undefined, signedInAt: s.user.last_sign_in_at });
       return r;
@@ -473,12 +492,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     /** #5370: whose things are on this phone as the app starts — the server may refuse the sign-in before the app knows whose it was */
     const here = new Set<string>();
     void wipeIfPending();
-    // #5370: the server is silent — the companies kept here open; none here — «Нет связи» once the wait is long
-    const silent = (last: boolean) => () =>
-      void storedSession(supabase.auth)
-        .then((s) => (alive && s ? withoutAnswer(s, last) : undefined))
-        .catch(() => {}); // the protected store is locked: the start below waits for it
-    const waits = [setTimeout(silent(false), KNOWN_AFTER_MS), setTimeout(silent(true), motion.actionTimeoutMs)];
+    startWait(() => storedSession(supabase.auth));
     // #1634: the protected store may refuse the read before the first unlock — tried again, never «signed out»
     void readSessionRetrying(async () => {
       for (const uid of await savedPeople()) here.add(uid);
@@ -501,9 +515,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.session) signedUid.current = data.session.user.id;
       setSession(data.session);
       const deleted = data.session ? await afterSession(data.session) : null;
-      // #5370: that read may have been overtaken by a newer one still on its way: never open with «no company» meanwhile
-      if (data.session && deleted !== true && signedUid.current === data.session.user.id) await withoutAnswer(data.session, true);
-      waits.forEach(clearTimeout);
+      // #5370: that read may have been overtaken by a newer one still on its way: what is kept here opens, else the wait goes on
+      if (!data.session) stopWaits();
+      else if (deleted !== true && signedUid.current === data.session.user.id) await withoutAnswer(data.session, false);
       setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
@@ -517,7 +531,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearClosed();
       }
       // the same person signed in again: a wipe of theirs still marked is called off (#1633)
-      if (signedUid.current !== s.user.id) void forgetSignOutMark(s.user.id);
+      if (signedUid.current !== s.user.id) {
+        void forgetSignOutMark(s.user.id);
+        startWait(async () => s);
+      }
       signedUid.current = s.user.id;
       setSession(s);
       if (plan === "none") return; // INITIAL_SESSION: the start goes through getSession above
@@ -531,12 +548,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       alive = false;
-      waits.forEach(clearTimeout);
+      stopWaits();
       sub.subscription.unsubscribe();
       if (rereadTimer.current) clearTimeout(rereadTimer.current);
       rereadTimer.current = null;
     };
-  }, [afterSession, leave, wipePeople, withoutAnswer]);
+  }, [afterSession, leave, startWait, wipePeople, withoutAnswer]);
 
   // the answer is unknown (no network): ask again on coming back to the app, on «online», and every minute (M2)
   useEffect(() => {
@@ -555,6 +572,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session, legal, membershipsFor, afterSession]);
 
+  const state = companyStateOf({ uid: session?.user.id ?? null, companies: memberships.length, confirmedFor: membershipsFor, waitOver });
   const value = useMemo<AuthCtx>(
     () => ({
       ready,
@@ -655,10 +673,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearSwitched: () => setSwitched(null),
       membershipsFor,
       membershipStamp,
-      noAnswer,
+      companyState: state,
+      noAnswer: state === "noAnswer",
       askAgain: async () => {
-        if (await reloadMemberships()) return "answered";
-        return (await supabase.auth.getSession()).data.session ? "silent" : "expired";
+        const read = reloadMemberships();
+        // the consent and the rest follow the answer as at the start, however late it comes
+        if (session) void read.then((list) => (list ? afterSession(session, read) : undefined));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const long = new Promise<"silent">((r) => (timer = setTimeout(() => r("silent"), motion.actionTimeoutMs)));
+        const asked = read.then(async (list) => (list ? "answered" : (await supabase.auth.getSession()).data.session ? "silent" : "expired") as "answered" | "silent" | "expired");
+        return Promise.race([asked, long]).finally(() => clearTimeout(timer));
       },
       accessDenied,
       membershipCheckedAt,
@@ -666,7 +690,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccountDeleted,
       closedCompanies,
     }),
-    [ready, session, memberships, reloadMemberships, switchCompany, switched, membershipsFor, membershipStamp, noAnswer, leave, accessDenied, membershipCheckedAt, legal, legalChecked, tickets, accountDeleted, closedCompanies],
+    [ready, session, memberships, reloadMemberships, switchCompany, switched, membershipsFor, membershipStamp, state, afterSession, leave, accessDenied, membershipCheckedAt, legal, legalChecked, tickets, accountDeleted, closedCompanies],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
