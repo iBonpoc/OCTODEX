@@ -291,7 +291,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
           <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>
           {/* E-SIGN consent first; the field and the button only after it (the estimate's page, #5146) */}
-          <ChangeOrderSign testID="cop-consent" busy={busy} onSign={sign} />
+          <ChangeOrderSign company={data.company.name} testID="cop-consent" busy={busy} onSign={sign} />
           {data.status === "sent" ? (
             <View testID="cop-decline">
               <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />

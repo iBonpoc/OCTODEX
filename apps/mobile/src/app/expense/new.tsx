@@ -1,3 +1,4 @@
+import { useHelp } from "@/features/help/useHelp";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useRef, useState } from "react";
 import { Image, View } from "react-native";
@@ -25,6 +26,7 @@ const CATS: ExpenseCategory[] = ["materials", "fuel", "dump", "tools", "other"];
 /** Receipt → expense, linked to a job so job profit is real. AI reading of the receipt comes in wave 6. */
 export default function NewExpense() {
   const { t, money } = useI18n();
+  const help = useHelp("expenseNew");
   const { db, addExpense, online } = useStore();
   const toast = useToast();
   const [amount, setAmount] = useState("");
@@ -67,7 +69,7 @@ export default function NewExpense() {
       </Screen>
     );
   return (
-    <Screen form title={t("exp.title")} back={back}>
+    <Screen form title={t("exp.title")} help={help} back={back}>
       {/* the fields straight on the background, no card around them (DS §11 п.17, #1411) */}
       <FieldGroup>
         <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />

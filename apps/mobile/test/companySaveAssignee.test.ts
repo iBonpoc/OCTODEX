@@ -53,4 +53,14 @@ describe("company.save and the default lead assignee (Р-7)", () => {
     await applyOp({ k: "company.save", company: company(null), einChanged: false, assigneeChanged: true }, "c", "u");
     expect(updates).toEqual([expect.objectContaining({ name: "New Name" }), { lead_default_assignee_id: null }]);
   });
+
+  it("#5154 the sales tax goes to the server only by the save that changed it, and reads back the same", async () => {
+    stored = { estimate_settings: { sales_tax: { enabled: false, rate_ppm: 95000 } } };
+    const c = company(null);
+    const taxed = { ...c, estimate: { ...c.estimate, salesTax: { enabled: true, ratePpm: 88750 } } };
+    await applyOp({ k: "company.save", company: taxed, einChanged: false, assigneeChanged: false }, "c", "u");
+    await applyOp({ k: "company.save", company: taxed, einChanged: false, assigneeChanged: false, salesTaxChanged: true }, "c", "u");
+    const back = updates.map((u) => companyFromDb({ id: "c", name: "N", ...u }, undefined, [], []).estimate.salesTax);
+    expect(back).toEqual([{ enabled: false, ratePpm: 95000 }, { enabled: true, ratePpm: 88750 }]);
+  });
 });

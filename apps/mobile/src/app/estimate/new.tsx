@@ -11,9 +11,12 @@ import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } f
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
+import { hasAddress } from "@/features/addressLine";
+import { cityLine } from "@/features/properties";
+import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
 import { LineRow, rowFieldId, type RowAction, type RowApi } from "@/features/estimate/LineRow";
 import { useRowView } from "@/features/estimate/rowView";
@@ -26,6 +29,7 @@ import { LooseHeader, SectionHeader, type SectionAction, type SectionApi } from 
 import { OptionsCard } from "@/features/estimate/OptionsCard";
 import { ClientView } from "@/features/estimate/ClientView";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
+import { ownProfit } from "@/features/estimate/ownProfit";
 import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
@@ -241,6 +245,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const afterPicker = useRef<(() => void) | null>(null);
   // number fields of the open row that hold text which is not a number (the line keeps the last right value): "<line>:<field>"
   const badFields = useRef(new Set<string>());
+  /** #5331: the address of a client who has none, asked at the save */
+  const [newPlace, setNewPlace] = useState<ReturnType<typeof newProperty> | null>(null);
   const [clientPicker, setClientPicker] = useState(!customerId && !startOpen && !tplEdit && !draft);
   /** the client of the estimate is picked (the sheet's row, or a new client made from it — #2887) */
   const pickClient = (cid: string, pid: string) => {
@@ -364,6 +370,21 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!plan) return;
     setLeadPlan(plan);
     if (plan.customerId !== customerId || plan.propertyId !== propertyId) pickClient(plan.customerId, plan.propertyId);
+  };
+  /** #5331: a client without a property. For a lead with no client yet he gets the lead's address together with the lead (`lead.link` at
+   *  «Готово», one property) — nothing is asked; else the address is asked at the save */
+  const pickBare = (cid: string) => {
+    const l = !existing && params.leadId ? db.leads.find((x) => x.id === params.leadId) : undefined;
+    const plan = l && !l.customerId ? store.leadEstimatePlan(l.id, { customerId: cid }, { link: cid }) : null;
+    if (plan?.customerId === cid) return showAnswer({ link: cid }, plan);
+    choose(cid);
+    pickClient(cid, "");
+  };
+  /** the address form, with the lead's address in it when the estimate is of a lead */
+  const askPlace = (cid: string) => {
+    const l = leadOf ? db.leads.find((x) => x.id === leadOf) : undefined;
+    const place = l ? { city: l.city ?? "", state: l.state, zip: l.zip } : undefined;
+    setNewPlace({ ...newProperty(cid), ...(l && place && hasAddress(l) ? { address: l.address ?? "", city: cityLine(place), place } : {}) });
   };
   const [asked, setAsked] = useState(() => !pendingLead || picked);
   const askedOnce = useRef(asked);
@@ -962,7 +983,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   /** #5146: «Далее» in the last field to fill of a line that line opened — the next one */
   latest.current.toNextProblem = (id: string) => goProblem(queue.filter((x) => x.lineId !== id));
-  const totalRows = totalsRows({ totals, allOptional, own: seeCosts && !clientScreen, costKnown: costComplete(option) });
+  const ifAllRows = totalsRows({ totals, allOptional }).filter((r) => r.key === "ifAll");
+  // «Только для вас» (#5146): counted only for who sees costs, never under «Как увидит клиент»; the sections as they are shown (`layoutOpt`)
+  const own = ownProfit({ option: layoutOpt, settings: counted.settings, show: seeCosts && !clientScreen, title: secTitle, loose: t("est.sec.loose") });
   const toggleClientScreen = (on: boolean) => {
     setClientScreen(on);
     toast.show(t(on ? "est.client.onToast" : "est.client.offToast"));
@@ -1005,9 +1028,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const linesRef = useRef<ComponentRef<typeof View>>(null);
   // each hint goes when ITS thing is there (the client chosen, a line made), not only when everything is
   useEffect(() => {
-    if (missing === "client" && customer && property) setMissing(null);
+    if (missing === "client" && customer) setMissing(null);
     if (missing === "lines" && hasContent(doc)) setMissing(null);
-  }, [missing, customer, property, doc]);
+  }, [missing, customer, doc]);
   /** a second press while the first one saves (the buttons are always active) does nothing: no second estimate write, no second catalog item */
   const savingRef = useRef(false);
   const { wide } = useDevice();
@@ -1213,12 +1236,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // #1138: the main button stays active (DS §11 п.3, the director's review of #1169): where the tech may not make one, it says why
     if (!mayHere) return void toast.show(t("est.tech.notHere"));
     // something is missing (no client, no line): the button is not off — it says what and takes the person there (DS §11 п.3, Р10)
-    if (!customer || !property || !hasContent(doc)) {
-      setMissing(!customer || !property ? "client" : "lines");
+    if (!customer || !hasContent(doc)) {
+      setMissing(!customer ? "client" : "lines");
       setRevealTick((n) => n + 1);
       haptics.warning();
       return;
     }
+    // #5331: the client is there, his address is not — asked right here (rule 33); saved, it is the estimate's, and the next press saves it
+    if (!property) return askPlace(customer.id);
     // «не обслуживаем» set while the estimate was being made: the server refuses a new one — said now, the draft stays
     if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }));
     // #4841: the lead may have got its client, or another client may have come to the phone, since the screen opened — asked again before
@@ -1634,7 +1659,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <FigureRow
             testID="est-client-card"
             title={customer?.name ?? t("ue.pickClient")}
-            line={property ? [property.address, property.city.split(",")[0]].filter(Boolean).join(", ") : undefined}
+            line={customer ? [property?.address, property?.city.split(",")[0]].filter(Boolean).join(", ") || t("lead.noAddress") : undefined}
             avatar={customer ? { initials: initials(customer.name), name: customer.name } : undefined}
             icon={customer ? undefined : "user"}
             tone={missing === "client" ? "warn" : undefined}
@@ -1885,10 +1910,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               testID="est-deposit-row"
               note={<>{totalNote("deposit")}{typedNote("deposit")}</>}
             />
-            {/* from 820 (no panel): «если клиент включит всё на выбор» and «Только для вас» here; a phone has them in the panel's «Итого ˅» */}
-            {totalRows.client.some((r) => r.key === "ifAll") || totalRows.own.length ? (
+            {/* «если клиент включит всё на выбор» and «Только для вас» — every width (founder 21.11, С5: no «Итого» sheet) */}
+            {ifAllRows.length || own ? (
               <View style={{ padding: space[4] }}>
-                <TotalsBreakdown client={totalRows.client.filter((r) => r.key === "ifAll")} own={totalRows.own} testID="est-card-breakdown" />
+                <TotalsBreakdown client={ifAllRows} own={own} testID="est-card-breakdown" />
               </View>
             ) : null}
           </ListGroup>
@@ -2056,6 +2081,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           choose(cid);
           pickClient(cid, pid);
         }}
+        onPickBare={pickBare}
         // #2887: «⊕ Новый клиент» — the form over this screen (it stays mounted: nothing typed is lost); the sheet goes first
         // not for the tech (no client form), not for an estimate of a lead (its client is made from the lead — crm-reviewer №6)
         onNew={store.role === "tech" || leadOf ? undefined : (typed) => {
@@ -2072,6 +2098,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           if (next) requestAnimationFrame(() => requestAnimationFrame(next));
         }}
       />
+      <PropertySheet value={newPlace} onClose={() => setNewPlace(null)} />
       {/* «Итого ˅» of the bar: what the total is made of — «если клиент включит всё на выбор», «Только для вас» (DS §8.9, #1362) */}
 
     </Screen>

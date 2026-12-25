@@ -58,8 +58,10 @@ import { applyCustomerPatch, customerWasOf, type CustomerPatch } from "./custome
 import { statusAfterManualWin } from "@/features/clientRows";
 import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
+import { hasAddress } from "@/features/addressLine";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
 import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
+import { salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -113,6 +115,7 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
+import { decide, type DecideRefusal } from "@/features/jobMaterials";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
@@ -614,7 +617,7 @@ interface StoreCtx {
   convertLead: (leadId: ID, reasonText: string, answer?: LeadClientAnswer) => Undo;
   /** New client entered by hand (not from a lead): active client with one property. */
   /** `language` (#5046): the language of the client's documents, only when picked by hand (absent — the company's) */
-  addCustomer: (c: { name: string; phone: string; email?: string; sourceId: ID; address: string; city: string; language?: DocLang }) => { id: ID; propertyId: ID; undo: Undo };
+  addCustomer: (c: { name: string; phone: string; email?: string; sourceId: ID; address: string; city: string; language?: DocLang }) => { id: ID; /** none — no address was given, the client has no property (#5331) */ propertyId?: ID; undo: Undo };
   /** wave П-1: also the name parts and the address for invoices (billing null = same as the property) */
   /** #795 PR-2 `opened`: the client as the editor opened it — a field changed on another phone meanwhile is refused, not
    *  written over (null — no check: a client just made here; absent — the client in the store now) */
@@ -691,6 +694,9 @@ interface StoreCtx {
   applySupplierTax: (id: ID) => GuardedUndo;
   /** spec 37: the job's drafts per supplier (an open draft of that supplier is kept, not doubled); the ids to open */
   makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; undo: Undo };
+  /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
+   *  whole, the decision is taken out; the office only. ok: false — nothing happened, and why */
+  setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
   /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order) */
   savePurchaseOrder: (o: PurchaseOrder) => Undo;
   /** spec 37: sent — the supplier's snapshot, a new revision; false — not allowed (no supplier, no lines, a closed order) */
@@ -2203,6 +2209,19 @@ export function StoreProvider({
     return { customer, propertyId, property };
   };
 
+  /**
+   * #5331: the lead's OWN client has no property (made without an address), and an estimate or a visit cannot be without one: an empty one
+   * is made at that client (`lead.link` again — the server takes the same client), never a second client. `stop` — a tech (properties and a
+   * lead's client are the office's). null — not this case: no client yet, his property is there, or the phone does not have him
+   */
+  const leadOwnClientPlan = (d: DB, l: Lead, want?: { propertyId?: ID }): { customer: Customer; propertyId: ID; property: Property } | "stop" | null => {
+    const customer = l.customerId && !leadEstimatePropertyId(d, l) ? d.customers.find((c) => c.id === l.customerId && !c.mergedIntoId) : undefined;
+    if (!customer) return null;
+    if (role === "tech") return "stop";
+    const propertyId = freshId(d.properties, want?.propertyId);
+    return { customer, propertyId, property: leadProspect(l, { customerId: customer.id, contactId: "", propertyId }, d).property };
+  };
+
   /** the id asked for a record to be made — never one that is there already (a second card with the id of another client) */
   const freshId = (rows: readonly { id: ID }[], want?: ID): ID => (want && !rows.some((x) => x.id === want) ? want : uid());
   /** #4841: an answer that cannot go on: the client chosen for an estimate / a visit / a win is marked «do not service» (the server refuses),
@@ -2220,7 +2239,7 @@ export function StoreProvider({
       "lead.link",
       (d) => ({
         ...d,
-        customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...withRequestLanguage(c, language, now), ...(activate ? { status: "active" as const, statusReason: undefined } : {}) } : c)),
+        customers: d.customers.map((c) => (c.id === plan.customer.id ? { ...(l.customerId ? c : withRequestLanguage(c, language, now)), ...(activate ? { status: "active" as const, statusReason: undefined } : {}) } : c)),
         properties: plan.property ? [...d.properties, plan.property] : d.properties,
         leads: d.leads.map((x) => (x.id === l.id ? { ...x, customerId: plan.customer.id, propertyId: plan.propertyId, lastActivityAt: now } : x)),
       }),
@@ -2275,6 +2294,9 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { pending: false, customerId: l.customerId, propertyId };
     }
+    const own = leadOwnClientPlan(d0, l, want);
+    if (own === "stop") return null;
+    if (own) return { pending: true, customerId: own.customer.id, propertyId: own.propertyId, customer: own.customer, property: own.property };
     // #4841: an existing client (the rule's or the person's choice) — no new prospect
     const link = leadLinkPlan(d0, l, want, answer);
     if (link) return link.property ? { pending: true, customerId: link.customer.id, propertyId: link.propertyId, customer: link.customer, property: link.property } : { pending: false, customerId: link.customer.id, propertyId: link.propertyId };
@@ -2291,6 +2313,9 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { customerId: l.customerId, propertyId, undo: NO_UNDO };
     }
+    const own = leadOwnClientPlan(d0, l, want);
+    if (own === "stop") return null;
+    if (own) return { customerId: own.customer.id, propertyId: own.propertyId, undo: writeLeadLink(l, own) };
     if (answerStops(d0, answer)) return null;
     // #4841: an existing client (the rule's or the person's choice) — the lead goes to it (one «Вернуть»), no second client
     const link = leadLinkPlan(d0, l, want, answer);
@@ -3751,10 +3776,15 @@ export function StoreProvider({
         // #4841: a lead of a person who is a client already goes to that client first (`lead.link`), then is won there — no second client
         if (!l.customerId && answerStops(d0, answer)) return NO_UNDO;
         const link = !l.customerId ? leadLinkPlan(d0, l, undefined, answer) : null;
-        const undoLink = link ? writeLeadLink(l, link, !!answer && "link" in answer) : NO_UNDO;
+        // #5331: the lead has an address and its client no property — it is made at that client, as for an estimate of the lead
+        const place = !link && hasAddress(l) ? leadOwnClientPlan(d0, l) : null;
+        const own = place && place !== "stop" ? place : null;
+        const undoLink = link ? writeLeadLink(l, link, !!answer && "link" in answer) : own ? writeLeadLink(l, own) : NO_UNDO;
         const linkedCustomer = link ? link.customer.id : l.customerId;
-        const ids = { customerId: linkedCustomer ?? uid(), contactId: uid(), propertyId: (link ? link.propertyId : l.propertyId) ?? uid(), noteId: uid() };
         const needCustomer = !linkedCustomer;
+        // #5331: no address — no property (never an id of one that is not made: the server refuses the lead's link to it)
+        const propertyId = (link ?? own ?? l).propertyId ?? (needCustomer && hasAddress(l) ? uid() : undefined);
+        const ids = { customerId: linkedCustomer ?? uid(), contactId: uid(), noteId: uid(), ...(propertyId ? { propertyId } : {}) };
         const now = new Date().toISOString();
         const undoConvert = mutate(
           "lead.convert",
@@ -3763,18 +3793,20 @@ export function StoreProvider({
             customers: needCustomer
               ? [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "active", people: clientPeopleFromLead(l, ids.contactId) }]
               : d.customers.map((c) => (c.id === ids.customerId ? { ...c, status: statusAfterManualWin(c.status) } : c)),
-            properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 }] : d.properties,
-            leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "won", wonVia: "manual", customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
+            properties: needCustomer && propertyId ? [...d.properties, { id: propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 }] : d.properties,
+            leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "won", wonVia: "manual", customerId: ids.customerId, ...(propertyId ? { propertyId } : {}), lastActivityAt: now } : x)),
             notes: [{ id: ids.noteId, subjectType: "customer", subjectId: ids.customerId, body: reasonText, visibility: "team", pinned: false, authorId: d.me, at: now }, ...d.notes],
           }),
           {
             k: "lead.convert", leadId, needCustomer, ...ids, ...(needCustomer ? { language: requestLanguage(l) } : {}), name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
           },
         );
-        return link ? undoTogether([undoLink, undoConvert]) : undoConvert;
+        return link || own ? undoTogether([undoLink, undoConvert]) : undoConvert;
       },
       addCustomer: (x) => {
-        const ids = { customerId: uid(), contactId: uid(), propertyId: uid() };
+        // #5331: no address — no property (it comes with «Добавить адрес», or with the first estimate or visit of his lead)
+        const propertyId = hasAddress(x) ? uid() : undefined;
+        const ids = { customerId: uid(), contactId: uid(), ...(propertyId ? { propertyId } : {}) };
         // #4503: the author and the time, as the server will keep them (created_by / created_at) — «Клиент добавлен · кто»
         const made = { createdBy: dbRef.current.me, createdAt: new Date().toISOString() };
         // #5046: a picked language lives on the main person (contacts.preferred_language), under the id the server will keep
@@ -3788,11 +3820,11 @@ export function StoreProvider({
               ...d.customers,
               { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: x.name, phone: x.phone, email: x.email, sourceId: x.sourceId, balanceCents: 0, status: "active", ...(people ? { people } : {}), ...made },
             ],
-            properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: x.address, city: x.city, stories: 1, ...made }],
+            properties: propertyId ? [...d.properties, { id: propertyId, customerId: ids.customerId, address: x.address, city: x.city, stories: 1, ...made }] : d.properties,
           }),
           { k: "customer.create", ...ids, ...x },
         );
-        return { id: ids.customerId, propertyId: ids.propertyId, undo };
+        return { id: ids.customerId, propertyId, undo };
       },
       saveCustomerPeople,
       setCustomerTags: (id, tagIds) =>
@@ -4113,6 +4145,23 @@ export function StoreProvider({
         }
         return { ids, made: undos.length, undo: undoTogether(undos) };
       },
+      setJobMaterial: (jobId, what, decision) => {
+        const d0 = dbRef.current;
+        if (!canEditOrders(role)) return { ok: false, reason: "role" };
+        if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
+        const r = decide(d0, jobId, modulePurchaseLines(d0, jobId), what, decision);
+        if (!r.ok) return r;
+        const { save, gone } = r;
+        // nothing was decided and nothing is: as asked already
+        if (!save && !gone.length) return { ok: true, undo: noop };
+        const out = new Set(gone.map((m) => m.id));
+        const undo = mutate("job.material", (d) => {
+          const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
+          if (!save) return { ...d, jobMaterials: list };
+          return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
+        }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
+        return { ok: true, undo };
+      },
       savePurchaseOrder: (o) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
@@ -4286,7 +4335,7 @@ export function StoreProvider({
         // #1304: the old single Terms and the English default stay one (the server's t08 the same) — a screen that still
         // edits estimate.terms is not lost behind termsByLang.en
         const next = { ...cur, ...patch, estimate: syncCompanyTerms(cur.estimate, { ...cur, ...patch }.estimate) };
-        return mutate("company.save", (d) => ({ ...d, company: next }), { k: "company.save", company: next, einChanged: patch.ein !== undefined, tzChanged: patch.timezone !== undefined, assigneeChanged: patch.leadDefaultAssigneeId !== undefined });
+        return mutate("company.save", (d) => ({ ...d, company: next }), { k: "company.save", company: next, einChanged: patch.ein !== undefined, tzChanged: patch.timezone !== undefined, salesTaxChanged: salesTaxDiffers(cur.estimate.salesTax, next.estimate.salesTax), assigneeChanged: patch.leadDefaultAssigneeId !== undefined });
       },
       saveLicense: (l) =>
         mutate(

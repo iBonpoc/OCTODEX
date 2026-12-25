@@ -58,6 +58,8 @@ exports.run = async (h) => {
   h.expect((await seen("signature-pad")) === 0 && (await seen("signature-confirm")) === 0, "before the consent: no signature field, no button");
   h.expect((await seen("sign-next")) === 1 && /Active el consentimiento/.test(await tid("sign-next").innerText()), "before the consent: the line says to turn it on, in the client's language (es)");
   h.expect((await seen("cop-decline")) === 1, "before the consent: «Rechazar» is there");
+  // #5330: the copy is promised electronically, not by a letter; the small line — this document only, a paper copy on request
+  h.expect(/en formato electrónico/.test(await tid("cop-consent").innerText()) && /una copia en papel/.test(await tid("cop-consent").innerText()) && !/email/i.test(await tid("cop-consent").innerText()), "the consent: an electronic copy, a paper one on request, no letter promised");
   await tid("cop-consent").click();
   await tid("signature-pad").waitFor({ timeout: 4000 });
   await tid("signature-confirm").scrollIntoViewIfNeeded();

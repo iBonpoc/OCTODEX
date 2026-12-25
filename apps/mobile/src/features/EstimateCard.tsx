@@ -27,7 +27,7 @@ import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { portalFromEstimate } from "@/cloud/portal";
+import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
 import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
@@ -607,7 +607,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const marginWords = margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined;
   const marginLine = marginWords ? marginWords.charAt(0).toLocaleUpperCase() + marginWords.slice(1) : undefined;
   const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
-  const streetTown = rowAddress(property ?? undefined) ?? addr;
+  const streetTown = rowAddress(property ?? undefined) || addr || (property ? t("lead.noAddress") : undefined);
   const twoLines = streetTown?.replace(/, /, "\n");
   const subtitle = (figs ? [depositLine, marginLine] : [twoLines, marginLine]).filter(Boolean).join("\n");
   const depositInvoice = job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
@@ -751,7 +751,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
           // no phone / address: the client's card is where they are set (the office), else a word
           onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
-          onFixAddress: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
+          onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
         })}
         main={step && !off ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
       />
@@ -1023,6 +1023,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
           <I18nOverride lang={clientLang}>
             {/* #5243: another client meanwhile — the name and the stroke of the first one go */}
             <SignBlock
+              company={companyForPortal(store.db, store.companyName ?? "").name}
               key={e.customerId}
               defaultName={customer?.name ?? ""}
               onActive={onActive}
@@ -1313,10 +1314,10 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
 }
 
 /** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
-function LegacySign({ onSign }: { onSign: (path: string) => void }) {
+function LegacySign({ company, onSign }: { company: string | null | undefined; onSign: (path: string) => void }) {
   const [consent, setConsent] = useState(false);
   return (
-    <SignConsent value={consent} onChange={setConsent}>
+    <SignConsent company={company} value={consent} onChange={setConsent}>
       <StackBackGestureOff />
       <SignaturePad consent="est.signConsent" onConfirm={onSign} />
     </SignConsent>
@@ -1378,6 +1379,7 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
               {/* the client holds the phone: the block is in THEIR language (rule 7), as OnSiteSign's */}
               <I18nOverride lang={estimateLanguage(store.db, e)}>
                 <LegacySign
+                  company={companyForPortal(store.db, store.companyName ?? "").name}
                   key={e.customerId}
                   onSign={(path) => {
                     haptics.success();
