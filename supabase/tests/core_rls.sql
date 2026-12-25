@@ -29346,6 +29346,31 @@ select tst.ok(tst.t799i(:'t799_d') = '(80000,80000,50000,0,paid,sent)', 'T799 a 
 reset role;
 rollback;
 
+-- 8а) money taken by a tech with no network, sent after the office had billed the rest with the credit: never lost, never twice
+begin;
+select tst.t799_fix('799');
+select tst.co_as('799', '12'); set role authenticated;
+select tst.cn_approve('799', 'a1', -50000);
+select tst.cn_approve('799', 'a2', 80000);
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'b2'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
+savepoint s;
+select tst.co_as('799', '13');
+select public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 30000);
+select tst.ok((public.record_visit_payment(tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'), 'cash', null, 30000) ->> 'status') = 'replay', 'T799 the queue sends it again: a replay');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,80000,50000,0,paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 $300.00 taken offline goes into the office''s final, once');
+rollback to savepoint s;
+select tst.co_as('799', '13');
+select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 80000)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 $800.00 taken offline by the older sum: refused, the phone tells to hand it to the office');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 …the credit stands meanwhile');
+select tst.co_as('799', '12');
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('799', '01'), tst.co_id('799', 'b2'), tst.co_id('799', '21'), 'cash', 80000, 'succeeded', 'k-t799-8');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,80000,0,0,paid,sent)' and tst.t799n('799') = '(0,50000,open)', 'T799 the office records the $800.00: the credit gives way, $500.00 is owed to the client again');
+reset role;
+select tst.ok((select sum(amount_cents) from public.payments where company_id = tst.co_id('799', '01')) = 380000, 'T799 $3,800.00 received for the $3,300.00 job: the note''s $500.00 is exactly what is over');
+rollback;
+
 -- 9) a change order's own invoice takes it too; the rule itself is nobody's to call
 begin;
 select tst.co_fix('799', true, 300000);
