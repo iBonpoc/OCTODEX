@@ -104,7 +104,7 @@ import { onAppLeave } from "@/data/appActive";
 import { LinkSheet } from "./LinkSheet";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
-import { summaryOf } from "./summary";
+import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -113,6 +113,7 @@ import { buildScene, manyStories, showPlace, nextStoryOf, storyOf, toPlan, toScr
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
+import { HouseView } from "../three/HouseView";
 import { partName } from "../prices";
 import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, leadToAsk, makeEstimate, removeMeasurementDetached } from "../estimateLink";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
@@ -517,6 +518,10 @@ function DrawCanvas() {
   }, []);
   /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
   const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
+  /** #5149: the house in volume instead of the plan — a look only, kept nowhere; `moved3` — turned or zoomed there, `reset3` — the presses of «Исходный вид» */
+  const [want3, setWant3] = useState(false);
+  const [moved3, setMoved3] = useState(false);
+  const [reset3, setReset3] = useState(0);
   /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
   const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => Scene) | null>(null);
   /** the plan's sheet on the canvas (set below): the view takes it in with the drawing — the canvas opens on the plan (#3557) */
@@ -2163,6 +2168,9 @@ function DrawCanvas() {
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
   const planNode = showPlan && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null;
+  // nothing drawn (the last gutter taken back) — there is no house to show
+  const on3 = want3 && drawing.runs.length > 0 && size.w > 0;
+  const pipe3 = on3 ? Math.round(pipeFeet(settledParts, rules.over.dsPerStory === false)) : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="draw-screen" onStartShouldSetResponderCapture={() => { touched.current = true; return false; }}>
@@ -2197,6 +2205,19 @@ function DrawCanvas() {
         </CanvasView>
       </View>
 
+      {/* the house in volume (#5149): over the canvas, under the header; the column on the right stays */}
+      {on3 ? (
+        <HouseView
+          drawing={settled} rules={elbowRules} canvasTurn={turnRad} reset={reset3} onMoved={setMoved3}
+          size={size} top={lay.current.header + space[2] + component.button.phone} edge={{ l: ins.left + space[3], r: ins.right + space[3], b: ins.bottom + space[3] }} mouse={helpDev === "mouse"}
+          nos={nos} lenFormat={ch.lenFormat} dsLen={dsLenText}
+          legend={
+            <SummaryPlate testID="draw-3d-legend" label={t("mod.gutters.draw.summaryA11y", { g: newFeet(settled), d: nos.ds.size, p: pipe3 })}>
+              <DrawLegend runs={settled.runs} pipeFt={settled.downspouts.length ? pipe3 : undefined} lineIcon={lineIcon} dsIcon={dsIcon} />
+            </SummaryPlate>
+          }
+        />
+      ) : null}
       {/* top, ONE row (#1274, founder 12.11: «шапка — в одну строку»): back · the name (a lead, an address, «Привязать»; «Замер» before it is saved)
           · a small mark when the drawing is only on the phone (no cloud when all is saved) · fit · photos · «⋯» · «Готово»; a module that is off or
           past the trial says it under the row before the work starts */}
@@ -2226,7 +2247,7 @@ function DrawCanvas() {
                 not the round 40: at 390 the circle cut the client's name and «Привязать» (DS Б7 «место → размер», #4139) */}
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             <View style={{ marginLeft: space[3] }}>
-              <HelpButton title={t("mod.gutters.draw.help.q")} text={`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`} testID="draw-help" />
+              {on3 ? <HelpButton title={t("mod.gutters.three.help.q")} text={`${t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help.touch")}\n\n${t("mod.gutters.three.help.more")}`} testID="draw-help" /> : <HelpButton title={t("mod.gutters.draw.help.q")} text={`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`} testID="draw-help" />}
             </View>
           </View>
           {mPhotos && !wide && !flat && canSave ? (
@@ -2367,13 +2388,18 @@ function DrawCanvas() {
         />
       ) : null}
       <View
-        pointerEvents="box-none"
+        // in 3D nothing is drawn or picked: the tools keep their place and size (the plan's fit stands on them), unseen and out of reach
+        pointerEvents={on3 ? "none" : "box-none"}
+        aria-hidden={on3}
+        accessibilityElementsHidden={on3}
+        importantForAccessibility={on3 ? "no-hide-descendants" : "auto"}
+        {...(on3 && Platform.OS === "web" ? ({ inert: true } as object) : {})}
         // its top is where the drawing ends (#1667, «вписать»); its height is the toast's lane above it (#1819)
         onLayout={(e) => {
           onLay("colY", (l) => l.y)(e);
           setBarH(Math.round(e.nativeEvent.layout.height));
         }}
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2] }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2], opacity: on3 ? 0 : 1 }}
       >
         {/* the toolbar keeps its place (#1630): below the chip and the hints when at the bottom; beside them, at its own edge, when on a side
             or when the phone lies on its side — the chip coming and going never moves it under the finger */}
@@ -2446,8 +2472,9 @@ function DrawCanvas() {
           A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
           value that turns the layer) and points to the drawing's north */}
       {drawing.runs.length ? (
-        <View pointerEvents="box-none" onLayout={(e) => { const l = e.nativeEvent.layout; setCompassAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }} style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-north"><IconButton
+        <View pointerEvents="box-none" onLayout={(e) => { if (on3) return; const l = e.nativeEvent.layout; setCompassAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }} style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide, flexDirection: "row", gap: space[2] }}>
+          {/* #5149: the plan or the house in volume — one place at the corner, one press there and back; the compass is on its left (never over it: the fit would lose its corner) */}
+          {on3 ? (moved3 ? <View testID="draw-3d-reset"><IconButton icon="refresh" label={t("mod.gutters.three.reset")} onPress={() => setReset3((n) => n + 1)} /></View> : null) : <View testID="draw-north"><IconButton
             icon="compass"
             iconTurn={live.r}
             label={t("mod.gutters.draw.turn")}
@@ -2458,11 +2485,12 @@ function DrawCanvas() {
             onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "northUp") turnNorth(); }}
             onPress={turnNext}
             onLongPress={turnNorth}
-          /></View>
+          /></View>}
+          <View testID="draw-3d-toggle" style={{ borderRadius: radius.button, backgroundColor: c.bg }}><Button size="phone" variant="outline" label={t(on3 ? "mod.gutters.three.back" : "mod.gutters.three.open3d")} accessibilityLabel={t(on3 ? "mod.gutters.three.backLong" : "mod.gutters.three.openLong")} onPress={() => { setMoved3(false); setWant3(!on3); }} /></View>
         </View>
       ) : null}
       {/* #4750 (founder 19.12: «Весь рисунок» in «⋯» is a double): a button under the compass, only while the view is away from the whole drawing */}
-      {drawing.runs.length && compassAt && away ? (
+      {drawing.runs.length && compassAt && away && !on3 ? (
         <View pointerEvents="box-none" style={{ position: "absolute", top: compassAt.y1 + space[2], right: ins.right + space[3] + panelSide }}>
           <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size, turnRad)); }} /></View>
         </View>
@@ -2472,7 +2500,15 @@ function DrawCanvas() {
         // the length window of a new gutter (it goes away on «Отменить») stands over the column: the column dims and takes no
         // touch until it closes — one place to edit the length (design-review #3066 №13)
         <View testID="draw-panel" pointerEvents={quick || waitRead ? "none" : "auto"} accessibilityElementsHidden={!!quick || waitRead} importantForAccessibility={quick || waitRead ? "no-hide-descendants" : "auto"} style={{ opacity: quick || waitRead ? component.dimOpacity : 1, position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
-          {newSheet ? (
+          {on3 ? (
+            // the drawing is only looked at there: an open window (its edits are kept) is back with the plan
+            <View style={{ flex: 1, gap: space[4] }}>
+              {mPhotos}
+              <View testID="draw-panel-3d" style={{ flex: 1, justifyContent: "center" }}>
+                <T tone="mut" center>{t("mod.gutters.three.panel")}</T>
+              </View>
+            </View>
+          ) : newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>
               <WinButtons onClose={() => void closeNewPanel()} onSave={saveNew} dirty={newEdited} />

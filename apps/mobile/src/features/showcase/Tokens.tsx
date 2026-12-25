@@ -26,7 +26,7 @@ export function flatten(value: unknown, path = ""): [string, string | number][] 
 const ROW_CHARS = 44;
 
 /** a niche module's own tokens (rule 2 exceptions): the drawing canvas storeys, the tape's mark */
-const MODULE_ONLY = /^(drawing|tape)\b|\.(drawing|tape)\b/;
+const MODULE_ONLY = /^(drawing|houseInk|tape)\b|\.(drawing|tape)\b/;
 
 /** the group of `tokens` the section draws; themes show the active theme only */
 function groupRows(group: string, themeName: string): [string, string | number][] {
