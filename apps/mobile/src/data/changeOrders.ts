@@ -144,6 +144,9 @@ export function changeOrderSave(
   };
 }
 export type CoSaveOp = { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number };
+/** the lines a client's copy prints: not a hidden one, and an optional one only when it was chosen (as the total counts) */
+export const coShownLines = (co: Pick<ChangeOrder, "lines">): ChangeOrderLine[] => co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+
 /** #3828: how the client's signature is on an approved change order — signed at once (on_site / portal), or after the office's
  *  «yes» by their word (`signed`, the method stays «manual» as on the server); undefined — no signature known */
 export function coSignedVia(co: Pick<ChangeOrder, "approvalMethod" | "signed" | "signedVia">): "on_site" | "portal" | undefined {

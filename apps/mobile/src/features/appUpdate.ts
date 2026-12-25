@@ -18,6 +18,7 @@ import {
   parseWebVersion,
   runningWebVersion,
   shouldCheck,
+  stripReturns,
   webVersionChanged,
   type CheckReason,
   type Compat,
@@ -34,7 +35,7 @@ export type UpdateState = {
   downloaded: boolean;
   /** the running build is older than the published code (null: not known) */
   needsBuild: boolean | null;
-  /** the person hid the strip: it comes back at the next launch */
+  /** the person hid the strip: it comes back at the next launch (the web also — on a newer build or in 4 hours, #5358) */
   hidden: boolean;
   /** «Обновить» was pressed, the reload is on its way */
   applying: boolean;
@@ -76,12 +77,17 @@ async function readWebVersion(): Promise<WebVersion | null> {
   }
 }
 
-/** the web look: the site serves another build → the strip; once it says so, it stops looking (one strip, not one per look) */
+/** the web: the build the site served last, and what was on it (and when) as the person pressed «×» */
+let webServed: WebVersion | null = null;
+let webHidden: { at: number; version: WebVersion | null } | null = null;
+
+/** the web look: the site serves another build → the strip. It goes on looking: a closed strip comes back (`stripReturns`, #5358) */
 async function checkWeb(): Promise<void> {
-  if (state.downloaded) return;
   const served = await readWebVersion();
   if (served && !webRunning) webRunning = served;
-  if (webVersionChanged(webRunning, served)) set({ downloaded: true, hidden: false });
+  if (served) webServed = served;
+  if (!state.downloaded && webVersionChanged(webRunning, served)) set({ downloaded: true, hidden: false });
+  else if (state.hidden && webHidden && stripReturns({ hiddenAt: webHidden.at, hidden: webHidden.version, served, now: Date.now() })) set({ hidden: false });
   set({ needsBuild: false, checkedOnce: served !== null || state.checkedOnce });
 }
 
@@ -127,7 +133,10 @@ export const noteDownloaded = (downloaded: boolean) => {
   if (downloaded && !state.downloaded) set({ downloaded: true });
 };
 
-export const hideStrip = () => set({ hidden: true });
+export const hideStrip = () => {
+  webHidden = { at: Date.now(), version: webServed };
+  set({ hidden: true });
+};
 
 /** «Обновить»: unsaved sheets are asked first, the waiting writes go to the disk, then the app reloads */
 export async function applyDownloadedUpdate(): Promise<"reloaded" | "cancelled"> {
