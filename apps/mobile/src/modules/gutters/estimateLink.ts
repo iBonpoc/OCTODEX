@@ -21,8 +21,8 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
-import { deletedOf, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, type ModuleSection } from "./deletedLines";
-import { linesFromParts, resyncAll, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { deletedOf, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { drawingCount } from "./drawingCount";
 import { toMeasurement } from "./geometry";
@@ -126,8 +126,21 @@ export function measurementsOfEstimate(data: unknown, e: Pick<Estimate, "doc">):
 export function staleMeasurements(db: Pick<DB, "estimates" | "moduleData">, e: Estimate): MeasurementRow[] {
   const g = gutterData(db);
   return g.measurements.filter(
-    (m) => m.status === "draft" && hasLinesOf(e, m.id) && g.elements.some((x) => x.measurementId === m.id && x.kind === "run") && estimateOfMeasurement(db, m.id)?.id === e.id,
+    (m) => (m.status === "draft" || answeredSince(db, e, m.id)) && hasLinesOf(e, m.id) && g.elements.some((x) => x.measurementId === m.id && x.kind === "run") && estimateOfMeasurement(db, m.id)?.id === e.id,
   );
+}
+
+/**
+ * #5314 (fifth review №4): the estimate still has lines that wait for a choice, and the drawing waits for none — the answer came another way
+ * (a conflict of versions took the measurement's «ready» from the server with the answered drawing). The estimate is behind its drawing
+ * whatever the measurement's status says: «Обновить». A signed estimate is never changed (its order is counted from the drawing itself).
+ */
+export function answeredSince(db: Partial<Pick<DB, "moduleData">>, e: Pick<Estimate, "doc" | "status"> | undefined, measurementId: string): boolean {
+  if (!e || SIGNED.has(e.status) || !("moduleData" in db)) return false;
+  const waits = (e.doc?.options ?? []).some((o) => o.lines.some((l) => ofMeasurement(l, measurementId) && !sourceOf(l)?.gone && waitedForChoice(l)));
+  if (!waits) return false;
+  const d = drawingCount(gutterData(db).elements.filter((x) => x.measurementId === measurementId), undefined);
+  return d.runs.length > 0 && d.open.length === 0;
 }
 
 /** `was` is an older parts rule than `now` (GUTTER_PARTS_VERSION, not the core's ENGINE_VERSION: a core change must not mark every estimate) (dotted numbers: 0.1.3 < 0.1.10 < 0.2.0); none or unreadable — not older (an old line has no version: nobody knows, nothing is said) */
@@ -348,7 +361,7 @@ export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "mod
   const e = estimateOfMeasurement(db, m.id);
   if (e && SIGNED.has(e.status)) return { kind: "open", estimateId: e.id, signed: true };
   // an estimate the engine computed in an older version is updated too, though the drawing is as it was (#1165)
-  if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
+  if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) && !answeredSince(db, e, m.id) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
   if (!m.leadId && !m.propertyId) return { kind: "needLead" };
   return { kind: "make" };
 }
@@ -399,9 +412,10 @@ function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId:
   const hq = m.hq.slice(0, PINS_MAX);
   return { ...o, sections: (o.sections as ModuleSection[]).map((s) => {
     if (s !== x) return s;
-    const { pins: _p, hq: _h, ...rest } = s as ModuleSection & { openQty?: unknown };
+    const { pins: _p, hq: _h, w: _w, ...rest } = s as ModuleSection & { openQty?: unknown; w?: unknown };
     delete rest.openQty;
-    return { ...rest, keys, ...(pins.length ? { pins } : {}), ...(hq.length ? { hq } : {}) };
+    // the marks only beside the memory they guard (an estimate with nothing that waited keeps none)
+    return { ...rest, keys, ...(pins.length ? { pins, w: writtenMarks(o.lines, measurementId) } : {}), ...(hq.length ? { hq } : {}) };
   }) };
 }
 

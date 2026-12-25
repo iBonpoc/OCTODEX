@@ -322,15 +322,19 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     if (els.length) holders.push({ id: l.id, key: l.source.key, els: new Set(els), row: l });
     for (const e of els) held.add(e);
   }
-  for (const [i, g] of memo.gone.entries()) {
-    const els = here(g.e);
-    if (els.length) holders.push({ id: `gone:${i}`, key: g.k, els: new Set(els) });
-    for (const e of els) held.add(e);
+  const dead = memo.gone.map((g) => ({ g, els: here(g.e) })).filter((x) => x.els.length);
+  for (const [i, x] of dead.entries()) {
+    holders.push({ id: `gone:${i}`, key: x.g.k, els: new Set(x.els) });
+    for (const e of x.els) held.add(e);
   }
   // a line written before the estimate kept its gutters (an older build of this one): the open ones nobody holds are its own
   const free = (d?.open ?? []).filter((e) => all.has(e) && !held.has(e));
-  for (const l of live) if (openKey(l.source.key) && !Array.isArray(l.source.els) && free.length) holders.push({ id: l.id, key: l.source.key, els: new Set(free), row: l });
-  const pinned = [...new Set([...held, ...free])].sort();
+  // (written over by such a build and answered since: no gutter waits, so its line answers for the ones no line keeps — the feet of its
+  // part go on with it, in the estimate and in the supplier's order; fifth review №1)
+  const lost = live.filter((l) => openKey(l.source.key) && !Array.isArray(l.source.els));
+  const theirs = free.length || !lost.length ? free : [...all].filter((e) => !held.has(e));
+  for (const l of lost) if (theirs.length) holders.push({ id: l.id, key: l.source.key, els: new Set(theirs), row: l });
+  const pinned = [...new Set([...held, ...theirs])].sort();
   const plainKeys = new Set(memo.hq.flatMap((x) => (x.k && now.has(x.k) ? [x.k] : [])));
   // no drawing to count from: nothing is counted and nothing is forgotten
   if (!d) return { ...out, gone: [...memo.gone], hq: [...memo.hq] };
@@ -357,6 +361,12 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     portions.push(p);
     return p;
   };
+  /** the part's own line by birth; and a line that holds plain feet now (its decisions are the plain feet's too while it does) */
+  const rowOwn = (l: Ours) => !openKey(l.source.key) && (!!l.source.own || (!l.source.only && !elsOf(l).length));
+  const rowMixed = (l: Ours) => !l.source.only && !openKey(l.source.key);
+  const keyRow = (key: string) => live.find((l) => l.source.key === key && rowOwn(l)) ?? live.find((l) => l.source.key === key && rowMixed(l));
+  /** the part's own line kept «нет в замере»: it is the part's line again when the part is back */
+  const goneRow = (key: string) => old.find((l) => l.source.gone && l.source.key === key && rowOwn(l));
   let before = d.without([]);
   const away: string[] = [];
   for (const e of order) {
@@ -386,12 +396,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   const heldBy = new Map(holders.filter((h) => h.row).map((h) => [h.id, h]));
   // (all the gutters the line was of when the person typed — one erased since is still a part of what the quantity was about)
   const rowEls = (l: Ours) => (Array.isArray(l.source.els) ? elsOf(l) : [...(heldBy.get(l.id)?.els ?? [])]).sort();
-  /** the part's own line by birth; and a line that holds plain feet now (its decisions are the plain feet's too while it does) */
-  const rowOwn = (l: Ours) => !openKey(l.source.key) && (!!l.source.own || (!l.source.only && !elsOf(l).length));
-  const rowMixed = (l: Ours) => !l.source.only && !openKey(l.source.key);
-  const keyRow = (key: string) => live.find((l) => l.source.key === key && rowOwn(l)) ?? live.find((l) => l.source.key === key && rowMixed(l));
   // a line kept «нет в замере» is the part's own line again when the part is back and no other line is its (as the update's other rule)
-  const back = [...out.keys].flatMap((key) => (keyRow(key) ? [] : old.find((l) => l.source.gone && l.source.key === key && rowOwn(l)) ?? []));
+  const back = [...out.keys].flatMap((key) => (keyRow(key) ? [] : goneRow(key) ?? []));
   const ownerOf = (key: string) => keyRow(key) ?? back.find((l) => l.source.key === key);
   const counted = [...live.filter((l) => out.keys.has(l.source.key) || heldBy.has(l.id)), ...back];
   for (const l of counted) {
@@ -400,7 +406,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     if (!handChanges(l).qty) hq.delete(c);
     else if (hq.get(c)?.q !== String(l.quantity)) {
       // a new word about these gutters: an older one about them gives way
-      for (const [k, x] of hq) if (k !== c && x.e.some((e) => els.includes(e))) hq.delete(k);
+      // (about the same part of them: the gutter's feet and its end caps are two words, fifth review №2)
+      for (const [k, x] of hq) if (k !== c && kindOfKey(k.slice(0, k.lastIndexOf("#"))) === kindOfKey(l.source.key) && x.e.some((e) => els.includes(e))) hq.delete(k);
       hq.set(c, { c, e: els, q: String(l.quantity), ...(rowMixed(l) ? { k: l.source.key } : {}) });
     }
   }

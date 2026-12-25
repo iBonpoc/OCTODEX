@@ -74,6 +74,31 @@ const hqOf = (x: ModuleSection | undefined): HandQty[] =>
     const v = p as { c?: unknown; e?: unknown; q?: unknown; k?: unknown } | null;
     return v && typeof v.c === "string" && typeof v.q === "string" ? [{ c: v.c, e: strings(v.e), q: v.q, ...(typeof v.k === "string" ? { k: v.k } : {}) }] : [];
   });
+/**
+ * #5314 (fifth review №1): what this build wrote of the lines that keep no gutters (`els`) — a short mark of each one's key and quantity. A
+ * build that knows nothing of `els` writes every line's `source` anew without them and leaves the section's memory as it was: its lines
+ * are not among these marks. Then «a line that kept gutters is not in the estimate» says nothing of a person: it was not deleted, it was
+ * written over — nothing is taken for deleted (the gutter would silently leave the estimate and the supplier's order).
+ * A person only removes lines, copies them or changes what is not in `source`: every plain line left is still among the marks.
+ */
+const markOf = (key: string, qty: unknown): string => {
+  let h = 0x811c9dc5;
+  const t = `${key}\u0001${String(qty)}`;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+};
+const plainLines = (lines: readonly { source?: unknown }[], measurementId: string) =>
+  lines.filter((l) => ofMeasurement(l, measurementId) && !sourceOf(l)?.gone && typeof sourceOf(l)?.key === "string" && !Array.isArray(sourceOf(l)?.els));
+export const writtenMarks = (lines: readonly { source?: unknown }[], measurementId: string): string[] =>
+  [...new Set(plainLines(lines, measurementId).map((l) => markOf(sourceOf(l)!.key as string, sourceOf(l)?.qty)))].slice(0, KEYS_MAX);
+/** another build wrote this measurement's lines since this one did (no marks at all — nothing to compare with: not known, so no) */
+export const writtenOver = (o: EstimateDoc["options"][number], measurementId: string): boolean => {
+  const w = (sectionOf(o, measurementId) as { w?: unknown } | undefined)?.w;
+  if (!Array.isArray(w)) return false;
+  const mine = new Set(w);
+  return plainLines(o.lines, measurementId).some((l) => !mine.has(markOf(sourceOf(l)!.key as string, sourceOf(l)?.qty)));
+};
+
 /** the parts of the measurement a person deleted from this option (#536) */
 export function deletedKeys(o: EstimateDoc["options"][number], measurementId: string): Set<string> {
   if (!o.lines.some((l) => ofMeasurement(l, measurementId))) return new Set();
@@ -87,5 +112,5 @@ export function deletedOf(o: EstimateDoc["options"][number], measurementId: stri
   const x = sectionOf(o, measurementId);
   const any = o.lines.some((l) => ofMeasurement(l, measurementId));
   const here = pinsIn(o.lines, measurementId);
-  return { keys, is: (k) => isDeleted(keys, k), gone: any ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
+  return { keys, is: (k) => isDeleted(keys, k), gone: any && !writtenOver(o, measurementId) ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
 }

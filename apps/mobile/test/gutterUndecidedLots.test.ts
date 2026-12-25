@@ -21,8 +21,10 @@ import { dsFor, runFor } from "@/modules/gutters/canvas/toolDefaults";
 import { deletedOf } from "@/modules/gutters/deletedLines";
 import { answersToDefaults, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
 import { countOfDrawing } from "@/modules/gutters/drawingCount";
-import { linesFromParts, resyncAll, type DrawingCount, type ModuleLine } from "@/modules/gutters/estimate";
-import { docWithLines } from "@/modules/gutters/estimateLink";
+import { linesFromParts, resyncAll, waitedForChoice, type DrawingCount, type ModuleLine } from "@/modules/gutters/estimate";
+import { docWithLines, estimateAction, staleMeasurements } from "@/modules/gutters/estimateLink";
+import { toElements } from "@/modules/gutters/canvas/model";
+import { chosenEstimate } from "@/modules/gutters/purchase";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import gutters from "@/modules/gutters/module";
 import { choicesFor } from "@/modules/gutters/settings";
@@ -82,6 +84,7 @@ const linesOf = (doc: EstimateDoc) => doc.options[0]!.lines as (Line & { source?
 const keyOf = (l: { source?: unknown }) => String((l.source as { key?: string } | undefined)?.key ?? "");
 const isGutter = (l: { source?: unknown }) => keyOf(l).includes("part=gutter|");
 const isPipe = (l: { source?: unknown }) => keyOf(l).includes("part=downspout|");
+const isCap = (l: { source?: unknown }) => keyOf(l).includes("part=end_cap|");
 const prop = (l: { source?: unknown }, k: string) => new RegExp(`\\|${k}=([^|]*)`).exec(keyOf(l))?.[1] ?? "";
 /** a gutter line as a test reads it: colour (or «TBD»), feet, price, «на выбор» */
 const g = (doc: EstimateDoc) => linesOf(doc).filter(isGutter).map((l) => [prop(l, "color"), String(l.quantity), l.unitPriceCents, !!l.optional]).sort();
@@ -168,6 +171,96 @@ describe("#5314 the third review's finds — each red before the count was made 
   });
 });
 
+/** an older build's «Обновить» over the estimate: it writes each line's `source` anew and knows nothing of `els` — the section's memory stays */
+const olderBuild = (doc: EstimateDoc): EstimateDoc => ({
+  ...doc,
+  options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => {
+    const { els: _e, only: _o, own: _w, by: _b, ...src } = (l.source ?? {}) as Record<string, unknown>;
+    return { ...l, source: src } as typeof l;
+  }) })),
+});
+const feet = (doc: EstimateDoc) => linesOf(doc).filter((l) => isGutter(l) && !(l.source as { gone?: boolean }).gone).reduce((a, l) => a + Number(l.quantity), 0);
+
+describe("#5314 the fifth review — red before", () => {
+  it("№1: new → older → new build: a line the older build wrote anew is not «deleted» — its feet stay, open and answered; a line a person deleted still is", () => {
+    for (const o of [NO_COLOR, NO_SIZE]) {
+      const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }, { id: "r2", ft: 40, a: b }] });
+      const old = olderBuild(update(undefined, p(o, o)));
+      expect(feet(update(old, p(o, o)))).toBe(80);
+      expect(mayForce(sendIssues(update(old, p(o, o))))).toBe(o === NO_COLOR);
+      expect(linesOf(update(old, p(o, o))).filter((l) => isGutter(l) && waitedForChoice(l))).toHaveLength(1);
+      expect(g(update(old, p(BROWN, BROWN)))).toEqual([["brown", "80", 193, false]]);
+      expect(g(update(update(old, p(BROWN, o)), p(BROWN, BROWN)))).toEqual([["brown", "80", 193, false]]);
+      // the older build answered one itself (its own line of the chosen part, no `els`)
+      const mixed = olderBuild(update(update(undefined, p(o, o)), p(WHITE, o)));
+      expect(feet(update(mixed, p(WHITE, WHITE)))).toBe(80);
+    }
+    // and the person's own deletion beside a plain line of the same part is a deletion still (the third review's №3)
+    const q = (ft: number, b: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 20, a: b }] });
+    const cut = edit(update(undefined, q(10, NO_COLOR)), open, null);
+    expect(g(update(update(cut, q(10, NO_COLOR)), q(15, WHITE)))).toEqual([["white", "15", 193, false]]);
+  });
+  it("№2: a quantity typed on the gutter and one typed on its end caps are two words — both stay, at «Обновить» and with the answer", () => {
+    const p = (a: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }] });
+    const cap = (l: Line) => keyOf(l).includes("part=end_cap|");
+    const typed = edit(edit(update(undefined, p(NO_COLOR)), isGutter, { quantity: "90" }), cap, { quantity: "4" });
+    for (const to of [NO_COLOR, BROWN]) {
+      const now = update(typed, p(to));
+      expect([linesOf(now).find(isGutter)!.quantity, linesOf(now).find(cap)!.quantity]).toEqual(["90", "4"]);
+      expect(update(now, p(to))).toEqual(now);
+    }
+  });
+  it("№3: the count without some gutters is made once for a list of them — however many options ask", () => {
+    const d = drawingOf({ runs: Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, ft: 20, a: NO_COLOR })) });
+    const c = countOfDrawing(d, undefined);
+    expect(c.without(["r1", "r2"])).toBe(c.without(["r1", "r2"]));
+    expect(c.without([])).toBe(c.without([]));
+    expect(c.without(["r1"])).not.toBe(c.without(["r2"]));
+    // three options of one estimate: the second and the third ask nothing new
+    const asked: string[] = [];
+    const spy: DrawingCount = { ...c, without: (ids) => (asked.push(ids.join()), c.without(ids)) };
+    const doc = docWithLines(undefined, fresh(d), M, () => newDoc(undefined), catalog, "Gutters", undefined, spy);
+    const n1 = new Set(asked).size;
+    const three = { ...doc, options: [0, 1, 2].map((i) => ({ ...doc.options[0]!, id: `o${i}`, lines: doc.options[0]!.lines.map((l) => ({ ...l, id: `${l.id}-${i}` })) })) };
+    asked.length = 0;
+    docWithLines(three, fresh(d), M, () => newDoc(undefined), catalog, "Gutters", undefined, spy);
+    expect(new Set(asked).size).toBeLessThanOrEqual(n1);
+    expect(asked.length).toBeGreaterThan(new Set(asked).size);
+  });
+});
+
+describe("#5314 the fifth review — the order and the stale estimate", () => {
+  const dbOf = (e: unknown, p: Plan, status: "ready" | "draft" = "ready") =>
+    ({ catalog, company: undefined, estimates: [e], moduleData: { gutters: { measurements: [{ id: M, label: null, status, propertyId: "p1", leadId: null }], elements: toElements(drawingOf(p), M), revisions: [] } } }) as never;
+  const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }, { id: "r2", ft: 40, a: b }] });
+  it("№1: the supplier's order after new → older → new build: every foot of the gutter, in the chosen colour", () => {
+    for (const o of [NO_COLOR, NO_SIZE]) {
+      const doc = olderBuild(update(undefined, p(o, o)));
+      const e = { id: "e-1", status: "approved", approval: { addonIds: [] }, doc };
+      const out = chosenEstimate({ estimateId: "e-1" }, dbOf(e, p(BROWN, BROWN)), e as never).doc!.options[0]!.lines.filter(isGutter);
+      expect(out.reduce((a, l) => a + Number(l.quantity), 0)).toBe(80);
+      expect(out.every((l) => prop(l, "color") === "brown" && !keyOf(l).includes("TBD"))).toBe(true);
+    }
+  });
+  it("№4: lines that wait, a drawing that waits for nothing, the measurement «ready» (a conflict of versions): the estimate is behind — «Обновить»", () => {
+    const m = { id: M, status: "ready" as const, leadId: null, propertyId: "p1" };
+    for (const o of [NO_COLOR, NO_SIZE]) {
+      const e = { id: "e-1", status: "draft", doc: update(undefined, p(o, WHITE)) } as never;
+      expect(estimateAction(dbOf(e, p(BROWN, WHITE)), m, true)).toEqual({ kind: "update", estimateId: "e-1" });
+      expect(staleMeasurements(dbOf(e, p(BROWN, WHITE)), e).map((x) => x.id)).toEqual([M]);
+      // still open — nothing to update; answered and updated — nothing either
+      expect(estimateAction(dbOf(e, p(o, WHITE)), m, true).kind).toBe("open");
+      expect(staleMeasurements(dbOf(e, p(o, WHITE)), e)).toEqual([]);
+      const done = { id: "e-1", status: "draft", doc: update(update(undefined, p(o, WHITE)), p(BROWN, WHITE)) } as never;
+      expect(estimateAction(dbOf(done, p(BROWN, WHITE)), m, true).kind).toBe("open");
+      // a signed estimate is never changed: its order is counted from the drawing itself
+      const signed = { id: "e-1", status: "approved", doc: update(undefined, p(o, WHITE)) } as never;
+      expect(estimateAction(dbOf(signed, p(BROWN, WHITE)), m, true)).toMatchObject({ kind: "open", signed: true });
+      expect(staleMeasurements(dbOf(signed, p(BROWN, WHITE)), signed)).toEqual([]);
+    }
+  });
+});
+
 /* ---------- random chains: the properties that must hold whatever the order ---------- */
 const rnd = (seed: number) => () => {
   let t = (seed += 0x6d2b79f5);
@@ -222,6 +315,8 @@ function chainOf(seed: number, anyOpen: boolean): Chain {
   // the person's hand in the first estimate: of each gutter and downspout line — «на выбор», a price, a name, a quantity, deleted, copied
   const decide = (doc: EstimateDoc, rr: () => number): EstimateDoc => {
     let out = doc;
+    // (the end caps and the other pieces are typed into between the updates, below: a piece of a gutter whose profile is open has no line
+    // until only its colour is — see the PR's «не взято»)
     for (const l of linesOf(doc).filter((x) => isGutter(x) || isPipe(x))) {
       const on = (x: Line) => x.id === l.id;
       if (rr() < 0.2) { out = edit(out, on, null); continue; }
@@ -271,7 +366,7 @@ function ownFeet(p: Plan, id: string): { key: string; qty: number } | null {
 describe("#5314 random chains (fixed seed)", () => {
   const CHAINS = 1000;
   it(`${CHAINS} chains with open choices: the feet add up, the order and the number of updates do not matter, ids are unique, «на выбор» and the hand price stay with their gutters, nothing unchosen is sent at $0, an update changes nothing twice, nothing given is changed in place`, () => {
-    let updates = 0, divided = 0, deletedSeen = 0;
+    let updates = 0, divided = 0, deletedSeen = 0, handEdits = 0;
     for (let seed = 1; seed <= CHAINS; seed++) {
       const c = chainOf(seed, true);
       const first = update(undefined, c.plan);
@@ -289,7 +384,7 @@ describe("#5314 random chains (fixed seed)", () => {
         if (!now && !elsOfLine(l).length) plainDeleted.add(keyOf(l));
       }
       if (elDecision.size && [...elDecision.values()].some((d) => d.deleted)) deletedSeen++;
-      const check = (doc: EstimateDoc, p: Plan, where: string) => {
+      const check = (doc: EstimateDoc, p: Plan, where: string, typedSince = false) => {
         const ls = linesOf(doc);
         // ids are unique
         expect(new Set(ls.map((l) => l.id)).size, `${where}: ids`).toBe(ls.length);
@@ -312,7 +407,7 @@ describe("#5314 random chains (fixed seed)", () => {
           const own = ownFeet(p, e);
           const row = ls.filter((l) => isModule(l) && elsOfLine(l).includes(e) && (isGutter(l) || isPipe(l)));
           if (d.deleted) expect(row.map((l) => l.id), `${where}: deleted ${e}`).toEqual([]);
-          else {
+          else if (!typedSince) {
             expect(row.length, `${where}: one line of ${e}`).toBe(1);
             expect([keyOf(row[0]!), !!row[0]!.optional], `${where}: «на выбор» ${e}`).toEqual([own!.key, d.optional]);
             if (d.price !== null) expect(row[0]!.unitPriceCents, `${where}: price ${e}`).toBe(d.price);
@@ -351,12 +446,36 @@ describe("#5314 random chains (fixed seed)", () => {
       const other = shuffled(c.ops.filter((op) => op.kind !== "erase"), rnd(seed + 3));
       expect(said(b), `seed ${seed}: at once is one by one`).toEqual(said(a));
       if (!c.ops.some((op) => op.kind === "erase")) expect(said(walk(other, true, rnd(seed + 4), "another order")), `seed ${seed}: another order`).toEqual(said(a));
+      // the person's hand between the updates too — on a gutter, a downspout, the end caps: what they typed is there after «Обновить» of the
+      // same drawing, to the letter (fifth review №5), and the feet still add up
+      {
+        const r = rnd(seed + 5);
+        let doc = decided, p = c.plan;
+        for (const [i, op] of c.ops.entries()) {
+          p = apply(p, op);
+          doc = freeze(update(doc, p));
+          const row = linesOf(doc).filter((l) => isModule(l) && (isGutter(l) || isPipe(l) || isCap(l)) && !(l.source as { gone?: boolean }).gone);
+          const l = row[Math.floor(r() * row.length)];
+          if (!l) continue;
+          const x = r();
+          const typed = freeze(edit(doc, (y) => y.id === l.id, x < 0.35 ? { quantity: String(Number(l.quantity) + 3) } : x < 0.7 ? { unitPriceCents: 5000 + handEdits } : { name: `Свой ${handEdits}` }));
+          // (a price and a name no other line has: two lines of one part with the SAME decisions are one line at the next update — by design)
+          handEdits++;
+          const next = freeze(update(typed, p));
+          updates++;
+          expect(next.options[0]!.lines.map((y) => [y.id, String(y.quantity), y.unitPriceCents, y.name, !!y.optional]), `seed ${seed} typed at op ${i}: ${keyOf(l)}`).toEqual(typed.options[0]!.lines.map((y) => [y.id, String(y.quantity), y.unitPriceCents, y.name, !!y.optional]));
+          expect(update(next, p), `seed ${seed} typed at op ${i}: again`).toEqual(next);
+          check(next, p, `seed ${seed} typed op ${i}`, true);
+          doc = next;
+        }
+      }
       if (linesOf(a).some((l) => elsOfLine(l).length && (l.source as { only?: boolean }).only)) divided++;
     }
     // the chains do reach what they are for
     expect(updates).toBeGreaterThan(CHAINS * 4);
     expect(divided).toBeGreaterThan(CHAINS / 10);
     expect(deletedSeen).toBeGreaterThan(CHAINS / 10);
+    expect(handEdits).toBeGreaterThan(CHAINS);
   }, 120_000);
 
   it("600 chains with nothing open: the estimate is counted as before — the drawing's count changes nothing, the estimate keeps no memory of it", () => {
