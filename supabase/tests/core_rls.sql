@@ -29841,6 +29841,7 @@ select tst.t800_inv('800', 'b5', '31', 'standalone', 30000);
 select tst.ok(tst.t799i(tst.co_id('800', 'b5')) = '(30000,0,0,30000,unpaid,sent)', 'T800 …nor a separate invoice of the job itself');
 select tst.t800_inv('800', 'b6', '31', 'final', 80000);
 select tst.ok(tst.t799i(tst.co_id('800', 'b6')) = '(80000,50000,50000,30000,unpaid,sent)', 'T800 the job''s own bill takes its note');
+select tst.ok(tst.t800m('800') = 0, 'T800 …and that is not money received');
 rollback;
 
 -- 3) a part of it given back: up to what is left, a cent more is refused; by itself — exactly what is left
@@ -30039,6 +30040,20 @@ rollback to savepoint s2;
 reset role; reset request.jwt.claim.sub;
 select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 returned by the bank: written as it is');
 select tst.ok(tst.t800m('800') = -50000, 'T800 returned by the bank: written as it is');
+-- …and what is on its way does not cover the credit beyond what is missing already
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+  select gen_random_uuid(), p.company_id, p.invoice_id, p.customer_id, 'ach', 50000, 'pending', 'k-t800-way' from public.payments p where p.id = tst.t800_pay('800');
+select tst.t800_inv('800', 'c9', '32', 'standalone', 50000);
+select tst.t800_note('800', '8', '31', 50000);
+select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_say(format('select public.credit_note_apply(%L, %L, 50000)', tst.co_id('800', 'c8'), tst.co_id('800', 'c9'))) = '23514 credit_note_above_job_money (credit_note_above_remaining)', 'T800 below zero: $500.00 on its way is not enough for $500.00');
+rollback to savepoint s2;
+-- a check that bounced: only a person tells of it, it is a fact too; to void it — as any other payment
+reset role; reset request.jwt.claim.sub; set session_replication_role = replica;
+update public.payments set method = 'check' where id = tst.t800_pay('800');
+set session_replication_role = origin; select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_pay_to('800', 'voided') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 a check: not voided');
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 a check that bounced: written as it is');
 rollback to savepoint s2;
 -- the credit taken off first
 select tst.ok(tst.t800_void('800', 'b3') = 'ok', 'T800 the credit taken off');

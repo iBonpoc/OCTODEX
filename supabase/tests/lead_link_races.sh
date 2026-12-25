@@ -33,12 +33,16 @@ end $$;
 create or replace function tst.hold_through(p_race text) returns void language plpgsql security definer set search_path = '' as $$
 declare t0 timestamptz := clock_timestamp(); v_came boolean := false; v_here boolean;
 begin
+  perform pg_advisory_xact_lock_shared(4842, hashtext(p_race));   -- «do not start until I have seen you»: before «I hold»
   perform pg_advisory_xact_lock_shared(4841, hashtext(p_race));   -- «I hold»
   loop
     perform pg_stat_clear_snapshot();
     v_here := exists (select 1 from pg_stat_activity where application_name = 'race2 ' || p_race);
     exit when v_came and not v_here;
-    v_came := v_came or v_here;
+    if v_here and not v_came then
+      v_came := true;
+      perform pg_advisory_xact_lock_shared(4843, hashtext(p_race));   -- «seen»: it may come and go now, however fast
+    end if;
     if clock_timestamp() - t0 > interval '60 s' then raise exception 'the second session never came, or waited'; end if;
     perform pg_sleep(0.02);
   end loop;
@@ -47,7 +51,10 @@ end $$;
 create or replace function tst.after_hold(p_race text) returns void language plpgsql security definer set search_path = '' as $$
 declare t0 timestamptz := clock_timestamp();
 begin
-  while not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4841 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted) loop
+  while not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4841 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)
+        -- held by tst.hold_through: only once the first has seen this session (else it came and went between two looks)
+        or (exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4842 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)
+            and not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4843 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)) loop
     if clock_timestamp() - t0 > interval '60 s' then raise exception 'the first session never held its locks'; end if;
     perform pg_sleep(0.02);
   end loop;

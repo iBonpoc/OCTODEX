@@ -85,7 +85,7 @@ begin
   if app.credit_goes_out(n, i.job_id, i.kind) then
     v_max := app.job_credit_money(n.company_id, n.job_id);
     if p_amount_cents > v_max then
-      if p_amount_cents <= v_max + coalesce((select sum(p.amount_cents) from public.payments p join public.invoices x on x.id = p.invoice_id
+      if p_amount_cents <= app.job_credit_balance(n.company_id, n.job_id) + coalesce((select sum(p.amount_cents) from public.payments p join public.invoices x on x.id = p.invoice_id
                                               where x.company_id = n.company_id and x.job_id = n.job_id and x.kind in ('deposit', 'progress', 'final')
                                                 and p.status = 'pending'), 0) then
         raise exception 'credit_note_money_on_way (credit_note_above_remaining)' using errcode = 'check_violation';
@@ -470,8 +470,8 @@ begin
       new.refunded_cents := new.amount_cents;
     end if;
     -- #5161: what the job's notes have paid outside its own bill stays covered by the money received on the job. Money the bank took back
-    -- (no person) is a fact and is written as it is. The payment is locked by its own update; then its invoice, then every note of the job
-    if old.status = 'succeeded' and (new.status = 'voided' or (new.status = 'returned' and auth.uid() is not null)) then
+    -- (no person), or a check that bounced (a person tells of it), is a fact and is written as it is. The payment is locked by its own update; then its invoice, then every note of the job
+    if old.status = 'succeeded' and (new.status = 'voided' or (new.status = 'returned' and auth.uid() is not null and old.method <> 'check')) then
       select i.job_id, i.kind into v_job, v_kind from public.invoices i where i.id = old.invoice_id and i.company_id = old.company_id for update;
       if v_job is not null and v_kind in ('deposit', 'progress', 'final') then
         perform 1 from public.credit_notes x where x.company_id = old.company_id and x.job_id = v_job order by x.id for no key update;
