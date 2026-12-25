@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/config/product";
 import { joinAddress } from "@/features/addressLine";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
@@ -128,7 +128,7 @@ export default function ClientEstimatePage() {
   // Rule 7: the page, its sheets and toasts speak the client's language, not the app's (or the browser's).
   return wrap(
     <I18nOverride lang={data.lang}>
-      <PortalBody data={data} doc={data.doc} token={token!} back={back} setRemote={setRemote} officeNote={t("portalPreview.sign")} />
+      <PortalPage data={data} doc={data.doc} token={token!} back={back} setRemote={setRemote} officeNote={t("portalPreview.sign")} />
     </I18nOverride>,
   );
 }
@@ -174,8 +174,37 @@ function NoPage({ failed, unknown, onRetry, back, company }: { failed: boolean; 
   );
 }
 
-/** `officeNote`: the preview's note for the office — in the APP's language (it is not for the client; rule 7) */
-function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: PortalData; doc: EstimateDoc; token: string; back?: () => void; setRemote: (d: PortalData | null) => void; officeNote: string }) {
+/** the client's page of an estimate: its header (the company, the number) over the body */
+function PortalPage(p: ComponentProps<typeof PortalBody>) {
+  const { t, day } = useI18n();
+  return (
+    <Screen title={p.data.company.name || APP_NAME} back={p.back} subtitle={portalSubtitle(p.data, t, day)}>
+      <PortalBody {...p} />
+    </Screen>
+  );
+}
+
+/** «Estimate EST-0006 · 12/22/2026» under the company's name */
+export function portalSubtitle(data: PortalData, t: (k: DictKey) => string, day: (iso: string) => string): string {
+  return [`${t("portal.estimate")}${data.number ? ` ${data.number}` : ""}`, data.sentAt ? day(data.sentAt) : ""].filter(Boolean).join(" · ");
+}
+
+/** The body of the client's page — here and, before anything is sent, in the editor's «Как увидит клиент» (#5146): one render, the
+ *  screen around it is the caller's. `officeNote`: the preview's note for the office — in the APP's language (it is not for the
+ *  client; rule 7) */
+export function PortalBody({ data, doc, token, back, setRemote, officeNote, view, noPriceMarks }: {
+  data: PortalData;
+  doc: EstimateDoc;
+  token: string;
+  back?: () => void;
+  setRemote: (d: PortalData | null) => void;
+  officeNote?: string;
+  /** #5146: the office looks before anything is sent — the client's page without the office's note, the «turn on the consent» hint
+   *  and the PDF button (no dead buttons), nothing on it answers */
+  view?: boolean;
+  /** #4134: in that view — the lines without a price, said so (the client's own page cannot have them) */
+  noPriceMarks?: ReadonlySet<string>;
+}) {
   const store = useStore();
   const { t, money, day } = useI18n();
   const toast = useToast();
@@ -248,11 +277,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
     saveEstimatePdf(estimateHtml(data, { lang: data.lang, choice: { optionId: base.id, addonIds: addons }, signUrl: token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined }), estimateFileName(data)).catch((e) => toast.show(portalFail(t, e)));
 
   return (
-    <Screen
-      title={data.company.name || APP_NAME}
-      back={back}
-      subtitle={[`${t("portal.estimate")}${data.number ? ` ${data.number}` : ""}`, data.sentAt ? day(data.sentAt) : ""].filter(Boolean).join(" · ")}
-    >
+    <>
       {data.source === "local" && back ? (
         <T v="caption" tone="mut">
           {t("portal.preview")}
@@ -274,7 +299,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
         <Empty icon="pencil" title={t("portal.draft")} />
       ) : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
+          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">
@@ -376,7 +401,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
                 <SectionTitle title={t("portal.sign")} />
               </View>
               <Card>
-                {data.preview ? (
+                {data.preview && !view ? (
                   <View testID="portal-preview-note">
                     <T v="caption" tone="mut">
                       {officeNote}
@@ -385,16 +410,18 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
                 ) : null}
                 {/* the office's preview: the block as the client will see it, nothing in it answers */}
                 <ReadOnly value={!!data.preview}>
-                  <SignBlock onSign={sign} busy={busy} />
+                  <SignBlock onSign={sign} busy={busy} noHint={view} />
                 </ReadOnly>
               </Card>
             </>
           )}
         </>
       )}
-      <View testID="portal-pdf">
-        <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full onPress={pdf} />
-      </View>
+      {view ? null : (
+        <View testID="portal-pdf">
+          <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full onPress={pdf} />
+        </View>
+      )}
       <SimulatedCheckout
         visible={!!payingInv}
         amountCents={payingInv ? invoiceOwes(payingInv) : 0}
@@ -407,7 +434,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
           {data.company.name} · {data.company.phone}
         </T>
       ) : null}
-    </Screen>
+    </>
   );
 }
 
