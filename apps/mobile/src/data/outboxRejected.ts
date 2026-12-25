@@ -81,6 +81,8 @@ export const REJECT_REASONS = {
   po_cancelled: "po.rej.cancelled",
   // #5318: a draft's form saved after the order went to the supplier (cloud/ops.ts saveDraft, store savePurchaseOrder): the order stays as sent
   po_sent: "po.rej.sent",
+  // …and the order sent from two phones: the first one's stays (sendOrder)
+  po_sent_twice: "po.rej.sentTwice",
   po_stale: "po.rej.stale",
   po_received_office: "po.rej.officeOnly",
   po_not_open: "po.rej.notOpen",
@@ -157,10 +159,11 @@ export interface RejectedOp {
   expenseEdit?: ExpenseEdit;
 }
 
-export type OrderEdit = Pick<PurchaseOrder, "note" | "neededOn"> & { lines: Pick<PurchaseOrder["lines"][number], "id" | "name" | "qty" | "unit">[] };
-/** #5318: a person's save of a draft that is not one any more: one card per order, with what he had */
+/** "" — nothing in the field; a field not here (a card kept by an older build) — not known */
+export type OrderEdit = Partial<Pick<PurchaseOrder, "note" | "neededOn" | "supplierId" | "fulfillment" | "deliverTo" | "taxRatePpm">> & { lines: Pick<PurchaseOrder["lines"][number], "id" | "name" | "qty" | "unit">[] };
+/** #5318: a person's save of a draft that is not one any more, or a sending after another phone's: one card per order, with what he had */
 const isDraftRefusal = (reason?: RejectReason) => reason === "po_sent" || reason === "po_cancelled" || reason === "po_receiving";
-export const isDraftSaveRefused = (op: Op, hint: unknown) => op.k === "po.save" && !op.auto && op.order.status === "draft" && isDraftRefusal(rejectReasonOf(hint));
+export const isOrderSaveRefused = (op: Op, hint: unknown) => op.k === "po.save" && !op.auto && (rejectReasonOf(hint) === "po_sent_twice" || (op.order.status === "draft" && isDraftRefusal(rejectReasonOf(hint))));
 
 /** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
 const CO_REJ_TITLE = {
@@ -184,11 +187,11 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
-  if (op.k === "po.save" && isDraftSaveRefused(op, hint)) {
-    const { note, neededOn, lines } = op.order;
+  if (op.k === "po.save" && isOrderSaveRefused(op, hint)) {
+    const { note = "", neededOn = "", supplierId = "", deliverTo = "", fulfillment, taxRatePpm, lines } = op.order;
     return {
-      ...base, id: `po-${owner?.userId ?? "x"}-${op.order.id}`, what: "change", href: `/purchase-order/${op.order.id}`, labelKey: "po.rej.title", reason,
-      orderEdit: { ...(note ? { note } : {}), ...(neededOn ? { neededOn } : {}), lines: lines.map(({ id, name, qty, unit }) => ({ id, name, qty, unit })) },
+      ...base, id: `po-${owner?.userId ?? "x"}-${op.order.id}`, what: "change", href: `/purchase-order/${op.order.id}`, labelKey: reason === "po_sent_twice" ? "po.rej.sendTitle" : "po.rej.title", reason,
+      orderEdit: { note, neededOn, supplierId, deliverTo, fulfillment, ...(taxRatePpm !== undefined ? { taxRatePpm } : {}), lines: lines.map(({ id, name, qty, unit }) => ({ id, name, qty, unit })) },
     };
   }
   // #5243: said by what was not done; a deposit — with its sum: the money is in the hand

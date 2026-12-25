@@ -30355,6 +30355,8 @@ select tst.ok(tst.cnt($q$select ordered_qty, ordered_basis from public.job_mater
 select tst.fails_like($q$select tst.t808_new(9, tst.t808_b())$q$, '%row-level security%', 'T808 …and does not answer');
 select tst.blocked($q$update public.job_materials set ordered_qty = 9$q$, 'T808 …nor changes the answer');
 select tst.blocked($q$update public.purchase_order_lines set item_unit = 'ft'$q$, 'T808 …nor a line''s unit');
+select tst.fails_like($q$insert into public.purchase_order_lines (id, company_id, po_id, name, qty, unit, item_unit)
+  values (tst.co_id('808', '7f'), tst.co_id('808', '01'), tst.co_id('808', '61'), 'T808 a tech''s line', 1, 'box', 'pc')$q$, '%row-level security%', 'T808 …nor puts a line in the order');
 -- sales; the same tech as a subcontractor; the office's person switched off: read and write nothing
 reset role;
 create function tst.t808_none(p_who text) returns void language plpgsql as $$

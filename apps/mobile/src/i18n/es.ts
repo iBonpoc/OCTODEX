@@ -5752,6 +5752,12 @@ export const es: Dict = {
   "po.rej.lineOut": "Quitado: {name}",
   "po.rej.note": "Nota: {v}",
   "po.rej.date": "Se necesita para: {v}",
+  "po.rej.sendTitle": "El envío del pedido no se guardó",
+  "po.rej.sentTwice": "El pedido ya se envió desde otro teléfono: queda esa versión, la suya no se guardó. Si el proveedor ya tiene su PDF, dígale cuál pedido es el correcto. Para enviar el suyo, abra el pedido, haga el cambio y envíelo otra vez.",
+  "po.rej.supplier": "Proveedor: {v}",
+  "po.rej.fulfillment": "Entrega o recogida: {v}",
+  "po.rej.deliverTo": "Dirección de entrega: {v}",
+  "po.rej.tax": "Impuesto: {v} %",
   // #865 «Данные и деньги»: an invoice above the contract
   "inv.rej.overContract": "La factura no se emitió: junto con las demás supera el total del trabajo. Se emitió otra factura de este trabajo mientras el teléfono estaba sin conexión. Abra el trabajo para ver lo que queda por facturar.",
   "inv.overContract.screen": "La factura no se emitió: junto con las demás supera el total del trabajo. Lo que queda por facturar está en el estado del trabajo.",
