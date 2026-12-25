@@ -10,6 +10,7 @@ import type { StatusName } from "@octo/design-tokens";
 import { techVisitCounts } from "@/features/comms/comms";
 import { foreignJob } from "@/features/foreignDeal";
 import { companyToday } from "@/features/zone";
+import { coSignedVia } from "@/data/changeOrders";
 
 /** how the client says yes in the sheet: by their word, by their signature here, or by the link they get (#3853) */
 export type ChangeOrderWay = "manual" | "on_site" | "link";
@@ -131,6 +132,15 @@ export const CHANGE_ORDER_VIEW: Record<ChangeOrderStatus, { s: StatusName; l: Di
   approved: { s: "ok", l: "chg.st.approved" },
   declined: { s: "bad", l: "chg.st.declined" },
 };
+
+/** #5332: an approved one says how — with the client's signature «Подписано», by their word «Согласовано устно»; how is not
+ *  known — the status's own «Одобрено» */
+export function changeOrderView(co: Pick<ChangeOrder, "status" | "approvalMethod" | "signed" | "signedVia">): { s: StatusName; l: DictKey; d?: true } {
+  const v = CHANGE_ORDER_VIEW[co.status];
+  if (co.status !== "approved") return v;
+  if (coSignedVia(co)) return { ...v, l: "c5332.co.signed" };
+  return co.approvalMethod === "manual" ? { ...v, l: "c5332.co.verbal" } : v;
+}
 
 export type CardStep = "sign" | "agree" | "pdf" | "send" | "link" | "decline" | "revoke" | "delete";
 

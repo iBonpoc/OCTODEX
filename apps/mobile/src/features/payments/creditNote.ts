@@ -15,10 +15,15 @@ export type CreditNoteError =
   | "credit_note_closed" | "credit_note_above_remaining" | "credit_note_other_client" | "credit_note_other_job"
   | "credit_note_invoice_not_open" | "refund_above_available" | "refund_through_stripe" | "not_allowed" | "company_closed"
   | "retry_later" | "offline" | "failed"
+  /** #5161 (migration 20261226310000): outside the job's own bill — never more than the money received on the job; some of it is still on
+   *  its way; what the job's notes paid elsewhere cannot be given back */
+  | "credit_note_above_job_money" | "credit_note_money_on_way" | "refund_credited_elsewhere"
   /** review К1 п.4: a refund's own refusals on the way (the payment's dispute, Stripe's no, another refund on its way) and a
    *  key already used by another refund (the next try is a new key) */
   | "refund_disputed" | "refund_not_refundable" | "refund_in_progress" | "stripe_refused" | "not_configured" | "live_refused" | "key_used";
 const KNOWN: CreditNoteError[] = [
+  // first: the server says them with the older word in brackets — «credit_note_money_on_way (credit_note_above_remaining)»
+  "credit_note_above_job_money", "credit_note_money_on_way", "refund_credited_elsewhere",
   "credit_note_closed", "credit_note_above_remaining", "credit_note_other_client", "credit_note_other_job",
   "credit_note_invoice_not_open", "refund_above_available", "refund_through_stripe",
   "refund_disputed", "refund_not_refundable", "refund_in_progress", "stripe_refused", "not_configured", "live_refused",
@@ -30,6 +35,7 @@ export const creditNoteError = (word: unknown): CreditNoteError =>
 /** a final «no»: nothing was refunded or credited under this key — the next try is a new key; anything else may have been
  *  kept: the same key again (never twice) */
 export const CREDIT_FINAL: CreditNoteError[] = [
+  "credit_note_above_job_money", "credit_note_money_on_way", "refund_credited_elsewhere",
   "credit_note_closed", "credit_note_above_remaining", "credit_note_other_client", "credit_note_other_job",
   "credit_note_invoice_not_open", "refund_above_available", "refund_through_stripe", "refund_disputed", "refund_not_refundable",
   "stripe_refused", "not_configured", "live_refused", "not_allowed", "company_closed", "key_used", "offline",

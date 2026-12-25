@@ -1,7 +1,7 @@
 /**
  * «Уведомления» as list cards (step 10а, PR9), every view (3 widths × 2 themes). DS §12.11 (#2350): «Главная» has no notices
  * block — they are behind the bell of its header (`home-bell`, the unread count `home-bell-badge`) on «Уведомления» (/notifications).
- * - an approved estimate: client, amount, «Одобрена», estimate number, «Запланировать работу» inside the card → scheduling;
+ * - an approved estimate: client, amount, «Подписана», estimate number, «Запланировать работу» inside the card → scheduling;
  * - an opened estimate: «Открыта», no «Запланировать работу»; the card opens the estimate;
  * - «Отметить прочитанными» marks all read (they move under «Прочитанные», the bell's count drops); the technician never sees
  *   them (amounts, spec 06 §7.6); no «…».
@@ -35,9 +35,9 @@ exports.run = async (h) => {
   // П3c: the demo may also have a computed «running late» notice (v5) — count the server ones by their words
   const cards = p.locator('[data-testid="notice-card"]').locator("visible=true");
   await cards.first().waitFor({ timeout: 8000 });
-  const serverCards = cards.filter({ hasText: /Одобрена|Открыта/ });
+  const serverCards = cards.filter({ hasText: /Подписана|Открыта/ });
   h.expect((await serverCards.count()) === 2, `two client notices (${await serverCards.count()})`);
-  const ok = cards.filter({ hasText: "Одобрена" }).first();
+  const ok = cards.filter({ hasText: "Подписана" }).first();
   await ok.scrollIntoViewIfNeeded();
   const okText = await ok.innerText();
   for (const s of [name(est), "$5,180", est.number].filter(Boolean)) h.expect(okText.includes(s), `approved card shows «${s}»: ${okText.slice(0, 200)}`);

@@ -90,7 +90,7 @@ export function ClientLine({ c, f, panel, onPanel, onRoute }: {
             // the sum first, never under «…»
             subtitle={[cashOr(isForeign(e), e.totalCents, moneyWhole), e.title, e.sentAt ? day(e.sentAt) : null].filter(Boolean).join(" · ")}
             subtitleLines={2}
-            status={{ status: estView[e.status].s, label: e.status === "draft" ? t(estView[e.status].l) : t("line.awaitSign"), draft: !!estView[e.status].d }}
+            status={{ status: estView(e).s, label: e.status === "draft" ? t(estView(e).l) : t("line.awaitSign"), draft: !!estView(e).d }}
             onPress={() => router.push(`/estimate/${e.id}` as Href)}
             chevron
           />
