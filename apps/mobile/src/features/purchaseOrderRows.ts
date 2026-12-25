@@ -41,7 +41,7 @@ export function poLineToRow(l: PurchaseOrderLine, poId: string, companyId: strin
   };
 }
 
-/** #5318: the columns of 20261226290000 and of 20261226390000 (item_unit) — a server before them has none */
+/** #5318: the columns of 20261226290000 and of 20261226410000 (item_unit) — a server before them has none */
 export const PO_LINE_SNAPSHOT = ["variant_attr", "variant_value", "pack_size", "item_unit"] as const;
 /** what to send, and what to send instead to a server that does not have the newest columns yet: without the last, then without them all */
 export function lineRowTries(rows: Record<string, unknown>[]): Record<string, unknown>[][] {

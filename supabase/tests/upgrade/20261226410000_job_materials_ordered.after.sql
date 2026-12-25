@@ -20,4 +20,4 @@ delete from public.customers where company_id = 'cacc0000-0000-4000-8000-0000000
 delete from app.company_numbering where company_id = 'cacc0000-0000-4000-8000-000000005400';
 delete from public.companies where id = 'cacc0000-0000-4000-8000-000000005400';
 set session_replication_role = default;
-\echo 'upgrade 20261226390000_job_materials_ordered ok'
+\echo 'upgrade 20261226410000_job_materials_ordered ok'
