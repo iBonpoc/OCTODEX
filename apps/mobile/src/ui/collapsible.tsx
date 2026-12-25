@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
-import { component, motion, radius, size, space } from "@octo/design-tokens";
+import { component, motion, radius, size, space, statusIcon } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T } from "./primitives";
 
@@ -18,6 +18,7 @@ export const collapsibleOpen = (open: boolean | undefined, own: boolean) => open
  * VoiceOver: a button with `expanded`. testIDs: `<testID>` (the heading), `<testID>-body`.
  * `preview` (#4022): a picture at the heading's right — `component.collapsible.preview` (64 × 40), clipped to `radius.tip`; it is part of
  * the heading: a tap on it opens and shuts the part, it is not a button of its own (VoiceOver hears the heading once). testID `<testID>-preview`.
+ * `tone="bad"` (#5146): the heading says a status («Убыток $200.00 · маржа −20%») — the tone's icon before the words, in its colour (rule 2).
  */
 export function Collapsible({
   title,
@@ -27,6 +28,7 @@ export function Collapsible({
   onToggle,
   children,
   preview,
+  tone,
   testID,
 }: {
   title: string;
@@ -37,6 +39,7 @@ export function Collapsible({
   children: ReactNode;
   /** a picture at the heading's right (a page of a drawing): 64 × 40, the tap opens the part */
   preview?: ReactNode;
+  tone?: "bad";
   testID: string;
 }) {
   const { c } = useTheme();
@@ -60,7 +63,8 @@ export function Collapsible({
         {...({ "aria-expanded": isOpen } as object)}
         style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: size.hitMin }}
       >
-        <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+        {tone ? <Icon name={statusIcon[tone]} s={size.iconSm} color={c.status[tone].text} /> : null}
+        <T v="caption" w="semibold" tone={tone ?? "mut"} numberOfLines={1} style={{ flexShrink: 1 }}>
           {words}
         </T>
         <Icon name={isOpen ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />

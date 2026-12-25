@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { mailto, SUPPORT_EMAIL, SUPPORT_PLACEHOLDER } from "@/config/support";
 import { editionLabel, LEGAL_VERSIONS, legalHref } from "@/features/legal";
+import { useHelp } from "@/features/help/useHelp";
 import { useVersionLabel } from "@/features/version";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
@@ -18,11 +19,12 @@ import { StatusNote } from "@/ui/statusNote";
  */
 export default function Help() {
   const { t } = useI18n();
+  const help = useHelp("support");
   const version = useVersionLabel();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
   const open = (url: string) => Linking.openURL(url).catch(() => {});
   return (
-    <Screen title={t("support.title")} back={back}>
+    <Screen title={t("support.title")} back={back} help={help}>
       <View testID="help-screen" style={{ gap: space[3] }}>
         <Card>
           <View style={{ gap: space[2] }}>
