@@ -64,7 +64,7 @@ export default function ReceiptScreen() {
   // #5406: no more than the server takes back; nothing at all — the card says why instead of the menu's «Вернуть»
   const limit = refundLimit(db, p);
   const canRefund = mayBack && (!!openNote || limit > 0);
-  const noRefund = !mayBack || canRefund ? null : p.disputed ? t("mny.refund.err.refund_disputed") : t("c5406.noRefund");
+  const noRefund = !mayBack || canRefund ? null : p.disputed ? t(p.disputed === "lost" ? "c5406.lost" : "mny.refund.err.refund_disputed") : t("c5406.noRefund");
   // the client's PDF and message know payments of invoices; an advance goes as one without an invoice (no invoice lines)
   const asPayment = { ...p, invoiceId: p.invoiceId ?? "" };
   const html = () => receiptHtml(db, asPayment, company, { lang: docLanguageFor(db, { customerId: p.customerId, sentAt: p.at }) });
@@ -191,7 +191,8 @@ export default function ReceiptScreen() {
       </Card>
       {/* #3065 (design + crm review): the sum and its status first, then «Связано» — as Wallet and Jobber put a payment */}
       <RelatedBlock of={{ type: "receipt", id: p.id }} />
-      {canRefund ? (
+      {/* open already: a read meanwhile that leaves nothing to refund does not take the sheet and the typed sum away */}
+      {canRefund || refund ? (
         <RefundSheet
           visible={refund}
           onClose={() => setRefund(false)}

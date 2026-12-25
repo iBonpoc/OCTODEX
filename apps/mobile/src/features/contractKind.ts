@@ -137,15 +137,18 @@ export type CreditsDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" |
  * dispute, not what is on its way back) + the credits that paid them − what the job's notes have paid. A note put on the job's own bill is
  * in both and says nothing, so the rows of the credits are not needed. `payments` absent — not known: no limit, the server decides.
  */
-export function jobCreditMoney(d: Pick<DB, "invoices"> & Pick<Partial<DB>, "payments" | "creditNotes">, jobId: ID | null): number {
+export const jobCreditMoney = (d: JobMoneyIn, jobId: ID | null): number => Math.max(0, jobCreditBalance(d, jobId));
+type JobMoneyIn = Pick<DB, "invoices"> & Pick<Partial<DB>, "payments" | "creditNotes">;
+/** the same not cut at 0 (app.job_credit_balance): below it when the bank took back what a note had already paid with */
+export function jobCreditBalance(d: JobMoneyIn, jobId: ID | null): number {
   if (!d.payments) return Number.MAX_SAFE_INTEGER;
   const own = d.invoices.filter((i) => i.jobId === jobId && isContractKind(i.kind) && i.status !== "void");
   const ids = new Set(own.map((i) => i.id));
-  return Math.max(0, sumCents([
+  return sumCents([
     ...d.payments.filter((p) => ids.has(p.invoiceId) && !p.disputed).map((p) => Math.max(0, p.amountCents - (p.refundPendingCents ?? 0))),
     ...own.map((i) => i.creditedCents ?? 0),
     ...(d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => -n.appliedCents),
-  ]));
+  ]);
 }
 
 /**

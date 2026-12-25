@@ -6455,7 +6455,9 @@ export const es: Dict = {
   // #5406: the money of the job — why less may be applied or refunded
   "c5406.free": "Este trabajo tiene {amount} libres: es lo que queda del dinero recibido",
   "c5406.none": "No se puede aplicar a otra factura del cliente: este trabajo no tiene dinero libre",
-  "c5406.noRefund": "Este pago no se puede reembolsar: su dinero ya se aplicó a otra factura del cliente",
+  "c5406.noRefund": "No se puede reembolsar: el dinero de este trabajo ya se aplicó a otra factura del cliente",
+  "c5406.onWay": "El dinero de este trabajo aún está en camino: podrá aplicarlo a otra factura del cliente cuando llegue",
+  "c5406.lost": "No se puede reembolsar: el banco retiró este dinero por una disputa",
   "cn.doc.title": "Nota de crédito",
   "c5093.next": "Se aplicará a la próxima factura",
   "c5093.then.client": "La empresa reembolsará el crédito o lo aplicará a una factura",

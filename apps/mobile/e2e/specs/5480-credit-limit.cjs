@@ -2,6 +2,7 @@
 // back: another job's invoice may take $300.00, and the sheet says why; a sum above it is an error at the field and stays typed. Then nothing
 // is free: the invoice is not in the list, the payment's receipt says why there is no «Вернуть». $500.00 credited elsewhere — a refund up to $2,500.00
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
+const { settle } = require("../settle.cjs");
 const { rcptAct } = require("../receiptMenu.cjs");
 const KEY = "octo.db.v5";
 exports.run = async (h) => {
@@ -9,6 +10,8 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const flat = async (id) => (await tid(id).innerText()).replace(/\s+/g, " ");
   const input = (id) => p.locator(`[data-testid="${id}"] input:visible, input[data-testid="${id}"]:visible`).first();
+  // the sheet has come to its place
+  const shot = async (name) => { await settle(p); await h.shot(name); };
   await h.go("/today");
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const { db } = raw;
@@ -29,7 +32,7 @@ exports.run = async (h) => {
   const form = await flat("cn-form");
   h.expect(/Можно зачесть \$300\.00/.test(form) && /Сумма \(до \$300\.00\)/.test(form), `no more than the job's money (${form})`);
   h.expect(/свободно \$300\.00/.test(await flat("cn-free")), "the sheet says why");
-  await h.shot("limit");
+  await shot("limit");
   await input("cn-amount").fill("300.01");
   await tid("cn-next").getByRole("button").click();
   await p.getByText("Больше нельзя: до $300.00").first().waitFor({ timeout: 3000 });
@@ -47,12 +50,12 @@ exports.run = async (h) => {
   await tid("cn-form").waitFor({ timeout: 5000 });
   const none = await flat("cn-form");
   h.expect(!/INV-5480/.test(none) && /свободных денег по этой работе нет/.test(await flat("cn-free")), `not offered, said why (${none})`);
-  await h.shot("none");
+  await shot("none");
   await pressEscUntilClosed(p);
   await h.go("/receipt/pay5");
   await tid("rcpt-no-refund").waitFor({ timeout: 5000 });
   h.expect(/уже зачтены в другой счёт/.test(await flat("rcpt-no-refund")), "the receipt says why it is not refunded");
-  await h.shot("receipt");
+  await shot("receipt");
 
   // $3,000.00 came, the note of $500.00 is credited elsewhere: an ordinary refund — $2,500.00 at most
   await h.go("/today");
@@ -64,5 +67,5 @@ exports.run = async (h) => {
   await rcptAct(p, "refund");
   await tid("refund-form").waitFor({ timeout: 5000 });
   h.expect(/2,?500\.00/.test(await flat("refund-form")) && /уже зачтены в другой счёт/.test(await flat("refund-why")), `the refund: $2,500.00 at most, said why (${await flat("refund-form")})`);
-  await h.shot("refund");
+  await shot("refund");
 };

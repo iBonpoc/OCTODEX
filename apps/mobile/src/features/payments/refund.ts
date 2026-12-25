@@ -5,7 +5,7 @@
  */
 import { refundAllocation, sumCents, type TaxMode } from "@octo/estimating-engine";
 import type { Advance, AnyPayment, CreditNote, Invoice, Payment } from "@/data/types";
-import { isContractKind, jobCreditMoney } from "@/features/contractKind";
+import { creditsAhead, isContractKind, jobCreditMoney, type CreditsDb } from "@/features/contractKind";
 
 export type RefundKind = "rescission" | "cancellation" | "goodwill" | "other";
 export const REFUND_KINDS: RefundKind[] = ["goodwill", "cancellation", "rescission", "other"];
@@ -48,11 +48,11 @@ export const refundable = (p: Pick<Payment, "amountCents" | "refundPendingCents"
   Math.max(0, p.amountCents - (p.refundPendingCents ?? 0));
 
 /** #5406: the most an ordinary refund of this payment may give back — as the server's refund_guard: nothing of one in dispute; of the job's
- *  own bill — not what the job's notes have already paid elsewhere (`jobCreditMoney`) */
-export function refundLimit(db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[] }, p: AnyPayment): number {
+ *  own bill — not what the job's notes have already paid elsewhere (`jobCreditMoney`), what waits on this phone counted */
+export function refundLimit(db: CreditsDb, p: AnyPayment): number {
   if (p.disputed) return 0;
   const inv = p.invoiceId === null ? undefined : db.invoices.find((i) => i.id === p.invoiceId);
-  return inv && isContractKind(inv.kind) ? Math.min(refundable(p), jobCreditMoney(db, inv.jobId)) : refundable(p);
+  return inv && isContractKind(inv.kind) ? Math.min(refundable(p), jobCreditMoney({ ...db, creditNotes: creditsAhead(db).creditNotes }, inv.jobId)) : refundable(p);
 }
 
 type JobSums = { jobs?: { id: string; amountCents: number }[]; cancelledJobs?: { id: string; amountCents: number }[] };

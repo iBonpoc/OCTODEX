@@ -17,7 +17,7 @@ import type { IconKey } from "@/ui/primitives";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
 import type { CreditsDb } from "@/features/contractKind";
-import { CREDIT_FINAL, creditApplyBlocked, creditApplyTargets, creditLeft, creditRefundSources, type CreditNoteError } from "./creditNote";
+import { CREDIT_FINAL, creditApplyBlocked, creditApplyTargets, creditLeft, creditRefundBlocked, creditRefundSources, type CreditNoteError } from "./creditNote";
 import { newRefundKey, viaStripe } from "./refund";
 import { ChoiceList } from "@/ui/choiceList";
 import { Button, StatusChip } from "@/ui/controls";
@@ -112,7 +112,14 @@ export function CreditNoteSheet({
   const max = next ? left : maxOf(way, target, source);
   // #5406: why it is less than what is left of the note — the job's money (the server refuses more)
   const byJobMoney = !next && !!(way === "apply" ? targets.find((x) => x.invoice.id === target) : sources.find((x) => x.payment.id === source))?.byJobMoney;
-  const freeText = byJobMoney ? t("c5406.free", { amount: money(max) }) : way === "apply" && canCredit && creditApplyBlocked(db, note) ? t("c5406.none") : null;
+  const blocked = way === "apply" && canCredit ? creditApplyBlocked(db, note) : null;
+  const freeText = byJobMoney
+    ? t("c5406.free", { amount: money(max) })
+    : blocked
+      ? t(blocked === "onWay" ? "c5406.onWay" : "c5406.none")
+      : canRefund && !only && creditRefundBlocked(db, note)
+        ? t("c5406.noRefund")
+        : null;
   const valid = next ? !note.autoCredit && left > 0 : amount > 0 && amount <= max && !badAmount;
   const payment = sources.find((x) => x.payment.id === source)?.payment;
   const invoice = targets.find((x) => x.invoice.id === target)?.invoice;

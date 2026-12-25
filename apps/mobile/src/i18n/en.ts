@@ -6455,7 +6455,9 @@ export const en: Dict = {
   // #5406: the money of the job — why less may be applied or refunded
   "c5406.free": "{amount} is free on this job: that is what is left of the money received",
   "c5406.none": "Nothing can be applied to the client’s other invoice: this job has no free money",
-  "c5406.noRefund": "This payment can’t be refunded: its money is already applied to another invoice of the client",
+  "c5406.noRefund": "Can’t refund: this job’s money is already applied to another invoice of the client",
+  "c5406.onWay": "This job’s money is still on its way: you can apply it to the client’s other invoice once it arrives",
+  "c5406.lost": "Can’t refund: the bank took this money back in a dispute",
   "cn.doc.title": "Credit memo",
   "c5093.next": "Will be applied to the next invoice",
   "c5093.then.client": "The company will refund the credit or apply it to an invoice",
