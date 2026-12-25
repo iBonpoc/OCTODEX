@@ -9,7 +9,7 @@
  */
 import type { Op } from "@/cloud/ops";
 import type { PurchaseOrder } from "./types";
-import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
+import { PO_LINE_SNAPSHOT, poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable } from "@/features/purchaseOrders";
 
 export type PoOp = Extract<Op, { k: "po.save" | "po.receive" }>;
@@ -39,11 +39,15 @@ const same = (key: string, mine: unknown, theirs: unknown): boolean => {
   // the server writes a time its own way (+00:00, no trailing zeros)
   if (key === "sent_at") return Date.parse(String(mine)) === Date.parse(String(theirs));
   if (key === "qty") return sameQty(mine, theirs);
+  // #5318: numeric(14, 4) both ways
+  if (key === "pack_size") return Number(mine) === Number(theirs);
   // the receiving statuses are po_receive's: a save never moves an order between them (t26_po_guard)
   if (key === "status" && RECEIVING.includes(String(mine))) return RECEIVING.includes(String(theirs));
   return String(mine) === String(theirs);
 };
-const sameRow = (mine: Record<string, unknown>, theirs: Record<string, unknown>) => Object.entries(mine).every(([k, x]) => same(k, x, theirs[k]));
+/** #5318: a server before 20261226290000 has no such columns (the row was read whole: not there at all) — nothing to compare */
+const notYet = (key: string, theirs: Record<string, unknown>) => !(key in theirs) && (PO_LINE_SNAPSHOT as readonly string[]).includes(key);
+const sameRow = (mine: Record<string, unknown>, theirs: Record<string, unknown>) => Object.entries(mine).every(([k, x]) => notYet(k, theirs) || same(k, x, theirs[k]));
 
 /** the order's lines on the server are the ones this save writes */
 export const poLinesAreThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean =>

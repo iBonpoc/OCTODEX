@@ -3,7 +3,7 @@
  * Cloud: public.portal_estimate / public.portal_accept (security definer, anon) — no costs ever leave the server.
  * Demo: the same shape built from the data on this device (the contractor shows the page to the client).
  */
-import { addressRest, joinAddress } from "@/features/addressLine";
+import { addressRest, joinAddress, storedAddress } from "@/features/addressLine";
 import { contractParts } from "@/features/changeOrder/contractParts";
 import { jobCreditCents } from "@/features/contractKind";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
@@ -108,6 +108,7 @@ export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" 
 
 export function fromRaw(r: Raw): PortalData {
   const p = r.property ?? {};
+  const at = storedAddress({ street: p.address, city: p.city, state: p.state, zip: p.zip });
   const lang: DocLang = r.doc_language === "es" || r.doc_language === "ru" ? r.doc_language : "en";
   // the defaults by language from the server (none from an older one: the old single text is the English one)
   const defaults = { estimate: { validDays: 0, depositBps: null, terms: r.company?.terms, termsByLang: termsByLangFrom(r.company?.terms_by_lang) } };
@@ -131,7 +132,8 @@ export function fromRaw(r: Raw): PortalData {
     countersign: r.countersign
       ? { signerName: r.countersign.signer_name, signerTitle: r.countersign.signer_title ?? undefined, his: r.countersign.his ?? undefined, signedAt: r.countersign.signed_at, signature: r.countersign.signature_svg }
       : null,
-    property: { address: p.address ?? "", city: addressRest(p.address, p.city, [p.state, p.zip].filter(Boolean).join(" ")) },
+    // #5331: the server's «—» is no address — not on the client's page, nor in the PDF
+    property: { address: at.address, city: addressRest(at.address, at.city) },
     approval: r.approval
       ? {
           optionId: r.approval.option_id, addonIds: r.approval.selection?.addon_ids ?? [], signerName: r.approval.signer_name,

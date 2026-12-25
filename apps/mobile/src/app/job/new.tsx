@@ -1,3 +1,4 @@
+import { useHelp } from "@/features/help/useHelp";
 import { startAllowed } from "@/features/schedule";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { useMemo, useRef, useState } from "react";
@@ -38,6 +39,7 @@ export default function NewJob() {
   const store = useStore();
   const { db } = store;
   const { t } = useI18n();
+  const help = useHelp("jobNew");
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const [notifyId, setNotifyId] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export default function NewJob() {
   const newAddress = newClient || propertyId === NEW;
   const client = newClient ? undefined : db.customers.find((c) => c.id === customerId);
   const props = client ? db.properties.filter((p) => p.customerId === client.id) : [];
-  const addressItems = [...props.map((p) => ({ key: p.id as string, label: p.address })), { key: NEW as string, label: t("job3.new.newAddress") }];
+  const addressItems = [...props.map((p) => ({ key: p.id as string, label: p.address || p.city || t("lead.noAddress") })), { key: NEW as string, label: t("job3.new.newAddress") }];
   const rows = useMemo(
     () =>
       db.customers
@@ -178,7 +180,7 @@ export default function NewJob() {
 
   return (
     <>
-    <Screen form title={t("job3.newJob")} back={guard.back}>
+    <Screen form title={t("job3.newJob")} help={help} back={guard.back}>
       <SectionTitle title={t("job3.new.client")} required />
       {client ? (
         <Card>
