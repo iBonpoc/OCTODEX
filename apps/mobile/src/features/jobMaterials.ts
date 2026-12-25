@@ -2,11 +2,11 @@
  * The materials of a job (docs/specs/90 §3.1, §3.9, #5318): for each — how much is needed, our own, ordered already, still to order. The
  * need is counted (the estimate and the module), the decision is kept (jobMaterialRecord), the arithmetic is the engine's (orderNeed). Pure.
  */
-import { orderNeed, type OrderNeed } from "@octo/estimating-engine";
+import { orderNeed, packsToUnits, type OrderNeed } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, JobMaterial } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
-import { decisionsOf, jobMaterialId, needKey, normVariant, QTY_MAX, qtyFits, variantFits, type Decision, type Variant } from "./jobMaterialRecord";
-import { needPackSize, needsOfJob, needUnits, ordersOfJob, type ModulePurchaseLine } from "./purchaseOrders";
+import { ANSWER_LINES_MAX, decisionsOf, jobMaterialId, needKey, normVariant, QTY_MAX, qtyFits, variantFits, type Decision, type Variant } from "./jobMaterialRecord";
+import { needPackSize, needsOfJob, needUnits, ordersOfJob, type ModulePurchaseLine, type Need } from "./purchaseOrders";
 
 export interface JobMaterialRow extends OrderNeed {
   key: string;
@@ -22,50 +22,79 @@ export interface JobMaterialRow extends OrderNeed {
   /** orders whose line does not say how much it is of (no variant, or no pack: «check the pack», or made before they were kept): «check the
    *  earlier order» — never subtracted silently */
   checkOrderIds: ID[];
+  /** …and those lines: an answer (JobMaterial.ordered) names them */
+  checkLineIds: ID[];
+  /** false — there is an earlier order nobody has answered about: `order` and `packs` are not to be offered as the number */
+  ready: boolean;
+  /** «in order PO-…»: the lines `ordered` is made of (an answered earlier order is not here: its number is `checkOrderIds`) */
+  inOrders: InOrder[];
+}
+export interface InOrder {
+  orderId: ID;
+  lineId: ID;
+  number?: string;
+  /** in the item's own unit */
+  qty: string;
 }
 
 /** a line of an order → its need's key; no key — it cannot be told (an item with variants, none in the line) */
-function lineKey(db: Pick<DB, "catalog">, l: { catalogItemId?: ID; variant?: Variant }): { itemId: ID; key?: string } | undefined {
+export function lineKey(db: Pick<DB, "catalog">, l: { catalogItemId?: ID; variant?: Variant }): { item: CatalogItem; key?: string } | undefined {
   const found = db.catalog.find((c) => c.id === l.catalogItemId);
   if (!found) return undefined;
   const r = resolveMerged(db.catalog, found);
   const v = normVariant(l.variant) ?? r.variant;
-  if (!v && Object.keys(r.item.variants ?? {}).length) return { itemId: r.item.id };
-  return { itemId: r.item.id, key: needKey(r.item.id, v) };
+  if (!v && Object.keys(r.item.variants ?? {}).length) return { item: r.item };
+  return { item: r.item, key: needKey(r.item.id, v) };
 }
+
+/** items a need of the job names no variant of: «colour not set» in the need as in the line is the same material */
+export const unsetItems = (needs: readonly Need[]): ReadonlySet<ID> => new Set(needs.filter((n) => !n.variant).map((n) => n.item.id));
 
 /** the job's materials with what is decided and what is ordered (of a cancelled order — only what came) */
 export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]): JobMaterialRow[] {
   const decisions = decisionsOf(db, jobId);
   const orders = ordersOfJob(db, jobId);
   const needs = needsOfJob(db, jobId, moduleLines);
-  // «colour not set» in the need as in the line: the same material, and no question for the item's other colours
-  const unset = new Set(needs.filter((n) => !n.variant).map((n) => n.item.id));
+  const unset = unsetItems(needs);
   return needs.flatMap((n) => {
     const key = needKey(n.item.id, n.variant);
     const decision = decisions.get(key);
-    const ordered: { qty: string; packSize?: string }[] = [];
+    const ordered: { qty: string; packSize: string }[] = [];
+    const inOrders: InOrder[] = [];
     const draftIds = new Set<ID>();
     const checkOrderIds = new Set<ID>();
-    for (const o of orders) for (const l of o.lines) {
-      const found = lineKey(db, l);
-      if (!found || found.itemId !== n.item.id) continue;
-      const lKey = found.key ?? (unset.has(found.itemId) ? needKey(found.itemId) : undefined);
-      if (lKey !== undefined && lKey !== key) continue;
-      const qty = o.status === "cancelled" ? l.receivedQty : l.qty;
-      if (o.status === "draft") draftIds.add(o.id);
-      else if (Number(qty) === 0) continue;
-      else if (lKey === undefined || l.packSize === undefined) checkOrderIds.add(o.id);
-      else ordered.push({ qty, packSize: l.packSize });
-    }
+    const checkLineIds: ID[] = [];
     try {
+      for (const o of orders) for (const l of o.lines) {
+        const found = lineKey(db, l);
+        if (!found || found.item.id !== n.item.id) continue;
+        // …and no question for the item's other colours
+        const lKey = found.key ?? (unset.has(found.item.id) ? needKey(found.item.id) : undefined);
+        if (lKey !== undefined && lKey !== key) continue;
+        const qty = o.status === "cancelled" ? l.receivedQty : l.qty;
+        if (o.status === "draft") draftIds.add(o.id);
+        else if (Number(qty) === 0) continue;
+        else if (lKey === undefined || l.packSize === undefined) {
+          checkOrderIds.add(o.id);
+          checkLineIds.push(l.id);
+        } else {
+          ordered.push({ qty, packSize: l.packSize });
+          inOrders.push({ orderId: o.id, lineId: l.id, ...(o.number ? { number: o.number } : {}), qty: packsToUnits(qty, l.packSize) });
+        }
+      }
       const need = needUnits(n);
       if (Number(need) === 0) return [];
       const skipped = decision?.skipped ?? false;
+      // the answer holds for exactly the lines it was given about: another unclear line, or one of them gone — asked again
+      const said = decision?.ordered;
+      const answered = !!said && checkLineIds.length === new Set(said.lineIds).size && checkLineIds.every((id) => said.lineIds.includes(id));
+      const ready = !checkLineIds.length || answered;
+      // one lump: nobody knows its packs, so it is «too much» only when all of it is
+      if (checkLineIds.length && answered && Number(said.qty) > 0) ordered.push({ qty: "1", packSize: said.qty });
       return [{
         key, item: n.item, ...(n.variant ? { variant: n.variant } : {}), need, skipped, ...(decision ? { decision } : {}),
         ...orderNeed({ need, own: decision?.ownQty ?? "0", skipped, ordered, packSize: needPackSize(n) }),
-        draftIds: [...draftIds], checkOrderIds: [...checkOrderIds],
+        ready, inOrders, draftIds: [...draftIds], checkOrderIds: [...checkOrderIds], checkLineIds,
       }];
     } catch {
       // a bad quantity of one line: the rest of the list stands (as draftsForJob)
@@ -91,10 +120,26 @@ export function decide(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], wha
   const ownQty = d.skipped ? "0" : String(d.ownQty ?? "0").trim();
   if (!qtyFits(ownQty) || Number(ownQty) > Number(row.need) || Number(row.need) > QTY_MAX) return { ok: false, reason: "bad_quantity" };
   const from = row.decision?.from ?? [];
-  if (!d.skipped && Number(ownQty) === 0) return { ok: true, gone: from };
+  // …unless it holds the answer about the earlier orders: that is said once
+  const ordered = row.decision?.ordered;
+  if (!d.skipped && Number(ownQty) === 0 && !ordered) return { ok: true, gone: from };
   const save: JobMaterial = {
     id: jobMaterialId(jobId, row.item.id, row.variant), jobId, catalogItemId: row.item.id, ...(row.variant ? { variant: row.variant } : {}),
-    ownQty, skipped: !!d.skipped, needSeen: row.need,
+    ownQty, skipped: !!d.skipped, needSeen: row.need, ...(ordered ? { ordered } : {}),
   };
   return { ok: true, save, gone: from.filter((m) => m.id !== save.id) };
+}
+
+/** the answer about the earlier orders of a material (row.checkLineIds): `qty` of it is in them, "0" — do not count them. The rest of the
+ *  decision stays. "not_needed" — also when there is nothing to answer about */
+export function answerEarlier(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], what: { catalogItemId: ID; variant?: Variant }, qty: string): Decided {
+  const key = needKey(what.catalogItemId, normVariant(what.variant));
+  const row = jobMaterialRows(db, jobId, moduleLines).find((r) => r.key === key);
+  if (!row || !row.checkLineIds.length || (row.variant && !variantFits(row.variant))) return { ok: false, reason: "not_needed" };
+  if (!qtyFits(qty.trim()) || row.checkLineIds.length > ANSWER_LINES_MAX || Number(row.need) > QTY_MAX) return { ok: false, reason: "bad_quantity" };
+  const save: JobMaterial = {
+    id: jobMaterialId(jobId, row.item.id, row.variant), jobId, catalogItemId: row.item.id, ...(row.variant ? { variant: row.variant } : {}),
+    ownQty: row.decision?.ownQty ?? "0", skipped: row.skipped, needSeen: row.decision?.needSeen ?? row.need, ordered: { qty: qty.trim(), lineIds: row.checkLineIds },
+  };
+  return { ok: true, save, gone: (row.decision?.from ?? []).filter((m) => m.id !== save.id) };
 }

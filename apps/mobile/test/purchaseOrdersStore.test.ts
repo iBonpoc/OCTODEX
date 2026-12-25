@@ -63,7 +63,11 @@ type Value = {
   mode: string;
   refresh: () => Promise<void>;
   setOnline: (on: boolean) => void;
-  makeJobOrders: (jobId: string) => { ids: string[]; made: number; undo: () => void };
+  makeJobOrders: (jobId: string) => { ids: string[]; made: number; updated: number; waits: string[]; undo: () => boolean | undefined };
+  syncJobDrafts: (jobId: string) => { ok: true; updated: number; gone: string[]; undo: () => boolean | undefined } | { ok: false; reason: string };
+  settleDraftLine: (orderId: string, lineId: string, how: "update" | "keep") => { ok: boolean; reason?: string };
+  answerEarlierOrders: (jobId: string, what: { catalogItemId: string }, qty: string) => { ok: boolean; reason?: string };
+  jobOrderPlan: (jobId: string) => { behind: { orderId: string; lineId: string; now: string }[]; rows: { ready: boolean; order: string }[] };
   savePurchaseOrder: (o: PurchaseOrder) => () => void;
   setJobMaterial: (jobId: string, what: { catalogItemId: string }, d: { ownQty?: string; skipped?: boolean }) => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   sendPurchaseOrder: (id: string) => boolean;
@@ -225,7 +229,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
     valueOf(r).makeJobOrders(JOB);
     await settle();
-    expect(orders(r)[0]!.lines).toMatchObject([{ qty: "1", bomQty: "65", packSize: "50" }]);
+    expect(orders(r)[0]!.lines).toMatchObject([{ qty: "1", bomQty: "45", packSize: "50" }]);
     await drain();
     expect(server.sends.map((s) => s.op.k)).toEqual(["job.material", "po.save"]);
     expect(server.sends[0]!.op).toMatchObject({ jobId: JOB, save: { catalogItemId: ITEM, ownQty: "20", needSeen: "65" }, gone: [] });
@@ -330,4 +334,127 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     expect(mats(r)).toEqual([[ITEM, "7", false]]);
   }, 30000);
+
+  // #5318 PR 90-3: the drafts follow the need
+  const qtyOf = (r: Root<P>) => orders(r).map((o) => [o.status, ...o.lines.map((l) => l.qty)]);
+  const withNeed = (quantity: string): Partial<DB> => {
+    const db = company();
+    const e = db.estimates[0]!;
+    return { estimates: [{ ...e, doc: { ...e.doc!, options: e.doc!.options.map((x) => ({ ...x, lines: x.lines.map((l) => ({ ...l, quantity })) })) } } as Estimate, ...db.estimates.slice(1)] };
+  };
+  it("PR 90-3: a decision changes the open draft at once, one «Вернуть» for both; sent — «Заказать» orders nothing twice", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "2"]]);
+    const undo = undoOf(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" }));
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "1"]]);
+    expect(undo()).toBe(true);
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "2"]]);
+    expect(mats(r)).toEqual([]);
+    valueOf(r).sendPurchaseOrder(orders(r)[0]!.id);
+    await settle();
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [], made: 0, updated: 0, waits: [] });
+    expect(orders(r)).toHaveLength(1);
+  });
+  it("PR 90-3: the estimate grew: the draft follows; the same again — nothing is sent; a sent order — a new draft with the rest", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await drain();
+    const mine = orders(r);
+    await readNow(r, { ...withNeed("165"), purchaseOrders: mine });
+    expect(valueOf(r).syncJobDrafts(JOB)).toMatchObject({ ok: true, updated: 1, gone: [] });
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "4"]]);
+    await drain();
+    const sent = server.sends.length;
+    expect(valueOf(r).syncJobDrafts(JOB)).toMatchObject({ ok: true, updated: 0 });
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ made: 0, updated: 0, ids: [mine[0]!.id] });
+    await tick();
+    expect(server.sends).toHaveLength(sent);
+    valueOf(r).sendPurchaseOrder(mine[0]!.id);
+    await drain();
+    await readNow(r, { ...withNeed("265"), purchaseOrders: orders(r) });
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ made: 1, updated: 0 });
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "2"], ["sent", "4"]]);
+  }, 60000);
+  it("PR 90-3: his own number is not touched: said, and «update» / «keep»", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await settle();
+    const cur = orders(r)[0]!;
+    valueOf(r).savePurchaseOrder({ ...cur, lines: [{ ...cur.lines[0]!, qty: "9" }] });
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "9"]]);
+    const [b] = valueOf(r).jobOrderPlan(JOB).behind;
+    expect(b).toMatchObject({ now: "1" });
+    expect(valueOf(r).settleDraftLine(b!.orderId, "none", "update")).toEqual({ ok: false, reason: "not_behind" });
+    expect(valueOf(r).settleDraftLine(b!.orderId, b!.lineId, "update")).toMatchObject({ ok: true });
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "1"]]);
+  });
+  it("PR 90-3: the basket in a draft is «do not order»: it does not come back; «Вернуть» brings the line and the decision back", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await settle();
+    const o = orders(r)[0]!;
+    const undo = valueOf(r).savePurchaseOrder({ ...o, lines: [] }) as () => boolean | undefined;
+    await settle();
+    expect(mats(r)).toEqual([[ITEM, "0", true]]);
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [], made: 0, updated: 0 });
+    expect(undo()).toBe(true);
+    await settle();
+    expect(mats(r)).toEqual([]);
+    expect(qtyOf(r)).toEqual([["draft", "2"]]);
+    // …and later, from the list: «order it» — the line is in the draft again
+    valueOf(r).savePurchaseOrder({ ...orders(r)[0]!, lines: [] });
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { skipped: false });
+    await settle();
+    expect(qtyOf(r)).toEqual([["draft", "2"]]);
+  });
+  it("PR 90-3: the other phone's draft of the same (both without a network): one stays, one goes, nothing twice", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await drain();
+    const mine = orders(r)[0]!;
+    const theirs = { ...mine, id: "00000000-0000-4000-8000-0000000007e9", createdAt: "2020-01-01T00:00:00Z", lines: mine.lines.map((l) => ({ ...l, id: "00000000-0000-4000-8000-0000000007f9" })) };
+    await readNow(r, { purchaseOrders: [mine, theirs] });
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [theirs.id], made: 0, updated: 1 });
+    await settle();
+    expect(orders(r).map((o) => [o.id, o.status, o.lines.length])).toEqual([[mine.id, "cancelled", 0], [theirs.id, "draft", 1]]);
+  }, 30000);
+  it("PR 90-3: an earlier order that does not say how much: not ordered until answered", async () => {
+    const old = { id: "00000000-0000-4000-8000-0000000007e8", jobId: JOB, supplierId: S1, status: "sent", revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t",
+      lines: [{ id: "00000000-0000-4000-8000-0000000007f8", position: 0, catalogItemId: ITEM, name: "Hanger (test)", qty: "1", unit: "box", receivedQty: "0", checkPack: true }] } as PurchaseOrder;
+    const r = await signedIn({ purchaseOrders: [old] });
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [], waits: [ITEM] });
+    expect(valueOf(r).answerEarlierOrders(JOB, { catalogItemId: ITEM }, "50")).toMatchObject({ ok: true });
+    await settle();
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ made: 1, waits: [] });
+    await settle();
+    expect(orders(r)[0]!.lines).toMatchObject([{ qty: "1", bomQty: "15" }]);
+    await drain();
+    expect(server.sends[0]!.op).toMatchObject({ k: "job.material", save: { ownQty: "0", ordered: { qty: "50", lineIds: [old.lines[0]!.id] } } });
+  }, 30000);
+  it("PR 90-3: the drafts are left as they are: the tech, an older server, no estimate here, the job is done", async () => {
+    const db = company();
+    const draft = { id: "00000000-0000-4000-8000-0000000007e7", jobId: JOB, supplierId: S1, status: "draft", revision: 0, fulfillment: "pickup", printPrices: false, createdAt: "t",
+      lines: [{ id: "00000000-0000-4000-8000-0000000007f7", position: 0, catalogItemId: ITEM, name: "Hanger (test)", qty: "1", bomQty: "40", unit: "box", receivedQty: "0", checkPack: false, packSize: "50" }] } as PurchaseOrder;
+    for (const [over, role, reason] of [
+      [{}, "tech", "role"], [{ purchaseOrdersLegacy: true }, "owner", "old_server"], [{ estimates: [] }, "owner", "need_unknown"],
+      [{ jobs: [{ ...db.jobs[0]!, status: "done" }] }, "owner", "job_closed"],
+    ] as const) {
+      const r = await signedIn({ purchaseOrders: [draft], ...(over as Partial<DB>) }, role);
+      expect(valueOf(r).syncJobDrafts(JOB)).toEqual({ ok: false, reason });
+      if (role === "owner") valueOf(r).makeJobOrders(JOB);
+      await settle();
+      expect(orders(r).find((o) => o.id === draft.id)!.lines, reason).toEqual(draft.lines);
+      root?.unmount();
+      root = null;
+    }
+  });
 });

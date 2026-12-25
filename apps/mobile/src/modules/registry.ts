@@ -518,6 +518,28 @@ export function modulePurchaseLines(db: import("@/data/types").DB, jobId: string
 }
 
 /**
+ * #5318: the module's part of the job's order can be told now. No — a module that failed, whose data is not on the phone (`cloud`), or
+ * that is not usable but has parts for this job (its trial ended): what is missing then is not «not needed any more», and a draft made
+ * with it stays as it is.
+ */
+export function modulePurchaseKnown(db: import("@/data/types").DB, jobId: string, cloud: boolean, now = Date.now()): boolean {
+  const job = db.jobs.find((j) => j.id === jobId);
+  if (!job) return false;
+  return allModules().every((d) => {
+    if (!d.purchaseLines || !db.company?.modules?.[d.key]) return true;
+    const data = db.moduleData?.[d.key];
+    try {
+      if (!moduleActive(db.company, d.key, now)) return !d.purchaseLines(job, db, data).length;
+      if (cloud && d.load && data === undefined) return false;
+      d.purchaseLines(job, db, data);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
  * every loading module's data the company has (spec 33 П21): modules with a load and a row in company_modules. A read
  * that fails leaves its key out — keepModuleData then keeps the phone's copy.
  */

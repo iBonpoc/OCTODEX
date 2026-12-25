@@ -916,7 +916,7 @@ export interface PurchaseOrderLine {
   /** a module's words (colour, width) */
   note?: string;
   /** the quantity in the item's own unit (from the job), decimal text */
-  bomQty?: string;
+  bomQty?: string; // #5318: what was to be ordered when the line was counted, in the item's unit; absent — added by hand
   /** packs of the purchase unit to buy, decimal text */
   qty: string;
   unit: string;
@@ -945,6 +945,9 @@ export interface JobMaterial {
   skipped: boolean;
   /** how much the job needed when it was decided */
   needSeen: string;
+  /** #5318 PR 90-3: the answer about the earlier orders whose lines do not say how much they are of: `qty` of this material (the item's unit)
+   *  is in them, all together; "0" — do not count them. Holds for exactly these lines; absent — not answered */
+  ordered?: { qty: string; lineIds: ID[] };
 }
 export interface PurchaseOrder {
   id: ID;

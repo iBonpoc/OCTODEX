@@ -932,7 +932,12 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     // another phone's decision about the same material, is the same row (the last one wins)
     case "job.material": {
       const at = new Date().toISOString();
-      return run(supabase.from("job_materials").upsert([...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))], { onConflict: JOB_MATERIAL_KEY }));
+      const rows = [...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))];
+      const put = (rs: Record<string, unknown>[]) => supabase.from("job_materials").upsert(rs, { onConflict: JOB_MATERIAL_KEY });
+      const r = await put(rows);
+      // a server before 20261226340000: the decision without the answer about the earlier orders (it is asked again)
+      const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703") && rows.some((x) => "ordered_qty" in x);
+      return run(old ? put(rows.map(({ ordered_qty: _q, ordered_line_ids: _l, ...x }) => x)) : Promise.resolve(r));
     }
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {

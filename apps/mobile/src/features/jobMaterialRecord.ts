@@ -27,6 +27,8 @@ export interface Decision {
   ownQty: string;
   skipped: boolean;
   needSeen: string;
+  /** the answer about the earlier orders (types.ts JobMaterial.ordered) */
+  ordered?: { qty: string; lineIds: ID[] };
   from: JobMaterial[];
 }
 
@@ -46,7 +48,11 @@ export function decisionsOf(db: Pick<DB, "jobMaterials" | "catalog">, jobId: ID)
   }
   return new Map([...by].map(([k, from]) => {
     const open = from.filter((m) => !m.skipped);
-    return [k, { ownQty: sumQty(open.map((m) => m.ownQty)), skipped: !open.length, needSeen: sumQty(from.map((m) => m.needSeen)), from }];
+    const said = from.flatMap((m) => (m.ordered ? [m.ordered] : []));
+    return [k, {
+      ownQty: sumQty(open.map((m) => m.ownQty)), skipped: !open.length, needSeen: sumQty(from.map((m) => m.needSeen)),
+      ...(said.length ? { ordered: { qty: sumQty(said.map((x) => x.qty)), lineIds: [...new Set(said.flatMap((x) => x.lineIds))] } } : {}), from,
+    }];
   }));
 }
 
@@ -54,7 +60,13 @@ export function decisionsOf(db: Pick<DB, "jobMaterials" | "catalog">, jobId: ID)
 export const jobMaterialToRow = (m: JobMaterial, companyId: string, gone: string | null = null): Record<string, unknown> => ({
   company_id: companyId, job_id: m.jobId, item_id: m.catalogItemId, variant_attr: m.variant?.attr ?? "", variant_value: m.variant?.value ?? "",
   own_qty: m.ownQty, skipped: m.skipped, need_seen: m.needSeen, deleted_at: gone,
+  // only an answer this phone knows: a copy without one never clears another phone's
+  ...(m.ordered ? { ordered_qty: m.ordered.qty, ordered_line_ids: m.ordered.lineIds } : {}),
 });
+/** the columns of 20261226340000 — a server before it has none */
+export const JOB_MATERIAL_ANSWER = ["ordered_qty", "ordered_line_ids"] as const;
+/** how many lines one answer may name (the server's check) */
+export const ANSWER_LINES_MAX = 200;
 /** the columns of the upsert's key */
 export const JOB_MATERIAL_KEY = "company_id,job_id,item_id,variant_attr,variant_value";
 export const JOB_MATERIAL_COLS = "id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen";
@@ -66,5 +78,7 @@ export function jobMaterialFromRow(r: Record<string, unknown>): JobMaterial {
   return {
     id: jobMaterialId(jobId, catalogItemId, variant), jobId, catalogItemId, ...(variant ? { variant } : {}),
     ownQty: String(Number(r.own_qty ?? 0)), skipped: r.skipped === true, needSeen: String(Number(r.need_seen ?? 0)),
+    ...(r.ordered_qty !== null && r.ordered_qty !== undefined && Array.isArray(r.ordered_line_ids)
+      ? { ordered: { qty: String(Number(r.ordered_qty)), lineIds: r.ordered_line_ids.map(String) } } : {}),
   };
 }

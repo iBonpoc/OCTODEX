@@ -11,13 +11,14 @@ const rows: Record<string, Record<string, unknown>[]> = {
   purchase_orders: [{ id: "po-1", job_id: "j-1", status: "sent", revision: 1, created_at: "2026-12-24T00:00:00Z", row_version: 2 }],
 };
 const LINE = { id: "l-1", po_id: "po-1", position: 0, catalog_item_id: "i-1", name: "Coil (test)", qty: "2.000", unit: "roll", received_qty: "0", check_pack: false };
-const srv = { noColumns: null as string | null, materials: null as Answer | null, lineReads: [] as string[] };
+const srv = { noAnswer: false, noColumns: null as string | null, materials: null as Answer | null, lineReads: [] as string[] };
 function builder(table: string) {
   const b: Record<string, unknown> = {};
   let cols = "";
   b.select = (c?: string) => ((cols = c ?? "*"), b);
   for (const m of ["eq", "is", "order", "limit", "in", "not", "range", "gte"]) b[m] = () => b;
   const answer = (): Answer => {
+    if (table === "job_materials" && srv.noAnswer && cols.includes("ordered_qty")) return { data: null, error: { code: "42703", message: "no column" } };
     if (table === "job_materials" && srv.materials) return srv.materials;
     if (table === "purchase_order_lines") {
       srv.lineReads.push(cols);
@@ -34,7 +35,7 @@ vi.mock("../src/cloud/client", () => ({
 }));
 import { loadCompanyDB } from "../src/cloud/repo";
 
-beforeEach(() => Object.assign(srv, { noColumns: null, materials: null, lineReads: [] }));
+beforeEach(() => Object.assign(srv, { noAnswer: false, noColumns: null, materials: null, lineReads: [] }));
 
 describe("unit:repoJobMaterials — #5318", () => {
   it("the decisions, the variant and the pack are read", async () => {
@@ -43,6 +44,18 @@ describe("unit:repoJobMaterials — #5318", () => {
     expect(db.jobMaterials).toEqual([{ id: "j-1|i-1|color=white", jobId: "j-1", catalogItemId: "i-1", variant: { attr: "color", value: "white" }, ownQty: "7", skipped: false, needSeen: "10" }]);
     expect(db).not.toHaveProperty("jobMaterialsLegacy");
     expect(db.purchaseOrders?.[0]?.lines[0]).toMatchObject({ variant: { attr: "color", value: "white" }, packSize: "50" });
+  });
+  it("the answer about the earlier orders is read; a server without its columns — the decisions as before", async () => {
+    const row = { id: "x", job_id: "j-1", item_id: "i-1", variant_attr: "", variant_value: "", own_qty: "0", skipped: false, need_seen: "10", ordered_qty: "20.0000", ordered_line_ids: ["l-1"] };
+    srv.materials = { data: [row], error: null };
+    expect((await loadCompanyDB("co-1", "u-me")).jobMaterials?.[0]?.ordered).toEqual({ qty: "20", lineIds: ["l-1"] });
+    const { ordered_qty: _q, ordered_line_ids: _l, ...old } = row;
+    srv.noAnswer = true;
+    srv.materials = { data: [old], error: null };
+    const db = await loadCompanyDB("co-1", "u-me");
+    expect(db.jobMaterials).toHaveLength(1);
+    expect(db.jobMaterials![0]).not.toHaveProperty("ordered");
+    expect(db).not.toHaveProperty("jobMaterialsLegacy");
   });
   it("a server without the columns: the orders are read as before, their lines without the variant and the pack", async () => {
     for (const code of ["42703", "PGRST204"]) {

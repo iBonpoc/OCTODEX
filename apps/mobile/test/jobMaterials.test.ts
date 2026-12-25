@@ -42,10 +42,10 @@ describe("unit:jobMaterials — the order", () => {
     expect(before.flatMap((g) => g.lines.map((l) => [l.name, l.qty, l.bomQty]))).toEqual([["box", "2", "65"], ["coil · white", "100", "100"], ["hanger", "10", "10"]]);
     expect(draftsForJob({ ...db, jobMaterials: [dec("hanger", { ownQty: "7" }, "other"), dec("box", { skipped: true }, "other")] }, "jM", [], true)).toEqual(before);
   });
-  it("С1/С2: our own is taken off before packs; the line remembers the whole need; all our own — no line", () => {
+  it("С1/С2: our own is taken off before packs; the line remembers what was to be ordered; all our own — no line", () => {
     const db = company([est("a", "hanger", "14"), est("c", "box", "65")], { jobMaterials: [dec("hanger", { ownQty: "6" }), dec("box", { ownQty: "20" })] });
     expect(qtys(db)).toEqual({ hanger: "8", box: "1" });
-    expect(draftsForJob(db, "jM", [], false).flatMap((g) => g.lines).find((l) => l.name === "hanger")!.bomQty).toBe("14");
+    expect(draftsForJob(db, "jM", [], false).flatMap((g) => g.lines).find((l) => l.name === "hanger")!.bomQty).toBe("8");
     expect(qtys({ ...db, jobMaterials: [dec("hanger", { ownQty: "14" })] })).toEqual({ box: "2" });
   });
   it("«do not order» leaves the line out; С3: back — the whole need again", () => {

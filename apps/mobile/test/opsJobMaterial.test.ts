@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 type Row = Record<string, unknown>;
-const srv = { rows: [] as Row[], calls: [] as { table: string; rows: Row[]; onConflict?: string }[], old: false };
+const srv = { noAnswer: false, rows: [] as Row[], calls: [] as { table: string; rows: Row[]; onConflict?: string }[], old: false };
 const from = (table: string) => {
   let res: unknown = { data: [], error: null, status: 200 };
   const c: Row = { then: (r: (v: unknown) => unknown) => Promise.resolve(res).then(r), maybeSingle: () => Promise.resolve({ data: null, error: null, status: 200 }) };
@@ -14,6 +14,7 @@ const from = (table: string) => {
     const rows = Array.isArray(b) ? b : [b];
     srv.calls.push({ table, rows, onConflict: o?.onConflict });
     if (srv.old && rows.some((r) => "variant_attr" in r || "pack_size" in r)) res = { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
+    else if (srv.noAnswer && rows.some((r) => "ordered_qty" in r)) res = { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
     else if (table === "job_materials") {
       const key = (r: Row) => o!.onConflict!.split(",").map((k) => r[k]).join("|");
       for (const r of rows) {
@@ -35,7 +36,7 @@ const op = (save: JobMaterial | undefined, gone: JobMaterial[] = []): Op => ({ k
 const line = (id: string, over: object = {}) => ({ id, position: 0, name: id, qty: "1", unit: "ea", receivedQty: "0", checkPack: false, ...over });
 const po = (...lines: ReturnType<typeof line>[]): Op => ({ k: "po.save", removedLineIds: [], order: { id: "po", status: "draft", revision: 0, fulfillment: "pickup", printPrices: false, createdAt: "t", lines } as PurchaseOrder });
 const lineCalls = () => srv.calls.filter((c) => c.table === "purchase_order_lines").map((c) => c.rows);
-beforeEach(() => Object.assign(srv, { rows: [], calls: [], old: false }));
+beforeEach(() => Object.assign(srv, { noAnswer: false, rows: [], calls: [], old: false }));
 
 describe("unit:opsJobMaterial", () => {
   it("a repeat after a lost answer and another phone: one row, the last decision", async () => {
@@ -60,6 +61,19 @@ describe("unit:opsJobMaterial", () => {
     await applyOp(op(m("3")), "c", "u1");
     expect(srv.rows).toHaveLength(1);
     expect(srv.rows[0]).toMatchObject({ own_qty: "3", deleted_at: null });
+  });
+  it("PR 90-3: the answer about the earlier orders goes with the decision; an older phone's save, and one that does not know it, keeps it", async () => {
+    await applyOp(op({ ...m("0"), ordered: { qty: "20", lineIds: ["l1"] } }), "c", "u1");
+    expect(srv.rows[0]).toMatchObject({ ordered_qty: "20", ordered_line_ids: ["l1"], deleted_at: null });
+    await applyOp(op(m("4")), "c", "u2");
+    expect(srv.rows).toHaveLength(1);
+    expect(srv.rows[0]).toMatchObject({ own_qty: "4", ordered_qty: "20", ordered_line_ids: ["l1"] });
+  });
+  it("PR 90-3: a server without the answer's columns takes the decision without it", async () => {
+    srv.noAnswer = true;
+    await applyOp(op({ ...m("4"), ordered: { qty: "20", lineIds: ["l1"] } }), "c", "u1");
+    expect(srv.rows).toMatchObject([{ own_qty: "4" }]);
+    expect(srv.rows[0]).not.toHaveProperty("ordered_qty");
   });
   it("lines with and without the colour are two requests", async () => {
     await applyOp(po(line("a", { variant: { attr: "color", value: "white" }, packSize: "10" }), line("b")), "c", "u");

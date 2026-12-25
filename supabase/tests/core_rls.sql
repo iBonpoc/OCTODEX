@@ -29564,4 +29564,48 @@ reset role;
 rollback;
 \echo 'T801 decisions about a job''s materials: one row, who reads and writes; the order line keeps its variant ok'
 
+-- ---------------------------------------------------------------- T805: the answer about the earlier orders of a material (spec 90 §4.1, #5318 PR 90-3)
+-- the office answers, an older phone's save keeps the answer, half an answer / NaN / too many lines are refused, the tech reads and writes nothing.
+begin;
+select tst.co_fix('805', false, 100000);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values (tst.co_id('805', 'c1'), tst.co_id('805', '01'), 'material', 'T805 coil', 'ft', 0);
+create function tst.t805_new(p_qty numeric, p_lines uuid[]) returns void language sql as $$
+  insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen, deleted_at, ordered_qty, ordered_line_ids)
+  values (tst.co_id('805', '01'), tst.co_id('805', '31'), tst.co_id('805', 'c1'), '', '', 0, false, 10, null, p_qty, p_lines)
+  on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set
+    own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at,
+    ordered_qty = excluded.ordered_qty, ordered_line_ids = excluded.ordered_line_ids;
+$$;
+grant execute on function tst.t805_new(numeric, uuid[]) to authenticated;
+select tst.co_as('805', '12'); set role authenticated;
+select tst.t805_new(4, array[tst.co_id('805', '71')]);
+select tst.t805_new(4, array[tst.co_id('805', '71')]);
+select tst.ok((select count(*) = 1 and bool_and(ordered_qty = 4 and ordered_line_ids = array[tst.co_id('805', '71')] and own_qty = 0 and deleted_at is null) from public.job_materials), 'T805 the answer, twice: one live row');
+-- an older phone: its save names no answer
+insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen, deleted_at)
+values (tst.co_id('805', '01'), tst.co_id('805', '31'), tst.co_id('805', 'c1'), '', '', 3, false, 10, null)
+on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at;
+select tst.ok((select own_qty = 3 and ordered_qty = 4 and cardinality(ordered_line_ids) = 1 from public.job_materials), 'T805 an older phone''s decision keeps the answer');
+select tst.t805_new(0, array(select gen_random_uuid() from generate_series(1, 200)));
+select tst.ok((select ordered_qty = 0 and cardinality(ordered_line_ids) = 200 from public.job_materials), 'T805 «do not count», 200 lines');
+select tst.fails_like($q$select tst.t805_new(1, array(select gen_random_uuid() from generate_series(1, 201)))$q$, '%job_materials_ordered_lines_check%', 'T805 not more than 200 lines');
+select tst.fails_like($q$select tst.t805_new(1, '{}')$q$, '%job_materials_ordered_lines_check%', 'T805 an answer about no line');
+select tst.fails_like($q$select tst.t805_new(1, array[null]::uuid[])$q$, '%job_materials_ordered_lines_check%', 'T805 a line that is not one');
+select tst.fails_like($q$select tst.t805_new('NaN', array[tst.co_id('805', '71')])$q$, '%job_materials_ordered_qty_check%', 'T805 not NaN');
+select tst.fails_like($q$select tst.t805_new(-1, array[tst.co_id('805', '71')])$q$, '%job_materials_ordered_qty_check%', 'T805 not less than nothing');
+select tst.fails_like($q$select tst.t805_new(1000000001, array[tst.co_id('805', '71')])$q$, '%job_materials_ordered_qty_check%', 'T805 an upper bound');
+select tst.fails_like($q$select tst.t805_new(1, null)$q$, '%job_materials_ordered_pair_check%', 'T805 a quantity without its lines');
+select tst.fails_like($q$select tst.t805_new(null, array[tst.co_id('805', '71')])$q$, '%job_materials_ordered_pair_check%', 'T805 lines without a quantity');
+-- the job's tech reads, answers nothing; sales — nothing
+reset role; select tst.co_as('805', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select ordered_qty from public.job_materials$q$) = 1, 'T805 the job''s tech reads it');
+select tst.fails_like($q$select tst.t805_new(9, array[tst.co_id('805', '71')])$q$, '%row-level security%', 'T805 …and does not answer');
+select tst.blocked($q$update public.job_materials set ordered_qty = 9$q$, 'T805 …nor changes the answer');
+reset role; select tst.co_as('805', '15'); set role authenticated;
+select tst.ok(tst.cnt($q$select ordered_qty from public.job_materials$q$) = 0, 'T805 sales reads nothing');
+select tst.fails_like($q$select tst.t805_new(9, array[tst.co_id('805', '71')])$q$, '%row-level security%', 'T805 …and answers nothing');
+reset role;
+rollback;
+\echo 'T805 the answer about the earlier orders ok'
+
 \echo 'ALL TESTS PASSED'

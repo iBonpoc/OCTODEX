@@ -131,7 +131,7 @@ const variantDataOf = (n: Need) => n.variant && n.item.variants?.[n.variant.attr
 export const needPackSize = (n: Need): string | null => variantDataOf(n)?.packSize ?? n.item.packSize ?? null;
 /** the need in the item's own unit; a module's packs — whole packs × the pack size (none: a pack is the unit) */
 export const needUnits = (n: Need): string =>
-  n.packed === undefined ? sumQty([n.qty]) : packsToUnits(purchasePacks(n.packed, "1").packs, needPackSize(n));
+  n.packed === undefined ? sumQty([n.qty]) : Number(n.packed) < 0.001 ? "0" : packsToUnits(purchasePacks(n.packed, "1").packs, needPackSize(n));
 
 /**
  * The drafts of a job (spec 37 §3): the core's material needs, a module's lines replacing the core's for the same item
@@ -141,24 +141,26 @@ export const needUnits = (n: Need): string =>
  * variant's code: none — «code not set», never the item's or another colour's (spec 33-price-key §11.4, audit 19.11 №2);
  * a line naming no variant of such an item — «not set», no code.
  * #5318 (spec 90): our own is taken off, a material «not to order» is left out. No decision about it — the line is exactly as before.
+ * `toOrder` (jobOrderPlan) — how much of each material is to be ordered, by the need's key, in the item's unit; not in it — no line.
  */
-export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], withCosts: boolean, words: OrderWords = PLAIN_WORDS): DraftGroup[] {
+export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], withCosts: boolean, words: OrderWords = PLAIN_WORDS, toOrder?: ReadonlyMap<string, string>): DraftGroup[] {
   const decisions = decisionsOf(db, jobId);
   const groups = new Map<string, DraftGroup>();
   for (const n of needsOfJob(db, jobId, moduleLines)) {
-    const decision = decisions.get(needKey(n.item.id, n.variant));
-    if (decision?.skipped) continue;
+    const nKey = needKey(n.item.id, n.variant);
+    const decision = decisions.get(nKey);
+    if (toOrder ? !toOrder.has(nKey) : decision?.skipped) continue;
     const attrs = n.item.variants ? Object.keys(n.item.variants) : [];
     const vAttr = attrs[0];
     const vd = variantDataOf(n);
     const packSize = needPackSize(n);
     let p: { packs: string; checkPack: boolean };
+    let units: string;
     try {
-      // a module's packs are whole packs too (director's check of #461 №7): rounded up, at least 0.001
-      if (decision && Number(decision.ownQty) > 0) {
-        const left = orderNeed({ need: needUnits(n), own: decision.ownQty, packSize });
-        p = { packs: left.packs, checkPack: n.packed === undefined && left.checkPack };
-      } else p = n.packed !== undefined ? (Number(n.packed) >= 0.001 ? purchasePacks(n.packed, "1") : { packs: "0", checkPack: false }) : purchasePacks(n.qty, packSize);
+      // a module's packs are whole packs too (director's check of #461 №7): rounded up, at least 0.001 (needUnits)
+      units = toOrder?.get(nKey) ?? orderNeed({ need: needUnits(n), own: decision?.ownQty ?? "0", packSize }).order;
+      const left = purchasePacks(units, packSize);
+      p = { packs: left.packs, checkPack: n.packed === undefined && left.checkPack };
     } catch {
       // a bad quantity (negative, empty) of one line does not stop the whole order (review SUP2-а №6)
       continue;
@@ -185,7 +187,8 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
       // none is written (never a made up 1): the line then reads «check the earlier order»
       ...(n.variant ? { variant: n.variant } : {}),
       ...(!p.checkPack && Number(packSize) > 0 ? { packSize: packSize! } : {}),
-      ...(n.packed === undefined ? { bomQty: n.qty } : {}),
+      // what the packs were counted from: a line whose packs are not these any more was changed by a person (lineIsCounted)
+      bomQty: units,
       ...(sku ? { supplierSku: sku } : {}),
       ...(note ? { note } : {}),
       ...(cost !== undefined ? { costCents: cost } : {}),
@@ -193,6 +196,17 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
     groups.set(key, g);
   }
   return [...groups.values()];
+}
+
+/** the line is as the app counted it: its packs are the ones its own quantity (bomQty) makes. Changed by hand, or added by hand — false.
+ *  `packSize` — the item's now, for a line made before the pack was kept in it */
+export function lineIsCounted(l: Pick<PurchaseOrderLine, "qty" | "bomQty" | "packSize">, packSize: string | null): boolean {
+  if (l.bomQty === undefined) return false;
+  try {
+    return Number(purchasePacks(l.bomQty, l.packSize ?? packSize).packs) === Number(l.qty);
+  } catch {
+    return false;
+  }
 }
 
 /** the expected cost of one pack without tax: the item's cost × its pack size, whole cents (round half up) */
@@ -245,11 +259,6 @@ export function statusAfterReceive(o: Pick<PurchaseOrder, "status" | "lines">): 
 /** the orders of a job, newest first */
 export function ordersOfJob(db: DB, jobId: ID): PurchaseOrder[] {
   return (db.purchaseOrders ?? []).filter((o) => o.jobId === jobId).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-}
-
-/** the open draft of a job and a supplier (a second «Заказ поставщику» opens it instead of making another) */
-export function openDraft(db: DB, jobId: ID, supplierId: ID | undefined): PurchaseOrder | undefined {
-  return ordersOfJob(db, jobId).find((o) => o.status === "draft" && (o.supplierId ?? "") === (supplierId ?? ""));
 }
 
 /** the expected total of an order without tax (who sees costs): Σ qty × cost a pack, whole cents */

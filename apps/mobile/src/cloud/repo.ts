@@ -22,7 +22,7 @@ import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { PO_LINE_SNAPSHOT, posFromRows } from "@/features/purchaseOrderRows";
-import { JOB_MATERIAL_COLS, jobMaterialFromRow } from "@/features/jobMaterialRecord";
+import { JOB_MATERIAL_ANSWER, JOB_MATERIAL_COLS, jobMaterialFromRow } from "@/features/jobMaterialRecord";
 import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
@@ -477,7 +477,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   });
   // #5318 (spec 90, migration 20261226290000): what was decided about the jobs' materials — the office all, a tech those of his jobs
   // (RLS). A server before the migration has no table: none, nothing written
-  const jobMaterialRead = await live<Row>("job_materials", JOB_MATERIAL_COLS).then((r) => r as Row[] | null, (e) => {
+  const jobMaterialRead = await live<Row>("job_materials", `${JOB_MATERIAL_COLS}, ${JOB_MATERIAL_ANSWER.join(", ")}`).catch((e: unknown) => {
+    // the answer about the earlier orders is newer (20261226340000)
+    const code = (e as { code?: string } | null)?.code;
+    if (code !== "42703" && code !== "PGRST204") throw e;
+    return live<Row>("job_materials", JOB_MATERIAL_COLS);
+  }).then((r) => r as Row[] | null, (e) => {
     if (isMissingTable(e)) return null;
     throw e;
   });

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate, Job, PurchaseOrder } from "../src/data/types";
-import { canEditOrders, canMove, canReceive, draftsForJob, fillCostsFromCatalog, jobMaterialNeeds, linesEditable, linesWithoutCost, openDraft, orderTotalCents, statusAfterReceive } from "../src/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, draftsForJob, fillCostsFromCatalog, jobMaterialNeeds, linesEditable, linesWithoutCost, orderTotalCents, statusAfterReceive } from "../src/features/purchaseOrders";
 import { posFromRows, poLineToRow, poToRow } from "../src/features/purchaseOrderRows";
 
 const mat = (id: string, over: Partial<CatalogItem> = {}): CatalogItem => ({ id, kind: "material", name: id, unit: "ea", priceCents: 0, costCents: 37, ...over });
@@ -73,7 +73,8 @@ describe("unit:purchaseOrders — what a job needs", () => {
     ], false);
     const all = g.flatMap((x) => x.lines);
     expect(all.find((l) => l.catalogItemId === "hanger")).toMatchObject({ qty: "3", note: "white" });
-    expect(all.find((l) => l.catalogItemId === "hanger")!.bomQty).toBeUndefined();
+    // #5318: 3 packs of 50 in the item's unit — the line says what it was counted from
+    expect(all.find((l) => l.catalogItemId === "hanger")!.bomQty).toBe("150");
     // an item without a supplier → the group without one (pick it in the order)
     expect(g.find((x) => !x.supplierId)!.lines[0]).toMatchObject({ catalogItemId: "loose", qty: "7", checkPack: true });
   });
@@ -92,13 +93,6 @@ describe("unit:purchaseOrders — what a job needs", () => {
   it("a bad quantity of one line leaves it out, the rest of the order is made (review SUP2-а №6)", () => {
     const all = draftsForJob(company(), "jP", [{ catalogItemId: "screw", qty: "-3" }, { catalogItemId: "loose", qty: "" }], false).flatMap((g) => g.lines);
     expect(all.map((l) => l.catalogItemId).sort()).toEqual(["hanger", "paint", "screw"]);
-  });
-  it("an open draft of the job and supplier is found (not doubled)", () => {
-    const o = { id: "o1", jobId: "jP", supplierId: "s1", status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: "t", lines: [] } as PurchaseOrder;
-    const db = { ...company(), purchaseOrders: [o] };
-    expect(openDraft(db, "jP", "s1")?.id).toBe("o1");
-    expect(openDraft(db, "jP", "s2")).toBeUndefined();
-    expect(openDraft({ ...db, purchaseOrders: [{ ...o, status: "sent" }] }, "jP", "s1")).toBeUndefined();
   });
 });
 
@@ -154,7 +148,7 @@ describe("unit:purchaseOrders — server rows", () => {
 
 describe("unit:purchaseOrders — slot S11g in the registry", () => {
   it("an active module's lines come to the core; a switched-off or failing one adds none", async () => {
-    const { registerModule, modulePurchaseLines } = await import("../src/modules/registry");
+    const { registerModule, modulePurchaseKnown, modulePurchaseLines } = await import("../src/modules/registry");
     registerModule({ key: "t37mod", titleKey: "sup.title", hintKey: "sup.help", trialDays: 7, priceCentsMonthly: 0, purchaseLines: (job: { id: string }) => [{ catalogItemId: "loose", qty: "3", note: job.id }] } as never);
     registerModule({ key: "t37bad", titleKey: "sup.title", hintKey: "sup.help", trialDays: 7, priceCentsMonthly: 0, purchaseLines: () => { throw new Error("x"); } } as never);
     const future = new Date(Date.now() + 5 * 86_400_000).toISOString();
@@ -162,6 +156,14 @@ describe("unit:purchaseOrders — slot S11g in the registry", () => {
     const on = (keys: string[]) => ({ ...base, company: { ...base.company!, modules: Object.fromEntries(keys.map((k) => [k, { enabled: true, trialEndsAt: future, settings: {}, rowVersion: 1 }])) } }) as DB;
     expect(modulePurchaseLines(on(["t37mod", "t37bad"]), "jP")).toEqual([{ catalogItemId: "loose", qty: "3", note: "jP" }]);
     expect(modulePurchaseLines(on([]), "jP")).toEqual([]);
+    // #5318: whether the module's part can be told: not when it failed, its data is not here, or it is off with parts of this job
+    registerModule({ key: "t37load", titleKey: "sup.title", hintKey: "sup.help", trialDays: 7, priceCentsMonthly: 0, load: async () => ({}), purchaseLines: () => [] } as never);
+    const known = (keys: string[], cloud = true, db = on(keys)) => modulePurchaseKnown(db, "jP", cloud);
+    expect([known([]), known(["t37mod"]), known(["t37bad"]), known(["t37load"]), known(["t37load"], false)]).toEqual([true, true, false, false, true]);
+    expect(known(["t37load"], true, { ...on(["t37load"]), moduleData: { t37load: {} } } as DB)).toBe(true);
+    const off = on(["t37mod"]);
+    off.company!.modules!.t37mod = { ...off.company!.modules!.t37mod!, enabled: false };
+    expect(known([], true, off)).toBe(false);
   });
 });
 

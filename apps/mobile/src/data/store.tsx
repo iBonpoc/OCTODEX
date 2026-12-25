@@ -105,7 +105,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -113,8 +113,9 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { decide, type DecideRefusal } from "@/features/jobMaterials";
-import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
+import { answerEarlier, decide, type Decided, type DecideRefusal } from "@/features/jobMaterials";
+import { droppedNeeds, needsKnown, planJobOrders, settledLine, type JobOrderPlan } from "@/features/jobOrderPlan";
+import { canEditOrders, canMove, canReceive, linesEditable, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -293,6 +294,9 @@ export interface BookAt {
 const peopleOf = (at: { techId: ID | null; assigneeIds?: ID[] }): ID[] => [...new Set(at.assigneeIds ?? (at.techId ? [at.techId] : []))];
 const isOpenLeadStatus = (s: LeadStatus) => s !== "won" && s !== "lost" && s !== "declined";
 
+/** #5318: why the drafts are left as they are: not the office; an older server; the need cannot be told now (the estimate has no chosen
+ *  option, a module's data is not here); the job is done */
+export type DraftsRefusal = "role" | "old_server" | "need_unknown" | "job_closed";
 interface StoreCtx {
   db: DB;
   mode: Mode;
@@ -688,12 +692,23 @@ interface StoreCtx {
   setSupplierActive: (id: ID, active: boolean) => GuardedUndo;
   /** spec 36: the supplier's purchase tax into its items that have another one (new estimate lines follow) */
   applySupplierTax: (id: ID) => GuardedUndo;
-  /** spec 37: the job's drafts per supplier (an open draft of that supplier is kept, not doubled); the ids to open */
-  makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; undo: Undo };
+  /** spec 37, #5318 (spec 90): the job's drafts per supplier — need − our own − ordered; the open ones are brought to the need, never doubled.
+   *  `ids` to open; `made` new, `updated` changed; `waits` — materials (row keys) with an earlier order not answered about: not ordered */
+  makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; updated: number; waits: string[]; undo: Undo };
+  /** #5318: what the job needs, has and has ordered, and how its drafts differ from it (jobOrderPlan) — for the list and the draft */
+  jobOrderPlan: (jobId: ID) => JobOrderPlan;
+  /** #5318: the job's open drafts follow the need (an estimate, a measurement, a decision, another phone's order changed); none is made.
+   *  Nothing to change — ok, updated 0. A screen calls it when it opens the list or a draft without unsaved edits */
+  syncJobDrafts: (jobId: ID) => { ok: false; reason: DraftsRefusal } | { ok: true; updated: number; gone: string[]; undo: Undo };
+  /** #5318: a line a person changed, and the need is another now (plan.behind): «update» or «keep» his */
+  settleDraftLine: (orderId: ID, lineId: ID, how: "update" | "keep") => { ok: false; reason: DraftsRefusal | "not_behind" } | { ok: true; undo: Undo };
+  /** #5318: how much of the material is in the earlier orders that do not say it (row.checkOrderIds), in the item's unit; "0" — do not count */
+  answerEarlierOrders: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, qty: string) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
   /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
-   *  whole, the decision is taken out; the office only. ok: false — nothing happened, and why */
+   *  whole, the decision is taken out; the open drafts follow at once; the office only. ok: false — nothing happened, and why */
   setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
-  /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order) */
+  /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order). #5318: a material of the job
+   *  taken out of its draft is decided «do not order» (spec 90 §3.1); one undo for both */
   savePurchaseOrder: (o: PurchaseOrder) => Undo;
   /** spec 37: sent — the supplier's snapshot, a new revision; false — not allowed (no supplier, no lines, a closed order) */
   sendPurchaseOrder: (id: ID) => boolean;
@@ -2363,6 +2378,53 @@ export function StoreProvider({
       },
       { k: "po.save", order: o, removedLineIds },
     );
+  };
+  /** #5318: how the job's order is counted on this phone */
+  const planOptions = () => {
+    const d = dbRef.current;
+    // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
+    const en = tFor("en");
+    return {
+      withCosts: keepCosts(d),
+      newId: uid,
+      words: {
+        variantNotSet: (w: string) => en("po.variantNotSet", { what: w }),
+        variantSkuNotSet: (w: string) => en("po.variantSkuNotSet", { what: w }),
+        attrWord: (attr: string) => variantWordOf(d, attr, (k) => en(k)),
+      },
+    };
+  };
+  const orderPlan = (jobId: ID): JobOrderPlan => planJobOrders(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), planOptions());
+  const draftsRefused = (jobId: ID): DraftsRefusal | null => {
+    const d = dbRef.current;
+    if (!canEditOrders(role)) return "role";
+    if (d.purchaseOrdersLegacy) return "old_server";
+    if (d.jobs.find((j) => j.id === jobId)?.status === "done") return "job_closed";
+    return needsKnown(d, jobId) && modulePurchaseKnown(d, jobId, modeRef.current === "cloud") ? null : "need_unknown";
+  };
+  /** a decision about a material of the job on the phone and to the server */
+  const writeDecision = (jobId: ID, r: Decided): { ok: false; reason: DecideRefusal } | { ok: true; undo: Undo } => {
+    if (!r.ok) return r;
+    const { save, gone } = r;
+    // nothing was decided and nothing is: as asked already
+    if (!save && !gone.length) return { ok: true, undo: noop };
+    const out = new Set(gone.map((m) => m.id));
+    const undo = mutate("job.material", (d) => {
+      const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
+      if (!save) return { ...d, jobMaterials: list };
+      return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
+    }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
+    return { ok: true, undo };
+  };
+  /** …and the open drafts follow it at once (one undo for both) */
+  const decideMaterial = (jobId: ID, make: (d: DB) => Decided): { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo } => {
+    const d0 = dbRef.current;
+    if (!canEditOrders(role)) return { ok: false, reason: "role" };
+    if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
+    const r = writeDecision(jobId, make(d0));
+    if (!r.ok || draftsRefused(jobId)) return r;
+    const change = orderPlan(jobId).change;
+    return change.length ? { ok: true, undo: undoTogether([r.undo, ...change.map((c) => putOrder(c.order, c.removed))]) } : r;
   };
   /**
    * spec 36: change several price-list items at once (a supplier's tax or its new name) — each a catalog.save with its
@@ -4067,25 +4129,15 @@ export function StoreProvider({
       },
       makeJobOrders: (jobId) => {
         const d0 = dbRef.current;
-        if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, undo: noop };
-        // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
-        const en = tFor("en");
-        const words = {
-          variantNotSet: (w: string) => en("po.variantNotSet", { what: w }),
-          variantSkuNotSet: (w: string) => en("po.variantSkuNotSet", { what: w }),
-          attrWord: (attr: string) => variantWordOf(d0, attr, (k) => en(k)),
-        };
-        const groups = draftsForJob(d0, jobId, modulePurchaseLines(d0, jobId), keepCosts(d0), words);
+        if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, updated: 0, waits: [], undo: noop };
+        const plan = orderPlan(jobId);
         const job = d0.jobs.find((j) => j.id === jobId);
         const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
+        // the need cannot be told: the drafts there are stay as they are
+        const change = draftsRefused(jobId) ? [] : plan.change;
+        const undos: Undo[] = change.map((c) => putOrder(c.order, c.removed));
         const ids: ID[] = [];
-        const undos: Undo[] = [];
-        for (const g of groups) {
-          const open = openDraft(dbRef.current, jobId, g.supplierId);
-          if (open) {
-            ids.push(open.id);
-            continue;
-          }
+        for (const g of plan.make) {
           const o: PurchaseOrder = {
             id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
             ...(g.supplierId ? { supplierId: g.supplierId } : {}),
@@ -4095,32 +4147,40 @@ export function StoreProvider({
           ids.push(o.id);
           undos.push(putOrder(o, []));
         }
-        return { ids, made: undos.length, undo: undoTogether(undos) };
+        return { ids: [...ids, ...plan.open], made: ids.length, updated: change.length, waits: plan.rows.filter((r) => !r.ready && !r.skipped).map((r) => r.key), undo: undoTogether(undos) };
       },
-      setJobMaterial: (jobId, what, decision) => {
-        const d0 = dbRef.current;
-        if (!canEditOrders(role)) return { ok: false, reason: "role" };
-        if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
-        const r = decide(d0, jobId, modulePurchaseLines(d0, jobId), what, decision);
-        if (!r.ok) return r;
-        const { save, gone } = r;
-        // nothing was decided and nothing is: as asked already
-        if (!save && !gone.length) return { ok: true, undo: noop };
-        const out = new Set(gone.map((m) => m.id));
-        const undo = mutate("job.material", (d) => {
-          const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
-          if (!save) return { ...d, jobMaterials: list };
-          return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
-        }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
-        return { ok: true, undo };
+      jobOrderPlan: orderPlan,
+      syncJobDrafts: (jobId) => {
+        const no = draftsRefused(jobId);
+        if (no) return { ok: false, reason: no };
+        const plan = orderPlan(jobId);
+        return { ok: true, updated: plan.change.length, gone: plan.gone, undo: plan.change.length ? undoTogether(plan.change.map((c) => putOrder(c.order, c.removed))) : noop };
       },
+      settleDraftLine: (orderId, lineId, how) => {
+        const jobId = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === orderId)?.jobId;
+        const no = jobId ? draftsRefused(jobId) : "need_unknown";
+        if (!jobId || no) return { ok: false, reason: no ?? "need_unknown" };
+        const r = settledLine(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), planOptions(), orderId, lineId, how);
+        return r ? { ok: true, undo: putOrder(r.order, r.removed) } : { ok: false, reason: "not_behind" };
+      },
+      answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (d) => answerEarlier(d, jobId, modulePurchaseLines(d, jobId), what, qty)),
+      setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (d) => decide(d, jobId, modulePurchaseLines(d, jobId), what, decision)),
       savePurchaseOrder: (o) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
         const prev = (d0.purchaseOrders ?? []).find((x) => x.id === o.id);
         if (prev && !linesEditable(prev) && JSON.stringify(prev.lines) !== JSON.stringify(o.lines)) return noop;
         const removed = (prev?.lines ?? []).filter((l) => !o.lines.some((x) => x.id === l.id)).map((l) => l.id);
-        return putOrder({ ...o, lines: o.lines.map((l, i) => ({ ...l, position: i })) }, removed);
+        // spec 90 §3.1: the basket in a draft is «do not order» — else the next «Order» would bring the line back
+        const jobId = o.jobId;
+        const dropped = prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && removed.length && !d0.jobMaterialsLegacy && !draftsRefused(jobId)
+          ? droppedNeeds(d0, jobId, modulePurchaseLines(d0, jobId), prev, o) : [];
+        const undos = [putOrder({ ...o, lines: o.lines.map((l, i) => ({ ...l, position: i })) }, removed)];
+        for (const what of dropped) {
+          const r = writeDecision(jobId!, decide(dbRef.current, jobId!, modulePurchaseLines(dbRef.current, jobId!), what, { skipped: true }));
+          if (r.ok) undos.push(r.undo);
+        }
+        return undos.length > 1 ? undoTogether(undos) : undos[0]!;
       },
       sendPurchaseOrder: (id) => {
         const d0 = dbRef.current;
