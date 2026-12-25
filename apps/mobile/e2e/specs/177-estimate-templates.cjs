@@ -88,7 +88,7 @@ exports.run = async (h) => {
   await tid(`est-start-${tpl.id}`).click();
   await waitFor(async () => (await tid("est-start").count()) === 0, "the sheet closes");
   // #4403: the chips and the banner make the page longer — the row the template opened (its «Кол-во» in focus) folds first, then the
-  // page to its top: «Итого · Готово» whole, not the capsule
+  // page to its top: «Итого · Готово» whole, not folded
   // (the template opens its first line a moment after the sheet goes — wait for it, it is what moves the page)
   await p.locator('[data-testid^="est-collapse-"]').locator("visible=true").first().waitFor({ timeout: 5000 });
   await require("../estimateLine.cjs").fold(h);
