@@ -146,7 +146,9 @@ function withServerCredit(mine: Invoice, read: Invoice): Invoice {
   const { creditHereCents: _h, creditedCents, ...i } = mine;
   const money = sumCents([i.paidCents, -(creditedCents ?? 0)]);
   const credit = Math.max(0, Math.min(read.creditedCents ?? 0, sumCents([i.totalCents, -money])));
-  return { ...i, number: read.number, paidCents: sumCents([money, credit]), ...(credit > 0 ? { creditedCents: credit } : {}) };
+  const paidCents = sumCents([money, credit]);
+  // paid in full here only by a credit the server did not take: no day of payment
+  return { ...i, number: read.number, paidCents, ...(credit > 0 ? { creditedCents: credit } : {}), ...(paidCents < i.totalCents ? { paidAt: undefined } : {}) };
 }
 /** the lists of money (a sum and its parts): an op that touched one is never released by a dropped one */
 const MONEY_LISTS = new Set(["invoices", "payments", "creditApplications", "creditNotes", "jobs", "jobLines", "changeOrders"]);

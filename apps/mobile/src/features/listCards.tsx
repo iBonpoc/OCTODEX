@@ -167,7 +167,7 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       title={c?.name ?? "—"}
       when={!open && i.paidAt ? t("money.paidOn", { date: day(i.paidAt) }) : undefined}
       lead={{ kind: "icon", icon: "invoice" }}
-      value={!open && i.amountHidden ? t("foreign.hiddenShort") : money(open ? owesCents : i.paidCents)}
+      value={!open && i.amountHidden ? t("foreign.hiddenShort") : money(open ? owesCents : moneyIn(i))}
       valueLabel={open ? t("card.val.toPay") : t("card.val.paid")}
       // read only: an invoice status is derived from the balance (map §5), the one place is invoiceStatusView
       status={{ tone: v.s, label: t(v.l) }}

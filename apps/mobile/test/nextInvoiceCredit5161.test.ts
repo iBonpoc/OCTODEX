@@ -324,6 +324,11 @@ describe("unit:nextInvoiceCredit5161 — a read laid under what still waits (rec
     expect(out.creditApplications).toEqual([{ ...app, amountCents: 60000 }]);
     expect(nextInvoiceCredit(out, { customerId: "c", jobId: "j" }, 500000).cents).toBe(40000);
   });
+  it("paid in full here only by a credit the server did not take: no day of payment", () => {
+    const mine = inv({ totalCents: 80000, paidCents: 80000, creditedCents: 50000, creditHereCents: 50000, paidAt: "2026-12-20T11:00:00Z" });
+    const out = keepQueuedRecords(read({ totalCents: 80000, paidCents: 0, creditedCents: undefined }, 0), db({ invoices: [mine] }), [], me, [], [{ invoices: { x: "keep" } }]);
+    expect([out.invoices[0]!.paidCents, out.invoices[0]!.creditedCents, out.invoices[0]!.paidAt]).toEqual([30000, undefined, undefined]);
+  });
   it("its payment still waits: the money taken here stays on it, the credit is the server's — also one this phone did not know", () => {
     const pay = { id: "p", invoiceId: "x", customerId: "c", amountCents: 20000, method: "cash", at: "2026-12-20T11:00:00Z" } as const;
     const wait = [{ id: "o", op: { k: "payment.record" }, at: "2026-12-20T11:00:00Z", tries: 0, owner: me, touched: { invoices: { x: "keep" }, payments: { p: "keep" } } }] as never;

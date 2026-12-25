@@ -158,7 +158,7 @@ export default function ChangeOrderScreen() {
   const signSum = signCents(co);
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
-  const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
+  const newInvoice = (co.status === "draft" || co.status === "sent") && canWriteChangeOrder(db, store.role, job.id) ? newInvoiceCents(db, job.id, co.amountCents) : null;
   // the office's view of the job total — sums only to who sees money (the tech: none)
   const jobTotal = showMoney ? changeOrderJobTotal(db, co, t, "office") : null;
   const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
