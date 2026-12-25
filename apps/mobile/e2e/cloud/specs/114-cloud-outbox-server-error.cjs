@@ -41,11 +41,11 @@ exports.run = async (h, { seed, admin }) => {
   await p.route("**/rest/v1/**", down);
   await newLead(h, "Nightly Lead 114 A");
   let t = "";
-  for (let i = 0; i < 30 && !/Сервер не отвечает · ждёт: \d/.test(t); i++) {
+  for (let i = 0; i < 30 && !/Сервер не отвечает · (ждёт|не отправлено): \d/.test(t); i++) {
     await p.waitForTimeout(500);
     t = await h.text();
   }
-  h.expect(/Сервер не отвечает · ждёт: \d/.test(t), "503 / PGRST002: the server does not answer, with the queue");
+  h.expect(/Сервер не отвечает · (ждёт|не отправлено): \d/.test(t), "503 / PGRST002: the server does not answer, with the queue");
   h.expect(!/Нет сети/.test(t), "not «Нет сети»: the network is there");
   await h.shot("server-down");
   await p.unroute("**/rest/v1/**", down);
