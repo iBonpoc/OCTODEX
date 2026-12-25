@@ -30233,8 +30233,8 @@ select tst.ok(tst.shown804('a5') = 'manual|-|-|- // on_site|2026-12-25|ru|Сог
 reset role; reset request.jwt.claim.sub; set role anon;
 select public.portal_decline_change_order(:'t804_6', 'no');
 select tst.ok(tst.shown804('a6') = 'portal|-|-|-', 'T804 a refusal: empty');
--- the record is the office's: the client's page does not repeat it
-select tst.ok(public.portal_change_order(:'t804_1')::text !~ 'consent_version|consent_text|2026-12-25"', 'T804 the page''s answer has none of the three');
+-- the record is the office's: the client's page does not repeat it (never by the version's date: it is the company's «today» once a year)
+select tst.ok(public.portal_change_order(:'t804_1')::text !~ 'consent_|Acepto firmar', 'T804 the page''s answer has none of the three');
 -- a company without a name: the words that name nobody
 reset role; set session_replication_role = replica; update public.companies set name = ' ', dba = null where id = tst.co_id('805', '01'); set session_replication_role = origin;
 select app.consent_shown('2026-12-25', 'en');
