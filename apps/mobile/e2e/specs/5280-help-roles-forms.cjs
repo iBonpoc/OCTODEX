@@ -1,5 +1,5 @@
 /**
- * e2e 5280 (PR 1–3; DS Б7, rule 33) — «?» says only what the role sees; the forms of the order path, the every-day and the settings screens have a «?».
+ * e2e 5280 (PR 1–4; DS Б7, rule 33) — «?» says only what the role sees; the forms of the order path, the every-day and the settings screens, the cards and lists have a «?».
  * Technician: «Работы» — no profit, expenses or sums. Director: the full text. Each form: «?» opens a text, the form stays.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -60,6 +60,27 @@ exports.run = async (h) => {
   await check("/company/schedule", /^Здесь часы работы компании/, "help-schedule");
   await check("/company/modules", /^Модуль — это дополнение/, "help-modules");
   await check("/company/modules/gutters", /^Здесь один модуль/, "help-module");
+  // PR 5: the step «Сметы и оплата» took its «?» from the registry
+  await check("/company/documents", /^Здесь настраивают новые сметы/, "help-documents");
+  await check("/team", /^Здесь люди вашей компании/, "help-team");
+  await check("/money", /^Здесь записанные траты/, "help-money");
+  await check("/estimate/signature", /^Это ваша подпись от имени компании/, "help-signature");
+
+  // PR 4: cards and lists (the credit note — one waiting for a choice, put into the demo's data)
+  await check("/catalog/cat-bracket", /^Здесь одна позиция каталога/, "help-catalog-item");
+  await check("/client/files/c1", /^Здесь фото с выездов этого клиента/, "help-client-files");
+  await check("/client/import", /^Здесь переносят клиентов/, "help-client-import");
+  await check("/client/imports", /^Здесь прошлые загрузки/, "help-client-imports");
+  await check("/suppliers/sup-hd", /^Здесь один поставщик/, "help-supplier");
+  await check("/reports/owed", /^Здесь один отчёт/, "help-report");
+  const KEY = "octo.db.v5";
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  raw.db.creditNotes = [{ id: "cn-5280", number: "CN-0080", customerId: "c1", jobId: "j1", amountCents: 5000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: new Date().toISOString() }];
+  await h.seed(KEY, raw);
+  await check("/credit-note/cn-5280", /^Здесь деньги, которые после уменьшения заказа/, "help-credit-note");
+  // Gutters puts its own «?»
+  await check("/module/gutters/start?customer=none", /^Здесь выбирают адрес для замера gutter/, "help-gutters-start");
+  await check("/module/gutters/settings-more", /^Здесь один раздел настроек Gutters/, "help-gutters-settings-page");
 
   await h.seed("octo.role.v1", "tech");
   await h.go("/jobs");

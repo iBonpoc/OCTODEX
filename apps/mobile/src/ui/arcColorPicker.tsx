@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { component, motion, radius, space } from "@octo/design-tokens";
+import { webTouch } from "./dragTouch";
 import { useTheme } from "@/theme/ThemeProvider";
 import { tFor, useI18n, type DocLang } from "@/i18n";
 import { CheckMark } from "./checkMark";
@@ -128,6 +129,9 @@ export function ArcColorPicker<K extends string>({
     // a sideways drag turns the row; an up-and-down one is the page's scroll
     activeOffsetX: [-component.sheetBodySlop, component.sheetBodySlop],
     failOffsetY: [-component.sheetBodySlop, component.sheetBodySlop],
+    // #5358: the web — a finger up or down on the arc scrolls the sheet
+    // @ts-expect-error RNGH takes it (`allowedNativeProps`), its config type does not say so
+    touchAction: webTouch("pan-y"),
     onActivate: () => {
       dragging.current = true;
       start.current = pos.value;
