@@ -4,6 +4,7 @@ import { visibleClients } from "@/features/clients";
 import { ClientFiles } from "@/features/client/ClientFiles";
 import { canAddClientPhoto } from "@/features/client/clientMedia";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { Empty, Screen } from "@/ui/surfaces";
 import { useToast } from "@/ui/overlays";
 import { usePhotoPick } from "@/features/usePhotoPick";
@@ -15,6 +16,7 @@ export default function ClientFilesScreen() {
   const { db, role } = store;
   const toast = useToast();
   const { t } = useI18n();
+  const help = useHelp("clientFiles");
   const c = visibleClients(db, role).find((x) => x.id === id);
   const back = () => (router.canGoBack() ? router.back() : router.replace(c ? `/client/${c.id}?tab=log` : "/clients"));
   // #3085: «＋» — a photo of the client (from the client by SMS or mail): the same camera / library as a visit's strip; on the
@@ -25,7 +27,7 @@ export default function ClientFilesScreen() {
   // #3161: «＋» only to whom the database lets add it (the office; a tech of this client; never a subcontractor)
   const mayAdd = !!c && canAddClientPhoto(db, role, c.id);
   return (
-    <Screen title={t("c3076.title")} back={back} headerIcons={mayAdd ? [{ icon: "plus", a11y: t("c3076.add"), onPress: () => void add(), testID: "client-files-add" }] : undefined}>
+    <Screen title={t("c3076.title")} help={help} back={back} headerIcons={mayAdd ? [{ icon: "plus", a11y: t("c3076.add"), onPress: () => void add(), testID: "client-files-add" }] : undefined}>
       {c ? <ClientFiles c={c} /> : <Empty icon="user" title={t("clients.empty")} />}
     </Screen>
   );
