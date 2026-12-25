@@ -4,7 +4,7 @@
  * - «＋» of the header opens its sheet;
  * - a toast shows; a toast with «Отменить» undoes and goes by itself after about 5 seconds;
  * - «нет сети» shows the badge and the network comes back on the next press;
- * - CardBar (#4692): the side buttons 52 × 52, the main step on the rest, each presses;
+ * - CardBar (#4692): the side buttons 44 wide × 52, the main step on the rest, each presses (#5305);
  * - «Текст в цвете статуса» (DS §3.1 п.2, #1386): each of ok / info / warn / bad has its icon before its words.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -32,14 +32,14 @@ exports.run = async (h) => {
   h.expect((await counter()) === n, "a disabled button does not press");
   await vis("showcase-btn-iconbutton").getByRole("button").first().click();
   h.expect((await counter()) === n + 1, "the round button presses");
-  // CardBar (#4692, SPEC 18.12): Call · Text · Route 52 × 52 and the main step on the rest of the row; each presses
+  // CardBar (#4692, SPEC 18.12; #5305): Call · Text · Route 44 × 52 and the main step on the rest of the row; each presses
   const bar = vis("showcase-cardbar");
   await bar.evaluate((e) => e.scrollIntoView({ block: "center" }));
   const barBox = await bar.boundingBox();
   const mainBox = await vis("showcase-cardbar-main").boundingBox();
   const sideBox = await vis("showcase-cardbar-call").boundingBox();
-  h.expect(Math.round(sideBox.width) === 52 && Math.round(sideBox.height) === 52 && Math.round(mainBox.height) === 52, `side 52 × 52, main 52 high (${sideBox.width} × ${sideBox.height}, ${mainBox.height})`);
-  h.expect(Math.abs(mainBox.width - (barBox.width - 2 * 16 - 3 * 52 - 3 * 8)) <= 1, `the main step takes the rest (${mainBox.width} of ${barBox.width})`);
+  h.expect(Math.round(sideBox.width) === 44 && Math.round(sideBox.height) === 52 && Math.round(mainBox.height) === 52, `side 44 × 52, main 52 high (${sideBox.width} × ${sideBox.height}, ${mainBox.height})`);
+  h.expect(Math.abs(mainBox.width - (barBox.width - 2 * 16 - 3 * 44 - 3 * 8)) <= 1, `the main step takes the rest (${mainBox.width} of ${barBox.width})`);
   h.expect(Math.abs(mainBox.x + mainBox.width - (barBox.x + barBox.width - 16)) <= 1, "…up to the right side");
   await vis("showcase-cardbar-main").click();
   await vis("showcase-cardbar-route").click();
