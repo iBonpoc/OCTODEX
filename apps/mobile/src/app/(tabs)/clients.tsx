@@ -7,7 +7,7 @@ import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
 import type { Customer } from "@/data/types";
 import { canImportClients } from "@/features/client/importRun";
-import { canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, leadOfProspect, statusOf, tagLabel, visibleClients } from "@/features/clients";
+import { archiveOwes, canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, leadOfProspect, statusOf, tagLabel, visibleClients } from "@/features/clients";
 import { canSeeClientDups, clientDuplicates } from "@/features/clientDuplicates";
 import { clientListGroups } from "@/features/clientGroups";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
@@ -120,7 +120,8 @@ export default function Clients() {
     const swipeLeft: SwipeAction[] = tel ? [{ key: "call", label: t("swipe.call"), icon: "phone", testID: `client-row-swipe-call-${c.id}`, onPress: () => openContact({ kind: "call", icon: "phone", url: tel, value: c.phone ?? "" }) }] : [];
     const swipeRight: SwipeAction[] = [
       ...(sms ? [{ key: "sms", label: t("cc.sms"), icon: "sms" as const, testID: `client-row-swipe-sms-${c.id}`, onPress: () => openContact({ kind: "sms", icon: "sms", url: sms, value: c.phone ?? "" }) }] : []),
-      ...(toArchive && canArchive(db, c.id) ? [{ key: "archive", label: t("swipe.archive"), icon: "box" as const, tone: "bad" as const, testID: `client-row-swipe-archive-${c.id}`, onPress: () => archive(c) }] : []),
+      // #5432: a debtor keeps it too — pale, the press says why (rule 33; the words of the card's status sheet, #3044)
+      ...(toArchive ? [{ key: "archive", label: t("swipe.archive"), icon: "box" as const, tone: "bad" as const, dim: !canArchive(db, c.id), testID: `client-row-swipe-archive-${c.id}`, onPress: () => (canArchive(db, c.id) ? archive(c) : toast.show(t("oc.client.archiveOwes", { amount: money(archiveOwes(db, c.id)) }))) }] : []),
     ];
     const status = overdue
       // the word with the figure (rule 2, design-review 27.11): «Просрочен 9 дн», not a bare «9 дн»

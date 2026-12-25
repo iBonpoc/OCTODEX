@@ -26,6 +26,8 @@ export interface SwipeAction {
   tone?: "bad" | "ok";
   /** the first LEFT action only: a full swipe right runs it (reversible, with «Отменить»); ignored elsewhere */
   full?: boolean;
+  /** #5432: pale (`dimOpacity`) but pressable: the press says why it cannot be done (as a menu item's `dim`) */
+  dim?: boolean;
   onPress: () => void;
   testID?: string;
 }
@@ -81,12 +83,12 @@ export function SwipeRow({
   };
   const tint = (a: SwipeAction) => (a.tone ? { bg: c.status[a.tone].fill, fg: c.status[a.tone].on } : { bg: c.surf2, fg: c.ink });
   const face = (a: SwipeAction) => (
-    <>
+    <View style={{ alignItems: "center", opacity: a.dim ? component.dimOpacity : 1 }}>
       <Icon name={a.icon} s={size.iconMd} color={tint(a).fg} />
       <T v="caption" w="semibold" style={{ color: tint(a).fg }} numberOfLines={1}>
         {a.label}
       </T>
-    </>
+    </View>
   );
   const side = (list: SwipeAction[], s: SwipeSide) => (_p: SharedValue<number>, tx: SharedValue<number>) => (
     <Side list={list} side={s} tx={tx} geom={g} onArm={onArm} face={face} tint={tint} run={run} testID={testID} />

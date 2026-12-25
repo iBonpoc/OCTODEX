@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import type { DB } from "../src/data/types";
-import { hitCount, numberMatches, searchAll } from "../src/features/search";
+import { hitCount, looksLikeNumber, numberMatches, searchAll } from "../src/features/search";
 
 const db = makeSeed() as DB;
 const ids = (q: string, role: "director" | "tech" = "director", d: DB = db) => {
@@ -100,5 +100,37 @@ describe("unit:search — closed below, rights", () => {
     const office = searchAll(d, "a", "director").clients.length;
     expect(searchAll(d, "a", "tech").clients.length).toBeLessThanOrEqual(office);
     expect(searchAll(d, "kevin", "tech").leads).toEqual([]);
+  });
+});
+
+describe("unit:search — #5432: what was closed is found and says so", () => {
+  const voided = { ...db.invoices.find((i) => i.number === "INV-0102")!, status: "void" as const, voidedAt: new Date().toISOString() };
+  const job = db.jobs.find((j) => j.id === "j6")!;
+  const d: DB = {
+    ...db,
+    invoices: db.invoices.filter((i) => i.id !== voided.id),
+    voidInvoices: [voided],
+    jobs: db.jobs.filter((j) => j.id !== job.id),
+    cancelledJobs: [{ ...job, cancelReason: "x", cancelledAt: new Date().toISOString() }],
+    estimates: db.estimates.map((e, n) => (n === 0 ? { ...e, status: "declined" as const } : e)),
+    leads: db.leads.map((l) => (l.id === "l3" ? { ...l, status: "lost" as const } : l)),
+    customers: db.customers.map((c) => (c.id === "c2" ? { ...c, status: "archived" as const } : c)),
+  };
+  it("a voided invoice — «Аннулирован»; the technician never sees it", () => {
+    expect(searchAll(d, "INV-0102", "director").invoices).toMatchObject([{ id: voided.id, closed: true, state: { label: "inv.void.status" } }]);
+    expect(searchAll(d, "INV-0102", "tech").invoices).toEqual([]);
+  });
+  it("a cancelled job — «Отменена», by its number and its title", () => {
+    for (const q of [job.number!, job.title]) expect(searchAll(d, q, "director").jobs.find((h) => h.id === "j6"), q).toMatchObject({ closed: true, state: { label: "job.cancel.status" } });
+  });
+  it("a declined estimate, a lost lead, an inactive client — each by its status word", () => {
+    const e = d.estimates[0]!;
+    expect(searchAll(d, e.number!, "director").estimates[0]).toMatchObject({ closed: true, state: { label: "st.declined" } });
+    expect(searchAll(d, "LEA-0003", "director").leads[0]).toMatchObject({ closed: true, state: { label: "st.lost" } });
+    expect(searchAll(d, "CLT-0002", "director").clients[0]).toMatchObject({ closed: true, state: { label: "client.st.archived" } });
+  });
+  it("a document number is not a new client's name", () => {
+    for (const q of ["INV-0102", "inv 0102", "EST-12", "JOB-7", "CO-0001", "CLT-0009", "LEA-1", "RCT-0104", "INV-"]) expect(looksLikeNumber(q), q).toBe(true);
+    for (const q of ["Kim", "Jo-Ann", "555 0187", "12 Oak St", "Co", "Estela"]) expect(looksLikeNumber(q), q).toBe(false);
   });
 });
