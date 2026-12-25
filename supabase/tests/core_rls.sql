@@ -29720,14 +29720,26 @@ rollback;
 
 -- ======================================================================================================================
 -- T803 (#5330, migration 20261226320000): the client's own signature on the page of a signed change order — the name, the time,
--- the stroke, the consent, as an estimate's page gives them; nothing else of the record, and only by a live link.
+-- the stroke, the consent — with the company's letterhead and the address of the work, all as an estimate's page gives them;
+-- nothing else of the record, and only once signed, by a live link.
 begin;
 select tst.co_fix('804', true, 120000);
+-- what the letterhead and the place may say, and what they may not
+update public.companies set legal_name = 'T804 Legal LLC', license_number = 'LIC804', email = 'office804@test.example', website = 'https://t804.example', phone = '5550000804',
+       address_line1 = '8 Office St', address_city = 'Salem', address_state = 'OR', address_zip = '97301', brand = '{"logo": "logo804", "color": "#123456"}'
+ where id = tst.co_id('804', '01');
+insert into public.company_licenses (company_id, kind, number, classes, on_documents)
+values (tst.co_id('804', '01'), 'cslb', 'L804-SHOWN', '{C-43}', true), (tst.co_id('804', '01'), 'cslb', 'L804-HIDDEN', '{C-43}', false);
+update public.properties set access_notes = 'T804 gate 4321', label = 'T804 label' where id = (select property_id from public.jobs where id = tst.co_id('804', '31'));
+-- the page of a change order the client has not signed: the company's name and phone, none of the new keys
+create function tst.plain803(p_tok text) returns boolean language sql as $$
+  select not r ?| array['signature', 'property'] and (select array_agg(k order by k) from jsonb_object_keys(r -> 'company') k) <@ array['name', 'phone']
+    from public.portal_change_order(p_tok) r $$;
 create function tst.sig803(p_tok text) returns jsonb language sql as $$ select public.portal_change_order(p_tok) -> 'signature' $$;
 -- the whole answer without what the page may say — for the search of what it must not
 create function tst.leak803(p_tok text) returns boolean language sql as $$
   select r::text ~ '198\.51\.100\.80|T803-agent|document_hash|user_agent|"ip"|created_by|approved_by|change_order_id|company_id'
-      or r::text like '%' || tst.co_id('804', '13')::text || '%' from public.portal_change_order(p_tok) r $$;
+      or r::text ~ 'gate 4321|T804 label|L804-HIDDEN|access_notes' or r::text like '%' || tst.co_id('804', '13')::text || '%' from public.portal_change_order(p_tok) r $$;
 reset role; select tst.co_as('804', '12'); set role authenticated;
 select public.change_order_save(tst.co_id('804', 'a1'), tst.co_id('804', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
 select public.change_order_save(tst.co_id('804', 'a2'), tst.co_id('804', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
@@ -29736,31 +29748,56 @@ select public.send_change_order(tst.co_id('804', 'a1')) ->> 'token' as t803_1 \g
 select public.send_change_order(tst.co_id('804', 'a2')) ->> 'token' as t803_2 \gset
 select public.send_change_order(tst.co_id('804', 'a3')) ->> 'token' as t803_3 \gset
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok((select r ? 'signature' and r -> 'signature' = 'null'::jsonb from public.portal_change_order(:'t803_1') r), 'T803 sent, not signed: no signature');
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'sent' and tst.plain803(:'t803_1'), 'T803 sent, not signed: none of the new keys');
 -- by the link
 set request.headers = '{"cf-connecting-ip": "198.51.100.80", "user-agent": "T803-agent"}';
 select public.portal_accept_change_order(:'t803_1', 'M1 1 L9 9', true, 500);
 select tst.ok(tst.sig803(:'t803_1') - 'signed_at' = jsonb_build_object('signer_name', 'T804 Client', 'signature_svg', 'M1 1 L9 9', 'esign_consent', true)
               and (tst.sig803(:'t803_1') ->> 'signed_at')::timestamptz = now(), 'T803 signed by the link: the name, the time, the stroke, the consent — four keys, no more');
-select tst.ok(not tst.leak803(:'t803_1'), 'T803 never the IP, the device, the hash or an id');
+select tst.ok(not tst.leak803(:'t803_1'), 'T803 never the IP, the device, the hash or an id; no access notes, no license the company does not print');
+select public.portal_change_order(:'t803_1') as t803_r \gset
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb) k)
+              = array['amount_cents', 'approval_method', 'approved_at', 'company', 'credit_note', 'declined_at', 'doc_language', 'estimate_number', 'invoice', 'job_title',
+                      'job_total', 'lines', 'number', 'property', 'reason', 'signature', 'signed', 'status', 'tax_cents'], 'T803 the keys of a signed page: this list, no more');
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb -> 'company') k)
+              = array['address', 'color', 'contacts', 'email', 'legal_name', 'license', 'licenses', 'logo', 'name', 'phone', 'timezone', 'website']
+              and (select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb -> 'property') k) = array['address', 'city', 'state', 'zip'],
+              'T803 the keys of the letterhead and of the place');
 -- by word: no signature; then signed at the job — it is there, the record of who held the phone is not
 reset role; select tst.co_as('804', '12'); set role authenticated;
 select public.change_order_approve(tst.co_id('804', 'a2'), 'manual', null, false, 700);
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok((select r ->> 'status' = 'approved' and r -> 'signature' = 'null'::jsonb from public.portal_change_order(:'t803_2') r), 'T803 agreed by word: no signature');
-reset role; select tst.co_as('804', '13'); set role authenticated;
+select tst.ok(public.portal_change_order(:'t803_2') ->> 'status' = 'approved' and tst.plain803(:'t803_2'), 'T803 agreed by word: none of the new keys');
+-- the «yes» was a day before the signature, the client's card is renamed after it: the page tells what was signed, not the card
+reset role; set session_replication_role = replica; update public.change_orders set approved_at = now() - interval '1 day' where id = tst.co_id('804', 'a2'); set session_replication_role = origin;
+select tst.co_as('804', '13'); set role authenticated;
 select public.change_order_approve(tst.co_id('804', 'a2'), 'on_site', 'M2 2 L8 8', true, 700);
 reset role; reset request.jwt.claim.sub;
+update public.customers set display_name = 'T804 Renamed' where id = tst.co_id('804', '21');
 select tst.ok(exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('804', 'a2') and signature_svg is not null
                          and ip = '198.51.100.80'::inet and user_agent = 'T803-agent' and created_by = tst.co_id('804', '13')),
               'T803 the office''s record keeps the IP, the device and the employee (the setup of the check below)');
 set role anon;
 select tst.ok(tst.sig803(:'t803_2') ->> 'signature_svg' = 'M2 2 L8 8' and (select count(*) = 4 from jsonb_object_keys(tst.sig803(:'t803_2')))
+              and tst.sig803(:'t803_2') ->> 'signer_name' = 'T804 Client' and (tst.sig803(:'t803_2') ->> 'signed_at')::timestamptz = now()
+              and (public.portal_change_order(:'t803_2') ->> 'approved_at')::timestamptz < now()
               and not tst.leak803(:'t803_2'), 'T803 signed at the job after a «yes» by word: the signature, nothing of the record');
 -- declined
 select public.portal_decline_change_order(:'t803_3', 'no');
-select tst.ok((select r ->> 'status' = 'declined' and r -> 'signature' = 'null'::jsonb from public.portal_change_order(:'t803_3') r), 'T803 declined: no signature');
+select tst.ok(public.portal_change_order(:'t803_3') ->> 'status' = 'declined' and tst.plain803(:'t803_3'), 'T803 declined: none of the new keys');
 reset request.headers;
+-- one letterhead and one place: what the estimate's page of the same job says, but for the estimate's own Terms
+reset role;
+insert into app.estimate_tokens (token, estimate_id, company_id) values (repeat('e', 45) || '804', tst.co_id('804', '51'), tst.co_id('804', '01'));
+set session_replication_role = replica;
+update public.estimates set status = 'approved', property_id = (select property_id from public.jobs where id = tst.co_id('804', '31')) where id = tst.co_id('804', '51');
+set session_replication_role = origin;
+set role anon;
+select public.portal_estimate(repeat('e', 45) || '804') as t803_e \gset
+select tst.ok((:'t803_e'::jsonb -> 'company') - 'terms' = :'t803_r'::jsonb -> 'company' and :'t803_e'::jsonb -> 'property' = :'t803_r'::jsonb -> 'property'
+              and :'t803_e'::jsonb -> 'company' ? 'terms' and :'t803_r'::jsonb -> 'company' ->> 'legal_name' = 'T804 Legal LLC'
+              and :'t803_r'::jsonb -> 'company' -> 'licenses' -> 0 ->> 'number' = 'L804-SHOWN' and :'t803_r'::jsonb -> 'company' ->> 'timezone' is not null
+              and coalesce(:'t803_r'::jsonb -> 'property' ->> 'address', '') <> '', 'T803 the letterhead and the place: the same as on the estimate''s page');
 -- a closed job: the page is open, so is the copy
 reset role; set session_replication_role = replica; update public.jobs set status = 'closed' where id = tst.co_id('804', '31'); set session_replication_role = origin;
 set role anon;
@@ -29768,22 +29805,27 @@ select tst.ok(tst.sig803(:'t803_1') ->> 'signature_svg' = 'M1 1 L9 9', 'T803 a c
 -- everything that ends the page ends the signature: a cancelled job, a deleted change order, a closed company, an ended link
 reset role; set session_replication_role = replica; update public.jobs set status = 'cancelled' where id = tst.co_id('804', '31'); set session_replication_role = origin;
 set role anon;
-select tst.ok((select r ->> 'status' = 'revoked' and not r ? 'signature' from public.portal_change_order(:'t803_1') r), 'T803 a cancelled job: none');
-reset role; set session_replication_role = replica; update public.jobs set status = 'scheduled' where id = tst.co_id('804', '31');
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'revoked' and tst.plain803(:'t803_1'), 'T803 a cancelled job: none');
+reset role; set session_replication_role = replica; update public.jobs set status = 'scheduled', deleted_at = now() where id = tst.co_id('804', '31'); set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'revoked' and tst.plain803(:'t803_1'), 'T803 a deleted job: none');
+reset role; set session_replication_role = replica; update public.jobs set deleted_at = null where id = tst.co_id('804', '31');
 update public.change_orders set deleted_at = now() where id = tst.co_id('804', 'a2'); set session_replication_role = origin;
 set role anon;
-select tst.ok((select r ->> 'status' = 'revoked' and not r ? 'signature' from public.portal_change_order(:'t803_2') r), 'T803 a deleted change order: none');
+select tst.ok(public.portal_change_order(:'t803_2') ->> 'status' = 'revoked' and tst.plain803(:'t803_2'), 'T803 a deleted change order: none');
 reset role; set session_replication_role = replica; update public.companies set closed_at = now() where id = tst.co_id('804', '01'); set session_replication_role = origin;
 set role anon;
-select tst.ok((select r ->> 'status' = 'closed' and not r ? 'signature' from public.portal_change_order(:'t803_1') r), 'T803 a closed company: none');
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'closed' and tst.plain803(:'t803_1'), 'T803 a closed company: none');
 reset role; set session_replication_role = replica; update public.companies set closed_at = null where id = tst.co_id('804', '01'); set session_replication_role = origin;
 select tst.co_as('804', '12'); set role authenticated;
 select public.revoke_change_order_link(tst.co_id('804', 'a1'));
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok((select r ->> 'status' = 'revoked' and not r ? 'signature' from public.portal_change_order(:'t803_1') r), 'T803 an ended link: none');
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'revoked' and tst.plain803(:'t803_1'), 'T803 an ended link: none');
 reset role;
 select tst.ok(not has_table_privilege('anon', 'public.change_order_approvals', 'select')
               and not has_function_privilege('public', 'public.portal_change_order(text)', 'execute')
+              and not has_function_privilege('anon', 'app.client_letterhead(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.client_letterhead(uuid)', 'execute')
+              and not has_function_privilege('anon', 'app.client_job_place(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.client_job_place(uuid)', 'execute')
               and has_function_privilege('anon', 'public.portal_change_order(text)', 'execute'), 'T803 the record itself stays closed to anon; the grants stand');
 rollback;
 \echo 'T803 the client''s signature on the page of a signed change order ok'
