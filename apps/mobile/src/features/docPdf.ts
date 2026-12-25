@@ -11,7 +11,7 @@ import { findJob } from "@/data/jobs";
 import type { DueNotSure } from "@/features/payments/creditNote";
 import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
+import { billedAgainCents, contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
 import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay, type JobTotalView } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -25,7 +25,7 @@ import { allModules } from "@/modules/registry";
 import { pagesHtml } from "@/features/docPages";
 import { dueDayKey, getZone, zonedFormat } from "@/features/zone";
 import { paymentWayName } from "@/features/payments/payWays";
-import { invoiceMoneyLocal, type InvoiceMoney } from "@/features/invoiceMoney";
+import { invoiceMoneyLocal, paymentsOf, type InvoiceMoney } from "@/features/invoiceMoney";
 import { isOverdue } from "@/data/selectors";
 import { payQrSvg } from "@/features/docQr";
 import { signatureSvg } from "./signatureInk";
@@ -131,7 +131,7 @@ type PaperMoney = Omit<InvoiceMoney, "payments"> & { payments: PaperPay[] };
 /** this device's money of an invoice; the office's paper also has a check's number, the receipt marks its own row (by id) */
 function moneyOf(db: DB, inv: Invoice): PaperMoney {
   const m = invoiceMoneyLocal(db, inv);
-  const pays = db.payments.filter((p) => p.invoiceId === inv.id).sort((a, b) => a.at.localeCompare(b.at));
+  const pays = paymentsOf(db, inv);
   return { ...m, payments: m.payments.map((p, i) => ({ ...p, id: pays[i]!.id, reference: pays[i]!.reference })) };
 }
 /**
@@ -202,11 +202,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   const t = tFor(opts.lang);
   const day = docDay;
   const job = findJob(db, inv.jobId);
-  const pays = db.payments.filter((p) => p.invoiceId === inv.id).sort((a, b) => a.at.localeCompare(b.at));
-  const last = pays[pays.length - 1];
-  const credited = inv.creditedCents ?? 0;
-  // the last money is the day unless something that closed the invoice is not seen here: a credit, or (a tech) money of others (#5190)
-  const closedAt = inv.paidAt ?? (credited || (db.creditNotesPartial && sumCents(pays.flatMap((p) => [p.amountCents, p.refundedCents ?? 0])) < inv.paidCents) ? undefined : last?.at);
+  const money = moneyOf(db, inv);
   // #3852 Ф3: «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent
   const signed = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
   const changes = invoiceChanges(db, inv);
@@ -218,8 +214,9 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
       paidCents: inv.paidCents,
       dueDate: inv.dueDate,
       overdue: isOverdue(inv.dueDate, opts.now),
-      closedAt,
-      money: moneyOf(db, inv),
+      // the last of the money and the credits — unless a part that closed it is not seen here (#5190)
+      closedAt: money.closedAt,
+      money,
       rows: invoiceRows(db, inv, t),
       changed: changes.length ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>` : "",
       who: partiesOf(db, inv.customerId, inv.jobId, t("doc.billTo"), t),
@@ -234,10 +231,42 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
 }
 
 /**
+ * #5205: the rows of work on the client's page, as the office's `invoiceRows`: the job's sum — with change orders in its parts — less the
+ * contract's invoices before this one, plus what the credits billed again. An invoice a change order made for itself may be sent after the
+ * final and is in the job's sum too: it is tried second. The rows are printed only when they give this very invoice; else its title alone.
+ */
+function clientInvoiceRows(p: PortalData, inv: PortalData["invoices"][number], t: ReturnType<typeof tFor>): SheetRow[] {
+  const alone: SheetRow[] = [{ cells: [esc(inv.title || t(kindKey({ kind: inv.kind as Invoice["kind"] }))), docMoney(inv.totalCents)] }];
+  const total = p.jobTotalCents;
+  if (inv.kind !== "final" || total === undefined || !inv.money?.sentAt) return alone;
+  const sent = Date.parse(inv.money.sentAt);
+  const others = p.invoices.filter((i) => i.id !== inv.id && isContractKind(i.kind) && !!i.money?.sentAt);
+  const before = others.filter((i) => Date.parse(i.money!.sentAt!) <= sent);
+  const gives = (prior: typeof others) => {
+    const credit = billedAgainCents(total, [...prior, inv], p.contract?.creditCents ?? 0);
+    return sumCents([total, credit, ...prior.map((i) => -i.totalCents)]) === inv.totalCents ? { prior, credit } : null;
+  };
+  const cos = p.contract?.changeOrders ?? [];
+  const fit = gives(before) ?? (cos.length ? gives([...before, ...others.filter((i) => i.kind === "progress" && !before.includes(i))]) : null);
+  if (!fit || (!fit.prior.length && !cos.length)) return alone;
+  const signed = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
+  return [
+    ...(cos.length
+      ? [
+          { cells: [esc(p.number ? t("inv.parts.estimate", { n: p.number }) : t("inv.parts.estimateNoNumber")), docMoney(sumCents([total, ...cos.map((c) => -c.cents)]))] },
+          ...cos.map((c): SheetRow => ({ cells: [esc(`${t("inv.parts.co", { n: c.seq ?? "" })}${c.number ? ` · ${c.number}` : ""}`), signed(c.cents)] })),
+          { kind: "tot" as const, cells: [esc(`${t("inv.parts.total")}: ${p.title}`), docMoney(total)] },
+        ]
+      : [{ cells: [esc(`${t("inv.contract")}: ${p.title}`), docMoney(total)] }]),
+    ...fit.prior.map((i): SheetRow => ({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${docMoney(i.totalCents)}`] })),
+    ...(fit.credit > 0 ? [{ cells: [esc(t("c5161.takenAfter")), creditText(-fit.credit, docMoney)] }] : []),
+  ];
+}
+
+/**
  * #5205: the same paper on the client's page (/p/), of what the server gives it (app.client_invoice_money) — in the client's language, the
  * days on the company's clock. None — the invoice is not there, or its money did not come (an older server, not signed): no button then.
- * Work: the job's sum less the earlier invoices only when the rows do give this invoice; else its title alone — never an arithmetic that
- * comes to another sum. Not here, unlike the office's: a check's number, «Changed: +$X», the modules' pages (the page has not got them).
+ * Not here, unlike the office's: a check's number, «Changed: +$X», the modules' pages (the page has not got them).
  */
 export function clientInvoiceHtml(p: PortalData, invoiceId: string, opts: { lang: DocLang; payUrl?: string }): string | null {
   const inv = p.invoices.find((i) => i.id === invoiceId);
@@ -246,14 +275,7 @@ export function clientInvoiceHtml(p: PortalData, invoiceId: string, opts: { lang
   const t = tFor(opts.lang);
   const tz = p.company.timezone;
   const due = inv.dueDate ?? m.sentAt ?? "";
-  const prior = p.invoices.filter((i) => i.id !== inv.id && isContractKind(i.kind) && !!i.money?.sentAt && !!m.sentAt && i.money.sentAt <= m.sentAt);
-  const adds = inv.kind === "final" && p.jobTotalCents !== undefined && prior.length > 0 && sumCents([p.jobTotalCents, ...prior.map((i) => -i.totalCents)]) === inv.totalCents;
-  const rows: SheetRow[] = adds
-    ? [
-        { cells: [esc(`${t("inv.contract")}: ${p.title}`), docMoney(p.jobTotalCents!)] },
-        ...prior.map((i): SheetRow => ({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${docMoney(i.totalCents)}`] })),
-      ]
-    : [{ cells: [esc(inv.title || t(kindKey({ kind: inv.kind as Invoice["kind"] }))), docMoney(inv.totalCents)] }];
+  const rows = clientInvoiceRows(p, inv, t);
   const contact = [telLink(p.customer.phone), mailLink(p.customer.email)].filter(Boolean).join(" &nbsp;·&nbsp; ");
   const place = [p.title ? esc(p.title) : "", mapLink([p.property.address, p.property.city])].filter(Boolean).join("<br>");
   return invoicePaper(
@@ -278,6 +300,10 @@ export function clientInvoiceHtml(p: PortalData, invoiceId: string, opts: { lang
   );
 }
 
+/** the invoice's total and what lowered it that is not money; nothing lowered it — no rows (the total is in the table above) */
+const lessRows = (totalCents: number, less: { label: string; cents: number }[], t: ReturnType<typeof tFor>) =>
+  less.length ? [{ label: t("doc.invoiceTotal"), value: docMoney(totalCents) }, ...less.map((l) => ({ label: l.label, value: `−${docMoney(l.cents)}` }))] : [];
+
 function invoicePaper(x: InvoicePaper, company: PortalData["company"], opts: DocOpts & { timeZone?: string }): string {
   const t = tFor(opts.lang);
   const money = docMoney;
@@ -287,18 +313,21 @@ function invoicePaper(x: InvoicePaper, company: PortalData["company"], opts: Doc
   // #3867, #5205: a credit memo closes an invoice but is not money: «paid» — what came and was not given back; the rest are their own facts
   const { creditedCents: credited, refundedNoteCents: byNote } = x.money;
   const paidMoney = sumCents([x.paidCents, -credited, -byNote]);
-  const notMoney: [string, string][] = [
-    ...(byNote > 0 ? ([[t("doc.priceReduction"), `−${money(byNote)}`]] as [string, string][]) : []),
-    ...(credited ? ([[t("doc.credited"), money(credited)]] as [string, string][]) : []),
-  ];
+  const less = [...(byNote > 0 ? [{ label: t("doc.priceReduction"), cents: byNote }] : []), ...(credited > 0 ? [{ label: t("doc.credited"), cents: credited }] : [])];
+  // why nothing is due, by what closed it: money, a credit, all of the money given back, or there was nothing to pay
+  const closed =
+    paidMoney > 0 ? (x.closedAt ? t("doc.paidInFullOn", { date: day(x.closedAt) }) : t("inv.paidInFull"))
+    : credited > 0 ? (x.closedAt ? t("doc.closedByCreditOn", { date: day(x.closedAt) }) : t("doc.closedByCredit"))
+    : byNote > 0 ? t("doc.closedRefunded")
+    : t("doc.noBalance");
   const key = paidUp
     ? keyBlock({
         // nobody paid it: a credit took it whole — «Amount due $0.00», never «Amount paid $0.00»
         label: paidMoney > 0 ? t("doc.amountPaid") : t("doc.amountDue"),
         fig: money(paidMoney > 0 ? paidMoney : owes),
         lines:
-          stateLine("ok", paidMoney > 0 ? (x.closedAt ? t("doc.paidInFullOn", { date: day(x.closedAt) }) : t("inv.paidInFull")) : x.closedAt ? t("doc.closedByCreditOn", { date: day(x.closedAt) }) : t("doc.closedByCredit")) +
-          facts([...notMoney, ...(paidMoney > 0 ? ([[t("doc.balanceDue"), money(owes)]] as [string, string][]) : [])]),
+          stateLine("ok", closed) +
+          facts([...less.map((l): [string, string] => [l.label, `−${money(l.cents)}`]), ...(paidMoney > 0 ? ([[t("doc.balanceDue"), money(owes)]] as [string, string][]) : [])]),
       })
     : keyBlock({
         label: t("doc.amountDue"),
@@ -316,8 +345,9 @@ function invoicePaper(x: InvoicePaper, company: PortalData["company"], opts: Doc
           t("doc.payments"),
           moneyTable(x.money, x.paidCents, t, opts.timeZone) +
             sumsList([
-              { label: t("doc.paidToDate"), value: money(paidMoney) },
-              ...notMoney.map(([label, value]) => ({ label, value })),
+              // what lowered it goes first, from the invoice's total: total − reduction − credit − paid = due, read from top to bottom
+              ...lessRows(x.totalCents, less, t),
+              ...(paidMoney > 0 || !less.length ? [{ label: t("doc.paidToDate"), value: money(paidMoney) }] : []),
               { label: t("doc.balanceDue"), value: money(owes), grand: true },
             ]),
         )
@@ -523,10 +553,14 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
   const day = docDay;
   const inv = db.invoices.find((i) => i.id === p.invoiceId);
   const balance = inv ? invoiceOwes(inv) : 0;
+  const onWay = p.refundOnWayCents ?? 0;
+  const done = (p.refundedCents ?? 0) - onWay;
+  const back: [string, string][] = [...(done > 0 ? [[t("doc.refunded"), `−${money(done)}`] as [string, string]] : []), ...(onWay > 0 ? [[t("doc.refundOnWay"), `−${money(onWay)}`] as [string, string]] : [])];
   const key = keyBlock({
     label: t("doc.paymentReceived"),
-    fig: money(p.amountCents),
-    lines: stateLine("ok", t("doc.paidVia", { date: day(p.at), method: payHow(p, t) })),
+    // #5205: what came that day, as the row of this receipt below; given back since — said under it
+    fig: money(sumCents([p.amountCents, p.refundedCents ?? 0])),
+    lines: stateLine("ok", t("doc.paidVia", { date: day(p.at), method: payHow(p, t) })) + (back.length ? facts(back) : ""),
     act: inv && !dueUnknown(inv)
       ? `<div class="s">${esc(t("doc.balanceRemaining"))}</div><div class="fig">${esc(money(balance))}</div>${inv.number ? `<div class="s">${esc(t("doc.onInvoice", { n: inv.number }))}</div>` : ""}`
       : "",
@@ -538,12 +572,10 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
         moneyTable(m, inv.paidCents, t, undefined, p.id) +
           sumsList([
             // #5146: the technician's phone knows what is left, not the invoice's total or what came in before
-            ...(inv.amountHidden ? [] : [
-              { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
-              { label: t("doc.paidToDate"), value: money(sumCents([inv.paidCents, -(inv.creditedCents ?? 0), -m.refundedNoteCents])) },
-            ]),
+            ...(inv.amountHidden ? [] : [{ label: t("doc.invoiceTotal"), value: money(inv.totalCents) }]),
             ...(m.refundedNoteCents > 0 ? [{ label: t("doc.priceReduction"), value: `−${money(m.refundedNoteCents)}` }] : []),
-            ...(inv.creditedCents ? [{ label: t("doc.credited"), value: money(inv.creditedCents) }] : []),
+            ...(m.creditedCents > 0 ? [{ label: t("doc.credited"), value: `−${money(m.creditedCents)}` }] : []),
+            ...(inv.amountHidden ? [] : [{ label: t("doc.paidToDate"), value: money(sumCents([inv.paidCents, -m.creditedCents, -m.refundedNoteCents])) }]),
             ...(dueUnknown(inv) ? [] : [{ label: t("doc.balanceRemaining"), value: money(balance), grand: true }]),
           ]),
       )

@@ -55,8 +55,6 @@ describe("unit:portalInvoiceMoney — #5205", () => {
       estimates: seed.estimates.map((e) => (e.id === est.id ? { ...e, token: "tok_5205", validUntil: undefined, linkRevokedAt: undefined, status: (over.status ?? "approved") as never } : e)),
       invoices: seed.invoices.map((i) => (i.id === inv.id ? { ...i, paidAt: undefined, sentAt: "2026-12-01T10:00:00Z", customerId: over.customerId ?? est.customerId, totalCents: 100000, paidCents: over.paidCents ?? 100000, creditedCents: 20000 } : i)),
       payments: [{ id: "pay-1", invoiceId: inv.id, customerId: est.customerId, amountCents: 70000, refundedCents: 10000, method: "check", at: "2026-12-05T10:00:00Z", receiptNumber: "RCT-1", reference: "CHECK-7781", feeCents: 77, receivedBy: "m1" }],
-      creditNotes: [{ id: "cn", jobId: job.id, amountCents: 30000 } as never],
-      creditRefunds: [{ id: "cr", creditNoteId: "cn", amountCents: 10000, method: "check", sent: false, at: "2026-12-06T10:00:00Z" }],
       creditApplications: [{ id: "ca", creditNoteId: "cn", invoiceId: inv.id, amountCents: 20000, createdAt: "2026-12-07T10:00:00Z" }],
     });
     const of = (d: DB) => localPortal(d, "tok_5205", "Co", true)!.invoices.find((i) => i.id === inv.id)!;

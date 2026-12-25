@@ -65,6 +65,7 @@ export function keepWhilePlanParked(next: DB, cur: DB): DB {
     voidInvoices: serverFirst(next.voidInvoices, cur.voidInvoices),
     pendingPayments: serverFirst(next.pendingPayments, cur.pendingPayments),
     advances: serverFirst(next.advances, cur.advances),
+    refundedPayments: serverFirst(next.refundedPayments, cur.refundedPayments),
     creditNotes: serverFirst(next.creditNotes, cur.creditNotes),
     creditApplications: serverFirst(next.creditApplications, cur.creditApplications),
     creditRefunds: serverFirst(next.creditRefunds, cur.creditRefunds),

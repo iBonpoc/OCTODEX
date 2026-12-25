@@ -7348,6 +7348,8 @@ export const es: Dict = {
   "doc.priceReduction": "Reducción de precio",
   "doc.closedByCredit": "Sin saldo pendiente · crédito aplicado",
   "doc.closedByCreditOn": "Sin saldo pendiente · crédito aplicado el {date}",
+  "doc.closedRefunded": "Sin saldo pendiente · pago reembolsado",
+  "doc.noBalance": "Sin saldo pendiente",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Total del presupuesto",
   "doc.optionsN": "{n} opciones para elegir",

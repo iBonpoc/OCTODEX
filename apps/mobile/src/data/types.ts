@@ -1342,6 +1342,8 @@ export interface Payment {
   feeCents?: number;
   /** refunds on their way that are not in refundedCents yet (as app.refund_available): not refundable twice (spec 35 §4г) */
   refundPendingCents?: number;
+  /** #5205: of refundedCents — Stripe took it, the bank has not settled it (the client's page says the same: refund_on_way) */
+  refundOnWayCents?: number;
   /** a refund of it is still «pending», or went less than 30 days ago (the bank may send it back): an advance is not applied
    *  meanwhile (t41: advance_refund_in_progress / advance_refund_settling) */
   refundOpen?: boolean;
@@ -1561,6 +1563,9 @@ export interface DB {
   pendingPayments?: PendingPayment[];
   /** the clients' advances (payments without an invoice, spec 35 §4г) — filled by the cloud load; absent in old saved data */
   advances?: Advance[];
+  /** #5205: payments of invoices given back in full (amountCents 0, refundedCents — all of it) — for the invoice's paper only («came, went
+   *  back»), never in `payments` and never in a sum; filled by the cloud load, absent in old saved data */
+  refundedPayments?: Payment[];
   /** employees' saved signatures (wave E2a); absent in old saved data */
   memberSignatures?: MemberSignature[];
   /** spec 33 П21: each add-on module's own data by module key (its shape is the module's: ModuleDef.load reads it,

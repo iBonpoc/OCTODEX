@@ -1332,20 +1332,26 @@ export const REFUND_SETTLE_MS = 30 * 24 * 3600 * 1000;
  * its own list, never in sums. refundPendingCents — what refund rows hold back beyond refunded_cents, as
  * app.refund_available: amount − greatest(refunded, Σ pending + succeeded rows).
  */
-export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: number = Date.now()): { payments: Payment[]; advances: Advance[] } {
+export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: number = Date.now()): { payments: Payment[]; advances: Advance[]; refundedPayments: Payment[] } {
   const held = new Map<string, number>();
   // a refund still pending, or one that went less than 30 days ago (the bank may still send it back — t41
   // advance_refund_settling): an advance waits with its apply
   const settling = (r: Row) => s(r.status) === "succeeded" && now - Date.parse(s(r.created_at)) < REFUND_SETTLE_MS;
   const open = new Set(refundRows.filter((r) => s(r.status) === "pending" || settling(r)).map((r) => s(r.payment_id)));
+  const pendingOf = new Map<string, number>();
   for (const r of refundRows) {
     if (!["pending", "succeeded"].includes(s(r.status))) continue;
+    if (s(r.status) === "pending") pendingOf.set(s(r.payment_id), (pendingOf.get(s(r.payment_id)) ?? 0) + n(r.amount_cents));
     held.set(s(r.payment_id), (held.get(s(r.payment_id)) ?? 0) + n(r.amount_cents));
   }
   const shown = rows.filter((p) => paymentShown(s(p.status)) && n(p.amount_cents) - n(p.refunded_cents) > 0);
+  // paymentDated: a payment given back in full (status refunded) is still money that came — the paper says both
+  const gone = rows.filter((p) => p.invoice_id && paymentDated(s(p.status)) && n(p.refunded_cents) > 0 && n(p.amount_cents) - n(p.refunded_cents) <= 0);
   const base = (p: Row) => {
     const refunded = n(p.refunded_cents);
     const net = n(p.amount_cents) - refunded;
+    // what is pending and already off the payment — Stripe took it; the rest of the pending is not in refunded_cents yet
+    const onWay = Math.max(0, Math.min(refunded, (pendingOf.get(s(p.id)) ?? 0) - Math.max(0, (held.get(s(p.id)) ?? 0) - refunded)));
     const pending = Math.min(net, Math.max(0, (held.get(s(p.id)) ?? 0) - refunded));
     return {
       id: s(p.id), customerId: s(p.customer_id), amountCents: net,
@@ -1357,12 +1363,14 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
       needsReview: p.needs_review === true || undefined,
       feeCents: n(p.fee_cents) > 0 ? n(p.fee_cents) : undefined,
       refundPendingCents: pending > 0 ? pending : undefined,
+      ...(onWay > 0 ? { refundOnWayCents: onWay } : {}),
       refundOpen: open.has(s(p.id)) || undefined,
     };
   };
   const newest = <T extends { at: string }>(a: T, b: T) => b.at.localeCompare(a.at);
   return {
     payments: shown.filter((p) => p.invoice_id).map((p) => ({ ...base(p), invoiceId: s(p.invoice_id) })).sort(newest),
+    refundedPayments: gone.map((p) => ({ ...base(p), invoiceId: s(p.invoice_id) })).sort(newest),
     // an advance is Stripe's money kept without an invoice (key «stripe:pi_…»); a payment recorded by hand without an
     // invoice is not one (security review of spec 35 §4г) — it stays out, as before
     advances: shown.filter((p) => !p.invoice_id && s(p.idempotency_key).startsWith("stripe:")).map((p) => ({ ...base(p), invoiceId: null })).sort(newest),

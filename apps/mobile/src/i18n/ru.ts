@@ -7349,6 +7349,8 @@ export const ru = {
   "doc.priceReduction": "Снижение цены",
   "doc.closedByCredit": "Остатка нет · зачтён возврат",
   "doc.closedByCreditOn": "Остатка нет · зачтён возврат {date}",
+  "doc.closedRefunded": "Остатка нет · оплата возвращена",
+  "doc.noBalance": "Остатка нет",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Итого по смете",
   "doc.optionsN": "Варианты на выбор: {n}",
