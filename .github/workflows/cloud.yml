@@ -55,6 +55,9 @@ jobs:
           version: 3.0.0
       - name: Start Supabase (db, auth, rest, storage, functions, mail)
         run: |
+          # the stack's ports (54320–54330) are in the runner's range for outgoing connections: one of them took 54324 while the
+          # images were pulled and the mail server did not start (25.12, #5353, twice) — keep them for us
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330
           supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,postgres-meta
           supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL|MAILPIT_URL)=' | tr -d '"' >> "$GITHUB_ENV"
       - name: cat — the auth stub's catalog equals Supabase's

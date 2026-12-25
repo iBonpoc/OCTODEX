@@ -88,7 +88,7 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
       // результат useHelp попал в <Screen help={…}>, а рядом нет «?» вручную
       for (const f of files) {
         const src = read(f);
-        expect(/help=\{(help|useHelp\([^}]*\))\}/.test(src), `${f}: useHelp вызван, но не передан в help={…}`).toBe(true);
+        expect(/help=\{(help|[^{}]*\? help : undefined|useHelp\([^}]*\))\}/.test(src), `${f}: useHelp вызван, но не передан в help={…}`).toBe(true);
         expect(/help=\{t\(/.test(src), `${f}: рядом «?» вручную help={t(…)} — оставь один, из реестра`).toBe(false);
       }
     }
@@ -102,7 +102,7 @@ describe("«?» реестр (#890): каждый экран учтён, спи�
   });
 
   it("«?» вручную (help=… не из реестра) — только в HELP_LEGACY, и этот список только сокращается", () => {
-    expect(HELP_LEGACY.length).toBeLessThanOrEqual(1);
+    expect(HELP_LEGACY.length).toBe(0);
     for (const f of HELP_LEGACY) expect(/\bhelp=/.test(read(f)) && !/useHelp\(/.test(read(f)), `${f}: уже на реестре или без «?» — убери из HELP_LEGACY`).toBe(true);
     // legacy-записи SCREEN_HELP обязаны быть в HELP_LEGACY
     for (const [r, rule] of Object.entries(SCREEN_HELP)) if ("legacy" in rule) expect(HELP_LEGACY, r).toContain(rule.at?.[0] ?? `src/app/${r}`);
@@ -157,7 +157,8 @@ describe("«?» реестр (#890): тексты на трёх языках, с
   it("карточки: мастеру нет ссылки в настройки и «Деньги» (lead, invoice), офису — есть", () => {
     const t = tr(ru as Record<string, string>) as never;
     for (const id of ["lead", "invoice"] as const) {
-      expect(typeof resolveHelp(id, t, HELP, (href) => canOpen("tech", href)), `${id} / tech`).toBe("string");
+      // canReach — the app's own rule (useHelp): the list of invoices is open by route, closed to a tech by the screen
+      expect(typeof resolveHelp(id, t, HELP, (href) => canReach("tech", href)), `${id} / tech`).toBe("string");
       expect(typeof resolveHelp(id, t, HELP, (href) => canOpen("director", href)), `${id} / director`).toBe("object");
     }
   });

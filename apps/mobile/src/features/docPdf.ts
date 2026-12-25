@@ -9,13 +9,14 @@
 import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import type { DueNotSure } from "@/features/payments/creditNote";
-import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
-import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay, type JobTotalView } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
-import type { PrintStyleName } from "@octo/design-tokens";
+import { print as P, type PrintStyleName } from "@octo/design-tokens";
+import type { ChangeOrderPortalData, ChangeOrderSignedCopy } from "@/cloud/changeOrderPortal";
 import type { PortalData } from "@/cloud/portal";
 import type { ChangeOrder, CreditApplication, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
@@ -25,6 +26,8 @@ import { pagesHtml } from "@/features/docPages";
 import { getZone, zonedFormat } from "@/features/zone";
 import { isOverdue } from "@/data/selectors";
 import { payQrSvg } from "@/features/docQr";
+import { signatureSvg } from "./signatureInk";
+import { SIG_BOX, fitSignature } from "./signaturePath";
 import { block, esc, facts, goLine, howToPay, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, companyPhone, type SheetRow } from "@/features/docSheet";
 
 /** What a document function needs to know: the client's language (and the pay link, the moment). Never a translator. */
@@ -225,6 +228,29 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   });
 }
 
+/** what a change order's paper prints — of this device's data (`changeOrderHtml`) or of the client's page (`signedChangeOrderHtml`) */
+interface ChangeOrderPaper {
+  /** not known — the paper says «Change order» without a number, never a guess */
+  seq?: number;
+  number?: string;
+  status: ChangeOrder["status"];
+  /** when the client said yes or no, in words */
+  dateLine: string;
+  reason?: string;
+  lines: readonly { name: string; description?: string; quantity: string; unit?: string; unitPriceCents: number }[];
+  amountCents: number;
+  taxCents: number;
+  estimateNumber?: string;
+  /** approved: how, in words */
+  how: string;
+  /** «Bill to» and «Job», safe html */
+  who: string;
+  jobTotal: JobTotalView | null;
+  /** #5330: the signed copy's end — the consent and the signature, safe html — and the day its payments are of */
+  end?: string;
+  payAsOf?: string;
+}
+
 /**
  * #3131 В3б (spec 82 §7, spec 75 §5): «Доп. работы №N к смете EST-…» — the client's copy, in THEIR language (rule 7): the
  * lines (only the ones the client sees and, for an optional one, only when chosen), the tax and the total, how the client
@@ -233,27 +259,87 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
  */
 export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["company"], opts: DocOpts): string {
   const t = tFor(opts.lang);
-  const money = docMoney;
   const job = findJob(db, co.jobId);
   const cust = db.customers.find((c) => c.id === job?.customerId);
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
-  const lines = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+  return changeOrderPaper(
+    {
+      ...co,
+      seq: co.seq ?? 1,
+      dateLine:
+        co.status === "approved" && co.approvedAt
+          ? // #5332: approvedAt of «by word, signed later» is the spoken yes's day (the phone has no signature date) — «Agreed»
+            t(co.approvalMethod !== "manual" && coSignedVia(co) ? "chg.p.signedOn" : "doc.co.approvedOn", { date: docDay(co.approvedAt) })
+          : co.status === "declined" && co.declinedAt
+            ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
+            : "",
+      lines: coShownLines(co),
+      estimateNumber: est?.number,
+      how: coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+      who: partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t),
+      jobTotal: changeOrderJobTotal(db, co, t),
+    },
+    company,
+    opts,
+  );
+}
+
+/**
+ * #5330: «Download the signed PDF» on the client's page of a change order — the same paper as the office's, of what the server gives
+ * the page, with the client's own signature: the drawing, the name, the day and the time on the company's clock, the consent. Nothing
+ * is said that is not known: the words of the consent only when the server kept them; no company signature (nobody drew one). The
+ * payments are today's, not the day of the signature — the line under them says of which day.
+ */
+export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrderSignedCopy, jobTotal: JobTotalView | null, opts: DocOpts): string {
+  const t = tFor(opts.lang);
+  const tz = copy.company.timezone;
+  const day = docDay(copy.signedAt, tz);
+  const place = [d.jobTitle ? esc(d.jobTitle) : "", mapLink([copy.property.address, copy.property.city])].filter(Boolean).join("<br>");
+  const drawn = signatureSvg(fitSignature(copy.signature), P.ink, SIG_BOX, { w: 200, h: 80 });
+  // where it was signed — only when the approval itself was that signature (a signature added after a «yes» by word: not told)
+  const how = `${t("est.pdf.eSignature")}${d.approvalMethod === "on_site" ? ` · ${t("est.pdf.onSite")}` : ""}`;
+  const consent = copy.consentText ?? (copy.consent ? t("doc.co.consentGiven") : "");
+  // one signer: how stands under the drawing, the hour under the day — a record of one row would only repeat the name and send the signature to a page alone
+  const under = [t("doc.clientSig", { name: copy.signerName }), how].map(esc).join("<br>");
+  const end = `<div class="end">${block(
+    t("doc.approval"),
+    `<p>${esc(t("chg.signConsent"))}</p>${consent ? `<div class="txt">${esc(consent)}</div>` : ""}<div class="sigs"><div class="sig"><div class="ln">${drawn}</div><div class="ln">${esc(day)}</div><div class="s">${under}</div><div class="s nw">${esc(`${t("portal.date")} · ${docTime(copy.signedAt, tz)}`)}</div></div></div>`,
+  )}</div>`;
+  return changeOrderPaper(
+    {
+      seq: d.seq ?? d.jobTotal?.thisSeq,
+      number: d.number,
+      status: "approved",
+      // one day on the paper — the signature's: the «yes» by word days before is not what this copy proves
+      dateLine: t("chg.p.signedOn", { date: day }),
+      reason: d.reason,
+      lines: d.lines,
+      amountCents: d.amountCents,
+      taxCents: d.taxCents,
+      estimateNumber: d.estimateNumber,
+      // the day is in the header and by the drawing — not here too (DS §19.2б)
+      how: t("doc.co.signedBy", { name: copy.signerName }),
+      who: parties([[t("doc.billTo"), esc(copy.signerName)], ...(place ? ([[t("doc.job"), place]] as [string, string][]) : [])]),
+      jobTotal,
+      end,
+      payAsOf: d.jobTotal?.companyToday,
+    },
+    copy.company,
+    opts,
+  );
+}
+
+function changeOrderPaper(co: ChangeOrderPaper, company: PortalData["company"], opts: DocOpts): string {
+  const t = tFor(opts.lang);
+  const money = docMoney;
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
   // #3820: what the client's page (/p/) prints, cleaned as the server does it (#3810) — an old reason may carry what it refuses now
   const reason = co.reason ? coTextOf(co.reason).trim() : "";
-  const how =
-    co.status === "approved"
-      ? [
-          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
   // #4852 PR5 (DS §19.2б): v7 — the key block «Extra work amount» with how the client agreed (a mark and a word), the client and
   // the job, the reason, the lines, the tax and the total. Sums as before.
   const state =
     co.status === "approved"
-      ? stateLine("ok", how)
+      ? stateLine("ok", co.how)
       : co.status === "declined"
         ? stateLine("bad", t("chg.how.declined"))
         : co.status === "sent"
@@ -262,11 +348,12 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const key = keyBlock({
     label: co.amountCents < 0 ? t("doc.co.reduction") : t("doc.co.amount"),
     fig: signed(co.amountCents),
-    lines: state + (est?.number ? `<div class="s">${esc(t(co.status === "approved" ? "doc.co.ofEstimate" : "doc.co.forEstimate", { n: est.number }))}</div>` : ""),
+    lines: state + (co.estimateNumber ? `<div class="s">${esc(t(co.status === "approved" ? "doc.co.ofEstimate" : "doc.co.forEstimate", { n: co.estimateNumber }))}</div>` : ""),
   });
-  const rows: SheetRow[] = lines.map((l) => ({
+  const rows: SheetRow[] = co.lines.map((l) => ({
     cells: [
-      esc(lineTitleInline(coNameOf(l.name))),
+      // the description is a part of what the client read and signed (#5330)
+      esc(lineTitleInline(coNameOf(l.name))) + (l.description ? `<div class="s">${esc(coTextOf(l.description).trim()).replace(/\r\n?|\n/g, "<br>")}</div>` : ""),
       esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" ")),
       signed(l.unitPriceCents),
       signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents))),
@@ -284,35 +371,30 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const work = block(t("doc.work"), sheetTable({ cols: ["", "q", "p", "a"], head: [t("doc.item"), t("chg.pdf.qty"), t("doc.unitPrice"), t("doc.amount")], rows, num: 3 }) + totals, "flow");
   return sheetPage({
     lang: opts.lang,
-    kind: t("chg.row", { n: co.seq ?? 1 }),
+    kind: co.seq === undefined ? t("doc.co.extraWork") : t("chg.row", { n: co.seq }),
     number: co.number,
     // the header's date is when the client said yes or no (the key block says how, without repeating the date)
-    dateLine:
-      co.status === "approved" && co.approvedAt
-        ? t("doc.co.approvedOn", { date: docDay(co.approvedAt) })
-        : co.status === "declined" && co.declinedAt
-          ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
-          : "",
+    dateLine: co.dateLine,
     company,
     pageLabel: docPageLabel(t),
-    blocks: [key, partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t), reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work, jobTotalBlock(db, co, t)],
+    blocks: [key, co.who, reason ? block(t("doc.co.reason"), `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>`) : "", work, jobTotalBlock(co.jobTotal, t, co.payAsOf), co.end ?? ""],
   });
 }
 
 /** #4918 (CA B&P §7159): «What the job total is made of» on the change order — the estimate, the approved change orders before
  *  this one, this one, the new job total; then what is paid and what is left to pay of it (the payment schedule's change). The
- *  word «договор» is not written (spec 82 §0а). Declined — none. Waiting — «if you approve». */
-function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): string {
-  const v = changeOrderJobTotal(db, co, t);
+ *  word «договор» is not written (spec 82 §0а). Declined — none. Waiting — «if you approve». `asOf` — the day the payments are of. */
+function jobTotalBlock(v: JobTotalView | null, t: ReturnType<typeof tFor>, asOf?: string): string {
   if (!v) return "";
   const money = docMoney;
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
-  const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
+  const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : { nw: true }) }));
   const pay = v.pay
     ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
       // #5093, #5161: what became of the credit, then what is left (waiting — «if you approve», as the total above it): the card's lines
       payRows(v, "client", money).map((x) => `<div${x.key === "credit" ? "" : ' class="b"'}>${esc(`${t(x.word)} ${x.text}`)}</div>`).join("") +
-      (creditThen(v) ? `<div class="s">${esc(t(creditThenKey(v, "client")))}</div>` : "")
+      (creditThen(v) ? `<div class="s">${esc(t(creditThenKey(v, "client")))}</div>` : "") +
+      (asOf ? `<div class="s">${esc(t("doc.co.payAsOf", { date: docDay(asOf) }))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
   const NUM = "\u0000";

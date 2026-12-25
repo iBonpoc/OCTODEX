@@ -1,6 +1,6 @@
 # Карта чтения — что читать по направлению
 
-Статус: действует · сверено 23.12.2026 · ведёт архивариус (ночной заход, #5087; журнал — `../notes/review-v2/founder-answers-1.md`).
+Статус: действует · сверено 25.12.2026 · ведёт архивариус (ночной заход, #5087; журнал — `../notes/review-v2/founder-answers-1.md`).
 
 **Зачем.** Чтобы исполнитель не читал весь репозиторий. Всем: `CLAUDE.md`, верх `BOARD.md`, `WORKER.md`, своя задача. Дальше — только строка своего направления. Нет строки или неясно — спросить главу своего направления (`BOARD.md`).
 
@@ -18,5 +18,5 @@
 | **Данные, офлайн, очередь** | `.claude/rules/outbox.md`; `docs/specs/23-outbox-server-errors.md`; `docs/04-domain-model.md`; `docs/15-story-map.md` §4–§5 | — |
 | **Проверки / CI / e2e** | `.claude/rules/e2e.md`; `docs/ai/CHECKS.md` (§9, §10); `docs/specs/21-nightly-cloud.md`; `scripts/e2eScope.cjs` | — |
 | **Натив (iOS/Android)** | `.claude/rules/native.md`; `docs/specs/30-ios-testflight.md`, `59-store-build-wave1.md`; правило 27 | — |
-| **Руководитель** | `docs/ai/DIRECTOR.md`, `BOARD.md`, `CHECKS.md`, `PLANNING.md`; `docs/10-build-plan.md` §0; `docs/15-story-map.md`; `docs/decisions/README.md`, #2521 | памятки прежних смен целиком (только последнюю в #2540) |
+| **Руководитель** | `docs/ai/DIRECTOR.md`, `BOARD.md`, `MODELS.md`, `CHECKS.md`, `PLANNING.md`; `docs/10-build-plan.md` §0; `docs/15-story-map.md`; `docs/decisions/README.md`, #2521 | памятки прежних смен целиком (только последнюю в #2540) |
 | **Архивариус** | `docs/README.md`, `docs/notes/README.md`, `docs/decisions/README.md`, журнал решений, `apps/mobile/test/docsLibrary.test.ts` | — |

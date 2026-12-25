@@ -46,6 +46,10 @@ describe("«Тот же клиент»", () => {
     expect(plan({ address: "12 oak st" }).propertyId).toBe("p1");
     expect(plan({ address: "12 Oak St" }, { goes: true, db: base(db.customers, [oak, p("p2", "a", "12 Oak St", "Glendale", "91204")]) }).add).toBeTruthy();
   });
+  it("#5331: a client with no property and no address typed — nothing empty is written, the address form is to open", () => {
+    const bare = base(db.customers, []);
+    expect(plan({}, { db: bare, goes: true })).toMatchObject({ propertyId: undefined, add: undefined });
+  });
   it("only the city typed: an estimate takes his first address, and one is made when he has none", () => {
     expect(plan({ city: "Pasadena" }, { goes: true })).toMatchObject({ propertyId: "p1", add: undefined, left: [] });
     // another city: never his first address in silence — a new one for the estimate; his card only opens, the city is named
