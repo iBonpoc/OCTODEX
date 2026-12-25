@@ -94,7 +94,7 @@ describe("C4: source строки модуля", () => {
     const withModule = { ...e, doc: docOf([...lines.map((l) => ({ ...l, name: "Gutter", source: { ...l.source!, name: "SECRET-MODULE-NAME" } })), own]) };
     const p = portalFromEstimate(db, withModule, "Co");
     expect(JSON.stringify(p.doc)).not.toContain('"source"');
-    for (const out of [JSON.stringify(p), estimateHtml(p, { lang: "en" }), JSON.stringify(estimateMessage("en", { company: "Co", name: "Ann", totalCents: 100, link: "https://x" }))]) {
+    for (const out of [JSON.stringify(p), estimateHtml(p, { lang: "en" }), JSON.stringify(estimateMessage("en", { company: "Co", name: "Ann", totalCents: 100, link: "https://x", options: 1 }))]) {
       expect(out).not.toContain("SECRET-MODULE-NAME");
       expect(out).not.toMatch(/testPrice|noPrice|"section"|revisionId/);
     }

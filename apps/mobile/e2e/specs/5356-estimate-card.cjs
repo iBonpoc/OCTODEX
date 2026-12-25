@@ -67,7 +67,7 @@ exports.run = async (h) => {
   const owed = await text("est-money");
   h.expect(/Осталось получить/.test(owed) && /Смета \$/.test(owed) && /Оплачено \$/.test(owed), `С2: what is still owed, the estimate and what came in (${owed})`);
   const signed = await text("est-signed");
-  h.expect(/Подписана/.test(signed) && /Клиент: \S/.test(signed) && /За компанию: \S/.test(signed), `С2: when and who signed (${signed})`);
+  h.expect(/Подписана [^·]+ · \S/.test(signed) && /За компанию: \S/.test(signed), `С2: when and who signed (${signed})`);
   await tid("est-visits").waitFor({ timeout: 4000 });
   h.expect((await p.locator('[data-testid^="est-visit-v"]').locator("visible=true").count()) === 2, "С2: both visits of the job");
   h.expect((await vis("est-visit-another").count()) === 1, "С2: «Ещё один выезд»");
