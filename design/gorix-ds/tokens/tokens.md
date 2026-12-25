@@ -547,7 +547,7 @@
 | `component.header.root.titleFadeFrom` | 40 |
 | `component.header.root.miniFrom` | 40 |
 | `component.header.root.miniShift` | 8 |
-| `component.header.root.plateFrom` | 48 |
+| `component.header.root.avatarFrom` | 48 |
 | `component.header.root.hold` | 16 |
 | `component.header.object.end` | 112 |
 | `component.header.object.actionsEnd` | 48 |
@@ -560,7 +560,6 @@
 | `component.header.object.parentEnd` | 80 |
 | `component.header.object.miniFrom` | 80 |
 | `component.header.object.miniShift` | 8 |
-| `component.header.object.plateFrom` | 96 |
 | `component.header.object.plusFrom` | 96 |
 | `component.header.object.hold` | 56 |
 | `component.header.object.shiftX` | 48 |
