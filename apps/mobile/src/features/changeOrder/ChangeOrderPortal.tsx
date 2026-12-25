@@ -19,7 +19,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditThen, payRows, payWayText, showsPay } from "./jobTotal";
+import { creditThen, creditThenKey, payRows, payWayText, showsPay } from "./jobTotal";
 import { backRows, noteBack } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -94,7 +94,10 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     });
   };
 
-  const memoBelow = approved && !!data.creditNote;
+  // #5161: the card does not repeat the refunds the table above shows; with nothing to say it is not drawn
+  const memo = approved ? data.creditNote : undefined;
+  const memoRefunds = memo && !(jobTotal && showsPay(jobTotal) && jobTotal.pay.back) ? backRows(noteBack(memo), "client") : [];
+  const memoBelow = !!memo && (memo.remainingCents > 0 || memo.appliedCents > 0 || memoRefunds.length > 0);
   return (
     <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={t("chg.p.title")}>
       {/* the office opening the demo's link on its own phone: the same note as the estimate's page («так видит клиент») */}
@@ -226,7 +229,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           {/* what becomes of the credit; its own card below says it once it is there */}
           {creditThen(jobTotal) && !memoBelow ? (
             <View testID="cop-job-credit-then">
-              <T v="caption" tone="mut">{t("c5093.then.client")}</T>
+              <T v="caption" tone="mut">{t(creditThenKey(jobTotal, "client"))}</T>
             </View>
           ) : null}
           {/* the document's number never breaks at its hyphen (a word joiner after it, as the PDF's .nw) */}
@@ -260,7 +263,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         </View>
       ) : null}
       {/* #3867 (spec 82 §15.7): a minus past what the client paid — what is owed to them, then what became of it */}
-      {approved && data.creditNote ? (
+      {memoBelow && data.creditNote ? (
         <View testID="cop-credit">
           <Card status={data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? "info" : "ok"}>
             <T v="caption" tone="mut">{`${t("cn.doc.title")} ${data.creditNote.number}`}</T>
@@ -270,7 +273,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
               </View>
             ) : null}
             {/* #5161: handed over and sent apart, when the server tells it */}
-            {backRows(noteBack(data.creditNote), "client").map((x) => (
+            {memoRefunds.map((x) => (
               <View key={x.word} testID={`cop-credit-${x.word.split(".")[1] === "back" ? "refunded" : x.word.split(".")[1]}`}>
                 <T v="body">{`${t(x.word)}: ${money(x.cents)}`}</T>
               </View>

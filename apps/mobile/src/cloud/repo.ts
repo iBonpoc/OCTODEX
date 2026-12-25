@@ -164,7 +164,9 @@ export function withRefundParts(notes: CreditNote[], rows: readonly Row[]): Cred
   const of = new Map(rows.map((r) => [s(r.id), r]));
   return notes.map((x) => {
     const r = of.get(x.id);
-    return r ? { ...x, refundSentCents: n(r.refund_sent_cents), payBack: r.pay_back === true } : x;
+    if (!r) return x;
+    // the second read may see a refund the first one did not — then what went by Stripe is not known
+    return { ...x, ...(n(r.refunded_cents) === x.refundedCents ? { refundSentCents: n(r.refund_sent_cents) } : {}), payBack: r.pay_back === true };
   });
 }
 /** #5161: the refunds of the credit notes (pending or succeeded). `sent` — Stripe took the payment (features/payments/refund viaStripe),
@@ -476,7 +478,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const [cnRows, caRows, cnPartRows] = await Promise.all([
     every<Row>("credit_notes", CREDIT_NOTE_COLS).catch(orNoTable),
     pages<Row>(() => supabase.from("credit_applications").select(CREDIT_APPLICATION_COLS).eq("company_id", companyId).is("voided_at", null), byId).catch(orNoTable),
-    every<Row>("credit_notes", "id, refund_sent_cents, pay_back").catch(() => [] as Row[]),
+    every<Row>("credit_notes", "id, refunded_cents, refund_sent_cents, pay_back").catch(() => [] as Row[]),
   ]);
   // #5095: a tech reads no credit note and no payment taken by others — the server gives the ready sums of his jobs («К оплате» on a
   // visit). A server before the migration has no function (PGRST202): counted from what the phone has, as before

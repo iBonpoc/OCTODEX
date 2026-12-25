@@ -36,7 +36,7 @@ export type JobTotalView = {
    *  earlier change orders too: the words name whose credit it is; `next` — the office chose
    *  «в следующий счёт» for it already; `back` (#5161) — what became of all the job's credit, when it is known: then the lines say that
    *  (`payRows`), not «переплата» */
-  pay?: { paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean; next: boolean; back?: MoneyBack };
+  pay?: { /** #5161: every open note of the job is «вернём деньгами» */ payBack?: true; paidCents: number; creditCents: number; leftCents: number; creditDueCents: number; earlierCredit: boolean; next: boolean; back?: MoneyBack };
   way: PayWay | null;
 };
 
@@ -68,7 +68,14 @@ export function changeOrderJobTotal(db: DB, co: ChangeOrder, t: Tr, reader: JobT
   ];
   // an older change order's total is as of its approval: today's payments would not match it
   const pay = tot.latest ? payAround(db, co, tot.total, today) : undefined;
-  return { rows, pending, ...(pay ? { pay } : {}), way: changeOrderPayWay(db, co, today) };
+  return { rows, pending, ...(pay ? { pay } : {}), way: wayOf(db, co, today) };
+}
+
+/** #5161: «taken off your invoices or refunded to you» is not said once the office chose the refund, or the note is closed */
+function wayOf(db: DB, co: ChangeOrder, today?: string): PayWay | null {
+  const way = changeOrderPayWay(db, co, today);
+  const own = (db.creditNotes ?? []).find((n) => n.changeOrderId === co.id);
+  return way && (way.kind === "credit" || way.kind === "finalCredit") && own && (own.payBack || creditLeft(own) <= 0) ? null : way;
 }
 
 /** #5093: the payments beside the new total — the job's one rule; waiting — as its approval leaves them (one that cannot be approved, or
@@ -84,7 +91,7 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
     const mine = missing.of[co.id] ?? { noteCents: 0, appliedCents: 0, earlierCents: missing.noteCents };
     const due = own ? creditLeft(own) : sumCents([mine.noteCents, -mine.appliedCents]);
     const back = moneyBack(db, job, missing);
-    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + mine.earlierCents > 0, next: !!own?.autoCredit, ...(back ? { back } : {}) };
+    return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: due, earlierCredit: earlier + mine.earlierCents > 0, next: !!own?.autoCredit, ...(back ? { back } : {}), ...allPayBack(db, co.jobId, sumCents([missing.noteCents, -missing.appliedCents])) };
   }
   const a = approvalNow(db, co, today);
   if (!a?.r.ok) return undefined;
@@ -92,11 +99,21 @@ function payAround(db: DB, co: ChangeOrder, totalCents: number, today?: string):
   const extra = { noteCents: sumCents([a.before.noteCents, a.r.creditCents]), appliedCents: sumCents([a.before.appliedCents, appliedCents]) };
   const m = jobMoney(db, job, extra);
   const back = moneyBack(db, job, extra);
-  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0, next: false, ...(back ? { back } : {}) };
+  return { paidCents: m.paid, creditCents: m.credit, leftCents: m.remaining, creditDueCents: sumCents([a.r.creditCents, -appliedCents]), earlierCredit: earlier + a.before.noteCents > 0, next: false, ...(back ? { back } : {}), ...allPayBack(db, co.jobId, sumCents([extra.noteCents, -extra.appliedCents])) };
+}
+
+/** #5161: all that waits to be given back is «вернём деньгами»; a note still to come has not been chosen for */
+function allPayBack(db: DB, jobId: ID, comingCents: number): { payBack?: true } {
+  const open = (db.creditNotes ?? []).filter((n) => n.jobId === jobId && creditLeft(n) > 0);
+  return comingCents === 0 && open.length > 0 && open.every((n) => n.payBack) ? { payBack: true } : {};
 }
 
 /** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
 export const creditThen = (v: JobTotalView): boolean => !!v.pay && !(v.pay.back?.next ?? v.pay.next) && v.pay.leftCents > 0 && (v.pay.back?.openCents ?? v.pay.creditDueCents) > 0;
+
+/** #5161: what becomes of the credit, in words that do not argue with the office's choice */
+export const creditThenKey = (v: JobTotalView | null, reader: JobTotalReader): DictKey =>
+  v?.pay?.payBack ? (reader === "client" ? "c5161.doc.payBack" : "c5161.then.office") : `c5093.then.${reader}`;
 
 /**
  * The credit's lines on a change order: what is issued or applied already, and — while it waits — what its approval would add («Переплата,
@@ -132,7 +149,8 @@ export function payRows(v: JobTotalView, reader: JobTotalReader, money: (c: numb
     : creditRows(v, reader).map((x) => ({ ...x, text: creditText(x.cents, money) }));
   return [
     ...done.map((x): PayRow => ({ key: "credit", ...x })),
-    ...(p.leftCents > 0 || !showDue || !p.back ? [{ key: "left" as const, word: `${pre}.left${If}` as DictKey, cents: p.leftCents, text: money(p.leftCents) }] : []),
+    // #5161: «left to pay $0.00» never stands beside refunds or money owed to the client
+    ...(p.leftCents > 0 || !p.back || (due <= 0 && done.length === 0) ? [{ key: "left" as const, word: `${pre}.left${If}` as DictKey, cents: p.leftCents, text: money(p.leftCents) }] : []),
     ...(showDue ? [{ key: "due" as const, word: dueWord, cents: due, text: money(due) }] : []),
   ];
 }

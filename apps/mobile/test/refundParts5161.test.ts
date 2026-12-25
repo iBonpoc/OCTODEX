@@ -13,11 +13,12 @@ import { creditNoteFromRow, creditRefundsFromRows, withRefundParts } from "../sr
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrder, CreditApplication, CreditNote, CreditRefund, DB, Invoice, Job } from "../src/data/types";
 import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
-import { changeOrderJobTotal, payRows } from "../src/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditThen, creditThenKey, payRows } from "../src/features/changeOrder/jobTotal";
 import { backRows, moneyBack, noteBack } from "../src/features/contractKind";
 import { wholeFigures } from "../src/features/client/nextStep";
-import { creditNoteHtml, creditNoteMessage } from "../src/features/docPdf";
-import { applyCreditRefund, creditChip, noteMoves, setPayBack } from "../src/features/payments/creditNote";
+import { changeOrderHtml, creditNoteHtml, creditNoteMessage } from "../src/features/docPdf";
+import { applyCreditRefund, creditChip, creditChoiceOf, creditLastMove, creditState, noteMoves, setPayBack } from "../src/features/payments/creditNote";
+import { buildAttention } from "../src/features/attention";
 import { tFor } from "../src/i18n/translate";
 
 const ru = tFor("ru");
@@ -79,7 +80,9 @@ describe("unit:refundParts5161 — the note's card", () => {
   it("С63. статус открытой ноты: не прошёл → «в следующий счёт» → «вернём деньгами» → «ждёт выбора»", () => {
     expect(creditChip(note({ autoCredit: true, payBack: true }), true)).toEqual({ name: "bad", label: "cn.st.failedHead" });
     expect(creditChip(note({ autoCredit: true }), false).label).toBe("c5161.st.next");
-    expect(creditChip(note({ payBack: true }), false).label).toBe("c5161.st.payBack");
+    expect(creditChip(note({ payBack: true }), false)).toEqual({ name: "warn", label: "c5161.st.payBack" });
+    expect(ru("c5161.st.payBack")).toBe("Ждёт возврата");
+    expect(creditChip(note({ status: "closed", refundedCents: 0, appliedCents: 30_000 }), false)).toEqual({ name: "ok", label: "c5161.st.applied" });
     expect(creditChip(note(), false).label).toBe("cn.st.waiting");
     expect(creditChip(note({ status: "closed", payBack: true }), false)).toEqual({ name: "ok", label: "cn.st.closed" });
   });
@@ -92,7 +95,10 @@ describe("unit:refundParts5161 — the cloud's rows", () => {
     const old = withRefundParts(notes, []);
     expect(old[0]!.refundSentCents).toBeUndefined();
     expect(old[0]!.payBack).toBeUndefined();
-    expect(withRefundParts(notes, [{ id: "n1", refund_sent_cents: 12_000, pay_back: true }])[0]).toMatchObject({ refundSentCents: 12_000, payBack: true });
+    expect(withRefundParts(notes, [{ id: "n1", refunded_cents: 15_000, refund_sent_cents: 12_000, pay_back: true }])[0]).toMatchObject({ refundSentCents: 12_000, payBack: true });
+    // п.13: the second read saw another refunded sum (a refund came between the two) — what went by Stripe is not known
+    const moved = withRefundParts(notes, [{ id: "n1", refunded_cents: 20_000, refund_sent_cents: 17_000, pay_back: false }])[0]!;
+    expect([moved.refundSentCents, moved.payBack]).toEqual([undefined, false]);
   });
   it("строки возвратов: по нотам, только pending и succeeded; «sent» — платёж взял Stripe (по сырым строкам, и возвращённый целиком)", () => {
     const pays = [{ id: "p1", method: "card", reference: "pi_abc", status: "refunded" }, { id: "p2", method: "card", reference: "slip 7" }, { id: "p3", method: "ach", reference: "pi_def" }];
@@ -128,7 +134,7 @@ describe("unit:refundParts5161 — the client's page /p/", () => {
     const co2 = { ...co, id: "co2", seq: 2, number: "CO-0002", amountCents: -10_000, approvedAt: "2026-12-20T00:00:00Z" };
     const db = world({ jobs: [{ ...job, amountCents: 60_000 }], changeOrders: [co, co2], creditNotes: [note({ appliedCents: 5_000 }), note({ id: "n2", number: "CN-0092", changeOrderId: "co2", amountCents: 10_000, refundedCents: 0, refundSentCents: 0 })], creditApplications: apps });
     const local = localChangeOrderPortal(db, "demo-co2", "Acme", true)!;
-    expect(local.jobTotal!.creditNotesWas).toEqual({ refundedCents: 15_000, sentCents: 12_000, appliedCents: 5_000, appliedOutCents: 5_000, leftNext: false });
+    expect(local.jobTotal!.creditNotesWas).toEqual({ refundedCents: 15_000, sentCents: 12_000, appliedCents: 5_000, appliedOutCents: 5_000, leftNext: false, leftPayBack: false });
     expect(portalJobTotal(local, ru)!.pay).toEqual(changeOrderJobTotal(db, co2, ru)!.pay);
   });
 });
@@ -142,7 +148,7 @@ describe("unit:refundParts5161 — the client's paper and message", () => {
     for (const w of ["Вернули вам", "$30.00", "Отправили вам на карту или счёт", "$120.00", "$150.00", "Компания вернёт вам эти деньги"]) expect(h).toContain(w);
     expect(h).not.toContain("вернёт или зачтёт");
     const m = creditNoteMessage(n, companyForPortal(db, "Acme"), "ru");
-    expect(m.text).toContain("возврат CN-0091 на $300.00. Вернули вам $30.00. Отправили вам на карту или счёт $120.00, зачтено $0.00, осталось $150.00.");
+    expect(m.text.split(": ").slice(1).join(": ")).toBe("возврат CN-0091 на $300.00. Вернули вам $30.00. Отправили вам на карту или счёт $120.00. Осталось вернуть $150.00. Компания вернёт вам эти деньги.");
     expect(m.text).toContain("Компания вернёт вам эти деньги");
     expect(m.subject).toBe("Возврат CN-0091");
     expect(creditNoteMessage(note(), companyForPortal(db, "Acme"), "en").subject).toBe("Credit memo CN-0091");
@@ -171,5 +177,88 @@ describe("unit:refundParts5161 — the demo", () => {
     expect(on.ok && on.creditNotes[0]).toMatchObject({ payBack: true, autoCredit: false });
     expect(setPayBack([note({ status: "closed" })], "n1", true, who)).toEqual({ ok: false, error: "credit_note_closed" });
     expect(setPayBack([note()], "n1", true, { mode: "demo", appRole: "tech" })).toEqual({ ok: false, error: "not_allowed" });
+  });
+});
+
+describe("unit:refundParts5161 — the words do not argue with the office's choice", () => {
+  const full = (o: Partial<DB>) => ({ ...makeSeed(), ...world(o) }) as DB;
+  const open = () => note({ refundedCents: 0, refundSentCents: 0, payBack: true });
+  const fin = inv({ totalCents: 120_000, paidCents: 100_000 });
+  const two = { ...co, id: "co2", seq: 2, number: "CO-0002", amountCents: -1_000, approvedAt: "2026-12-20T00:00:00Z" } as ChangeOrder;
+
+  it("С63. «возврат не прошёл» — пока после уведомления не было нового возврата; тогда статус снова по выбору офиса", () => {
+    const notices = [{ id: "x", kind: "credit_note.refund_failed" as const, creditNoteId: "n1", customer: "Sarah", at: "2026-12-19T00:00:00Z" }];
+    expect(creditState({ notices, creditRefunds: refunds }, note({ payBack: true })).label).toBe("cn.st.failedHead");
+    const again = [...refunds, { ...refunds[0]!, id: "r3", at: "2026-12-20T00:00:00Z" }];
+    expect(creditState({ notices, creditRefunds: again }, note({ payBack: true })).label).toBe("c5161.st.payBack");
+    const items = (creditRefunds: CreditRefund[]) => buildAttention(full({ notices, creditRefunds, creditNotes: [note({ payBack: true })] }), "director", Date.parse("2026-12-21T12:00:00Z")).filter((x) => x.kind === "creditNote");
+    expect(items(refunds)[0]).toMatchObject({ label: "cn.att.failed", chip: "cn.st.failedHead", status: "bad" });
+    expect(items(again)[0]).toMatchObject({ label: "c5161.att.payBack", chip: "c5161.st.payBack", status: "warn" });
+    expect(ru("c5161.att.payBack", { amount: "$150.00", number: "CN-0091" })).toBe("Вернуть клиенту $150.00 по CN-0091");
+  });
+  it("дни без движения — от последнего из: создание, возврат, зачёт", () => {
+    const apps = [{ id: "a", creditNoteId: "n1", invoiceId: "i1", amountCents: 1, createdAt: "2026-12-25T00:00:00Z" }];
+    expect(creditLastMove({}, note())).toBe("2026-12-18T00:00:00Z");
+    expect(creditLastMove({ creditRefunds: refunds }, note())).toBe("2026-12-18T02:00:00Z");
+    expect(creditLastMove({ creditRefunds: refunds, creditApplications: apps }, note())).toBe("2026-12-25T00:00:00Z");
+    const now = Date.parse("2027-01-20T12:00:00Z");
+    const stale = (creditRefunds: CreditRefund[]) => buildAttention(full({ creditRefunds, creditNotes: [note({ createdAt: "2026-11-01T00:00:00Z" })] }), "director", now).find((x) => x.kind === "creditNote")!;
+    expect(stale([]).label).toBe("cn.att.stale");
+    expect(stale([{ ...refunds[0]!, at: "2027-01-10T00:00:00Z" }]).label).toBe("cn.att.open");
+  });
+  it("главный шаг при «вернём деньгами» — только возврат; без права или без платежа кнопки нет и сказано почему, зачёт — в «⋯»", () => {
+    const db = { invoices: [inv(), inv({ id: "i9", number: "INV-0009", jobId: "j9", totalCents: 5_000, paidCents: 0 })], payments: [{ id: "p1", invoiceId: "i1", customerId: "c", amountCents: 100_000, method: "cash" as const, at: "2026-12-01T00:00:00Z" }], jobs: [job] };
+    const n = note({ payBack: true });
+    expect(creditChoiceOf(db, n, { canCredit: true, canRefund: true })).toMatchObject({ main: "refund", menu: "INV-0009", chooses: true });
+    expect(creditChoiceOf(db, n, { canCredit: true, canRefund: false })).toMatchObject({ main: null, why: "cn.refundWho", menu: "INV-0009", chooses: true });
+    expect(creditChoiceOf({ ...db, payments: [] }, n, { canCredit: true, canRefund: true })).toMatchObject({ main: null, why: "c5161.noSource", menu: "INV-0009" });
+    expect(creditChoiceOf(db, note(), { canCredit: true, canRefund: true })).toMatchObject({ main: "INV-0009" });
+    expect(creditChoiceOf(db, note(), { canCredit: true, canRefund: true }).menu).toBeUndefined();
+  });
+  it("карточка изменения, PDF и /p/ при «вернём деньгами» — своя и прежняя нота: «компания вернёт», без «вычетом из счетов»", () => {
+    for (const [notes, about] of [[[open()], co], [[open()], two]] as [CreditNote[], ChangeOrder][]) {
+      const db = full({ jobs: [{ ...job, amountCents: about === co ? 90_000 : 89_000 }], invoices: [fin], changeOrders: about === co ? [co] : [co, two], creditNotes: notes, creditRefunds: [] });
+      const v = changeOrderJobTotal(db, about, ru, "office")!;
+      expect(creditThen(v)).toBe(true);
+      expect(creditThenKey(v, "office")).toBe("c5161.then.office");
+      const html = changeOrderHtml(db, about, companyForPortal(db, "Acme"), { lang: "ru" });
+      expect(html).toContain("Компания вернёт вам эти деньги");
+      expect(html).not.toContain("вернёт или зачтёт");
+      const local = localChangeOrderPortal(db, `demo-${about.id}`, "Acme", true)!;
+      const page = portalJobTotal(local, ru)!;
+      expect(creditThenKey(page, "client")).toBe("c5161.doc.payBack");
+    }
+    expect(jobTotalFrom({ contract_total_cents: 1, change_orders: [], credit_notes_cents: 5, credit_notes_refunded_cents: 0, credit_notes_applied_cents: 0, credit_notes_applied_out_cents: 0, credit_notes_left_pay_back: true }).jobTotal!.creditNotesWas!.leftPayBack).toBe(true);
+    // the own note: nothing «taken off your invoices or refunded» while it is to be refunded, or once it is closed
+    const minus = { ...co, amountCents: -30_000 };
+    for (const n of [open(), note({ refundedCents: 30_000, refundSentCents: 0, status: "closed" })]) {
+      const db = full({ invoices: [inv()], changeOrders: [minus], creditNotes: [n], creditRefunds: [] });
+      expect(changeOrderJobTotal(db, minus, ru)!.way).toBeNull();
+      expect(portalJobTotal(localChangeOrderPortal(db, "demo-co1", "Acme", true)!, ru)!.way).toBeNull();
+    }
+    const plain = full({ invoices: [inv()], changeOrders: [minus], creditNotes: [note({ refundedCents: 0, refundSentCents: 0 })], creditRefunds: [] });
+    expect(changeOrderJobTotal(plain, minus, ru)!.way).toMatchObject({ kind: "credit" });
+  });
+  it("бумага и сообщение при «в следующий счёт»: «Осталось», не «Осталось вернуть»; нулевой зачёт не пишется", () => {
+    const n = note({ autoCredit: true });
+    const db = full({ creditNotes: [n] });
+    const html = creditNoteHtml(db, n, companyForPortal(db, "Acme"), { lang: "ru" });
+    expect(html).not.toContain("Осталось вернуть");
+    expect(html).toContain("Осталось");
+    const text = creditNoteMessage(n, companyForPortal(db, "Acme"), "ru").text;
+    expect(text).toContain("Осталось $150.00. Будет зачтено в следующий счёт.");
+    expect(text).not.toMatch(/Зачтено|Осталось вернуть|,/);
+  });
+  it("п.12: «Осталось оплатить $0.00» не стоит рядом с возвратами и долгом клиенту; у неоплаченной работы — стоит", () => {
+    const rows = (db: DB, hideDue = false) => payRows(changeOrderJobTotal(db, co, ru)!, "client", money, hideDue).map((x) => [x.key, x.cents]);
+    const paid = world({ creditNotes: [note({ refundedCents: 30_000, refundSentCents: 0, status: "closed" })] });
+    expect(rows(paid)).toEqual([["credit", 30_000]]);
+    expect(rows(world({ creditNotes: [note({ refundedCents: 0, refundSentCents: 0 })] }), true)).toEqual([]);
+    const unpaid = world({ creditNotes: [], changeOrders: [co], invoices: [inv({ totalCents: 70_000, paidCents: 0 })] });
+    expect(rows(unpaid)).toEqual([["left", 70_000]]);
+  });
+  it("п.14: ненулевая часть округлилась бы до $0 — все цифры с центами", () => {
+    const b = { returnedCents: 10_040, sentCents: 40, outCents: 0, inCents: 0, openCents: 19_960, next: false };
+    expect(wholeFigures({ contract: 70_000, paid: 100_000, credit: -30_000, remaining: 0 }, b).exact).toBe(true);
   });
 });

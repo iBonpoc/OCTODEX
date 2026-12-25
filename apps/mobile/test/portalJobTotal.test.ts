@@ -37,6 +37,7 @@ function serverJson(raw: NonNullable<ReturnType<typeof localChangeOrderPortal>>[
     credit_notes_applied_cents: raw!.creditNotesWas?.appliedCents,
     credit_notes_applied_out_cents: raw!.creditNotesWas?.appliedOutCents,
     credit_notes_left_next: raw!.creditNotesWas?.leftNext,
+    credit_notes_left_pay_back: raw!.creditNotesWas?.leftPayBack,
   };
 }
 

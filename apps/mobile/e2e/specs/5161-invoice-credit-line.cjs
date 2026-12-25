@@ -28,7 +28,7 @@ exports.run = async (h) => {
     e.approval = { optionId: e.doc.options[0].id, addonIds: [], signerName: "Client", signature: "", at: at(40), channel: "portal", totalCents: 380000, depositCents: 0 };
     d.jobs = [...d.jobs.filter((j) => j.id !== "e2e-j"), { id: "e2e-j", customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "scheduled", amountCents: 330000, estimateId: e.id }];
     d.changeOrders = [...(d.changeOrders ?? []), { id: "e2e-co", jobId: "e2e-j", seq: 1, number: "CO-0009", lines: [], amountCents: -50000, taxCents: 0, status: "approved", approvalMethod: "manual", approvedAt: at(10) }];
-    d.creditNotes = [...(d.creditNotes ?? []), { id: "e2e-cn", number: "CN-0009", customerId: e.customerId, jobId: "e2e-j", changeOrderId: "e2e-co", amountCents: 50000, taxCents: 0, refundedCents: 50000, appliedCents: 0, autoCredit: false, status: "closed", createdAt: at(10) }];
+    d.creditNotes = [...(d.creditNotes ?? []), { id: "e2e-cn", number: "CN-0009", customerId: e.customerId, jobId: "e2e-j", changeOrderId: "e2e-co", amountCents: 50000, taxCents: 0, refundedCents: 50000, appliedCents: 0, autoCredit: false, status: "closed", createdAt: at(10) }]; // i18n-old: ok
     const inv = (x) => ({ customerId: e.customerId, jobId: "e2e-j", dueDate: at(-10).slice(0, 10), ...x });
     d.invoices = [
       ...d.invoices,

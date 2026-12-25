@@ -56,10 +56,10 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   const credit = [
     // the earlier credit notes of the job — one sum is all the approval rule reads of them
     ...(raw.creditNotesCents
-      ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, refundedCents: was?.refundedCents ?? 0, refundSentCents: was ? was.sentCents : undefined, appliedCents: was?.appliedCents ?? 0, outCents: was?.appliedOutCents, autoCredit: was?.leftNext ?? false }]
+      ? [{ id: "portal-cn-prior", jobId: JOB, changeOrderId: "portal-prior", number: "", amountCents: raw.creditNotesCents, refundedCents: was?.refundedCents ?? 0, refundSentCents: was ? was.sentCents : undefined, appliedCents: was?.appliedCents ?? 0, outCents: was?.appliedOutCents, autoCredit: was?.leftNext ?? false, payBack: was?.leftPayBack }]
       : []),
     // this change order's own (the page's `creditNote`); #5093: what is left of it is the server's `remaining_cents`
-    ...(own ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: own.number, amountCents: own.amountCents, refundedCents: own.refundedCents, refundSentCents: own.refundSentCents, appliedCents: own.amountCents - own.remainingCents - own.refundedCents, outCents: own.appliedOutCents, autoCredit: own.autoCredit }] : []),
+    ...(own ? [{ id: "portal-cn-own", jobId: JOB, changeOrderId: THIS, number: own.number, amountCents: own.amountCents, refundedCents: own.refundedCents, refundSentCents: own.refundSentCents, appliedCents: own.amountCents - own.remainingCents - own.refundedCents, outCents: own.appliedOutCents, autoCredit: own.autoCredit, payBack: own.payBack }] : []),
   ];
   // where each note's credit went: to an invoice outside the job's sum, or to one of its own (the model asks only that)
   const creditApplications = credit.flatMap((n) =>

@@ -12,7 +12,7 @@ import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { isAssigned, isOpenVisit } from "@/features/schedule";
-import { contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
+import { backRows, contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -178,6 +178,8 @@ export function wholeFigures(f: { contract: number; paid: number; remaining: num
   const given = back ? (back.sentCents === undefined ? round(back.returnedCents) : sumCents([round(sumCents([back.returnedCents, -back.sentCents])), round(back.sentCents)])) : 0;
   const parts = back ? sumCents([given, round(back.outCents), -round(back.inCents), round(back.openCents)]) : -round(credit);
   const cents = { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
+  // #5161: a part that is there and would read «$0» — all to the cent
+  if (back && [...backRows(back, "office").map((x) => x.cents), back.openCents].some((c) => c > 0 && round(c) === 0)) return cents;
   if (credit !== 0) {
     const w = { contract: round(f.contract), paid: round(f.paid), credit: round(credit) };
     const remaining = sumCents([w.contract, -w.paid, -w.credit]);

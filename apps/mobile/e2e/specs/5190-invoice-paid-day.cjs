@@ -16,7 +16,7 @@ function seeded(raw) {
     ...(db.changeOrders ?? []).filter((c) => c.jobId !== "j1"),
     { id: "co-5190", jobId: "j1", seq: 1, number: "CO-0090", reason: "One more outlet", lines: [{ id: "l", name: "Outlet", quantity: "1", unitPriceCents: 20000 }], amountCents: 20000, taxCents: 0, status: "approved", approvalMethod: "manual", approvedAt: ago(5), billedInvoiceId: "i5" },
   ];
-  db.creditNotes = [{ id: "cn-5190", number: "CN-0090", customerId: "c1", jobId: "j8", changeOrderId: "co-other", amountCents: 50000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: ago(6) }];
+  db.creditNotes = [{ id: "cn-5190", number: "CN-0090", customerId: "c1", jobId: "j8", changeOrderId: "co-other", amountCents: 50000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: ago(6) }]; // i18n-old: ok
   db.creditApplications = [];
   return raw;
 }

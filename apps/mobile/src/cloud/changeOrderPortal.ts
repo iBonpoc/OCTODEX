@@ -54,7 +54,7 @@ export interface PortalJobTotalRaw {
   /** Σ the job's credit notes but this change order's own (that one is `creditNote`) */
   creditNotesCents: number;
   /** #5161: what became of those; absent — not known (an older server): the page does not say it */
-  creditNotesWas?: { refundedCents: number; sentCents?: number; appliedCents: number; appliedOutCents: number; leftNext: boolean };
+  creditNotesWas?: { refundedCents: number; sentCents?: number; appliedCents: number; appliedOutCents: number; leftNext: boolean; /** «вернём деньгами» for all of what is left */ leftPayBack: boolean };
   /** this change order's own invoice (Ф4/Ф5), its number */
   billedInvoiceNumber?: string;
   /** #5190: it went to an invoice of its own (not the final), standing or voided since; absent — a server before that migration */
@@ -189,7 +189,7 @@ function notesWas(r: Record<string, unknown>): Pick<PortalJobTotalRaw, "creditNo
   const total = cents(r.credit_notes_cents) ? r.credit_notes_cents : 0;
   const { credit_notes_refunded_cents: back, credit_notes_sent_cents: sent, credit_notes_applied_cents: applied, credit_notes_applied_out_cents: out } = r;
   if (!cents(back) || !cents(applied) || !cents(out) || sumCents([back, applied]) > total || out > applied) return {};
-  return { creditNotesWas: { refundedCents: back, ...(cents(sent) && sent <= back ? { sentCents: sent } : {}), appliedCents: applied, appliedOutCents: out, leftNext: r.credit_notes_left_next === true } };
+  return { creditNotesWas: { refundedCents: back, ...(cents(sent) && sent <= back ? { sentCents: sent } : {}), appliedCents: applied, appliedOutCents: out, leftNext: r.credit_notes_left_next === true, leftPayBack: r.credit_notes_left_pay_back === true } };
 }
 
 /** the server's `credit_note` → the page's (junk — none) */
@@ -317,6 +317,7 @@ function localNotesWas(db: DB, jobId: string, coId: string): PortalJobTotalRaw["
     appliedCents: sumCents(notes.map((n) => n.appliedCents)),
     appliedOutCents: sumCents(out.map((x) => x ?? 0)),
     leftNext: open.length > 0 && open.every((n) => n.autoCredit),
+    leftPayBack: open.length > 0 && open.every((n) => !!n.payBack),
   };
 }
 

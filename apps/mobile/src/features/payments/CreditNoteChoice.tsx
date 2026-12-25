@@ -11,7 +11,7 @@ import type { CreditNote } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { haptics } from "@/ui/haptics";
 import { useToast } from "@/ui/overlays";
-import { creditApplyTargets, creditLeft, creditRefundSources, mayCredit, mayRefundCredit } from "./creditNote";
+import { creditChoiceOf, mayCredit, mayRefundCredit } from "./creditNote";
 import { CreditNoteSheet, type CreditAnswer, type CreditChoice } from "./CreditNoteSheet";
 
 /** who may choose and whether there is anything to choose — no main step that leads nowhere (crm review п.2) */
@@ -20,23 +20,10 @@ export function useCreditChoice(n: CreditNote | undefined) {
   const auth = useAuth();
   const canCredit = mayCredit(auth.company?.role, store.mode, store.role);
   const canRefund = mayRefundCredit(auth.company?.role, store.mode, store.role);
-  if (!n || n.status !== "open" || !(creditLeft(n) > 0)) return { canCredit, canRefund, chooses: false, main: null as string | null };
-  const targets = canCredit ? creditApplyTargets(store.db, n) : [];
-  const sources = canRefund ? creditRefundSources(store.db, n) : [];
-  const credit = canCredit && (targets.length > 0 || !n.autoCredit);
-  const refund = sources.length > 0;
-  // #5161: «Вернём деньгами» — the main step opens on «Вернуть»
-  const invoice = n.payBack && refund ? undefined : targets[0]?.invoice.number;
-  return {
-    canCredit,
-    canRefund,
-    chooses: credit || refund,
-    // the main step names what opens first (§15.7: «Зачесть в INV-0042» when the client has an open invoice, else «Вернуть $X»)
-    main: invoice ? invoice : refund ? "refund" : credit ? "next" : null,
-  };
+  return { canCredit, canRefund, ...creditChoiceOf(store.db, n, { canCredit, canRefund }) };
 }
 
-export function CreditNoteChoice({ note, visible, onClose }: { note: CreditNote; visible: boolean; onClose: () => void }) {
+export function CreditNoteChoice({ note, visible, onClose, only }: { note: CreditNote; visible: boolean; onClose: () => void; only?: "apply" }) {
   const store = useStore();
   const { t, money } = useI18n();
   const toast = useToast();
@@ -84,6 +71,7 @@ export function CreditNoteChoice({ note, visible, onClose }: { note: CreditNote;
       online={store.mode === "demo" || store.online}
       canRefund={canRefund}
       canCredit={canCredit}
+      only={only}
       send={send}
       onDone={done}
     />
