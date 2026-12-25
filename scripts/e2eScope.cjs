@@ -22,6 +22,8 @@
  *   runs no e2e: types, unit tests, guards and the web/phone bundles only; the screens are checked in one batch by the nightly
  *   full matrix (10:17 UTC), a red night reverts the culprit. Unit tests (apps/mobile/test/**) beside the look do not count.
  *   One file anywhere else — the usual order above.
+ * THE CLOUD SCENARIOS (№222, №226): the CLI also says `cloud=true|false` (`cloudNeeded`) — whether a PR must run them; the draft
+ *   state and the label do not matter for it.
  * `decide` is pure; the CLI part reads the diff and the PR's labels NOW (a re-run keeps the old payload, see pipelinePause #1253).
  */
 const MERGE_LABEL = "к-влитию";
@@ -37,6 +39,17 @@ const SMOKE_SPECS = ["01-estimate-builder.cjs", "03-invoices-partial.cjs", "4321
 
 /** the look only (#4711; #4838 fast lane: + the texts ru/en/es.ts, not i18n's code): tokens, the DS, shared components, the showcase, the strings */
 const VIEW_RE = /^(?:packages\/design-tokens\/|design\/gorix-ds\/|apps\/mobile\/src\/ui\/|apps\/mobile\/src\/features\/showcase\/|apps\/mobile\/src\/i18n\/(?:ru|en|es)\.ts$)/;
+
+/** the cloud scenarios (.github/workflows/cloud.yml) on a PR: the server, the scenarios and what they are built from, the app code
+ *  that talks to the server, the client page /p/ and the store. #4881: src/data/** and src/features/** as a whole are not here
+ *  (almost every PR touched them); the nightly covers them */
+const CLOUD_RE = /^(?:supabase\/|scripts\/cloud-seed\.mjs$|apps\/mobile\/e2e\/cloud\/|apps\/mobile\/e2e\/(?:serve|h)\.cjs$|apps\/mobile\/src\/cloud\/|apps\/mobile\/src\/app\/p\/|apps\/mobile\/src\/data\/store\.tsx$|\.github\/workflows\/cloud\.yml$)/;
+
+/** must this PR run the cloud scenarios? `paths` — all its files (deleted ones and both sides of a rename too); unknown or empty → yes */
+function cloudNeeded(paths) {
+  const ps = (Array.isArray(paths) ? paths : []).map((p) => String(p).trim()).filter(Boolean);
+  return !ps.length || ps.some((p) => CLOUD_RE.test(p));
+}
 
 /** unit tests and guards (apps/mobile/test/**): they change nothing in the app and run on every PR anyway — they do not stop a
  *  look-only PR (lead, shift 53, 19.12.2026, after #4719); e2e specs and helpers live in apps/mobile/e2e/, not here */
@@ -184,7 +197,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, ui
   return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")}${ui} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { SMOKE_SPECS, MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, viewOnly, i18nTextsRead, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
+module.exports = { SMOKE_SPECS, MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, VIEW_RE, UNIT_TEST_RE, CLOUD_RE, cloudNeeded, viewOnly, i18nTextsRead, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
@@ -252,7 +265,8 @@ if (require.main === module) {
   }
   const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs, paths, i18nRead });
   console.log(r.message);
-  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `lane=${r.lane || "full"}`];
+  const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`, `lane=${r.lane || "full"}`, `cloud=${cloudNeeded(paths)}`];
+  console.log(`cloud scenarios on a PR: ${cloudNeeded(paths) ? "needed" : "not needed"}`);
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, out.join("\n") + "\n");
   else console.log(out.join("\n"));
 }
