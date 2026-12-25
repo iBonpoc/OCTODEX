@@ -464,7 +464,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // who sees them. A server before the migration has no table: no orders, nothing written
   const poRead = await Promise.all([
     live<Row>("purchase_orders"),
-    // #5318: the variant and the pack are new (20261226290000), the item's unit newer (20261226370000) — a server before them is read without
+    // #5318: the variant and the pack are new (20261226290000), the item's unit newer (20261226410000) — a server before them is read without
     [PO_LINE_SNAPSHOT, PO_LINE_SNAPSHOT.filter((k) => k !== "item_unit"), []].map((more) => () => live<Row>("purchase_order_lines", [PO_LINE_COLS, ...more].join(", ")))
       .reduce((first, then) => () => first().catch((e: unknown) => {
         const code = (e as { code?: string } | null)?.code;
@@ -479,7 +479,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // #5318 (spec 90, migration 20261226290000): what was decided about the jobs' materials — the office all, a tech those of his jobs
   // (RLS). A server before the migration has no table: none, nothing written
   const jobMaterialRead = await live<Row>("job_materials", `${JOB_MATERIAL_COLS}, ${JOB_MATERIAL_ANSWER.join(", ")}`).catch((e: unknown) => {
-    // the answer about the earlier orders is newer (20261226370000)
+    // the answer about the earlier orders is newer (20261226410000)
     const code = (e as { code?: string } | null)?.code;
     if (code !== "42703" && code !== "PGRST204") throw e;
     return live<Row>("job_materials", JOB_MATERIAL_COLS);

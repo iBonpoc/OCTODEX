@@ -84,7 +84,7 @@ describe("unit:creditNoteToBill — #5074", () => {
     const pendingPayments = [{ id: "pp1", invoiceId: "f1", amountCents: 300000 }] as DB["pendingPayments"];
     expect(removeLimitCents({ jobs: [{ ...job, amountCents: 300000 }], invoices: [fin], pendingPayments }, "j1")).toBe(0);
   });
-  it("«Новый счёт $100 уйдёт клиенту» сказано и после кредит-ноты: итоговый $3,000 оплачен, нота $500, сумма $2,500, доп. работы +$100", () => {
+  it("«Будет новый счёт на $100» сказано и после кредит-ноты: итоговый $3,000 оплачен, нота $500, сумма $2,500, доп. работы +$100", () => {
     const d = { jobs: [{ ...job, amountCents: 250000 }], invoices: [{ ...billed, kind: "final" as const }], creditNotes: [cn] };
     expect(newInvoiceCents(d, "j1", 10000)).toBe(10000);
   });

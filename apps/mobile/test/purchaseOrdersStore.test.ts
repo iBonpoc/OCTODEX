@@ -443,7 +443,15 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     expect(server.sends).toHaveLength(0);
     const card = valueOf(r).rejectedOps.find((r) => r.href === `/purchase-order/${ids[0]}`)!;
     expect(card).toMatchObject({ reason: "po_sent", labelKey: "po.rej.title", orderEdit: { note: "Gate 12", lines: [{ qty: "9" }] } });
-    expect(orderRejectedLines(orders(r)[0], card.orderEdit!, (k, p) => `${k} ${Object.values(p).join(" ")}`, (d) => d)).toEqual(["po.rej.line Hanger (test) 9 box", "po.rej.note Gate 12"]);
+    expect(orderRejectedLines(orders(r)[0], card.orderEdit!, [], (k, p) => `${k} ${Object.values(p).join(" ")}`, (d) => d)).toEqual(["po.rej.line Hanger (test) 9 box", "po.rej.note Gate 12"]);
+    // …the supplier, the way it comes, the address and the tax of the form too — only what is another there
+    valueOf(r).savePurchaseOrder({ ...form, supplierId: "s2", fulfillment: "pickup", deliverTo: "12 Oak St", neededOn: "2026-12-30", taxRatePpm: 95000 });
+    await settle();
+    const all = valueOf(r).rejectedOps.filter((x) => x.href === `/purchase-order/${ids[0]}`);
+    expect(all).toHaveLength(1);
+    expect(orderRejectedLines(orders(r)[0], all[0]!.orderEdit!, [{ id: "s2", name: "Beacon (test)", active: true }] as DB["suppliers"], (k, p) => `${k} ${Object.values(p).join(" ")}`.trim(), (d) => d))
+      .toEqual(["po.rej.supplier Beacon (test)", "po.rej.fulfillment po.fulfillment.pickup", "po.rej.deliverTo 12 Oak St", "po.rej.date 2026-12-30", "po.rej.tax 9.5"]);
+    expect(JSON.stringify(all[0]!.orderEdit)).not.toMatch(/cents/i);
     // the order itself is not locked by it
     expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(true);
   }, 60000);

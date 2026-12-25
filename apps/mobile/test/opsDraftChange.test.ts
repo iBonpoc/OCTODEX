@@ -417,6 +417,144 @@ describe("unit:opsDraftChange", () => {
       expect(there()).toEqual(pdf(sent));
     });
   });
+  const sentAt = (k: number) => `2026-12-25T18:00:0${k}.000Z`;
+  const again = async () => { Object.assign(db, { orders: [], lines: [], costs: [] }); [n, cutAt, wait, gap, between] = [0, 0, null, null, null]; await made(); };
+  it("review 4 №1: the app's change without a new line (one changed, one out), whole or cut and sent again, the sending in every gap, also between the two reads: exactly the PDF", async () => {
+    for (let cut = 0; cut <= 6; cut++) for (let at = 1; at <= 12; at++) for (const user of ["u-a", "u-b"]) {
+      await again();
+      const old = read(company(TWO));
+      const change = opsOf(read(company([["box", "35"]])));
+      if (cut) {
+        cutAt = cut;
+        await send(change).catch(() => 0);
+      }
+      [n, cutAt] = [0, 0];
+      // the other phone has the order as it was, or as the first try left it
+      const sent = sendOp(cut % 2 ? old : read(company(TWO)));
+      let ran = false;
+      gap = { at, run: async () => { ran = true; await send([sent], user); } };
+      await send(change).catch(() => 0);
+      gap = null;
+      if (ran) expect([db.orders[0]!.status, there()], `cut ${cut} gap ${at} ${user}`).toEqual(["sent", pdf(sent)]);
+    }
+  });
+  it("review 4 №2: the app took the line out, the person has it in the open form and saves 15: it is there; sent in any gap — it is as the PDF says", async () => {
+    await again();
+    const form = read(company(TWO));
+    const save = (): Op => { const o = form.purchaseOrders![0]!; return { k: "po.save", removedLineIds: [], order: { ...o, rowVersion: o.rowVersion! + 1, lines: o.lines.map((l) => (l.name === "hanger" ? { ...l, qty: "15" } : l)) } }; };
+    await send(opsOf(read(company([["box", "20"]]))));
+    expect(there()).toEqual([["box", 20]]);
+    await send([save()], "u-b");
+    expect(there()).toEqual([["box", 20], ["hanger", 15]]);
+    for (let at = 1; at <= 12; at++) {
+      await again();
+      const o = read(company(TWO));
+      form.purchaseOrders = o.purchaseOrders;
+      await send(opsOf(read(company([["box", "20"]]))));
+      const sent = sendOp(read(company(TWO)));
+      let ran = false;
+      gap = { at, run: async () => { ran = true; await send([sent]); } };
+      n = 0;
+      await send([save()], "u-b").catch(() => 0);
+      gap = null;
+      if (ran) expect(there(), `gap ${at}`).toEqual(pdf(sent));
+    }
+  });
+  describe("review 4 №3: one order sent from two phones", () => {
+    const two = () => {
+      const first = sendOp(read(company(TWO)), { sentAt: sentAt(1) });
+      const o = read(company(TWO)).purchaseOrders![0]!;
+      const own = { ...o.lines[0]!, id: `own${++id}`, name: "Own", position: 9 };
+      const second = sendOp({ ...company(TWO), purchaseOrders: [{ ...o, lines: [...o.lines.filter((l) => l.name === "box").map((l) => ({ ...l, qty: "7" })), own] }] }, { sentAt: sentAt(2), note: "second" });
+      return [first, second] as const;
+    };
+    const twice = expect.objectContaining({ name: "PermanentError", hint: "po_sent_twice" });
+    /** the server has one of them whole, and the other was refused */
+    const oneOf = (ops: readonly Op[], failed: unknown[], what: string) => {
+      const won = ops.findIndex((x) => x.k === "po.save" && x.order.sentAt === db.orders[0]!.sent_at);
+      expect([db.orders[0]!.status, there(), db.orders[0]!.note ?? null], what).toEqual(["sent", pdf(ops[won]!), won ? "second" : null]);
+      expect(failed[1 - won], what).toEqual(twice);
+      expect(failed[won], what).toBeUndefined();
+    };
+    it("the late one writes nothing, also when the order is being received; the first one's repeat passes; a sending over the one it knows (the next revision) passes", async () => {
+      await again();
+      const [first, second] = two();
+      await send([first]);
+      const was = structuredClone([db.orders, db.lines]);
+      await expect(send([second], "u-b")).rejects.toEqual(twice);
+      // the same person from his other device is another sending too
+      await expect(send([second], "u-a")).rejects.toEqual(twice);
+      expect([db.orders, db.lines]).toEqual(was);
+      await send([first]);
+      expect([db.orders, db.lines]).toEqual(was);
+      db.orders[0]!.status = "partially_received";
+      await expect(send([second], "u-b")).rejects.toEqual(twice);
+      expect(db.orders[0]).toMatchObject({ status: "partially_received", sent_at: sentAt(1) });
+      db.orders[0]!.status = "sent";
+      const next = { ...second, order: { ...(second as Extract<Op, { k: "po.save" }>).order, revision: 2, rowVersion: Number(db.orders[0]!.row_version) + 1 } } as Op;
+      await send([next], "u-b");
+      expect([db.orders[0]!.revision, there()]).toEqual([2, pdf(next)]);
+      // …the first again after it: this phone has nothing to say any more — refused, nothing moves
+      await expect(send([first])).rejects.toEqual(twice);
+      expect(there()).toEqual(pdf(next));
+      // his own two sendings, the first one's answer lost, the second is there: the first says nothing
+      caller = "u-b";
+      expect(await applyOp(first, "c", "u-b", [next as Extract<Op, { k: "po.save" }>])).toBeUndefined();
+      expect(there()).toEqual(pdf(next));
+    });
+    it("one in every gap of the other, also between the two reads: the server has one of the two whole, the other is told", async () => {
+      for (const late of [0, 1]) for (let at = 1; at <= 24; at++) {
+        await again();
+        const ops = two();
+        const failed: unknown[] = [undefined, undefined];
+        const go = (i: number) => send([ops[i]!], i ? "u-b" : "u-a").catch((e: unknown) => { failed[i] = e; });
+        let ran = false;
+        gap = { at, run: async () => { ran = true; await go(1 - late); } };
+        n = 0;
+        await go(late);
+        gap = null;
+        if (ran) oneOf(ops, failed, `late ${late} gap ${at}`);
+      }
+    });
+    it("cut off at any request and sent again, the other one before the repeat or in it: one of the two whole", async () => {
+      for (let cut = 1; cut <= 12; cut++) for (let at = 0; at <= 12; at++) {
+        await again();
+        const ops = two();
+        n = 0;
+        cutAt = cut;
+        await send([ops[0]!]).catch(() => 0);
+        [n, cutAt] = [0, 0];
+        const failed: unknown[] = [undefined, undefined];
+        const other = () => send([ops[1]!], "u-b").catch((e: unknown) => { failed[1] = e; });
+        if (at) gap = { at, run: other };
+        else await other();
+        await send([ops[0]!]).catch((e: unknown) => { failed[0] = e; });
+        const ran = !gap;
+        gap = null;
+        if (ran) oneOf(ops, failed, `cut ${cut} gap ${at}`);
+      }
+    });
+    it("mixed at random, with a person's save or the app's change of the draft on a third phone: one of the two whole", async () => {
+      let seed = 23;
+      const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
+      for (let i = 0; i < 400; i++) {
+        await again();
+        const ops = two();
+        const o = read(company(TWO)).purchaseOrders![0]!;
+        const third: Op[] = i % 3 === 0 ? [] : i % 3 === 1 ? opsOf(read(company([["box", "35"]])))
+          : [{ k: "po.save", removedLineIds: [], order: { ...o, rowVersion: o.rowVersion! + 1, lines: o.lines.map((l) => ({ ...l, qty: "3" })) } }];
+        const failed: unknown[] = [undefined, undefined];
+        wait = async () => { for (let k = rnd(4); k > 0; k--) await new Promise((ok) => setImmediate(ok)); };
+        const as = (u: string, op: Op) => who.run(u, () => applyOp(op, "c", u, []));
+        await Promise.all([
+          ...ops.map((op, k) => as(k ? "u-b" : "u-a", op).catch((e: unknown) => { failed[k] = e; })),
+          ...third.map((op) => as("u-c", op).catch(() => 0)),
+        ]);
+        wait = null;
+        oneOf(ops, failed, `round ${i}`);
+      }
+    }, 60000);
+  });
   it("№5: receiving began (or the order was closed) between the app's own requests: no error of the person's, counted again", async () => {
     for (const status of ["partially_received", "received", "cancelled"]) for (let at = 1; at <= 7; at++) {
       Object.assign(db, { orders: [], lines: [], costs: [] });

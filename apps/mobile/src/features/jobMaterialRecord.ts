@@ -63,7 +63,7 @@ export const jobMaterialToRow = (m: JobMaterial, companyId: string, gone: string
   // only an answer this phone knows: a copy without one never clears another phone's
   ...(m.ordered ? { ordered_qty: m.ordered.qty, ordered_basis: m.ordered.basis } : {}),
 });
-/** the columns of 20261226370000 — a server before it has none */
+/** the columns of 20261226410000 — a server before it has none */
 export const JOB_MATERIAL_ANSWER = ["ordered_qty", "ordered_basis"] as const;
 /** what an answer is about: the unclear lines and how much is in each, «id:quantity», sorted — any change of either asks again */
 export const answerBasis = (lines: readonly { id: ID; qty: string }[]): string => lines.map((l) => `${l.id}:${Number(l.qty)}`).sort().join();

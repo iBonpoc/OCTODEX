@@ -3,10 +3,11 @@
  * the moves of an order; who may do what. Pure (no React). Quantities only through the engine (purchasePacks, sumQty).
  */
 import type { OrderEdit } from "@/data/outboxRejected";
-import { orderCostCents, orderNeed, packCostCents, packsToUnits, purchasePacks, sumQty } from "@octo/estimating-engine";
+import { orderCostCents, orderNeed, packCostCents, packsToUnits, ppmToPctText, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
 import { decisionsOf, needKey, normVariant } from "./jobMaterialRecord";
+import { poTaxPpm } from "./purchaseOrderRows";
 
 /** a line a trade module adds to the order of a job (registry slot S11g, spec 37 §3) */
 export interface ModulePurchaseLine {
@@ -319,15 +320,23 @@ export function fillCostsFromCatalog<L extends Pick<PurchaseOrderLine, "costCent
   return changed ? out : lines;
 }
 
-/** #5318: a refused save of a draft (outboxRejected orderEdit): what the form had that the order does not */
-export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEdit, t: (k: "po.rej.line" | "po.rej.lineOut" | "po.rej.note" | "po.rej.date", p: Record<string, string>) => string, day: (iso: string) => string): string[] {
+/** #5318: a refused save or sending of an order (outboxRejected orderEdit): what the form had that the order does not. No prices */
+export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEdit, suppliers: DB["suppliers"], t: OrderRejectedSay, day: (iso: string) => string): string[] {
+  /** a field of the form that is another one in the order; "" — he took it out; with no order here only what was filled in is said */
+  const other = (k: "note" | "neededOn" | "supplierId" | "deliverTo" | "fulfillment") => edit[k] !== undefined && edit[k] !== (now?.[k] ?? "");
+  const supplier = (suppliers ?? []).find((x) => x.id === edit.supplierId)?.name ?? (edit.supplierId ? "…" : t("po.noSupplier", {}));
   return [
     ...edit.lines.filter((l) => !now?.lines.some((x) => x.id === l.id && x.name === l.name && x.unit === l.unit && Number(x.qty) === Number(l.qty))).map((l) => t("po.rej.line", { name: l.name, qty: l.qty, unit: l.unit })),
     ...(now?.lines ?? []).filter((x) => !edit.lines.some((l) => l.id === x.id)).map((x) => t("po.rej.lineOut", { name: x.name })),
-    ...(edit.note && edit.note !== now?.note ? [t("po.rej.note", { v: edit.note })] : []),
-    ...(edit.neededOn && edit.neededOn !== now?.neededOn ? [t("po.rej.date", { v: day(edit.neededOn) })] : []),
+    ...(other("supplierId") ? [t("po.rej.supplier", { v: supplier })] : []),
+    ...(edit.fulfillment && other("fulfillment") ? [t("po.rej.fulfillment", { v: t(`po.fulfillment.${edit.fulfillment}`, {}) })] : []),
+    ...(other("deliverTo") ? [t("po.rej.deliverTo", { v: edit.deliverTo || "—" })] : []),
+    ...(other("neededOn") ? [t("po.rej.date", { v: edit.neededOn ? day(edit.neededOn) : "—" })] : []),
+    ...(other("note") ? [t("po.rej.note", { v: edit.note || "—" })] : []),
+    ...(edit.taxRatePpm !== undefined && now && edit.taxRatePpm !== poTaxPpm(now) ? [t("po.rej.tax", { v: ppmToPctText(edit.taxRatePpm) })] : []),
   ];
 }
+type OrderRejectedSay = (k: "po.rej.line" | "po.rej.lineOut" | "po.rej.note" | "po.rej.date" | "po.rej.supplier" | "po.rej.fulfillment" | "po.rej.deliverTo" | "po.rej.tax" | "po.noSupplier" | "po.fulfillment.delivery" | "po.fulfillment.pickup", p: Record<string, string>) => string;
 
 /** the moves the office may make by hand (po_receive makes the receiving ones) */
 export const PO_MOVES: Record<PoStatus, PoStatus[]> = {

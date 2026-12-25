@@ -10,7 +10,7 @@ import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
-import { bySameColumns, poLineToRow, poToRow, lineRowTries } from "@/features/purchaseOrderRows";
+import { bySameColumns, poLineToRow, poToRow, lineRowTries, PO_LINE_SNAPSHOT } from "@/features/purchaseOrderRows";
 import { JOB_MATERIAL_KEY, jobMaterialToRow } from "@/features/jobMaterialRecord";
 import { poContentIsThere, poHeaderIsThere, poLineIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
@@ -30,6 +30,8 @@ import { webPhotosReady } from "@/data/webPhotos";
 import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRetry";
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
+import { consentArgs, rpcShown } from "./consentShown";
+import type { ConsentShown } from "@/data/esign";
 
 /** #5243: whom the person saw, and the op's own id */
 export interface SeenClient { customerId?: string; opId?: string }
@@ -202,6 +204,8 @@ export type Op =
       signer: string;
       svg: string;
       channel: "on_site" | "portal";
+      /** #5330: which consent the client saw; absent in older builds */
+      shown?: ConsentShown;
       jobId: string;
       invoiceId?: string;
       /** on site: the total the client saw — the server refuses another (#1147; an older app's op has none) */
@@ -387,14 +391,14 @@ export type Op =
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
-  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number } & SeenClient)
+  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number; shown?: ConsentShown } & SeenClient)
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
   | ({ k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string } & SeenClient)
   | { k: "estimate.revoke"; id: string }
   /* ---- «Доп. работы» (spec 82 §4.3–§4.4, #3131): the server counts the amount and refuses another; rowVersion — the
    *  server's last answer (absent only while this phone's own save of it is still queued) ---- */
   | { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number }
-  | { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; expectedCents: number; rowVersion?: number }
+  | { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; shown?: ConsentShown; expectedCents: number; rowVersion?: number }
   | { k: "co.delete"; id: string; jobId: string }
   /* #3131 В2 (server 20261117890000): the client's link — draft → sent (send_change_order, the token comes from the server),
    * the office ends it (sent → draft), the client's «no» by phone (sent → declined, the reason on one line ≤ 1000) */
@@ -505,6 +509,11 @@ async function forClient(fn: string, op: { id: string } & SeenClient, args: Reco
   if (!op.customerId || !op.opId) return old();
   const r = await supabase.rpc(fn, { p_estimate_id: op.id, p_customer_id: op.customerId, p_op_id: op.opId, ...args });
   return r.error?.code === "PGRST202" ? old() : r;
+}
+/** #5330: …with the consent the client saw; a server before 20261226330000 has the same door without the two — then `old`, as before */
+async function forClientSigned(fn: string, op: { id: string; shown?: ConsentShown } & SeenClient, args: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>): Promise<RpcAnswer> {
+  const plain = () => forClient(fn, op, args, old);
+  return op.shown ? forClient(fn, op, { ...args, ...consentArgs(op.shown) }, plain) : plain();
 }
 type RpcAnswer = { error: { message: string; code?: string; hint?: string } | null; status?: number };
 
@@ -949,7 +958,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       const rows = [...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))];
       const put = (rs: Record<string, unknown>[]) => supabase.from("job_materials").upsert(rs, { onConflict: JOB_MATERIAL_KEY });
       const r = await put(rows);
-      // a server before 20261226370000: the decision without the answer about the earlier orders (it is asked again)
+      // a server before 20261226410000: the decision without the answer about the earlier orders (it is asked again)
       const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703") && rows.some((x) => "ordered_qty" in x);
       return run(old ? put(rows.map(({ ordered_qty: _q, ordered_basis: _l, ...x }) => x)) : Promise.resolve(r));
     }
@@ -1245,15 +1254,15 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
           if (!(e instanceof PermanentError && e.code === "42501")) throw e;
         }
         const args = { p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true, p_job_id: op.jobId, p_invoice_id: op.invoiceId ?? null };
-        const { error, status } = await forClient("accept_on_site_as", op, { ...args, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("accept_on_site", { p_estimate_id: op.id, ...args }, op.totalCents));
+        const { error, status } = await forClientSigned("accept_on_site_as", op, { ...args, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("accept_on_site", { p_estimate_id: op.id, ...args }, op.totalCents));
         // a server without the door yet (PostgREST «no such function»): the old way — by the token, as before
         if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
       }
       await applyOp({ k: "estimate.send", id: op.id, token: op.token, customerId: op.customerId, opId: op.opId }, c, userId);
-      const { error, status } = await supabase.rpc("portal_accept", {
+      const { error, status } = await rpcShown("portal_accept", {
         p_token: op.token, p_option_id: op.optionId, p_addon_ids: op.addonIds, p_signer: op.signer, p_svg: op.svg, p_consent: true,
         p_channel: op.channel, p_job_id: op.jobId, p_visit_id: null, p_invoice_id: op.invoiceId ?? null,
-      });
+      }, op.shown);
       return run(Promise.resolve({ error, status }));
     }
     case "co.save":
@@ -1262,10 +1271,10 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         p_expected_cents: op.expectedCents, p_row_version: op.rowVersion ?? null,
       }));
     case "co.approve":
-      return run(supabase.rpc("change_order_approve", {
+      return run(rpcShown("change_order_approve", {
         p_id: op.id, p_method: op.method, p_signature_svg: op.svg ?? null, p_consent: op.consent === true,
         p_expected_cents: op.expectedCents, p_row_version: op.rowVersion ?? null,
-      }));
+      }, op.shown));
     case "co.delete":
       return run(supabase.rpc("change_order_delete", { p_id: op.id }));
     case "co.send":
@@ -1688,7 +1697,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         if (!(op.sent && e instanceof PermanentError && e.code === "42501")) throw e;
       }
       const args = { p_estimate_id: op.id, p_signer: op.signer ?? "Client", p_svg: op.svg };
-      return run(forClient("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
+      return run(forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
     }
     case "estimate.countersign": {
       const args = { p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null };
@@ -2212,12 +2221,13 @@ export async function sendVisitPoint(p: { visitId: string; lat: number; lng: num
   }
 }
 
-/** #5257: the order as the server has it now (null — not there, or not this person's to see) */
-async function orderOnServer(id: string, c: string): Promise<PoOnServer | null> {
+/** #5257: the order as the server has it now (null — not there, or not this person's to see); `gone` — its lines taken out. The lines first
+ *  (#5318): sent between the two reads, the order is «sent» here and the lines are older than its PDF — nothing goes over them; the other
+ *  way round it would be a draft with the lines of the PDF, free to be written */
+async function orderOnServer(id: string, c: string): Promise<(PoOnServer & { gone: PoOnServer["lines"] }) | null> {
+  const all = await pages<PoOnServer["lines"][number]>(() => supabase.from("purchase_order_lines").select("*").eq("po_id", id).eq("company_id", c), [{ col: "id" }]);
   const { data: row } = await read(supabase.from("purchase_orders").select("*").eq("id", id).eq("company_id", c).maybeSingle());
-  if (!row) return null;
-  const lines = await pages<PoOnServer["lines"][number]>(() => supabase.from("purchase_order_lines").select("*").eq("po_id", id).eq("company_id", c).is("deleted_at", null), [{ col: "id" }]);
-  return { row, lines };
+  return row ? { row, lines: all.filter((l) => !l.deleted_at), gone: all.filter((l) => l.deleted_at) } : null;
 }
 
 /** #5318: the lines of an order to a server that may not have the newest columns yet: then the order as before, without them */
@@ -2241,9 +2251,20 @@ async function takeBackLines(ids: string[], at: PoOnServer | null, c: string) {
   await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", ids).eq("company_id", c).eq("row_version", 1));
 }
 
-/** one line over the very row that was read; false — it is another row now */
+/** the lines written over what was read (`over` — the rows as they were), in an order that turned out to be sent: what the supplier got stands
+ *  there again. Only a line nobody wrote since */
+async function putBackLines(over: PoOnServer["lines"][number][], at: PoOnServer | null, c: string) {
+  if (at?.row.status !== "sent") return;
+  const COLUMNS = ["position", "catalog_item_id", "name", "supplier_sku", "note", "bom_qty", "qty", "unit", "check_pack", ...PO_LINE_SNAPSHOT, "deleted_at"];
+  for (const was of over) {
+    const row = Object.fromEntries(COLUMNS.filter((k) => k in was).map((k) => [k, was[k]]));
+    await run(supabase.from("purchase_order_lines").update(row).eq("id", was.id as string).eq("company_id", c).eq("row_version", Number(was.row_version) + 1));
+  }
+}
+
+/** one line over the very row that was read (a line taken out comes back); false — it is another row now */
 async function writeLineOver(l: { id: string; to?: PurchaseOrderLine; version: unknown }, orderId: string, c: string): Promise<boolean> {
-  const { id: _id, company_id: _c, po_id: _p, ...row } = l.to ? poLineToRow(l.to, orderId, c) : { deleted_at: new Date().toISOString() };
+  const { id: _id, company_id: _c, po_id: _p, ...row }: Record<string, unknown> = l.to ? { ...poLineToRow(l.to, orderId, c), deleted_at: null } : { deleted_at: new Date().toISOString() };
   const r = await runLines([row], ([x]) => supabase.from("purchase_order_lines").update(x!).eq("id", l.id).eq("company_id", c).eq("row_version", l.version as number).select("id"));
   return !!(r as { data?: unknown[] | null }).data?.length;
 }
@@ -2260,14 +2281,10 @@ const addLines = async (ls: PurchaseOrderLine[], orderId: string, c: string) => 
 async function saveDraft(op: Extract<Op, { k: "po.save" }>, c: string, userId: string, later: readonly PoOp[], isThere: (now: PoOnServer) => boolean): Promise<void> {
   const o = op.order;
   const ids = o.lines.map((l) => l.id);
-  const over: Record<string, unknown>[] = [];
+  const over: PoOnServer["lines"][number][] = [];
   const refuse = async (now: PoOnServer | null) => {
     await takeBackLines(ids, now, c);
-    if (now?.row.status === "sent") for (const was of over) {
-      const line = o.lines.find((l) => l.id === was.id);
-      const row = Object.fromEntries([...(line ? Object.keys(poLineToRow(line, o.id, c)) : []), "deleted_at"].filter((k) => !["id", "company_id", "po_id"].includes(k) && k in was).map((k) => [k, was[k]]));
-      await run(supabase.from("purchase_order_lines").update(row).eq("id", was.id).eq("company_id", c).eq("row_version", Number(was.row_version) + 1));
-    }
+    await putBackLines(over, now, c);
     // this person sends the order himself right after: that carries all of this
     if (later.some((x) => x.k === "po.save" && x.send)) return;
     if (!now) throw new PermanentError("the order is not there", 404);
@@ -2284,13 +2301,14 @@ async function saveDraft(op: Extract<Op, { k: "po.save" }>, c: string, userId: s
     if (!data?.length) return refuse(await orderOnServer(o.id, c));
   }
   for (let i = 1; ; i++) {
-    const at = new Map(now.lines.map((l) => [String(l.id), l]));
+    // a line another phone took out is in this form: it comes back, as the last save says (it would be lost without a word)
+    const at = new Map([...now.lines, ...now.gone].map((l) => [String(l.id), l]));
     await addLines(o.lines.filter((l) => !at.has(l.id)), o.id, c);
     let lost = false;
     for (const id of [...ids, ...op.removedLineIds]) {
       const cur = at.get(id);
       const to = o.lines.find((l) => l.id === id);
-      if (!cur || (to && poLineIsThere(to, cur, o.id, c))) continue;
+      if (!cur || (to ? !cur.deleted_at && poLineIsThere(to, cur, o.id, c) : cur.deleted_at)) continue;
       if (await writeLineOver({ id, ...(to ? { to } : {}), version: cur.row_version }, o.id, c)) over.push(cur);
       else lost = true;
     }
@@ -2357,19 +2375,21 @@ async function saveDraftChange(o: PurchaseOrder, removed: string[], a: PoAuto, c
   if (o.status === "cancelled") return;
   let foreign = false;
   const landed: PurchaseOrderLine[] = [];
+  const over: PoOnServer["lines"][number][] = [];
   for (const w of write) {
     if (w.to && w.version === undefined) await addLines([w.to], o.id, c);
     else if (!(await writeLineOver({ id: w.id, ...(w.to ? { to: w.to } : {}), version: w.version }, o.id, c))) {
       foreign = true;
       continue;
-    }
+    } else over.push(at(w.id)!);
     if (w.to) landed.push(w.to);
   }
-  // sent from another phone while the new lines went: they are not in its PDF
-  if (write.some((w) => w.to && w.version === undefined)) {
+  // sent from another phone while the lines went: they are not in its PDF
+  if (write.length) {
     const after = await orderOnServer(o.id, c);
     if (after?.row.status !== "draft") {
       await takeBackLines(added, after, c);
+      await putBackLines(over, after, c);
       return recount;
     }
     // the same person's other device took this very step at the same moment and put in the same material: the next count makes them one
@@ -2389,36 +2409,67 @@ async function writeLineCosts(lines: PurchaseOrderLine[], c: string) {
 
 /**
  * #5318: an order that goes to the supplier: on the server it is what its PDF is — these lines, all of them and no other, whatever another phone
- * or the app's own change left there. The lines are written even when they are the same: their version moves, so a change of a draft that is on
- * its way on another phone finds other rows than it read (saveDraftChange). The header last, over the very version read before the lines; not
- * that one — once more. false — the order is not a draft or a sent one there (being received, closed): the usual save says what comes of it.
+ * or the app's own change left there. The lines that are the same are touched too: their version moves, so a change of a draft that is on its
+ * way on another phone finds other rows than it read (saveDraft, saveDraftChange). The header last, over the very version read before the lines;
+ * not that one — once more. Sent from another phone first (its own PDF is with the supplier) — that one stays: what was written here goes back
+ * and the person is told. false — the order is not a draft or a sent one there (being received, closed): the usual save says what comes of it.
  */
-async function sendOrder(o: PurchaseOrder, c: string, isThere: (now: PoOnServer) => boolean): Promise<boolean> {
+async function sendOrder(o: PurchaseOrder, c: string, later: readonly PoOp[], isThere: (now: PoOnServer) => boolean): Promise<boolean> {
   const { id: _id, company_id: _c, ...patch } = poToRow(o, c);
   const header = () => supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c);
-  const open = (now: PoOnServer | null): now is PoOnServer => now?.row.status === "draft" || now?.row.status === "sent";
-  const mine = o.lines.map((l) => l.id);
-  const lines = async (now: PoOnServer) => {
-    for (const rows of bySameColumns(o.lines.map((l) => poLineToRow(l, o.id, c)))) await runLines(rows, (rs) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id" }));
-    const live = now.lines.map((l) => String(l.id));
-    // one of these taken out on the server comes back (the upsert does not say it: `deleted_at` is no column of a new line)
-    const gone = mine.filter((id) => !live.includes(id));
-    if (gone.length) await run(supabase.from("purchase_order_lines").update({ deleted_at: null }).in("id", gone).eq("company_id", c));
-    const other = live.filter((id) => !mine.includes(id));
-    if (other.length) await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", other).eq("company_id", c));
+  type Now = NonNullable<Awaited<ReturnType<typeof orderOnServer>>>;
+  const open = (now: Now | null): now is Now => now?.row.status === "draft" || now?.row.status === "sent";
+  // one sending is told from another by its time: a repeat of this one has the same
+  const isOf = (x: PurchaseOrder, now: Now) => !x.sentAt || !now.row.sent_at || Date.parse(x.sentAt) === Date.parse(String(now.row.sent_at));
+  const sentByOther = (now: Now | null) => !!now && ["sent", "partially_received", "received"].includes(String(now.row.status)) && !isOf(o, now) && Number(now.row.revision) >= o.revision;
+  const mine = new Set(o.lines.map((l) => l.id));
+  const added: string[] = [];
+  const over: PoOnServer["lines"][number][] = [];
+  // the lines not of this PDF that are out, touched or taken out here: whoever took one out before cannot put it back any more (putBackLines)
+  const out = new Set<string>();
+  const strayOut = (now: Now) => now.gone.map((l) => String(l.id)).filter((id) => !mine.has(id) && !out.has(id));
+  const lines = async (now: Now) => {
+    const at = new Map([...now.lines, ...now.gone].map((l) => [String(l.id), l]));
+    const fresh = o.lines.filter((l) => !at.has(l.id));
+    await addLines(fresh, o.id, c);
+    added.push(...fresh.map((l) => l.id));
+    const isSame = (l: PurchaseOrderLine) => !at.get(l.id)?.deleted_at && poLineIsThere(l, at.get(l.id)!, o.id, c);
+    const known = o.lines.filter((l) => at.has(l.id));
+    const same = known.filter(isSame).map((l) => l.id);
+    if (same.length) await run(supabase.from("purchase_order_lines").update({ po_id: o.id }).in("id", same).eq("company_id", c).is("deleted_at", null));
+    const stray = strayOut(now);
+    if (stray.length) await run(supabase.from("purchase_order_lines").update({ po_id: o.id }).in("id", stray).eq("company_id", c));
+    stray.forEach((id) => out.add(id));
+    for (const w of [...known.filter((l) => !isSame(l)).map((to) => ({ id: to.id, to })), ...now.lines.filter((l) => !mine.has(String(l.id))).map((l) => ({ id: String(l.id) }))]) {
+      const cur = at.get(w.id)!;
+      if (await writeLineOver({ ...w, version: cur.row_version }, o.id, c)) {
+        over.push(cur);
+        if (!mine.has(w.id)) out.add(w.id);
+      }
+    }
   };
   let now = await orderOnServer(o.id, c);
   for (let i = 1; ; i++) {
+    if (now && isThere(now)) break;
+    if (sentByOther(now)) {
+      // this phone's later sending is the one that is there: it says the rest
+      if (later.some((x) => x.k === "po.save" && x.order.status === "sent" && x.order.sentAt && isOf(x.order, now!))) return true;
+      await takeBackLines(added, now, c);
+      await putBackLines(over, now, c);
+      throw new PermanentError("the order was sent from another phone", 400, "P0001", "po_sent_twice");
+    }
     if (!open(now)) return false;
-    if (isThere(now)) break;
     await lines(now);
-    // two phones never chase each other: the fourth time it is written whatever the version
-    const { data } = await read((i < 4 ? header().eq("row_version", Number(now.row.row_version)) : header()).select("id"));
+    // two phones never chase each other: the fourth time it is written whatever the version — but never over another sending
+    const { data } = await read((i < 4 ? header().eq("row_version", Number(now.row.row_version)) : header().eq("status", String(now.row.status)).eq("revision", Number(now.row.revision))).select("id"));
     now = await orderOnServer(o.id, c);
     if (data?.length) break;
   }
-  // a line that came between the read and the header
-  if (open(now) && !poLinesAreThere(o, now, c)) await lines(now);
+  // a line that came between the read and the header; the other phone may be putting its own back at this moment — once more
+  for (let i = 1; i < 4 && open(now) && isOf(o, now) && (strayOut(now).length > 0 || !poLinesAreThere(o, now, c)); i++) {
+    await lines(now);
+    now = await orderOnServer(o.id, c);
+  }
   await writeLineCosts(o.lines, c);
   return true;
 }
@@ -2459,7 +2510,7 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   if (o.status === "sent") {
     // a save queued by an older build says nothing of sending: a draft there becomes sent only by it
     const sends = op.send || (await read(supabase.from("purchase_orders").select("status").eq("id", o.id).eq("company_id", c).maybeSingle())).data?.status === "draft";
-    if (sends && (await sendOrder(o, c, isThere))) return;
+    if (sends && (await sendOrder(o, c, later, isThere))) return;
   }
   if (o.rowVersion !== undefined) {
     const base = o.rowVersion - 1;
