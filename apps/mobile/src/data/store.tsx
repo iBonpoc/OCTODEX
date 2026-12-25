@@ -25,7 +25,7 @@ import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceH
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
-import { laterOrderOps } from "./purchaseOrderVersion";
+import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purchaseOrderVersion";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -92,7 +92,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderOpsGone, orderRejected, rejectReasonOf, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -951,7 +951,17 @@ export function StoreProvider({
     changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
   });
   // money changes the server refused (docs/specs/23 §3): kept until «Понятно»
-  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
+  const [rejected, setRejected, rejectedReady, rejectedHealth, rejectedTabs] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
+  /** #5318: the list as its own write has it (this effect runs right after the hook's) */
+  const rejectedKept = useRef(rejected);
+  useEffect(() => void (rejectedKept.current = rejected), [rejected]);
+  /** #5318: a card kept, and on the device before what it tells of leaves the queue: the app closed in between sends that again and gets the
+   *  same card — never neither. Not waited for longer than the screen takes to show it */
+  const keepFirst = useCallback(async (rej: RejectedOp) => {
+    setRejected((prev) => keepRejected(prev, rej, Date.now()));
+    for (let i = 0; i < 50 && !rejectedKept.current.some((x) => x.id === rej.id && x.at === rej.at); i++) await new Promise((r) => setTimeout(r, 10));
+    await rejectedTabs.commit(rejectedKept.current);
+  }, [setRejected, rejectedTabs]);
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -1650,14 +1660,23 @@ export function StoreProvider({
             setOutbox(outboxRef.current);
             continue;
           }
-          // #5318: the order is not a draft any more, or was sent from another phone — the same every time: the card now, with what was typed
-          if (isOrderSaveRefused(item.op, (e as { hint?: unknown } | null)?.hint)) {
-            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
-            opPause.current.delete(item.id);
-            deadOps.current.add(item.id);
+          // #5318: the order is not a draft any more, or was sent from another phone — the same every time: the card now, with what was typed. What
+          // he did with the order after that goes too, in one write (orderOpsGone); nothing new is made from his version until the server's is read
+          const orderNo = isOrderSaveRefused(item.op, hintOf) ? rejectReasonOf(hintOf) : undefined;
+          if (item.op.k === "po.save" && orderNo) {
+            const gone = orderOpsGone(outboxRef.current, item, w);
+            for (const g of gone) {
+              opPause.current.delete(g.id);
+              deadOps.current.add(g.id);
+            }
             dropped = true;
-            const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            dbRef.current = withUnreadOrder(dbRef.current, item.op.order.id);
+            setDb(dbRef.current);
+            await keepFirst(orderRejected(gone.map((g) => g.op as PoOp), item.op.order, orderNo, msg, Date.now(), item.owner ?? w));
+            // the device was wiped meanwhile: the outbox is not this person's any more
+            if (stale(gen)) return;
+            const ids = new Set(gone.map((g) => g.id));
+            outboxRef.current = outboxRef.current.filter((x) => !ids.has(x.id));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1761,7 +1780,7 @@ export function StoreProvider({
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  }, [setOutbox, setRejected, setDb, keepFirst, refresh, sendWaitingPoints, outboxTabs]);
   // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
   // #4557: the round this window runs now (the tick's or anyone's) — `syncNow` waits for it, not skips it
   const flushRun = useRef<Promise<void> | null>(null);
@@ -2450,7 +2469,7 @@ export function StoreProvider({
     // the server moves row_version by one per save (a new order: the insert, then the update → 2) — mirrored here so a
     // marking after it is not refused as stale (po_receive p_row_version); unknown stays unknown
     const prev = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === o0.id);
-    const o: PurchaseOrder = prev ? (prev.rowVersion !== undefined ? { ...o0, rowVersion: prev.rowVersion + 1 } : o0) : { ...o0, rowVersion: 2 };
+    const o: PurchaseOrder = prev ? (prev.rowVersion !== undefined ? { ...o0, rowVersion: isUnreadOrder(prev) ? prev.rowVersion : prev.rowVersion + 1 } : o0) : { ...o0, rowVersion: 2 };
     return mutate(
       "po.save",
       (d) => {
@@ -2464,6 +2483,14 @@ export function StoreProvider({
       },
     );
   };
+  /** #5318: what he did with an order is not done here: the card says so, nothing goes to the queue */
+  const refuseOrder = (was: PurchaseOrder, op: PoOp, reason: RejectReason) => {
+    const rej = orderRejected([op], was, reason, reason, Date.now(), whoRef.current ?? undefined);
+    setRejected((list) => keepRejected(list, rej, Date.now()));
+  };
+  /** …the phone's order is the one the server refused and the server's is not read yet (isUnreadOrder): the reason it was refused for */
+  const refuseUnread = (was: PurchaseOrder, op: PoOp) =>
+    refuseOrder(was, op, rejectedKept.current.find((r) => r.href === `/purchase-order/${was.id}` && r.id.startsWith("po-"))?.reason ?? (was.status === "draft" ? "po_sent" : "po_sent_twice"));
   /** #5318: how the job's order is counted on this phone */
   const planOptions = () => {
     const d = dbRef.current;
@@ -4287,12 +4314,14 @@ export function StoreProvider({
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
         const prev = (d0.purchaseOrders ?? []).find((x) => x.id === form.id);
         // #5318: the form was opened on a draft, and the order is not one any more (sent, cancelled from another phone): it stays as it is, a
-        // card says so and keeps what was typed
-        if (prev && form.status === "draft" && prev.status !== "draft") {
-          const hint = prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving";
-          const item: OwnedItem = { id: uid(), op: { k: "po.save", order: form, removedLineIds: [] }, at: new Date().toISOString(), tries: 0 };
-          const rej = rejectedOf(item, hint, Date.now(), whoRef.current, hint);
-          if (rej) setRejected((list) => keepRejected(list, rej, Date.now()));
+        // card says so and keeps what was typed. The same: the phone's order is the refused one (isUnreadOrder), or the form was opened on one sending
+        // and another phone's is here now
+        const wasDraft = !!prev && form.status === "draft" && prev.status !== "draft";
+        const otherSending = prev?.status === "sent" && form.status === "sent" && !!prev.sentAt && !!form.sentAt && Date.parse(prev.sentAt) !== Date.parse(form.sentAt);
+        if (prev && (wasDraft || otherSending || isUnreadOrder(prev))) {
+          const op: PoOp = { k: "po.save", order: form, removedLineIds: [] };
+          if (isUnreadOrder(prev)) refuseUnread(prev, op);
+          else refuseOrder(prev, op, otherSending ? "po_sent_twice" : prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving");
           // «Отправить» saves and sends in one tap: its PDF would be of this form
           staleForm.current = form.id;
           queueMicrotask(() => { staleForm.current = null; });
@@ -4319,6 +4348,10 @@ export function StoreProvider({
         const sup = o?.supplierId ? (d0.suppliers ?? []).find((x) => x.id === o.supplierId) : undefined;
         if (staleForm.current === id) return false;
         if (!o || !sup || !o.lines.length || !canEditOrders(role) || !(o.status === "draft" || o.status === "sent")) return false;
+        if (isUnreadOrder(o)) {
+          refuseUnread(o, { k: "po.save", order: o, removedLineIds: [], send: true });
+          return false;
+        }
         putOrder({
           ...o, status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
@@ -4328,13 +4361,18 @@ export function StoreProvider({
       cancelPurchaseOrder: (id) => {
         const o = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);
         if (!o || !canEditOrders(role) || !canMove(o.status, "cancelled")) return;
-        putOrder({ ...o, status: "cancelled" }, []);
+        if (isUnreadOrder(o)) refuseUnread(o, { k: "po.save", order: { ...o, status: "cancelled" }, removedLineIds: [] });
+        else putOrder({ ...o, status: "cancelled" }, []);
       },
       receivePurchaseOrder: (id, lines) => {
         const o = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);
         if (!o || !canReceive(role) || !["sent", "partially_received", "received"].includes(o.status)) return noop;
         // a received order is changed by the office only (director 08.11, #461 №3; po_receive refuses the tech)
         if (o.status === "received" && !canEditOrders(role)) return noop;
+        if (isUnreadOrder(o)) {
+          refuseUnread(o, { k: "po.receive", id, lines });
+          return noop;
+        }
         const apply = (src: PurchaseOrder, ls: { id: ID; received: string }[]) => {
           const next = { ...src, lines: src.lines.map((l) => { const r = ls.find((x) => x.id === l.id); return r ? { ...l, receivedQty: r.received } : l; }) };
           const st = statusAfterReceive(next);
@@ -4351,7 +4389,8 @@ export function StoreProvider({
         // «Отменить» (rule 5): the quantities as they were — the op may already be on the server, a reverse call
         return markUndo(() => {
           const cur = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);
-          if (!cur) return undefined;
+          // #5318: the marking was refused with the order, or it is another phone's order now: not this marking to take back
+          if (!cur || isUnreadOrder(cur) || lines.some((l) => { const at = cur.lines.find((x) => x.id === l.id); return !!at && Math.abs(Number(at.receivedQty) - Number(l.received)) > 0.001; })) return undefined;
           apply(cur, before);
           return true;
         });
