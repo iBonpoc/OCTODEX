@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { component, size } from "@octo/design-tokens";
+import { component, radius, size } from "@octo/design-tokens";
 import { flipsAnywhere, positionAt, toggleBox } from "../src/ui/modeToggleRules";
+import { toggleShape } from "../src/ui/toggleShape";
 import { modeRowShape } from "../src/ui/modeRowLayout";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 // #4416 (founder 15.12: «один сплошной хит бокс, а не только сама точка»): the whole toggle answers a press — no dead place
 describe("ModeToggle press zone (DS §8.7а, #4416)", () => {
@@ -39,5 +42,20 @@ describe("ModeToggle press zone (DS §8.7а, #4416)", () => {
   it("the totals row stays one line: the box is no wider than the track (the 820 column is 320 wide, 390 — 326)", () => {
     expect(modeRowShape(320, toggleBox(3).w)).toBe("line");
     expect(modeRowShape(326, toggleBox(3).w)).toBe("line");
+  });
+});
+
+describe("both switches are rounded squares with one shape (#5349, founder 25.12)", () => {
+  it("the track has the segment's corner, the knob's is concentric with it", () => {
+    for (const s of [component.modeToggle, component.switch]) {
+      expect(toggleShape(s)).toEqual({ track: radius.segment, knob: radius.segment - (s.h - s.knob) / 2 });
+    }
+  });
+  it("Toggle and ModeToggle take it from the one place", () => {
+    for (const f of ["controls.tsx", "modeToggle.tsx"]) {
+      const src = readFileSync(join(__dirname, "..", "src", "ui", f), "utf8");
+      expect(src).toContain("borderRadius: shape.track");
+      expect(src).toContain("borderRadius: shape.knob");
+    }
   });
 });
