@@ -29233,35 +29233,88 @@ select tst.fails($q$insert into public.job_materials (company_id, job_id, item_i
 select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
   'T801 another company''s item');
 
+-- NaN is more than any number: the upper bounds keep it out
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 'NaN')$q$, '%violates check constraint%', 'T801 our own is a number, not NaN');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 1, false, null, 'NaN')$q$, '%violates check constraint%', 'T801 what was needed is a number, not NaN');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 1, false, null, 1000000001)$q$, '%violates check constraint%', 'T801 …and has an upper bound');
+-- who, when and which version are the server's: the app cannot name them, in a new row or in an old one
+select tst.fails_like(format('insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, %1$I) values (tst.co_id(%2$L, %3$L), tst.co_id(%2$L, %4$L), tst.co_id(%2$L, %5$L), %6$L, %7$L, %8$s)',
+                        c, '801', '01', '31', 'c1', 'color', 'green', v), 'permission denied%', 'T801 a new decision does not name ' || c),
+       tst.fails_like(format('update public.job_materials set %I = %s', c, v), 'permission denied%', 'T801 …nor does a change of one: ' || c)
+  from (values ('created_by', $v$tst.co_id('801', '15')$v$), ('updated_by', $v$tst.co_id('801', '15')$v$), ('created_at', $v$'2020-01-01'$v$),
+               ('updated_at', $v$'2020-01-01'$v$), ('row_version', '99')) x(c, v);
+select tst.ok((select own_qty = 4 and created_by = tst.co_id('801', '11') and row_version = 3 from public.job_materials where variant_value = 'white'), 'T801 …the row is as it was');
+
+-- an admin decides as the owner and the office do
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'admin' where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '16');
+set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
+select tst.co_as('801', '16'); set role authenticated;
+select tst.t801_save('c1', 'white', 5);
+select tst.ok((select own_qty = 5 and updated_by = tst.co_id('801', '16') from public.job_materials where variant_value = 'white'), 'T801 an admin decides');
+select tst.t801_save('c1', 'white', 4);
+-- a person of the office switched off, then taken out of the company: nothing, at once
+reset role;
+do $$
+declare r record;
+begin
+  for r in select * from (values ('disabled', 'disabled', null::timestamptz), ('deleted', 'deleted', now()), ('deleted_at', 'active', now())) v(how, st, gone) loop
+    set local session_replication_role = replica;
+    update public.memberships set status = r.st, deleted_at = r.gone where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '16');
+    set local session_replication_role = origin;
+    perform public.uuid_generate_v7();  -- the cached plans, as above
+    perform tst.co_as('801', '16');
+    set local role authenticated;
+    perform tst.ok(tst.cnt('select 1 from public.job_materials') = 0, 'T801 an admin who is ' || r.how || ' reads nothing');
+    perform tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing: ' || r.how);
+    perform tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision: ' || r.how);
+    perform tst.blocked('update public.job_materials set own_qty = 9', 'T801 …and changes nothing: ' || r.how);
+    reset role;
+  end loop;
+end $$;
+
 -- the tech: his job — reads, writes nothing
 reset role; select tst.co_as('801', '13'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 the job''s tech reads the decisions');
-select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 the tech decides nothing');
-select tst.fails(tst.t801_new(), 'T801 …nor makes a new decision');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 the tech decides nothing');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
+-- taken off the visit: not his job any more
+reset role; select tst.co_as('801', '11');
+update public.visit_assignees set deleted_at = now() where visit_id = tst.co_id('801', '41') and user_id = tst.co_id('801', '13');
+select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech taken off the visit reads nothing');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing');
+reset role; select tst.co_as('801', '11');
+update public.visit_assignees set deleted_at = null where visit_id = tst.co_id('801', '41') and user_id = tst.co_id('801', '13');
+select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 put back on it — reads again');
 -- not his job, sales: nothing
 reset role; select tst.co_as('801', '14'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech who is not on the job reads nothing');
-select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …and writes nothing');
-select tst.fails(tst.t801_new(), 'T801 …nor makes a new decision');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
 reset role; select tst.co_as('801', '15'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 sales reads nothing');
-select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …and writes nothing');
-select tst.fails(tst.t801_new(), 'T801 …nor makes a new decision');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
 reset role;
 -- the same person on the job as a subcontractor: nothing
 set session_replication_role = replica;
 update public.memberships set role = 'subcontractor' where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '13');
 set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
 select tst.co_as('801', '13'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a subcontractor on the job reads nothing');
 reset role;
 -- another company's owner
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 another company reads nothing');
-select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …cannot write into it');
-select tst.fails(tst.t801_new(), 'T801 …nor make a new decision there');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …cannot write into it');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor make a new decision there');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …cannot change it');
 select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values ('cb000000-0000-0000-0000-000000000000', tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
   'T801 …nor point its own row at that job');
@@ -29281,6 +29334,12 @@ on conflict (id) do update set company_id = excluded.company_id, po_id = exclude
   name = excluded.name, qty = excluded.qty, unit = excluded.unit;
 select tst.ok((select qty = 3 and variant_attr = 'color' and variant_value = 'white' and pack_size = 50 from public.purchase_order_lines where id = tst.co_id('801', '72')),
   'T801 an older phone''s save changes the quantity and keeps the variant and the pack');
+select tst.fails_like($q$update public.purchase_order_lines set pack_size = 'NaN' where id = tst.co_id('801', '72')$q$, '%violates check constraint%', 'T801 a pack is a number, not NaN');
+select tst.fails_like($q$update public.purchase_order_lines set variant_value = null where id = tst.co_id('801', '72')$q$, '%violates check constraint%', 'T801 a line''s variant is not left without its value');
+select tst.fails_like($q$insert into public.purchase_order_lines (company_id, po_id, name, qty, unit, variant_attr) values (tst.co_id('801', '01'), tst.co_id('801', '71'), 'T801 half', 1, 'ea', 'color')$q$,
+  '%violates check constraint%', 'T801 …nor made with half of one');
+update public.purchase_order_lines set variant_attr = null, variant_value = null where id = tst.co_id('801', '72');
+select tst.ok((select variant_attr is null and variant_value is null from public.purchase_order_lines where id = tst.co_id('801', '72')), 'T801 …both off is fine');
 select tst.fails($q$update public.purchase_order_lines set pack_size = 0 where id = tst.co_id('801', '72')$q$, 'T801 a pack is more than nothing');
 reset role;
 rollback;

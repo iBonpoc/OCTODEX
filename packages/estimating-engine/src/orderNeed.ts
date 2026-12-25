@@ -28,11 +28,35 @@ export interface OrderNeed {
   /** …in whole purchase units, rounded up */
   packs: string;
   checkPack: boolean;
-  /** ordered more than needed: whole packs that could be left out (what the rounding up added does not count) */
+  /** ordered more than needed: the most that whole packs of these lines, left out, would take off (what the rounding up added does not count) */
   over: string;
 }
 
 const packOf = (p: DecLike | null | undefined) => (p !== undefined && p !== null && String(p).trim() !== "" && dec(p).gt(0) ? dec(p) : dec(1));
+
+type Dec = ReturnType<typeof dec>;
+const STEPS = 2000;
+/**
+ * The most that can be left out in whole packs and still not be more than `extra` (1 × 50 and 1 × 1 with 14 too much — 1, not 14).
+ * Packs of a few sizes are tried through; past STEPS tries — the best found so far (never more than can really be left out).
+ */
+function wholePacks(extra: Dec, bySize: Map<string, Dec>): Dec {
+  const packs = [...bySize].map(([p, n]) => ({ p: dec(p), n: n.floor() })).filter((x) => x.n.gt(0)).sort((a, b) => b.p.cmp(a.p));
+  let best = dec(0);
+  let steps = 0;
+  const go = (i: number, sum: Dec): void => {
+    if (sum.gt(best)) best = sum;
+    const x = packs[i];
+    if (!x || best.eq(extra)) return;
+    const fit = extra.minus(sum).div(x.p).floor();
+    for (let k = fit.lt(x.n) ? fit : x.n; !k.isNegative(); k = k.minus(1)) {
+      if (++steps > STEPS || best.eq(extra)) return;
+      go(i + 1, sum.plus(k.times(x.p)));
+    }
+  };
+  go(0, dec(0));
+  return best;
+}
 
 export function orderNeed(i: OrderNeedInput): OrderNeed {
   const need = dec(i.need);
@@ -43,18 +67,18 @@ export function orderNeed(i: OrderNeedInput): OrderNeed {
   // what the supplier is to bring in all
   const want = i.skipped ? zero : need.minus(own);
   let ordered = zero;
-  let smallest: ReturnType<typeof dec> | undefined;
+  const bySize = new Map<string, Dec>();
   for (const l of i.ordered ?? []) {
     const q = dec(l.qty);
     if (q.isNegative()) throw new Error("quantity must be ≥ 0");
     if (q.isZero()) continue;
     const p = packOf(l.packSize);
     ordered = ordered.plus(q.times(p));
-    if (!smallest || p.lt(smallest)) smallest = p;
+    bySize.set(p.toString(), (bySize.get(p.toString()) ?? zero).plus(q));
   }
   const left = want.minus(ordered);
   const order = left.gt(0) ? left : zero;
-  const over = smallest && left.isNegative() ? left.negated().div(smallest).floor().times(smallest) : zero;
+  const over = left.isNegative() ? wholePacks(left.negated(), bySize) : zero;
   return {
     own: own.toString(), ownFree: mine.minus(own).toString(), ordered: ordered.toString(), order: order.toString(),
     ...purchasePacks(order, i.packSize), over: over.toString(),

@@ -8,7 +8,9 @@
 --                                 silently), and an older phone's save does not name the columns, so it does not touch them.
 -- Who: owner / admin / office read and write; the tech reads the decisions of the jobs he is on (as their orders —
 -- app.can_read_po); sales, subcontractors, other companies — nothing. No money here.
--- Rule 16: a new table and nullable columns only.
+-- Rule 16: a new table and nullable columns only. The checks on purchase_order_lines hold for every line there is (the columns are
+-- new and empty), and for an older phone's save, which names none of them.
+set lock_timeout = '5s';
 create table public.job_materials (
   id                uuid primary key default public.uuid_generate_v7(),
   company_id        uuid not null references public.companies (id),
@@ -21,8 +23,8 @@ create table public.job_materials (
   own_qty           numeric(14, 4) not null default 0 check (own_qty >= 0 and own_qty <= 1000000000),
   -- «do not order»
   skipped           boolean not null default false,
-  -- how much the job needed when it was decided
-  need_seen         numeric(14, 4) not null default 0 check (need_seen >= 0),
+  -- how much the job needed when it was decided (the upper bounds keep NaN out too: it is more than any number)
+  need_seen         numeric(14, 4) not null default 0 check (need_seen >= 0 and need_seen <= 1000000000),
   created_at_device timestamptz, synced_at timestamptz, origin_device_id uuid,
   created_at timestamptz not null default now(), created_by uuid,
   updated_at timestamptz not null default now(), updated_by uuid,
@@ -76,6 +78,9 @@ create policy job_materials_update on public.job_materials for update to authent
 alter table public.purchase_order_lines
   add column if not exists variant_attr  text constraint purchase_order_lines_variant_attr_check check (app.sup_text_ok(variant_attr, 60)),
   add column if not exists variant_value text constraint purchase_order_lines_variant_value_check check (app.sup_text_ok(variant_value, 120)),
-  add column if not exists pack_size     numeric(14, 4) constraint purchase_order_lines_pack_size_check check (pack_size > 0);
+  add column if not exists pack_size     numeric(14, 4) constraint purchase_order_lines_pack_size_check check (pack_size > 0 and pack_size <= 1000000000);
+-- a variant is its property and its value, both or none: half of one would be read as «not known» for ever
+alter table public.purchase_order_lines
+  add constraint purchase_order_lines_variant_pair_check check ((variant_attr is null) = (variant_value is null));
 grant insert (variant_attr, variant_value, pack_size), update (variant_attr, variant_value, pack_size)
   on public.purchase_order_lines to authenticated;

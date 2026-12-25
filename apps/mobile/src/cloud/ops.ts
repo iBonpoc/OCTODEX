@@ -85,8 +85,9 @@ export type Op =
   | { k: "supplier.tax"; supplierId: string; taxBps: number | null; seenBps: number | null }
   /** spec 37: a purchase order made or changed (header, its lines, the lines taken out) */
   | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[] }
-  // #5318 (spec 90 §4.1): a decision about a material of a job, whole; `gone` — older records it takes the place of (their items were merged)
-  | { k: "job.material"; jobId: string; save: JobMaterial; gone: JobMaterial[] }
+  // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
+  // one taken back, or older ones the new one takes the place of (their items were merged)
+  | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[] }
   /** spec 37: what came, line by line (public.po_receive) */
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
   /** the company's photo rules, whole (owner, admin) */
@@ -926,7 +927,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     // another phone's decision about the same material, is the same row (the last one wins)
     case "job.material": {
       const at = new Date().toISOString();
-      return run(supabase.from("job_materials").upsert([jobMaterialToRow(op.save, c), ...op.gone.map((m) => jobMaterialToRow(m, c, at))], { onConflict: JOB_MATERIAL_KEY }));
+      return run(supabase.from("job_materials").upsert([...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))], { onConflict: JOB_MATERIAL_KEY }));
     }
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {

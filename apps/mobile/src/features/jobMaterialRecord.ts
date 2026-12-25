@@ -17,6 +17,8 @@ export const normVariant = (v: Variant | undefined): Variant | undefined =>
 export const variantFits = (v: Variant) => v.attr.length <= 60 && variantOk(v.attr.toLowerCase(), null, 0) && variantOk(v.value, null, 0);
 
 export const jobMaterialId = (jobId: ID, itemId: ID, v?: Variant) => `${jobId}|${needKey(itemId, v)}`;
+/** the largest quantity the server's columns take */
+export const QTY_MAX = 1_000_000_000;
 /** a quantity as the server keeps it: numeric(14, 4), up to 1 000 000 000 */
 export const qtyFits = (q: string) => /^\d{1,9}(\.\d{1,4})?$/.test(q);
 

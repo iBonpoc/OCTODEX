@@ -181,9 +181,10 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
       name: n.variant ? `${n.item.name} · ${n.variant.value}` : n.item.name,
       qty: p.packs, unit: (vd?.purchaseUnit ?? n.item.purchaseUnit)?.trim() || n.item.unit,
       receivedQty: "0", checkPack: p.checkPack,
-      // #5318: the variant and the pack as they are now — what was ordered stays known when the price list changes
+      // #5318: the variant and the pack as they are now — what was ordered stays known when the price list changes. No pack size —
+      // none is written (never a made up 1): the line then reads «check the earlier order»
       ...(n.variant ? { variant: n.variant } : {}),
-      ...(p.checkPack ? {} : { packSize: packSize ?? "1" }),
+      ...(!p.checkPack && Number(packSize) > 0 ? { packSize: packSize! } : {}),
       ...(n.packed === undefined ? { bomQty: n.qty } : {}),
       ...(sku ? { supplierSku: sku } : {}),
       ...(note ? { note } : {}),

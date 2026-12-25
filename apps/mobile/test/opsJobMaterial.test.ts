@@ -31,7 +31,7 @@ import { applyOp, type Op } from "../src/cloud/ops";
 import type { JobMaterial, PurchaseOrder } from "../src/data/types";
 
 const m = (ownQty: string, item = "i"): JobMaterial => ({ id: `j|${item}`, jobId: "j", catalogItemId: item, ownQty, skipped: false, needSeen: "10" });
-const op = (save: JobMaterial, gone: JobMaterial[] = []): Op => ({ k: "job.material", jobId: "j", save, gone });
+const op = (save: JobMaterial | undefined, gone: JobMaterial[] = []): Op => ({ k: "job.material", jobId: "j", ...(save ? { save } : {}), gone });
 const line = (id: string, over: object = {}) => ({ id, position: 0, name: id, qty: "1", unit: "ea", receivedQty: "0", checkPack: false, ...over });
 const po = (...lines: ReturnType<typeof line>[]): Op => ({ k: "po.save", removedLineIds: [], order: { id: "po", status: "draft", revision: 0, fulfillment: "pickup", printPrices: false, createdAt: "t", lines } as PurchaseOrder });
 const lineCalls = () => srv.calls.filter((c) => c.table === "purchase_order_lines").map((c) => c.rows);
@@ -51,6 +51,15 @@ describe("unit:opsJobMaterial", () => {
     await applyOp(op(m("4"), [m("7", "old")]), "c", "u1");
     expect(srv.calls).toHaveLength(1);
     expect(srv.rows.filter((r) => r.deleted_at === null).map((r) => r.item_id)).toEqual(["i"]);
+  });
+  it("taken back: the row stays with deleted_at (§4.1); decided again — the same row", async () => {
+    await applyOp(op(m("7")), "c", "u1");
+    await applyOp(op(undefined, [m("7")]), "c", "u1");
+    expect(srv.rows).toHaveLength(1);
+    expect(srv.rows[0]!.deleted_at).toEqual(expect.any(String));
+    await applyOp(op(m("3")), "c", "u1");
+    expect(srv.rows).toHaveLength(1);
+    expect(srv.rows[0]).toMatchObject({ own_qty: "3", deleted_at: null });
   });
   it("lines with and without the colour are two requests", async () => {
     await applyOp(po(line("a", { variant: { attr: "color", value: "white" }, packSize: "10" }), line("b")), "c", "u");

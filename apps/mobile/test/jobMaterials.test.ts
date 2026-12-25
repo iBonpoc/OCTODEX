@@ -28,6 +28,10 @@ const dec = (itemId: string, over: Partial<JobMaterial> = {}, jobId = "jM"): Job
 const order = (status: PurchaseOrder["status"], lines: Partial<PurchaseOrderLine>[], id = "po"): PurchaseOrder =>
   ({ id, jobId: "jM", status, revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", lines: lines.map((l, i) => ({ id: `${id}-${i}`, position: i, name: "x", qty: "1", unit: "ea", receivedQty: "0", checkPack: false, ...l })) }) as PurchaseOrder;
 const row = (db: DB, key: string) => jobMaterialRows(db, "jM", []).find((r) => r.key === key)!;
+const okOf = (r: ReturnType<typeof decide>) => {
+  if (!r.ok) throw new Error(r.reason);
+  return r;
+};
 const qtys = (db: DB, mod: Parameters<typeof draftsForJob>[2] = []) => Object.fromEntries(draftsForJob(db, "jM", mod, false).flatMap((g) => g.lines.map((l) => [l.name, l.qty])));
 
 describe("unit:jobMaterials — the order", () => {
@@ -47,8 +51,9 @@ describe("unit:jobMaterials — the order", () => {
   it("«do not order» leaves the line out; С3: back — the whole need again", () => {
     const db = company([est("a", "hanger", "10")], { jobMaterials: [dec("hanger", { skipped: true })] });
     expect(draftsForJob(db, "jM", [], false)).toEqual([]);
-    const back = decide(db, "jM", [], { catalogItemId: "hanger" }, { skipped: false })!;
-    expect(qtys({ ...db, jobMaterials: [back.save] })).toEqual({ hanger: "10" });
+    // §4.1: a decision taken back is taken out (deleted_at), not kept as «0 of our own»
+    expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { skipped: false })).toEqual({ ok: true, gone: db.jobMaterials });
+    expect(qtys({ ...db, jobMaterials: [] })).toEqual({ hanger: "10" });
   });
   it("a colour's decision is that colour's only: another colour is ordered whole", () => {
     const db = company([est("a", "coil", "10", "white"), est("b", "coil", "10", "bronze")], { jobMaterials: [dec("coil", { variant: WHITE, ownQty: "7" })] });
@@ -82,10 +87,10 @@ describe("unit:jobMaterials — a merged item", () => {
   });
   it("a new decision takes the old one's place: counted once", () => {
     const db = company([est("a", "coil", "10", "white")], { catalog, jobMaterials: [dec("old", { ownQty: "7" })] });
-    const d = decide(db, "jM", [], { catalogItemId: "coil", variant: WHITE }, { ownQty: "4" })!;
+    const d = okOf(decide(db, "jM", [], { catalogItemId: "coil", variant: WHITE }, { ownQty: "4" }));
     expect(d.save).toMatchObject({ catalogItemId: "coil", variant: WHITE, ownQty: "4", needSeen: "10" });
     expect(d.gone.map((m) => m.catalogItemId)).toEqual(["old"]);
-    expect(row({ ...db, jobMaterials: [d.save] }, "coil|color=white").own).toBe("4");
+    expect(row({ ...db, jobMaterials: [d.save!] }, "coil|color=white").own).toBe("4");
   });
   it("an order's line of the old item is that colour's", () => {
     const db = company([est("a", "coil", "10", "white")], { catalog, purchaseOrders: [order("sent", [{ catalogItemId: "old", qty: "4", packSize: "1" }])] });
@@ -112,18 +117,50 @@ describe("unit:jobMaterials — ordered already", () => {
   it("§4.1: a line from before (no colour, or no pack) — «check the earlier order», nothing subtracted silently", () => {
     expect(of(order("sent", [{ catalogItemId: "coil", qty: "10", packSize: "1" }]))).toMatchObject({ ordered: "0", order: "10", checkOrderIds: ["po"] });
     expect(of(order("sent", [{ catalogItemId: "coil", variant: WHITE, qty: "10" }]))).toMatchObject({ ordered: "0", order: "10", checkOrderIds: ["po"] });
-    // «check the pack» was said then: a pack is one unit
-    expect(of(order("sent", [{ catalogItemId: "coil", variant: WHITE, qty: "4", checkPack: true }]))).toMatchObject({ ordered: "4", order: "6", checkOrderIds: [] });
+  });
+  it("«check the pack»: how much 2 rolls are is not known — never counted as 2 ft, also after the pack is written in", () => {
+    const po = order("sent", [{ catalogItemId: "roll", qty: "2", checkPack: true }]);
+    for (const packSize of [undefined, "50"]) {
+      const db = company([est("a", "roll", "100")], { catalog: [mat("roll", { unit: "ft", packSize })], purchaseOrders: [po] });
+      expect(row(db, "roll"), String(packSize)).toMatchObject({ ordered: "0", order: "100", checkOrderIds: ["po"] });
+    }
+  });
+  it("cancelled after a part came: what came counts (needs 10, 4 came — order 6)", () => {
+    const l = { catalogItemId: "coil", variant: WHITE, qty: "10", receivedQty: "4", packSize: "1" };
+    expect(of(order("cancelled", [l]))).toMatchObject({ ordered: "4", order: "6", checkOrderIds: [] });
+    // what came of a line that does not say how much it is of — «check», as in any order
+    expect(of(order("cancelled", [{ ...l, variant: undefined }]))).toMatchObject({ ordered: "0", checkOrderIds: ["po"] });
+    expect(of(order("cancelled", [{ ...l, receivedQty: "0", variant: undefined }]))).toMatchObject({ ordered: "0", checkOrderIds: [] });
+  });
+  it("a draft whose line names no colour is found", () => {
+    expect(of(order("draft", [{ catalogItemId: "coil", qty: "4", packSize: "1" }]))).toMatchObject({ ordered: "0", order: "10", draftIds: ["po"], checkOrderIds: [] });
+  });
+  it("«colour not set» in the need and in the line — the same material: subtracted, and not another colour's question", () => {
+    const l = { catalogItemId: "coil", qty: "4", packSize: "1" };
+    const db = (s: PurchaseOrder["status"]) => company([est("a", "coil", "10"), est("b", "coil", "5", "white")], { purchaseOrders: [order(s, [l])] });
+    expect(row(db("sent"), "coil")).toMatchObject({ ordered: "4", order: "6", checkOrderIds: [] });
+    expect(row(db("sent"), "coil|color=white")).toMatchObject({ ordered: "0", order: "5", checkOrderIds: [] });
+    expect(row(db("draft"), "coil").draftIds).toEqual(["po"]);
+    expect(row(db("draft"), "coil|color=white").draftIds).toEqual([]);
+  });
+  it("the pack in a new line is the item's, never made up: a module's packs of an item without a pack size say none", () => {
+    const lines = (packSize?: string) => draftsForJob(company([], { catalog: [mat("pipe", { unit: "ft", packSize })] }), "jM", [{ catalogItemId: "pipe", qty: "3", packed: true }], false).flatMap((g) => g.lines);
+    expect(lines()[0]).toMatchObject({ qty: "3" });
+    expect(lines()[0]).not.toHaveProperty("packSize");
+    expect(lines("10")[0]).toMatchObject({ qty: "3", packSize: "10" });
   });
 });
 
 describe("unit:jobMaterials — what is not a decision", () => {
   const db = company([est("a", "hanger", "10")]);
-  it("a material the job does not need, more than needed, not a quantity — nothing", () => {
-    expect(decide(db, "jM", [], { catalogItemId: "box" }, { ownQty: "1" })).toBeNull();
-    expect(decide(db, "other", [], { catalogItemId: "hanger" }, { ownQty: "1" })).toBeNull();
-    for (const q of ["10.5", "-1", "abc", "", "1.23456"]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q }), q).toBeNull();
-    expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: "10" })?.save.ownQty).toBe("10");
+  it("a material the job does not need, more than needed, not a quantity — refused, and why", () => {
+    expect(decide(db, "jM", [], { catalogItemId: "box" }, { ownQty: "1" })).toEqual({ ok: false, reason: "not_needed" });
+    expect(decide(db, "other", [], { catalogItemId: "hanger" }, { ownQty: "1" })).toEqual({ ok: false, reason: "not_needed" });
+    for (const q of ["10.5", "-1", "abc", "", "1.23456", "NaN"]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q }), q).toEqual({ ok: false, reason: "bad_quantity" });
+    expect(okOf(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: "10" })).save?.ownQty).toBe("10");
+  });
+  it("0 of our own where nothing was decided — nothing to keep and nothing to take out", () => {
+    for (const q of ["0", "0.0", undefined]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q })).toEqual({ ok: true, gone: [] });
   });
 });
 

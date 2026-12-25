@@ -111,7 +111,7 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { decide } from "@/features/jobMaterials";
+import { decide, type DecideRefusal } from "@/features/jobMaterials";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
@@ -689,8 +689,8 @@ interface StoreCtx {
   /** spec 37: the job's drafts per supplier (an open draft of that supplier is kept, not doubled); the ids to open */
   makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; undo: Undo };
   /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
-   *  whole; the office only. Not a material the job needs, or more than needed — nothing happens */
-  setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => Undo;
+   *  whole, the decision is taken out; the office only. ok: false — nothing happened, and why */
+  setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
   /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order) */
   savePurchaseOrder: (o: PurchaseOrder) => Undo;
   /** spec 37: sent — the supplier's snapshot, a new revision; false — not allowed (no supplier, no lines, a closed order) */
@@ -4062,15 +4062,20 @@ export function StoreProvider({
       },
       setJobMaterial: (jobId, what, decision) => {
         const d0 = dbRef.current;
-        if (!canEditOrders(role) || d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return noop;
+        if (!canEditOrders(role)) return { ok: false, reason: "role" };
+        if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
         const r = decide(d0, jobId, modulePurchaseLines(d0, jobId), what, decision);
-        if (!r) return noop;
-        const out = new Set([r.save.id, ...r.gone.map((m) => m.id)]);
-        return mutate("job.material", (d) => {
-          const list = d.jobMaterials ?? [];
-          const at = list.findIndex((m) => m.id === r.save.id);
-          return { ...d, jobMaterials: at < 0 ? [...list.filter((m) => !out.has(m.id)), r.save] : list.flatMap((m, i) => (i === at ? [r.save] : out.has(m.id) ? [] : [m])) };
-        }, { k: "job.material", jobId, save: r.save, gone: r.gone });
+        if (!r.ok) return r;
+        const { save, gone } = r;
+        // nothing was decided and nothing is: as asked already
+        if (!save && !gone.length) return { ok: true, undo: noop };
+        const out = new Set(gone.map((m) => m.id));
+        const undo = mutate("job.material", (d) => {
+          const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
+          if (!save) return { ...d, jobMaterials: list };
+          return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
+        }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
+        return { ok: true, undo };
       },
       savePurchaseOrder: (o) => {
         const d0 = dbRef.current;
