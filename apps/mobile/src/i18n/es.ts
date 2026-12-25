@@ -91,6 +91,9 @@ export const es: Dict = {
   "nav.messages.hint": "SMS y correos enviados desde la app.",
   "more.msg.threads": "Conversaciones",
   "more.msg.row": "Mensajes y llamadas",
+  "more.buy.row": "Compras",
+  "more.buy.orders": "Pedidos",
+  "more.buy.suppliers": "Proveedores",
   "nav.messages.empty": "Aún no hay mensajes",
   "nav.messages.emptyHint": "Los SMS y correos desde la ficha de un prospecto o cliente aparecerán aquí.",
   "nav.comms.call": "Llamada",
@@ -5759,7 +5762,6 @@ export const es: Dict = {
   "po.rej.officeOnly": "Solo la oficina cambia un pedido recibido",
   "po.rej.notOpen": "El pedido no está enviado o está cancelado: no se marcó nada",
   // spec 36: suppliers (SUP1, «Лиды и клиенты»)
-  "nav.suppliers": "Proveedores",
   "sup.title": "Proveedores",
   "sup.help": "A quién le compra: teléfono, número de cuenta, condiciones, impuesto de compra. Elija el proveedor en un material del catálogo: su impuesto entra en el precio.",
   "sup.new": "Nuevo proveedor",
@@ -5831,7 +5833,6 @@ export const es: Dict = {
   "sup.src.module": "módulo",
   "sup.src.receipt": "pedido recibido",
   // spec 37: purchase orders (SUP2-б)
-  "nav.purchaseOrders": "Pedidos a proveedores",
   "po.title": "Pedidos a proveedores",
   "po.help": "Qué comprar y a quién. El pedido se arma con los materiales del trabajo por proveedor, en paquetes; el técnico marca lo recibido.",
   "po.order": "Pedir materiales",

@@ -43,7 +43,7 @@ export default function SupplierScreen() {
   const openedTax = useRef(found?.taxBps);
   const [taxText, setTaxText] = useState(() => (s.taxBps === undefined ? "" : String(s.taxBps / 100)));
   const set = (p: Partial<Supplier>) => setS((x) => ({ ...x, ...p }));
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/suppliers"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/purchase-orders?view=suppliers" as never));
   // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the supplier differs from what opened (or
   // from what was last saved here); after «Сохранить», «Применить» or «В архив» the screen goes on its own (`done`)
   const opened = useRef(JSON.stringify([s, taxText]));
@@ -115,7 +115,7 @@ export default function SupplierScreen() {
   if (!found && id !== "new") {
     return (
       <Screen title={t("sup.edit")} back={back}>
-        <NotFound testID="sup-not-found" title={t("sup.notFound")} listLabel={t("empty.toSuppliers")} onList={() => router.replace("/suppliers")} />
+        <NotFound testID="sup-not-found" title={t("sup.notFound")} listLabel={t("empty.toSuppliers")} onList={() => router.replace("/purchase-orders?view=suppliers" as never)} />
       </Screen>
     );
   }

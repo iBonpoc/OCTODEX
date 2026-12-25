@@ -139,7 +139,7 @@ export function WindowsSection() {
           </RowView>
           <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
             <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.object")}</T>
-            <HelpButton title={t("ds.help.object")} text={t("ds.help.objectText")} to={{ href: "/suppliers", label: t("ds.help.objectTo") }} testID="showcase-help-object" />
+            <HelpButton title={t("ds.help.object")} text={t("ds.help.objectText")} to={{ href: "/purchase-orders?view=suppliers&from=more", label: t("ds.help.objectTo") }} testID="showcase-help-object" />
           </RowView>
           <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
             <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.long")}</T>

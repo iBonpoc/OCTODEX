@@ -91,6 +91,9 @@ export const en: Dict = {
   "nav.messages.hint": "Texts and emails sent from the app.",
   "more.msg.threads": "Conversations",
   "more.msg.row": "Messages & calls",
+  "more.buy.row": "Purchasing",
+  "more.buy.orders": "Orders",
+  "more.buy.suppliers": "Suppliers",
   "nav.messages.empty": "No messages yet",
   "nav.messages.emptyHint": "Texts and emails from a lead or client card will show up here.",
   "nav.comms.call": "Call",
@@ -5759,7 +5762,6 @@ export const en: Dict = {
   "po.rej.officeOnly": "Only the office changes a received order",
   "po.rej.notOpen": "The order is not sent or is cancelled — nothing was marked",
   // spec 36: suppliers (SUP1, «Лиды и клиенты»)
-  "nav.suppliers": "Suppliers",
   "sup.title": "Suppliers",
   "sup.help": "Who you buy from: phone, account number, terms, purchase tax. Pick a supplier on a material in the catalog — its tax goes into the price.",
   "sup.new": "New supplier",
@@ -5831,7 +5833,6 @@ export const en: Dict = {
   "sup.src.module": "module",
   "sup.src.receipt": "order received",
   // spec 37: purchase orders (SUP2-б)
-  "nav.purchaseOrders": "Purchase orders",
   "po.title": "Purchase orders",
   "po.help": "What to buy and from whom. An order is made from a job's materials by supplier, in packs; the tech marks what came.",
   "po.order": "Order materials",
