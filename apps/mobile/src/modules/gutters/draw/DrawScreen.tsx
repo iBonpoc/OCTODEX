@@ -101,6 +101,7 @@ import { planWaits, rulerUnit, anchor, nearLine, shownPlan, traced, tracedOver }
 import { drawingOf, drawnNow } from "../canvas/readDrawing";
 import type { Underlay } from "../canvas/underlay";
 import { RulerLine } from "../canvas/RulerLine";
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { usePeek } from "./usePeek";
 import { rulerLen, usePlanRuler } from "./usePlanRuler";
 import { joinedSaid } from "../view/autoStep";
@@ -187,6 +188,7 @@ export default function DrawScreen() {
 function DrawCanvas() {
   const { t, money } = useI18n();
   const { c, name: themeName } = useTheme();
+  const plateR = useNestedRadius(radius.card);
   const { wide: wideScreen, device } = useDevice();
   // a phone on its side (founder 08.11): a clean sheet — no app menu, no side panel, only «назад» and «вписать»;
   // the attributes come in a sheet as on the phone held upright
@@ -2543,7 +2545,7 @@ function DrawCanvas() {
         {flat && !drawing.runs.length && !ghost ? planStart : null}
         {/* the cloud refused the photo: it is on this device only — said here, it is in no strip of photos (#1441) */}
         {planFile?.upload && planU && canSave && !gripping ? (
-          <View style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
+          <View style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: plateR, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
           <StatusNote testID="draw-plan-upload" tone="warn" action={retryable(planFile) ? { label: t("photoUp.retry"), testID: "draw-plan-upload-retry", onPress: () => { const u = retryPhoto(store, planFile.id); if (u) toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), u); } } : { label: t("mod.gutters.plan.other"), testID: "draw-plan-upload-other", onPress: planSource.pick }}>
             {t("mod.gutters.plan.err.sent")}
           </StatusNote>

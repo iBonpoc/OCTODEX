@@ -182,7 +182,7 @@ exports.run = async (h) => {
   h.expect((await tid("photo-crop-fail").count()) === 0, "another one: the word is gone");
   await tid("photo-crop-done").getByRole("button").click();
   await tid("photo-crop-fail").waitFor({ timeout: 15000 });
-  h.expect((await tid("photo-crop-fail").innerText()).includes("Фото не удалось подготовить"), "it could not be made ready");
+  h.expect((await tid("photo-crop-fail").innerText()).includes("Фото не обрезалось"), "it could not be made ready");
   await h.shot("10-not-made");
   await p.evaluate(() => { globalThis.__e2ePhotoDecodeFail = false; });
   await tid("photo-crop-again").click();

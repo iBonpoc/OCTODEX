@@ -440,12 +440,13 @@ export function addPhoto(store: ModuleStore, x: { id: string; measurementId: str
   });
 }
 
+/** a plain refusal of a photo still on this phone: «Повторить» may help */
+export const retryable = (f: FileItem): boolean => { const uri = liveUri(f.uri); return !!uri && canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) }); };
 /**
  * #1441 «Повторить» on a measurement's photo the cloud refused: the mark goes at once (it is being sent), the file goes again
  * through the queue; a second refusal puts the mark back with its reason (the store's `markPhoto` on the op's answer). Only a
  * plain refusal of a file still on this phone (`canRetry`, as a visit's photo).
  */
-export const retryable = (f: FileItem): boolean => { const uri = liveUri(f.uri); return !!uri && canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) }); };
 export function retryPhoto(store: ModuleStore, id: string) {
   const f = (store.db.files ?? []).find((x) => x.id === id);
   // the same rule as a visit's photo (`canRetry`), on the file this page can still read (a dead `blob:` of another page — nothing to send)

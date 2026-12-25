@@ -5139,7 +5139,7 @@ export const es: Dict = {
   "mod.gutters.plan.src.camera": "Tomar una foto",
   "mod.gutters.plan.src.library": "Elegir de las fotos",
   "mod.gutters.plan.err.photo": "La foto no se abrió. Elija otra o guárdela como JPEG",
-  "mod.gutters.plan.err.cut": "No se pudo preparar la foto",
+  "mod.gutters.plan.err.cut": "La foto no se recortó. Pulse «Reintentar»",
   "mod.gutters.plan.err.sent": "La foto no se guardó en la nube: los demás no la verán",
   "mod.gutters.plan.err.open": "La foto no se abrió: elija otra",
   "mod.gutters.plan.ruler.hint": "Ponga el primer punto",

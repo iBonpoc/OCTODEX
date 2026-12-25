@@ -5139,7 +5139,7 @@ export const ru = {
   "mod.gutters.plan.src.camera": "Снять фото",
   "mod.gutters.plan.src.library": "Выбрать из фото",
   "mod.gutters.plan.err.photo": "Фото не открылось. Выберите другое или сохраните его как JPEG",
-  "mod.gutters.plan.err.cut": "Фото не удалось подготовить",
+  "mod.gutters.plan.err.cut": "Фото не обрезалось. Нажмите «Повторить»",
   "mod.gutters.plan.err.sent": "Фото не сохранилось в облаке: другие его не увидят",
   "mod.gutters.plan.err.open": "Фото не открылось — выберите другое",
   "mod.gutters.plan.ruler.hint": "Поставьте первую точку",
