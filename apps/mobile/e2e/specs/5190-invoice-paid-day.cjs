@@ -18,6 +18,9 @@ function seeded(raw) {
   ];
   db.creditNotes = [{ id: "cn-5190", number: "CN-0090", customerId: "c1", jobId: "j8", changeOrderId: "co-other", amountCents: 50000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: ago(6) }]; // i18n-old: ok
   db.creditApplications = [];
+  // #5406: a note pays another job's invoice within the money received on its own job — j8 brought $1,000.00
+  db.invoices.push({ id: "i-5190", number: "INV-5190", customerId: "c1", jobId: "j8", kind: "progress", title: "Stage", totalCents: 100000, subtotalCents: 100000, taxCents: 0, paidCents: 100000, dueDate: ago(15), sentAt: ago(20), paidAt: ago(12) });
+  db.payments.push({ id: "p-5190", invoiceId: "i-5190", customerId: "c1", amountCents: 100000, method: "cash", at: ago(12) });
   return raw;
 }
 

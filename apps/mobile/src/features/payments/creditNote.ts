@@ -8,8 +8,8 @@ import { paidAtIn } from "@/features/invoicePaidAt";
 import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, nextInvoiceDeduct, sumCents } from "@octo/estimating-engine";
 import type { CreditApplication, CreditNote, CreditRefund, DB, Invoice, Job, Payment, PaymentMethod } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { backRows, creditsAhead, noteBack, type CreditsDb } from "@/features/contractKind";
-import { mayRefund, refundable, viaStripe } from "./refund";
+import { backRows, creditsAhead, isContractKind, jobCreditBalance, jobCreditMoney, noteBack, type CreditsDb } from "@/features/contractKind";
+import { jobSum, mayRefund, refundable, viaStripe } from "./refund";
 
 export type CreditNoteError =
   | "credit_note_closed" | "credit_note_above_remaining" | "credit_note_other_client" | "credit_note_other_job"
@@ -96,7 +96,7 @@ export function creditChoiceOf(
   const chooses = credit || refund;
   const invoice = targets[0]?.invoice.number;
   if (n.payBack)
-    return { chooses, main: refund ? "refund" : null, ...(refund ? {} : { why: who.canRefund ? "c5161.noSource" : "cn.refundWho" }), ...(credit ? { menu: invoice ?? "next" } : {}) };
+    return { chooses, main: refund ? "refund" : null, ...(refund ? {} : { why: !who.canRefund ? "cn.refundWho" : creditRefundBlocked(db, n) ? "c5406.noRefund" : disputedWhy(db, n) ?? "c5161.noSource" }), ...(credit ? { menu: invoice ?? "next" } : {}) };
   return { chooses, main: invoice ? invoice : refund ? "refund" : credit ? "next" : null };
 }
 
@@ -140,33 +140,73 @@ export function setPayBack(
   return { ok: true, creditNotes: notes.map((x) => (x.id === n.id ? { ...x, payBack: on, autoCredit: x.autoCredit && !on } : x)) };
 }
 
+/** #5406: the money of the note's job as it will be once what waits here has gone (`jobCreditMoney`) */
+const noteMoney = (db: CreditsDb, n: Pick<CreditNote, "jobId">): number => jobCreditMoney({ ...db, creditNotes: creditsAhead(db).creditNotes }, n.jobId);
+/** does the invoice stand outside the bill of the note's job (the server's app.credit_goes_out) */
+const goesOut = (n: Pick<CreditNote, "jobId">, i: Pick<Invoice, "jobId" | "kind">): boolean => i.jobId !== n.jobId || !isContractKind(i.kind);
+/** `max` within the job's money; `byJobMoney` — that is what made it smaller, the sheet says so */
+const within = (max: number, money: number): { maxCents: number; byJobMoney?: true } => (money < max ? { maxCents: money, byJobMoney: true } : { maxCents: max });
+
 /** the payments of the credit note's job a refund may go back by (its invoices'), with the most each may give back */
-export function creditRefundSources(
-  db: { payments: Payment[]; invoices: Invoice[]; jobs?: { id: string; amountCents: number }[] },
+export const creditRefundSources = (db: RefundDb, n: CreditNote): RefundSource[] => refundLimits(db, n).filter((x) => x.maxCents > 0);
+
+/** #5406: the job is overpaid and has a payment to refund by, but its money has already paid another invoice — said so, not «no payment» */
+export const creditRefundBlocked = (db: RefundDb, n: CreditNote): boolean => {
+  const all = refundLimits(db, n);
+  return all.length > 0 && all.every((x) => x.maxCents <= 0);
+};
+
+/** #5406: there is a payment, but it is in dispute or the bank took it back — said so */
+const disputedWhy = (db: RefundDb, n: CreditNote): DictKey | undefined => {
+  const own = new Set(db.invoices.filter((i) => i.jobId === n.jobId).map((i) => i.id));
+  const p = db.payments.filter((x) => own.has(x.invoiceId) && x.disputed);
+  return !p.length ? undefined : p.some((x) => x.disputed === "open") ? "cn.err.refund_disputed" : "c5406.lost";
+};
+
+type RefundSource = { payment: Payment; maxCents: number; byJobMoney?: true };
+type RefundDb = CreditsDb & { payments: Payment[]; jobs?: { id: string; amountCents: number }[]; cancelledJobs?: { id: string; amountCents: number }[] };
+/** the same with the payments only the job's money holds — 0 */
+function refundLimits(
+  db: RefundDb,
   n: CreditNote,
-): { payment: Payment; maxCents: number }[] {
-  const jobInvoices = new Set(db.invoices.filter((i) => i.jobId === n.jobId).map((i) => i.id));
+): RefundSource[] {
+  const jobInvoices = new Map(db.invoices.filter((i) => i.jobId === n.jobId).map((i) => [i.id, i]));
   const pays = db.payments.filter((p) => p.invoiceId !== null && jobInvoices.has(p.invoiceId));
   // what the job received net above its sum now (the server's credit_refund_check: never more than the overpayment)
-  const job = db.jobs?.find((j) => j.id === n.jobId);
+  const sum = jobSum(db, n.jobId);
   const received = sumCents(pays.map((p) => p.amountCents));
-  const jobNet = job ? Math.max(0, received - job.amountCents) : received;
+  const jobNet = sum === undefined ? received : Math.max(0, received - sum);
+  const money = noteMoney(db, n);
   return pays
-    .map((payment) => ({ payment, maxCents: creditRefundLimit(creditLeft(n), refundable(payment), jobNet) }))
-    .filter((x) => x.maxCents > 0);
+    .filter((p) => !p.disputed)
+    .map((payment) => ({ payment, max: creditRefundLimit(creditLeft(n), refundable(payment), jobNet) }))
+    .filter((x) => x.max > 0)
+    .map(({ payment, max }) => ({ payment, ...(isContractKind(jobInvoices.get(payment.invoiceId)!.kind) ? within(max, money) : { maxCents: max }) }));
+}
+
+type ApplyDb = CreditsDb & { pendingPayments?: { invoiceId: string | null; amountCents: number }[] };
+/** the client's owing invoices with what each may take; one the job has no money for — 0 */
+function applyLimits(db: ApplyDb, n: CreditNote): { invoice: Invoice; maxCents: number; byJobMoney?: true }[] {
+  // review К1 п.4: a payment on its way already covers its part (the server's credit_note_apply the same)
+  const pending = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
+  const money = noteMoney(db, n);
+  return db.invoices
+    .filter((i) => i.customerId === n.customerId && i.status !== "void")
+    .map((invoice) => ({ invoice, max: creditApplyLimit(creditLeft(n), Math.max(0, invoiceOwes(invoice) - pending(invoice.id))) }))
+    .filter((x) => x.max > 0)
+    .map(({ invoice, max }) => ({ invoice, ...(goesOut(n, invoice) ? within(max, money) : { maxCents: max }) }));
 }
 
 /** the client's invoices a credit may pay: sent, of the same client, owing — with the most each may take */
-export function creditApplyTargets(
-  db: { invoices: Invoice[]; pendingPayments?: { invoiceId: string | null; amountCents: number }[] },
-  n: CreditNote,
-): { invoice: Invoice; maxCents: number }[] {
-  // review К1 п.4: a payment on its way already covers its part (the server's credit_note_apply the same)
-  const pending = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
-  return db.invoices
-    .filter((i) => i.customerId === n.customerId && i.status !== "void")
-    .map((invoice) => ({ invoice, maxCents: creditApplyLimit(creditLeft(n), Math.max(0, invoiceOwes(invoice) - pending(invoice.id))) }))
-    .filter((x) => x.maxCents > 0);
+export const creditApplyTargets = (db: ApplyDb, n: CreditNote): { invoice: Invoice; maxCents: number; byJobMoney?: true }[] => applyLimits(db, n).filter((x) => x.maxCents > 0);
+
+/** #5406: the client owes on another invoice, and the job has no money left to credit to it — why it is not in the list; «onWay» — a payment
+ *  of the job still on its way will bring some (the server's credit_note_money_on_way) */
+export function creditApplyBlocked(db: ApplyDb, n: CreditNote): "none" | "onWay" | null {
+  if (!applyLimits(db, n).some((x) => x.maxCents <= 0)) return null;
+  const own = new Set(db.invoices.filter((i) => i.jobId === n.jobId && isContractKind(i.kind)).map((i) => i.id));
+  const coming = sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId && own.has(p.invoiceId)).map((p) => p.amountCents));
+  return coming > 0 && sumCents([jobCreditBalance({ ...db, creditNotes: creditsAhead(db).creditNotes }, n.jobId), coming]) > 0 ? "onWay" : "none";
 }
 
 const sync = (n: CreditNote, refunded: number, applied: number): CreditNote => {
@@ -192,11 +232,11 @@ export function applyCreditRefund(
   if (!src) {
     const p = db.payments.find((x) => x.id === paymentId)!;
     const sameJob = db.invoices.some((i) => i.id === p.invoiceId && i.jobId === n.jobId);
-    return { ok: false, error: sameJob ? "refund_above_available" : "credit_note_other_job" };
+    return { ok: false, error: !sameJob ? "credit_note_other_job" : creditRefundBlocked(db, n) ? "refund_credited_elsewhere" : "refund_above_available" };
   }
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0) return { ok: false, error: "credit_note_above_remaining" };
   if (amountCents > creditLeft(n)) return { ok: false, error: "credit_note_above_remaining" };
-  if (amountCents > src.maxCents) return { ok: false, error: "refund_above_available" };
+  if (amountCents > src.maxCents) return { ok: false, error: src.byJobMoney ? "refund_credited_elsewhere" : "refund_above_available" };
   const p = src.payment;
   const net = sumCents([p.amountCents, -amountCents]);
   const payments = net > 0
@@ -239,6 +279,7 @@ export function applyCreditToInvoice(
   if (n.status !== "open") return { ok: false, error: "credit_note_closed" };
   const max = creditApplyLimit(creditLeft(n), invoiceOwes(inv));
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > max) return { ok: false, error: "credit_note_above_remaining" };
+  if (goesOut(n, inv) && amountCents > noteMoney(db, n)) return { ok: false, error: "credit_note_above_job_money" };
   return { ok: true, ...putCredit(db, n, inv, amountCents, id, at) };
 }
 
@@ -259,11 +300,13 @@ function putCredit(db: CreditDb, n: CreditNote, inv: Invoice, amountCents: numbe
  *  what the office sees before it, the demo does and the visit counts by */
 export function nextInvoiceCredit(
   db: CreditsDb,
-  of: { customerId: string; jobId: string },
+  of: { customerId: string; jobId: string; kind?: Invoice["kind"] },
   amountCents: number,
 ): { parts: { creditNoteId: string; amountCents: number }[]; cents: number } {
-  const notes = creditsAhead(db).creditNotes.filter((n) => n.customerId === of.customerId);
-  const parts = nextInvoiceDeduct(notes, of.jobId, amountCents).map((x) => ({ creditNoteId: x.id, amountCents: x.cents }));
+  const { creditNotes } = creditsAhead(db);
+  // #5406: outside the bill of its own job a note pays within the money received on it, as the server's t44
+  const limit = { separate: !isContractKind(of.kind), moneyOf: (jobId: string | null) => jobCreditMoney({ ...db, creditNotes }, jobId) };
+  const parts = nextInvoiceDeduct(creditNotes.filter((n) => n.customerId === of.customerId), of.jobId, amountCents, limit).map((x) => ({ creditNoteId: x.id, amountCents: x.cents }));
   return { parts, cents: sumCents(parts.map((p) => p.amountCents)) };
 }
 

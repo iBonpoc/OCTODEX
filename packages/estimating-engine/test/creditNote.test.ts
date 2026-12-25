@@ -157,4 +157,12 @@ describe("nextInvoiceDeduct — what a new invoice takes by itself (#5161 part 4
     const notes = [note("x1", { ...at(1), jobId: "x", autoCredit: true }), note("j3", at(3)), note("j2b", at(2)), note("j2a", at(2)), note("x0", { ...at(2), jobId: "x", autoCredit: true })];
     expect(nextInvoiceDeduct(notes, "j", 4500)).toEqual([{ id: "j2a", cents: 1000 }, { id: "j2b", cents: 1000 }, { id: "j3", cents: 1000 }, { id: "x1", cents: 1000 }, { id: "x0", cents: 500 }]);
   });
+  it("#5406: another job's notes share the money received on it, the job's own are not held; a separate invoice — all within it (T800)", () => {
+    const x = (id: string, day: number, jobId = "x") => note(id, { jobId, autoCredit: true, createdAt: `2026-12-0${day}T10:00:00Z` });
+    const money = (sums: Record<string, number>) => ({ moneyOf: (job: string | null) => sums[job ?? ""] ?? 0 });
+    expect(nextInvoiceDeduct([x("a", 1), x("b", 2)], "j", 200000, money({ x: 60000 }))).toEqual([{ id: "a", cents: 50000 }, { id: "b", cents: 10000 }]);
+    expect(nextInvoiceDeduct([x("a", 1), x("b", 2, "y")], "j", 200000, money({ y: 20000 }))).toEqual([{ id: "b", cents: 20000 }]);
+    expect(nextInvoiceDeduct([note("own"), x("a", 1)], "j", 200000, money({ x: -5 }))).toEqual([{ id: "own", cents: 50000 }]);
+    expect(nextInvoiceDeduct([note("own")], "j", 200000, { ...money({ j: 100 }), separate: true })).toEqual([{ id: "own", cents: 100 }]);
+  });
 });
