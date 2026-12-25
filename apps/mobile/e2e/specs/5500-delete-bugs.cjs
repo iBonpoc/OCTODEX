@@ -62,8 +62,8 @@ exports.run = async (h) => {
   h.expect(!/Аннулированные · \$/.test(group), "no sum for the voided");
   await h.shot("voided-list");
   await tid("money-tile-void").click();
-  await tid(`invoice-row-${inv.id}`).waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
-  h.expect((await count(`invoice-row-${inv.id}`)) === 0, "pressed again — back to the debts");
+  // pressed again — back to the debts
+  await p.getByTestId(`invoice-row-${inv.id}`).locator("visible=true").first().waitFor({ state: "hidden", timeout: 5000 });
 
   // 4) the search finds it with its word and offers no «Создать клиента» for a number
   await h.go(`/search?q=${inv.number}`);
