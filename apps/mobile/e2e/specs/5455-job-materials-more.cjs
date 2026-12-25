@@ -38,7 +38,7 @@ exports.run = async (h) => {
   const plan = async () => { await h.go("/job/plan?jobId=j2"); await tid("job-materials").waitFor({ timeout: 6000 }); };
   const drafts = async (want, what) => {
     const of = (db) => db.purchaseOrders.filter((o) => o.jobId === "j2" && o.status === "draft").map((o) => [o.supplierId ?? null, o.lines.filter((l) => l.catalogItemId === "cat-bracket").map((l) => l.qty).join()]).filter(([, q]) => q).map((x) => x.join(":")).join(" ");
-    await p.waitForFunction(([w, src]) => new Function("db", `return (${src})(db)`)(JSON.parse(localStorage.getItem("octo.db.v5")).db) === w, [want, of.toString()], { timeout: 6000 }).catch(() => undefined);
+    await p.waitForFunction(([w, src]) => new Function("db", `return (${src})(db)`)(JSON.parse(localStorage.getItem("octo.db.v5")).db) === w, [want, of.toString()], { timeout: 6000 }).catch(async () => h.expect(false, `${what} (${of((await read()).db)})`));
     const v = of((await read()).db);
     h.expect(v === want, `${what} (${v})`);
   };
@@ -77,7 +77,6 @@ exports.run = async (h) => {
   // put back: the draft of the same supplier, once
   await plan();
   await tid("mat-back-cat-bracket").click();
-  await tid("mat-make").waitFor({ timeout: 5000 });
-  await tid("mat-make").click();
-  await drafts(`${sup.id}:5`, "put back: his draft again, one");
+  await drafts(`${sup.id}:5`, "put back: into his draft again, by itself, one");
+  await tid("mat-open-draft").waitFor({ timeout: 5000 });
 };

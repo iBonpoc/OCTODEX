@@ -4,7 +4,7 @@ import { orderNeed, packsToUnits } from "../src/orderNeed";
 
 describe("orderNeed", () => {
   it("С1: needs 10, our own 7 — order 3", () => {
-    expect(orderNeed({ need: "10", own: "7", packSize: "1" })).toEqual({ own: "7", ownFree: "0", ordered: "0", order: "3", packs: "3", checkPack: false, over: "0" });
+    expect(orderNeed({ need: "10", own: "7", packSize: "1" })).toEqual({ own: "7", ownFree: "0", ordered: "0", order: "3", packs: "3", checkPack: false, over: "0", dropped: "0" });
   });
   it("С2: needs 14, our own 6 — order 8; no decision — the whole need", () => {
     expect(orderNeed({ need: "14", own: "6" })).toMatchObject({ order: "8", packs: "8", checkPack: true });
