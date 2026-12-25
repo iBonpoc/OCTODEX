@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { AGING_BUCKETS, type AgingBucket, type CentsTotal } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { asPaymentPeriod, PAYMENT_PERIODS, type PaymentPeriod } from "@/features/moneyLists";
 import { asReport, canExportCsv, canSeeReports, categoryReport, collectedReport, NO_CATEGORY, csvMoney, owedReport, NO_SOURCE, REPEAT, salesReport, sourcesReport, toCsv, UNKNOWN, type ReportId, REPORT_TITLE } from "@/features/reports";
 import { shareCsv } from "@/features/csvShare";
@@ -25,6 +26,7 @@ export default function Report() {
   const { db, role } = useStore();
   const { t, tn, money, moneyWhole } = useI18n();
   const { device } = useDevice();
+  const help = useHelp("report");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/reports"));
   const r = asReport(id);
   if (!r || !canSeeReports(role))
@@ -180,7 +182,7 @@ export default function Report() {
     );
   }
   return (
-    <Screen title={t(TITLE[r])} back={back}>
+    <Screen title={t(TITLE[r])} help={help} back={back}>
       {body}
     </Screen>
   );

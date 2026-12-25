@@ -6,6 +6,7 @@ import { CATALOG_MARKUP_MAX_BPS, markupBpsForPrice, catalogCost } from "@octo/es
 import { useStore } from "@/data/store";
 import type { CatalogItem, CatalogKind, Supplier } from "@/data/types";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { uid } from "@/features/estimateDoc";
 import { countsFromCost, editClean, editOk, editPrice, priceLocked } from "@/features/catalogEdit";
 import { CatalogPicker, kindLabel } from "@/features/estimatePickers";
@@ -54,6 +55,7 @@ export default function CatalogItemScreen() {
   const store = useStore();
   const { t, money } = useI18n();
   const toast = useToast();
+  const help = useHelp("catalogItem");
   /** «Сохранить» was pressed with something missing (the button is never pale, DS §11 п.3) */
   const [need, setNeed] = useState(false);
   const found = store.db.catalog.find((x) => x.id === id);
@@ -183,7 +185,7 @@ export default function CatalogItemScreen() {
     );
 
   return (
-    <Screen form title={found ? t("cat.edit") : t("cat.new")} back={back}>
+    <Screen form title={found ? t("cat.edit") : t("cat.new")} help={help} back={back}>
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
