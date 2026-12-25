@@ -98,8 +98,8 @@ export function House3D({ house, lens, look, onLook, size, label, picked, onPick
     }
     const over = (id: string, p: Part & { id: string }, text: string) => {
       const [a, b] = p.pts.map(px) as [[number, number], [number, number]], w = textWidth(text, LABEL_FONT, 0) / 2, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      // clear of the line, however steep it goes
-      out.push({ id, own: p.id, text, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - (w * Math.abs(b[1] - a[1]) + LABEL_FONT * 0.6 * Math.abs(b[0] - a[0])) / Math.max(Math.abs(b[0] - a[0]), L / 3) - dt.labelGap });
+      // clear of the line and of the guard on it, however steep it goes
+      out.push({ id, own: p.id, text, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - (w * Math.abs(b[1] - a[1]) + LABEL_FONT * 0.6 * Math.abs(b[0] - a[0])) / Math.max(Math.abs(b[0] - a[0]), L / 3) - dt.labelGap - dt.guardTickLen / 2 });
     };
     const off = new Map<string, Part & { id: string }>();
     for (const p of order) if (p.kind === "gutter" && p.off && (seen(p) || p.id === picked?.id) && long(p) > (off.has(p.id) ? long(off.get(p.id)!) : 0)) off.set(p.id, p);
