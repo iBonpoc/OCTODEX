@@ -114,7 +114,8 @@ exports.run = async (h) => {
   await h.shot("options");
   await h.go(`/p/${token}`);
   await tid("est-client-total").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("est-client-option-second").count()) === 0, "С5: the client's page keeps its variant cards");
+  // #5146 Б1: a card of the client's page has its own «Choose …» / «Selected» button — a row of the block has none
+  await tid("est-client-choose-second").waitFor({ timeout: 5000 });
   await h.shot("options-portal");
 
   // С6: the list panel on 1280 — the block is narrow, the rows stand as on a phone
