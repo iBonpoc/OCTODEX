@@ -411,7 +411,7 @@
   --component-header-root-title-fade-from: 40;
   --component-header-root-mini-from: 40;
   --component-header-root-mini-shift: 8;
-  --component-header-root-plate-from: 48;
+  --component-header-root-avatar-from: 48;
   --component-header-root-hold: 16;
   --component-header-object-end: 112;
   --component-header-object-actions-end: 48;
@@ -424,7 +424,6 @@
   --component-header-object-parent-end: 80;
   --component-header-object-mini-from: 80;
   --component-header-object-mini-shift: 8;
-  --component-header-object-plate-from: 96;
   --component-header-object-plus-from: 96;
   --component-header-object-hold: 56;
   --component-header-object-shift-x: 48;

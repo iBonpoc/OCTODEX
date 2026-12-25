@@ -41,6 +41,13 @@ export const mayRefund = (serverRole: string | null | undefined, mode: "cloud" |
 export const viaStripe = (p: Pick<AnyPayment, "method" | "reference">): boolean =>
   (p.method === "card" || p.method === "ach") && /^pi_[A-Za-z0-9]+$/.test(p.reference ?? "");
 
+/** the words of the confirmation: only Stripe moves the money by itself — anything else is a record, the person hands it over */
+export const refundConfirmKey = (p: Pick<AnyPayment, "method" | "reference" | "invoiceId">) => {
+  const advance = p.invoiceId === null; // an advance has no invoice that would owe it again (spec 35 §4г)
+  if (viaStripe(p)) return advance ? "mny.refund.irreversibleAdvance" : "mny.refund.irreversible";
+  return advance ? "mny.refund.irreversibleAdvanceRecord" : "mny.refund.irreversibleRecord";
+};
+
 /** what may still go back: what the payment brings now (amountCents is already net of refunds) minus refunds on their way
  *  that the server already holds back (app.refund_available, spec 35 §4г) */
 export const refundable = (p: Pick<Payment, "amountCents" | "refundPendingCents">): number =>
