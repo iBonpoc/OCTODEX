@@ -27,6 +27,7 @@ import { SyncSheet } from "@/features/SyncSheet";
 import { UpdateDriver } from "@/features/UpdateBar";
 import { ClosedCompanyNotice } from "@/nav/ClosedCompanyNotice";
 import { SlashToSearch } from "@/nav/SearchEntry";
+import { CompanyGate } from "@/nav/CompanyGate";
 import { LegalGate } from "@/nav/LegalGate";
 import { NameAsk } from "@/nav/NameAsk";
 import { RemovedCompanyNotice } from "@/nav/RemovedCompanyNotice";
@@ -102,6 +103,8 @@ export default function RootLayout() {
         <ThemeProvider>
           <I18nProvider>
             <AuthProvider>
+              {/* #5370: signed in, no answer about the companies and none known here — «Нет связи», never the demo */}
+              <CompanyGate>
               <StoreProvider readError={(retry, salvage, notSaved) => <StorageReadError onRetry={retry} onSalvage={salvage} notSaved={notSaved} />}>
                 <HintsProvider>
                   {/* pushes: a tap opens its record; the token is registered again (docs/specs/27-push.md §5) */}
@@ -109,6 +112,7 @@ export default function RootLayout() {
                   <Shell />
                 </HintsProvider>
               </StoreProvider>
+              </CompanyGate>
             </AuthProvider>
           </I18nProvider>
         </ThemeProvider>
