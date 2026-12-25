@@ -279,8 +279,8 @@ describe("design system: components", () => {
     // the shadow is a token
     expect(sortable).toMatch(/component\.liftShadow/);
     // the kind of pointer, not the width, decides how a body starts a drag
-    // (#2375: the estimate's list asks its own — sortHoldConfig, a finger after `sortHoldMs` 500 — by the same kind of pointer)
-    for (const f of ["SortableList.tsx", "dnd.tsx"]) expect(readFileSync(join(ROOT, "features", f), "utf8")).toMatch(/[hH]oldConfig\(/);
+    // (#5381: the estimate's list has no drag on a row's body at all — only its «≡», sortHold.test)
+    expect(readFileSync(join(ROOT, "features", "dnd.tsx"), "utf8")).toMatch(/holdConfig\(/);
   });
   it("text fields only through <TextField> (no raw TextInput outside src/ui)", () => {
     const hits = outsideUi.filter((f) =>
