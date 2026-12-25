@@ -30792,9 +30792,9 @@ create function tst.row811(p_x text) returns text language sql security definer 
   select string_agg(concat_ws('|', a.party, a.signature_svg, coalesce(a.signed_copy #>> '{company,name}', '-')), ' // ' order by a.party desc, a.signature_svg)
     from public.estimate_approvals a where a.estimate_id = tst.co_id('811', p_x || '0') $$;
 create function tst.est_tok811() returns text language sql security definer set search_path = '' as $$ select app.estimate_current_token(tst.co_id('811', 'd0')) $$;
-select tst.est811(x) from unnest(array['b', 'c', 'd', 'e', 'f']) x;
+select tst.est811(x) from unnest(array['b', 'c', 'd', 'e', 'f', '6']) x;
 select tst.co_as('811', '11'); set role authenticated;
-select public.send_estimate(tst.co_id('811', x || '0'), repeat(x, 44) || '0811') from unnest(array['b', 'c', 'd', 'e', 'f']) x;
+select public.send_estimate(tst.co_id('811', x || '0'), repeat(x, 44) || '0811') from unnest(array['b', 'c', 'd', 'e', 'f', '6']) x;
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(not tst.page811('b') ? 'signed_copy' and tst.page811('b') ->> 'status' in ('sent', 'viewed'), 'T811 not signed: no key');
 -- С7: an older build signs — without the version of the consent
@@ -30802,7 +30802,7 @@ select public.portal_accept(repeat('b', 44) || '0811', tst.co_id('811', 'b2'), '
 select tst.page811('b') as t811_r \gset
 select tst.ok(:'t811_r'::jsonb ->> 'status' = 'awaiting_countersign' and :'t811_r'::jsonb -> 'signed_copy' = jsonb_build_object(
                 'number', :'t811_r'::jsonb -> 'number', 'title', 'T811 title', 'customer_name', 'T811 Client',
-                'company', (:'t811_r'::jsonb -> 'company') - 'contacts' - 'terms' , 'property', :'t811_r'::jsonb -> 'property', 'doc_language', :'t811_r'::jsonb -> 'doc_language')
+                'company', (:'t811_r'::jsonb -> 'company') - 'contacts' - 'terms' - 'logo', 'property', :'t811_r'::jsonb -> 'property', 'doc_language', :'t811_r'::jsonb -> 'doc_language')
               and coalesce(:'t811_r'::jsonb ->> 'number', '') <> '' and :'t811_r'::jsonb ->> 'doc_language' = 'en' and :'t811_r'::jsonb -> 'property' ->> 'address' = '811 Main St'
               and :'t811_r'::jsonb -> 'company' -> 'licenses' -> 0 ->> 'number' = '811811' and :'t811_r'::jsonb -> 'company' ->> 'logo' = 'logo-before',
               'T811 С1, С7 the moment the client signs the copy is what the page says — these six keys, no more');
@@ -30816,11 +30816,10 @@ update public.customers set display_name = 'T811 Renamed' where id = tst.co_id('
 update public.properties set address_line1 = 'T811 other street' where id = tst.co_id('811', '22');
 set session_replication_role = replica; update public.estimates set title = 'T811 other title' where id = tst.co_id('811', 'b0'); set session_replication_role = origin;
 create function tst.kept811() returns boolean language sql as $$
-  select tst.copy811('b') -> 'company' ->> 'logo' = 'logo-after' and tst.copy811('b') - 'company' = current_setting('tst.r811')::jsonb - 'company'
-     and (tst.copy811('b') -> 'company') - 'logo' = (current_setting('tst.r811')::jsonb -> 'company') - 'logo' $$;
+  select tst.copy811('b') = current_setting('tst.r811')::jsonb and tst.page811('b') -> 'company' ->> 'logo' = 'logo-after' $$;
 select set_config('tst.r811', (:'t811_r'::jsonb -> 'signed_copy')::text, true);
 set role anon;
-select tst.ok(tst.kept811(), 'T811 С1 the copy stands, only the logo is of today');
+select tst.ok(tst.kept811(), 'T811 С1 the copy stands; the logo of the page is of today');
 select tst.ok((select r -> 'company' ->> 'name' = 'T811 After' and r ->> 'title' = 'T811 other title' and r -> 'property' ->> 'address' = 'T811 other street' and r -> 'customer' ->> 'name' = 'T811 Renamed'
                       and r ->> 'doc_language' = 'es' and r -> 'company' -> 'licenses' -> 0 ->> 'number' = '900900' from tst.page811('b') r), 'T811 С1 the page itself is of today');
 reset role; select tst.co_as('811', '11'); set role authenticated;
@@ -30833,9 +30832,11 @@ select tst.ok(tst.page811('b') ->> 'status' = 'approved' and tst.kept811(), 'T81
 reset role; select tst.co_as('811', '12'); set role authenticated;
 select public.accept_on_site_as(tst.co_id('811', 'c0'), tst.co_id('811', '21'), gen_random_uuid(), tst.co_id('811', 'c2'), '{}', 'T811 C', 'M2 2 L9 9', true, null, null, 40000, '2026-12-25', 'es');
 select public.accept_on_site(tst.co_id('811', 'd0'), tst.co_id('811', 'd2'), '{}', 'T811 C', 'M3 3 L9 9', true, null, null, 40000);
+select public.sign_estimate_on_site(tst.co_id('811', '60'), 'T811 C', 'M3 3 L8 8');
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(tst.copy811(x) -> 'company' ->> 'name' = 'T811 After' and tst.copy811(x) -> 'company' ->> 'phone' = '5550000811' and tst.copy811(x) ->> 'doc_language' = 'es'
               and tst.copy811(x) ->> 'customer_name' = 'T811 Renamed' and tst.copy811(x)::text !~ 'T811 Person|person811', 'T811 С1, С7 signed at the job: ' || x) from unnest(array['c', 'd']) x;
+select tst.ok(tst.row811('6') = 'customer|M3 3 L8 8|T811 After', 'T811 С1 an older estimate signed at the job: its own door');
 -- С4: opened again — the old signature stays in the record, the page has no copy; signed anew — the copy of the new one
 reset role; select tst.co_as('811', '12'); set role authenticated;
 select public.reopen_signed_estimate(tst.co_id('811', 'd0'), 'T811', tst.co_id('811', 'd2'));
@@ -30875,9 +30876,9 @@ select tst.ok((select string_agg(coalesce(signature_svg, '-') || ' ' || coalesce
                  from public.estimate_approvals where estimate_id = tst.co_id('811', 'f0')), 'T811 С3, С5 the copy is the trigger''s; no signature of the client — empty');
 -- С5: who reads it. The office and the deal's salesman — the row, as the signature itself; another salesman and the technician — not
 select tst.co_as('811', '12'); set role authenticated;
-select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals where signed_copy is not null$q$) = 5, 'T811 С5 the office reads it');
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals where signed_copy is not null$q$) = 6, 'T811 С5 the office reads it');
 reset role; select tst.co_as('811', '15'); set role authenticated;
-select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals where signed_copy is not null$q$) = 5, 'T811 С5 the salesman of the deal: with the signature he reads already');
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals where signed_copy is not null$q$) = 6, 'T811 С5 the salesman of the deal: with the signature he reads already');
 reset role; select tst.co_as('811', '16'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals$q$) = 0
               and (select count(*) > 5 and bool_and(not doc ? 'signed_copy') from public.sales_foreign_estimate_approvals(tst.co_id('811', '01'))), 'T811 С5 another''s deal: the reader has the signature''s row, not the copy');
@@ -30906,9 +30907,16 @@ select tst.ok((select tst.keys(paper) = 'company,doc_language,job_title,property
 select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0, 'T811 …the record itself is not his');
 reset role; select tst.co_as('811', '16'); set role authenticated;
 select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('811', '01'))) = 0, 'T811 another salesman: nothing');
-reset role; reset request.jwt.claim.sub;
+-- another company, a closed one
+reset role; reset request.jwt.claim.sub; select tst.co_fix('812', false, 1000); select tst.co_as('812', '12'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals$q$) = 0, 'T811 С5 the office of another company: nothing');
+reset role; reset request.jwt.claim.sub; set session_replication_role = replica; update public.companies set closed_at = now() where id = tst.co_id('811', '01');
+set session_replication_role = origin; set role anon;
+select tst.ok(tst.page811('b') ->> 'status' = 'closed' and not tst.page811('b') ? 'signed_copy', 'T811 a closed company: no copy on the page');
+reset role;
 -- rule 18
-select tst.ok(not has_function_privilege('anon', 'app.tg_estimate_signed_copy()', 'execute') and not has_function_privilege('authenticated', 'app.tg_estimate_signed_copy()', 'execute')
+select tst.ok(not has_function_privilege('anon', 'app.tg_signed_copy()', 'execute') and not has_function_privilege('authenticated', 'app.tg_signed_copy()', 'execute')
+              and not has_function_privilege('anon', 'app.tg_estimate_signed_copy()', 'execute') and not has_function_privilege('authenticated', 'app.tg_estimate_signed_copy()', 'execute')
               and not has_function_privilege('anon', 'app.portal_estimate_base(text)', 'execute') and not has_function_privilege('authenticated', 'app.portal_estimate_base(text)', 'execute')
               and not has_function_privilege('anon', 'public.sales_change_order_signatures(uuid)', 'execute') and has_function_privilege('authenticated', 'public.sales_change_order_signatures(uuid)', 'execute')
               and not has_function_privilege('anon', 'public.sales_foreign_estimate_approvals(uuid)', 'execute') and has_function_privilege('authenticated', 'public.sales_foreign_estimate_approvals(uuid)', 'execute'), 'T811 the grants (rule 18)');

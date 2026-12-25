@@ -1,18 +1,22 @@
 -- #5384: the signed copy of an estimate says what was signed. Its lines, sums, Terms and signature never change, but the PDF took the
 -- company's letterhead, the address, the client's name, the title and the language from today's cards: a new license or a new name
 -- changed a copy signed long ago, and the old one was nowhere. The same as 20261226360000 did for a change order.
--- * estimate_approvals.signed_copy — written by the server in the moment of the CLIENT's signature (the page is of today until then: the
---   client signs what they see), not when the company signs after it: number, title, the client's name, the letterhead, the place, the
+-- * estimate_approvals.signed_copy — written by the server in the moment of the CLIENT's signature (the page is of today until then), not when the company signs after it: number, title, the client's name, the letterhead, the place, the
 --   language. By the trigger only; what an insert says is replaced. A refusal, the company's own signature — empty.
 --   Signatures made before — empty, never guessed (spec 49 В4 stays with #1611).
+--   As the cards are when the signature is written: one that waited in the queue, or a page opened before a card was changed, showed the
+--   older head (the sum is checked at that moment, the head is not — #1611).
 --   One statement reads all of it: a card being saved at that moment is in the copy whole or not at all.
---   Not kept: the people of the letterhead (the paper prints one phone), the client's phone and mail (a record nobody can change must not
---   hold them), the logo (today's is given).
--- * portal_estimate: + `signed_copy` — a signed estimate by a live link; no kept value — no key. The rest of the page is of today.
+--   Not kept: the people of the letterhead (the paper prints one phone — the company's, else the first contact's number), the client's phone and mail (a record nobody can change must not
+--   hold them), the logo.
+-- * portal_estimate: + `signed_copy` — a signed estimate by a live link; no kept value — no key. The rest of the page is of today, the logo
+--   too: it is in `company`, not sent twice.
+-- * app.tg_signed_copy (a change order's, 20261226360000) read the letterhead by one statement and the rest by another: a card saved between
+--   them left a copy of two moments. Now one statement; what is kept is the same.
 -- * public.sales_foreign_estimate_approvals: the new column is on its list of what is not given. The technician's reader names its columns.
 -- * public.sales_change_order_signatures: + `paper` — of what is kept of the change order: the letterhead, the place, the job's title and the
 --   language, so that the PDF of the deal's salesman is the office's. No sum, line, name, drawing. The logo is not there: the app has it.
--- Rule 16: one empty column, a trigger, three bodies replaced — the last ones plus the above; an older app reads the columns it names. The
+-- Rule 16: one empty column, a trigger, four bodies replaced — the last ones plus the above; an older app reads the columns it names. The
 -- reader is dropped and made anew: its answer has one more column. No sum, policy or function that signs is changed.
 -- Rule 18: the trigger is nobody's; the grants stand, repeated here. Test: core_rls.sql T811; upgrade/20261226420000; lead_link_races.sh T811.
 
@@ -41,6 +45,35 @@ end;
 $$;
 revoke all on function app.tg_estimate_signed_copy() from public, anon, authenticated;
 create trigger t06_signed_copy before insert on public.estimate_approvals for each row execute function app.tg_estimate_signed_copy();
+
+-- ---- a change order's copy: the body of 20261226360000, read by one statement --------------------------------------------
+create or replace function app.tg_signed_copy()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.signed_copy := null;
+  if new.decision <> 'approved' or new.esign_consent is not true or new.signature_svg is null then return new; end if;
+  select jsonb_build_object(
+      'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
+      'lines', app.change_order_client_lines(co.doc), 'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents,
+      'estimate_number', (select e.number from public.estimates e where e.id = j.estimate_id), 'job_title', j.title,
+      'company', (h.head - 'logo' - 'contacts') || jsonb_build_object('phone', coalesce(nullif(h.head ->> 'phone', ''),
+                   (select x.p ->> 'phone' from jsonb_array_elements(h.head -> 'contacts') with ordinality x(p, n) where nullif(x.p ->> 'phone', '') is not null order by x.n limit 1))),
+      'property', app.client_job_place(j.property_id),
+      -- as the page counts it (portal_change_order): the language of the document, …
+      'doc_language', app.doc_language(co.company_id, (select cu.id from public.customers cu where cu.id = j.customer_id and cu.deleted_at is null), null, co.approved_at),
+      -- … and the raw facts of the job's price; no invoice and no payment
+      'job_total', jsonb_build_object('contract_total_cents', j.contract_total_cents, 'this_seq', co.seq,
+        'change_orders', coalesce((select jsonb_agg(jsonb_build_object('seq', x.seq, 'number', x.number, 'cents', x.amount_cents, 'approved_at', x.approved_at) order by x.seq)
+                                     from public.change_orders x
+                                    where x.job_id = j.id and x.company_id = co.company_id and x.status = 'approved' and x.deleted_at is null), '[]'::jsonb)))
+    into new.signed_copy
+    from public.change_orders co join public.jobs j on j.id = co.job_id and j.company_id = co.company_id
+         cross join lateral (select app.client_letterhead(co.company_id) as head offset 0) h   -- #5384: one statement — one moment
+   where co.id = new.change_order_id and co.company_id = new.company_id;
+  return new;
+end;
+$$;
+revoke all on function app.tg_signed_copy() from public, anon, authenticated;
 
 -- ---- the client's page: the body of 20261226380000 plus the last key ---------------------------------------------------
 create or replace function app.portal_estimate_base(p_token text)
@@ -134,10 +167,10 @@ begin
                             from public.invoices i join public.jobs j on j.id = i.job_id
                            where j.estimate_id = e.id and i.status = 'sent' and i.deleted_at is null), '[]'::jsonb)
   )
-  -- #5384: the document's head as it was signed (the logo is of today) — only while that signature stands: an estimate opened again keeps
+  -- #5384: the document's head as it was signed (no logo: today's is in «company») — only while that signature stands: an estimate opened again keeps
   -- the old row; none kept — no key
   || case when e.status in ('awaiting_countersign', 'approved') and a.signed_copy is not null
-          then jsonb_build_object('signed_copy', jsonb_set(a.signed_copy, '{company,logo}', coalesce(to_jsonb(co.brand ->> 'logo'), 'null'::jsonb)))
+          then jsonb_build_object('signed_copy', a.signed_copy)
           else '{}'::jsonb end;
 end;
 $$;
