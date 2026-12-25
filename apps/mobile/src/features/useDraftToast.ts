@@ -4,16 +4,18 @@
  * «Вернуть» of the action it replaces (`keep`), so it is not lost unsaid.
  */
 import { useMemo } from "react";
-import type { GuardedUndo } from "@/data/undo";
 import { useToast } from "@/ui/overlays";
 
-let last: { id: number; undo?: GuardedUndo } | null = null;
+/** what the toast itself takes as «Вернуть» — the store's undo and nothing else */
+type Undo = Parameters<ReturnType<typeof useToast>["show"]>[1];
+
+let last: { id: number; undo?: Undo } | null = null;
 
 export function useDraftToast() {
   const toast = useToast();
   return useMemo(
     () => ({
-      show(text: string, undo?: GuardedUndo, keep?: "keep") {
+      show(text: string, undo?: Undo, keep?: "keep") {
         const on = last && toast.showing(last.id) ? last : null;
         const u = undo ?? (keep ? on?.undo : undefined);
         last = { id: toast.show(text, u, on ? { grow: on.id } : undefined), undo: u };

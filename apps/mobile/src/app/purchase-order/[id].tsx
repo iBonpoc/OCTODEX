@@ -498,14 +498,14 @@ export default function PurchaseOrderScreen() {
               <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: l.name })} hint={t(job?.estimateId ? "stock90.noColorHint" : "stock90.noColorHintJob")} action={toSource} />
             ) : null}
             {behind ? (
-              <View style={{ gap: space[1] }} testID={`po-line-${i}-behind`}>
-                <StatusNote tone="warn">{behind.now === "0" ? t(row?.skipped ? "stock90.behindSkipped" : Number(row?.own) > 0 ? "stock90.behindOwn" : "stock90.behindGone") : t("stock90.behind", { qty: `${behind.now} ${behind.unit}` })}</StatusNote>
-                <ButtonPair
-                  ids={{ main: `po-line-${i}-update`, second: `po-line-${i}-keep` }}
-                  main={{ label: t(behind.now === "0" ? "stock90.drop" : "stock90.update"), variant: "secondary", onPress: () => settle(l.id, "update") }}
-                  second={{ label: t("stock90.keepQty", { qty: `${behind.qty} ${behind.unit}` }), variant: "ghost", onPress: () => settle(l.id, "keep") }}
-                />
-              </View>
+              // the two answers side by side: the action and the decision to keep (the banner's own two words, rule 33)
+              <Banner
+                tone="warn"
+                testID={`po-line-${i}-behind`}
+                title={behind.now === "0" ? t(row?.skipped ? "stock90.behindSkipped" : Number(row?.own) > 0 ? "stock90.behindOwn" : "stock90.behindGone") : t("stock90.behind", { qty: `${behind.now} ${behind.unit}` })}
+                action={{ label: t(behind.now === "0" ? "stock90.drop" : "stock90.update"), onPress: () => settle(l.id, "update") }}
+                dismiss={{ label: t("stock90.keepQty", { qty: `${behind.qty} ${behind.unit}` }), onPress: () => settle(l.id, "keep") }}
+              />
             ) : null}
             {away ? (
               <Banner tone="warn" testID={`po-line-${i}-elsewhere`} title={t("stock90.elsewhere", { name: l.name })} hint={t("stock90.elsewhereHint", { supplier: (db.suppliers ?? []).find((x) => x.id === away.supplierId)?.name ?? t("po.noSupplier") })} action={{ label: t("stock90.move"), onPress: () => settle(l.id, "move") }} />

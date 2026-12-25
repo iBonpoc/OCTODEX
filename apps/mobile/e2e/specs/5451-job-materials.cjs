@@ -197,6 +197,26 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p, h.sheet());
   await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
 
+  // 7a. a quantity typed by hand and a need that then changed: said on the line, both answers side by side
+  const untouched = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  await h.go(`/purchase-order/${gOrder.id}`);
+  await tid(`po-line-${gAt}`).locator("input").first().fill("70");
+  await press("po-save");
+  const typed = (d) => linesOf(d, gutter.id).some((l) => Number(l.qty) === 70);
+  await dbWhen(typed, "the typed quantity is saved");
+  await ownElsewhere("3");
+  const differs = tid(`po-line-${gAt}-behind`);
+  await differs.waitFor({ timeout: 5000 });
+  await differs.scrollIntoViewIfNeeded();
+  const act = await tid(`po-line-${gAt}-behind-action`).boundingBox();
+  const keepIt = await tid(`po-line-${gAt}-behind-dismiss`).boundingBox();
+  h.expect(!!act && !!keepIt, "the line that differs has both ways out");
+  await h.shot("07a-line-differs");
+  await tid(`po-line-${gAt}-behind-dismiss`).getByRole("button").click();
+  await differs.waitFor({ state: "hidden", timeout: 5000 });
+  h.expect(typed(await store()), "«Оставить»: the typed quantity stays");
+  await h.seed("octo.db.v5", untouched);
+
   // 7b. the order is sent or cancelled from another phone while the draft is open and edited: never «Сохранено», the way to the order
   const goneElsewhere = async (status, words, press1, shot) => {
     const before = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));

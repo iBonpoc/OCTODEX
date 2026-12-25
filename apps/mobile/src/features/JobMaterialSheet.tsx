@@ -148,7 +148,8 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
         ) : null}
         {!ready ? (
           <View style={{ gap: space[2] }} testID="mat-earlier">
-            <Banner tone="warn" title={t("stock90.checkTitle")} hint={t("stock90.checkHint")} />
+            {/* a question, not a trouble: its answers are the field and the two buttons right below */}
+            <Banner tone="info" title={t("stock90.checkTitle")} hint={t("stock90.checkHint")} />
             {asked === "too_many" ? <FieldError text={t("stock90.tooMany")} testID="mat-too-many" /> : null}
             {!readOnly ? (
               <>
