@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { zoneChoices, zonePatch } from "@/features/companySetup";
 import { validZone } from "@/features/zone";
 import { atMinute } from "@/features/schedule";
@@ -31,6 +32,7 @@ export default function CompanySchedule() {
   const store = useStore();
   const { t, time } = useI18n();
   const toast = useToast();
+  const help = useHelp("schedule");
   const c = store.db.company;
   const [tz, setTz] = useState(c?.timezone ?? "America/Los_Angeles");
   const [s, setS] = useState<ScheduleSettings>(() => scheduleSettingsOf(c));
@@ -70,7 +72,7 @@ export default function CompanySchedule() {
   );
 
   return (
-    <Screen form title={t("schs.title")} back={guard.back} subtitle={t("schs.who")}>
+    <Screen form title={t("schs.title")} help={help} back={guard.back} subtitle={t("schs.who")}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       <ReadOnly value={ro}>
       <Card>

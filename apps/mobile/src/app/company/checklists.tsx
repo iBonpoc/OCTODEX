@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import type { ChecklistTemplate } from "@/data/types";
 import { canEditTemplates, canEditVisitSettings, starterTemplate, starterTemplateId, startersToAdd, visitSettings } from "@/features/checklist";
 import { activeModules, moduleDef } from "@/modules/registry";
@@ -24,6 +25,7 @@ export default function CompanyChecklists() {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
+  const help = useHelp("checklists");
   const [showArchived, setShowArchived] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company"));
   const all = store.db.checklistTemplates ?? [];
@@ -82,7 +84,7 @@ export default function CompanyChecklists() {
   };
 
   return (
-    <Screen title={t("chk2.title")} back={back} subtitle={t("chk2.who")}>
+    <Screen title={t("chk2.title")} help={help} back={back} subtitle={t("chk2.who")}>
       {edit ? (
         <View testID="chk-tpl-new">
           <Button label={t("chk2.new")} icon="plus" full onPress={() => router.push("/company/checklist/new")} />
