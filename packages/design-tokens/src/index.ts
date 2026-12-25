@@ -864,7 +864,7 @@ export const print = {
 export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 2, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
 /** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
  *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.
- *  A gutter's colour stands out from every shade of them by 3 : 1, a wall — from the ground (apps/mobile/test/gutterHouse3d.test.ts) */
+ *  The colours of `drawing` stand out from every shade of them by 3 : 1, a wall — from the ground (tested by the module) */
 export const houseInk = {
   dark: { wall: [0.11, 0.05], upper: [0.15, 0.09], roof: [0.22, 0.16] },
   light: { wall: [0.06, 0.1], upper: [0.1, 0.135], roof: [0.14, 0.18] },
