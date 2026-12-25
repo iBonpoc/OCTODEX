@@ -1,3 +1,4 @@
+import { joinAddress } from "@/features/addressLine";
 import { useRef, useState, type ComponentRef } from "react";
 import { useClientResave } from "@/features/client/ClientResave";
 import { router, type Href } from "expo-router";
@@ -45,7 +46,7 @@ export default function Triage() {
   const curC = curSubject.customerId ? db.customers.find((c) => c.id === curSubject.customerId) : undefined;
   const curL = curSubject.leadId ? db.leads.find((l) => l.id === curSubject.leadId) : undefined;
   const curProp = curC ? db.properties.find((x) => x.customerId === curC.id) : undefined;
-  const curWho = cur && (curC || curL) ? { phone: curC?.phone ?? curL?.phone, addr: curProp ? `${curProp.address}, ${curProp.city}` : curL?.address } : undefined;
+  const curWho = cur && (curC || curL) ? { phone: curC?.phone ?? curL?.phone, addr: curProp ? joinAddress(curProp.address, curProp.city) : curL?.address } : undefined;
   const curMore = cur ? all.filter((x) => x !== cur && JSON.stringify(subjectOf(db, x)) === JSON.stringify(curSubject) && (curSubject.customerId || curSubject.leadId)).length : 0;
 
   // #2097: «Позже» — put the reason off until a day, for the whole company (the server keeps it; back by itself that day)

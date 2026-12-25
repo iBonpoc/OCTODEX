@@ -1,3 +1,4 @@
+import { joinAddress } from "@/features/addressLine";
 import { useMemo } from "react";
 import { visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
@@ -149,7 +150,7 @@ export default function Today() {
     // «мастер»: the assignee's first name; a sub — its company and «субподрядчик» (bug 20.11: «Valley · мастер»); nobody — «Не назначен»
     const who = visitWho(v, db.members, t);
     const tel = customer?.phone?.replace(/[^\d+]/g, "");
-    const addr = property ? `${property.address}, ${property.city}` : undefined;
+    const addr = joinAddress(property?.address, property?.city);
     // DS §12.12 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
     const place = property ? [property.address, property.place?.city ?? property.city.split(",")[0]].filter(Boolean).join(", ") : undefined;
     const soon = running ? undefined : startsIn(v.start, Date.now(), t);
