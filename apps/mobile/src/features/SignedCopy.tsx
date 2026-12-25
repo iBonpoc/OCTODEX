@@ -71,20 +71,25 @@ export function SignedCopy({ main, ...props }: Props & { main?: ComponentProps<t
   if (!customer) return main ? <ButtonPair main={main} /> : null;
   const to = `/client/${customer.id}`;
   const open = () => openSheet(props);
-  const button = (b: ComponentProps<typeof Button>) => (main ? <ButtonPair keepRow fill main={main} second={b} /> : <Button {...b} full={full} />);
+  const button = (b: ComponentProps<typeof Button>) => (main ? <ButtonPair keepRow main={main} second={b} /> : <Button {...b} full={full} />);
   if (customer.phone || customer.email)
     return (
       <View testID="signed-copy" style={{ gap: space[2] }}>
-        {button({ testID: "signed-copy-send", label: t(main ? "copy5330.sendShort" : "copy5330.send"), accessibilityLabel: t("copy5330.send"), icon: "send", variant: "secondary", onPress: open })}
+        {button({ testID: "signed-copy-send", label: t(main ? "copy5330.sendShort" : "copy5330.send"), accessibilityLabel: t(main ? "copy5330.sendShortA11y" : "copy5330.send"), icon: "send", variant: "secondary", onPress: open })}
       </View>
     );
   // rule 33: nobody to send to — what is wrong, what to do, the way there; the link itself can still be copied
+  const note = (
+    <StatusNote testID="signed-copy-nocontact" tone="warn" action={canOpen(store.role, to) ? { label: t("client.addContact"), onPress: () => router.push(to as never), testID: "signed-copy-add-contact" } : undefined}>
+      {t("copy5330.noContact")}
+    </StatusNote>
+  );
+  // #5372: in a pair the warning stands UNDER the row — never between the signature and «Подписать договор»
   return (
     <View testID="signed-copy" style={{ gap: space[2] }}>
-      <StatusNote testID="signed-copy-nocontact" tone="warn" action={canOpen(store.role, to) ? { label: t("client.addContact"), onPress: () => router.push(to as never), testID: "signed-copy-add-contact" } : undefined}>
-        {t("copy5330.noContact")}
-      </StatusNote>
+      {main ? null : note}
       {button({ testID: "signed-copy-link", label: t("est.menu.copyLink"), icon: "link", variant: "secondary", onPress: open })}
+      {main ? note : null}
     </View>
   );
 }

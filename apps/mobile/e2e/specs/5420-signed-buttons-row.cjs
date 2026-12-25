@@ -2,8 +2,10 @@
  * e2e 5420 — #5372 п.1: on a signed estimate and a signed change order the buttons stand in ONE row (`ButtonPair keepRow`), not
  * in a column; RU / EN / ES, the view's width and 320, no word cut:
  * - an estimate waiting for the company's signature: «Отправить клиенту копию» beside «Подписать договор»;
- * - no phone and no e-mail: «Скопировать ссылку» beside it, «Добавить контакт» is the warning's own action above the row;
+ * - no phone and no e-mail: «Скопировать ссылку» beside it, «Добавить контакт» is the warning's own action under the row;
  * - a change order signed on site: the copy beside «PDF клиенту».
+ * Review of #5393: one height in the row (also when one label wraps); the warning under the row; the screen reader's name of the copy
+ * starts with the words seen; 820 / 1280 — the buttons by their words, with their icons, not halves across the column (#2995).
  */
 const { sheetGone } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
@@ -21,6 +23,14 @@ exports.run = async (h) => {
     const a = await tid(second).boundingBox();
     const b = await tid(main).boundingBox();
     h.expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)) < 4 && a.x + a.width <= b.x, `${where}: one row (${JSON.stringify([a, b])})`);
+    h.expect(Math.abs(a.height - b.height) < 1, `${where}: one height (${a.height} and ${b.height})`);
+    const seen = (await tid(second).innerText()).trim().replace(/\s+/g, " ");
+    const read = (await tid(second).getAttribute("aria-label")) ?? "";
+    h.expect(read.startsWith(seen), `${where}: the reader's name «${read}» starts with «${seen}»`);
+    if (size.width >= 820) {
+      h.expect(a.width + b.width < 500, `${where}: by their words, not across the column (${a.width} + ${b.width})`);
+      h.expect((await tid(second).locator("svg").count()) > 0 && (await tid(main).locator("svg").count()) > 0, `${where}: the icons stay`);
+    }
     for (const id of [second, main]) {
       const cut = await tid(id).evaluate((el) => {
         const bad = [];
@@ -74,7 +84,7 @@ exports.run = async (h) => {
   await tid("signed-copy-nocontact").waitFor({ timeout: 8000 });
   const note = await tid("signed-copy-nocontact").boundingBox();
   const link = await tid("signed-copy-link").boundingBox();
-  h.expect(note.y + note.height <= link.y, "no contacts: the warning and «Добавить контакт» over the row");
+  h.expect(link.y + link.height <= note.y, "no contacts: the warning and «Добавить контакт» under the row");
 
   await h.go("/job/j1");
   await tid("job-screen-create").waitFor({ timeout: 8000 });
