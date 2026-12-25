@@ -15,7 +15,7 @@ exports.run = async (h) => {
   await h.go("/p/demo0handyman0estimate0000000001");
   await h.expectText(/Total \| \$772\.36/, "client sees total with 9.5% tax on materials (client page in the client's language, rule 7)");
   await h.sign("Linda Alvarez");
-  await h.expectText(/Estimate approved/, "approved");
+  await h.expectText(/Estimate signed/, "approved");
   let db0 = await h.db();
   h.expect(db0.estimates.find((e) => e.id === "e6").status === "awaiting_countersign" && !db0.jobs.some((j) => j.estimateId === "e6"), "S8: awaiting the company, no job yet");
   await countersign(h, "e6");

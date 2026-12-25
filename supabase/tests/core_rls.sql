@@ -4100,6 +4100,7 @@ begin
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
                         'sales_foreign_job_line_items(uuid)', 'sales_foreign_job_tags(uuid)', 'sales_foreign_jobs(uuid)',  -- #4986
                         'tech_activities(uuid)', 'tech_change_orders(uuid)', 'tech_job_line_items(uuid)',  -- #5146
+                        'sales_change_order_signatures(uuid)',  -- #5354
                         'tech_estimate_approvals(uuid)', 'tech_estimate_line_items(uuid)', 'tech_estimate_options(uuid)',
                         'tech_estimate_templates(uuid)', 'tech_estimate_versions(uuid)', 'tech_invoices(uuid)', 'tech_jobs(uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
@@ -30390,5 +30391,101 @@ select tst.fails_like($q$update public.purchase_order_lines set item_unit = 'ft'
 reset role;
 rollback;
 \echo 'T808 the answer about the earlier orders ok'
+
+-- ---------------------------------------------------------------- T806 (20261226350000, #5354): the salesman of the deal sees that
+-- the client signed a change order (and where) — nothing else of the signature; the approvals stay the office's.
+begin;
+select tst.co_fix('806', true, 120000);
+select tst.co_fix('807', true, 120000);
+select tst.co_as('806', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('806', 'a' || n), tst.co_id('806', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), 'Reason ' || n, 1000)
+  from unnest(array[1, 2, 3, 4, 5, 6]) n;
+select public.send_change_order(tst.co_id('806', 'a' || n)) from unnest(array[2, 5]) n;
+-- a1, a4: agreed by word; a2: signed by the link; a3: signed at the job; a5: declined; a6: signed, then deleted
+select public.change_order_approve(tst.co_id('806', 'a' || n), 'manual', null, false, 1000, null) from unnest(array[1, 4]) n;
+select public.change_order_approve(tst.co_id('806', 'a' || n), 'on_site', '<svg>s</svg>', true, 1000, null) from unnest(array[3, 6]) n;
+select public.decline_change_order(tst.co_id('806', 'a5'), 'too much');
+reset role; select tst.co_tok(tst.co_id('806', 'a2')) as t806_tok \gset
+reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t806_tok', '<svg>s</svg>', true, 1000);
+reset role;
+update public.change_orders set deleted_at = now() where id = tst.co_id('806', 'a6');
+-- a declined one that carries a signature (no function writes it today): still not «signed»
+set session_replication_role = replica;
+insert into public.change_order_approvals (company_id, change_order_id, decision, channel, signature_svg, esign_consent, amount_cents)
+values (tst.co_id('806', '01'), tst.co_id('806', 'a5'), 'declined', 'portal', '<svg>s</svg>', true, 1000);
+set session_replication_role = origin;
+select tst.co_as('806', '15'); set role authenticated;
+select tst.ok((select array_agg(id || ' ' || channel order by id) from public.sales_change_order_signatures(tst.co_id('806', '01')))
+              = array[tst.co_id('806', 'a2') || ' portal', tst.co_id('806', 'a3') || ' on_site'],
+              'T806 С1 the salesman of the deal: the signed ones and where; agreed by word, declined and deleted — not there');
+-- С1: agreed by word, then the client signs
+reset role; select tst.co_as('806', '12'); set role authenticated;
+select tst.ok((public.change_order_approve(tst.co_id('806', 'a1'), 'on_site', '<svg>s</svg>', true, 1000, null) ->> 'signature_added')::boolean, 'T806 signed after the word');
+reset role; select tst.co_as('806', '15'); set role authenticated;
+select tst.ok((select channel from public.sales_change_order_signatures(tst.co_id('806', '01')) where id = tst.co_id('806', 'a1')) = 'on_site'
+              and (select approval_method from public.change_orders where id = tst.co_id('806', 'a1')) = 'manual',
+              'T806 С1 agreed by word and signed later: he sees the signature, the method stays manual');
+-- С3: the answer is these two columns; the table itself gives him nothing
+select tst.ok((select array_agg(k order by k) from (select distinct jsonb_object_keys(to_jsonb(s)) k from public.sales_change_order_signatures(tst.co_id('806', '01')) s) x) = array['channel', 'id'],
+              'T806 С3 only the change order and where it was signed');
+select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0, 'T806 С3 the approvals (signature, name, IP, device) are not his');
+-- С2: another salesman, the office, a technician, another company, switched off, anon
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('807', '01'))) = 0, 'T806 С2 he asks for another company: nothing');
+reset role; select tst.co_as('806', '16'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 С2 another salesman: nothing');
+reset role; select tst.co_as('807', '15'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 С2 a salesman of another company: nothing');
+reset role; select tst.co_as('806', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 a technician: nothing (his reader is tech_change_orders)');
+reset role; select tst.co_as('806', '12'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0
+              and tst.cnt($q$select 1 from public.change_order_approvals where signature_svg is not null and decision = 'approved'$q$) = 4, 'T806 the office: the table, as before');
+reset role;
+set session_replication_role = replica;   -- closed only with its last owner's account
+update public.companies set closed_at = now() where id = tst.co_id('806', '01');
+set session_replication_role = origin;
+select tst.co_as('806', '15'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 a closed company: nothing');
+reset role;
+set session_replication_role = replica;   -- closed only with its last owner's account
+update public.companies set closed_at = null where id = tst.co_id('806', '01');
+set session_replication_role = origin;
+select tst.co_as('806', '15'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 3, 'T806 open again: his three');
+-- a salesman of two companies with a deal in each: asked for one, never the other's
+reset role;
+insert into public.memberships (company_id, user_id, role, status) values (tst.co_id('807', '01'), tst.co_id('806', '15'), 'sales', 'active');
+set session_replication_role = replica;
+update public.estimates set created_by = tst.co_id('806', '15') where id = tst.co_id('807', '51');
+set session_replication_role = origin;
+select tst.co_as('807', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('807', 'a1'), tst.co_id('807', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), 'Reason', 1000);
+select public.change_order_approve(tst.co_id('807', 'a1'), 'on_site', '<svg>s</svg>', true, 1000, null);
+reset role; select tst.co_as('806', '15'); set role authenticated;
+select tst.ok((select array_agg(id) from public.sales_change_order_signatures(tst.co_id('807', '01'))) = array[tst.co_id('807', 'a1')]
+              and (select array_agg(id order by id) from public.sales_change_order_signatures(tst.co_id('806', '01')))
+                  = array[tst.co_id('806', 'a1'), tst.co_id('806', 'a2'), tst.co_id('806', 'a3')],
+              'T806 С2 a salesman of two companies: each answer has its own company only');
+-- the same person with his deals, but no longer a salesman
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'tech' where company_id = tst.co_id('806', '01') and user_id = tst.co_id('806', '15');
+set session_replication_role = origin;
+select tst.co_as('806', '15'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 now a technician, the deals were his: nothing');
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'sales' where company_id = tst.co_id('806', '01') and user_id = tst.co_id('806', '15');
+set session_replication_role = origin;
+select tst.co_as('806', '11'); set role authenticated;
+select public.set_member_status(tst.co_id('806', '01'), tst.co_id('806', '15'), 'disabled');
+reset role;
+select tst.co_as('806', '15'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 switched off: nothing');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.sales_change_order_signatures(uuid)', 'execute'), 'T806 anon does not call it (rule 18)');
+rollback;
+\echo 'T806 the salesman of the deal sees that the client signed a change order ok'
 
 \echo 'ALL TESTS PASSED'
