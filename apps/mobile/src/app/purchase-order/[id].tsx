@@ -402,7 +402,7 @@ export default function PurchaseOrderScreen() {
               ...o.lines,
               {
                 id: uid(), position: o.lines.length, catalogItemId: it.id, name: it.name, qty: "1", unit: it.purchaseUnit?.trim() || it.unit,
-                receivedQty: "0", checkPack: !it.packSize, ...(it.supplierSku ? { supplierSku: it.supplierSku } : {}), ...(cost !== undefined ? { costCents: cost } : {}),
+                receivedQty: "0", checkPack: !it.packSize, ...(it.packSize ? { packSize: it.packSize } : {}), ...(it.supplierSku ? { supplierSku: it.supplierSku } : {}), ...(cost !== undefined ? { costCents: cost } : {}),
               },
             ],
           });

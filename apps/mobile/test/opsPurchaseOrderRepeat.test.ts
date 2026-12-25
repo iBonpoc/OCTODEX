@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const ME = "u-1";
-const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false };
+const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false };
 let caller = ME;
 
 const save = (row: Row, patch: Row) => Object.assign(row, patch);
@@ -39,6 +39,8 @@ const from = (table: string) => {
     if (table === "purchase_order_lines") {
       // t25_po_line_lock
       if (kind !== "select" && ["partially_received", "received"].includes(String(db.order?.status))) return { data: null, error: { message: "receiving", code: "23514", hint: "po_receiving" }, status: 400 };
+      // a server before 20261226290000 (#5318) refuses the columns it does not have
+      if (kind === "upsert" && db.old && (body as Row[]).some((l) => "variant_attr" in l || "pack_size" in l)) return { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
       if (kind === "upsert") {
         for (const l of body as Row[]) {
           const cur = db.lines.find((x) => x.id === l.id);
@@ -96,7 +98,7 @@ const refusal = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) =>
 const foreign = (patch: Row, by = "u-2") => save(db.order!, { ...patch, row_version: Number(db.order!.row_version) + 1, updated_by: by });
 
 beforeEach(() => {
-  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false });
+  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false });
   caller = ME;
 });
 
@@ -115,6 +117,32 @@ describe("unit:opsPurchaseOrderRepeat — #5257", () => {
     await send([saveOp(draft), saveOp(sent), receive(3)]);
     expect(db.order).toMatchObject({ status: "received", revision: 1, supplier_name: "ABC (test)", row_version: 4 });
     expect(db.headerWrites).toBe(2);
+  });
+  // #5318: the variant and the pack of a line
+  const packed = (packSize: string): PurchaseOrder => ({ ...sent, lines: [{ ...line, variant: { attr: "color", value: "white" }, packSize }] });
+  it("#5318: the pack as the server writes it (50.0000) is the same pack: a repeat writes nothing", async () => {
+    await send([saveOp(draft), saveOp(packed("50"))]);
+    db.lines[0]!.pack_size = "50.0000";
+    const writes = db.headerWrites;
+    await send([saveOp(packed("50"))]);
+    expect(db.headerWrites).toBe(writes);
+  });
+  it("#5318: another pack, or another colour, on the server is not this save: it is written again", async () => {
+    for (const patch of [{ pack_size: "25.0000" }, { pack_size: null }, { variant_value: "bronze" }]) {
+      Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0 });
+      await send([saveOp(draft), saveOp(packed("50"))]);
+      save(db.lines[0]!, patch);
+      await send([saveOp(packed("50"))]).catch(() => undefined);
+      expect(db.lines[0], JSON.stringify(patch)).toMatchObject({ pack_size: 50, variant_value: "white" });
+    }
+  });
+  it("#5318: a server without the columns: the order goes without them, and a repeat still writes nothing", async () => {
+    db.old = true;
+    await send([saveOp(draft), saveOp(packed("50"))]);
+    expect(db.lines[0]).not.toHaveProperty("pack_size");
+    const writes = db.headerWrites;
+    await send([saveOp(packed("50"))]);
+    expect(db.headerWrites).toBe(writes);
   });
   it("the server's own way to write a time (+00:00) is the same time", async () => {
     await send([saveOp(draft), saveOp(sent)]);

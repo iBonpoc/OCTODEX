@@ -61,8 +61,11 @@ import type { CatalogItem, DB, Estimate, Job, PurchaseOrder } from "../src/data/
 type Value = {
   db: DB;
   mode: string;
+  refresh: () => Promise<void>;
+  setOnline: (on: boolean) => void;
   makeJobOrders: (jobId: string) => { ids: string[]; made: number; undo: () => void };
   savePurchaseOrder: (o: PurchaseOrder) => () => void;
+  setJobMaterial: (jobId: string, what: { catalogItemId: string }, d: { ownQty?: string; skipped?: boolean }) => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   sendPurchaseOrder: (id: string) => boolean;
   cancelPurchaseOrder: (id: string) => void;
   receivePurchaseOrder: (id: string, lines: { id: string; received: string }[]) => () => void;
@@ -203,4 +206,128 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await tick();
     expect(server.sends).toEqual([]);
   });
+
+  // #5318 PR 90-1 (spec 90): decisions about a job's materials
+  const ITEM = "00000000-0000-4000-8000-0000000007c1";
+  const undoOf = (x: ReturnType<Value["setJobMaterial"]>) => {
+    if (!x.ok) throw new Error(x.reason);
+    return x.undo;
+  };
+  const mats = (r: Root<P>) => (valueOf(r).db.jobMaterials ?? []).map((m) => [m.catalogItemId, m.ownQty, m.skipped]);
+  it("#5318: our own is kept at once, sent as one job.material, and taken off the order; «Вернуть» takes it back", async () => {
+    const r = await signedIn();
+    const undo = undoOf(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" }));
+    await settle();
+    expect(mats(r)).toEqual([[ITEM, "20", false]]);
+    expect(undo()).toBe(true);
+    await settle();
+    expect(mats(r)).toEqual([]);
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
+    valueOf(r).makeJobOrders(JOB);
+    await settle();
+    expect(orders(r)[0]!.lines).toMatchObject([{ qty: "1", bomQty: "65", packSize: "50" }]);
+    await drain();
+    expect(server.sends.map((s) => s.op.k)).toEqual(["job.material", "po.save"]);
+    expect(server.sends[0]!.op).toMatchObject({ jobId: JOB, save: { catalogItemId: ITEM, ownQty: "20", needSeen: "65" }, gone: [] });
+  }, 30000);
+  it("#5318: decided again — the same record, whoever made it first (another phone's, read from the server)", async () => {
+    const theirs = { id: `${JOB}|${ITEM}`, jobId: JOB, catalogItemId: ITEM, ownQty: "5", skipped: false, needSeen: "65" };
+    const r = await signedIn({ jobMaterials: [theirs] });
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { skipped: true });
+    await settle();
+    expect(mats(r)).toEqual([[ITEM, "0", true]]);
+    expect(valueOf(r).makeJobOrders(JOB).ids).toEqual([]);
+  });
+  it("#5318: the tech and sales decide nothing; a server without the table — nothing is written", async () => {
+    for (const [over, role, reason] of [[{}, "tech", "role"], [{}, "sales", "role"], [{ jobMaterialsLegacy: true }, "owner", "old_server"]] as const) {
+      const r = await signedIn(over, role);
+      expect(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" })).toEqual({ ok: false, reason });
+      await settle();
+      expect(mats(r), role).toEqual([]);
+      root?.unmount();
+      root = null;
+    }
+    await tick();
+    expect(server.sends).toEqual([]);
+  });
+  it("#5318: refused is not done: more than the job needs, a material it does not need", async () => {
+    const r = await signedIn();
+    expect(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "66" })).toEqual({ ok: false, reason: "bad_quantity" });
+    expect(valueOf(r).setJobMaterial(JOB, { catalogItemId: "none" }, { ownQty: "1" })).toEqual({ ok: false, reason: "not_needed" });
+    await tick();
+    expect(server.sends).toEqual([]);
+  });
+  it("#5318: back in the order — the decision is taken out here and on the server; nothing was decided — nothing is sent", async () => {
+    const theirs = { id: `${JOB}|${ITEM}`, jobId: JOB, catalogItemId: ITEM, ownQty: "0", skipped: true, needSeen: "65" };
+    const r = await signedIn({ jobMaterials: [theirs] });
+    expect(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { skipped: false })).toMatchObject({ ok: true });
+    await settle();
+    expect(mats(r)).toEqual([]);
+    expect(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { skipped: false })).toMatchObject({ ok: true });
+    await drain();
+    expect(server.sends.map((s) => s.op)).toEqual([{ k: "job.material", jobId: JOB, gone: [theirs] }]);
+  }, 30000);
+  it("#5318: «Вернуть» after the decision was sent — too late, the phone keeps what the server has", async () => {
+    const r = await signedIn();
+    const undo = undoOf(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" }));
+    await drain();
+    expect(undo()).toBe(false);
+    await settle();
+    expect(mats(r)).toEqual([[ITEM, "20", false]]);
+    expect(server.sends.map((s) => s.op.k)).toEqual(["job.material"]);
+  }, 30000);
+  const readNow = async (r: Root<P>, over: Partial<DB>) => {
+    const done = valueOf(r).refresh();
+    await settle();
+    expect(server.loads.length).toBeGreaterThan(0);
+    server.loads.splice(0).forEach((d) => d.resolve({ ...company(), ...over }));
+    await done;
+    await settle();
+  };
+  const theirs5 = { id: `${JOB}|${ITEM}`, jobId: JOB, catalogItemId: ITEM, ownQty: "5", skipped: false, needSeen: "65" };
+  it("#5318: a read that began before the decision does not undo it", async () => {
+    const r = await signedIn({ jobMaterials: [theirs5] });
+    void valueOf(r).refresh();
+    await settle();
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
+    expect(server.loads.length).toBeGreaterThan(0);
+    server.loads.splice(0).forEach((d) => d.resolve({ ...company(), jobMaterials: [theirs5] }));
+    await settle();
+    expect(mats(r)).toEqual([[ITEM, "20", false]]);
+  });
+  it("#5318: a decision the server keeps failing on («stuck») stays over a read: made, and taken out", async () => {
+    for (const [ownQty, shown] of [["20", [[ITEM, "20", false]]], ["0", []]] as const) {
+      const r = await signedIn({ jobMaterials: [theirs5] });
+      valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty });
+      const real = Date.now();
+      const spy = vi.spyOn(Date, "now");
+      for (const ahead of [0, 60_000, 11 * 60_000]) {
+        spy.mockReturnValue(real + ahead);
+        valueOf(r).setOnline(true);
+        await settle();
+        expect(server.sends.length, `${ownQty} ${ahead}`).toBeGreaterThan(0);
+        server.sends.splice(0).forEach((x) => x.d.resolve(Promise.reject(Object.assign(new Error("status 500"), { name: "ServerError", status: 500, code: "57014" })) as never));
+        await settle();
+      }
+      spy.mockRestore();
+      await readNow(r, { jobMaterials: [theirs5] });
+      expect(mats(r), ownQty).toEqual(shown);
+      root?.unmount();
+      root = null;
+      storage.clear();
+      server.sends.length = 0;
+    }
+  });
+  it("#5318: two people: my decision, then the other's read from the server — one record, the last one's", async () => {
+    const r = await signedIn();
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
+    await drain();
+    await readNow(r, { jobMaterials: [{ id: `${JOB}|${ITEM}`, jobId: JOB, catalogItemId: ITEM, ownQty: "0", skipped: true, needSeen: "65" }] });
+    expect(mats(r)).toEqual([[ITEM, "0", true]]);
+    expect(valueOf(r).makeJobOrders(JOB).ids).toEqual([]);
+    // …and mine again over his: the same record
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "7" });
+    await settle();
+    expect(mats(r)).toEqual([[ITEM, "7", false]]);
+  }, 30000);
 });
