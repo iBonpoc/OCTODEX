@@ -186,10 +186,9 @@ exports.run = async (h) => {
   if (typed) h.expect((await own().inputValue()) === "999", `the unfinished number is there (${await own().inputValue().catch(() => "none")})`);
 
   // the toolbar stuck to any edge is not there in 3D: no press of it changes the drawing; the arrows turn the house
-  await h.go("/");
   for (const place of ["top", "left", "right"]) {
-    // (the app keeps this word as it is, not as JSON)
-    await p.evaluate((v) => localStorage.setItem("octo.mod.gutters.toolbar.v1", v), place);
+    // (the app keeps this word as it is, not as JSON; before the app starts — the last one said is the one in force)
+    await p.addInitScript((v) => localStorage.setItem("octo.mod.gutters.toolbar.v1", v), place);
     await h.go("/module/gutters/draw?m=e2e3d");
     await tid("draw-toolbar").first().waitFor({ timeout: 8000 });
     await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });
