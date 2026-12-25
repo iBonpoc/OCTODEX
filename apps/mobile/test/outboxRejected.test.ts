@@ -45,7 +45,7 @@ describe("unit:outboxRejected — what is kept of a refused money change", () =>
   it("#787: not money — still a card «не сохранено» that opens the record it was about (never dropped silently)", () => {
     expect(MONEY_KINDS.has("customer.update")).toBe(false);
     expect(rejectedOf(item({ k: "customer.update", id: "c1", name: "A" } as Op), "no", NOW, me)).toEqual({
-      id: "chg-u1--client-c1", owner: me, kind: "customer.update", what: "change", href: "/client/c1", error: "no", at: new Date(NOW).toISOString(),
+      id: "chg-u1-c1-client-c1", owner: me, kind: "customer.update", what: "change", href: "/client/c1", error: "no", at: new Date(NOW).toISOString(),
     });
     const of = (op: object) => rejectedOf(item(op as Op), "no", NOW, me);
     expect(of({ k: "lead.update", id: "l1", cols: {} })).toMatchObject({ what: "change", href: "/lead/l1" });
@@ -58,6 +58,16 @@ describe("unit:outboxRejected — what is kept of a refused money change", () =>
     expect(of({ k: "company.save", company: {}, einChanged: false })).toMatchObject({ href: "/company" });
     // a record we cannot open: «Профиль и аккаунт», where the cards live
     expect(of({ k: "me.name", name: "N" })).toMatchObject({ what: "change", href: "/settings/profile" });
+  });
+  it("#5387: a card per record: a new one under another's page has its own; changes of one record share theirs", () => {
+    const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const id = (op: object) => rejectedOf(item(op as Op), "no", NOW, me)!.id;
+    const job = (n: number) => ({ k: "job.create", id: U(n), customerId: U(1), propertyId: U(2), title: "T", description: null, jobTypeId: null, serviceCategoryId: null });
+    const note = (n: number) => ({ k: "note.add", id: U(n), subjectType: "lead", subjectId: U(1), body: "b", visibility: "team" });
+    const all = [job(3), job(4), note(5), note(6), { k: "customer.update", id: U(1), name: "A" }, { k: "member.update", id: U(7), title: "x" }, { k: "member.update", id: U(8), title: "x" }, { k: "note.update", id: U(9), body: "x" }].map(id);
+    expect(new Set(all).size).toBe(all.length);
+    const check = (n: number) => id({ k: "chk.item.set", visitId: U(1), itemIds: [U(n)], done: true, at: "x" });
+    expect(check(2)).toBe(check(3));
   });
   it("#787: the device's own quiet writes (nothing the person typed) — no card", () => {
     const of = (op: object) => rejectedOf(item(op as Op), "no", NOW, me);
