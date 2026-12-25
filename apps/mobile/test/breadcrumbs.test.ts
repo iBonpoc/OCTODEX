@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
-import { menuGroups, tabs } from "../src/nav/sections";
+import { menuGroups, SECTIONS, tabs } from "../src/nav/sections";
 import { canOpen } from "../src/nav/roles";
 import fs from "node:fs";
 import path from "node:path";
@@ -100,9 +100,9 @@ describe("the lit section of a screen (tab or ☰ item; spec 10 Н1, 13 §2)", (
   });
 });
 
-/** the role has this section as a tab or in its ☰ */
+/** the role has this section as a tab, in its ☰, or as a page with no row (the profile card opens it) */
 const roleHasSection = (role: "director" | "dispatcher" | "tech", id: string) =>
-  tabs(role).some((s) => s.id === id) || menuGroups(role).some((g) => g.items.some((s) => s.id === id));
+  tabs(role).some((s) => s.id === id) || menuGroups(role).some((g) => g.items.some((s) => s.id === id)) || SECTIONS.some((s) => s.id === id && s.noRow);
 
 /** every screen the layout run opens (e2e/specs/08-layouts.cjs SCREENS), with real ids from the seed */
 const layoutSpec = fs.readFileSync(path.resolve(__dirname, "../e2e/specs/08-layouts.cjs"), "utf8");

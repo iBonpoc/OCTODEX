@@ -5,8 +5,10 @@
  * an invoice issued or paid since.
  */
 import { contractStatement, invoiceOwes, sumCents, visitParts } from "@octo/estimating-engine";
+import { findJob } from "@/data/jobs";
 import type { DB, Invoice, Job, Visit } from "@/data/types";
 import { contractInvoices, jobCreditCents } from "@/features/contractKind";
+import { isAssigned } from "@/features/schedule";
 
 type D = Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments">;
 
@@ -32,6 +34,22 @@ export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
 }
 
 export const visitDueCents = (db: D, v: Pick<Visit, "jobId">): number => sumCents(visitDueParts(db, v).map((p) => p.amountCents));
+
+/**
+ * #5303: the visit a technician's payment into an invoice goes with — his own, on site or done, on the invoice's job, the newest one (the
+ * server's app.tech_can_record_payment: a payment with no visit, before he is on site, or into a recurring invoice is refused). None — no
+ * payment from the invoice's card; an invoice of another client than the job's — neither. A cancelled or no-show visit is not in `visits`.
+ */
+export function techPayVisit(db: Pick<DB, "visits" | "me" | "jobs"> & Pick<Partial<DB>, "cancelledJobs">, inv: Pick<Invoice, "jobId" | "kind" | "customerId">): Visit | undefined {
+  if (inv.kind === "recurring" || findJob(db, inv.jobId)?.customerId !== inv.customerId) return undefined;
+  return db.visits
+    .filter((v) => v.jobId === inv.jobId && isAssigned(v, db.me) && v.step !== "scheduled" && v.step !== "en_route")
+    .sort((a, b) => b.start.localeCompare(a.start))[0];
+}
+/** #5303: no such visit yet — his nearest one of the job still ahead: the way to take the payment */
+export function techNextVisit(db: Pick<DB, "visits" | "me">, inv: Pick<Invoice, "jobId">): Visit | undefined {
+  return db.visits.filter((v) => v.jobId === inv.jobId && isAssigned(v, db.me) && (v.step === "scheduled" || v.step === "en_route")).sort((a, b) => a.start.localeCompare(b.start))[0];
+}
 
 /** a row of the server's public.visit_dues: what is to take of an invoice, or (invoice_id null) of the rest of the job — below 0 when
  *  more is billed than the job costs (nothing to take) */

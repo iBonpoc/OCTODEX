@@ -1,5 +1,5 @@
 /**
- * «Профиль и аккаунт» → «Роль» (#2829): every role reads whole — «Диспет…», «Директ…», «Прода…» were cut on 390 (four equal
+ * «Профиль и настройки» → «Роль» (#2829): every role reads whole — «Диспет…», «Директ…», «Прода…» were cut on 390 (four equal
  * segments in the card); every view. The role is a field with a menu now (DS А2, as «Тема»): the field shows the role, the menu
  * lists all four whole; a pick still moves to that role's home.
  */

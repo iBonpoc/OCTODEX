@@ -13,7 +13,6 @@ export type SectionId =
   | "home"
   | "plan"
   | "messages"
-  | "calls"
   | "clients"
   | "tasks"
   | "leads"
@@ -43,6 +42,8 @@ export interface Section {
   tab?: boolean;
   /** the phone's «Ещё» tab itself: never a section in «Ещё» or in the side menu */
   phoneOnly?: boolean;
+  /** no row in «Ещё» or the side menu: the page is opened another way (the profile card) */
+  noRow?: boolean;
   /** who sees it (13 §4); undefined = everyone */
   roles?: readonly Role[];
   /** not for a subcontractor: in the app he is a «tech» (appRoles), so the role alone does not tell (P4c, PushSettings) */
@@ -56,7 +57,8 @@ const PLANNERS: readonly Role[] = ["director", "dispatcher"];
 export const SECTIONS: readonly Section[] = [
   { id: "home", label: "nav.home", icon: "home", group: "top", tab: true },
   { id: "plan", label: "nav.plan", icon: "plan", group: "work", tab: true },
-  { id: "messages", label: "nav.messages", icon: "sms", group: "top" },
+  // «и звонки»: the calls are a view of it (docs/specs/87 §3); the screen's own title stays «Сообщения»
+  { id: "messages", label: "more.msg.row", icon: "sms", group: "top" },
   // the tech sees his own leads — assigned to him or brought by him (13 §2.3, §4; canSeeLead and RLS leads_select);
   // a subcontractor does not (he never gets leads: features/leadAssignee.ts)
   // DS §12.11 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
@@ -67,8 +69,6 @@ export const SECTIONS: readonly Section[] = [
   // the tech has no «Деньги» tab (audit 12 §2.6): the company's money is the office's; his own estimates are a tile of «Ещё»
   { id: "finance", label: "nav.money", icon: "money", group: "docs", tab: true, phoneOnly: true, roles: OFFICE },
   // DS §12.11: search is an icon in the header (HeaderIcons, /search stays), not a tab
-  // «Звонки» is not a tab until the company has its own number (founder 06.11, variant Б; 13 v2 §2.1)
-  { id: "calls", label: "nav.calls", icon: "phone", group: "work" },
   // wave 6 (20 §7): every role; the technician sees his own (RLS)
   { id: "tasks", label: "task.title", icon: "checklist", group: "work" },
   { id: "estimates", label: "nav.estimates", icon: "estimate", group: "docs" },
@@ -86,7 +86,8 @@ export const SECTIONS: readonly Section[] = [
   { id: "team", label: "nav.team", icon: "crew", group: "bottom", roles: ["director"] },
   // spec 26 §3 (07.11): the office (dispatcher) sees the company settings read-only; only the director changes them
   { id: "company", label: "nav.companySettings", icon: "home2", group: "bottom", roles: ["director", "dispatcher"] },
-  { id: "settings", label: "nav.mySettings", icon: "settings", group: "bottom" },
+  // #5230 (spec 87 §3): no row of its own — the profile card opens «Профиль и настройки»
+  { id: "settings", label: "nav.profile", icon: "settings", group: "bottom", noRow: true },
   // «Помощь и поддержка» (7а-1; App Store 1.5): for everyone, last in the menu
   { id: "help", label: "support.title", icon: "help", group: "bottom" },
   { id: "more", label: "nav.more", icon: "more", group: "bottom", phoneOnly: true },
@@ -153,7 +154,7 @@ export function tabOf(id: SectionId | undefined, role: Role, modTab = false, sub
 export function menuGroups(role: Role, wide = false, sub = false, modTab = false): { group: MenuGroup; items: Section[] }[] {
   const order: MenuGroup[] = ["top", "work", "docs", "money", "bottom"];
   return order
-    .map((group) => ({ group, items: SECTIONS.filter((s) => s.group === group && !s.phoneOnly && (wide || !isTab(s, modTab)) && visible(s, role, sub)) }))
+    .map((group) => ({ group, items: SECTIONS.filter((s) => s.group === group && !s.phoneOnly && !s.noRow && (wide || !isTab(s, modTab)) && visible(s, role, sub)) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -161,7 +162,8 @@ export function menuGroups(role: Role, wide = false, sub = false, modTab = false
 const HOME_ROUTES = new Set(["today", "triage", "visits", ""]);
 
 /** the role has this section as a tab or in its ☰ */
-export const hasSection = (role: Role, id: SectionId) => tabs(role).some((s) => s.id === id) || menuGroups(role, true).some((g) => g.items.some((s) => s.id === id));
+export const hasSection = (role: Role, id: SectionId) =>
+  tabs(role).some((s) => s.id === id) || menuGroups(role, true).some((g) => g.items.some((s) => s.id === id)) || SECTIONS.some((s) => s.id === id && s.noRow);
 
 /** Which section a top-level route belongs to (the tab or menu item lit for it). */
 export function sectionOfRoute(route: string): SectionId | undefined {
@@ -169,6 +171,8 @@ export function sectionOfRoute(route: string): SectionId | undefined {
   if (route === "inbox") return "leads";
   // the lists keep their own item (the side menu lights it); the bar maps them to «Деньги» (tabOf)
   if (route === "invoice") return "invoices";
+  // the calls are a view of «Сообщения» (docs/specs/87 §3)
+  if (route === "calls") return "messages";
   return SECTIONS.some((s) => s.id === route) ? (route as SectionId) : undefined;
 }
 

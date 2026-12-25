@@ -2,7 +2,7 @@
  * e2e 787 — a change without money the server refused does not vanish silently either (#787, A-04; rule 6), against a
  * real Supabase. The server's answer is replaced in the browser (page.route), the rest is the real stack: a client's
  * name change queued with four refusals already gets its fifth (403 / 42501) → it leaves the outbox, and
- * - «Профиль и аккаунт» shows the card «Изменение не сохранено на сервере» (our own words, not the server's text);
+ * - «Профиль и настройки» shows the card «Изменение не сохранено на сервере» (our own words, not the server's text);
  * - «Открыть» opens the client it was about (rule 33: the button goes where it is fixed).
  */
 const { waited } = require("../../sheet.cjs");
@@ -34,7 +34,7 @@ exports.run = async (h, { seed }) => {
 
   // the card itself, not the section title (CHECKS §9 №3): wait for it, no fixed sleeps
   const cardOk = await waited(p.getByTestId(`rejected-${cardId}`).last().waitFor({ timeout: 20_000 }));
-  h.expect(cardOk, "the refused client change is a card in «Профиль и аккаунт»");
+  h.expect(cardOk, "the refused client change is a card in «Профиль и настройки»");
   const card = await p.getByTestId(`rejected-${cardId}`).last().innerText();
   h.expect(/Изменение не сохранено на сервере/.test(card), `what it was (${card})`);
   h.expect(!/row-level|violates/.test(card), "our own words, not the server's English text");

@@ -62,6 +62,19 @@ SQL
       select tst.t37_estimate('$(cu $k)', '$(pr $k)', 'race$k', false) as e \gset
       set session_replication_role = replica; update public.estimates set lead_id = '$(le $k)' where id = :'e'; set session_replication_role = origin;"
   done
+  # T798 (#5161): a note with refunds by payments of two invoices — each refund holds its own invoice only
+  echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('898', true, 200000);
+    insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
+      (tst.co_id('898', 'b1'), tst.co_id('898', '01'), tst.co_id('898', '21'), tst.co_id('898', '31'), 'progress', 'sent', 100000, 100000, now()),
+      (tst.co_id('898', 'b2'), tst.co_id('898', '01'), tst.co_id('898', '21'), tst.co_id('898', '31'), 'final', 'sent', 100000, 100000, now());
+    insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+      (tst.co_id('898', 'd1'), tst.co_id('898', '01'), tst.co_id('898', 'b1'), tst.co_id('898', '21'), 'cash', 100000, 'succeeded', 'k-t898-1'),
+      (tst.co_id('898', 'd2'), tst.co_id('898', '01'), tst.co_id('898', 'b2'), tst.co_id('898', '21'), 'cash', 100000, 'succeeded', 'k-t898-2');
+    select tst.co_as('898', '11'); set role authenticated;
+    select tst.cn_approve('898', 'a1', -30000);
+    reset role; reset request.jwt.claim.sub;
+    insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id)
+    select tst.co_id('898', 'e1'), company_id, tst.co_id('898', 'd1'), 6000, 'pending', 'k-t898-3', id from public.credit_notes where job_id = tst.co_id('898', '31');"
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
   for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
@@ -200,8 +213,11 @@ race save-lead-moved "$(at_write save-lead-moved) $(move 15 115 215)" "$(saveto 
 race save-merge "select 1 from public.customers where id in ('$(mc 217)', '$(mc 117)') order by id for update; $(hold save-merge) select public.merge_customers('$(mc 117)', '$(mc 217)');" "$(saveto 17 117 217)" ok ok \
   "(select e.customer_id = '$(mc 117)' and e.title = 'T791 raced' from public.estimates e where e.id = '$(me 17)')" & pids+=($!)
 race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, hashtext('save-first')); select pg_sleep(1);" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
+# T798 (#5161): $30.00 handed over by one invoice's payment while a $60.00 refund by the other's fails: the note counts both
+race note-two-refunds "select tst.co_as('898', '11'); set role authenticated; select public.credit_note_refund((tst.cn_of('898')).id, tst.co_id('898', 'd2'), 3000, 'x', 'key-t898-0004'); reset role; $(hold note-two-refunds)" \
+  "update public.refunds set status = 'failed' where id = tst.co_id('898', 'e1');" ok ok "(select refunded_cents = 3000 and status = 'open' and pay_back from public.credit_notes where job_id = tst.co_id('898', '31'))" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118, T789, T790, T791 the races of a lead, its client and its visits: no deadlock ok'
+echo 'T4841, T5118, T789, T790, T791, T798 the races of a lead, its client, its visits and of a credit note: no deadlock ok'

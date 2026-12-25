@@ -40,7 +40,7 @@
  "e2e/specs/120-signature-no-scroll.cjs": 2,
  "e2e/specs/121-toast-double-tap.cjs": 2,
  "e2e/specs/122-tabbar-everywhere.cjs": 14,
- "e2e/specs/123-calls-back-more.cjs": 13,
+ "e2e/specs/123-calls-back-more.cjs": 12,
  "e2e/specs/125-push-kinds.cjs": 1,
  "e2e/specs/126-signature-fullscreen.cjs": 6,
  "e2e/specs/127-tech-leads.cjs": 5,
@@ -99,7 +99,7 @@
  "e2e/specs/196-suppliers.cjs": 3,
  "e2e/specs/198-purchase-order.cjs": 1,
  "e2e/specs/199-estimate-template-edit.cjs": 1,
- "e2e/specs/20-menu-settings.cjs": 9,
+ "e2e/specs/20-menu-settings.cjs": 8,
  "e2e/specs/205-purchase-order-tech.cjs": 2,
  "e2e/specs/21-client-card.cjs": 2,
  "e2e/specs/210-gutters-labels-toolbar.cjs": 4,
@@ -180,8 +180,8 @@
  "e2e/specs/93-messages.cjs": 12,
  "e2e/specs/94-messages-tech.cjs": 8,
  "e2e/specs/95-calls-offline.cjs": 16,
- "e2e/specs/96-legal-help.cjs": 6,
- "e2e/specs/97-delete-account.cjs": 5,
+ "e2e/specs/96-legal-help.cjs": 5,
+ "e2e/specs/97-delete-account.cjs": 4,
  "e2e/specs/98-deleted-member.cjs": 1,
  "e2e/specs/99-job-no-service-contact.cjs": 1
 }

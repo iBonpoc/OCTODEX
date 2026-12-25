@@ -28,11 +28,12 @@ exports.run = async (h) => {
   const pos = ["Работа", "Документы", "Деньги", "Компания"].map((g) => screenText.indexOf(g));
   h.expect(pos.every((x) => x >= 0) && pos.every((x, i) => i === 0 || x > pos[i - 1]), `groups in order (${pos.join(", ")})`);
   for (const id of ["team", "company"]) h.expect((await p.locator(`[data-testid="more-group-company"] [data-testid="more-${id}"]`).count()) === 1, `«${id}» in «Компания»`);
-  for (const id of ["settings", "help"]) h.expect((await p.locator(`[data-testid="more-group-bottom"] [data-testid="more-${id}"]`).count()) === 1, `«${id}» at the bottom`);
+  h.expect((await p.getByTestId("more-settings").count()) === 0, "no «settings» row: the profile card opens them (spec 87 §3)");
+  for (const id of ["help"]) h.expect((await p.locator(`[data-testid="more-group-bottom"] [data-testid="more-${id}"]`).count()) === 1, `«${id}» at the bottom`);
 
   // rows: one column, 44 high, the name is exactly the word
   // DS: «Лиды» is a bottom tab now, so it is not a row of «Ещё» (sections.ts TAB_ORDER)
-  const ids = ["jobs", "calls", "tasks", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company", "settings", "help"];
+  const ids = ["jobs", "messages", "tasks", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company", "help"];
   const boxes = [];
   for (const id of ids) {
     const b = await row(id).boundingBox();

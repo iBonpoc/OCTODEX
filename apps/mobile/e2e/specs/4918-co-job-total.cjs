@@ -1,9 +1,9 @@
 /**
  * e2e 4918 — the card «Доп. работы №N»: «Из чего сумма работы» (#4918 PR Б; CA B&P §7159 — the change in price and its effect
  * on the payment schedule), every view, by testID:
- * - approved (the demo's co-demo-1 of j4): the estimate, this one +$180.00, «Новая сумма работы» = the estimate + this one;
+ * - approved (the demo's co-demo-1 of j4): the estimate, this one +$180.00, «Новая цена» = the estimate + this one;
  *   nothing paid — no «Оплачено / Осталось» (the new total twice); «Разница учитывается …» under the group;
- * - a draft after it (seq 2): the approved one before it opens its own card; «Новая сумма работы, если согласуют», «Если
+ * - a draft after it (seq 2): the approved one before it opens its own card; «Новая цена, если согласуют», «Если
  *   согласуют, …» — the office's words, never the client's «согласуете»;
  * - the tech: no block (no sums).
  */
@@ -24,7 +24,7 @@ exports.run = async (h) => {
   const base = cents(await valueOf("co-job-total-base"));
   const total = cents(await valueOf("co-job-total-total"));
   h.expect(base > 0 && total === base + 18000, `the new total = the estimate + this one (${base} + 18000 = ${total})`);
-  h.expect(/Новая сумма работы/.test(await tid("co-job-total-total").innerText()) && !/если/.test(await tid("co-job-total-total").innerText()), "approved: «Новая сумма работы», no «если»");
+  h.expect(/Новая цена/.test(await tid("co-job-total-total").innerText()) && !/если/.test(await tid("co-job-total-total").innerText()), "approved: «Новая цена», no «если»");
   // nothing paid yet: no «Оплачено / Осталось» — it would be the new total twice (design / crm review)
   for (const id of ["co-job-paid", "co-job-left", "co-job-credit"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `nothing paid: no ${id}`);
   h.expect(/^Разница учитывается /.test(await tid("co-job-total-how").innerText()), `how the difference is paid (${await tid("co-job-total-how").innerText()})`);

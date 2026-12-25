@@ -263,9 +263,9 @@ export const changeOrderSumHidden = (d: Pick<Partial<DB>, "changeOrders">, jobId
   (d.changeOrders ?? []).some((c) => c.jobId === jobId && c.status === "approved" && !!c.amountHidden);
 
 /**
- * The title of a change order's new invoice in the client's language (#3866, spec 82 §14.3 Ф4, Ф5): «Доп. работы №N к смете
- * EST-…» / «Extra work #N to estimate EST-…» / «Trabajo adicional n.º N del presupuesto EST-…» — the server's own words in
- * change_order_approve_as (never «CO-0001»); a job without an estimate — «Доп. работы №N».
+ * The title of a change order's new invoice in the client's language (#3866, spec 82 §14.3 Ф4, Ф5): «Изменение заказа №N к смете
+ * EST-…» / «Change order #N to estimate EST-…» / «Orden de cambio n.º N del presupuesto EST-…» (never «CO-0001»); a job without an
+ * estimate — the name alone. The cloud's title is the server's (change_order_approve_as): it says the old name until its migration of #5161.
  */
 export function coInvoiceTitle(lang: DocLang, seq: number, estimateNumber?: string): string {
   const t = tFor(lang);

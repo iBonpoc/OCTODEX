@@ -3,7 +3,7 @@
  * a job's lines, the price list, an estimate the office made (never «$0»: «Сумма скрыта», «—»); what he takes on the visit and an
  * estimate he made himself stay with their sums. The office sees everything as before.
  */
-const { objMoreHas } = require("../objectScreen.cjs");
+const { objMore, objMoreHas } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -137,6 +137,31 @@ exports.run = async (h) => {
   const card = await text("invoice-balance");
   h.expect(/\$[1-9]/.test(card) && (card.match(/\$/g) ?? []).length === 1, `the tech: an invoice — what to take, no total, nothing about what came in (${card})`);
   await h.shot("invoice-hidden");
+  // #5303: on his visit he takes the money from the invoice's card too; the visit not started — the step leads to it, no «Принять»
+  await seen("invoice-take-payment");
+  h.expect((await p.getByTestId("invoice-open-visit").count()) === 0, "#5303 the tech on site: the step is the payment");
+  await h.seed("octo.db.v5", db0);
+  await h.go("/invoice/i1");
+  await seen("invoice-open-visit");
+  h.expect((await p.getByTestId("invoice-take-payment").count()) === 0, "#5303 the visit not started: no payment the server would refuse");
+  h.expect(/когда вы на месте/.test(await text("invoice-pay-on-visit")), "#5303 …and why");
+  await h.shot("invoice-visit-ahead");
+  await tid("invoice-open-visit").click();
+  await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
+  // the job says the same: «Принять оплату» leads to the visit, not to an invoice that takes nothing
+  await h.go("/job/j2");
+  await objMore(p, "job-screen", "job-act-pay", { confirm: false });
+  await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
+  // a recurring invoice is never his, on site too: who takes the money is said, no dead end (without a visit the card is closed to him)
+  const rec = JSON.parse(JSON.stringify(db0));
+  rec.db.invoices.find((i) => i.id === "i1").kind = "recurring";
+  rec.db.visits.find((v) => v.id === "v2").step = "signed";
+  await h.seed("octo.db.v5", rec);
+  await h.go("/invoice/i1");
+  h.expect(/передайте их офису/.test(await text("invoice-office-pays")), "#5303 a recurring invoice: the office takes it");
+  h.expect((await p.getByTestId("invoice-take-payment").count()) === 0 && (await p.getByTestId("invoice-open-visit").count()) === 0, "#5303 a recurring invoice: no step");
+  await h.shot("invoice-office-pays");
+  await h.seed("octo.db.v5", j2);
   await h.go("/invoice/p1");
   const paidCard = await text("invoice-balance");
   h.expect(!paidCard.includes("$") && /Сумма скрыта/.test(paidCard), `the tech: a paid invoice — paid, its sum hidden (${paidCard})`);

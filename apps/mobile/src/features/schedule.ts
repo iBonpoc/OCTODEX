@@ -72,8 +72,8 @@ export const isOpenVisit = (v: Visit) => !v.closed && v.step !== "paid" && v.ste
 export const canReschedule = (v: Visit) => isOpenVisit(v) && (v.step === "scheduled" || v.step === "en_route");
 export const canCancel = canReschedule;
 
-/** #2066 «Клиента нет дома»: at the door — before the work and the signature, «on site» too (server: visit_no_show) */
-export const canNoShow = (v: Visit) => isOpenVisit(v) && (v.step === "scheduled" || v.step === "en_route" || v.step === "on_site");
+/** #2066 «Клиента нет дома»: at the door — before the work and the signature, «on site» too, and no money taken on it (server: visit_no_show) */
+export const canNoShow = (v: Visit) => isOpenVisit(v) && (v.step === "scheduled" || v.step === "en_route" || v.step === "on_site") && !((v.payment?.amountCents ?? 0) > 0);
 /** who marks it: a person on the visit (a tech; sales only on an inspection — the office plans installs), or the office —
  *  as visit_no_show answers */
 export const mayMarkNoShow = (role: Role, me: ID | null | undefined, v: Visit) =>

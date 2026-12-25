@@ -12,7 +12,7 @@ import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
 import { useStore, type GuardedUndo } from "@/data/store";
 import type { ID } from "@/data/types";
-import { useI18n, type DictKey } from "@/i18n";
+import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
 import { docLanguageFor } from "@/data/people";
 import { usableItems } from "@/features/catalogMatch";
@@ -20,8 +20,6 @@ import { linesFromCatalog, newLine } from "@/features/estimateDoc";
 import { itemPrice, kindLabel } from "@/features/estimatePickers";
 import { rowFigures } from "@/features/estimateRows";
 import { LineRow, rowFieldId, type RowApi } from "@/features/estimate/LineRow";
-import { SignaturePad } from "@/features/SignaturePad";
-import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { changeOrderCount, changeOrderTax } from "@/data/changeOrders";
 import { ChoiceList } from "@/ui/choiceList";
 import { IconButton, TextField } from "@/ui/controls";
@@ -44,6 +42,7 @@ import {
   newInvoiceCents,
   overWholeJob,
 } from "./changeOrderSheetRule";
+import { ChangeOrderSign } from "./ChangeOrderSign";
 
 export function ChangeOrderSheet({
   jobId,
@@ -414,9 +413,7 @@ export function ChangeOrderSheet({
             )}
           />
           {way === "on_site" ? (
-            <View testID="chg-sign">
-              {/* #2329: a finger drawing near the left edge must not swipe the screen back */}
-              <StackBackGestureOff />
+            <View testID="chg-sign" style={{ gap: space[3] }}>
               {/* #3744 (founder: «Да показывать сумму»): the client signs a sum they see — «Итого +$X» over the pad, in THEIR
                   language; the tech sees it here only, at the client's signature (nowhere else in the sheet) */}
               <View testID="chg-sign-total">
@@ -429,10 +426,6 @@ export function ChangeOrderSheet({
                   </T>
                 </RowView>
               </View>
-              {/* the client reads what they sign: in THEIR language (rule 7, #3646), not the app's */}
-              <T v="caption" tone="mut">
-                {tFor(docLanguageFor(db, { customerId }))("chg.signConsent")}
-              </T>
               {/* #3866: the client signs here — what follows is said to them, in THEIR language (rule 7, #3646) */}
               {newInvoice !== null ? (
                 <View testID="chg-new-invoice">
@@ -449,17 +442,10 @@ export function ChangeOrderSheet({
                   </T>
                 </View>
               ) : null}
-              <SignaturePad
-                consent={null}
-                // the client signs: the pad's words in THEIR language (rule 7, #3646; crm review В3б п.1)
-                label={tFor(docLanguageFor(db, { customerId }))(
-                  "visit.signHere",
-                )}
-                confirmLabel={tFor(docLanguageFor(db, { customerId }))(
-                  "chg.signBtn",
-                )}
-                onConfirm={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))}
-              />
+              {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
+              <I18nOverride lang={docLanguageFor(db, { customerId })}>
+                <ChangeOrderSign key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
+              </I18nOverride>
             </View>
           ) : null}
         </View>

@@ -3,7 +3,7 @@
  * - the request page /f/: no chips — «Language ⌄» and «Type of work ⌄» are SelectField rows (§3 row 4); the language from the menu
  *   changes the page; the SMS consent is a ToggleRow (§3 row 1): a switch with the consent text as its label, off by default, the
  *   whole row presses;
- * - «Настройки приложения» → «Местоположение»: one ToggleRow «Делиться во время выезда» (§3 row 2), not two chips; off by the row,
+ * - «Профиль и настройки» → «Местоположение»: one ToggleRow «Делиться во время выезда» (§3 row 2), not two chips; off by the row,
  *   the toast offers «Отменить».
  * Both ask for nothing old: no radio, tab or checkbox in these places.
  */

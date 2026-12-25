@@ -240,7 +240,8 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // #2015: the cancel of a job the server did not take — the job is back in its list; the card says why
     case "job.cancel": return { ...base, what: "job", href: `/job/${op.jobId}`, labelKey: "job.cancel.rej.title", ...(reason ? { reason } : {}) };
     case "invoice.pay": return { ...base, what: "payment", href: `/invoice/${op.invoiceId}`, amountCents: op.amountCents, ...(reason === "invoice_void" ? { reason } : {}) };
-    case "payment.record": return { ...base, what: "payment", href: `/invoice/${op.invoiceId}`, amountCents: op.amountCents, ...(reason === "invoice_void" ? { reason } : {}) };
+    // #5303: with a visit — the technician's: the money is in his hand, as visit.pay below
+    case "payment.record": return { ...base, what: "payment", href: `/invoice/${op.invoiceId}`, amountCents: op.amountCents, ...(reason === "invoice_void" ? { reason } : op.visitId ? { labelKey: "visit.rej.moneyInHand" } : {}) };
     // the money in the tech's hand the server did not take (more than due, the visit cancelled meanwhile…): say it in
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };

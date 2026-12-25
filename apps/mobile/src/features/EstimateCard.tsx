@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
-import { creditText, creditWord } from "@/features/contractKind";
+import { creditAside, moneyBack } from "@/features/contractKind";
 import { canSeeProfit } from "@/nav/roles";
 import { useRowWords } from "@/features/client/ClientSections";
 import { rowAddress, visitRow } from "@/features/recordRows";
@@ -30,7 +30,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { ownAddons } from "@/features/estimate/compareOptions";
-import { SignBlock } from "@/features/SignBlock";
+import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -598,7 +598,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
   const showMoney = canSeeProfit(store.role) && !foreign;
   const jm = job && e.status === "approved" && showMoney && !job.cancelledAt && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: db.invoices.filter((i) => i.jobId === job.id) }) : null;
-  const figs = jm ? wholeFigures(jm) : null;
+  const figs = jm ? wholeFigures(jm, moneyBack(db, job!)) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
   const owed = job && figs ? owedByJob(db, job) : null;
   const docOption = e.doc ? (e.doc.options.find((o) => o.id === a?.optionId) ?? mainOption(e.doc)) : null;
@@ -618,7 +618,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       aside={[
         hasApprovedChangeOrder(db, job!.id) ? `${t("chg.estimatePlus")} ${figMoney(figs.contract)}` : t("c5105.estimate", { sum: figMoney(figs.contract) }),
         t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }),
-        ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : []),
+        ...creditAside(db, job!, figs.credit, t, figMoney),
       ]}
       note={owed && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
       open={canOpen(store.role, `/job/${job!.id}`) ? { onPress: () => router.push(`/job/${job!.id}?tab=money` as Href), testID: "est-money-open" } : null}
@@ -1304,6 +1304,17 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
   );
 }
 
+/** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
+function LegacySign({ onSign }: { onSign: (path: string) => void }) {
+  const [consent, setConsent] = useState(false);
+  return (
+    <SignConsent value={consent} onChange={setConsent}>
+      <StackBackGestureOff />
+      <SignaturePad consent="est.signConsent" onConfirm={onSign} />
+    </SignConsent>
+  );
+}
+
 /** Older quick estimates (no universal doc): lines + on-site signature. */
 function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and nothing to sign here (another's deal; the technician — until he opens the signature) */ closed?: boolean }) {
   const store = useStore();
@@ -1355,20 +1366,18 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
         <>
           <SectionTitle title={t("est.signOnSite")} />
           <Card>
-            <T v="caption" tone="mut">
-              {t("est.esign")}
-            </T>
             <View testID="est-sign-on-site">
-              <StackBackGestureOff />
-              <SignaturePad
-                key={e.customerId}
-                consent="est.signConsent"
-                onConfirm={(path) => {
-                  haptics.success();
-                  if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                  toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
-                }}
-              />
+              {/* the client holds the phone: the block is in THEIR language (rule 7), as OnSiteSign's */}
+              <I18nOverride lang={estimateLanguage(store.db, e)}>
+                <LegacySign
+                  key={e.customerId}
+                  onSign={(path) => {
+                    haptics.success();
+                    if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
+                    toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
+                  }}
+                />
+              </I18nOverride>
             </View>
           </Card>
         </>

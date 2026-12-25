@@ -33,3 +33,18 @@ describe("a closed visit promises nothing that does not exist (#1104 п.6)", () 
     for (const lang of ["ru", "en", "es"] as const) expect(tFor(lang)("visit.completedHint"), lang).not.toMatch(/отч[её]т|report|informe/i);
   });
 });
+
+describe("the client's E-SIGN consent comes before the field (#5146, #5161; founder 23.12)", () => {
+  // the company's own signature, the completed work of a visit, the look of the pad in the showcase
+  const NOT_A_DOCUMENT_OF_THE_CLIENT = ["app/visit/[id].tsx", "app/estimate/signature.tsx", "features/showcase/Notices.tsx"];
+  it("a file that draws <SignaturePad> for the client draws it inside <SignConsent>", () => {
+    const bad: string[] = [];
+    for (const f of files) {
+      const rel = f.slice(SRC.length + 1).split("\\").join("/");
+      if (NOT_A_DOCUMENT_OF_THE_CLIENT.includes(rel)) continue;
+      const outside = readFileSync(f, "utf8").replace(/<SignConsent\b[\s\S]*?<\/SignConsent>/g, "");
+      for (const m of outside.matchAll(/<SignaturePad\b[\s\S]*?\/>/g)) if (!m[0].includes('t("est.countersign.padLabel")')) bad.push(rel);
+    }
+    expect(bad).toEqual([]);
+  });
+});

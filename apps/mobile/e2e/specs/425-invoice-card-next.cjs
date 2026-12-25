@@ -28,7 +28,7 @@ exports.run = async (h) => {
   h.expect(/Просрочен 9 дн/.test(i1), `i1: overdue by 9 days (${i1})`);
   await h.expectText(/Просрочен 9 дн/, "i1: the card's chip says «Просрочен 9 дн», as the list does");
   h.expect(/Напоминаний не было/.test(await text("invoice-reminder")), "i1: no reminder sent — said in the row");
-  h.expect(/Просрочен · срок был /.test(await due()), `i1: the due day (${await due()})`);
+  h.expect(/^(?!.*Просрочен).*Срок был /.test(await due()), `i1: the due day (${await due()})`);
   await tid("invoice-head-toggle").click();
   await tid("invoice-next").waitFor({ timeout: 5000 });
   const dates = await text("invoice-next");
