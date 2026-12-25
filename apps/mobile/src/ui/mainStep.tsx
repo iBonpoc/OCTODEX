@@ -230,9 +230,12 @@ function CompactTotal({ total }: { total: MainStepTotal }) {
           </T>
         </View>
         {total.sub ? (
-          <T v="caption" tone="mut" numberOfLines={1}>
-            {`· ${total.sub}`}
-          </T>
+          // never shrunk: without room it goes to the hidden second line as it is
+          <View style={{ flexShrink: 0 }}>
+            <T v="caption" tone="mut">
+              {`· ${total.sub}`}
+            </T>
+          </View>
         ) : null}
       </View>
       <View testID={total.testID ? `${total.testID}-sum` : undefined} style={{ flexShrink: 0 }}>

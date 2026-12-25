@@ -119,7 +119,9 @@ exports.run = async (h) => {
     }
     if (!phone) return;
     const [cap, sum] = [tid("est-bar-total-caption"), tid("est-bar-total-sum")];
-    h.expect((await cap.innerText()).trim() === `Итого · налог ${TAX}`, `${what}: the bar's caption line «Итого · налог ${TAX}» (${(await cap.innerText()).trim()})`);
+    // #5381: the word and «· налог» are two pieces of one line-high box — the second is hidden whole when it has no room
+    const said = (await cap.innerText()).replace(/\s+/g, " ").trim();
+    h.expect(said === `Итого · налог ${TAX}`, `${what}: the bar's caption holds «Итого · налог ${TAX}» (${said})`);
     h.expect((await sum.innerText()).trim() === SUM, `${what}: the bar's sum ${SUM}`);
     // the bar measures its words in its first frames, then stands (one row or two): wait until it stands (≤ 3 s), then check
     const geo = async () => [await cap.boundingBox(), await sum.boundingBox(), await box('[data-testid="ue-save"]'), await box('[data-testid="est-bar-send"]'), await box('[data-testid="ue-save-bar"]')];

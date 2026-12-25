@@ -82,7 +82,7 @@ exports.run = async (h) => {
   raw0.db.estimates.find((x) => x.id === saved.id).doc.settings.tax = { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } };
   await h.seed(DB_KEY, raw0);
   await h.go(`/estimate/new?id=${saved.id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   h.expect(await chosen("off"), "a saved estimate without a tax stays without it");
   await totals.mode(h, "est-tax-row", "pct");
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
