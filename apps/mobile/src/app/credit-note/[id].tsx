@@ -16,14 +16,13 @@ import { docLanguageFor } from "@/data/people";
 import { useI18n, type DictKey } from "@/i18n";
 import { creditIdleDays, creditLeft, creditState, noteMoves, refundRowTitle } from "@/features/payments/creditNote";
 import { paymentWayName } from "@/features/payments/payWays";
-import { creditNotePayBack } from "@/cloud/creditNote";
 import { CreditNoteChoice, useCreditChoice } from "@/features/payments/CreditNoteChoice";
+import { PayBackToggle } from "@/features/payments/PayBackToggle";
 import { creditNoteHtml, creditNoteMessage } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { openEmail, openSms } from "@/features/sendEstimate";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
-import { ToggleRow } from "@/ui/toggleRow";
 import { T } from "@/ui/primitives";
 import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { ObjectScreen } from "@/ui/templates";
@@ -37,7 +36,6 @@ export default function CreditNoteScreen() {
   const toast = useToast();
   // the mode outlives the closing: the sheet keeps its title while it goes away
   const [choosing, setChoosing] = useState<{ open: boolean; mode: "main" | "apply" }>({ open: false, mode: "main" });
-  const [saving, setSaving] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/money"));
   const n = (db.creditNotes ?? []).find((x) => x.id === id);
   const job = n ? db.jobs.find((j) => j.id === n.jobId) : undefined;
@@ -57,20 +55,6 @@ export default function CreditNoteScreen() {
   const chip = creditState(db, n);
   const status = { name: chip.name, label: t(chip.label) };
   const moves = noteMoves(db, n);
-  // rule 6: the mark is the server's — no network, no change
-  const online = store.mode === "demo" || store.online;
-  const setPayBack = async (on: boolean) => {
-    if (store.mode === "demo") {
-      const error = store.creditNoteDemo(n.id, { kind: "payBack", on });
-      if (error) toast.show(t(`cn.err.${error}` as DictKey));
-      return;
-    }
-    setSaving(true);
-    const r = await creditNotePayBack({ creditNoteId: n.id, on, online: store.online });
-    if (r.ok) await store.refresh();
-    else toast.show(t(`cn.err.${r.error}` as DictKey));
-    setSaving(false);
-  };
   // a live credit only (a voided invoice voids its credits — they are not loaded)
   const invOf = (iid: string) => db.invoices.find((i) => i.id === iid);
   const company = companyForPortal(db, store.companyName ?? APP_NAME);
@@ -204,15 +188,7 @@ export default function CreditNoteScreen() {
       </Card>
       {n.status === "open" && choice.canCredit && n.payBack !== undefined ? (
         <Card>
-          <ToggleRow
-            variant="row"
-            testID="cn-payback"
-            label={t("c5161.payBack")}
-            caption={online ? t("c5161.payBackSub") : t("c5161.payBackOffline")}
-            value={n.payBack}
-            disabled={!online || saving}
-            onChange={(on) => void setPayBack(on)}
-          />
+          <PayBackToggle notes={[n]} testID="cn-payback" />
         </Card>
       ) : null}
       {cust ? <SectionTitle title={t("chg.related")} /> : null}
