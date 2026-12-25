@@ -41,7 +41,7 @@ export function heldBack(item: OwnedItem, cards: RejectedOp[]): OwnedItem {
 /** after a restart: dated now, once — the refusal's own time is not known, and a change made long ago must not be 30 days old unseen */
 function cardAgain(o: OwnedItem): RejectedOp[] {
   const card = rejectedOf(recased(o, o.op.k[0]!.toLowerCase() + o.op.k.slice(1)), o.error ?? "", Date.now(), null);
-  const cards = card ? [card] : [];
+  const cards = card ? [{ ...card, madeAt: o.at }] : [];
   madeCards.set(o.id, cards);
   return cards;
 }

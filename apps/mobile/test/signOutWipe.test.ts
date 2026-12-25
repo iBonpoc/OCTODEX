@@ -8,9 +8,9 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
 import { countRejected, countUnsentDrafts, holdsLocalOnly, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
 import { onForgetRejected } from "../src/data/outboxOwner";
-import { moduleRejected, tariffRejected, type RejectedOp } from "../src/data/outboxRejected";
+import { moduleRejected, rejectedAfterErase, tariffRejected, type RejectedOp } from "../src/data/outboxRejected";
 import { saidLeft } from "../src/cloud/membershipSync";
-import { refusedItem } from "../src/data/refusedHandover";
+import { cardsWaiting, refusedItem, withWaiting } from "../src/data/refusedHandover";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -385,6 +385,17 @@ describe("unit:signOutWipe — #5387: a company the person is no longer in leave
     expect(cards(m)).toEqual(["mine-1", "theirs", "nobody"]);
     expect(queue(m)).toEqual(["refused-t", "op"]);
   });
+  it("the kept copy of an unreadable list goes too when it names only that company and me", async () => {
+    const copy = (n: number) => `octo.broken.octo.cloud.v1.rejected.${n}`;
+    const of = (...cs: string[]) => cs.map((c) => JSON.stringify({ id: "a", owner: { userId: me, companyId: c } })).join(",") + ",{";
+    const { m, s } = mem({ [copy(1)]: of("c1"), [copy(2)]: of("c1", "c2"), [copy(3)]: "{", "octo.drafts.v1.c1.u1": "[]" });
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => new Set(x), s, pauseMs: 0 });
+    expect([...m.keys()].sort()).toEqual([copy(2), copy(3)]);
+    // nothing else of that company is here: the server is asked for the copy's sake too
+    const only = mem({ [copy(1)]: of("c1") });
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => new Set(x), s: only.s, pauseMs: 0 });
+    expect([...only.m.keys()]).toEqual([]);
+  });
   it("no network, an error, or an answer that says nothing of it (an empty list of companies too): nothing of it goes", async () => {
     for (const over of [
       { left: async () => Promise.reject(new Error("offline")) },
@@ -496,6 +507,41 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
     const { s } = mem({});
     expect(await countRejected(me, { ...s, getItem: async () => { throw new Error("read"); } })).toBeNull();
     expect(await countRejected(me, mem({ [REJ]: "{broken" }).s)).toBe(0);
+  });
+  it("#5387: a kept copy of an unreadable list goes with the choice; one that names another person stays, and a plain sign-out leaves both", async () => {
+    const mine = `octo.broken.${REJ}.${ASKED + 5000}`;
+    const shared = `octo.broken.${REJ}.${ASKED - 5000}`;
+    const init = { [mine]: `[${JSON.stringify(card("a", me))},{`, [shared]: `[${JSON.stringify(card("a", me))},${JSON.stringify(card("z", "u2"))},{` };
+    const plain = mem(init);
+    await wipeAfterSignOut(me, { ...nobody, s: plain.s });
+    expect([...plain.m.keys()].sort()).toEqual([mine, shared].sort());
+    const { m, s } = mem({ ...init, ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect([...m.keys()]).toEqual([shared]);
+  });
+  it("#5387: a change held back and made a card again after a restart is judged by when it was made, in the queue and on the list", async () => {
+    const held = (id: string, at: string, lead: string) => ({ id, op: { k: "Lead.add", id: lead, name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at, tries: 4, owner: { userId: me, companyId: "c1" } });
+    const before = held("h1", "2026-12-20T10:00:00Z", "l1");
+    const after = held("h2", "2026-12-22T10:00:05Z", "l2");
+    const { m, s } = mem({ "octo.outbox.v1": JSON.stringify([before, after]), ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect((JSON.parse(m.get("octo.outbox.v1")!) as { id: string }[]).map((x) => x.id)).toEqual(["h2"]);
+    // the app started first and put it on the list
+    const onList = mem({ [REJ]: JSON.stringify(cardsWaiting([{ ...before, id: "h3" }, { ...after, id: "h4" }] as never)), ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s: onList.s });
+    expect(JSON.parse(onList.m.get(REJ)!)).toHaveLength(1);
+    expect(onList.m.get(REJ)).toContain("l2");
+  });
+  it("#5387: …and with a card of the same record refused after the question behind it: that one stays", async () => {
+    const at = "2026-12-20T10:00:00Z";
+    const held = { id: "h5", op: { k: "Lead.update", id: "l1", cols: { message: "old" } }, at, tries: 4, owner: { userId: me, companyId: "c1" } };
+    const late = (when: string) => refusedItem("x", [card("chg-u1-c1-lead-l1", me, "c1", { at: when }) as never]);
+    const judged = (when: string) => rejectedAfterErase(cardsWaiting([held, late(when)] as never), me, ASKED).length;
+    expect(judged("2026-12-22T10:00:05Z")).toBe(1);
+    expect(judged("2026-12-21T10:00:00Z")).toBe(0);
+    // the late one is on the list already
+    const list = withWaiting([card("chg-u1-c1-lead-l1", me, "c1", { at: "2026-12-22T10:00:05Z" }) as never], cardsWaiting([{ ...held, id: "h6" }] as never));
+    expect(rejectedAfterErase(list, me, ASKED)).toHaveLength(1);
   });
   it("a kept copy of an unreadable list goes after 30 days, on any start; a fresh one and the outbox's copy stay", async () => {
     const at = (days: number) => Date.now() - days * 86_400_000;
