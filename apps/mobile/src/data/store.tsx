@@ -61,7 +61,7 @@ import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection,
 import { hasAddress } from "@/features/addressLine";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
 import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
-import { salesTaxDiffers } from "@/features/estimateTax";
+import { companyTax, salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -187,6 +187,7 @@ import {
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
 import { withSignedOption } from "./signedOption";
+import type { ConsentShown } from "./esign";
 import { canAddItem, canAttachPhoto, canEditTemplates, canEditVisitItems, canEditVisitSettings, canRemoveItem, canReview, canSetRequired, canSkip, canTick, checklistFor, cleanTemplate, cleanText, itemKind, itemRequired, itemsFromTemplate, jobServices, moveItem, PHOTOS_PER_ITEM_MAX, photoStageOf, snapshotPhotoMins, templatesOfActiveModules, visitSettingsOf } from "@/features/checklist";
 
 /** every action's «Отменить» is a GuardedUndo (#1261): true — back, false — too late, undefined — nothing to take back */
@@ -542,7 +543,7 @@ interface StoreCtx {
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
   /** #2009: correct an expense — `edit` against what the screen opened with (`was`); nothing changed — nothing is written */
   updateExpense: (id: ID, edit: ExpenseEdit, was: ExpenseEdit) => Undo;
-  signEstimate: (id: ID, path: string, seen: ID) => Undo;
+  signEstimate: (id: ID, path: string, seen: ID, shown?: ConsentShown) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
   /** any amount up to the invoice balance; every payment is a receipt */
@@ -581,7 +582,7 @@ interface StoreCtx {
    *  and its unpaid final grow at once (approveChangeOrder of the engine); a new invoice for a final paid in full comes from
    *  the server. A refusal — why (below_billed: the sum would drop below what is billed). «Вернуть» — `undo` (spec 82 С6). */
   /** «portal»: the client signs on /p/ — only the demo's page calls it (in the cloud the server signs by the link, #3131 В3б-2b) */
-  approveChangeOrder: (id: ID, method: "manual" | "on_site" | "portal", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
+  approveChangeOrder: (id: ID, method: "manual" | "on_site" | "portal", svg?: string, shown?: ConsentShown) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
   /** a draft only (the server: change_order_delete); «Вернуть» — the undo */
   deleteChangeOrder: (id: ID) => GuardedUndo;
   /** #3131 В2: «Отправить клиенту» — draft → sent, the document locked (send_change_order). Sent already — nothing sent.
@@ -661,7 +662,7 @@ interface StoreCtx {
   addNote: (n: Omit<Note, "id" | "at" | "authorId" | "pinned">) => Undo;
   updateNote: (id: ID, patch: { pinned?: boolean; body?: string; deleted?: boolean }) => Undo;
   /** client's choice + signature (on site or on the client page) → awaiting the company's signature (S8, docs/specs/07 §4) */
-  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID) => Undo;
+  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID, shown?: ConsentShown) => Undo;
   /* ---- wave E2a: the company signs (docs/specs/07 §2.2 А) ---- */
   /** an employee signs for the company in their own name (S8b): approved, lead won, client active, job, deposit invoice */
   countersignEstimate: (id: ID, signature: string | { savedId: ID }) => Undo;
@@ -2519,7 +2520,7 @@ export function StoreProvider({
         const moves = copyMoves(rec);
         const place = moves ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
         if (!place) return null;
-        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid);
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid, companyTax(dbRef.current.company));
         // #5245: another client — the tax and the Terms by the rule of the editor when the client is changed there
         if (moves) {
           const leadId = rec.estimateEdit.leadId;
@@ -3373,7 +3374,7 @@ export function StoreProvider({
         const undo = mutate("co.save", (d) => ({ ...d, changeOrders: [...(d.changeOrders ?? []).filter((c) => c.id !== coId), r.next] }), r.op);
         return { ok: true, id: coId, undo };
       },
-      approveChangeOrder: (id, method, svg) => {
+      approveChangeOrder: (id, method, svg, shown) => {
         const d0 = dbRef.current;
         const co = (d0.changeOrders ?? []).find((c) => c.id === id);
         const job = co ? findJob(d0, co.jobId) : undefined;
@@ -3386,7 +3387,7 @@ export function StoreProvider({
         // p_portal: the link is the right)
         if (coJobCancelled(d0, job.id)) return { ok: false, reason: "job_closed" };
         if (method !== "portal" && !changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
-        const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id));
+        const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id), shown);
         if (!a.ok) return a;
         if (a.op && !a.signatureOnly && job.status === "done") return { ok: false, reason: "job_closed" };
         // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
@@ -3684,7 +3685,7 @@ export function StoreProvider({
           { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
-      approveEstimate: (id, a, seen) => {
+      approveEstimate: (id, a, seen, shown) => {
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
@@ -3695,7 +3696,7 @@ export function StoreProvider({
         const ids = { jobId: jobOfEstimate(dbRef.current, id)?.id ?? uid(), invoiceId: uid() };
         const now = new Date().toISOString();
         return mutate("estimate.approve", (d) => withTaxSplit(clientSigned(withFrozenTerms(d, id), id, a, ids, now, token), ids.invoiceId), {
-          k: "estimate.approve", id, customerId: seen ?? e.customerId, opId: uid(), token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId,
+          k: "estimate.approve", id, customerId: seen ?? e.customerId, opId: uid(), token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId, ...(shown ? { shown } : {}),
           // #1147: on site, the total the client saw (the option with its add-ons, as summarize counts it — the server the same)
           ...(a.channel === "on_site" ? { totalCents: summarize(e.doc, a).totalCents } : {}),
         });
@@ -4395,7 +4396,7 @@ export function StoreProvider({
         if (!ids.length) return;
         mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => (n.read ? n : { ...n, read: true })) }), { k: "notice.read", ids }); // #5001: only the unread ones change (touched)
       },
-      signEstimate: (id, path, seen) =>
+      signEstimate: (id, path, seen, shown) =>
         // #5243: another client's by now — the one who signed is not under it
         (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
@@ -4414,7 +4415,7 @@ export function StoreProvider({
             };
           },
           {
-            k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
+            k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client", ...(shown ? { shown } : {}),
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",
             // #1147: the total the client saw on the phone — the server refuses another (the office changed it meanwhile).
             // Not while this phone's own estimate.add of it is still queued: that op writes its lines' prices as

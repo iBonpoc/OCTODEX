@@ -258,7 +258,9 @@ describe("«?» по роли (#5280): мастеру не обещают тог
 
 describe("«?» понятна с первого раза (#5280, основатель 24.12: «должны быть понятны», DS Б7)", () => {
   const dicts = { ru, en, es } as unknown as Record<string, Record<string, string>>;
-  const keys = [...new Set(Object.values(HELP).flatMap((e) => [e.body, ...((e as { tech?: string }).tech ? [(e as { tech?: string }).tech!] : [])]))];
+  const inReg = Object.values(HELP).flatMap((e) => [e.body, ...((e as { tech?: string }).tech ? [(e as { tech?: string }).tech!] : [])]);
+  // the «?» of windows and single blocks (#5280 PR 6) stand outside the registry — by their keys, the same rule
+  const keys = [...new Set([...inReg, ...Object.keys(ru).filter((k) => /^c5280\.(?!to\.)|^mod\.gutters\.help\.waste$/.test(k))])];
 
   it.each(["ru", "en", "es"])("%s: без стрелок, не больше 4 предложений и одного абзаца", (lang) => {
     const bad: string[] = [];

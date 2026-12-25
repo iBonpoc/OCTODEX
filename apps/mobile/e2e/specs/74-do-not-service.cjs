@@ -109,6 +109,7 @@ exports.run = async (h) => {
   });
 
   // 4a leftover: a draft with tax for David (c2), then David becomes «Без налога», then the draft is sent
+  await require("../estimateTotals.cjs").companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").addCatalog(h, "carpet", "Carpet removal", "100"); await require("../estimateLine.cjs").fold(h);
   // DS §8.7а (#2454): the tax is set right in its row
