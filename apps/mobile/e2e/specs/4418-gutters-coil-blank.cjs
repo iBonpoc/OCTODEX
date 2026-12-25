@@ -47,6 +47,10 @@ exports.run = async (h) => {
   await tid("view-noprice").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("view-blank").locator("visible=true").count()) === 0, "С0: no price is said first — not the width");
   await tid("view-noprice").getByRole("button").first().click();
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  // a price the app has none of is asked for: a demo one (rule 9)
+  for (const f of await p.locator('[data-testid="cp"] input').locator("visible=true").all()) if (!(await f.inputValue())) await f.fill("1.00");
+  await tid("cp-save").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "4"), KEY, { timeout: 8000 });
   // what is left without an item — from «Цены и прайс» (as e2e 4373)
   await h.go("/module/gutters/prices");

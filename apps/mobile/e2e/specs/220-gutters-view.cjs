@@ -65,10 +65,10 @@ exports.run = async (h) => {
   // #4331: the total first — above the folded drawing; no price for the demo's Gutters lines → no sum, the count and «Назначить цены»
   const totalText = (await tid("view-total").innerText()).replace(/\u00a0/g, " ");
   h.expect(/Смета по этому чертежу · по вашим ценам/.test(totalText), `#4331 the total's caption: no estimate yet, by your prices (${totalText})`);
-  h.expect(/Сумма появится, когда у всех позиций будет цена/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
+  h.expect(/Сумма появится, когда все цены будут вписаны/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
   h.expect(!/\$/.test(totalText) && !/Без цены/.test(totalText), `#4331 no «$» and no «Без цены» word in the total (${totalText})`); // i18n-old: ok — the old word must be gone
-  // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
-  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Поставить цены \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Поставить цены (N)»); no «Назначить цены» next to it");
+  // #4373: while the banner offers «Проверить цены» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
+  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Проверить цены$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Проверить цены»); no «Назначить цены» next to it");
   const fold = tid("view-drawing-fold").first();
   // #4331: the total comes first — on a phone above the drawing; from 820 (two columns, #4925: the drawing tops the right one) to its left
   // (this spec opens the measurement as a page of its own: two columns from 820; the 1280 list panel is one column — not this spec)

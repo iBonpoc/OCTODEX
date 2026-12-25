@@ -46,10 +46,6 @@ export function quickNeed(it: CatalogItem, input: QuickPriceInput, noCosts: bool
   return (input.priceCents ?? it.priceCents) > 0 ? null : "price";
 }
 
-/** #4766, #5146: in a series an untouched sample with a price is kept as it is — its cost not known is no reason to stop the series */
-export const quickKeeps = (it: CatalogItem, input: QuickPriceInput, noCosts: boolean): boolean =>
-  !!it.placeholder && it.costCents === undefined && it.priceCents > 0 && !quickChanged(it, input, noCosts);
-
 /** a material with no markup: the client would pay the cost (spec 53 §7.5) — the sheet warns */
 export const quickNoMarkup = (it: CatalogItem, input: QuickPriceInput, noCosts: boolean) =>
   quickAsksCost(it, noCosts) && (input.markupBps ?? it.markupBps ?? 0) === 0;
@@ -84,10 +80,4 @@ export function quickGroupIds(it: Pick<CatalogItem, "id" | "attributes">, catalo
   if (!g || !groupApplies) return [it.id];
   const ids = catalog.filter((x) => priceGroupOf(x) === g).map((x) => x.id);
   return ids.includes(it.id) ? ids : [it.id, ...ids];
-}
-
-/** #4766: the next item of a series of sample prices («Сохранить и дальше»): the first one this save does not cover */
-export function quickNextOf<T extends { id: string }>(series: readonly T[], done: readonly string[]): T | null {
-  const gone = new Set(done);
-  return series.find((x) => !gone.has(x.id)) ?? null;
 }

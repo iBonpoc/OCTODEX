@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
-import { router, useIsFocused, useLocalSearchParams } from "expo-router";
+import { syncPriced, unpricedItems, type Asked } from "@/features/checkPrices";
+import { router, useIsFocused, useLocalSearchParams, type Href } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
-import { canCopyRejectedEstimate, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
+import { canCopyRejectedEstimate, canEditCatalog, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
@@ -269,6 +270,20 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   // #2887: back from «Новый клиент» opened in the client sheet — the client made for THIS estimate is its client at once
   const focused = useIsFocused();
+  // #5428: back from «Проверьте цены» — the lines it was opened for take their items' prices (and give them back on «Вернуть»)
+  const priceAsked = useRef<Asked>(new Map());
+  useEffect(() => {
+    if (!focused || !priceAsked.current.size) return;
+    setDoc((d) => {
+      let any = false;
+      const options = d.options.map((o) => {
+        const lines = syncPriced(o.lines, priceAsked.current, db.catalog);
+        any = any || !!lines;
+        return lines ? { ...o, lines } : o;
+      });
+      return any ? { ...d, options } : d;
+    });
+  }, [focused, db.catalog]);
   useEffect(() => {
     if (!focused) return;
     const made = takeNewClient(handoffKey(estimateId));
@@ -1017,6 +1032,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // both at once — «Нет цены: 1 · себестоимости: 2», one line on a phone; the screen reader hears both whole
   const problemSaid = [...(problems.noPrice.length ? [t("est5146.noPrice", { n: problems.noPrice.length })] : []), ...(problems.noCost.length ? [t("est5146.noCost", { n: problems.noCost.length })] : [])];
   const problemFacts = problemSaid.length > 1 ? [problemSaid[0]!, t("est5146.noCostAfter", { n: problems.noCost.length })] : problemSaid;
+  // #5428: lines with no price because their item has none — «Проверить цены» (the one screen), and the prices come back to the lines
+  const toCheckIds = canEditCatalog(store.role) && !tplEdit ? unpricedItems(doc.options.flatMap((o) => o.lines), new Set(problems.noPrice.map((x) => x.lineId)), db.catalog) : [];
+  const openCheck = () => {
+    const lines = doc.options.flatMap((o) => o.lines).filter((l) => l.unitPriceCents === 0 && l.catalogItemId && toCheckIds.includes(l.catalogItemId));
+    priceAsked.current = new Map(lines.map((l) => [l.id, { was: l }]));
+    router.push(`/catalog/edit?ids=${toCheckIds.join(",")}` as Href);
+  };
   const problemRow =
     problemFacts.length && !signed && !clientScreen ? (
       <Banner
@@ -1026,7 +1048,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         wordsInMenu
         title={problemSaid.join(" · ")}
         facts={problemFacts}
-        action={{ label: t(problems.noPrice.length ? "est.np.action" : "est5146.setCost"), onPress: () => goProblem() }}
+        action={{ label: t(problems.noPrice.length ? (toCheckIds.length ? "checkPrices.open" : "est.np.action") : "est5146.setCost"), onPress: () => (toCheckIds.length ? openCheck() : goProblem()) }}
       />
     ) : null;
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);

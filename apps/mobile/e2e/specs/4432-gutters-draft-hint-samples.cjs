@@ -2,10 +2,9 @@
  * e2e 4432 (#4364 PR-В) — черновик замера говорит, как сделать смету; образцы цен этого чертежа — на обзоре. Every view.
  * С1 ДАНО черновик без клиента КОГДА обзор ТОГДА «Сейчас»: «Чтобы сделать смету, выберите клиента» и «Выбрать клиента»;
  *    КОГДА «Выбрать клиента» ТОГДА окно привязки сразу на «Клиенты» («＋ Новый клиент» виден).
- * С2 ДАНО на обзоре «Без цены в смете» КОГДА двойное нажатие «Поставить цены (N)» ТОГДА позиции созданы один раз и открыто одно окно цены здесь же (#4791);
- *    КОГДА всё создано ТОГДА на обзоре — «У N позиций цена-образец» этого чертежа.
- * С3 КОГДА «Поставить цены» ТОГДА шторка цены позиции-образца здесь же.
- * С4 КОГДА «Оставить так» ТОГДА баннер образцов ушёл; «Вернуть» — вернулся.
+ * С2 ДАНО на обзоре «Без цены в смете» КОГДА двойное нажатие «Проверить цены» ТОГДА открыт один экран, ничего не создано (#5428).
+ *    КОГДА всё создано ТОГДА на обзоре — «Проверьте N цен» этого чертежа.
+ * С3 КОГДА «Проверить цены» ТОГДА тот же экран. С4 КОГДА «Сохранить» без правок ТОГДА баннер ушёл; «Вернуть» — вернул.
  * By testID (rule 19): `draw-surface`, `view-now`, `view-action-link`, `link-sheet`, `link-client-new`, `view-noprice`, `view-samples`, `qp-sheet`.
  */
 const { skipLength, enableGutters, sheetGone, pressUndo, pressWhenStill } = require("../gutters.cjs");
@@ -51,23 +50,15 @@ exports.run = async (h) => {
   await tid("sheet-close").click();
   await sheetGone(p);
 
-  // С2: a double press of «Создать позиции» makes them and opens nothing under the finger (no price, no «Цены»)
+  // С2 (#5428): a double press of «Проверить цены» opens one screen and makes nothing
   await tid("view-noprice").waitFor({ timeout: 8000 });
   const before = await p.evaluate((k) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).length, KEY);
   const make = tid("view-noprice-action").getByRole("button");
   const box = await make.boundingBox();
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await p.waitForFunction(([k, n]) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).length > n, [KEY, before], { timeout: 8000 });
-  await tid("toast-text").waitFor({ timeout: 5000 });
-  // #4791: the press makes the items AND opens their price sheet one by one right here — once: the second tap makes nothing twice and opens
-  // no second sheet, never the price list
-  await tid("qp-sheet").waitFor({ timeout: 15000 }); // #4925: it opens once the toast «Создано … · Вернуть» is gone (rule 5)
-  h.expect(/\/module\/gutters\/view/.test(p.url()) && (await p.getByTestId("qp-sheet").locator("visible=true").count()) === 1, `С2: one price sheet over the review (${p.url()})`);
-  const ids = await p.evaluate((k) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).map((x) => x.id), KEY);
-  h.expect(new Set(ids).size === ids.length, "С2: the double press made nothing twice");
-  await pressEscUntilClosed(p, p.getByTestId("qp-sheet").locator("visible=true").first());
-  await sheetGone(p);
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  h.expect((await p.evaluate((k) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).length, KEY)) === before, "С2: nothing is made before «Сохранить»");
 
   // what this drawing still lacks — from «Цены и прайс» (as e2e 4373); then the samples are the measurement's banner
   await h.go("/module/gutters/prices");
@@ -82,25 +73,15 @@ exports.run = async (h) => {
   await view();
   await tid("view-samples").waitFor({ timeout: 8000 });
   const said = await tid("view-samples").innerText();
-  h.expect(/цена-образец/.test(said), `С2: the samples of this drawing are said (${said})`);
+  h.expect(/Проверьте \d+ цен/.test(said), `С2: the samples of this drawing are said (${said})`);
+  h.expect((await tid("view-samples").getByRole("button").count()) === 1, "С3: one button, no «Оставить так»");
   await h.shot("samples");
 
-  // С3: «Поставить цены» — the price sheet right here
-  await tid("view-samples-action").getByRole("button").waitFor({ timeout: 5000 });
+  // С3: the same screen; С4: «Сохранить» untouched takes them, «Вернуть» asks again
   await tid("view-samples-action").getByRole("button").click();
-  await tid("qp-sheet").waitFor({ timeout: 8000 });
-  h.expect(true, "С3: the price sheet of a sample is open on the measurement");
-  await tid("sheet-close").click();
-  await sheetGone(p);
-
-  // С4: «Оставить так» keeps them; «Вернуть» asks again
-  if (await p.getByTestId("view-samples-dismiss").locator("visible=true").count()) await tid("view-samples-dismiss").getByRole("button").click();
-  else {
-    await tid("view-samples-more").click();
-    await tid("view-samples-dismiss").click();
-  }
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  await tid("cp-save").click();
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="view-samples"]')].some((e) => e.getClientRects().length), null, { timeout: 8000 });
-  h.expect(true, "С4: «Оставить так» — the banner is gone");
   await pressUndo(p);
   await tid("view-samples").waitFor({ timeout: 8000 });
   h.expect(true, "С4: «Вернуть» — it is back");

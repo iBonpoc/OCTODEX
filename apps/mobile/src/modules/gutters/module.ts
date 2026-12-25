@@ -5,6 +5,7 @@
  * the entry from a lead and a property is M5), /module/gutters/bench — the canvas speed check, /module/gutters/settings —
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
+import { workLabel } from "./prices/workLabel";
 import { moduleHref, type ModuleDef } from "../registry";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
@@ -224,10 +225,11 @@ const gutters: ModuleDef = {
   rebuild: rebuildOp,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
-  fullScreen: ["draw", "plan", "scale", ...(benchOfferedHere() ? ["bench"] : [])],
+  fullScreen: ["draw", "plan", "scale", "check", ...(benchOfferedHere() ? ["bench"] : [])],
   // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
   // (the founder's starting costs) — a draft from a measurement in the demo has a sum
   demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
+  itemLabel: (it, t) => workLabel(it, t),
   screens: {
     draw: () => require("./draw/DrawScreen").default,
     // «Чертёж по фото» (#3557, spec 83): «Выпрямить лист» — a full-screen step
@@ -250,6 +252,8 @@ const gutters: ModuleDef = {
     "settings-estimate": () => require("./settings/EstimatePage").default,
     "settings-more": () => require("./settings/MorePage").default,
     prices: () => require("./prices/PricesScreen").default,
+    // #5428: «Проверьте цены»
+    check: () => require("./prices/CheckScreen").default,
   },
 };
 export default gutters;

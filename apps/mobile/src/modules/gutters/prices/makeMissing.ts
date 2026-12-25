@@ -42,7 +42,7 @@ export function madeSummary(items: readonly Pick<CatalogItem, "placeholder">[]):
   return { n: items.length, priced: items.length - sample, sample };
 }
 
-/** #4364: the items with a sample price behind the screen's rows, once each, in the rows' order — «Поставить цены» opens the first */
+/** #4364: the items with a sample price behind the screen's rows, once each, in the rows' order */
 export function sampleItems(rows: readonly { part: PartQty }[], found: (p: PartQty) => CatalogItem | undefined): CatalogItem[] {
   const out = new Map<string, CatalogItem>();
   for (const { part } of rows) {
@@ -52,7 +52,7 @@ export function sampleItems(rows: readonly { part: PartQty }[], found: (p: PartQ
   return [...out.values()];
 }
 
-/** #4364: «Оставить так» on the sample prices — the ids kept as they are (module settings `samplesOk`); a new sample asks again */
+/** #4364, #5428: the sample prices taken as the company's own — the ids kept as they are (module settings `samplesOk`); a new sample asks again */
 export function samplesKept(raw: unknown): ReadonlySet<string> {
   const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).samplesOk : undefined;
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -66,25 +66,7 @@ export function madeText(t: (key: DictKey, params?: Record<string, string | numb
   return !s.sample ? t("mod.gutters.pr.madePriced", { n: s.n, where: at }) : !s.priced ? t("mod.gutters.pr.madeSample", { n: s.n, where: at }) : t("mod.gutters.pr.madeMix", { n: s.n, where: at, k: s.priced, m: s.sample });
 }
 
-/**
- * #4934 п.10 (crm-review #4925): after «Поставить цены» on the measurement the price sheet opens by itself, one by one, over what is left
- * to price — the toast says so, but only when it truly opens: something was made at a sample, or the drawing already had items to price.
- * All made at the supplier's price and nothing else to price — no sheet, the toast says nothing of it.
- */
-export function seriesAfterMake(made: { sample: number }, toPriceBefore: number): boolean {
-  return made.sample > 0 || toPriceBefore > 0;
-}
-
-/** #4766: the price sheet open on an item — `series`: opened by «Поставить цены» of the samples' banner (it goes through them) */
-export type QuickAt = { id: string; series: boolean };
-
-/** #4766 (director's review of #4770 №1): the next of a series — an item: its sheet, still the series; a kit: no sheet, the series ends
- *  (its own editor), so a row opened later is never taken for one of the series */
-export function seriesNext(n: Pick<CatalogItem, "id" | "kind">): { at: QuickAt | null; route?: string } {
-  return n.kind === "kit" ? { at: null, route: `/catalog/${n.id}` } : { at: { id: n.id, series: true } };
-}
-
-/** #4766: «Сохранить» on an untouched sample in the series — the module settings with these ids kept (`samplesOk`, as «Оставить так») */
+/** #5428: the samples left untouched by «Проверьте цены» — the module settings with these ids kept (`samplesOk`): the company's own now */
 export function withSamplesKept(raw: unknown, ids: readonly string[]): Record<string, unknown> {
   const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return { ...base, samplesOk: [...new Set([...samplesKept(raw), ...ids])] };

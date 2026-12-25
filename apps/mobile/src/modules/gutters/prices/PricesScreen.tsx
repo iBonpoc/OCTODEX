@@ -18,7 +18,7 @@ import { useStore } from "@/data/store";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { useI18n, type DictKey } from "@/i18n";
-import { moduleState, moduleUsable } from "@/modules/registry";
+import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -30,14 +30,15 @@ import { bindable, bindItem, findPriced, laborRows, makeItems, missingItems, par
 import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
 import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
-import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
+import { QuickPriceSheet } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
-import { madeSummary, madeText, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "./makeMissing";
+import { madeSummary, madeText, samplesKept, supplierForParts, withSuppliers } from "./makeMissing";
+import { openSamples } from "./checkList";
 import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
@@ -61,10 +62,7 @@ export default function GutterPricesScreen() {
   const parts = useMemo(() => priceRows(store.db, raw), [store.db.moduleData, raw]); // eslint-disable-line react-hooks/exhaustive-deps
   const [bindFor, setBindFor] = useState<PriceRow | null>(null);
   /** spec 53 §6.3 (53-1): the price of a found item in a sheet — two taps (a kit keeps the full editor) */
-  /** #4766: which item's price sheet is open, and whether as one of the series of samples (one state: a row opened later is never «in the series») */
-  const [quickAt, setQuickAt] = useState<QuickAt | null>(null);
-  const quickId = quickAt?.id ?? null;
-  const setQuickId = (id: string | null) => setQuickAt(id ? { id, series: false } : null);
+  const [quickId, setQuickId] = useState<string | null>(null);
   /** the item just made from a row's sheet: its «Цена» opens when that sheet has left (never two sheets at once — #743;
    *  founder 18.11, #2155: «она создалась и не спросила меня цену») */
   const priceNext = useRef<string | null>(null);
@@ -80,8 +78,8 @@ export default function GutterPricesScreen() {
   /** ids made from this page and not taken back: a second press before the page redraws makes nothing and never puts
    *  an empty «Отменить» in place of the first one's (review M7d №2, rule 5) */
   const made = useRef(new Set<string>());
-  /** #4364: the banner of the samples takes the place of «Создать» under the finger: its buttons come `toastArmMs` later (as the toast's
-   *  «Вернуть»), so the second tap of a double one opens no price */
+  /** #4364: the banner of the samples takes the place of «Создать» under the finger: its button comes `toastArmMs` later (as the toast's
+   *  «Вернуть»), so the second tap of a double one opens nothing */
   const [armed, setArmed] = useState(true);
   useEffect(() => {
     if (armed) return;
@@ -99,40 +97,11 @@ export default function GutterPricesScreen() {
     // #4364: how many, which prices and where they are now — the banner that asked is gone (DS §13.2)
     toast.show(madeText(t, madeSummary(fresh), "list", store.online), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
   };
-  // #4364: the rows priced by a sample — «Поставить цены» opens the first one's price (the next press, the next one); «Оставить так» keeps
-  // them as they are (module settings `samplesOk`; a new sample asks again)
-  const samples = useMemo(() => {
-    const kept = samplesKept(raw);
-    const found = (p: PartQty) => (priceFromOtherDegree(catalog, p) ? undefined : findPriced(catalog, p).it);
-    return sampleItems([...labor, ...parts], found).filter((it) => !kept.has(it.id));
-  }, [labor, parts, catalog, raw]);
-  const setSample = () => {
-    const it = samples[0];
-    if (!it) return;
-    if (it.kind === "kit") return router.push(`/catalog/${it.id}` as Href);
-    setQuickAt({ id: it.id, series: true });
-  };
-  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Оставить так»), its whole price group */
-  /** #4766: «Сохранить» on an untouched sample in the series — kept as it is (the same `samplesOk` as «Оставить так»), its whole price group */
-  const keepIds = (ids: string[]) => {
-    const undo = store.saveModuleSettings("gutters", withSamplesKept(raw, ids));
-    if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);
-  };
-  const series: QuickSeries | undefined = quickAt?.series
-    ? {
-        items: samples,
-        onKeep: keepIds,
-        onNext: (n) => {
-          const step = seriesNext(n);
-          setQuickAt(step.at);
-          if (step.route) router.push(step.route as Href);
-        },
-      }
-    : undefined;
-  const keepSamples = () => {
-    const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(raw), ...samples.map((it) => it.id)])] });
-    if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);
+  // #4364, #5428: the rows priced by a sample — «Проверить цены» opens them all on one screen
+  const samples = useMemo(() => openSamples(catalog, [...labor, ...parts], raw), [labor, parts, catalog, raw]);
+  const checkSamples = () => {
+    const kit = samples.every((it) => it.kind === "kit") ? samples[0] : undefined;
+    router.push((kit ? `/catalog/${kit.id}` : moduleHref("gutters", "check")) as Href);
   };
   // «Одна цена на все цвета» (#1913 PR3): the company's coloured items gathered into price groups once; done by who sees our costs
   const groups = useMemo(() => (active ? transitionGroups(catalog, (it) => supplierOf(store.db, it.supplierId)?.taxBps) : []), [active, catalog, store.db]);
@@ -256,15 +225,8 @@ export default function GutterPricesScreen() {
         ) : groups.length ? (
           <Banner tone="info" testID="gpr-pg" title={t("mod.gutters.pg.banner", { n: groups.length })} hint={t("mod.gutters.pg.bannerHint")} action={{ label: t("mod.gutters.pg.open"), onPress: () => setPgOpen(true) }} />
         ) : samples.length ? (
-          // #4364: what «Создать» left to set — the sample prices (after the swap and the one price: both set sample prices themselves); the button opens the first one's price, right here (DS §13.2)
-          <Banner
-            tone="warn"
-            testID="gpr-samples"
-            title={tn("mod.gutters.pr.samples", samples.length)}
-            hint={tn("mod.gutters.pr.samplesHint", samples.length)}
-            action={armed ? { label: t(samples.length === 1 ? k("samplesSetOne") : k("samplesSet")), onPress: setSample } : undefined}
-            dismiss={armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
-          />
+          // #4364: what «Создать» left to check — the sample prices (after the swap and the one price: both set sample prices themselves)
+          <Banner tone="warn" testID="gpr-samples" title={tn("mod.gutters.pr.samples", samples.length)} hint={tn("mod.gutters.pr.samplesHint", samples.length)} action={armed ? { label: t("checkPrices.open"), onPress: checkSamples } : undefined} />
         ) : (
           // everything is in the price list (#1873: sample prices carry no mark)
           <Banner tone="ok" testID="gpr-all-found" title={t(k("allFound"))} />
@@ -287,7 +249,7 @@ export default function GutterPricesScreen() {
       </View>
 
       <TransitionSheet visible={pgOpen && canGroup && groups.length > 0} groups={groups} onClose={() => setPgOpen(false)} onDone={doGroups} />
-      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickAt(null)} series={series} />
+      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickId(null)} />
       <Sheet
         visible={!!bindFor}
         onClose={() => setBindFor(null)}
