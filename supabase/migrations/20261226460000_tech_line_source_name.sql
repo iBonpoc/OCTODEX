@@ -1,7 +1,7 @@
 -- #5173 (class К1): the name a module gave its line reaches the technician too. Docs: docs/specs/91.
 -- «Заменить» puts another item into the module's line and leaves the module's mark on it (#1100): only the name in the mark tells that the
--- line is not what the drawing says any more. The office's crew sheet saw it, the technician's did not: his mark came without the name, and he
--- read a white 5″ gutter where copper was sold.
+-- line is not called as the module called it. The crew sheet then says the estimate's words instead of its own. The office's sheet knew it, the
+-- technician's did not (his mark came without the name): he read a white 5″ gutter where copper was sold.
 -- The body is 20261226230000's, one word added to the white list of `source`: 'name'. No price, no cost, no catalog item — as before
 -- (`source.priceCents`, `source.by`, `catalogItemId` stay out).
 -- Rule 16: the same function, the same arguments and answer; an older app does not read the key, a newer one lives without it.

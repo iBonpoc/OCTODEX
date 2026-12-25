@@ -34,7 +34,7 @@ import { chosenEstimate, jobMeasurements } from "../purchase";
 import { readRules, rulesOfVersion, toRulesOverride } from "../settings";
 import { sizeText } from "../sizeText";
 import { wholeFt } from "./crewPlan";
-import { likeGutters, surelyOther } from "./sameItem";
+import { likeGutters } from "./ownWork";
 import { drawnOnly, OPEN_COLOR, openOf, soldDrawing, toldLine, withOpenColors, type Need, type SoldDrawing } from "./soldDrawing";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -85,7 +85,8 @@ export interface CrewSheet {
   changesAsk?: true;
   /** the signed estimate and the drawing do not tell the same: the estimate's own lines — what to do */
   byEstimate?: CrewRow[];
-  /** a person's own works of the estimate that are not about the gutters (a permit, a dumpster): said, never a difference */
+  /** works of the estimate with no row on the sheet, as they are written: a person's own that are not about the gutters (a permit, a dumpster),
+   *  the module's under another name («Hang new gutters») */
   also: CrewRow[];
   houses: CrewHouse[];
   take: TakeGroup[];
@@ -164,65 +165,68 @@ export function crewHouse(t: Tr, sold: Pick<SoldDrawing, "d" | "idle" | "splash"
     return { id, mark, text, value, ...(bold.length ? { strong: bold } : {}) };
   };
 
-  /** a person's own words for the thing, beside the sheet's */
-  const by = (...ids: string[]) => {
-    const names = [...new Set(ids.flatMap((id) => sold.words.get(id) ?? []))];
-    return names.length ? ` · ${t("mod.gutters.crew.byName", { name: names.map((n) => `«${n}»`).join(", ") })}` : "";
-  };
+  /** the estimate's own name for the thing, when it is not the module's: said instead of the sheet's words */
+  const by = (...ids: string[]) => [...new Set(ids.flatMap((id) => sold.words.get(id) ?? []))].join(", ");
   const ofRuns = (pre: string, xs: { r: DrawnRun }[]) => by(...xs.map((q) => `${pre}:${q.r.id}`));
   const ofDs = (pre: string, xs: { z: DrawnDownspout }[]) => by(...xs.map((q) => `${pre}:${q.z.id}`));
 
   /* what comes off: as the engine counts its work (a gutter that only comes off takes its downspouts along) */
   const strip: CrewRow[] = [];
-  for (const g of groupBy(runs.filter((q) => isNew(q.r) && q.r.attrs.tearOff), (q) => String(storyOf(q.r)))) strip.push(row(`off-${storyOf(g[0]!.r)}`, no(g), t("mod.gutters.crew.oldGutters") + at(storyOf(g[0]!.r)) + ofRuns("off", g), long(g)));
+  for (const g of groupBy(runs.filter((q) => isNew(q.r) && q.r.attrs.tearOff), (q) => String(storyOf(q.r)))) strip.push(row(`off-${storyOf(g[0]!.r)}`, no(g), (ofRuns("off", g) || t("mod.gutters.crew.oldGutters")) + at(storyOf(g[0]!.r)), long(g)));
   const only = runs.filter((q) => !isNew(q.r));
-  if (only.length) strip.push(row("off-only", no(only), t("mod.gutters.crew.onlyOff") + ofRuns("off", only), long(only), [t("mod.gutters.crew.onlyOffWord")]));
+  if (only.length) strip.push(row("off-only", no(only), ofRuns("off", only) || t("mod.gutters.crew.onlyOff"), long(only), [t("mod.gutters.crew.onlyOffWord")]));
   const guards = runs.filter((q) => q.r.attrs.tearOffGuard);
-  if (guards.length) strip.push(row("off-guard", no(guards), t("mod.gutters.crew.oldGuards") + ofRuns("goff", guards), long(guards)));
+  if (guards.length) strip.push(row("off-guard", no(guards), ofRuns("goff", guards) || t("mod.gutters.crew.oldGuards"), long(guards)));
   const pipes = ds.filter((q) => !q.z.outletOnly);
   const gone = (q: (typeof ds)[number]) => q.z.install === false || !isNew(q.r);
   for (const chain of [false, true]) {
     const of = pipes.filter((q) => !!q.z.chain === chain);
     const both = of.filter((q) => q.z.tearOff && !gone(q)), off = of.filter(gone);
-    if (both.length) strip.push(row(chain ? "off-chain" : "off-ds", dn(both), t(chain ? "mod.gutters.crew.oldChains" : "mod.gutters.crew.oldDs") + ofDs("dsoff", both), pcs(t, both.length)));
-    if (off.length) strip.push(row(chain ? "off-chain-only" : "off-ds-only", dn(off), t("mod.gutters.crew.onlyOff") + ofDs("dsoff", off), pcs(t, off.length), [t("mod.gutters.crew.onlyOffWord")]));
+    if (both.length) strip.push(row(chain ? "off-chain" : "off-ds", dn(both), ofDs("dsoff", both) || t(chain ? "mod.gutters.crew.oldChains" : "mod.gutters.crew.oldDs"), pcs(t, both.length)));
+    if (off.length) strip.push(row(chain ? "off-chain-only" : "off-ds-only", dn(off), ofDs("dsoff", off) || t("mod.gutters.crew.onlyOff"), pcs(t, off.length), [t("mod.gutters.crew.onlyOffWord")]));
   }
 
-  if (strip[0]) strip[0] = { ...strip[0], text: strip[0].text + by("haul") };
 
   /* what goes up */
   const put: CrewRow[] = [];
   const up = runs.filter((q) => isNew(q.r));
-  groupBy(up, (q) => `${gutterText(t, q.r)}|${storyOf(q.r)}|${ofRuns("up", [q])}`).forEach((g, i) => put.push(row(`gutter-${i}`, no(g), gutterText(t, g[0]!.r) + at(storyOf(g[0]!.r)) + ofRuns("up", g), long(g), [gutterKind(t, g[0]!.r), colorText(t, g[0]!.r.attrs)])));
+  groupBy(up, (q) => `${ofRuns("up", [q]) || gutterText(t, q.r)}|${storyOf(q.r)}`).forEach((g, i) => {
+    const name = ofRuns("up", [g[0]!]);
+    put.push(row(`gutter-${i}`, no(g), (name || gutterText(t, g[0]!.r)) + at(storyOf(g[0]!.r)), long(g), name ? [name] : [gutterKind(t, g[0]!.r), colorText(t, g[0]!.r.attrs)]));
+  });
   const guarded = up.filter((q) => (q.r.attrs.guardsIn ?? 0) > 0);
-  groupBy(guarded, (q) => String(q.r.attrs.guardType ?? "")).forEach((g, i) => {
+  groupBy(guarded, (q) => ofRuns("guard", [q]) || String(q.r.attrs.guardType ?? "")).forEach((g, i) => {
     const kind = word(t, "mod.gutters.pr.v.guard", g[0]!.r.attrs.guardType);
-    put.push(row(`guard-${i}`, no(g), [t("mod.gutters.pr.p.guard"), kind].filter(Boolean).join(", ") + ofRuns("guard", g), `≈${g.reduce((s, q) => s + feetOf(Math.min(q.r.attrs.guardsIn ?? 0, runLengthIn(q.r))), 0)}′`));
+    put.push(row(`guard-${i}`, no(g), ofRuns("guard", g) || [t("mod.gutters.pr.p.guard"), kind].filter(Boolean).join(", "), `≈${g.reduce((s, q) => s + feetOf(Math.min(q.r.attrs.guardsIn ?? 0, runLengthIn(q.r))), 0)}′`));
   });
   const newDs = ds.filter((q) => !gone(q));
   const dsText = (q: (typeof ds)[number]) => {
     const o = openOf(q.z), ft = Math.round(dsLabelFt(q.z, q.r.attrs, x.over));
     const kind = o.has("kind") ? t("mod.gutters.crew.noKind") : q.z.shape === "round" ? t("mod.gutters.pr.dsKind.round") : "";
     const name = ["Downspout", o.has("size") ? t("mod.gutters.crew.noSize") : sizeText(q.z.size), kind].filter(Boolean).join(" ");
-    const foot = footText(t, q.z.bottom);
+    // the foot's own line may be called otherwise too: then no size of ours (an extension's length)
+    const its = q.z.bottom?.kind === "splash_block" || q.z.bottom?.kind === "extension" ? by(q.z.bottom.kind) : "";
+    const foot = its ? t("mod.gutters.crew.foot", { what: its }) : footText(t, q.z.bottom);
+    const said = ofDs("ds", [q]);
+    if (said) return [said, ft > 0 ? t("mod.gutters.crew.height", { ft }) : ""].filter(Boolean).join(", ") + (foot ? ` → ${foot}` : "");
     return [name, colorText(t, q.z), ft > 0 ? t("mod.gutters.crew.height", { ft }) : ""].filter(Boolean).join(", ") + (foot ? ` → ${foot}` : "");
   };
-  groupBy(newDs.filter((q) => !q.z.outletOnly && !q.z.chain), (q) => `${dsText(q)}|${storyOf(q.r)}|${ofDs("ds", [q])}`).forEach((g, i) => put.push(row(`ds-${i}`, dn(g), dsText(g[0]!) + at(storyOf(g[0]!.r)) + ofDs("ds", g), pcs(t, g.length), [openOf(g[0]!.z).has("size") ? "" : sizeText(g[0]!.z.size), colorText(t, g[0]!.z)])));
+  groupBy(newDs.filter((q) => !q.z.outletOnly && !q.z.chain), (q) => `${dsText(q)}|${storyOf(q.r)}`).forEach((g, i) => put.push(row(`ds-${i}`, dn(g), dsText(g[0]!) + at(storyOf(g[0]!.r)), pcs(t, g.length), ofDs("ds", [g[0]!]) ? [ofDs("ds", [g[0]!])] : [openOf(g[0]!.z).has("size") ? "" : sizeText(g[0]!.z.size), colorText(t, g[0]!.z)])));
   const chains = newDs.filter((q) => q.z.chain);
-  if (chains.length) put.push(row("chain", dn(chains), `Rain chain${ofDs("ds", chains)}`, pcs(t, chains.length)));
+  if (chains.length) put.push(row("chain", dn(chains), ofDs("ds", chains) || "Rain chain", pcs(t, chains.length)));
   const outlets = newDs.filter((q) => q.z.outletOnly);
-  if (outlets.length) put.push(row("outlet", spans(outlets.map((q) => q.n), "O"), t("mod.gutters.crew.outletOnly"), pcs(t, outlets.length)));
+  if (outlets.length) put.push(row("outlet", spans(outlets.map((q) => q.n), "O"), ofDs("ds", outlets) || t("mod.gutters.crew.outletOnly"), pcs(t, outlets.length)));
   const found = findCorners(d), ends = runEnds(d, found);
   const capped = up.map((q) => ({ n: q.n, caps: (ends[q.r.id] ?? []).filter((e) => e?.kind === "cap").length })).filter((q) => q.caps > 0);
   // the number is the list's «to take» one: the two never tell two things
   const caps = capped.length ? Math.ceil(sold.caps - 1e-6) : 0;
-  if (caps) put.push(row("cap", "E", t("mod.gutters.crew.caps", { list: spans(capped.map((q) => q.n)) }), pcs(t, caps)));
+  if (caps) put.push(row("cap", "E", by("end_cap") || t("mod.gutters.crew.caps", { list: spans(capped.map((q) => q.n)) }), pcs(t, caps)));
   const corners = toMeasurement({ ...d, runs: d.runs.filter((r) => !idle.has(r.id)) }, { method: readRules(x.settings).corner }).corners;
   const splash = Math.ceil(sold.splash - 1e-6);
-  if (splash) put.push(row("splash", "G", t("mod.gutters.crew.splash"), pcs(t, splash)));
+  if (splash) put.push(row("splash", "G", by("splash_guard") || t("mod.gutters.crew.splash"), pcs(t, splash)));
   for (const m of ["cut", "strip", "prefab"] as const) {
     const n = corners.filter((c) => c.method === m).length;
-    if (n) put.push(row(`miter-${m}`, t("mod.gutters.crew.corners"), t(`mod.gutters.crew.miter.${m}` as DictKey) + (m === "cut" ? by("corner") : ""), pcs(t, n)));
+    if (n) put.push(row(`miter-${m}`, t("mod.gutters.crew.corners"), (m === "cut" && by("corner")) || t(`mod.gutters.crew.miter.${m}` as DictKey), pcs(t, n)));
   }
 
   const storey = Math.max(...d.runs.map(storyOf), 1);
@@ -357,7 +361,7 @@ function sheetOf(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID; visit
   // thing the drawing would leave out as «not sold» (a copy of a module's line keeps no mark), or is a second one of a thing the sheet counts.
   // A permit, a dumpster, a ladder is none of these: it stands in `also`
   const own = took.filter((l) => !ofGutters(l)), told = new Set(took.filter((l) => ofGutters(l) && toldLine(l)).map((l) => l.name));
-  const his = own.some((l) => told.has(l.name) || (likeGutters(l.name) && (l.group !== "material" || l.unit === "ft"))) || (found.some((x) => x.house.cut) && own.some((l) => !surelyOther(l.name)));
+  const his = own.some((l) => told.has(l.name) || (likeGutters(l.name) && (l.group !== "material" || l.unit === "ft"))) || (found.some((x) => x.house.cut) && own.some((l) => likeGutters(l.name, true)));
   // a house of the estimate whose drawing is not on this phone: never silent about it
   const absent = took.some((l) => ofGutters(l) && !ids.includes(String((l.source as { measurementId?: unknown }).measurementId)));
   const differs = absent || (signed && (his || found.some((x) => x.house.differs)));
@@ -369,7 +373,7 @@ function sheetOf(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID; visit
   /** what is done, not only brought: work, and what the client buys by the foot */
   const isWork = (l: CustomLine) => l.group !== "material" || l.unit === "ft";
   const rowOf = (l: CustomLine): CrewRow => ({ id: l.id, mark: l.name, text: "", value: amount(t, qtyOf(l.quantity), l.unit) });
-  const byEstimate = differs ? took.filter(isWork).map(rowOf) : undefined, also = differs ? [] : own.filter((l) => l.group !== "material").map(rowOf);
+  const byEstimate = differs ? took.filter(isWork).map(rowOf) : undefined, also = differs ? [] : [...found.flatMap((x) => x.house.works), ...own.filter((l) => l.group !== "material")].map(rowOf);
 
   const refOf = (l: CustomLine) => (ofGutters(l) ? String((l.source as { key?: unknown }).key ?? l.name) : l.name);
   const asLine = (l: CustomLine) => lineItem({ name: l.name, unit: l.unit, quantity: l.quantity, ref: refOf(l) });
