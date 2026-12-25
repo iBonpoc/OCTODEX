@@ -143,6 +143,7 @@ export function RefundSheet({
       canClose={!busy}
       onClose={busy ? () => {} : onClose}
       title={t("mny.refund.title")}
+      help={{ body: t("c5280.sheet.refund") }}
       dirty={step === "form" && amount !== max && !busy}
     >
       {step === "form" ? (

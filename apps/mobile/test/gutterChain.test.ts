@@ -123,10 +123,10 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
 
 // долги #4607: what #4607 left (its «Не взято»)
 describe("rain chain — the window's title and «оставить outlet» (долги #4607)", () => {
-  it("the window of a chain is «Rain Chain № N» by the downspouts' count, a pipe's stays «Downspout № N»", () => {
+  it("the window of a chain is «Rain Chain DN» by the downspouts' count, a pipe's stays «Downspout DN»", () => {
     expect(partWindowFor("ds", "part", { n: 2, chain: true })!.title).toEqual({ key: "mod.gutters.chain.win", n: 2 });
     expect(partWindowFor("ds", "part", { n: 2 })!.title).toEqual({ key: "mod.gutters.win.ds", n: 2 });
-    // an outlet only keeps its own («Outlet № N») even if a chain mark were left on it
+    // an outlet only keeps its own («Outlet ON») even if a chain mark were left on it
     expect(partWindowFor("ds", "part", { n: 1, outlet: true, chain: true })!.title.key).toBe("mod.gutters.outlet.win");
   });
   it("«Убрать downspout, оставить outlet» on a chain: an outlet only, no chain; the pipe under it stays", () => {

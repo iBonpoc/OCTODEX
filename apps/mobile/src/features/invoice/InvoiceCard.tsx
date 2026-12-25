@@ -455,7 +455,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     <>
       {voiding.sheet}
 
-      <Sheet visible={remindOpen && canRemind} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
+      <Sheet visible={remindOpen && canRemind} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")} help={{ body: t("c5280.sheet.remind") }}>
         <View style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[remindLang] })}</T>
           <Card>
