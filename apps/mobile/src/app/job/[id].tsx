@@ -478,7 +478,7 @@ export default function JobScreen() {
       testID="job-fold"
       people={c ? peopleOf(c) : []}
       name={who ?? ""}
-      places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
+      places={p ? [{ id: p.id, title: propertyTitle(p) || t("lead.noAddress"), sub: p.city || undefined, addr }] : []}
       onContact={onFoldContact}
       peopleTitle={c ? `${t("proto.client.contacts")} · ${peopleOf(c).length}` : undefined}
       placesTitle={t("c5105.addr1")}

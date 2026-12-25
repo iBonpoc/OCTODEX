@@ -114,7 +114,7 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
   const sign = estimateSigns(e, Date.now(), wait)[0];
   // amount rule of the estimates chat: signed option / «from» the cheapest / the total (money through the engine)
   const amount = estimateListAmount(e);
-  const addr = prop ? `${prop.address}, ${prop.city}` : undefined;
+  const addr = joinAddress(prop?.address, prop?.city);
   // the last event under the name: signed / opened / sent
   const when = e.approval ? `${t(v.l)} ${day(e.approval.at)}` : e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined;
   const open = estimateGroup(e, Date.now(), wait) !== "done";
@@ -159,7 +159,7 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
   const v = invoiceStatusView(i);
   const { owesCents } = invoiceBalance(i);
   const sign = invoiceSigns(i, Date.now())[0];
-  const addr = prop ? `${prop.address}, ${prop.city}` : undefined;
+  const addr = joinAddress(prop?.address, prop?.city);
   const what = [i.title || i.kind === "deposit" ? invoiceTitle(i, t) : undefined, job?.title].filter(Boolean).join(" · ");
   const open = owesCents > 0;
   return (

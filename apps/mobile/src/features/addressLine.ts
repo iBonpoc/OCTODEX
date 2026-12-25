@@ -33,6 +33,21 @@ export function addressRest(first: string | undefined, ...rest: (string | undefi
     .join(", ");
 }
 
+/**
+ * #5331: the server writes «—» where a property has no street or city (the columns are NOT NULL; some of its functions need a property) —
+ * it is «no address», never one to show, search or drive to. The state is then the server's guess (the column's default), not an address:
+ * it stays in `place` for the form and is out of the town line. The rows are not rewritten. A dash inside a real address stays.
+ */
+export function storedAddress(r: { street?: unknown; city?: unknown; state?: unknown; zip?: unknown }): { address: string; city: string; place: { city: string; state?: string; zip?: string } } {
+  const real = (x: unknown) => (typeof x === "string" && x.trim() !== "—" ? x : "").trim();
+  const [address, city, state, zip] = [real(r.street), real(r.city), real(r.state), real(r.zip)];
+  const stateZip = address || city || zip ? [state, zip].filter(Boolean).join(" ") : "";
+  return { address, city: [city, stateZip].filter(Boolean).join(", "), place: { city, state: state || undefined, zip: zip || undefined } };
+}
+
+/** #5331: is there an address to make a property of (a state alone is none) */
+export const hasAddress = (x: { address?: string; city?: string; zip?: string }): boolean => [x.address, x.city, x.zip].some((v) => !!v?.trim());
+
 /** a lead's place as the screens show it (#4879): `full` one line; `title` the street (else the town); `sub` what the title does not say — the town and «ST zip», each once */
 export function leadPlace(l: { address?: string; city?: string; state?: string; zip?: string }): { full: string; title?: string; sub?: string } {
   const stateZip = [l.state, l.zip].filter(Boolean).join(" ");
@@ -46,6 +61,7 @@ export function leadPlace(l: { address?: string; city?: string; state?: string; 
 
 /** a client property's second line (#4879): the town and «ST zip» it has, minus what its street already says */
 export function propertySub(p: { address?: string; city: string; place?: { city: string; state?: string; zip?: string } }): string | undefined {
+  if (!hasAddress({ address: p.address, city: p.place ? p.place.city : p.city, zip: p.place?.zip })) return undefined;
   const rest = p.place ? addressRest(p.address || p.place.city, p.place.city, [p.place.state, p.place.zip].filter(Boolean).join(" ")) : addressRest(p.address, p.city);
   return rest || undefined;
 }

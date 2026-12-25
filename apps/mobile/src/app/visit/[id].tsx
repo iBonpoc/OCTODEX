@@ -440,7 +440,7 @@ export default function VisitScreen() {
       testID="visit-fold"
       people={foldPeople}
       name={personName ?? ""}
-      places={property ? [{ id: property.id, title: propertyTitle(property), sub: property.city || undefined, addr }] : []}
+      places={property ? [{ id: property.id, title: propertyTitle(property) || t("lead.noAddress"), sub: property.city || undefined, addr }] : []}
       onContact={onFoldContact}
       // #5105 (crm review): a phone has no contact row — the client's card is a row of «Связано» there
       related={{ of: { type: "visit", id: v.id }, hide: footerOn ? ["property"] : ["customer", "property"] }}

@@ -39,7 +39,7 @@ import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { billingLine } from "@/features/clientForm";
-import { canSeeGateCode, propertyPeople, propertyTitle } from "@/features/properties";
+import { canSeeGateCode, propertyMapQuery, propertyPeople, propertyTitle } from "@/features/properties";
 import { canPlan, canReschedule, isAssigned, isOpenVisit } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { visitMissed } from "@/features/visitStatus";
@@ -280,11 +280,11 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
               key={p.id}
               testID={`client-property-${p.id}`}
               lead={{ icon: "home2" }}
-              title={propertyTitle(p)}
+              title={propertyTitle(p) || t("lead.noAddress")}
               subtitle={[p.label, propertySub(p)].filter(Boolean).join(" · ") || undefined}
               // the street may take 2 lines beside the route button (an address is never cut)
               wrap
-              actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }]}
+              actions={propertyMapQuery(p) ? [{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }] : undefined}
               onPress={() => router.push(`/property/${p.id}`)}
             />
           ))}
@@ -318,7 +318,7 @@ const jobSum = (db: DB, j: Job, moneyWhole: (c: number) => string, noPrice: stri
 
 const placeName = (db: DB, j: Job) => {
   const p = db.properties.find((x) => x.id === j.propertyId);
-  return p ? propertyTitle(p) : null;
+  return p ? propertyTitle(p) || null : null;
 };
 
 /** «выезд 1 из 2» of a job */
@@ -653,7 +653,7 @@ export function ClientPlaces({ c, f, onRoute, onCall, onSms }: { c: Customer; f:
             <ListGroup title={t("client.row.billing")} testID="client-billing">
               <GroupRow
                 lead={{ icon: "invoice" }}
-                title={c.billing ? billingLine(c.billing) : propertyTitle(r.properties[0]!)}
+                title={c.billing ? billingLine(c.billing) : propertyTitle(r.properties[0]!) || t("lead.noAddress")}
                 subtitle={c.billing ? undefined : t("ov3068.billingSame", { n: 1 })}
                 chevron
                 onPress={() => router.push(`/client/edit?id=${c.id}`)}
@@ -694,9 +694,9 @@ function PlaceCard({ p, n, f, onRoute, onCall, onSms }: { p: Property; n: number
       <GroupRow
         lead={{ icon: "home2" }}
         // the one address rule (propertyTitle: «77 Maple Dr, #3») — never a line of its own here
-        title={propertyTitle(p)}
+        title={propertyTitle(p) || t("lead.noAddress")}
         subtitle={[propertySub(p), p.stories ? tn("ov3068.stories", p.stories, { n: p.stories }) : null].filter(Boolean).join(" · ")}
-        actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }]}
+        actions={propertyMapQuery(p) ? [{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }] : undefined}
         onPress={open}
       />
       {p.gateCode || p.accessNotes ? (
@@ -927,7 +927,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
             key={p.id}
             compact
             testID={`client-address-${p.id}`}
-            title={propertyTitle(p)}
+            title={propertyTitle(p) || t("lead.noAddress")}
             subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined}
             // #5124: the gate code is not lost with the addresses of «Обзор» — by the same right as on the address's screen; a line of
             // its own, never cut, and the words of the way in under it
@@ -936,7 +936,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
               ...(p.accessNotes?.trim() ? [{ text: `${t("proto.client.access")} · ${p.accessNotes.trim()}`, wrap: true, testID: `client-address-access-${p.id}` }] : []),
             ]}
             wrap
-            actions={[{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }]}
+            actions={propertyMapQuery(p) ? [{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }] : undefined}
             onPress={() => onOpen(`/property/${p.id}` as Href)}
           />
         ))}

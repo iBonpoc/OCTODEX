@@ -219,7 +219,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       }}
       people={peopleOf(cust)}
       name={who}
-      places={place ? [{ id: place.id, title: propertyTitle(place), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
+      places={place ? [{ id: place.id, title: propertyTitle(place) || t("lead.noAddress"), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
       related={{ of: { type: "invoice", id: inv.id }, hide: footerOn ? ["invoice"] : ["invoice", "property", "customer"] }}
       facts={
         <ListGroup testID="invoice-next">

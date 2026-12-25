@@ -241,7 +241,9 @@ export type Op =
     }
   | {
       k: "lead.convert";
-      leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
+      leadId: string; needCustomer: boolean; customerId: string; contactId: string; noteId: string;
+      /** none (#5331) — there is no address: no property is made and the lead's own is left alone; an older build always has one */
+      propertyId?: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
       /** #5058: the request's language — only for a client this op makes (a client the lead has already keeps their own choice) */
       language?: DocLang;
@@ -291,7 +293,9 @@ export type Op =
   | { k: "source.save"; source: { id: string; name: string; kind: string; phone?: string; email?: string; customerId?: string; note?: string; active: boolean; position?: number } }
   | {
       k: "customer.create";
-      customerId: string; contactId: string; propertyId: string;
+      customerId: string; contactId: string;
+      /** none (#5331) — a client without an address: no property; an older build's op always has one, and what waits behind it needs it */
+      propertyId?: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
       /** #5046: the language of the client's documents, picked by hand; absent (an older build, not picked) — the company's */
       language?: DocLang;
@@ -1350,7 +1354,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     case "lead.convert": {
       if (op.needCustomer) await createCustomer(c, op, "active");
       await run(
-        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
+        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, ...(op.propertyId ? { property_id: op.propertyId } : {}) }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
           .or(freeOrHis(op.customerId)),
       );
       // #4841: a lead another phone has linked to someone else meanwhile (or his client was merged) is won all the same, and stays his
@@ -2137,7 +2141,7 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
 async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>) {
   const src = await sourceRef(c, op);
   const args = {
-    p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId, p_company_id: c, p_name: op.name,
+    p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId ?? null, p_company_id: c, p_name: op.name,
     p_phone: op.phone || null, p_email: op.email ?? null, p_source_id: src || null, p_address: op.address || op.city || null,
     p_city: op.city || null, p_state: null, p_zip: null, p_status: "active",
   };
@@ -2147,16 +2151,17 @@ async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>)
   return run(Promise.resolve(r));
 }
 
-/** Customer + primary contact + property (lead → prospect / client). */
+/** Customer + primary contact + property (lead → prospect / client); no property without its id (#5331: no address). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; language?: DocLang },
+  op: { customerId: string; contactId: string; propertyId?: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; language?: DocLang },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
   await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true, ...(op.language ? { preferred_language: op.language } : {}) }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
+  if (!op.propertyId) return;
   // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
   const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };
   await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", ...place, stories: 1 }));
