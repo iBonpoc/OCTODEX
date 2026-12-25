@@ -8,6 +8,7 @@
  * so the drafts stay (the director's review of #1689).
  * The person's refused changes (#5152, outboxRejected.ts) go by the same choice and only by it — the ones the window counted: a change
  * refused after the question stays. Other people's stay.
+ * The list of the person's companies kept for a start without the network (#5370, savedCompanies.ts) goes too.
  * What stays (rule 6, nothing only the phone has is lost): the outbox (only its owner sends it, outboxOwner.ts), the demo (and its drafts) — and a cache that still holds what only the phone knows: a
  * photo or a receipt the cloud refused (its file here and why, photoUpload.ts keepPhotoLocal / keepReceiptLocal: «Повторить»
  * needs them; #1659). Account deletion wipes more (deleteAccount.ts).
@@ -19,6 +20,7 @@ import { CLOUD_CACHE_PREFIX } from "@/data/cacheKey";
 import { forgetRejected, REJECTED_KEY } from "@/data/outboxOwner";
 import { parseRejected, REJECTED_KEEP_MS, freshRejected, rejectedAfterErase, waitsInQueue, type RejectedOp } from "@/data/outboxRejected";
 import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
+import { savedCompaniesKey } from "./savedCompanies";
 import { sweepSoon } from "@/data/localFiles";
 import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateDraft } from "@/features/estimateDraft";
 
@@ -154,6 +156,8 @@ async function pass(s: WipeStore, me: string, companies?: (companyId: string) =>
     if (rec && holdsLocalOnly(rec)) continue;
     gone.push(k);
   }
+  // #5370: the whole sign-out (not «left one company») takes the person's list of companies too
+  if (!companies && keys.includes(savedCompaniesKey(me))) gone.push(savedCompaniesKey(me));
   const set = new Set(gone);
   forgetPendingWrites((k) => set.has(k));
   if (gone.length) await s.multiRemove(gone);

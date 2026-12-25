@@ -284,7 +284,7 @@ export function ContractStatement({
           second={!hasFinal ? progressButton : null}
         />
       ) : null}
-      <Sheet visible={sheet} onClose={() => setSheet(false)} title={t("inv.progress")}>
+      <Sheet visible={sheet} onClose={() => setSheet(false)} title={t("inv.progress")} help={{ body: t("c5280.sheet.progress") }}>
         <View style={{ gap: space[3] }}>
           <Segmented
             full

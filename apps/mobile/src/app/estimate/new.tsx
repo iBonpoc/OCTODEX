@@ -57,7 +57,7 @@ import { companyTax, isPartialTax, prefillTaxRatePpm, taxChange, taxOff, taxRowS
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
-import { dayKeyIn } from "@/features/zone";
+import { companyToday, dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { canServe, sameClient, visibleClients } from "@/features/clients";
@@ -73,11 +73,12 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
 import { draftCtx, editClient, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
-import { barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
+import { awaitChoice, barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
+import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
@@ -1213,7 +1214,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       return "stop";
     }
     if (g === "await") {
-      const k = await ask({ title: t("k1.awaitQ"), text: t("k1.awaitText"), actions: [{ key: "save", label: t("k1.saveUnsign"), tone: "danger", testID: "k1-await-save" }, { key: "copy", label: t("k1.copy"), testID: "k1-await-copy" }, { key: "back", label: t("k1.back"), tone: "cancel", testID: "k1-await-back" }], testID: "k1-await-ask" });
+      const may = awaitChoice(db, db.me, store.role);
+      const k = await ask({ title: t("k1.awaitQ"), text: t(may.text), actions: [...(may.unsign ? [{ key: "save", label: t("k1.saveUnsign"), tone: "danger" as const, testID: "k1-await-save" }] : []), { key: "copy", label: t("k1.copy"), tone: may.unsign ? undefined : "primary", testID: "k1-await-copy" }, { key: "back", label: t("k1.back"), tone: "cancel", testID: "k1-await-back" }], testID: "k1-await-ask" });
       if (k === "copy") copyWithEdits(clean, cust, prop);
       return k === "save" ? "go" : "stop";
     }
@@ -1366,11 +1368,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     void (async () => {
       if (g === "missing") return void askMissing(clean(), cust, prop);
       if (g === "signed" || g === "await") {
+        const may = awaitChoice(db, db.me, store.role);
         const k = await ask({
           title: g === "signed" ? t("k1.signedQ") : t("k1.awaitQ"),
-          text: g === "signed" ? t("k1.signedText") : t("k1.awaitText"),
+          text: g === "signed" ? t("k1.signedText") : t(may.text),
           actions: [
-            ...(g === "await" ? [{ key: "save", label: t("k1.saveUnsign"), tone: "danger" as const, testID: "k1-open-unsign" }] : []),
+            ...(g === "await" && may.unsign ? [{ key: "save", label: t("k1.saveUnsign"), tone: "danger" as const, testID: "k1-open-unsign" }] : []),
             { key: "copy", label: t("k1.copy"), tone: "primary", testID: "k1-open-copy" },
             { key: "reset", label: t("k1.reset"), tone: g === "signed" ? "danger" : undefined, testID: "k1-open-reset" },
             { key: "keep", label: t("k1.keepDraft"), tone: "cancel", testID: "k1-open-keep" },
@@ -1459,7 +1462,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2363 F33: saved after it went to the client — the client has not seen these edits
   // #3058: the one rule (features/estimateStatus) — also a draft that went out before and was saved since («Готово», a module's write)
   const changedAfterSend = !!existing && changedAfterSendRule(existing);
-  const savedWord = savedIso
+  // #5381: with edits not taken yet that hour is not theirs — they are on the phone; and the client meanwhile has the old price
+  const savedAs = savedOnPhone({ dirty: !!existing && dirty, keptAside, writeFailed: drafts.writeFailed });
+  const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
+  const savedWord = savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
     ? t("px3.est.saved", { time: dayKeyIn(savedIso) === todayKey() ? time(savedIso) : dw(savedIso, true) })
     : undefined;
   // the pinned bar's ONE main step (direction 20.11 §3, the founder 21.11 #2350: «большая кнопка всегда светится, перекрывает» —
@@ -1652,6 +1658,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             </T>
             <HelpButton title={t("k1.unsaved")} text={t("k1.unsavedHelp")} testID="k1-unsaved-help" />
           </RowView>
+        </View>
+      ) : null}
+      {/* #5381: words, not a note with a button: the way out («Готово», the send) is in the bar already (rule 34) */}
+      {holds === "canSign" ? (
+        <View testID="ue-client-can-sign">
+          <T v="caption" tone="mut">{t("uns5381.until")}</T>
         </View>
       ) : null}
       {draft && !existing ? (

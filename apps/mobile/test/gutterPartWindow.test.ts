@@ -73,7 +73,7 @@ describe("titles — the part's name English on every language (#2979), the rest
   const es = tFor("es");
   it("RU", () => {
     expect(partTitleText(ru, partWindowFor("run", "part", { n: 1 })!)).toBe("Gutter 1");
-    expect(partTitleText(ru, partWindowFor("ds", "part", { n: 2 })!)).toBe("Downspout №\u00a02");
+    expect(partTitleText(ru, partWindowFor("ds", "part", { n: 2 })!)).toBe("Downspout D2");
     // #3805: a corner has no number on the canvas — the window names it by its two gutters, as the canvas labels them, the lower first
     expect(partTitleText(ru, partWindowFor("corner", "part", { corner: [1, 2] })!)).toBe("Corner · №\u00a01 и №\u00a02");
     expect(partTitleText(ru, partWindowFor("corner", "part", { n: 3, corner: [4, 2] })!)).toBe("Corner · №\u00a02 и №\u00a04");
