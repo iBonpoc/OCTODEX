@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ESIGN_VERSION } from "../src/data/esign";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
 import { ru } from "../src/i18n/ru";
@@ -26,6 +27,10 @@ describe("unit:esignConsent — the consent on the screen is the last version of
   it("a version has all three languages", () => {
     for (const v of new Set(rows.map((r) => r.version))) expect(rows.filter((r) => r.version === v).map((r) => r.lang).sort(), v).toEqual(["en", "es", "ru"]);
     expect(last).toBeDefined();
+  });
+
+  it("the version the phone names is the last one of the list", () => {
+    expect(ESIGN_VERSION).toBe(last);
   });
 
   it.each([["en", en], ["es", es], ["ru", ru]] as const)("%s: the words are the same to the letter — changed here, a new version is needed there", (lang, d) => {

@@ -2180,6 +2180,39 @@ describe("unit:storeSync — the signature on the phone carries the total the cl
     expect(op.channel).toBe("on_site");
     expect(op.totalCents).toBe(summarize(e.doc, sel).totalCents);
   });
+  // #5330: what was on the screen is kept in the queue with the signature — nothing is said by an app that did not name it
+  const seenConsent = { version: "2020-01-01", lang: "es" };
+  type C = { signEstimate: (...a: unknown[]) => void; approveEstimate: (...a: unknown[]) => void; approveChangeOrder: (...a: unknown[]) => { ok: boolean }; db: S["db"] };
+  const optionOf = (v: C) => (v.db.estimates.find((x) => x.id === "e6")! as unknown as { doc: { options: { id: string }[] } }).doc.options[0]!.id;
+  it.each([
+    ["estimate.sign", (v: C, c?: object) => v.signEstimate("e4", "M0 0 L1 1", undefined, c)],
+    ["estimate.approve", (v: C, c?: object) => v.approveEstimate("e6", { optionId: optionOf(v), addonIds: [], signerName: "Ann", signature: "M0 0 L1 1", channel: "on_site" }, undefined, c)],
+    ["co.approve", (v: C, c?: object) => v.approveChangeOrder("co-seen", "on_site", "M0 0 L1 1", c)],
+    ["co.approve after the «yes» by word", (v: C, c?: object) => v.approveChangeOrder("co-word", "on_site", "M0 0 L1 1", c)],
+  ] as const)("С2 %s: the op keeps the consent the client saw (#5330)", async (name, act) => {
+    for (const c of [seenConsent, undefined]) {
+      server.sends.length = 0;
+      root?.unmount();
+      storage.clear();
+      signIn("u1", "c1");
+      Object.assign(auth.company!, { role: "office" });
+      const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+      await settle();
+      const d = makeSeed();
+      for (const id of ["e4", "e6"]) Object.assign(d.estimates.find((x) => x.id === id)!, { status: "sent" });
+      const jobId = d.jobs.find((j) => j.status !== "done" && !j.cancelledAt)!.id;
+      const co = { jobId, amountCents: 100, taxCents: 0, lines: [{ id: "l", name: "Outlet", quantity: "1", unitPriceCents: 100 }], rowVersion: 1 };
+      d.changeOrders = [{ ...co, id: "co-seen", seq: 1, status: "sent" }, { ...co, id: "co-word", seq: 2, status: "approved", approvalMethod: "manual", approvedAt: "2026-11-01T12:00:00Z" }] as never;
+      server.loads.splice(0).forEach((x) => x.resolve(d));
+      await settle();
+      act(valueOf(r) as unknown as C, c);
+      await wait(1700);
+      await settle();
+      const op = server.sends.map((x) => x.op as { k: string; shown?: object }).find((o) => o.k === name.split(" ")[0]);
+      expect(op, "the signature is sent").toBeTruthy();
+      expect(op!.shown).toEqual(c);
+    }
+  }, 20000);
 });
 
 describe("unit:storeSync — the deposit invoice of the older path is named in the client's language (В1-7б, #1104 п.4; rule 7)", () => {

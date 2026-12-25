@@ -60,6 +60,17 @@ describe("the client's E-SIGN consent comes before the field (#5146, #5161; foun
     const uses = files.filter((f) => /t\("portal\.consent(Note|NoteUs)?"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1).split("\\").join("/"));
     expect(uses).toEqual(["features/SignBlock.tsx"]);
   });
+  it("#5330: every client's signature hands over the consent that was on the screen", () => {
+    const all = files.map((f) => ({ f, s: readFileSync(f, "utf8") }));
+    // the three blocks: what they call when the stroke is confirmed
+    const blocks = all.flatMap(({ s }) => [...s.matchAll(/<SignConsent\b[\s\S]*?<\/SignConsent>/g)].map((m) => m[0]));
+    expect(blocks).toHaveLength(3);
+    for (const b of blocks) expect(b).toMatch(/onConfirm=\{\(\w+\) => onSign\([^\n]*\bshown\)\}/);
+    // the calls that take a signature
+    const calls = all.flatMap(({ s }) => s.split("\n").filter((l) => /\b(store\.(signEstimate|approveEstimate)|acceptPortal|acceptChangeOrderPortal)\(|store\.approveChangeOrder\([^\n]*svg/.test(l) && !l.includes("export ")));
+    expect(calls).toHaveLength(8);
+    for (const c of calls) expect(c).toMatch(/\bshown\b/);
+  });
   it("#5330: on the employee's phone the company is named as on /p/ (its dba first), not by the account's name", () => {
     const signs = files.map((f) => readFileSync(f, "utf8")).flatMap((s) => [...s.matchAll(/<(?:SignBlock|ChangeOrderSign|LegacySign)\b[\s\S]*?\bcompany=\{([^\n]*?)\}(?= |\n)/g)].map((m) => m[1]!));
     expect(signs.length).toBe(6);
