@@ -7,7 +7,7 @@
  * - the first thing done after that takes it away (П20.8), and it never comes back in this opening of the canvas.
  * Finds things by testID; waits on what it checks.
  */
-const { enableGutters, sheetGone } = require("../gutters.cjs");
+const { skipAsk, enableGutters, sheetGone } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -38,6 +38,8 @@ exports.run = async (h) => {
   await tid("quick-length-apply").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
   await sheetGone(p);
+  await skipAsk(p, b.x + b.width * 0.15, y + 150); // one word at a time: the question first (#5149)
+  await tid("draw-surface").click({ position: { x: b.width * 0.3, y: y - b.y } });
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0 && /Зажмите конец или угол/.test(e.innerText)), null, { timeout: 5000 });
   h.expect(/Зажмите конец или угол/.test(await hintShown()), `the hint «Зажмите конец…» is seen after the window (${await hintShown()})`);
   await h.shot("hint-after-length");

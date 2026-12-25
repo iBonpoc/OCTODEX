@@ -8,7 +8,7 @@
  * - an inside corner says «отбойник» (a splash guard by itself).
  * Finds things by id / testID; waits on what it checks.
  */
-const { skipLength, pastDoubleTap, winSave, winClose, enableGutters } = require("../gutters.cjs");
+const { skipLength, skipAsk, pastDoubleTap, winSave, winClose, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -55,11 +55,7 @@ exports.run = async (h) => {
   const firstCap = Object.keys(c0)[0];
   const capAt = await centreOf(svg().locator(`[id="${firstCap}"]`));
   // #5149: a gutter just drawn asks «Где левый End Cap?», and a tap on its end is the answer (spec 5150); a tap past it puts the question away
-  await tid("draw-ask-cap").waitFor({ timeout: 5000 });
-  await pastDoubleTap(p);
-  await p.mouse.click(x0, y1 + 60);
-  await tid("draw-ask-cap").waitFor({ state: "detached", timeout: 5000 });
-  await pastDoubleTap(p);
+  await skipAsk(p, x0, y1 + 60);
   // a SINGLE tap on a cap only picks the gutter now (#1273): nothing flips on the spot
   await p.mouse.click(...capAt);
   await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // two frames: what the tap would have done is drawn

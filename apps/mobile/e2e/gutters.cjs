@@ -20,6 +20,16 @@ async function skipLength(p) {
   await sheetGone(p);
 }
 
+/** #5149: a gutter just drawn asks «Где левый End Cap?», and a tap on its end is the answer (spec 5150). A tap on empty canvas puts the question away */
+async function skipAsk(p, x, y) {
+  const ask = p.getByTestId("draw-ask-cap").locator("visible=true").first();
+  await ask.waitFor({ timeout: 5000 });
+  await pastDoubleTap(p);
+  await p.mouse.click(x, y);
+  await ask.waitFor({ state: "detached", timeout: 5000 });
+  await pastDoubleTap(p);
+}
+
 // the sheet's own layer (the modal over the screen) is gone too — not only what was in it (GitHub 09.11: a stroke right
 // after a sheet closed landed on the leaving sheet)
 async function sheetGone(p) {
@@ -641,4 +651,4 @@ module.exports = {
   pickTool,
   headMain,
   openSetPage, setPick, setShown,
-  DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };
+  DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, skipAsk, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

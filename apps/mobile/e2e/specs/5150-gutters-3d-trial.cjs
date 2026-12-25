@@ -152,11 +152,11 @@ exports.run = async (h) => {
   // four storeys side by side: from the 2nd up a downspout has two stripes of the colour of the gutter it comes from, on the plan and in 3D; the 1st has none
   await h.go("/module/gutters/draw?m=gm-demo-h15");
   await p.waitForSelector('[data-testid="draw-svg"] [id^="stripe-"]', { state: "attached", timeout: 10000 });
-  const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="stripe-"]')].map((e) => [e.id.replace(/^stripe-(.*)-(-?1)$/, "$1"), e.getAttribute("stroke")]));
-  const count = (l) => l.reduce((m, [id, c]) => { (m[id] ??= []).push(c); return m; }, {});
-  h.expect(Object.values(count(plan)).every((c) => c.length === 2 && c[0] === c[1]) && Object.keys(count(plan)).length === 6 && new Set(plan.map((x) => x[1])).size === 3, `the plan: 6 of 8 downspouts striped, in 3 colours (${JSON.stringify(count(plan))})`);
+  const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="stripe-"]')].map((e) => [e.id.replace(/^stripe-(.*?)-(-?1)$/, "$1"), e.getAttribute("stroke")]));
+  const byDs = (l) => l.reduce((m, [id, c]) => { (m[id] ??= []).push(c); return m; }, {});
+  h.expect(Object.values(byDs(plan)).every((c) => c.length === 2 && c[0] === c[1]) && Object.keys(byDs(plan)).length === 6 && new Set(plan.map((x) => x[1])).size === 3, `the plan: 6 of 8 downspouts striped, in 3 colours (${JSON.stringify(byDs(plan))})`);
   await h.go("/module/gutters/draw?m=gm-demo-h15&view=3d");
   await p.waitForSelector('[id^="three-stripe:"]', { state: "attached", timeout: 10000 });
   const solid = await p.evaluate(() => [...document.querySelectorAll('[id^="three-stripe:"]')].map((e) => [e.id.slice(13), e.getAttribute("stroke")]));
-  h.expect(solid.length >= 3 && solid.every(([id, c]) => count(plan)[id]?.[0] === c), `3D: the same stripes (${JSON.stringify(solid)})`);
+  h.expect(solid.length >= 3 && solid.every(([id, c]) => byDs(plan)[id]?.[0] === c), `3D: the same stripes (${JSON.stringify(solid)})`);
 };

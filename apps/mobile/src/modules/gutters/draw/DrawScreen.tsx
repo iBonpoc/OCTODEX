@@ -2413,7 +2413,7 @@ function DrawCanvas() {
                 not the round 40: at 390 the circle cut the client's name and «Привязать» (DS Б7 «место → размер», #4139) */}
             {/* the touch zones (44) of «?» and the camera do not overlap (rule 3; design review #5149): the name gives way; with «Привязать» a step
                 less — at 375 the word is whole (e2e 5234) */}
-            <View style={{ marginLeft: space[1], marginRight: demoHouseName(mId) ? space[3] : space[2] }}>
+            <View style={{ marginLeft: space[2], marginRight: demoHouseName(mId) ? space[3] : space[1] }}>
               {three ? <HelpButton title={t("mod.gutters.three.help.q")} text={t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help")} testID="draw-help" /> : <HelpButton title={t("mod.gutters.draw.help.q")} text={`${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}`} testID="draw-help" />}
             </View>
           </View>
