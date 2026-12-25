@@ -58,4 +58,21 @@ exports.run = async (h) => {
   await tid("po-send").locator('[role="button"]').first().click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => /Без цвета/.test(e.innerText)), null, { timeout: 5000 });
   h.expect((await orders())[0].status === "draft", "not sent with a colour not chosen");
+
+  // an earlier order that does not say how much is in it: not «Всё уже заказано» — said, with «Ответить» (rule 33)
+  const box = await read();
+  box.db.catalog = box.db.catalog.map((c) => (c.id === "cat-bracket" ? { ...c, variants: undefined } : c));
+  box.db.purchaseOrders = box.db.purchaseOrders.filter((x) => x.jobId !== "j2").concat([{
+    id: "po-earlier", jobId: "j2", supplierId: "sup-hd", status: "sent", revision: 1, fulfillment: "delivery", printPrices: false, taxRatePpm: 102500,
+    createdAt: new Date().toISOString(), sentAt: new Date().toISOString(),
+    lines: [{ id: "pol-earlier", position: 0, catalogItemId: "cat-bracket", name: "Railing bracket", qty: "1", unit: "box", receivedQty: "0", checkPack: true }],
+  }]);
+  await h.seed("octo.db.v5", box);
+  await plus();
+  await tid("mat-waits").waitFor({ timeout: 5000 });
+  h.expect(!(await p.getByTestId("mat-all-ordered").count()), "not said as «all ordered»");
+  await tid("mat-waits-action").click();
+  await tid("mat-earlier").waitFor({ timeout: 5000 });
+  await settle(p, { quietMs: 400 });
+  await h.shot("waits");
 };

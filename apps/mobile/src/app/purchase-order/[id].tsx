@@ -275,7 +275,21 @@ export default function PurchaseOrderScreen() {
     form.submit([...lines, ...(tax ? [{ id: "tax", text: `${stopText(t, did, "tax")}. ${keptRate(t, rate, tax.over)}` }] : [])], () => {});
     return true;
   };
+  // #5318: the form is of a draft and the order is not one any more (sent, cancelled or being received from another phone): the store keeps
+  // what was typed in its card and changes nothing — said so, and the screen shows the order as it is
+  const gone = !!o && o.status === "draft" && found.status !== "draft";
+  const goneWords = t(found.status === "sent" ? "stock90.goneSent" : found.status === "cancelled" ? "stock90.goneCancelled" : "stock90.goneReceiving");
+  const openAsItIs = () => {
+    store.savePurchaseOrder(o, basket);
+    setTouched(false);
+    setBasket([]);
+    toast.show(goneWords);
+  };
   const save = () => {
+    if (gone) {
+      openAsItIs();
+      return;
+    }
     if (stopTyped("save")) return;
     toast.show(t("po.saved"), store.savePurchaseOrder(o, basket));
     setTouched(false);
@@ -286,6 +300,10 @@ export default function PurchaseOrderScreen() {
     }
   };
   const send = () => {
+    if (gone) {
+      openAsItIs();
+      return;
+    }
     // one tap is one send (review SUP2-б №2)
     if (sending.current || stopTyped("send")) return;
     // a question of colour open — the order is closed, as in the list (spec 90 §3.10)
@@ -390,6 +408,8 @@ export default function PurchaseOrderScreen() {
         )}
       </Card>
 
+      {gone ? <Banner tone="warn" testID="po-gone" title={goneWords} hint={t("stock90.goneHint")} action={{ label: t("stock90.openOrder"), onPress: openAsItIs }} /> : null}
+
       <Card>
         <T v="heading">{t("po.lines")}</T>
         {/* #4900 / #4985 (rule 33): a line without a price is not in the total — said here, with the way out */}
@@ -479,7 +499,7 @@ export default function PurchaseOrderScreen() {
             ) : null}
             {behind ? (
               <View style={{ gap: space[1] }} testID={`po-line-${i}-behind`}>
-                <StatusNote tone="warn">{behind.now === "0" ? t("stock90.behindGone") : t("stock90.behind", { qty: `${behind.now} ${behind.unit}` })}</StatusNote>
+                <StatusNote tone="warn">{behind.now === "0" ? t(row?.skipped ? "stock90.behindSkipped" : Number(row?.own) > 0 ? "stock90.behindOwn" : "stock90.behindGone") : t("stock90.behind", { qty: `${behind.now} ${behind.unit}` })}</StatusNote>
                 <ButtonPair
                   ids={{ main: `po-line-${i}-update`, second: `po-line-${i}-keep` }}
                   main={{ label: t(behind.now === "0" ? "stock90.drop" : "stock90.update"), variant: "secondary", onPress: () => settle(l.id, "update") }}

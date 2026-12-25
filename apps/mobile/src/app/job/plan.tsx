@@ -64,7 +64,7 @@ export default function JobMaterials() {
     const extraStatus = !r.ready
       ? { status: "warn" as const, label: t("stock90.checkShort") }
       : behind
-        ? { status: "warn" as const, label: t("stock90.behindShort", { qty: `${behind.qty}`, now: `${behind.now}` }) }
+        ? { status: "warn" as const, label: behind.now === "0" ? t("stock90.behindNone", { qty: `${behind.qty}` }) : t("stock90.behindShort", { qty: `${behind.qty}`, now: `${behind.now}` }) }
         : rowNoColor(r) && !r.skipped
           ? { status: "warn" as const, label: t("stock90.noColor") }
           : undefined;

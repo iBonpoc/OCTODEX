@@ -197,6 +197,32 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p, h.sheet());
   await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
 
+  // 7b. the order is sent or cancelled from another phone while the draft is open and edited: never «Сохранено», the way to the order
+  const goneElsewhere = async (status, words, press1, shot) => {
+    const before = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    await h.go(`/purchase-order/${gOrder.id}`);
+    await tid("po-line-0").waitFor({ timeout: 5000 });
+    await p.getByPlaceholder("Примечание для поставщика").last().fill("позвонить заранее");
+    const box = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    box.db.purchaseOrders = box.db.purchaseOrders.map((o) => (o.id === gOrder.id ? { ...o, status, revision: 1, sentAt: new Date().toISOString() } : o));
+    await h.seedFromOtherWindow("octo.db.v5", box);
+    await textHas("po-gone", words, "said on the open draft");
+    await h.shot(shot);
+    await press1();
+    await p.waitForFunction((r) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => new RegExp(r).test(e.innerText)), words.source, { timeout: 5000 }).catch(() => h.expect(false, `the toast says what happened (${words.source})`));
+    h.expect(!/Сохранено|Отправлено/.test(await p.locator("body").innerText()), "never «Сохранено» over an order that is not a draft");
+    await tid("po-gone").waitFor({ state: "hidden", timeout: 5000 });
+    const d = await store();
+    h.expect(d.purchaseOrders.find((o) => o.id === gOrder.id).status === status, "the order stays as it is");
+    await h.seed("octo.db.v5", before);
+  };
+  await goneElsewhere("sent", /Заказ уже отправлен/, () => press("po-save"), "07b-sent-elsewhere");
+  await goneElsewhere("sent", /Заказ уже отправлен/, () => press("po-send"), "07c-sent-elsewhere-send");
+  await goneElsewhere("cancelled", /Заказ отменён/, () => tid("po-gone").getByRole("button", { name: "Открыть заказ" }).click(), "07d-cancelled-elsewhere");
+  // what was typed is kept (the card «Правка заказа не сохранена» is shown by a cloud company only — the record is checked)
+  const kept = await p.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).filter((v) => v && v.includes("po.rej.title") && v.includes("позвонить заранее")).length);
+  h.expect(kept > 0, "the typed note is kept in the refused changes");
+
   // 8. sent: «В заказе PO-…», and «Заказать» makes no second order
   for (const o of live(await store())) {
     await h.go(`/purchase-order/${o.id}`);
