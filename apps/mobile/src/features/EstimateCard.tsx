@@ -27,14 +27,14 @@ import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
+import { asSigned, companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { identicalPair, ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent, useConsentShown } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
-import { clientDoc, issueCount, isUniversal, mainOption, marginView, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
+import { clientDoc, issueCount, isUniversal, mainOption, mayForce, marginView, unsummed, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
 import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, templateOfEstimate } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
@@ -77,8 +77,9 @@ import { MainStep } from "@/ui/mainStep";
 import { useDevice } from "@/theme/ThemeProvider";
 import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
+import { estimateSum } from "./estimate/sumText";
 import { Banner } from "@/ui/banner";
-import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
+import { estimateNoPrice, noPriceIds, openIds, totalShown } from "./estimate/noPrice";
 import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
@@ -171,9 +172,11 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
     if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"));
-    if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.length > 0)) return setPdfOpen(true);
+    // #5314: «Всё равно» never makes a document of a price that waits for a choice
+    if (checked && pdfIssues && !mayForce(pdfIssues)) return;
+    if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.some((n) => !n.hold))) return setPdfOpen(true);
     setPdfOpen(false);
-    const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
+    const p = asSigned(portalFromEstimate(db, e, store.companyName ?? APP_NAME));   // #5384: signed — as it was signed
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
     const signUrl = e.token && !e.linkRevokedAt && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
     saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
@@ -214,14 +217,15 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
           <SendCheck
             id="pdf-check"
             issues={pdfIssues}
-            canForce={pdfIssues.noPrice.length === 0}
+            canForce={mayForce(pdfIssues)}
+            onChoose={chooseOf(notes, () => setPdfOpen(false))}
             optionName={optionNameOf(e.doc)}
             onEdit={() => {
               setPdfOpen(false);
               router.push(`/estimate/new?id=${e.id}`);
             }}
             onForce={() => pdf(true)}
-            notes={notes}
+            notes={notes.filter((n) => !n.hold)}
             forceLabel="ue.check.forcePdf"
             titles={["ue.check.pdfReview", "ue.check.pdfBlocked"]}
           />
@@ -281,7 +285,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           <StatusChip status={st.s} label={t(st.l)} draft={st.d} />
         </RowView>
         <T v="display" tabular>
-          {hidden ? t("foreign.hidden") : money(e.totalCents)}
+          {hidden ? t("foreign.hidden") : estimateSum(e, money, t)}
         </T>
         <RowView style={{ flexWrap: "wrap" }}>
           {margin?.kind === "pct" ? (
@@ -311,7 +315,10 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
       {/* #5381: edited after the send and left without «Готово» — the edits are on this phone only */}
       <UnsentEdits list={[e]} />
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
-      {notes.map((n) => (
+      {notes.filter((n) => n.hold).map((n) => (
+        <Banner key={`${n.module}-${n.id}`} tone={n.hold!.stops ? "warn" : "info"} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={hidden ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }} />
+      ))}
+      {notes.filter((n) => !n.hold).map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
       ))}
 
@@ -520,7 +527,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // there) is the card's one step — never two
   const openJobStep: MainAction | undefined =
     job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), reason: planned, onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
-  const step: MainAction | undefined = openSign ? openSign :
+  const choose = canSend && canEdit && !hidden && e.status === "draft" ? notes.find((n) => n.hold?.stops)?.hold : undefined; // #5314
+  const chooseStep: MainAction | undefined = choose ? { label: device === "phone" ? t("est.open.choose") : choose.step(t), a11y: choose.step(t), onPress: () => router.push(choose.href as never), reason: sendStep?.reason, testID: "est-choose" } : undefined;
+  const step: MainAction | undefined = openSign ? openSign : chooseStep ? chooseStep :
     rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : rule?.key === "open_job" ? openJobStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
   const why = step?.reason ?? (countersign ? hintLine ?? clientSigned : e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? t("est.tech.officeSends") : undefined);
@@ -604,6 +613,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
   const np = !foreign && universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
   const held = !!np && np.all > 0;
+  const openN = e.doc ? openIds(e.doc).size : 0; // #5314
+  // #5314: the price waits for a choice — no sum, no deposit, no margin; the one step is the choice
+  const wait = !hidden && (e.status === "draft" || e.status === "sent") ? notes.find((n) => n.hold?.stops)?.hold : undefined;
+  const noSum = !hidden && (!!wait || unsummed(e));
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   // #5105 (est1/est2): the sum lives in its card — what the client still owes once the work goes on, else the estimate's sum with
   // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
@@ -647,14 +660,14 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   ) : (
     <HeadSummary
       testID="est-money"
-      label={t("c5105.estSum")}
-      figure={shown?.kind === "noPrice" ? t("est.np.total") : moneyWhole(e.totalCents)}
-      aside={shown?.kind === "noPrice" ? undefined : [depositLine, tax ? t("c5105.tax", { sum: moneyWhole(tax) }) : undefined].filter((x): x is string => !!x)}
-      note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
+      label={noSum ? undefined : t("c5105.estSum")}
+      figure={noSum ? t("est.open.sum") : shown?.kind === "noPrice" ? t("est.np.total") : moneyWhole(e.totalCents)}
+      aside={noSum || shown?.kind === "noPrice" ? undefined : [depositLine, tax ? t("c5105.tax", { sum: moneyWhole(tax) }) : undefined].filter((x): x is string => !!x)}
+      note={[noSum ? wait?.unsummed(t) : shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
     />
   );
   const marginMissing =
-    margin?.kind === "missing" ? (
+    margin?.kind === "missing" && !noSum ? (
       <View testID="est-facts">
         <ListGroup>
           <GroupRow
@@ -706,7 +719,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           <ClientDocSheet priced e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />
         </>
       );
-    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} onActive={setSigning} />;
+    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} openMarks={openN ? openIds(doc) : undefined} onActive={setSigning} />;
     return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
   })();
   // #4134 (variant В): lines without a price — the send stands greyed in place (the banner says why); on a phone it is not the bar's
@@ -717,6 +730,17 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     <>
       {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
+      {/* #5314: a choice the client has not made — said in its own words; when every line without a price waits for it, it is the one banner */}
+      {notes.filter((n) => n.hold).map((n) => (
+        <Banner
+          key={`${n.module}-${n.id}`}
+          tone={n.hold!.stops ? "warn" : "info"}
+          testID={`module-${n.module}-${n.id}`}
+          title={t(n.hold!.titleKey, { what: n.hold!.what(t) })}
+          hint={t(n.hintKey)}
+          action={hidden || (n.hold!.stops && step?.testID === "est-choose") ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }}
+        />
+      ))}
       {/* #5381: not while the client signs — the phone is in their hands */}
       {signing ? null : <UnsentEdits list={[e]} quiet={held} />}
       {held ? (
@@ -727,7 +751,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
         )
       ) : null}
-      {notes.map((n) => (
+      {notes.filter((n) => !n.hold).map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
       ))}
       {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? (
@@ -974,7 +998,7 @@ function ClientDocSheet({ e, optionId, addonIds, priced }: { e: Estimate; option
   );
 }
 
-function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
+function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /** #5314 */ openMarks?: ReadonlySet<string>; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -986,7 +1010,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
   // C5 (spec 33 П23.9): the client signs on site what they would get by link — the same check first (review C5 №2)
   const [force, setForce] = useState(false);
   const check = beforeSend(store.db, e, { force });
-  const notes = estimateNotes(store.db, e);
+  const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
   const clientLang = estimateLanguage(store.db, e);
@@ -999,7 +1023,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
       <ClientSheet lang={clientLang}>
         <I18nOverride lang={clientLang}>
           <View testID="sign-client-doc" style={{ gap: space[3] }}>
-            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} />
+            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} openMarks={openMarks} />
           </View>
         </I18nOverride>
         <Divider />
@@ -1007,7 +1031,10 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
         <View testID="onsite-sign">
           <SectionTitle title={t("est.signOnSite")} />
         </View>
-        {issues ? (
+        {openMarks?.size ? (
+          // #5314: the choice first — said above with its button, never «Нет цены» here
+          <View testID="sign-after-choice"><T v="body" tone="mut">{t("est.open.sign")}</T></View>
+        ) : issues ? (
           <SendCheck
             id="sign-check"
             issues={issues.issues}
@@ -1065,7 +1092,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url, options: e.doc?.options.length ?? 1 });
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
   const check = beforeSend(store.db, e, { force });
-  const notes = estimateNotes(store.db, e);
+  const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
   /** may it go at all — «do not service» sends nothing (the toast says why), notes hold it until «Всё равно»; its token and link */
   const ready = (): { token: string; url: string; seen: string; resave?: EstimateDoc } | null => {
@@ -1221,6 +1248,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           {issues ? (
             <SendCheck
               id="send-check"
+              onChoose={chooseOf(estimateNotes(store.db, e), close)}
               issues={issues.issues}
               notes={notes}
               canForce={issues.canForce}
@@ -1259,7 +1287,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   );
 }
 
-const NO_ISSUES: SendIssues = { noPrice: [], testPrice: [], gone: [] };
+const NO_ISSUES: SendIssues = { open: [], noPrice: [], testPrice: [], gone: [] };
 /** what the check shows: the lines' issues (C5), else the modules' words until «Всё равно» (C5b, spec 33 П23.11) */
 function linesOrNotes(check: ReturnType<typeof beforeSend>, notes: readonly ModuleNote[], force: boolean): { issues: SendIssues; canForce: boolean } | null {
   if (!check.ok) return check.reason === "lines" ? check : null;
@@ -1298,7 +1326,7 @@ function ModuleNoteCard({ n, readOnly }: { n: ModuleNote & { module: string }; /
   );
 }
 
-const CHECK_WORD = { noPrice: "ue.src.noPrice", testPrice: "ue.check.samplePrices", gone: "ue.src.gone" } as const;
+const CHECK_WORD = { open: "est.open.line", noPrice: "ue.src.noPrice", testPrice: "ue.check.samplePrices", gone: "ue.src.gone" } as const;
 
 /** C5: what stops a send — by kind, icon + word + count and the lines' names (rule 2); a way out in one tap. */
 /** the option a line is in, when there is more than one (a blank name → its number) */
@@ -1309,8 +1337,16 @@ const optionNameOf = (doc: Estimate["doc"]) => (id: string) => {
   return opts[i]?.name.trim() || `#${i + 1}`;
 };
 
-function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
+/** #5314: the way to what is not chosen, straight from the check: the module's own window */
+const chooseOf = (notes: readonly ModuleNote[], close?: () => void) => {
+  const h = notes.find((n) => n.hold)?.hold;
+  return h ? () => { close?.(); router.push(h.href as never); } : undefined;
+};
+function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
   const { t } = useI18n();
+  // #5314: only a choice is missing — the choice is the way out, not a price typed into the estimate
+  const pick = issues.open.length > 0 && onChoose;
+  const onlyOpen = !!pick && issueCount(issues) === issues.open.length;
   return (
     <View testID={id} style={{ gap: space[2] }}>
       <View testID={`${id}-${canForce ? "review" : "blocked"}`}>
@@ -1319,7 +1355,7 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
       {SEND_ISSUE_KINDS.filter((k) => issues[k].length).map((k) => (
         <View key={k} testID={`${id}-${k}`} style={{ gap: space[1] }}>
           <View style={{ flexDirection: "row" }}>
-            <StatusChip status={k === "noPrice" ? "bad" : "warn"} label={`${t(CHECK_WORD[k])} · ${issues[k].length}`} />
+            <StatusChip status={k === "noPrice" || k === "open" ? "bad" : "warn"} label={`${t(CHECK_WORD[k])} · ${issues[k].length}`} />
           </View>
           <T v="caption" tone="mut">
             {issues[k].map((l) => (optionName(l.optionId) ? `${l.name} (${optionName(l.optionId)})` : l.name)).join(", ")}
@@ -1337,12 +1373,12 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
         </View>
       ))}
       <T v="caption" tone="mut">
-        {t(!canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
+        {t(onlyOpen ? "est.open.send" : !canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
       </T>
       <RowView style={{ flexWrap: "wrap" }}>
-        {onEdit ? (
-          <View testID={`${id}-edit`}>
-            <Button label={t("ue.check.edit")} icon="pencil" variant="secondary" onPress={onEdit} />
+        {pick || onEdit ? (
+          <View testID={`${id}-${pick ? "choose" : "edit"}`}>
+            <Button label={t(pick ? "est.open.chooseAll" : "ue.check.edit")} icon={pick ? undefined : "pencil"} variant="secondary" onPress={pick || onEdit!} />
           </View>
         ) : null}
         {canForce ? (

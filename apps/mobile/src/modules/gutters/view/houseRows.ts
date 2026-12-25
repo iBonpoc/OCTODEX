@@ -13,7 +13,8 @@
 import type { DictKey } from "@/i18n";
 import type { PluralBase } from "@/i18n/translate";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
-import { partView, sizeText } from "../prices";
+import { gutterWord } from "../openText";
+import { partView } from "../prices";
 import { dsTotals, type MeasureSpec } from "./spec";
 
 type Tr = (key: DictKey, p?: Record<string, string | number>) => string;
@@ -48,7 +49,7 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
   const colour = (r: MeasureSpec["runs"][number]) => (r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : "");
   const byKind = new Map<string, { title: string; inches: number; runs: MeasureSpec["runs"] }>();
   for (const r of spec.runs) {
-    const title = `${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`;
+    const title = gutterWord(t, r.size, word(`mod.gutters.pr.prof.${r.profile}`, r.profile));
     const cur = byKind.get(title) ?? { title, inches: 0, runs: [] };
     cur.inches += r.backIn;
     cur.runs.push(r);

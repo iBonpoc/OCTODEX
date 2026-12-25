@@ -30,12 +30,13 @@ import { type GuardedUndo, markOf, NO_UNDO, TOO_LATE } from "@/data/undo";
 import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
+import { KEY } from "./deletedLines";
 import { liveUri } from "@/features/photoUri";
 import { rowsNow } from "./canvas/readDrawing";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
-import { hasAny, newDefaultsFit, newDefaultsFromJson, type NewDefaults } from "./canvas/toolDefaults";
+import { hasAny, newDefaultsFit, newDefaultsFromJson, storedDefaults, type NewDefaults } from "./canvas/toolDefaults";
 
-export const KEY = "gutters";
+export { KEY };
 export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay", mNewDefaults: "measurement.newDefaults" } as const;
 
 export interface GutterData {
@@ -522,7 +523,7 @@ const putNewDefaults = (id: string, nd: NewDefaults | null) => (g: GutterData): 
  * window's choices are a few words, it never is).
  */
 export function setNewDefaults(store: ModuleStore, ref: string, nd: NewDefaults): GuardedUndo | null {
-  const v = hasAny(nd) ? newDefaultsFromJson(nd) ?? null : null;
+  const v = hasAny(nd) ? newDefaultsFromJson(storedDefaults(nd)) ?? null : null;
   if (v && !newDefaultsFit(v)) return null;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || JSON.stringify(m.newDefaults ?? null) === JSON.stringify(v)) return null;

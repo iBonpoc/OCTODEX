@@ -849,6 +849,7 @@ export const print = {
  *  the gap between a length label and its line; colours are themes[t].drawing;
  *  a run's guard (a module's drawing, #3352): cross ticks of `part.guard` every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick;
+ *  in 3D (#5149) what stands behind the house is seen through it in its own colour by a thin fine dash (`behindW`, `behindDash` / `behindGap`);
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
  *  «Обвести по фото» (#3557, DS §19а): the photo's ruler — a thin straight line `rulerW`; a point put on the photo — an aim: a ring `aim`
  *  across with four ticks `aimTick`, `rulerW` thick, `drawing.node`; over a photo every mark has an `edgeW` edge of the theme's `bg`
@@ -856,7 +857,14 @@ export const print = {
  *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
  *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+/** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
+ *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.
+ *  The colours of `drawing` stand out from every shade of them by 3 : 1, a wall — from the ground (tested by the module) */
+export const houseInk = {
+  dark: { wall: [0.11, 0.05], upper: [0.15, 0.09], roof: [0.22, 0.16] },
+  light: { wall: [0.06, 0.1], upper: [0.1, 0.135], roof: [0.14, 0.18] },
+} as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

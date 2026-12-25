@@ -6,6 +6,7 @@
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, dsOnGutter, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
+import { dsOpen, runOpen, withoutOpen } from "./undecided";
 import { dsStoriesDown } from "@octo/estimating-engine";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
@@ -955,8 +956,11 @@ export function setRunAttrs(d: Drawing, id: string, patch: Partial<DrawnRun["att
   // its downspouts «как у желоба» follow its colour (founder 09.11): those that had the gutter's colour take the new one
   const paint = (x: { finish?: string; color?: string }) => ((x.finish ?? (x.color ? "painted" : "mill")) === "mill" ? "@mill" : `c:${x.color}`);
   const was = paint(r.attrs), now = paint(attrs);
-  const downspouts = was === now ? d.downspouts : d.downspouts.map((s) =>
-    s.runId === id && paint(s) === was && !MILL_ONLY.has(s.material) ? { ...s, finish: attrs.finish ?? (attrs.color ? "painted" : "mill"), ...(attrs.color ? { color: attrs.color } : {}) } : s);
+  // #5314: «as the gutter» is also «not chosen as the gutter»: one chosen white by itself does not follow a gutter whose white is only working
+  const openWas = runOpen(r.attrs).includes("color"), openNow = runOpen(attrs).includes("color");
+  const follows = (s: DrawnDownspout) => s.runId === id && paint(s) === was && !MILL_ONLY.has(s.material) && dsOpen(s).includes("color") === openWas;
+  const downspouts = was === now && openWas === openNow ? d.downspouts : d.downspouts.map((s) =>
+    follows(s) ? { ...(openWas && !openNow ? withoutOpen(s, "color") : s), finish: attrs.finish ?? (attrs.color ? "painted" : "mill"), ...(attrs.color ? { color: attrs.color } : {}) } : s);
   return { ...d, runs: d.runs.map((x) => (x.id === id ? { ...x, attrs } : x)), downspouts };
 }
 

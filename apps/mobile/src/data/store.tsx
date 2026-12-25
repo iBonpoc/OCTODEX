@@ -36,7 +36,7 @@ import { canArchive, canServe, sameClient } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
-import { leadCols, type LeadPatch } from "@/cloud/leadCols";
+import { leadCols, leadWas, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
 import { changeOrderWriter, coBillInvoices } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
@@ -60,7 +60,7 @@ import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
 import { hasAddress } from "@/features/addressLine";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
-import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
+import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize, unsummed } from "@/features/estimateDoc";
 import { companyTax, salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
@@ -82,6 +82,23 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
 import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
+/** #5387: how often a card the device refused is written again */
+const LAND_AGAIN_MS = 3000;
+/** #5387: only the refused changes in the queue the device holds (refusedHandover.heldOnDevice): their whole record, else as long as they are */
+async function holdOnDevice(groups: readonly RefusedGroup[], still: () => boolean): Promise<void> {
+  for (const whole of [true, false]) {
+    try {
+      const there = parseOutbox(await AsyncStorage.getItem(OUTBOX_KEY));
+      const next = JSON.stringify(heldOnDevice(there, groups, whole));
+      if (still() && next !== JSON.stringify(there)) await AsyncStorage.setItem(OUTBOX_KEY, next);
+      return;
+    } catch {
+      // not the whole: the shorter; not even that: noteSent keeps another window from it
+    }
+  }
+}
+/** money, and a signature: a second try could do it twice */
+const onceOnly = (o: OwnedItem) => isMoneyOp(o, MONEY_KINDS) || /\.(approve|sign|countersign)$/.test(o.op.k);
 const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
@@ -92,11 +109,13 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { withLaterEdits } from "./rejectedForm";
+import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
+import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
+import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, parseOutbox, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -107,7 +126,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseLines, variantWordOf, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -931,7 +950,7 @@ export function StoreProvider({
     changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
   });
   // money changes the server refused (docs/specs/23 §3): kept until «Понятно»
-  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
+  const [rejected, setRejected, rejectedReady, rejectedHealth, rejectedTabs] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -976,6 +995,8 @@ export function StoreProvider({
   const mismatchAt = useRef<number | null>(null);
   const mine = (items: readonly OwnedItem[]) => mineOf(items, whoRef.current);
   // a wipe that came while the outbox was still loading (the start repeat): applied to what the load brings
+  const rejectedRef = useRef(rejected);
+  rejectedRef.current = rejected;
   const rejectedReadyRef = useRef(rejectedReady);
   rejectedReadyRef.current = rejectedReady;
   // the people whose refused changes leave once the list is loaded (more than one: an older deletion still to filter, #911)
@@ -1003,6 +1024,8 @@ export function StoreProvider({
     if (!outboxReady || !forgetOnLoad.current) return;
     const ids = forgetOnLoad.current;
     forgetOnLoad.current = null;
+    // at once too: what reads the ref before the next render (the cards of #5387) must not take the deleted person's
+    outboxRef.current = ids.reduce((l, id) => othersOf(l, id), outboxRef.current);
     setOutbox((prev) => (outboxRef.current = ids.reduce((l, id) => othersOf(l, id), prev)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outboxReady]);
@@ -1049,7 +1072,7 @@ export function StoreProvider({
   /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
    *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
   const takeDropped = () => {
-    const inQueue = new Set(outboxRef.current.map((x) => x.id));
+    const inQueue = new Set(outboxRef.current.filter((x) => !isRefused(x)).map((x) => x.id));
     const gone = [...runTouched.current].filter(([id]) => !inQueue.has(id));
     for (const [id] of gone) runTouched.current.delete(id);
     return gone.map(([, t]) => t);
@@ -1220,6 +1243,7 @@ export function StoreProvider({
   const dropPersonOps = (me: string | null) => {
     if (!outboxReadyRef.current) forgetOnLoad.current = [...(forgetOnLoad.current ?? []), me];
     // a functional update: the latest outbox, also one that is set but not yet rendered
+    outboxRef.current = othersOf(outboxRef.current, me);
     setOutbox((prev) => (outboxRef.current = othersOf(prev, me)));
     // the refused money changes: the deleted person's go, other people's stay (review #263 №2)
     if (!rejectedReadyRef.current) forgetRejectedOnLoad.current = [...(forgetRejectedOnLoad.current ?? []), me];
@@ -1230,16 +1254,25 @@ export function StoreProvider({
   useEffect(() => onSharedForget(dropPersonOps), []);
   // #5152: a sign-out that erases — the refused changes the person was asked about, the queue stays. Kept for the run: «Вернуть» of a card
   // or a list still loading never brings them back
-  const erasedRejected = useRef<{ userId: string; until: number }[]>([]);
-  const dropErased = () =>
+  const erasedRejected = useRef<{ userId: string; until: number; companies?: ReadonlySet<string> }[]>([]);
+  /** #5387: cards still in the queue that are done with (taken away, erased, on the list) */
+  const dropWaitingCards = (gone: (c: RejectedOp) => boolean) => {
+    const left = withoutCards(outboxRef.current, gone);
+    if (left === outboxRef.current) return;
+    outboxRef.current = left;
+    setOutbox((prev) => (outboxRef.current = withoutCards(prev, gone)));
+  };
+  const dropErased = () => {
     setRejected((prev) => {
-      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until), prev);
+      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until, e.companies), prev);
       return kept.length === prev.length ? prev : kept;
     });
+    dropWaitingCards((c) => erasedRejected.current.some((e) => !rejectedAfterErase([c], e.userId, e.until, e.companies).length));
+  };
   useEffect(
     () =>
-      onForgetRejected((userId, until) => {
-        erasedRejected.current.push({ userId, until });
+      onForgetRejected((userId, until, companies) => {
+        erasedRejected.current.push({ userId, until, companies });
         dropErased();
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1248,7 +1281,38 @@ export function StoreProvider({
   useEffect(() => {
     if (rejectedReady && erasedRejected.current.length) dropErased();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rejectedReady, rejected]);
+  }, [rejectedReady, rejected, outboxReady]);
+  // #5387: the cards still in the queue (just refused, or left there by a full device or an app closed in between) go on the list, and
+  // leave the queue once the device has them there: read back, not only «written»
+  const cardsWait = outboxReady && rejectedReady && cardsWaiting(outbox).length > 0;
+  useEffect(() => {
+    if (!cardsWait) return;
+    dropWaitingCards((c) => !freshRejected([c], Date.now()).length);
+    const cards = cardsWaiting(outboxRef.current);
+    if (cards.some((c) => !hasCard(rejected, c))) return setRejected((prev) => withWaiting(prev, cards));
+    let alive = true;
+    const gen = deviceGeneration();
+    const land = async () => {
+      if (!(await rejectedTabs.commit(rejected))) return;
+      const there = parseRejected(await AsyncStorage.getItem(REJECTED_KEY));
+      if (alive && gen === deviceGeneration()) dropWaitingCards((c) => hasCard(there, c));
+    };
+    void land().catch(() => {}); // not read: they stay in the queue until the next try
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardsWait, outbox, rejected]);
+  // the device refused the list (or the queue with the card in it): written again until it lands
+  const queueRefused = outboxHealth.writeFailed;
+  useEffect(() => {
+    if (!cardsWait) return;
+    const again = setInterval(() => {
+      setRejected((prev) => [...prev]);
+      if (queueRefused) setOutbox((prev) => (outboxRef.current = [...prev]));
+    }, LAND_AGAIN_MS);
+    return () => clearInterval(again);
+  }, [cardsWait, queueRefused, setRejected, setOutbox]);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {
@@ -1328,6 +1392,25 @@ export function StoreProvider({
   const flushing = useRef(false);
   /** #4367: the op on its way to the server — from this window, or another window of the web that holds the lock */
   const sendingNow = () => inFlight.current ?? sendingElsewhere();
+  /** #5387: the server refused `item` (out of the queue already): its card is shown, and takes its place in the queue until the list has it
+   *  on the device (refusedHandover.ts). The caller writes the queue once, right after: the op out and the card in are one write.
+   *  `behind` — the later changes built on it that went with it: they must not be left on the device either (one could go over another
+   *  person's newer change) */
+  const refusedOps = useRef(new Map<string, { item: OwnedItem; cards: RejectedOp[]; gone: string[] }>());
+  const refused = useCallback((item: OwnedItem, add: (prev: RejectedOp[]) => readonly RejectedOp[], behind: readonly OwnedItem[] = []) => {
+    const before = rejectedRef.current;
+    const next = [...add(before)];
+    rejectedRef.current = next;
+    // by id and time: an old card may come back as another object (freshRejected takes an expired form off it)
+    const cards = next.filter((x) => !before.some((b) => b.id === x.id && b.at === x.at));
+    deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
+    if (cards.length) {
+      const waits = refusedItem(item.id, cards);
+      refusedOps.current.set(waits.id, { item, cards, gone: behind.map((x) => x.id).filter((id) => id !== item.id) });
+      outboxRef.current = [...outboxRef.current, waits];
+    }
+    setRejected((prev) => [...add(prev)]);
+  }, [setRejected]);
   /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
   const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
@@ -1345,8 +1428,10 @@ export function StoreProvider({
     outboxTabs.pull();
     // sent by a window whose outbox write the device refused (full): gone here too, never sent again (review of #4422 №1)
     const owed = sentOwed();
-    if (owed.length && outboxRef.current.some((x) => owed.includes(x.id))) {
-      outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
+    // #5387: a refused one held back is not sent anyway — it is the only copy of its card
+    const wasSent = (x: OwnedItem) => owed.includes(x.id) && !isRefused(x);
+    if (owed.length && outboxRef.current.some(wasSent)) {
+      outboxRef.current = outboxRef.current.filter((x) => !wasSent(x));
       setOutbox(outboxRef.current);
     }
     // #808: the card of a module whose changes wait says how many wait now (one made after the refusal waits with them)
@@ -1568,7 +1653,7 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => settingsRejected(prev, mod, gone.length, msg, Date.now(), w));
+            refused(item, (prev) => settingsRejected(prev, mod, gone.length, msg, Date.now(), w), gone);
             setOutbox(outboxRef.current);
             // the phone's settings and version of this module are not the server's: no new save until this module is read
             // again — now, not after the whole queue (a live op in it holds the company's reload, review #374 №1)
@@ -1591,7 +1676,7 @@ export function StoreProvider({
             if (left.back) deadOps.current.add(left.back);
             else {
               const rej = rejectedOf(left.card, msg, Date.now(), w, hintOf);
-              if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+              if (rej) refused(left.card, (prev) => keepRejected(prev, rej, Date.now()), left.gone);
               dbRef.current = withFirstClient(dbRef.current, item.op);
               setDb(dbRef.current);
             }
@@ -1608,7 +1693,7 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1619,7 +1704,7 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, "estimate_client_changed");
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1632,7 +1717,7 @@ export function StoreProvider({
             }
             dropped = true;
             const rej = templateRejected(item, msg, Date.now(), w);
-            setRejected((prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
+            refused(item, (prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej], gone);
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1649,7 +1734,7 @@ export function StoreProvider({
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
             dropped = true;
-            setRejected((prev) => itemCostRejected(freshRejected(prev, Date.now()), item, msg, Date.now(), w, supplierTax ? "price.cost.rejSupplierTax" : undefined));
+            refused(item, (prev) => itemCostRejected(freshRejected(prev, Date.now()), item, msg, Date.now(), w, supplierTax ? "price.cost.rejSupplierTax" : undefined));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1661,7 +1746,7 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => groupPriceRejected(prev, gone, msg, Date.now(), w, groupDenied ? "price.group.rejRights" : undefined));
+            refused(item, (prev) => groupPriceRejected(prev, gone, msg, Date.now(), w, groupDenied ? "price.group.rejRights" : undefined), gone);
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1675,15 +1760,15 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => supplierTaxRejected(prev, gone, msg, Date.now(), w));
+            refused(item, (prev) => supplierTaxRejected(prev, gone, msg, Date.now(), w), gone);
             setOutbox(outboxRef.current);
             continue;
           }
           if (item.tries + 1 >= MAX_TRIES) {
             // Will never succeed: drop it and reload the truth from the server. A money change is not dropped
             // silently: it stays as «не записано на сервере» until the person says «Понятно» (docs/specs/23 §3)
-            // #2009: an expense the server refused takes its waiting corrections with it — one card, the expense as it was left
-            const all = withExpenseEdits(outboxRef.current, item, w);
+            // #2009, #5387: a new expense, lead or client refused takes its waiting edits with it — one card, the record as it was left
+            const all = withLaterEdits(outboxRef.current, item, w);
             for (const g of all.gone) {
               opPause.current.delete(g.id);
               deadOps.current.add(g.id);
@@ -1691,7 +1776,7 @@ export function StoreProvider({
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id && !all.gone.includes(x));
             dropped = true;
             const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(all.item, (prev) => keepRejected(prev, rej, Date.now()), all.gone);
           } else {
             outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
           }
@@ -1707,12 +1792,40 @@ export function StoreProvider({
     }
     // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again); the
     // device refused the write — they stay owed in the mark, the next window drops them (review of #4422 №1)
-    if (await outboxTabs.commit(outboxRef.current)) clearSent();
-    else noteSent([...owed, ...sentNow]);
+    let written = await outboxTabs.commit(outboxRef.current);
+    if (stale(gen)) return;
+    // #5387: no room for the cards of what was just refused: the ops themselves, as nobody sends them (refusedHandover.heldBack)
+    const short = written ? [] : outboxRef.current.flatMap((x) => refusedOps.current.get(x.id) ?? []);
+    if (short.length) {
+      const groups: RefusedGroup[] = [];
+      outboxRef.current = outboxRef.current.map((x) => {
+        const r = refusedOps.current.get(x.id);
+        if (!r) return x;
+        const held = holdsShorter(r.item, x) ? heldBack(r.item, r.cards) : x;
+        groups.push({ ...r, waits: held });
+        return held;
+      });
+      setOutbox(outboxRef.current);
+      written = await outboxTabs.commit(outboxRef.current);
+      if (stale(gen)) return;
+      // the queue still does not fit (another change made meanwhile): only the refused ones are changed in what the device holds — not longer
+      if (!written) {
+        await holdOnDevice(groups, () => !stale(gen));
+        if (stale(gen)) return;
+        // it went past persist.ts: taken in as another window's write, else each refused write would merge and write again without end
+        outboxTabs.pull();
+        setOutbox((prev) => (outboxRef.current = [...prev])); // the whole queue again, over it
+      }
+    }
+    refusedOps.current.clear();
+    // not even that: another window must not send a refused payment or signature again. The rest it may: refused again, and what was typed
+    // is nowhere else
+    if (written) clearSent();
+    else noteSent([...owed, ...sentNow, ...short.flatMap((r) => (onceOnly(r.item) ? [r.item.id, ...r.gone] : r.item.op.k === "estimate.save" ? [] : r.gone))]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  }, [setOutbox, setRejected, refused, refresh, sendWaitingPoints, outboxTabs]);
   // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
   // #4557: the round this window runs now (the tick's or anyone's) — `syncNow` waits for it, not skips it
   const flushRun = useRef<Promise<void> | null>(null);
@@ -1745,7 +1858,8 @@ export function StoreProvider({
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
     (id: ID, seen: ID): Promise<PublishLink> =>
-      publishFlow({
+      // #5314: no live link to an estimate whose price waits for a choice (the sheet shows why, in place of the ways to send)
+      dbRef.current.estimates.some((e) => e.id === id && unsummed(e)) ? Promise.resolve({ ok: false, reason: "server" }) : publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
         localToken: () => {
@@ -2139,9 +2253,14 @@ export function StoreProvider({
   const dismissRejected = (id: ID): Undo => {
     const was = rejected.find((x) => x.id === id);
     setRejected((prev) => prev.filter((x) => x.id !== id));
+    dropWaitingCards((c) => c.id === id);
     return markUndo(() => {
       if (!was) return undefined;
       setRejected((prev) => (prev.some((x) => x.id === was.id) ? prev : [...prev, was]));
+      // the device may refuse the list: in the queue too, until it is there (#5387)
+      const waits = refusedItem(was.id, [was]);
+      outboxRef.current = [...outboxRef.current.filter((x) => x.id !== waits.id), waits];
+      setOutbox(outboxRef.current);
       return true;
     });
   };
@@ -2364,7 +2483,7 @@ export function StoreProvider({
     return mutate(
       "lead.update",
       (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-      { k: "lead.update", id, cols: leadCols(patch, l0) },
+      { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
     );
   };
 
@@ -2888,7 +3007,7 @@ export function StoreProvider({
         return mutate(
           "lead.update",
           (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-          { k: "lead.update", id, cols: leadCols(patch, l0) },
+          { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
         );
       },
       closeLead: (id, close, reason, text) => {
@@ -3240,7 +3359,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, ...(prep ? { receiptRaw: prep.uri } : {}), at },
         );
       },
       updateExpense: (id, edit, was) => {
@@ -3567,6 +3686,8 @@ export function StoreProvider({
         const cur = dbRef.current.estimates.find((e) => e.id === id);
         // #5243: the message went to `seen`; the estimate is another client's by now
         if (seen && cur && !sameClient(dbRef.current, seen, cur.customerId)) return NO_UNDO;
+        // #5314: a price that waits for the client's choice — never sent, sent again or queued, whoever asks (the buttons say why)
+        if (cur && unsummed(cur)) return NO_UNDO;
         const customerId = seen ?? cur?.customerId;
         // a revoked token never comes back (the server refuses it too and makes its own)
         const token = (cur?.linkRevokedAt ? undefined : cur?.token) ?? tk ?? newToken();
@@ -3689,6 +3810,7 @@ export function StoreProvider({
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
+        if (unsummed(e)) return NO_UNDO; // #5314: nothing to sign until the client has chosen
         // on site the client signs on an employee's device: only someone who may sign contracts (server: the same)
         if (a.channel === "on_site" && !canCountersign(dbRef.current, dbRef.current.me)) return NO_UNDO;
         if (a.channel === "on_site") a = { ...a, deviceUserId: dbRef.current.me };
@@ -4116,6 +4238,9 @@ export function StoreProvider({
       makeJobOrders: (jobId) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, undo: noop };
+        // #5314: something in the drawing is not chosen — no order (the block says what and leads to the choice)
+        if (modulePurchaseHold(d0, jobId)) return { ids: [], made: 0, undo: noop };
+        const dn = withPurchaseEstimate(d0, jobId);
         // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
         const en = tFor("en");
         const words = {
@@ -4123,7 +4248,7 @@ export function StoreProvider({
           variantSkuNotSet: (w: string) => en("po.variantSkuNotSet", { what: w }),
           attrWord: (attr: string) => variantWordOf(d0, attr, (k) => en(k)),
         };
-        const groups = draftsForJob(d0, jobId, modulePurchaseLines(d0, jobId), keepCosts(d0), words);
+        const groups = draftsForJob(dn, jobId, modulePurchaseLines(d0, jobId), keepCosts(d0), words);
         const job = d0.jobs.find((j) => j.id === jobId);
         const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
         const ids: ID[] = [];
@@ -4149,7 +4274,8 @@ export function StoreProvider({
         const d0 = dbRef.current;
         if (!canEditOrders(role)) return { ok: false, reason: "role" };
         if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
-        const r = decide(d0, jobId, modulePurchaseLines(d0, jobId), what, decision);
+        // #5314: the same needs as the order reads (what was chosen after the estimate was written)
+        const r = decide(withPurchaseEstimate(d0, jobId), jobId, modulePurchaseLines(d0, jobId), what, decision);
         if (!r.ok) return r;
         const { save, gone } = r;
         // nothing was decided and nothing is: as asked already
@@ -4399,6 +4525,8 @@ export function StoreProvider({
       signEstimate: (id, path, seen, shown) =>
         // #5243: another client's by now — the one who signed is not under it
         (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
+        // #5314: nothing to sign until the client has chosen
+        dbRef.current.estimates.some((x) => x.id === id && unsummed(x)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",

@@ -7,8 +7,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
 import { countRejected, countUnsentDrafts, holdsLocalOnly, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
-import { onForgetRejected } from "../src/data/outboxOwner";
-import { moduleRejected, tariffRejected } from "../src/data/outboxRejected";
+import { onForgetRejected, type OwnedItem } from "../src/data/outboxOwner";
+import { moduleRejected, rejectedAfterErase, tariffRejected, type RejectedOp } from "../src/data/outboxRejected";
+import { saidLeft } from "../src/cloud/membershipSync";
+import { cardsWaiting, heldBack, refusedItem, withWaiting } from "../src/data/refusedHandover";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -350,10 +352,97 @@ describe("unit:signOutWipe — drafts not saved, asked about before the sign-out
     expect(b.m.has(SIGNOUT_DRAFTS_KEY)).toBe(false);
     expect(b.m.has("octo.drafts.v1.c1.u1")).toBe(true);
   });
-  it("removed from a company (A2): nobody was asked — its drafts stay", async () => {
+  it("removed from a company (A2), the server has not said so of it — its drafts stay", async () => {
     const { m, s } = three();
     await wipeLeftCompanies(me, { signedIn: () => me, pauseMs: 0, active: () => new Set(["c1"]), s });
     expect([...m.keys()].sort()).toEqual(["octo.drafts.v1.c1.u1", "octo.drafts.v1.c2.u1", "octo.drafts.v1.demo"]);
+  });
+});
+
+describe("unit:signOutWipe — #5387: a company the person is no longer in leaves nothing here", () => {
+  const REJ = "octo.cloud.v1.rejected";
+  const OUT = "octo.outbox.v1";
+  const card = (id: string, userId: string | null, companyId: string) => ({ id, ...(userId ? { owner: { userId, companyId } } : {}), kind: "lead.add", what: "change", href: "/leads", error: "no", at: "2026-12-24T10:00:00Z" }) as RejectedOp;
+  const op = { id: "op", op: { k: "lead.add", id: "l" }, at: "", tries: 0, owner: { userId: me, companyId: "c2" } };
+  const phone = () =>
+    mem({
+      "octo.drafts.v1.c1.u1": "[1]", "octo.drafts.v1.c2.u1": "[1]", "octo.drafts.v1.c2.u2": "[1]", "octo.drafts.v1.demo": "[1]",
+      "octo.broken.octo.drafts.v1.c2.u1.1700000000000": "x",
+      [REJ]: JSON.stringify([card("mine-1", me, "c1"), card("mine-2", me, "c2"), card("theirs", "u2", "c2"), card("nobody", null, "")]),
+      [OUT]: JSON.stringify([refusedItem("w", [card("wait-2", me, "c2")]), refusedItem("t", [card("wait-t", "u2", "c2")]), op]),
+    });
+  const run = (s: WipeStore, over: object = {}) =>
+    wipeLeftCompanies(me, { signedIn: () => me, pauseMs: 0, active: () => new Set(["c1"]), left: async () => new Set(["c2"]), s, ...over });
+  const cards = (m: Map<string, string>) => (JSON.parse(m.get(REJ)!) as { id: string }[]).map((x) => x.id);
+  const queue = (m: Map<string, string>) => (JSON.parse(m.get(OUT)!) as { id: string }[]).map((x) => x.id);
+
+  it("the server says «not in it»: the drafts (their copies too) and the refused changes of that company go; the other company's and another person's stay, the queue's changes too", async () => {
+    const { m, s } = phone();
+    const asked: string[][] = [];
+    await run(s, { left: async (ids: string[]) => (asked.push(ids), new Set(["c2"])) });
+    expect(asked).toEqual([["c2"]]);
+    expect([...m.keys()].filter((k) => k.includes("drafts")).sort()).toEqual(["octo.drafts.v1.c1.u1", "octo.drafts.v1.c2.u2", "octo.drafts.v1.demo"]);
+    expect(cards(m)).toEqual(["mine-1", "theirs", "nobody"]);
+    expect(queue(m)).toEqual(["refused-t", "op"]);
+  });
+  it("the kept copy of an unreadable list goes too when it names only that company and me", async () => {
+    const copy = (n: number) => `octo.broken.octo.cloud.v1.rejected.${n}`;
+    const of = (...cs: string[]) => cs.map((c) => JSON.stringify({ id: "a", owner: { userId: me, companyId: c } })).join(",") + ",{";
+    const { m, s } = mem({ [copy(1)]: of("c1"), [copy(2)]: of("c1", "c2"), [copy(3)]: "{", "octo.drafts.v1.c1.u1": "[]" });
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => new Set(x), s, pauseMs: 0 });
+    expect([...m.keys()].sort()).toEqual([copy(2), copy(3)]);
+    // nothing else of that company is here: the server is asked for the copy's sake too
+    const gone = "00000000-0000-4000-8000-0000000000c1";
+    const only = mem({ [copy(1)]: of(gone) });
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => new Set(x), s: only.s, pauseMs: 0 });
+    expect([...only.m.keys()]).toEqual([]);
+  });
+  it("a copy with a broken company in it, or one that cannot be read, stops nothing: the server is asked of real ids only, the rest goes", async () => {
+    const copy = (n: number) => `octo.broken.octo.cloud.v1.rejected.${n}`;
+    const asked: string[][] = [];
+    const { m, s } = mem({ [copy(1)]: `[{"owner":{"userId":"${me}","companyId":"c\uFFFD"}},{`, [copy(2)]: "too long to read", "octo.cloud.v1.c1.u1": cache(me), "octo.drafts.v1.c1.u1": "[]" });
+    const getItem = async (k: string) => {
+      if (k === copy(2)) throw new Error("row too big");
+      return s.getItem(k);
+    };
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => (asked.push(x), new Set(x)), s: { ...s, getItem }, pauseMs: 0 });
+    expect(asked).toEqual([["c1"]]);
+    expect([...m.keys()].sort()).toEqual([copy(1), copy(2)]);
+  });
+  it("no network, an error, or an answer that says nothing of it (an empty list of companies too): nothing of it goes", async () => {
+    for (const over of [
+      { left: async () => Promise.reject(new Error("offline")) },
+      { left: async () => new Set() },
+      { left: async () => new Set(), active: () => new Set<string>() },
+      { left: undefined },
+    ]) {
+      const { m, s } = phone();
+      const before = [...m];
+      await run(s, over);
+      expect([...m]).toEqual(before);
+    }
+  });
+  it("back in the company by the time the answer came, or another person signed in: nothing goes", async () => {
+    const { m, s } = phone();
+    const now = new Set(["c1"]);
+    await run(s, { active: () => now, left: async () => (now.add("c2"), new Set(["c2"])) });
+    expect(cards(m)).toHaveLength(4);
+    let who = me;
+    await run(s, { signedIn: () => who, left: async () => ((who = "u2"), new Set(["c2"])) });
+    expect(cards(m)).toHaveLength(4);
+    expect(m.has("octo.drafts.v1.c2.u1")).toBe(true);
+  });
+  it("nothing of a left company here: the server is not asked", async () => {
+    const { s } = mem({ "octo.drafts.v1.c1.u1": "[1]" });
+    let asked = 0;
+    await run(s, { left: async () => (asked++, new Set()) });
+    expect(asked).toBe(0);
+  });
+  it("saidLeft: his row switched off or deleted — left; active, invited, no row or a broken row — not", () => {
+    const row = (company_id: unknown, status: unknown, deleted_at: string | null = null) => ({ company_id, status, deleted_at });
+    expect([...saidLeft([row("a", "disabled"), row("b", "deleted"), row("c", "active", "2026-01-01"), row("d", "active"), row("e", "invited")])]).toEqual(["a", "b", "c"]);
+    expect([...saidLeft([row("a", "deleted", "2026-01-01"), row("a", "active")])]).toEqual([]);
+    for (const x of [[], null, {}, [row("a", "disabled"), row(null, "disabled")], [row("a", "disabled"), null]]) expect([...saidLeft(x)]).toEqual([]);
   });
 });
 
@@ -431,6 +520,73 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
     const { s } = mem({});
     expect(await countRejected(me, { ...s, getItem: async () => { throw new Error("read"); } })).toBeNull();
     expect(await countRejected(me, mem({ [REJ]: "{broken" }).s)).toBe(0);
+  });
+  it("#5387: a kept copy of an unreadable list goes with the choice; one that names another person stays, and a plain sign-out leaves both", async () => {
+    const mine = `octo.broken.${REJ}.${ASKED + 5000}`;
+    const shared = `octo.broken.${REJ}.${ASKED - 5000}`;
+    const init = { [mine]: `[${JSON.stringify(card("a", me))},{`, [shared]: `[${JSON.stringify(card("a", me))},${JSON.stringify(card("z", "u2"))},{` };
+    const plain = mem(init);
+    await wipeAfterSignOut(me, { ...nobody, s: plain.s });
+    expect([...plain.m.keys()].sort()).toEqual([mine, shared].sort());
+    const { m, s } = mem({ ...init, ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect([...m.keys()]).toEqual([shared]);
+  });
+  it("#5387: a copy cut in the middle of an owner, not readable, or one that names nobody (whose it is, is not known) stays; the wipe still ends", async () => {
+    const now = Date.now();
+    const copy = (n: number) => `octo.broken.${REJ}.${now - n}`;
+    const { m, s } = mem({ [copy(1)]: `[${JSON.stringify(card("a", me))},{"owner":{"userId":"u2`, [copy(2)]: "x", [copy(3)]: "{", [copy(4)]: `[${JSON.stringify(card("a", me))},{"id":"z","owner":{"us`, [SIGNOUT_WIPE_KEY]: me, ...chosen });
+    const getItem = async (k: string) => {
+      if (k === copy(2)) throw new Error("row too big");
+      return s.getItem(k);
+    };
+    await wipeSignOutIfPending(null, { ...s, getItem });
+    expect([...m.keys()].sort()).toEqual([copy(1), copy(2), copy(3), copy(4)].sort());
+  });
+  it("#5387: a change held back and made a card again after a restart is judged by when it was refused, in the queue and on the list", async () => {
+    const held = (id: string, at: string, lead: string) => ({ id, op: { k: "Lead.add", id: lead, name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at, tries: 4, owner: { userId: me, companyId: "c1" } });
+    const before = held("h1", "2026-12-20T10:00:00Z", "l1");
+    const after = held("h2", "2026-12-22T10:00:05Z", "l2");
+    const { m, s } = mem({ "octo.outbox.v1": JSON.stringify([before, after]), ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s });
+    expect((JSON.parse(m.get("octo.outbox.v1")!) as { id: string }[]).map((x) => x.id)).toEqual(["h2"]);
+    // the app started first and put it on the list
+    const onList = mem({ [REJ]: JSON.stringify(cardsWaiting([{ ...before, id: "h3" }, { ...after, id: "h4" }] as never)), ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s: onList.s });
+    expect(JSON.parse(onList.m.get(REJ)!)).toHaveLength(1);
+    expect(onList.m.get(REJ)).toContain("l2");
+  });
+  it("#5387: waiting when the person was asked, refused after it on a full device, a restart: stays; also one let out of its «Отменить» window (dated 1970)", async () => {
+    const at = new Date(ASKED + 5000).toISOString();
+    const late = { ...card("c", me), at } as never;
+    for (const made of ["2026-12-20T10:00:00.000Z", new Date(0).toISOString()]) {
+      const op = { id: `w-${made}`, op: { k: "lead.add", id: "l1", name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at: made, tries: 4, owner: { userId: me, companyId: "c1" } } as never as OwnedItem;
+      const onDisk = JSON.stringify([heldBack(op, [late])]);
+      expect(onDisk).toHaveLength(JSON.stringify([op]).length);
+      // another id: as after a restart, nothing is remembered of it
+      const { m, s } = mem({ "octo.outbox.v1": onDisk.replace(`w-${made}`, `r-${made}`), ...chosen });
+      await wipeAfterSignOut(me, { ...nobody, s });
+      expect(JSON.parse(m.get("octo.outbox.v1")!)).toHaveLength(1);
+    }
+  });
+  it("#5387: a kept copy is counted in the window; one with a refusal later than the question stays", async () => {
+    const k = `octo.broken.${REJ}.${ASKED}`;
+    const { s } = mem({ [k]: `[${JSON.stringify(card("a", me))},{` });
+    expect(await countRejected(me, s, ASKED)).toBe(1);
+    const { m, s: s2 } = mem({ [k]: `[${JSON.stringify(card("a", me))},${JSON.stringify(card("b", me, "c1", { at: "2026-12-22T10:00:05Z" }))},{`, ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s: s2 });
+    expect([...m.keys()]).toEqual([k]);
+  });
+  it("#5387: …and with a card of the same record refused after the question behind it: that one stays", async () => {
+    const at = "2026-12-20T10:00:00Z";
+    const held = { id: "h5", op: { k: "Lead.update", id: "l1", cols: { message: "old" } }, at, tries: 4, owner: { userId: me, companyId: "c1" } };
+    const late = (when: string) => refusedItem("x", [card("chg-u1-c1-lead-l1", me, "c1", { at: when }) as never]);
+    const judged = (when: string) => rejectedAfterErase(cardsWaiting([held, late(when)] as never), me, ASKED).length;
+    expect(judged("2026-12-22T10:00:05Z")).toBe(1);
+    expect(judged("2026-12-21T10:00:00Z")).toBe(0);
+    // the late one is on the list already
+    const list = withWaiting([card("chg-u1-c1-lead-l1", me, "c1", { at: "2026-12-22T10:00:05Z" }) as never], cardsWaiting([{ ...held, id: "h6" }] as never));
+    expect(rejectedAfterErase(list, me, ASKED)).toHaveLength(1);
   });
   it("a kept copy of an unreadable list goes after 30 days, on any start; a fresh one and the outbox's copy stay", async () => {
     const at = (days: number) => Date.now() - days * 86_400_000;

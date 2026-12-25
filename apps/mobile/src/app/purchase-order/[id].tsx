@@ -36,8 +36,16 @@ import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
 import { ButtonPair } from "@/ui/pairs";
 
+/** #5314: a new order opened from a job: the job and its address are in it */
+function blankOf(db: { jobs: { id: string; propertyId?: string | null }[]; properties: { id: string; address: string; city?: string | null }[] }, jobId?: string): Partial<PurchaseOrder> {
+  const job = jobId ? db.jobs.find((j) => j.id === jobId) : undefined;
+  if (!job) return {};
+  const a = db.properties.find((x) => x.id === job.propertyId);
+  return { jobId: job.id, ...(a ? { deliverTo: [a.address, a.city].filter(Boolean).join(", ") } : {}) };
+}
+
 export default function PurchaseOrderScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, job: forJob } = useLocalSearchParams<{ id: string; job?: string }>();
   const store = useStore();
   const { db, role } = store;
   const { t, money } = useI18n();
@@ -45,7 +53,7 @@ export default function PurchaseOrderScreen() {
   // «new» — an order for stock made on the first «Сохранить» / «Отправить» (not on opening: no empty numbered orders —
   // review SUP2-б №4)
   const isNew = id === "new";
-  const [blank] = useState<PurchaseOrder>(() => ({ id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), lines: [] }));
+  const [blank] = useState<PurchaseOrder>(() => ({ ...blankOf(db, forJob), id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), lines: [] }));
   const stored = (db.purchaseOrders ?? []).find((x) => x.id === (isNew ? blank.id : id));
   const found = stored ?? (isNew ? blank : undefined);
   const [o, setO] = useState<PurchaseOrder | undefined>(found);

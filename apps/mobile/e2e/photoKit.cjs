@@ -2,7 +2,7 @@
  * A picture of a roof on the canvas of Gutters and what is drawn over it (#3557): the steps the specs 3560–3562 share.
  * `photoKit(h, shot)` — finders by testID, waits on a condition, a stroke between two points of the PICTURE (its own pixels, 240×520), the length window.
  */
-const { sheetGone, canvasAt, setPick } = require("./gutters.cjs");
+const { sheetGone, canvasAt, pickAttr } = require("./gutters.cjs");
 const { settle } = require("./settle.cjs");
 const { roofPng } = require("./roofPng.cjs");
 const KEY = "octo.db.v5";
@@ -26,7 +26,7 @@ exports.photoKit = (h, SHOT = ROOF) => {
   };
   const newCanvas = async () => {
     await tid("draw-ask").waitFor({ timeout: 8000 });
-    await setPick(p, "draw-ask-size-pick", "6");
+    for (const [id, key] of [["profile", "k"], ["size", "6"], ["color", "white"], ["ds-kind", "rectPlain"], ["ds-size", "2x3"], ["ds-color", "@run"]]) await pickAttr(p, `open-${id}`, key);
     await tid("draw-ask-start").getByRole("button").click();
     await sheetGone(p);
     await tid("draw-plan-start").waitFor({ timeout: 8000 });

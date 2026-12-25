@@ -8,11 +8,11 @@
  * The button: no lines of it anywhere → «Смета»; the measurement changed since (status draft) → «Обновить смета»;
  * nothing changed (ready) → «Открыть смету». No lead and no property → «Сделать заявкой» first (an estimate needs a client).
  */
-import { computeGutterParts, ENGINE_VERSION, GUTTER_PARTS_VERSION, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, dec, ENGINE_VERSION, GUTTER_PARTS_VERSION, type PartQty } from "@octo/estimating-engine";
 import type { DocAttachPage } from "@/features/docPages";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
-import { estimateTitle, exemptDoc, namesHidden, newDoc, titleToSave, uid } from "@/features/estimateDoc";
+import { estimateTitle, exemptDoc, namesHidden, newDoc, noPriceMark, titleToSave, uid } from "@/features/estimateDoc";
 import { companyTax } from "@/features/estimateTax";
 import { SECTIONS_MAX, SECTION_TITLE_MAX } from "@octo/estimating-engine";
 import { moduleActive, type ModuleEstimateStore } from "../registry";
@@ -21,9 +21,11 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
-import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
-import { drawingOf } from "./canvas/readDrawing";
+import { drawingOf, drawnNow } from "./canvas/readDrawing";
+import { countOfDrawing } from "./drawingCount";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
 import { appendixIdOf } from "./docAppendix";
@@ -31,15 +33,10 @@ import { lastWritten } from "./estimateVersion";
 import { uuidV5 } from "./uuid5";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
+export { deletedKeys, ofMeasurement, sectionIdOf } from "./deletedLines";
 
 const SIGNED = new Set<Estimate["status"]>(["awaiting_countersign", "approved"]);
 
-const sourceOf = (l: { source?: unknown }) => (l.source && typeof l.source === "object" ? (l.source as Partial<LineSource>) : undefined);
-/** a line «Смета» of this measurement wrote */
-export const ofMeasurement = (l: { source?: unknown }, measurementId: string) => {
-  const s = sourceOf(l);
-  return !!s && s.module === KEY && s.measurementId === measurementId;
-};
 const hasLinesOf = (e: Estimate, measurementId: string) => !!e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)));
 
 /** every estimate with this measurement's lines, whatever its status */
@@ -95,8 +92,6 @@ export function autoEstimate(db: Pick<DB, "estimates"> & Partial<Pick<DB, "modul
   return db.estimates.find((e) => e.id === a.estimateId)?.status === "draft";
 }
 
-/** the measurement's own section in an option (spec 70 §4.3: «Gutters» — the measurement's lines; a person's own lines outside it) */
-export const sectionIdOf = (measurementId: string) => `${KEY}:${measurementId}`.slice(0, 64);
 /** the option with the measurement's section (put first once, when its lines first come) and its lines without a section put in it */
 function withSection<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, title: string): O {
   if (!o.lines.some((l) => ofMeasurement(l, measurementId))) return o;
@@ -135,8 +130,21 @@ export function measurementsOfEstimate(data: unknown, e: Pick<Estimate, "doc">):
 export function staleMeasurements(db: Pick<DB, "estimates" | "moduleData">, e: Estimate): MeasurementRow[] {
   const g = gutterData(db);
   return g.measurements.filter(
-    (m) => m.status === "draft" && hasLinesOf(e, m.id) && g.elements.some((x) => x.measurementId === m.id && x.kind === "run") && estimateOfMeasurement(db, m.id)?.id === e.id,
+    (m) => (m.status === "draft" || answeredSince(db, e, m.id)) && hasLinesOf(e, m.id) && g.elements.some((x) => x.measurementId === m.id && x.kind === "run") && estimateOfMeasurement(db, m.id)?.id === e.id,
   );
+}
+
+/**
+ * #5314 (fifth review №4): the estimate still has lines that wait for a choice, and the drawing waits for none — the answer came another way
+ * (a conflict of versions took the measurement's «ready» from the server with the answered drawing). The estimate is behind its drawing
+ * whatever the measurement's status says: «Обновить». A signed estimate is never changed (its order is counted from the drawing itself).
+ */
+export function answeredSince(db: Partial<Pick<DB, "moduleData">>, e: Pick<Estimate, "doc" | "status"> | undefined, measurementId: string): boolean {
+  if (!e || SIGNED.has(e.status) || !("moduleData" in db)) return false;
+  const waits = (e.doc?.options ?? []).some((o) => o.lines.some((l) => ofMeasurement(l, measurementId) && !sourceOf(l)?.gone && waitedForChoice(l)));
+  if (!waits) return false;
+  const d = countOfDrawing(drawingOf(gutterData(db), measurementId), undefined);
+  return d.runs.length > 0 && d.open.length === 0;
 }
 
 /** `was` is an older parts rule than `now` (GUTTER_PARTS_VERSION, not the core's ENGINE_VERSION: a core change must not mark every estimate) (dotted numbers: 0.1.3 < 0.1.10 < 0.2.0); none or unreadable — not older (an old line has no version: nobody knows, nothing is said) */
@@ -150,13 +158,28 @@ export function engineOlder(was: unknown, now: string = GUTTER_PARTS_VERSION): b
   return false;
 }
 
+const sum = (a: string, b: string) => {
+  try {
+    return dec(a).add(dec(b)).toString();
+  } catch {
+    return a;
+  }
+};
+
 /** what the module wrote, key → quantity (П23.1 `source`), of one option's lines of this measurement; lines kept by hand («gone») are not the module's */
 function writtenQty(lines: readonly { source?: unknown }[], measurementId: string): Map<string, string> {
   const out = new Map<string, string>();
+  const plain = new Set<string>();
   for (const l of lines) {
     const s = sourceOf(l);
     if (!ofMeasurement(l, measurementId) || !s || s.gone || typeof s.key !== "string") continue;
-    out.set(s.key, String(s.qty));
+    // #5314: a part may stand in several lines (the gutters of a line that waited, the rest of the part): together they are what was written;
+    // a second line of the same is a person's copy, never counted
+    const held = Array.isArray(s.els) && s.els.length > 0;
+    if (!held && plain.has(s.key)) continue;
+    if (!held) plain.add(s.key);
+    const was = out.get(s.key);
+    out.set(s.key, was === undefined ? String(s.qty) : sum(was, String(s.qty)));
   }
   return out;
 }
@@ -215,15 +238,22 @@ const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: u
  *  measurement (not «gone»), a price now that is another */
 function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>): EstimateDoc["options"][number]["lines"][number] | null {
   const s = sourceOf(l);
-  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || l.unitPriceCents !== s.priceCents) return null;
+  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string") return null;
   const n = now.get(s.key);
-  if (!n || n.unitPriceCents === l.unitPriceCents) return null;
-  const { noPrice: _np, testPrice: _tp, variant: _v, ...src } = s as LineSource;
+  if (!n) return null;
+  // #5314: what the price waits for is the list's too (a colour priced apart yesterday, one price for every colour today): the mark and the
+  // price always say the same — an open line has no price of the list, a priced one waits for nothing
+  const { noPrice: _np, testPrice: _tp, variant: _v, open: was, ...src } = s as LineSource;
+  const waits = n.source.open?.length ? { open: n.source.open } : {};
+  const moved = (was ?? []).join() !== (n.source.open ?? []).join();
+  // a price typed by hand stays; only what it waits for is said anew
+  if (l.unitPriceCents !== s.priceCents || (s as LineSource).by?.p === l.unitPriceCents) return moved ? ({ ...l, source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } as typeof l) : null;
+  if (n.unitPriceCents === l.unitPriceCents && !moved) return null;
   // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
   const out = {
     ...l,
     unitPriceCents: n.unitPriceCents,
-    source: { ...src, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
+    source: { ...src, ...waits, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
   } as typeof l;
   // the cost the list gives now; none given (who does not see costs gets the list without them — review №3) — the line keeps its own
   if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
@@ -323,55 +353,23 @@ export type EstimateAction =
   | { kind: "update"; estimateId: string }
   | { kind: "open"; estimateId: string; signed?: true };
 
+/**
+ * #5314: a choice made from the estimate («Выбрать») counts a DRAFT again at once. A sent one is what the client has in hand: it is never turned
+ * into a draft by itself — its own way («Замер изменился» → «Обновить», asked) makes the new version; a signed one is never changed.
+ */
+export function recountsNow(db: Pick<DB, "estimates">, measurementId: string): boolean {
+  return estimateOfMeasurement(db, measurementId)?.status === "draft";
+}
+
 /** what the estimate button does for a measurement now */
 export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): EstimateAction {
   if (!m || !hasElements) return { kind: "none" };
   const e = estimateOfMeasurement(db, m.id);
   if (e && SIGNED.has(e.status)) return { kind: "open", estimateId: e.id, signed: true };
   // an estimate the engine computed in an older version is updated too, though the drawing is as it was (#1165)
-  if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
+  if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) && !answeredSince(db, e, m.id) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
   if (!m.leadId && !m.propertyId) return { kind: "needLead" };
   return { kind: "make" };
-}
-
-/**
- * #536 (founder 18.12, answer A): a line of the measurement a person deleted is not written again by «Обновить». The module's
- * section of the measurement keeps `keys` — the parts the module wrote at its last «Смета / Обновить» (and those deleted since);
- * a key there with no line of it in the option is one a person deleted (only a person removes lines between two updates; the
- * toast «Вернуть» puts the line back with its key — then it is not deleted). Kept in the stored document only: the client's
- * reads take a section's known fields (app.client_sections). No section (an older estimate, 40 sections) — nothing is kept,
- * the line comes back as before; an estimate written before #536 learns its keys at its first «Обновить».
- */
-type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & { keys?: unknown };
-const KEYS_MAX = 400;
-const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
-  const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
-  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId))?.sectionId;
-  const id = held ?? sectionIdOf(measurementId);
-  return secs.find((x) => x?.id === id && x.module === KEY);
-};
-const keysOf = (x: ModuleSection | undefined): string[] => (Array.isArray(x?.keys) ? x!.keys.filter((k): k is string => typeof k === "string") : []);
-/** an extension's key without its colour (#4164, as resyncLines): the extension a person deleted before its line had a colour is
- *  the same part as a coloured one now; any other part is matched by its whole key only */
-const extNoColour = (key: string) => {
-  const ps = key.split("|");
-  return ps[0] === "ea" && ps.includes("part=extension") ? ps.filter((x) => !x.startsWith("color=")).join("|") : undefined;
-};
-/** a new line is of a part a person deleted: its key, or an extension's key without its colour */
-const isDeleted = (gone: ReadonlySet<string>, key: unknown) => {
-  if (typeof key !== "string") return false;
-  const base = extNoColour(key);
-  return gone.has(key) || (!!base && gone.has(base));
-};
-/** the keys of this measurement's lines in the option; `live` — without the lines marked «нет в замере» (`gone`): a person who
- *  deletes one only cleans up a part already gone from the drawing — when it is drawn again, it comes back (review #536 №1) */
-const keysIn = (lines: readonly { source?: unknown }[], measurementId: string, live = false) =>
-  new Set(lines.filter((l) => ofMeasurement(l, measurementId) && !(live && sourceOf(l)?.gone)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string"));
-/** the parts of the measurement a person deleted from this option (#536) */
-export function deletedKeys(o: EstimateDoc["options"][number], measurementId: string): Set<string> {
-  const here = keysIn(o.lines, measurementId);
-  if (!here.size) return new Set();
-  return new Set(keysOf(sectionOf(o, measurementId)).filter((k) => !here.has(k)));
 }
 
 /**
@@ -381,13 +379,21 @@ export function deletedKeys(o: EstimateDoc["options"][number], measurementId: st
  * (review M8b №5). A line someone deleted does not come back (#536, spec П23.8б); all the measurement's lines deleted
  * from the estimate — as before #536 (the first option gets them again).
  */
-export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string): EstimateDoc {
-  const sec = (d: EstimateDoc): EstimateDoc => (section ? { ...d, options: d.options.map((o) => withKeys(withSection(o, measurementId, section), measurementId, dropped.get(o.id))) } : d);
-  const dropped = new Map<string, Set<string>>();
+export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string, onRecounted?: (r: Recounted[]) => void, drawing?: DrawingCount): EstimateDoc {
+  const sec = (d: EstimateDoc): EstimateDoc => ({ ...d, options: d.options.map((o) => withKeys(section ? withSection(o, measurementId, section) : o, measurementId, memo.get(o.id))) });
+  const memo = new Map<string, Memo>();
+  const other = (l: ModuleLine) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId);
+  const sync = <O extends EstimateDoc["options"][number]>(o0: O): O => {
+    const o = withLots(o0, measurementId);
+    const gone = deletedOf(o, measurementId, o0);
+    const r = resyncAll(o.lines as ModuleLine[], next, other, catalog, gone, drawing);
+    memo.set(o.id, { keys: new Set([...gone.keys, ...r.dropped]), gone: r.gone, hq: r.hq });
+    if (r.recounted.length) onRecounted?.(r.recounted);
+    return { ...o, lines: r.lines as typeof o.lines };
+  };
   if (!prev) {
     const d = fresh();
-    if (d.options[0]) dropped.set(d.options[0].id, new Set());
-    return sec({ ...d, options: d.options.map((o, i) => (i === 0 ? { ...o, lines: [...(next as EstimateDoc["options"][number]["lines"])] } : o)) });
+    return sec({ ...d, options: d.options.map((o, i) => (i === 0 ? sync(o) : o)) });
   }
   const touched = prev.options.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)));
   return sec({
@@ -396,22 +402,28 @@ export function docWithLines(prev: EstimateDoc | undefined, next: readonly Modul
       const mine = o.lines.some((l) => ofMeasurement(l, measurementId));
       // no option has lines of it (they were all removed by hand): the first option gets them again
       if (!mine && (touched || i > 0)) return o;
-      const gone = deletedKeys(o, measurementId);
-      dropped.set(o.id, gone);
-      const nextHere = gone.size ? next.filter((n) => !isDeleted(gone, sourceOf(n)?.key)) : next;
-      const out = resyncLines(o.lines as ModuleLine[], nextHere, (l) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId), catalog);
-      return { ...o, lines: out as typeof o.lines };
+      return sync(o);
     }),
   });
 }
+interface Memo { keys: Set<string>; gone: Pin[]; hq: HandQty[] }
 
-/** the module's section of the measurement remembers what the module wrote now and what a person deleted (#536) */
-function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, gone: Set<string> | undefined): O {
+/** the module's section of the measurement remembers what the module wrote now and what a person deleted (#536; #5314 — of the lines that
+ *  waited for a choice too, with their hand quantities) */
+function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, m: Memo | undefined): O {
   // an option «Обновить» did not look at keeps what it remembers
-  const x = gone ? sectionOf(o, measurementId) : undefined;
-  if (!x || !Array.isArray(o.sections)) return o;
-  const keys = [...new Set([...keysIn(o.lines, measurementId, true), ...(gone ?? [])])].slice(0, KEYS_MAX);
-  return { ...o, sections: (o.sections as ModuleSection[]).map((s) => (s === x ? { ...s, keys } : s)) };
+  const x = m ? sectionOf(o, measurementId) : undefined;
+  if (!m || !x || !Array.isArray(o.sections)) return o;
+  const keys = [...new Set([...keysIn(o.lines, measurementId, true), ...m.keys])].slice(0, KEYS_MAX);
+  const pins = [...pinsIn(o.lines, measurementId), ...m.gone].slice(0, PINS_MAX);
+  const hq = m.hq.slice(0, PINS_MAX);
+  return { ...o, sections: (o.sections as ModuleSection[]).map((s) => {
+    if (s !== x) return s;
+    const { pins: _p, hq: _h, w: _w, ...rest } = s as ModuleSection & { openQty?: unknown; w?: unknown };
+    delete rest.openQty;
+    // the marks only beside the memory they guard (an estimate with nothing that waited keeps none)
+    return { ...rest, keys, ...(pins.length ? { pins, w: writtenMarks(o.lines, measurementId) } : {}), ...(hq.length ? { hq } : {}) };
+  }) };
 }
 
 /** the measurement's drawing as the estimate's attached page (spec 33 П24.7, S6g; #705): this measurement's page is
@@ -465,7 +477,7 @@ export interface MakeInput {
 }
 
 export type MakeResult =
-  | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true }
+  | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true; /** #5314: hand quantities that gave way to the drawing's */ recounted?: Recounted[] }
   /** off: the module is not active (О2); signed: never changed; noClient: no lead or property this person can make an estimate for */
   | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" };
 
@@ -547,11 +559,12 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
   const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
+  const recounted: Recounted[] = [];
   // #5154: a NEW estimate takes the company's sales tax (a tax-exempt client — none); one already saved without a document (an old
   // quick estimate) comes here too and gets no tax it did not have
   const taxFree = db.customers.find((c) => c.id === target?.customerId)?.taxExempt;
   const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, e ? undefined : companyTax(db.company)), taxFree);
-  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section);
+  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), countOfDrawing(drawnNow(x.m, x.elements), db.company?.modules?.gutters?.settings));
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
   const doc = x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined);
@@ -571,6 +584,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
     estimateId,
     updated: to.kind === "own",
     ...(to.kind === "join" ? { joined: true as const } : {}),
+    ...(recounted.length ? { recounted } : {}),
     // the estimate, the measurement a draft again («Смета» stays in reach; the revision itself is history, it stays) and
     // the lead's new client: all of them go back or none (DS §15.2)
     undo: undoAll(store, [t.undo, undoReady, undoSave]),
@@ -587,7 +601,7 @@ export function estimatesOn(db: Pick<DB, "estimates">, measurementId: string): {
 
 /**
  * The estimate's lines of this measurement become ordinary lines (#2013, director's option Б): the same name, quantity, price, cost —
- * only the module's mark goes (no «Из замера», no «Обновить из замера» to a measurement that is gone). The drawing's page in the
+ * only the module's mark goes («нет цены» stays, as the core's own; no «Из замера», no «Обновить из замера» to a measurement that is gone). The drawing's page in the
  * document is a picture of what was counted (withMeasurementPage): it stays. The same document back when nothing is of it.
  */
 export function detachDoc(doc: EstimateDoc, measurementId: string): EstimateDoc {
@@ -597,8 +611,9 @@ export function detachDoc(doc: EstimateDoc, measurementId: string): EstimateDoc 
     lines: o.lines.map((l) => {
       if (!ofMeasurement(l, measurementId)) return l;
       changed = true;
-      const { source: _s, ...rest } = l as typeof l & { source?: unknown };
-      return rest as typeof l;
+      const { source, ...rest } = l as typeof l & { source?: Partial<LineSource> };
+      // #5314: a line nobody has priced stays «нет цены» (the core's own mark, no module): the client never gets it as $0
+      return (l.unitPriceCents === 0 && (source?.noPrice || source?.open?.length) ? { ...rest, source: noPriceMark() } : rest) as typeof l;
     }),
   }));
   return changed ? { ...doc, options } : doc;
