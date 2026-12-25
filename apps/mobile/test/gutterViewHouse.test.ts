@@ -118,15 +118,15 @@ describe("#4925: «Что на доме» — вариант A основате�
 describe("#4925: «?» замера — четыре части, по роли", () => {
   it("офис: где я · для чего · что делать · «Где настроить» — цены модуля", () => {
     const h = viewHelp(t as never, "director") as { body: string; to: { href: string; label: string } };
-    expect(h.body).toMatch(/^Где вы:/);
-    expect(h.body).toMatch(/Для чего:/);
-    expect(h.body).toMatch(/Что делать:/);
+    expect(h.body).toMatch(/^Это замер:/);
+    expect(h.body).toMatch(/«Что на доме»/);
+    expect(h.body).toMatch(/«Править чертёж»/);
     expect(h.to).toMatchObject({ href: "/module/gutters/prices", label: "Где настроить: цены и прайс" });
   });
   it("мастер: без ссылки на цены и без «Поставить цены»", () => {
     const h = viewHelp(t as never, "tech");
     expect(typeof h).toBe("string");
     expect(h as string).not.toMatch(/Поставить цены|прайс/);
-    expect(h as string).toMatch(/^Где вы:[\s\S]*Для чего:[\s\S]*Что делать:/);
+    expect(h as string).toMatch(/^Это замер:[\s\S]*«Что на доме»[\s\S]*«Править чертёж»/);
   });
 });

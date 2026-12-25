@@ -4,6 +4,7 @@ import { GestureDetector, GestureStateManager, State, usePanGesture } from "reac
 import Animated, { Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { component, motion, size, space, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { claimTouch, webTouch } from "./dragTouch";
 import { NestRadius } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { Avatar, IconButton, StatusChip } from "./controls";
@@ -150,7 +151,11 @@ export function ObjectHeader(p: ObjectHeaderProps) {
   const pan = usePanGesture({
     runOnJS: true,
     manualActivation: true,
+    // #5358: the web — a finger on the header still scrolls the page; only the pull-down of a shut header is the gesture's
+    // @ts-expect-error RNGH takes it (`allowedNativeProps`), its config type does not say so
+    touchAction: webTouch("pan-y"),
     onTouchesDown: (e) => {
+      claimTouch((dx, dy) => !openRef.current && dy > 0 && dy > Math.abs(dx));
       const t0 = e.allTouches[0];
       touchAt.current = t0 ? [t0.absoluteX, t0.absoluteY] : null;
     },
