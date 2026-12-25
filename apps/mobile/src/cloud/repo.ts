@@ -1364,6 +1364,7 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
       feeCents: n(p.fee_cents) > 0 ? n(p.fee_cents) : undefined,
       refundPendingCents: pending > 0 ? pending : undefined,
       refundOpen: open.has(s(p.id)) || undefined,
+      ...(p.dispute_status === "open" || p.dispute_status === "lost" ? { disputed: p.dispute_status as "open" | "lost" } : {}),
     };
   };
   const newest = <T extends { at: string }>(a: T, b: T) => b.at.localeCompare(a.at);

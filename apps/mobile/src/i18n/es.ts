@@ -6471,6 +6471,12 @@ export const es: Dict = {
   "c5161.next.msgPlain": "{company}: su factura está lista, vence el {date}. El importe exacto está en la factura.",
   "c5161.next.remindPlain": "{company}: le recordamos su factura, vence el {date}. El importe exacto está en la factura.",
   "c5161.next.doc": "Importe preliminar: el exacto estará en la factura confirmada",
+  // #5406: the money of the job — why less may be applied or refunded
+  "c5406.free": "Hasta {amount}: es el dinero recibido por este trabajo que aún no se ha usado",
+  "c5406.none": "Este trabajo no tiene dinero libre: el crédito solo puede ir a una factura de este mismo trabajo",
+  "c5406.noRefund": "No se puede reembolsar: el dinero de este trabajo ya se aplicó a otra factura del cliente",
+  "c5406.onWay": "El dinero de este trabajo aún está en camino: podrá aplicarlo a otra factura del cliente cuando llegue",
+  "c5406.lost": "No se puede reembolsar: el banco retiró este dinero por una disputa",
   "cn.doc.title": "Nota de crédito",
   "c5093.next": "Se aplicará a la próxima factura",
   "c5093.then.client": "La empresa reembolsará el crédito o lo aplicará a una factura",
