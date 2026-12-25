@@ -207,6 +207,9 @@ export function ChangeOrderSheet({
     );
     if (credit > 0 && showMoney) onCreditNote?.(saved.id);
     close();
+    // #5330: signed here — the card, where «Send the client a copy» stands by the signature (not the technician: no link for him;
+    // not over the credit note's choice, which the job opens)
+    if (way === "on_site" && store.role !== "tech" && !(credit > 0 && showMoney)) router.push(`/change-order/${saved.id}`);
     return true;
   };
 

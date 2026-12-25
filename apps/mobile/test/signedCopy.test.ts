@@ -1,0 +1,91 @@
+/** unit:signedCopy — #5330: who is offered the client's copy of a signed document, the server's answer, what waits, the words. */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const rpc = vi.fn();
+vi.mock("../src/cloud/client", () => ({ supabase: { rpc: (...a: unknown[]) => ({ abortSignal: () => rpc(...a) }) } }));
+
+import { signedCopyLinkRpc } from "../src/cloud/signedCopyLink";
+import type { OwnedItem } from "../src/data/outboxOwner";
+import type { ChangeOrder, DB, Estimate, Role } from "../src/data/types";
+import { changeOrderOps, offersChangeOrderCopy, offersEstimateCopy, releaseChangeOrderOps, signedCopyMessage } from "../src/features/signedCopyRule";
+
+const est = (over: Partial<Estimate> = {}) => ({ id: "e", customerId: "c", status: "awaiting_countersign", approval: { signerName: "Ann" }, createdBy: "me", ...over }) as unknown as Estimate;
+const db = (job: Record<string, unknown> = {}) => ({ me: "me", leads: [], visits: [], estimates: [], jobs: [{ id: "j", customerId: "c", status: "scheduled", ...job }] }) as unknown as DB;
+const co = (over: Partial<ChangeOrder> = {}) => ({ id: "co", jobId: "j", status: "approved", approvalMethod: "on_site", ...over }) as unknown as ChangeOrder;
+
+describe("unit:signedCopy — who is offered the copy", () => {
+  it("an estimate: signed only; never the technician; a salesman — his own deal", () => {
+    for (const role of ["director", "dispatcher"] as Role[]) expect(offersEstimateCopy(db(), role, est())).toBe(true);
+    expect(offersEstimateCopy(db(), "director", est({ status: "approved" }))).toBe(true);
+    for (const status of ["draft", "sent", "declined"] as const) expect(offersEstimateCopy(db(), "director", est({ status }))).toBe(false);
+    expect(offersEstimateCopy(db(), "director", est({ approval: undefined }))).toBe(false);
+    expect(offersEstimateCopy(db(), "tech", est())).toBe(false);
+    expect(offersEstimateCopy(db(), "sales", est())).toBe(true);
+    expect(offersEstimateCopy(db(), "sales", est({ createdBy: "other" }))).toBe(false);
+    expect(offersEstimateCopy(db(), "sales", est({ moneyHidden: true } as Partial<Estimate>))).toBe(false);
+  });
+  it("a change order: approved with the client's signature (on site or by the link), not by word", () => {
+    expect(offersChangeOrderCopy(db(), "director", co())).toBe(true);
+    expect(offersChangeOrderCopy(db(), "director", co({ approvalMethod: "portal" }))).toBe(true);
+    expect(offersChangeOrderCopy(db(), "director", co({ approvalMethod: "manual" }))).toBe(false);
+    expect(offersChangeOrderCopy(db(), "director", co({ approvalMethod: "manual", signed: true }))).toBe(true);
+    expect(offersChangeOrderCopy(db(), "director", co({ status: "sent" }))).toBe(false);
+  });
+  it("a change order: never the technician; a cancelled job — none; a closed one — the link stays; another's deal — none", () => {
+    expect(offersChangeOrderCopy(db(), "tech", co())).toBe(false);
+    expect(offersChangeOrderCopy(db({ cancelledAt: "2026-01-01" }), "director", co())).toBe(false);
+    expect(offersChangeOrderCopy(db({ closed: true }), "director", co())).toBe(true);
+    expect(offersChangeOrderCopy(db(), "sales", co())).toBe(false);
+  });
+});
+
+describe("unit:signedCopy — the server's answer", () => {
+  beforeEach(() => rpc.mockReset());
+  const token = "k".repeat(48);
+  it("each document asks its own function, with the client the person sees", async () => {
+    rpc.mockResolvedValue({ data: token, error: null });
+    expect(await signedCopyLinkRpc({ kind: "estimate", id: "e" }, "c")).toEqual({ ok: true, token });
+    expect(rpc).toHaveBeenLastCalledWith("signed_estimate_link", { p_estimate_id: "e", p_customer_id: "c" });
+    await signedCopyLinkRpc({ kind: "changeOrder", id: "co" }, "c");
+    expect(rpc).toHaveBeenLastCalledWith("signed_change_order_link", { p_id: "co", p_customer_id: "c" });
+  });
+  it("null — no link; another client; junk; no answer", async () => {
+    const ask = () => signedCopyLinkRpc({ kind: "changeOrder", id: "co" }, "c");
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    expect(await ask()).toEqual({ ok: false, reason: "none" });
+    for (const hint of ["estimate_client_changed", "change_order_client_changed"]) {
+      rpc.mockResolvedValueOnce({ data: null, error: { message: "x", hint } });
+      expect(await ask()).toEqual({ ok: false, reason: "client_changed" });
+    }
+    rpc.mockResolvedValueOnce({ data: "short", error: null });
+    expect(await ask()).toEqual({ ok: false, reason: "server" });
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "TypeError: Failed to fetch" } });
+    expect(await ask()).toEqual({ ok: false, reason: "offline" });
+    rpc.mockRejectedValueOnce(Object.assign(new Error("x"), { name: "TimeoutError" }));
+    expect(await ask()).toEqual({ ok: false, reason: "slow" });
+  });
+});
+
+describe("unit:signedCopy — what leaves the phone first", () => {
+  const who = { userId: "u1", companyId: "c1" };
+  const item = (id: string, op: Record<string, unknown>) => ({ id, op, at: "2030-01-01T00:00:00.000Z", tries: 0, owner: who }) as unknown as OwnedItem;
+  const q = [item("a", { k: "co.approve", id: "co" }), item("b", { k: "co.save", id: "other" }), item("m", { k: "customer.merge", keepId: "c" }), item("n", { k: "customer.update", id: "c" })];
+  it("this change order's ops and a merge into its client — and only they leave the «Undo» window", () => {
+    expect(changeOrderOps(q, who, "co", "c").map((o) => o.id)).toEqual(["a", "m"]);
+    const out = releaseChangeOrderOps(q, who, "co", "c");
+    expect(out.map((o) => o.at === new Date(0).toISOString())).toEqual([true, false, true, false]);
+  });
+});
+
+describe("unit:signedCopy — the words are the client's", () => {
+  const m = { company: "Acme", number: "EST-1", link: "https://x/p/t" };
+  it("en / es / ru: the company, what was signed, the number, the link", () => {
+    expect(signedCopyMessage("en", { kind: "estimate", ...m })).toEqual({ text: "Acme: your signed estimate EST-1 — https://x/p/t", subject: "Your signed copy — Acme" });
+    expect(signedCopyMessage("es", { kind: "changeOrder", ...m }).text).toBe("Acme: su orden de cambio firmada EST-1 — https://x/p/t");
+    expect(signedCopyMessage("ru", { kind: "estimate", ...m }).text).toContain("подписанная смета");
+    expect(signedCopyMessage("ru", { kind: "changeOrder", ...m }).text).toContain("изменение заказа");
+  });
+  it("no number — no double space", () => {
+    expect(signedCopyMessage("en", { kind: "estimate", company: "Acme", link: "L" }).text).toBe("Acme: your signed estimate — L");
+  });
+});

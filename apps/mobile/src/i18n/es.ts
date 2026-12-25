@@ -7583,4 +7583,17 @@ export const es: Dict = {
   "form.oneOf.name": "Se necesita uno de los dos: nombre o empresa",
   "form.oneOf.reach": "Se necesita uno de los dos: teléfono o correo",
   "form.oneOf.address": "Se necesita uno de los dos: calle o ciudad",
+  // #5330 — the client's copy of a signed estimate / change order
+  "copy5330.send": "Enviar copia al cliente",
+  "copy5330.noContact": "Sin teléfono ni email: agréguelo para enviar la copia",
+  "copy5330.none.estimate": "Aún no hay enlace: el servidor no muestra este presupuesto como firmado. Actualice e intente de nuevo.",
+  "copy5330.none.changeOrder": "No hay enlace: el trabajo se canceló, se acordó de palabra o la oficina cerró el enlace.",
+  "copy5330.client_changed": "Ahora tiene otro cliente. Cierre y revise el cliente.",
+  "copy5330.offline": "La firma sigue en este teléfono: el enlace llegará con conexión",
+  "copy5330.slow": "Aún se envía o no hay respuesta: cierre y abra de nuevo",
+  "copy5330.stuck": "La firma aún no se envió: abra «Cola»",
+  "copy5330.server": "El enlace no está listo: cierre y abra de nuevo",
+  "copy5330.msg.estimate": "{company}: su presupuesto firmado {number} — {link}",
+  "copy5330.msg.changeOrder": "{company}: su orden de cambio firmada {number} — {link}",
+  "copy5330.msg.subject": "Su copia firmada — {company}",
 };

@@ -37,6 +37,8 @@ import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
+import { SignedCopy } from "@/features/SignedCopy";
+import { offersChangeOrderCopy } from "@/features/signedCopyRule";
 
 /** #5161: the lines under «Оплачено» — what became of the credit, what is left to pay, what is left to give back */
 const PAY_ROW = { credit: { id: "co-job-credited", icon: "receipt" }, left: { id: "co-job-left", icon: "wallet" }, due: { id: "co-job-credit", icon: "clients" } } as const;
@@ -205,6 +207,8 @@ export default function ChangeOrderScreen() {
           <T v="body">{co.reason.trim()}</T>
         </View>
       ) : null}
+      {/* #5330: the client's copy of what they signed, by the word of the signature (under the name) */}
+      {job.customerId && offersChangeOrderCopy(db, store.role, co) ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={job.customerId} lang={clientLang} number={co.number} /> : null}
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
         {shown.map((l) => (

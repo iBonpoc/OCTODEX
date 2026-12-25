@@ -7583,4 +7583,17 @@ export const en: Dict = {
   "form.oneOf.name": "One of the two is needed: a name or a company",
   "form.oneOf.reach": "One of the two is needed: a phone or an email",
   "form.oneOf.address": "One of the two is needed: a street or a city",
+  // #5330 — the client's copy of a signed estimate / change order
+  "copy5330.send": "Send client a copy",
+  "copy5330.noContact": "No phone or email — add one to send the copy",
+  "copy5330.none.estimate": "No link yet: the server does not show this estimate as signed. Refresh and try again.",
+  "copy5330.none.changeOrder": "No link: the job was cancelled, it was agreed by word, or the office closed the link.",
+  "copy5330.client_changed": "This now has another client. Close this and check the client.",
+  "copy5330.offline": "The signature is still on this phone — the link comes once you are online",
+  "copy5330.slow": "Still sending or no answer — close and open again",
+  "copy5330.stuck": "The signature is not sent yet — open «Queue»",
+  "copy5330.server": "The link is not ready — close and open again",
+  "copy5330.msg.estimate": "{company}: your signed estimate {number} — {link}",
+  "copy5330.msg.changeOrder": "{company}: your signed change order {number} — {link}",
+  "copy5330.msg.subject": "Your signed copy — {company}",
 };
