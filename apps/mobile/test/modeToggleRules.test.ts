@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { component, radius, size } from "@octo/design-tokens";
-import { flipsAnywhere, positionAt, toggleBox, toggleShape } from "../src/ui/modeToggleRules";
+import { flipsAnywhere, positionAt, toggleBox } from "../src/ui/modeToggleRules";
+import { toggleShape } from "../src/ui/toggleShape";
 import { modeRowShape } from "../src/ui/modeRowLayout";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,16 +45,17 @@ describe("ModeToggle press zone (DS §8.7а, #4416)", () => {
   });
 });
 
-describe("ModeToggle is a rounded square (#5349, founder 25.12)", () => {
-  const { h, knob } = component.modeToggle;
+describe("both switches are rounded squares with one shape (#5349, founder 25.12)", () => {
   it("the track has the segment's corner, the knob's is concentric with it", () => {
-    expect(toggleShape.track).toBe(radius.segment);
-    expect(toggleShape.knob).toBe(radius.segment - (h - knob) / 2);
+    for (const s of [component.modeToggle, component.switch]) {
+      expect(toggleShape(s)).toEqual({ track: radius.segment, knob: radius.segment - (s.h - s.knob) / 2 });
+    }
   });
-  it("neither is drawn as a circle", () => {
-    const src = readFileSync(join(__dirname, "..", "src", "ui", "modeToggle.tsx"), "utf8");
-    expect(src).not.toContain("radius.round.switch");
-    expect(src).toContain("borderRadius: toggleShape.track");
-    expect(src).toContain("borderRadius: toggleShape.knob");
+  it("Toggle and ModeToggle take it from the one place", () => {
+    for (const f of ["controls.tsx", "modeToggle.tsx"]) {
+      const src = readFileSync(join(__dirname, "..", "src", "ui", f), "utf8");
+      expect(src).toContain("borderRadius: shape.track");
+      expect(src).toContain("borderRadius: shape.knob");
+    }
   });
 });
