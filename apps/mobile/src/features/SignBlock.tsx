@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { motion, space } from "@octo/design-tokens";
+import { ESIGN_VERSION, type ConsentShown } from "@/data/esign";
 import { useI18n } from "@/i18n";
 import { SignaturePad } from "./SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -9,9 +10,15 @@ import { TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
 
+/** #5330: the consent this block shows — for the record of the signature: the words' version and the language around the block, not the app's */
+export function useConsentShown(): ConsentShown {
+  return { version: ESIGN_VERSION, lang: useI18n().lang };
+}
+
 /** E-SIGN consent, then the client's name and finger signature (client page and on-site signing). */
-export function SignBlock({ company, onSign, defaultName = "", busy, onActive, noHint }: { company: string | null | undefined; /** #5146: the office's «as the client sees it» — without the «turn on the consent» line */ noHint?: boolean; onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
+export function SignBlock({ company, onSign, defaultName = "", busy, onActive, noHint }: { company: string | null | undefined; /** #5146: the office's «as the client sees it» — without the «turn on the consent» line */ noHint?: boolean; onSign: (name: string, svg: string, shown: ConsentShown) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
   const { t } = useI18n();
+  const shown = useConsentShown();
   const [name, setName] = useState(defaultName);
   const [consent, setConsent] = useState(false);
   const ready = name.trim().length > 1 && consent && !busy;
@@ -29,7 +36,7 @@ export function SignBlock({ company, onSign, defaultName = "", busy, onActive, n
       {/* stays while the form is open: the field does not jump under the finger as the name is typed */}
       <Next text={t("portal.needName")} />
       <StackBackGestureOff />
-      <SignaturePad consent="est.signConsent" confirmLabel={t("portal.approve")} disabled={!ready} onConfirm={(svg) => onSign(name.trim(), svg)} />
+      <SignaturePad consent="est.signConsent" confirmLabel={t("portal.approve")} disabled={!ready} onConfirm={(svg) => onSign(name.trim(), svg, shown)} />
     </SignConsent>
   );
 }

@@ -19,6 +19,8 @@ import { memberName } from "@/features/team";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/config/backend";
 import { supabase } from "./client";
 import { paymentMethodFromDb } from "./statusMap";
+import { rpcShown } from "./consentShown";
+import type { ConsentShown } from "@/data/esign";
 
 export interface PortalData {
   source: "local" | "cloud";
@@ -313,10 +315,10 @@ export async function fetchPortal(token: string): Promise<PortalData | null> {
   return data ? fromRaw(data as Raw) : null;
 }
 
-export async function acceptPortal(token: string, a: { optionId: string; addonIds: string[]; signer: string; svg: string }): Promise<PortalData | null> {
-  const { data, error } = await supabase.rpc("portal_accept", {
+export async function acceptPortal(token: string, a: { optionId: string; addonIds: string[]; signer: string; svg: string; shown?: ConsentShown }): Promise<PortalData | null> {
+  const { data, error } = await rpcShown("portal_accept", {
     p_token: token, p_option_id: a.optionId, p_addon_ids: a.addonIds, p_signer: a.signer, p_svg: a.svg, p_consent: true, p_channel: "portal",
-  });
+  }, a.shown);
   // closed meanwhile: not a raw English error to the client — the page reloads and says it in their language
   if (isCompanyClosed(error)) return fetchPortal(token);
   if (error) throw new Error(error.message);

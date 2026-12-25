@@ -11,7 +11,8 @@ import { space } from "@octo/design-tokens";
 import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
+import { tFor } from "@/i18n/translate";
+import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData, signedPaper } from "@/cloud/changeOrderPortal";
 import { docDay, signedChangeOrderHtml } from "@/features/docPdf";
 import { estimateFileName, saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
@@ -21,7 +22,8 @@ import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditThen, creditThenKey, payRows, payWayText, showsPay } from "./jobTotal";
 import { backRows, noteBack } from "@/features/contractKind";
-import { portalJobTotal } from "./portalJobTotal";
+import { portalJobTotal, signedJobTotal } from "./portalJobTotal";
+import type { ConsentShown } from "@/data/esign";
 import { ChangeOrderSign } from "./ChangeOrderSign";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
@@ -75,12 +77,12 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
   };
   // the demo's store refusals in the client's words, as the server's (no «Try again.» for an ended link)
   const localFail = (reason: string) => new Error(reason === "below_billed" ? reason : "change order: the link is not valid");
-  const sign = (svg: string) =>
+  const sign = (svg: string, shown: ConsentShown) =>
     void answer(async () => {
       if (data.source === "local" && data.id) {
-        const r = store.approveChangeOrder(data.id, "portal", svg);
+        const r = store.approveChangeOrder(data.id, "portal", svg, shown);
         if (!r.ok) throw localFail(r.reason);
-      } else await acceptChangeOrderPortal(token, svg, data.amountCents);
+      } else await acceptChangeOrderPortal(token, svg, data.amountCents, shown);
     });
   const decline = (why: string | undefined) => {
     setDeclining(false);
@@ -98,7 +100,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     if (!copy) return;
     // the paper is built inside the try: a bad answer of the server says so too, never a press without an answer
     try {
-      await saveEstimatePdf(signedChangeOrderHtml(data, copy, jobTotal, { lang: data.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }));
+      const paper = signedPaper(data);
+      await saveEstimatePdf(signedChangeOrderHtml(paper, copy, signedJobTotal(data, tFor(paper.lang)), { lang: paper.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }));
     } catch {
       toast.show(t("err.pdfSave"));
     }
