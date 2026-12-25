@@ -96,8 +96,10 @@ exports.run = async (h) => {
   const n0 = (await els()).filter((e) => e.kind === "run").length;
   await stroke([x0, y], [x1, y]);
   await waitEls(new Function("xs", `return xs.filter((e) => e.kind === "run").length === ${n0 + 1} && xs.some((e) => e.kind === "run" && e.attrs.profile === "k" && e.attrs.size === "6")`), "С4: after the answer — the line is the company's K-style, 6″");
+  const rects = async () => (await els()).filter((e) => e.kind === "downspout" && e.attrs.shape === "rect").length;
+  const ds0 = await rects();
   await pickTool(p, "ds");
   await p.mouse.click((x0 + x1) / 2, y + 2);
   await closeDsMenu(p);
-  await waitEls((xs) => { const ds = xs.filter((e) => e.kind === "downspout" && e.attrs.shape === "rect"); return ds.length > 0 && ds.every((e) => e.attrs.size === "2x3" && e.attrs.color === "brown"); }, "#5314: the downspouts of the 6″ gutter are Brown 2×3, as picked");
+  await waitEls(new Function("xs", `const ds = xs.filter((e) => e.kind === "downspout" && e.attrs.shape === "rect"); return ds.length === ${ds0 + 1} && ds.every((e) => e.attrs.size === "2x3" && e.attrs.color === "brown");`), `#5314: one more downspout on the 6″ gutter (${ds0} + 1), every one Brown 2×3, as picked`);
 };

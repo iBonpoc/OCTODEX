@@ -55,4 +55,24 @@ describe("the downspout as picked in the window (#5314)", () => {
   it("the note of what was picked stays with «для новых», never on a drawn downspout", () => {
     expect("chosen" in put(patchDs(ch, white6, { size: "2x3" }))).toBe(false);
   });
+  it("«Новые — так же» of a downspout with another elbow: 2×3 and White picked before stay picked — the next one on a Brown 6″ gutter", () => {
+    const picked = patchDs(ch, patchDs(ch, {}, { size: "2x3" }), { finish: "painted", color: "white" });
+    const run5 = { ...DEFAULT_RUN_ATTRS, size: "5", finish: "painted" as const, color: "white" };
+    const like = likeElement(ch, picked, { kind: "ds", attrs: { ...dsFor(ch), size: "2x3", finish: "painted", color: "white", elbows: [{ style: "B", qty: 2 }] }, run: run5 });
+    expect(like.ds!.elbows).toEqual([{ style: "B", qty: 2 }]);
+    expect(put(patchRun(ch, like, { size: "6", finish: "painted", color: "brown" }))).toMatchObject({ size: "2x3", color: "white" });
+    // a value the sample changed to its gutter's own is no pick any more
+    const now = likeElement(ch, patchDs(ch, {}, { finish: "painted", color: "brown" }), { kind: "ds", attrs: { ...dsFor(ch), finish: "painted", color: "white" }, run: run5 });
+    expect(now.ds!.chosen).toBeUndefined();
+  });
+  it("Brown → copper → aluminum: the colour went with the copper, its note too — the gutter's colour again, not Mill; Mill picked stays", () => {
+    const round = (nd: NewDefaults) => put(patchDs(ch, patchDs(ch, nd, { material: "copper" }), { material: "aluminum" }));
+    expect(round(patchDs(ch, white6, { finish: "painted", color: "brown" }))).toMatchObject({ finish: "painted", color: "white" });
+    expect(round(patchDs(ch, white6, { finish: "mill" })).finish).toBe("mill");
+  });
+  it("a drawn downspout that carries the note (an older build copied it) never passes it on", () => {
+    const run = { ...DEFAULT_RUN_ATTRS, size: "6", finish: "painted" as const, color: "white" };
+    const nd = likeElement(ch, {}, { kind: "ds", attrs: { ...dsFor(ch), size: "3x4", finish: "painted", color: "white", chosen: "size color" }, run });
+    expect(nd.ds!.chosen).toBeUndefined();
+  });
 });

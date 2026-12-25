@@ -35,13 +35,13 @@ export function patchRun(ch: Choices, nd: NewDefaults, patch: Partial<RunAttrs>)
 /**
  * A row of «Новые водостоки» changed: as a downspout's own row (`changeDs`). #5314: the size and the colour picked here are noted
  * (`chosen`), even when they equal the company's — the gutter does not replace them; «Как у gutter» (`chosen: "@run"` in the patch) and,
- * for the size, another shape take the note off.
+ * for the size, another shape take the note off; a colour gone with copper or zinc takes its note along.
  */
 export function patchDs(ch: Choices, nd: NewDefaults, { chosen: as, ...patch }: Partial<DsAttrs>): NewDefaults {
   const was = dsFor(ch, nd);
   const { chosen: _w, ...ds } = changeDs(was, patch, ch);
   const size = patch.size !== undefined || (dsChosen(was, "size") && ds.shape === was.shape);
-  const color = as !== "@run" && (patch.color !== undefined || patch.finish !== undefined || dsChosen(was, "color"));
+  const color = as !== "@run" && (patch.color !== undefined || patch.finish !== undefined || (dsChosen(was, "color") && !(was.color && !ds.color)));
   const chosen = [...(size ? ["size"] : []), ...(color ? ["color"] : [])].join(" ");
   return { ...nd, ds: { ...ds, ...(chosen ? { chosen } : {}) } };
 }
@@ -63,14 +63,19 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
   // silently drop the pipe of every downspout drawn after it (a smaller estimate); «auto» and «Так задумано» are this one's own
   // #495 а PR-2: a rain chain too — what this one is (the next ones stay pipes; the window has no «Новые — так же» on a chain)
   // #535 (code-review): the outlet on choice is each downspout's own (the window «Для новых» has no such field — never passed on unseen)
-  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, ...looks } = el.attrs; // #4197: a splash guard is this outlet's own place
+  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, chosen: _n, ...looks } = el.attrs; // `chosen`: an older build may have copied it onto a drawn one (#5314)
+  // #4197: a splash guard is this outlet's own place
   const next = patchDs(ch, nd, looks);
   if (!next.ds) return next;
-  // #5314: what its gutter gives by itself (its colour, 3×4 on 6″) is no pick — the next one takes it from its own gutter
+  // #5314: picked is what differs from what its gutter would give by itself (its colour, 3×4 on 6″), and what was picked for the new ones
+  // before and is the same on this one; the rest the next one takes from its own gutter
   if (el.run) {
+    const was = dsFor(ch, nd);
     const by = dsOnGutter({ ...looks, ...(looks.shape === "rect" ? { size: "2x3" } : {}) }, el.run, ch);
     const paint = (x: Pick<DsAttrs, "finish" | "color">) => ((x.finish ?? (x.color ? "painted" : "mill")) === "mill" ? "" : x.color);
-    const own = [...(by.size !== looks.size ? ["size"] : []), ...(paint(by) !== paint(looks) ? ["color"] : [])].join(" ");
+    const size = by.size !== looks.size || (dsChosen(was, "size") && was.shape === looks.shape && was.size === looks.size);
+    const color = paint(by) !== paint(looks) || (dsChosen(was, "color") && paint(was) === paint(looks));
+    const own = [...(size ? ["size"] : []), ...(color ? ["color"] : [])].join(" ");
     if (own) next.ds.chosen = own; else delete next.ds.chosen;
   }
   const { outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, ...ds } = next.ds;
