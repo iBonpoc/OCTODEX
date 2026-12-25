@@ -29,6 +29,8 @@ export interface Decision {
   needSeen: string;
   /** the answer about the earlier orders (types.ts JobMaterial.ordered) */
   ordered?: { qty: string; basis: string };
+  /** which of the two numbers of the need counts (JobMaterial.pick); records of merged items that say different things — none */
+  pick?: JobMaterial["pick"];
   from: JobMaterial[];
 }
 
@@ -49,22 +51,26 @@ export function decisionsOf(db: Pick<DB, "jobMaterials" | "catalog">, jobId: ID)
   return new Map([...by].map(([k, from]) => {
     const open = from.filter((m) => !m.skipped);
     const said = from.flatMap((m) => (m.ordered ? [m.ordered] : []));
+    const picks = from.flatMap((m) => (m.pick ? [m.pick] : []));
+    const pick = picks.every((x) => JSON.stringify(pickNums(x)) === JSON.stringify(pickNums(picks[0]!))) ? picks[0] : undefined;
     return [k, {
       ownQty: sumQty(open.map((m) => m.ownQty)), skipped: !open.length, needSeen: sumQty(from.map((m) => m.needSeen)),
-      ...(said.length ? { ordered: { qty: sumQty(said.map((x) => x.qty)), basis: [...new Set(said.flatMap((x) => x.basis.split(",")))].sort().join() } } : {}), from,
+      ...(said.length ? { ordered: { qty: sumQty(said.map((x) => x.qty)), basis: [...new Set(said.flatMap((x) => x.basis.split(",")))].sort().join() } } : {}), ...(pick ? { pick } : {}), from,
     }];
   }));
 }
 
+const pickNums = (p: NonNullable<JobMaterial["pick"]>) => [Number(p.order), Number(p.measured), p.by];
 /** the server's row; `gone` — the record is taken out (deleted_at; the app has no DELETE) */
 export const jobMaterialToRow = (m: JobMaterial, companyId: string, gone: string | null = null): Record<string, unknown> => ({
   company_id: companyId, job_id: m.jobId, item_id: m.catalogItemId, variant_attr: m.variant?.attr ?? "", variant_value: m.variant?.value ?? "",
   own_qty: m.ownQty, skipped: m.skipped, need_seen: m.needSeen, deleted_at: gone,
   // only an answer this phone knows: a copy without one never clears another phone's
   ...(m.ordered ? { ordered_qty: m.ordered.qty, ordered_basis: m.ordered.basis } : {}),
+  ...(m.pick ? { need_order: m.pick.order, need_measured: m.pick.measured, need_by: m.pick.by } : {}),
 });
 /** the columns of 20261226440000 — a server before it has none */
-export const JOB_MATERIAL_ANSWER = ["ordered_qty", "ordered_basis"] as const;
+export const JOB_MATERIAL_ANSWER = ["ordered_qty", "ordered_basis", "need_order", "need_measured", "need_by"] as const;
 /** what an answer is about: the unclear lines and how much is in each, «id:quantity», sorted — any change of either asks again */
 export const answerBasis = (lines: readonly { id: ID; qty: string }[]): string => lines.map((l) => `${l.id}:${Number(l.qty)}`).sort().join();
 /** the longest one the server takes (about 170 lines); longer — the answer is not kept */
@@ -82,5 +88,7 @@ export function jobMaterialFromRow(r: Record<string, unknown>): JobMaterial {
     ownQty: String(Number(r.own_qty ?? 0)), skipped: r.skipped === true, needSeen: String(Number(r.need_seen ?? 0)),
     ...(r.ordered_qty !== null && r.ordered_qty !== undefined && typeof r.ordered_basis === "string"
       ? { ordered: { qty: String(Number(r.ordered_qty)), basis: r.ordered_basis } } : {}),
+    ...((r.need_by === "order" || r.need_by === "measured") && r.need_order !== null && r.need_measured !== null
+      ? { pick: { order: String(Number(r.need_order)), measured: String(Number(r.need_measured)), by: r.need_by } } : {}),
   };
 }

@@ -115,9 +115,9 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { answerEarlier, decide, type Decided, type DecideRefusal } from "@/features/jobMaterials";
+import { answerEarlier, answerNeed, decide, type Decided, type DecideRefusal } from "@/features/jobMaterials";
 import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
-import { canEditOrders, canMove, canReceive, linesEditable, ordersOfJob, statusAfterReceive } from "@/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -713,6 +713,8 @@ interface StoreCtx {
   settleDraftLine: (orderId: ID, lineId: ID, how: "update" | "keep" | "move") => { ok: false; reason: DraftsRefusal | "not_behind" } | { ok: true; undo: Undo };
   /** #5318: how much of the material is in the earlier orders that do not say it (row.checkOrderIds), in the item's unit; "0" — do not count */
   answerEarlierOrders: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, qty: string) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
+  /** #5318: an approved change order and the drawing say two numbers of a material (row.two): which one the job needs */
+  answerNeed: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, by: "order" | "measured") => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
   /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
    *  whole, the decision is taken out; the open drafts follow at once; the office only. ok: false — nothing happened, and why */
   setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
@@ -2583,6 +2585,8 @@ export function StoreProvider({
     }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
     return { ok: true, undo };
   };
+  /** an order's lines without the runs and the pieces of what is not all ordered here (a person made the number less) */
+  const honest = (o: PurchaseOrder) => (o.jobId ? honestNotes(dbRef.current, o.jobId, modulePurchaseLines(dbRef.current, o.jobId), o.lines, planOptions().words) : o.lines);
   /** …and the open drafts follow it at once (one undo for both) */
   const decideMaterial = (jobId: ID, make: (d: DB) => Decided): { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo } => {
     const d0 = dbRef.current;
@@ -4325,6 +4329,7 @@ export function StoreProvider({
         return r ? { ok: true, undo: putOrder(r.order, r.removed, { jobId }) } : { ok: false, reason: "not_behind" };
       },
       answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (d) => answerEarlier(d, jobId, modulePurchaseLines(d, jobId), what, qty)),
+      answerNeed: (jobId, what, by) => decideMaterial(jobId, (d) => answerNeed(d, jobId, modulePurchaseLines(d, jobId), what, by)),
       setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (d) => decide(d, jobId, modulePurchaseLines(d, jobId), what, decision)),
       savePurchaseOrder: (form, basket) => {
         const d0 = dbRef.current;
@@ -4352,7 +4357,7 @@ export function StoreProvider({
         const jobId = o.jobId;
         const dropped = basket?.length && prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && !d0.jobMaterialsLegacy && !draftsRefused(jobId)
           ? droppedNeeds(d0, jobId, modulePurchaseLines(d0, jobId), prev, o) : [];
-        const undos = [putOrder({ ...o, lines: o.lines.map((l, i) => ({ ...l, position: i })) }, removed)];
+        const undos = [putOrder({ ...o, lines: honest(o).map((l, i) => ({ ...l, position: i })) }, removed)];
         for (const what of dropped) {
           const r = writeDecision(jobId!, decide(dbRef.current, jobId!, modulePurchaseLines(dbRef.current, jobId!), what, { skipped: true }));
           if (r.ok) undos.push(r.undo);
@@ -4370,7 +4375,7 @@ export function StoreProvider({
           return false;
         }
         putOrder({
-          ...o, status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
+          ...o, lines: honest(o), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
         }, [], undefined, true);
         return true;
