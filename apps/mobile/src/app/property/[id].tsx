@@ -159,7 +159,7 @@ export default function PropertyScreen() {
                     title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
                     when={e.title || undefined}
                     value={office ? cashOr(isForeign(e), e.totalCents, moneyWhole) : undefined}
-                    status={{ tone: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
+                    status={{ tone: estView(e).s, label: t(estView(e).l), draft: estView(e).d }}
                     onPress={() => router.push(`/estimate/${e.id}`)}
                   />
                 )),

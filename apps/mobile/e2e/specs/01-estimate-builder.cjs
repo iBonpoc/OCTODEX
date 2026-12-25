@@ -1,5 +1,6 @@
 /** Custom line + catalog line + kit, tax 9.5% on the whole amount (a new estimate, РС-3) → totals match a hand calculation. */
 exports.run = async (h) => {
+  await require("../estimateTotals.cjs").companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   const line = require("../estimateLine.cjs");
   await line.addCustom(h, "Вывезти мусор", "150");

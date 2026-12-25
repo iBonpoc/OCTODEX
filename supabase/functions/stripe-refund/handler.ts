@@ -99,6 +99,8 @@ export const STALE_S = 120;
 const KINDS = ["rescission", "cancellation", "goodwill", "other"] as const;
 /** the database's refusals the person can act on (raise exception '<word>') */
 export const REFUSALS = [
+  // #5161: passed whole and first — a released phone reads the older word in the brackets
+  "refund_credited_elsewhere (refund_above_available)",
   "refund_above_available", "refund_disputed", "refund_in_progress", "refund_not_refundable", "refund_not_stripe",
   // #3867: the credit note's own words (credit_note_stripe_refund_open) and the guard of an ordinary refund past it
   "refund_credit_note_open", "credit_note_closed", "credit_note_above_remaining", "credit_note_other_job", "key used",

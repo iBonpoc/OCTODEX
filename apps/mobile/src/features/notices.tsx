@@ -131,8 +131,9 @@ export function useNoticeCard() {
           ]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
           value={noticeCents(db, n, cents) ? moneyWhole(cents!) : undefined}
-          // read only: the notice tells what the client did, nothing to move by hand
-          status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
+          // read only: the notice tells what the client did, nothing to move by hand. #5332: the server raises «estimate.approved» only
+          // after the signatures (app.execute_estimate) — the event is the fact of the signature
+          status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("c5332.signed") }}
           statusBelow
           actions={tel ? [{ icon: "phone", a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `notice-call-${n.id}` }] : []}
           verb={needsDate ? { label: t("sch.title"), a11y: `${t("sch.title")} ${name}`, onPress: () => router.push(`/job/schedule?jobId=${n.jobId}`), testID: `notice-schedule-${n.id}` } : undefined}
