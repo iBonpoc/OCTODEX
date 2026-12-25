@@ -268,8 +268,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       date: docDay(new Date().toISOString(), company.timezone),
       rough: m?.accuracy !== "tape",
       fmt,
+      rules: rules.over,
     }, w);
-  }, [drawing, t, m, store.db, store.companyName, w, fmt]);
+  }, [drawing, t, m, store.db, store.companyName, w, fmt, rules]);
 
   /** a word of the dictionary, or the value itself when the company named it its own way (a colour of its own) */
   const word = (key: string, raw: string) => {
@@ -353,6 +354,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       rough,
       date: docDay(new Date().toISOString(), company.timezone),
       fmt,
+      rules: over ?? rules.over,
     });
     (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave")));
   };

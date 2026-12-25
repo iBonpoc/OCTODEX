@@ -57,7 +57,8 @@ export const sameMemberships = (a: readonly Membership[], b: readonly Membership
 /** spec 42 §14 (П3): the switch is to be written to the server (users.last_active_company_id) — kept until it is */
 export const pendingLastKey = (userId: string) => `octo.company.pending.v1.${userId}`;
 
-const ROLES: readonly string[] = ["owner", "admin", "office", "sales", "tech", "subcontractor"];
+export const DB_ROLES: readonly DbRole[] = ["owner", "admin", "office", "sales", "tech", "subcontractor"];
+const ROLES: readonly string[] = DB_ROLES;
 /**
  * the server's memberships rows → the app's. null — not an answer: not a list, or a row that is broken (no company, a
  * role this build does not know) — a list with a row left out would read as «removed» and wipe that company's cache

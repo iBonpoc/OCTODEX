@@ -81,8 +81,8 @@ describe("«· эт N» only with more than one storey (#1275)", () => {
   it("one storey: the length alone", () => {
     expect(lens(L).every((t) => !t.includes("эт"))).toBe(true);
   });
-  it("two storeys: each length with its storey", () => {
-    expect(lens(two).every((t) => t.includes("эт"))).toBe(true);
+  it("two storeys: the storey only from the 2nd up — «эт 1» is never written (the founder 24.12, #5149)", () => {
+    expect(lens(two).map((t) => /эт \d/.exec(t)?.[0] ?? "")).toEqual(["", "эт 2"]);
   });
 });
 

@@ -53,11 +53,11 @@ import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/
 import { formatBps } from "@/ui/numberInput";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { ModeRow } from "@/ui/modeRow";
-import { isPartialTax, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
+import { companyTax, isPartialTax, prefillTaxRatePpm, taxChange, taxOff, taxRowShown, wholeTax, type TaxDiff } from "@/features/estimateTax";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
-import { dayKeyIn } from "@/features/zone";
+import { companyToday, dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { canServe, sameClient, visibleClients } from "@/features/clients";
@@ -73,11 +73,12 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
 import { draftCtx, editClient, draftSnapshot, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
-import { barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
+import { awaitChoice, barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
+import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
@@ -175,7 +176,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // §12 №10: the builder edits a template's lines (no client; «Сохранить шаблон») — the director and the office only
   // fixed when the screen opens: a template archived meanwhile (a sync) must not turn this into a new estimate (security check №2)
   const [tplEdit] = useState(() => (!existing && !given && params.editTemplate && canEditEstimateTemplates(store.role) ? templates.find((x) => x.id === params.editTemplate) : undefined));
-  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices) : null));
+  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices, companyTax(db.company)) : null));
   const [templateId, setTemplateId] = useState<string | undefined>(draft ? draft.templateId : given?.id);
   const [checkPrice, setCheckPrice] = useState<string[]>(draft?.checkPrice ?? fromTpl?.checkPrice ?? []);
   // lines that were hidden and came priced (a template line took the catalog price): shown to the client again — the mark stays until the row is opened
@@ -211,7 +212,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         : existing.doc ? (JSON.parse(JSON.stringify(existing.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps)
       : tplEdit
         ? templateForEdit(tplEdit, keep)
-        : withNewTerms(draft?.doc ?? fromTpl?.doc ?? newDoc(db.company?.estimate.depositBps), draft?.customerId ?? params.customerId),
+        : withNewTerms(draft?.doc ?? fromTpl?.doc ?? newDoc(db.company?.estimate.depositBps, companyTax(db.company)), draft?.customerId ?? params.customerId),
   );
   const [title, setTitle] = useState(fromEdit ? fromEdit.title : existing?.doc ? existing.title : draft?.title ?? tplEdit?.name ?? given?.name ?? "");
   // «Изменить Better» of the send sheet opens on that variant (`option` — its id: an unsaved edit may have deleted one before it)
@@ -310,7 +311,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const restart = () => {
     setAskRestart(false);
     typed.clear();
-    const fromHere = fromTpl ? (JSON.parse(JSON.stringify(fromTpl.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps);
+    const fromHere = fromTpl ? (JSON.parse(JSON.stringify(fromTpl.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps, companyTax(db.company));
     // #1112: a lead's builder starts again on the lead's client to be (the address has only the lead)
     const fresh = { estimateId, customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, title: given?.name ?? "", doc: withNewTerms(fromHere, params.customerId), templateId: given?.id, checkPrice: fromTpl?.checkPrice ?? [] };
     setDraft(undefined);
@@ -336,7 +337,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // typed before stay (DS §8.13 «набранное не теряется»; code review: the empty editor replaced them)
     if (x && (inEditor || hasContent(doc))) return void addTemplate(x, hasContent(doc));
     if (x) {
-      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
+      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices, companyTax(db.company));
       const ci = Math.max(0, r.doc.options.findIndex((o) => o.recommended));
       // the estimate's Terms stay: a template never carries them (spec 40 §7)
       setDoc(doc.terms !== undefined ? { ...r.doc, terms: doc.terms } : r.doc);
@@ -434,6 +435,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const moveLine0 = moveFor ? layoutOpt.lines.find((x) => x.id === moveFor) : undefined; // the line the «Переместить» window is for
   // a tax-exempt client: no sales tax on the estimate (the server refuses it, П-2a)
   const exempt = !!customer?.taxExempt;
+  // a template has no tax of its own: it is the company's setting when an estimate is made from it
+  const taxRow = !tplEdit && taxRowShown(db.company, doc.settings.tax);
   const counted = useMemo(() => exemptDoc(doc, exempt), [doc, exempt]);
   const totals = useMemo(() => optionTotals(counted, option), [counted, option]);
   // «Если клиент включит всё на выбор — итог $Y» (#1362): the engine's totals with the add-ons ticked (rule 8)
@@ -927,7 +930,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
    * number; «Добавлено позиций: N · Вернуть» takes out only what came (the edits since stay); «Кол-во» of the first that came
    */
   const addTemplate = (x: EstimateTemplate, typed: boolean) => {
-    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
+    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices, companyTax(db.company));
     const a = appendTemplate(doc, r.doc, cur);
     const before = doc.options.length;
     setDoc(a.doc);
@@ -1214,7 +1217,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       return "stop";
     }
     if (g === "await") {
-      const k = await ask({ title: t("k1.awaitQ"), text: t("k1.awaitText"), actions: [{ key: "save", label: t("k1.saveUnsign"), tone: "danger", testID: "k1-await-save" }, { key: "copy", label: t("k1.copy"), testID: "k1-await-copy" }, { key: "back", label: t("k1.back"), tone: "cancel", testID: "k1-await-back" }], testID: "k1-await-ask" });
+      const may = awaitChoice(db, db.me, store.role);
+      const k = await ask({ title: t("k1.awaitQ"), text: t(may.text), actions: [...(may.unsign ? [{ key: "save", label: t("k1.saveUnsign"), tone: "danger" as const, testID: "k1-await-save" }] : []), { key: "copy", label: t("k1.copy"), tone: may.unsign ? undefined : "primary", testID: "k1-await-copy" }, { key: "back", label: t("k1.back"), tone: "cancel", testID: "k1-await-back" }], testID: "k1-await-ask" });
       if (k === "copy") copyWithEdits(clean, cust, prop);
       return k === "save" ? "go" : "stop";
     }
@@ -1367,11 +1371,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     void (async () => {
       if (g === "missing") return void askMissing(clean(), cust, prop);
       if (g === "signed" || g === "await") {
+        const may = awaitChoice(db, db.me, store.role);
         const k = await ask({
           title: g === "signed" ? t("k1.signedQ") : t("k1.awaitQ"),
-          text: g === "signed" ? t("k1.signedText") : t("k1.awaitText"),
+          text: g === "signed" ? t("k1.signedText") : t(may.text),
           actions: [
-            ...(g === "await" ? [{ key: "save", label: t("k1.saveUnsign"), tone: "danger" as const, testID: "k1-open-unsign" }] : []),
+            ...(g === "await" && may.unsign ? [{ key: "save", label: t("k1.saveUnsign"), tone: "danger" as const, testID: "k1-open-unsign" }] : []),
             { key: "copy", label: t("k1.copy"), tone: "primary", testID: "k1-open-copy" },
             { key: "reset", label: t("k1.reset"), tone: g === "signed" ? "danger" : undefined, testID: "k1-open-reset" },
             { key: "keep", label: t("k1.keepDraft"), tone: "cancel", testID: "k1-open-keep" },
@@ -1460,7 +1465,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2363 F33: saved after it went to the client — the client has not seen these edits
   // #3058: the one rule (features/estimateStatus) — also a draft that went out before and was saved since («Готово», a module's write)
   const changedAfterSend = !!existing && changedAfterSendRule(existing);
-  const savedWord = savedIso
+  // #5381: with edits not taken yet that hour is not theirs — they are on the phone; and the client meanwhile has the old price
+  const savedAs = savedOnPhone({ dirty: !!existing && dirty, keptAside, writeFailed: drafts.writeFailed });
+  const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
+  const savedWord = savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
     ? t("px3.est.saved", { time: dayKeyIn(savedIso) === todayKey() ? time(savedIso) : dw(savedIso, true) })
     : undefined;
   // the pinned bar's ONE main step (direction 20.11 §3, the founder 21.11 #2350: «большая кнопка всегда светится, перекрывает» —
@@ -1653,6 +1661,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             </T>
             <HelpButton title={t("k1.unsaved")} text={t("k1.unsavedHelp")} testID="k1-unsaved-help" />
           </RowView>
+        </View>
+      ) : null}
+      {/* #5381: words, not a note with a button: the way out («Готово», the send) is in the bar already (rule 34) */}
+      {holds === "canSign" ? (
+        <View testID="ue-client-can-sign">
+          <T v="caption" tone="mut">{t("uns5381.until")}</T>
         </View>
       ) : null}
       {draft && !existing ? (
@@ -1863,52 +1877,55 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               sum={!s.discount ? DASH : totals.discount ? `−${docMoney(totals.discount)}` : docMoney(0)}
               locked={signed}
               testID="est-discount-row"
-              note={<>{totalNote("discount")}{typedNote("discount")}</>}
+              note={<>{totalNote("discount")}{typedNote("discount")}{signed && !taxRow ? <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.totalsSigned")}</T></View> : null}</>}
             />
-            <ModeRow
-              title={t("ue.tax")}
-              modes={taxModes}
-              mode={s.tax.enabled && !exempt ? "pct" : "off"}
-              off="off"
-              onMode={(k) => {
-                if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax) }); // #2456, #5147: the standard rate is put at once, seen and editable
-                else {
-                  // #4416: the tax's toggle is a switch (a press anywhere flips it) — an old «по видам» setting turned off cannot be turned
-                  // on as it was (on asks «Пересчитать» to the whole amount), so its off is said with «Вернуть» (rule 5); a plain tax — no toast
-                  const off = taxOff(s.tax);
-                  setSettings({ tax: off.tax });
-                  const back = off.restore;
-                  if (back) toast.show(t("ue.taxOffToast"), localUndo(() => setSettings({ tax: back })));
+            {/* #5154 (founder 24.12): no tax row while the company does not charge it; an estimate that has a tax keeps its row */}
+            {taxRow ? (
+              <ModeRow
+                title={t("ue.tax")}
+                modes={taxModes}
+                mode={s.tax.enabled && !exempt ? "pct" : "off"}
+                off="off"
+                onMode={(k) => {
+                  if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax, db.company) }); // #2456, #5154: the company's rate is put at once, seen and editable
+                  else {
+                    // #4416: the tax's toggle is a switch (a press anywhere flips it) — an old «по видам» setting turned off cannot be turned
+                    // on as it was (on asks «Пересчитать» to the whole amount), so its off is said with «Вернуть» (rule 5); a plain tax — no toast
+                    const off = taxOff(s.tax);
+                    setSettings({ tax: off.tax });
+                    const back = off.restore;
+                    if (back) toast.show(t("ue.taxOffToast"), localUndo(() => setSettings({ tax: back })));
+                  }
+                  focusTotals("tax", k);
+                }}
+                field={
+                  partialTax ? (
+                    <T v="caption" tone="mut">{`${ppmToPctText(taxRatePpm(s.tax))}%`}</T>
+                  ) : (
+                    <View testID="est-tax-rate"><RatePctField unit a11yLabel={t("ue.taxRate")} focusNow={focusOf("tax")} onTyping={typingOf("tax")} barNote={hintText} onTyped={typed.on("tax")} place={totalsPlace("tax")} ppm={taxRatePpm(s.tax)} onChange={(p) => setSettings({ tax: wholeTax(s.tax, { ratePpm: Math.min(p, 1_000_000) }) })} /></View>
+                  )
                 }
-                focusTotals("tax", k);
-              }}
-              field={
-                partialTax ? (
-                  <T v="caption" tone="mut">{`${ppmToPctText(taxRatePpm(s.tax))}%`}</T>
-                ) : (
-                  <View testID="est-tax-rate"><RatePctField unit a11yLabel={t("ue.taxRate")} focusNow={focusOf("tax")} onTyping={typingOf("tax")} barNote={hintText} onTyped={typed.on("tax")} place={totalsPlace("tax")} ppm={taxRatePpm(s.tax)} onChange={(p) => setSettings({ tax: wholeTax(s.tax, { ratePpm: Math.min(p, 1_000_000) }) })} /></View>
-                )
-              }
-              sum={s.tax.enabled && !exempt ? docMoney(totals.tax) : DASH}
-              locked={signed || exempt}
-              testID="est-tax-row"
-              note={
-                <>{totalNote("tax")}{exempt ? (
-                  <View testID="est-tax-exempt"><T v="caption" tone="mut">{t("ue.taxExemptClient")}</T></View>
-                ) : signed ? (
-                  // a signed estimate: the rows do not change — said once, under the tax (CRM review: «не говорят почему»)
-                  <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.taxSigned")}</T></View>
-                ) : s.tax.enabled && wordsOf(typed.rows.tax) ? (
-                  // the field is too narrow for its hint: the hint goes under the row
-                  typedNote("tax")
-                ) : s.tax.enabled && partialTax ? (
-                  <View testID="est-tax-partial" style={{ gap: space[2] }}>
-                    <T v="caption" tone="mut">{t("ue.taxPartial")}</T>
-                    <Button label={t("ue.taxWhole")} variant="secondary" full onPress={() => changeTax({})} />
-                  </View>
-                ) : null}</>
-              }
-            />
+                sum={s.tax.enabled && !exempt ? docMoney(totals.tax) : DASH}
+                locked={signed || exempt}
+                testID="est-tax-row"
+                note={
+                  <>{totalNote("tax")}{exempt ? (
+                    <View testID="est-tax-exempt"><T v="caption" tone="mut">{t("ue.taxExemptClient")}</T></View>
+                  ) : signed ? (
+                    // a signed estimate: the rows do not change — said once, under the tax (CRM review: «не говорят почему»)
+                    <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.taxSigned")}</T></View>
+                  ) : s.tax.enabled && wordsOf(typed.rows.tax) ? (
+                    // the field is too narrow for its hint: the hint goes under the row
+                    typedNote("tax")
+                  ) : s.tax.enabled && partialTax ? (
+                    <View testID="est-tax-partial" style={{ gap: space[2] }}>
+                      <T v="caption" tone="mut">{t("ue.taxPartial")}</T>
+                      <Button label={t("ue.taxWhole")} variant="secondary" full onPress={() => changeTax({})} />
+                    </View>
+                  ) : null}</>
+                }
+              />
+            ) : null}
             {/* the total once (П7): in the pinned bar on a phone, here only where there is no bar (820/1280) */}
             {barShown ? null : (
               <View style={{ paddingHorizontal: space[4] }}>

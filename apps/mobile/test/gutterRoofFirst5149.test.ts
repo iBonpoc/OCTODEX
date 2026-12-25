@@ -23,7 +23,7 @@ describe("unit:gutterRoofFirst5149", () => {
     expect(computeGutterParts(toMeasurement(d, { method: "cut" })).advice.map((a) => a.code)).toContain("lower_roof_from_first_story");
     expect(NO_OK_CODES.has("ds_roof_first")).toBe(true);
     const x = hintText(tFor("ru"), found(d)[0]!, d, "ftin");
-    expect([x.where, x.est]).toEqual(["Downspout №\u00a01 · Gutter №\u00a01", "До земли, 10 ft. Смените «Низ»"]);
+    expect([x.where, x.est]).toEqual(["Downspout D1 · Gutter №\u00a01", "До земли, 10 ft. Смените «Низ»"]);
   });
   it("the downspout's own storey decides; a typed height is a lower roof of its own; nothing said of what is not counted", () => {
     expect(found(drawing(2))).toEqual([]);

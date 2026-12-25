@@ -90,7 +90,7 @@ describe("unit:gutterChecksBottomLen — С4: no «Оставить так»; th
   it("RU / EN / ES: the finding names the bottom, where — the downspout and its gutter, the estimate's line; the group «Смета»", () => {
     for (const dict of [ru, en, es] as Record<string, string>[]) {
       expect(dict["mod.gutters.check.ds_bottom_no_len"]).toContain("{b}");
-      expect(dict["mod.gutters.check.ds_bottom_no_lenWhere"]).toBe("Downspout №\u00a0{n} · Gutter №\u00a0{m}");
+      expect(dict["mod.gutters.check.ds_bottom_no_lenWhere"]).toBe("Downspout D{n} · Gutter №\u00a0{m}");
       expect(dict["mod.gutters.check.ds_bottom_no_lenEst"]).toBeTruthy();
       expect(dict["mod.gutters.check.estimate"]).toBeTruthy();
       expect(dict["mod.gutters.check.prices"]).toBeUndefined();
