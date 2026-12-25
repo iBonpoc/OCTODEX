@@ -1,0 +1,42 @@
+// #5161 part 4 (#5380): $3,000.00 paid, $500.00 not given back, the next invoice $800.00 → the line before billing says «− $500.00 → $300.00»,
+// «give it back as money» takes the line away, the invoice is due $300.00 and nothing is left on the note
+const KEY = "octo.db.v5";
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  await h.go("/today");
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const { db } = raw;
+  const at = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  db.jobs = db.jobs.map((j) => (j.id === "j1" ? { ...j, amountCents: 330000, estimateId: undefined, taxEnabled: false } : j));
+  db.invoices = db.invoices.map((i) => (i.id === "i5" ? { ...i, kind: "progress", title: "Stage", totalCents: 300000, paidCents: 300000, sentAt: at(20), paidAt: at(19) } : i));
+  db.payments = db.payments.map((x) => (x.id === "pay5" ? { ...x, amountCents: 300000 } : x));
+  db.creditNotes = [{ id: "cn-t", number: "CN-0091", customerId: "c1", jobId: "j1", changeOrderId: "co-t", amountCents: 50000, taxCents: 0, refundedCents: 0, refundSentCents: 0, payBack: false, appliedCents: 0, autoCredit: false, status: "open", createdAt: at(5) }];
+  db.creditApplications = []; db.creditRefunds = [];
+  await h.seed(KEY, raw);
+  await h.go("/job/j1?tab=money");
+  await tid("next-credit").waitFor({ timeout: 8000 });
+  const line = await tid("next-credit").innerText();
+  h.expect(/500\.00.*300\.00/.test(line.replace(/\s+/g, " ")), `line ${line}`);
+  await tid("next-credit").scrollIntoViewIfNeeded();
+  await h.shot("statement");
+  await tid("next-credit-payback").click();
+  await p.getByTestId("next-credit").locator("visible=true").waitFor({ state: "detached" });
+  await h.shot("payback");
+  await tid("next-credit-payback").click();
+  await tid("next-credit").waitFor();
+  await tid("statement-progress").click();
+  await tid("next-credit-stage").waitFor({ timeout: 8000 });
+  await h.shot("stage");
+  await p.keyboard.press("Escape");
+  await p.getByTestId("next-credit-stage").waitFor({ state: "detached" });
+  await tid("statement-bill-balance").click();
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).db.invoices.some((i) => i.jobId === "j1" && i.creditedCents === 50000 && i.totalCents === 80000), KEY);
+  const id = (await h.db()).invoices.find((i) => i.jobId === "j1" && i.creditedCents === 50000).id;
+  await h.go(`/invoice/${id}`);
+  await tid("invoice-balance").waitFor();
+  h.expect(/300\.00/.test(await tid("invoice-balance").innerText()), "due 300");
+  await h.shot("invoice");
+  const note = (await h.db()).creditNotes.find((n) => n.id === "cn-t");
+  h.expect(note.appliedCents === 50000 && note.status === "closed", `the note took part whole: ${JSON.stringify(note)}`);
+};
