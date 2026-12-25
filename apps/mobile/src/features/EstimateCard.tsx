@@ -670,8 +670,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     ) : null;
 
   const doc = e.doc;
-  // #5381: the same right as the pencil; never a signed one (nor the client's sheet to sign — OnSiteSign)
-  const onLine = canEdit && !isSignedEstimate(e) ? (lineId: string) => openLine(e.id, lineId) : undefined;
+  // #5381: the same right as the pencil; never a signed one, and not while the client holds the phone to sign
+  const onLine = canEdit && !signing && !isSignedEstimate(e) ? (lineId: string) => openLine(e.id, lineId) : undefined;
   const docView = (() => {
     if (!universal || !doc) return <LegacyBody e={e} closed={closed} />;
     if (e.status === "approved" && a) return <ClientDocSheet e={e} optionId={a.optionId} addonIds={a.addonIds} />;
@@ -978,7 +978,7 @@ function ClientDocSheet({ e, optionId, addonIds, priced, onLine }: { e: Estimate
   );
 }
 
-function OnSiteSign({ e, noPriceMarks, onActive, onLine }: { e: Estimate; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void; /** #5381: not while the sheet can be signed — it is the client's, the editor has costs and margin */ onLine?: (lineId: string) => void }) {
+function OnSiteSign({ e, noPriceMarks, onActive, onLine }: { e: Estimate; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void; /** #5381 */ onLine?: (lineId: string) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -1003,7 +1003,7 @@ function OnSiteSign({ e, noPriceMarks, onActive, onLine }: { e: Estimate; /** #4
       <ClientSheet lang={clientLang}>
         <I18nOverride lang={clientLang}>
           <View testID="sign-client-doc" style={{ gap: space[3] }}>
-            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} onLine={signable ? undefined : onLine} />
+            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} onLine={onLine} />
           </View>
         </I18nOverride>
         <Divider />
