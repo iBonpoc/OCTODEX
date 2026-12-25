@@ -36,6 +36,7 @@ import { waitsForRead } from "./readWait";
 import { headTitle } from "./headTitle";
 import { finePointer } from "@/ui/pointer";
 import { Banner } from "@/ui/banner";
+import { lengthGap, squareLength } from "../canvas/squareLength";
 import { Empty, ListRow, RowView } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
@@ -1193,7 +1194,62 @@ function DrawCanvas() {
   const onCorner = (f: FoundCorner, method: CornerChoice["method"] | null) => winCommit(setCornerMethod(cur.current.drawing, f, method));
   const onLength = (lengthIn: number | null) => {
     const id = cur.current.selected;
-    if (id) winCommit(setLength(cur.current.drawing, id, lengthIn));
+    if (!id) return;
+    // #5149: the digits come one by one (4 → 45): each is counted from the drawing before the first of them, or a wall that was 4″ for a
+    // moment would leave its downspouts in one place
+    const now = cur.current.drawing;
+    const from = lenFrom.current?.id === id && lenFrom.current.made === now ? lenFrom.current.from : now;
+    winCommit(setLength(from, id, lengthIn));
+    lenFrom.current = { id, from, made: cur.current.drawing };
+  };
+  const lenFrom = useRef<{ id: string; from: Drawing; made: Drawing } | null>(null);
+  // #5149 «Не сходится на 2′ 3″»: a closed house with square corners whose measured walls do not meet — the drawing stays square, both numbers
+  // stay, and the person chooses: a question after the length window, a banner under the length in the gutter's window
+  const gapWords = (d: Drawing, id: string) => {
+    const gap = lengthGap(d, id);
+    if (!gap) return null;
+    const n = gap.other ? partNos(d).run.get(gap.other.id) ?? 1 : 0;
+    const len = (x: number) => fmtLen(x, ch.lenFormat);
+    return {
+      title: t("mod.gutters.gap.title", { len: len(gap.gapIn) }),
+      text: gap.other ? t("mod.gutters.gap.text", { n, len: len(runLengthIn(gap.other)) }) : t("mod.gutters.gap.textNone"),
+      fit: gap.other ? t("mod.gutters.gap.fit", { n }) : null,
+    };
+  };
+  const fitGap = (id: string, put: (d: Drawing) => void) => {
+    const d = cur.current.drawing;
+    const r = d.runs.find((x) => x.id === id);
+    const next = r && squareLength(d, id, runLengthIn(r), true);
+    if (next) put(next);
+  };
+  const gapNote = (r: DrawnRun) => {
+    const words = canSave ? gapWords(drawing, r.id) : null;
+    return words ? <Banner tone="warn" testID="attr-len-gap" title={words.title} hint={words.text} action={words.fit ? { label: words.fit, onPress: () => fitGap(r.id, winCommit) } : undefined} /> : null;
+  };
+  const gapAsk = useRef<{ id: string; before: Drawing } | null>(null);
+  /** a length from the length window: what does not meet is asked once the window has gone (never two at once, #743) */
+  const typeLength = (id: string, n: number) => {
+    const before = cur.current.drawing;
+    commit(setLength(before, id, n));
+    gapAsk.current = lengthGap(cur.current.drawing, id) ? { id, before } : null;
+  };
+  const askGap = async () => {
+    const g = gapAsk.current;
+    gapAsk.current = null;
+    const words = g && gapWords(cur.current.drawing, g.id);
+    if (!g || !words) return;
+    const a = await askWin({
+      title: words.title,
+      text: words.text,
+      testID: "len-gap",
+      actions: [
+        ...(words.fit ? [{ key: "fit", label: words.fit, tone: "primary" as const, testID: "len-gap-fit" }] : []),
+        { key: "keep", label: t("mod.gutters.gap.keep"), testID: "len-gap-keep" },
+        { key: "back", label: t("mod.gutters.gap.back"), tone: "cancel", testID: "len-gap-back" },
+      ],
+    });
+    if (a === "fit") fitGap(g.id, commit);
+    else if (a !== "keep") commit(g.before, cur.current.drawing, true);
   };
   // the window closed or shows another element by other means (another one picked, the photo removed): its edits are kept
   const winKey = sel && !newSheet && (wide || sheet) ? sel.id : null;
@@ -1345,7 +1401,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} lenNote={gapNote(sel)} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || (!sel.outletOnly && !sel.chain)) ? (
         <ToggleRow
@@ -2645,12 +2701,12 @@ function DrawCanvas() {
       />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} />
-      <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
-        {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
+      <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false} onExited={() => void askGap()}>
+        {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => typeLength(editRun.id, n)} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>
       {/* «Ещё свойства ›» (spec 72 С3): the gutter's whole window opens once the length window has gone — never two at once (#743) */}
-      <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
-        {quick ? <QuickLength fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
+      <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { gapAsk.current = null; setSelected(id); setSheet(true); } else void askGap(); }}>
+        {quick ? <QuickLength fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={quick} onLength={(n) => typeLength(quick.id, n)} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
       {/* «Gutter end · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
       {/* #3830 (design-reviewer + crm-reviewer 09.12): no fields, only actions — an action sheet: each row done at once with «Вернуть»,

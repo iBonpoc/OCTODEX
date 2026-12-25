@@ -3,6 +3,7 @@
  * out. Tolerances come from the screen (a finger is ~22 px whatever the zoom) and are passed in as inches.
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
+import { squareLength } from "./squareLength";
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, dsOnGutter, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
@@ -971,6 +972,7 @@ export function setDsAttrs(d: Drawing, id: string, patch: Partial<DsAttrs>, ch?:
  * The tape: the typed length wins over the drawn one (confidence `taped`) and the line is redrawn to it; null drops
  * the tape (the line stays where it is — «по рисунку»).
  * A downspout stays where it is drawn: its distance along the run scales with the new length.
+ * A closed outline with square corners — `squareLength.ts`: square it stays.
  */
 export function setLength(d: Drawing, id: string, lengthIn: number | null): Drawing {
   const r = d.runs.find((x) => x.id === id);
@@ -979,6 +981,9 @@ export function setLength(d: Drawing, id: string, lengthIn: number | null): Draw
   if (r.lengthIn === want) return d;
   const { lengthIn: _was, ...rest } = r;
   if (want === undefined) return { ...d, runs: d.runs.map((x) => (x.id === id ? rest : x)) };
+  // #5149: a closed outline with square corners keeps them — the next wall moves whole, the wall opposite takes the change
+  const squared = squareLength(d, id, want);
+  if (squared) return squared;
   // the line takes the typed length on the drawing too (founder 08.11: 500 ft and 40 ft were the same size): its end
   // b moves along the line; what is joined beyond it moves along, so the corners hold
   const vx = r.b[0] - r.a[0], vy = r.b[1] - r.a[1];

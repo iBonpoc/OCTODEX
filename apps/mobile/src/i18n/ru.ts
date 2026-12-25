@@ -4381,6 +4381,12 @@ export const ru = {
   "mod.gutters.attr.len.bad.cm100": "См — от 0 до 99",
   "mod.gutters.attr.len.bad.mm10": "Мм — от 0 до 9",
   "mod.gutters.attr.len.bad.len": "Длина от 1″ до 500′",
+  "mod.gutters.gap.title": "Не сходится на {len}",
+  "mod.gutters.gap.text": "С прямыми углами дом так не замкнётся: у Gutter №\u00a0{n} записано {len}.",
+  "mod.gutters.gap.textNone": "С прямыми углами дом так не замкнётся. Проверьте длины сторон.",
+  "mod.gutters.gap.fit": "Изменить Gutter №\u00a0{n}",
+  "mod.gutters.gap.keep": "Оставить обе длины",
+  "mod.gutters.gap.back": "Отменить",
   "mod.gutters.attr.len.runRemoved": "Gutter удалён",
   // module M7b: company settings (spec 33 П22)
   "mod.gutters.attr.notOffered": "не ставим",
