@@ -38,6 +38,9 @@ export function HouseView({ drawing, rules, canvasTurn, reset, onMoved, size, to
   const [own, setOwn] = useState<Look | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   useEffect(() => setOwn(null), [reset]);
+  // what was picked is gone («Вернуть» of a toast): nothing is picked, the rest is bright again
+  const lost = !!picked && !(picked.kind === "ds" ? drawing.downspouts : drawing.runs).some((x) => x.id === picked.id);
+  useEffect(() => { if (lost) setPicked(null); }, [lost]);
   const look = own ?? home, moved = !sameLook(look, home);
   useEffect(() => onMoved(moved), [moved, onMoved]);
   const textOf = (p: Picked) => {

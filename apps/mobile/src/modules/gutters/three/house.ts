@@ -128,8 +128,8 @@ export function houseOf(d: Drawing, rules?: ElbowRules): House {
     const around = closed && walk!.steps.every((s) => side(chain.find((x) => x.id === s.id)!) === (s.forward ? inside : inside === "L" ? "R" : "L"));
     chains.push({ chain, walk, closed, around, roofed: around });
   }
-  // a yard: a closed line with the house outside of it, inside another one — how the roof goes round it the drawing does not say
-  for (const c of chains) if (c.around && chains.some((y) => y.closed && !y.around && y.walk!.points.every((p) => insideOf(c.walk!.points, p)))) c.roofed = false;
+  // a yard: a closed line with the house outside of it, inside another one of the same storey (a storey above stands on the roof, it is no yard) — how the roof goes round it the drawing does not say
+  for (const c of chains) if (c.around && chains.some((y) => y.closed && !y.around && storyOf(y.chain[0]!) === storyOf(c.chain[0]!) && y.walk!.points.every((p) => insideOf(c.walk!.points, p)))) c.roofed = false;
   const gabled = gableHouses(chains.map((c) => ({ story: storyOf(c.chain[0]!), runs: c.chain, ...(c.closed && !c.roofed ? { points: null, closed: false } : { points: c.walk?.points ?? null, closed: c.closed }) })), (r) => side(r)); // (a line round no known house is no side of another one)
   const inGabled = new Map<string, GableHouse>(gabled.flatMap((g) => [...g.lines.keys()].map((id) => [id, g] as const)));
   for (const { chain: drawn, walk, roofed } of chains) {

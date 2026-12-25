@@ -151,6 +151,48 @@ exports.run = async (h) => {
   await settle(p);
   h.expect((await planNow()) === plan0, "«План»: the same scale and place, the banner is back");
 
+  // a downspout the program added, picked in 3D, then «Вернуть»: it is gone — nothing is picked, the rest is bright again
+  const pipes = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^="three-ds:"]')].map((e) => [e.id.slice(9), e.getAttribute("stroke")])));
+  await h.go("/module/gutters/draw");
+  await tid("draw-surface").first().waitFor({ timeout: 8000 });
+  await settle(p);
+  const sf0 = await tid("draw-surface").first().boundingBox(), y0 = sf0.y + sf0.height * 0.42;
+  await p.mouse.move(sf0.x + sf0.width * 0.1, y0);
+  await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(sf0.x + sf0.width * (0.1 + (0.3 * i) / 12), y0);
+  await p.mouse.up();
+  await tid("quick-length").first().waitFor({ timeout: 5000 });
+  const marks = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((e) => e.id.slice(5)));
+  const [one] = await marks();
+  await tid("quick-length-ft").locator("input").fill("60"); // longer — the program puts one more, with «Вернуть»
+  await tid("quick-length-apply").first().click();
+  const undo = p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first();
+  await undo.waitFor({ timeout: 5000 });
+  await press("draw-3d-toggle");
+  await p.waitForFunction(() => new Set([...document.querySelectorAll('[id^="three-ds:"]')].map((e) => e.id)).size > 1, null, { timeout: 5000 });
+  const bright = await pipes(), added = Object.keys(bright).find((id) => id !== one), spot = await mid(added);
+  await p.mouse.click(spot.x, spot.y);
+  h.expect(await said("^D\\d"), `the added downspout is picked (${await word()})`);
+  await undo.click();
+  h.expect(await waited(p.waitForFunction(([id, c]) => { const l = [...document.querySelectorAll('[id^="three-ds:"]')]; return l.length > 0 && l.every((e) => e.id === `three-ds:${id}` && e.getAttribute("stroke") === c); }, [one, bright[one]], { timeout: 4000 })), `«Вернуть»: what was picked is gone, the rest is bright (${JSON.stringify([bright, await pipes()])})`);
+  await press("draw-3d-toggle");
+
+  // «3D» pressed while a new downspout still blinks: its window does not open over the volume (from 820 it is the column)
+  if (h.layout.width === 390) {
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await h.go("/module/gutters/draw?m=e2e3dopen");
+    await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });
+    await settle(p);
+    await press("draw-tool-ds");
+    const line = await p.evaluate(() => { const r = document.querySelector('[data-testid="draw-svg"] [id="run-e2e3dopen-0-0"], [data-testid="draw-svg"] [id*="e2e3dopen-0-0"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    // pressed by the page itself on the frame the mark is there: the blink is shorter than a test's own click
+    await p.evaluate(() => { const n = () => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length, n0 = n(), go = () => (n() > n0 ? document.querySelector('[data-testid="draw-3d-toggle"] [role="button"], [data-testid="draw-3d-toggle"] button').click() : requestAnimationFrame(go)); requestAnimationFrame(go); });
+    await p.mouse.click(line.x, line.y);
+    await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
+    h.expect(!(await waited(p.locator('[aria-modal="true"]').first().waitFor({ timeout: 2500 }))), "3D: the window of the new downspout does not open over it");
+    await p.emulateMedia({ reducedMotion: "reduce" });
+  }
+
   // the same with a downspout picked, zoomed in; from 820 — with a number typed and not taken yet
   await h.go("/module/gutters/draw?m=e2e3d");
   await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });

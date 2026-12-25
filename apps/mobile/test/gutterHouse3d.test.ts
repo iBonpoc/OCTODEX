@@ -149,6 +149,11 @@ describe("a closed line with its side turned by hand", () => {
   it("a side set by hand to where the house is: the roof as without it, either way round", () => {
     for (const [ps, s] of [[box, "L"], [[...box].reverse(), "R"]] as const) expect(hangsOut({ runs: by(ring([...ps]), s), downspouts: [] }).roof).toBe(true);
   });
+  it("a 2nd storey over the 1st with its side turned by hand is no yard: the lower house keeps its roof, the upper one has none", () => {
+    const h = hangsOut({ runs: [...ring(box), ...by(ring(court, 2, "u"), "R")], downspouts: [] });
+    expect([h.roof, h.open]).toEqual([true, true]);
+    for (const r of of(h, "roof")) for (const q of r.pts) expect(q[2]).toBeLessThan(2 * STORY_IN);
+  });
   it("another house beside it keeps its roof", () => {
     const far = box.map(([x, y]) => [x + 1200, y] as P);
     const h = hangsOut({ runs: [...by(ring(box), "R"), ...ring(far, 1, "f")], downspouts: [] });

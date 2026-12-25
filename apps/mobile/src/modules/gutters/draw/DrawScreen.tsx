@@ -2495,7 +2495,7 @@ function DrawCanvas() {
             onPress={turnNext}
             onLongPress={turnNorth}
           /></View>}
-          <View testID="draw-3d-toggle" style={{ borderRadius: radius.button, backgroundColor: c.bg }}><Button size="phone" variant="outline" label={t(on3 ? "mod.gutters.three.back" : "mod.gutters.three.open3d")} accessibilityLabel={t(on3 ? "mod.gutters.three.backLong" : "mod.gutters.three.openLong")} onPress={() => { setMoved3(false); setWant3(!on3); }} /></View>
+          <View testID="draw-3d-toggle" style={{ borderRadius: radius.button, backgroundColor: c.bg }}><Button size="phone" variant="outline" label={t(on3 ? "mod.gutters.three.back" : "mod.gutters.three.open3d")} accessibilityLabel={t(on3 ? "mod.gutters.three.backLong" : "mod.gutters.three.openLong")} onPress={() => { dropSheetTimer(); /* the window of a downspout just put does not open over the volume */ setMoved3(false); setWant3(!on3); }} /></View>
         </View>
       ) : null}
       {/* #4750 (founder 19.12: «Весь рисунок» in «⋯» is a double): a button under the compass, only while the view is away from the whole drawing */}
