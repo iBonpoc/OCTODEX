@@ -152,7 +152,22 @@ export interface ModuleEstimateStore extends ModuleStore {
  * after this estimate». The core shows it on the estimate (warn: icon + word) and asks to confirm before the estimate
  * reaches the client (send, on-site signing, PDF) — never a hard stop. `action` — the module's way out.
  */
+/** #5314: a choice the client has not made — said where it stops something, with the way to make it */
+export interface ModuleHold {
+  /** what: the reader's own words (the module's keys) */
+  titleKey: DictKey;
+  what: (t: (k: DictKey, p?: Record<string, string | number>) => string) => string;
+  href: string;
+}
 export interface ModuleNote {
+  /** #5314: an open choice — a banner in place of the card; `stops` — the price waits for it: the estimate is not sent */
+  hold?: ModuleHold & {
+    stops: boolean;
+    /** the estimate's one step while the price waits: «Выбрать профиль» */
+    step: (t: (k: DictKey, p?: Record<string, string | number>) => string) => string;
+    /** under «Сумма не посчитана»: what waits — in the module's words */
+    unsummed: (t: (k: DictKey, p?: Record<string, string | number>) => string) => string;
+  };
   /** unique within the module; testID `module-<key>-<id>` */
   id: string;
   labelKey: DictKey;
@@ -298,6 +313,8 @@ export interface ModuleDef {
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
    * Pure; `data` — DB.moduleData[key]. The core makes the order; the module never knows the supplier.
    */
+  /** #5314: a choice still open — no supplier order is made until it is */
+  purchaseHold?: (job: import("@/data/types").Job, db: import("@/data/types").DB) => ModuleHold | null;
   purchaseLines?: (job: import("@/data/types").Job, db: import("@/data/types").DB, data: unknown) => import("@/features/purchaseOrders").ModulePurchaseLine[];
   /**
    * #4471 (#4461 А, решение руководителя смены 41): the lead's one step in «Сейчас» that comes from the module's thing — «Сделать смету» /
@@ -515,6 +532,21 @@ export function modulePurchaseLines(db: import("@/data/types").DB, jobId: string
       return [];
     }
   });
+}
+
+/** #5314: what holds a job's supplier order — the first active module that says it (one that fails says nothing) */
+export function modulePurchaseHold(db: import("@/data/types").DB, jobId: string, now = Date.now()): (ModuleHold & { module: string }) | null {
+  const job = db.jobs.find((j) => j.id === jobId);
+  if (!job) return null;
+  for (const d of activeModules(db.company, now)) {
+    try {
+      const h = d.purchaseHold?.(job, db);
+      if (h) return { ...h, module: d.key };
+    } catch {
+      // as purchaseLines
+    }
+  }
+  return null;
 }
 
 /**

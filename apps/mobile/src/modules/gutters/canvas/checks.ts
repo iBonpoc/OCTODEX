@@ -34,6 +34,7 @@
  * gutter for the water.
  */
 import type { GutterRulesOverride } from "@octo/estimating-engine";
+import { dsOpen, runOpen } from "./undecided";
 import { roofFromFirst } from "./dsLength";
 import { inflowByChain, outletNowhere, runBelow } from "./water";
 import { alongLenIn, drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
@@ -342,7 +343,9 @@ function mixedHints(d: Pick<Drawing, "runs" | "downspouts">): DrawingHint[] {
     return [...m.values()];
   };
   const runs = d.runs.filter(water);
-  const rv = group(runs, runVariant, runLengthIn).sort((a, b) => b.lengthIn - a.lengthIn || b.count - a.count || a.key.localeCompare(b.key));
+  // #5314: what is not chosen is of no kind yet — never «разные» against a chosen one
+  const chosen = (keys: readonly string[]) => keys.every((k) => k === "color");
+  const rv = group(runs.filter((r) => chosen(runOpen(r.attrs))), runVariant, runLengthIn).sort((a, b) => b.lengthIn - a.lengthIn || b.count - a.count || a.key.localeCompare(b.key));
   if (rv.length > 1) {
     const head = runs.map((r) => r.id).sort()[0]!;
     out.push({
@@ -357,7 +360,7 @@ function mixedHints(d: Pick<Drawing, "runs" | "downspouts">): DrawingHint[] {
   const live = new Set(runs.map((r) => r.id));
   // #495 а PR-2: a rain chain is no pipe of another kind — not «разные водостоки» (its own kind by the founder's word, П49)
   const pipes = d.downspouts.filter((x) => !x.outletOnly && !x.chain && x.install !== false && live.has(x.runId));
-  const dv = group(pipes, dsVariant, () => 0).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  const dv = group(pipes.filter((x) => chosen(dsOpen(x))), dsVariant, () => 0).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   if (dv.length > 1) {
     const first = [...pipes].sort((a, b) => a.id.localeCompare(b.id))[0]!;
     const odd = dv.slice(1).flatMap((v) => v.items);

@@ -1,0 +1,224 @@
+/** #5314: what the client has not chosen — the mark lives in the drawing, an open value is never priced, ordered or merged as a chosen one */
+import { computeGutterParts } from "@octo/estimating-engine";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+import { addDownspout } from "@/modules/gutters/canvas/edit";
+import { changeDs, changeRun } from "@/modules/gutters/canvas/attrs";
+import { newDefaultsFromJson, patchDs, runFor, dsFor, storedDefaults, workingDefaults } from "@/modules/gutters/canvas/toolDefaults";
+import { dsOpen, openForCount, openOf, runOpen } from "@/modules/gutters/canvas/undecided";
+import { ALL_LATER, answersToDefaults, askedOf, chooseOpen, laterRest, missing, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
+import { materialText } from "@/modules/gutters/openText";
+import { drawingChecks } from "@/modules/gutters/canvas/checks";
+import { fromElements, toElements } from "@/modules/gutters/canvas/model";
+import { beforeSend } from "@/features/sendEstimate";
+import { estimateListAmount } from "@/features/estimateDoc";
+import { estimateSum } from "@/features/estimate/sumText";
+import { linesFromParts, resyncLines, type ModuleLine } from "@/modules/gutters/estimate";
+import { missingItems } from "@/modules/gutters/prices";
+import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
+import { choicesFor } from "@/modules/gutters/settings";
+import { makeSeed } from "@/data/seed";
+import gutters from "@/modules/gutters/module";
+import { MODULE_DEMO_KEY, moduleDef, registerModule } from "@/modules/registry";
+
+vi.stubGlobal("localStorage", { getItem: (k: string) => (k === MODULE_DEMO_KEY ? "on" : null), setItem: () => undefined, removeItem: () => undefined });
+if (!moduleDef("gutters")) registerModule(gutters);
+const catalog = makeSeed().catalog;
+const ch = choicesFor({});
+const CHOSEN: MaterialAnswers = { run: { profile: "k", size: "5", color: "white" }, ds: { kind: "rectPlain", size: "2x3", color: "@run" } };
+const drawing = (a: MaterialAnswers): Drawing => {
+  const nd = answersToDefaults(ch, a);
+  const d: Drawing = { runs: [{ id: "r1", a: [0, 0], b: [480, 0], attrs: runFor(ch, 1, nd) }], downspouts: [] };
+  return addDownspout(d, "d1", [100, 0], 20, dsFor(ch, nd), ch);
+};
+const lines = (d: Drawing) => linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => p.key, () => "id");
+
+describe("#5314 undecided", () => {
+  it("all later: marks on both, and an older build's reader of «для новых» keeps the word", () => {
+    const nd = answersToDefaults(ch, ALL_LATER);
+    expect(runOpen(nd.run!)).toEqual(["profile", "size", "color"]);
+    expect(dsOpen(newDefaultsFromJson(JSON.parse(JSON.stringify(nd)))!.ds!)).toEqual(["kind", "size", "color"]);
+  });
+  it("С6. all chosen: no mark, no change of the count", () => {
+    const d = drawing(CHOSEN);
+    expect(openOf(d)).toEqual({ run: [], ds: [] });
+    expect(openForCount(d)).toBe(d);
+  });
+  it("С2. colour later: every priced line keeps its price and none says white", () => {
+    const was = lines(drawing(CHOSEN)), now = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "@later" } }));
+    const sum = (ls: typeof was) => ls.map((l) => l.unitPriceCents).sort();
+    expect(sum(now)).toEqual(sum(was));
+    expect(now.some((l) => l.source!.key.includes("color=white"))).toBe(false);
+  });
+  it("profile later: one gutter line with no price, no fittings of a working profile; the downspout and the labor stay priced", () => {
+    const ls = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, profile: "@later" } }));
+    const open = ls.filter((l) => l.source!.open);
+    expect(open.map((l) => [l.quantity, l.unitPriceCents, l.source!.noPrice, l.source!.open])).toEqual([["40", 0, true, ["profile"]]]);
+    expect(ls.some((l) => l.source!.key.includes("part=end_cap") || l.source!.key.includes("part=hanger"))).toBe(false);
+    expect(ls.some((l) => l.group === "labor" && l.unitPriceCents > 0)).toBe(true);
+  });
+  it("С4. chosen for the whole drawing: open ones take it, one set by hand stays; the downspout follows its gutter's colour", () => {
+    const d0 = drawing(ALL_LATER);
+    const hand = { ...d0.runs[0]!, id: "r2", a: [0, 200] as [number, number], b: [480, 200] as [number, number], attrs: drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "black" } }).runs[0]!.attrs };
+    const d = chooseOpen({ ...d0, runs: [...d0.runs, hand] }, { run: { profile: "half_round", size: "6", color: "brown" }, ds: { kind: "roundPlain", size: "4" } }, ch);
+    expect(openOf(d)).toEqual({ run: [], ds: [] });
+    expect(d.runs.map((r) => [r.attrs.profile, r.attrs.size, r.attrs.color])).toEqual([["half_round", "6", "brown"], ["k", "5", "black"]]);
+    expect([d.downspouts[0]!.shape, d.downspouts[0]!.size, d.downspouts[0]!.color]).toEqual(["round", "4", "brown"]);
+  });
+  it("picking the working value itself closes the mark", () => {
+    const d = chooseOpen(drawing(ALL_LATER), { run: { color: "white" }, ds: {} }, ch);
+    expect(openOf(d)).toEqual({ run: ["profile", "size"], ds: ["kind", "size"] });
+  });
+  it("profile later: nothing that counts by it — no screws, sealant, cut corners", () => {
+    const keys = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, profile: "@later" } })).map((l) => l.source!.key).join("|");
+    expect(keys).not.toMatch(/part=(sealant|screw|outlet)|work=(corner_cut|outlet_cut)/);
+  });
+  it("«Решить всё позже» fills only what is empty; the material is never asked, whatever the company offers; its copper has no colour to ask", () => {
+    const some: MaterialAnswers = { run: { profile: "box" }, ds: {} };
+    const all = laterRest(some, askedOf(ch));
+    expect([all.run.profile, all.run.size, all.ds.kind]).toEqual(["box", "@later", "@later"]);
+    expect(ch.offer.materials.length).toBeGreaterThan(1);
+    expect(askedOf(ch)).toEqual({ run: ["profile", "size", "color"], ds: ["kind", "size", "color"] });
+    const cu = choicesFor({ run: { material: "copper" }, ds: { material: "copper" } });
+    expect(askedOf(cu)).toEqual({ run: ["profile", "size"], ds: ["kind", "size"] });
+    expect(answersToDefaults(cu, ALL_LATER).run!.material).toBe("copper");
+    expect(missing(some, askedOf(ch))[0]).toBe("run.size");
+  });
+  it("С8. the material is said, not asked: one name, or the gutter's and the downspout's apart", () => {
+    const t = (k: string, p?: Record<string, string | number>) => (k === "mod.gutters.open.material" ? String(p!.what) : k.split(".").pop()!);
+    expect(materialText(t, ch)).toBe("aluminum");
+    expect(materialText(t, choicesFor({ run: { material: "copper" } }))).toBe("gutter copper, downspout aluminum");
+  });
+  it("a downspout's own colour and size answered in the window stay (#5319); «как у gutter» is no choice of its own", () => {
+    const d = drawing({ run: { profile: "k", size: "6", color: "white" }, ds: { kind: "rectPlain", size: "2x3", color: "brown" } });
+    expect([d.downspouts[0]!.color, d.downspouts[0]!.size]).toEqual(["brown", "2x3"]);
+    expect(answersToDefaults(ch, CHOSEN).ds!.chosen).toBe("size");
+  });
+  it("`tbd` and `chosen`: never of the same property; an answer takes one off and puts the other", () => {
+    const nd = answersToDefaults(ch, ALL_LATER);
+    expect(nd.ds!.chosen).toBeUndefined();
+    const picked = patchDs(ch, nd, { finish: "painted", color: "brown" });
+    expect([dsOpen(picked.ds!), picked.ds!.chosen]).toEqual([["kind", "size"], "color"]);
+  });
+  it("a downspout with a colour of its own on a gutter whose colour is open: chosen; and its own answer wins over its gutter's", () => {
+    const d = drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "@later" }, ds: { ...CHOSEN.ds, color: "black" } });
+    expect([dsOpen(d.downspouts[0]!), d.downspouts[0]!.color]).toEqual([[], "black"]);
+    const e = chooseOpen(drawing(ALL_LATER), { run: { color: "brown" }, ds: { color: "black" } }, ch);
+    expect([e.runs[0]!.attrs.color, e.downspouts[0]!.color, openOf(e)]).toEqual(["brown", "black", { run: ["profile", "size"], ds: ["kind", "size"] }]);
+  });
+  it("the checks: an open gutter is of no kind — no «разные» against a chosen one", () => {
+    const d = drawing({ ...CHOSEN, run: { ...CHOSEN.run, size: "@later" } });
+    const two = { ...d, runs: [...d.runs, { ...d.runs[0]!, id: "r2", a: [0, 300] as [number, number], b: [480, 300] as [number, number], attrs: { ...drawing(CHOSEN).runs[0]!.attrs, size: "6" } }] };
+    expect(drawingChecks(two, 30).some((h) => h.code === "mixed_gutter")).toBe(false);
+  });
+});
+
+/** spec 89 §4: an older build does not read the mark — what it would do with a working value that no price list has (its code = ours with no mark) */
+describe("#5314 an older build", () => {
+  const old = (run: object, ds: object = {}) => {
+    const attrs = { ...runFor(ch, 1), ...run } as ReturnType<typeof runFor>;
+    const d = addDownspout({ runs: [{ id: "r1", a: [0, 0], b: [480, 0], attrs }], downspouts: [] }, "d1", [100, 0], 20, { ...dsFor(ch), ...ds }, ch);
+    return { attrs, ls: linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => p.key, () => "id") };
+  };
+  it("a size or a profile no list has: no price on the material, so the estimate is stopped by «нет цены»; the labor stays", () => {
+    for (const { ls } of [old({ size: "TBD" }, { size: "TBD" }), old({ profile: "tbd" })]) {
+      const gutter = ls.find((l) => l.source!.key.includes("part=gutter"))!;
+      expect([gutter.unitPriceCents, gutter.source!.noPrice]).toEqual([0, true]);
+      expect(ls.some((l) => l.group === "labor" && l.unitPriceCents > 0)).toBe(true);
+    }
+  });
+  it("a colour no list has keeps the price: «TBD» is only a word on the line", () => {
+    const gutter = old({ color: "TBD" }).ls.find((l) => l.source!.key.includes("part=gutter"))!;
+    expect(gutter.unitPriceCents).toBeGreaterThan(0);
+    expect(gutter.source!.key).toContain("color=TBD");
+  });
+  it("its limit: any edit of that part in the older build puts the company's size there", () => {
+    expect(changeRun(old({ size: "TBD" }).attrs, { color: "brown" }, ch).size).toBe("5");
+    expect(changeDs({ ...dsFor(ch), size: "TBD" }, { color: "brown" }, ch).size).toBe("2x3");
+  });
+});
+
+/** spec 89 §4, protection А: what is written has no working value at all; this build reads it back whole */
+describe("#5314 what is stored", () => {
+  it("an open part goes to the measurement as TBD with its mark, and comes back the same", () => {
+    const d = drawing({ ...ALL_LATER, run: { ...ALL_LATER.run, size: "6" } });
+    const rows = toElements(d, "m");
+    expect(rows.map((r) => [r.attrs.size, r.attrs.color])).toEqual([["TBD", "TBD"], ["TBD", "TBD"]]);
+    const back = fromElements(JSON.parse(JSON.stringify(rows)));
+    expect(back.runs[0]!.attrs).toEqual(d.runs[0]!.attrs);
+    expect(back.runs[0]!.attrs.size).toBe("6");
+    expect(back.downspouts[0]).toEqual(d.downspouts[0]);
+    const nd = answersToDefaults(ch, ALL_LATER);
+    const kept = newDefaultsFromJson(JSON.parse(JSON.stringify(storedDefaults(nd))))!;
+    expect([kept.run!.size, kept.ds!.color]).toEqual(["TBD", "TBD"]);
+    expect(workingDefaults(kept)).toEqual(nd);
+    expect(storedDefaults(kept)).toEqual(kept);
+  });
+  it("С6. a chosen part is written as before, to the letter", () => {
+    const d = drawing(CHOSEN);
+    expect(toElements(d, "m").map((r) => r.attrs)).toEqual([d.runs[0]!.attrs, (({ id: _i, runId: _r, atIn: _a, ...x }) => x)(d.downspouts[0]!)]);
+  });
+  it("an older build touched it: its size is nobody's answer, a colour picked there is", () => {
+    const [run] = toElements(drawing(ALL_LATER), "m");
+    const attrs = changeRun(run!.attrs as never, { color: "brown" }, ch) as unknown as Record<string, unknown>;
+    // the older build knows nothing of the marks: it keeps them
+    const old = { ...attrs, tbd: run!.attrs.tbd, tbdWork: run!.attrs.tbdWork };
+    const r = fromElements([{ ...run!, attrs: old }]).runs[0]!.attrs;
+    expect([runOpen(r), r.size, r.color]).toEqual([["profile", "size"], "5", "brown"]);
+  });
+  it("a downspout an older build drew on an open gutter carries its TBD colour and no mark: open too", () => {
+    const [run, ds] = toElements(drawing(ALL_LATER), "m");
+    const d = fromElements([run!, { ...ds!, attrs: { shape: "rect", size: "2x3", material: "aluminum", color: "TBD" } }]);
+    expect(dsOpen(d.downspouts[0]!)).toEqual(["color"]);
+  });
+});
+
+describe("#5314 the estimate", () => {
+  const db = makeSeed();
+  const seeded = db.estimates.find((e) => e.doc?.options.length)!;
+  const est = (ls: readonly ModuleLine[], status: "draft" | "approved" = "draft") => ({ ...seeded, status, approval: undefined, doc: { ...seeded.doc!, options: [{ ...seeded.doc!.options[0]!, lines: ls as never }] } });
+  const open = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, profile: "@later" } }));
+  it("С3. a price typed by hand on an open line does not open the sending, not even «Всё равно»", () => {
+    const priced = open.map((l) => (l.source!.open ? { ...l, unitPriceCents: 1200 } : l));
+    const r = beforeSend(db, est(priced), { force: true });
+    expect(r).toMatchObject({ ok: false, reason: "lines", canForce: false });
+  });
+  it("its sum is not counted: in no total, and the lists say so in words; chosen or signed — the sum as it was", () => {
+    expect(estimateListAmount(est(open))).toEqual({ cents: 0, from: false, unsummed: true });
+    const say = (e: ReturnType<typeof est>) => estimateSum(e, (c) => String(c), (k) => k);
+    expect(say(est(open))).toBe("est.open.sum");
+    expect(say(est(lines(drawing(CHOSEN))))).toBe(String(seeded.totalCents));
+    expect(say(est(open, "approved"))).toBe(String(seeded.totalCents));
+  });
+  it("saved and sent estimates of the seed do not change by a cent", () => {
+    for (const e of db.estimates) {
+      expect(estimateSum(e, (c) => String(c), (k) => k)).toBe(String(e.totalCents));
+      expect(estimateListAmount(e).unsummed).toBeUndefined();
+    }
+  });
+  it("С2. the colour chosen later: the same line — a price set by hand carries over, nothing is left «gone»", () => {
+    const was = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "@later" } })).map((l) => (l.source!.key.includes("part=gutter|") || l.source!.key.includes("part=gutter") ? { ...l, unitPriceCents: 1234 } : l));
+    const now = resyncLines(was, lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, color: "brown" } })), undefined, catalog);
+    expect(now.length).toBe(was.length);
+    expect(now.some((l) => l.source!.gone || l.source!.key.includes("TBD"))).toBe(false);
+    expect(now.find((l) => l.source!.key.includes("part=gutter"))!.unitPriceCents).toBe(1234);
+  });
+  it("the profile chosen later: a line priced by hand while it was open is kept for the person to look at, and waits for nothing", () => {
+    const was = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, profile: "@later" } })).map((l) => (l.source!.open ? { ...l, unitPriceCents: 1234 } : l));
+    const now = resyncLines(was, lines(drawing(CHOSEN)), undefined, catalog);
+    const kept = now.filter((l) => l.unitPriceCents === 1234);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((l) => l.source!.gone && !l.source!.open)).toBe(true);
+    expect(now.some((l) => l.source!.open)).toBe(false);
+  });
+  it("the price list: nothing is made of a part not chosen", () => {
+    const parts = computeGutterParts(toMeasurement(drawing(ALL_LATER))).parts.map((part) => ({ key: part.key, part }));
+    const made = missingItems("demo", parts, [], (p) => p.key);
+    expect(made.filter((i) => /TBD|~/.test(JSON.stringify(i.attributes)))).toEqual([]);
+  });
+});

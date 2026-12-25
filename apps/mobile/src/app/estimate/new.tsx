@@ -11,7 +11,7 @@ import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } f
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { unsummed, MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -1451,14 +1451,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // founder 21.11 (С5: «шторку убрать, разбор суммы только в карточке внизу», #2387): the bar's «Итого» is a figure, not a button —
   // the breakdown («если клиент включит всё», «Только для вас») is the totals card's, on every width
   // #2455: «Итого $…» for the totals row being typed in (the bar is under the keyboard): the keyboard's bar on iOS, else a line under the row
-  const hintText = `${t("ue.total")} ${rowSum(totals.total)}`;
+  // #5314: a line waits for the client's choice — there is no total yet (nor tax and deposit of it), as on the estimate's screen
+  const noSum = unsummed({ status: signed ? "approved" : "draft", doc: counted });
+  const hintText = noSum ? t("est.open.sum") : `${t("ue.total")} ${rowSum(totals.total)}`;
   const totalNote = (row: TotalsRow) =>
     totalWhileTyping({ typing: typingRow, row, keyboard: keyboardUp, os: Platform.OS }) === "note" ? (
       <View testID="est-total-hint" style={{ alignSelf: "flex-end" }}>
         <T v="body" w="semibold" tabular>{hintText}</T>
       </View>
     ) : null;
-  const total = { label: t("ue.total"), value: rowSum(totals.total), sub: totals.tax ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
+  const total = { label: t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
   // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
@@ -1796,7 +1798,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           {barShown && stepRow ? null : problemRow}
           {/* #2387: the totals are a group of GroupRows (one look with Деньги and a client): the word, the figure on the right, «›» where it opens */}
           <ListGroup inset={space[4]} testID="est-totals">
-            <GroupRow title={t("ue.subtotal")} value={docMoney(totals.subtotal)} />
+            <GroupRow title={t("ue.subtotal")} value={noSum ? DASH : docMoney(totals.subtotal)} />
             {/* founder 23.11 (MAP §12 п.8, DS §8.7а): Скидка / Налог / Депозит — one line each: the word · [% · Выкл. · $] · the value ·
                 the sum, set right in the row (no sheet); applies at once */}
             <ModeRow
@@ -1845,7 +1847,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                   <View testID="est-tax-rate"><RatePctField unit a11yLabel={t("ue.taxRate")} focusNow={focusOf("tax")} onTyping={typingOf("tax")} barNote={hintText} onTyped={typed.on("tax")} place={totalsPlace("tax")} ppm={taxRatePpm(s.tax)} onChange={(p) => setSettings({ tax: wholeTax(s.tax, { ratePpm: Math.min(p, 1_000_000) }) })} /></View>
                 )
               }
-              sum={s.tax.enabled && !exempt ? docMoney(totals.tax) : DASH}
+              sum={s.tax.enabled && !exempt && !noSum ? docMoney(totals.tax) : DASH}
               locked={signed || exempt}
               testID="est-tax-row"
               note={
@@ -1870,8 +1872,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               <View style={{ paddingHorizontal: space[4] }}>
                 <RowView style={{ justifyContent: "space-between", minHeight: component.listRow.h }}>
                   <T v="title">{t("ue.total")}</T>
-                  <T v="display" tabular>
-                    {docMoney(totals.total)}
+                  <T v={noSum ? "title" : "display"} tabular>
+                    {noSum ? t("est.open.sum") : docMoney(totals.total)}
                   </T>
                 </RowView>
               </View>
@@ -1893,7 +1895,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                   <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
                 ) : undefined
               }
-              sum={s.deposit.kind === "none" ? DASH : docMoney(totals.deposit)}
+              sum={s.deposit.kind === "none" || noSum ? DASH : docMoney(totals.deposit)}
               locked={signed}
               testID="est-deposit-row"
               note={<>{totalNote("deposit")}{typedNote("deposit")}</>}

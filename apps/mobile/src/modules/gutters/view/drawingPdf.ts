@@ -15,6 +15,7 @@ import { esc, mapLink, sheetPage } from "@/features/docSheet";
 import type { PortalData } from "@/cloud/portal";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import type { Drawing } from "../geometry";
+import { gutterWord } from "../openText";
 import { blueprint } from "./blueprint";
 import { sheetSvg } from "@/features/docPages";
 import { dsLine, PART_WORDS, partQty, partView, sizeText } from "../prices";
@@ -58,7 +59,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
   const th = (k: DictKey, cls = "") => `<th${cls ? ` class="${cls}"` : ""}>${esc(t(k))}</th>`;
   // «эт N» only when the drawing has more than one storey (#1275, #1766)
   const story = spec.manyStories;
-  const gutterOf = (r: MeasureSpec["runs"][number]) => `${esc(sizeText(r.size))} ${word(t, `mod.gutters.pr.prof.${r.profile}`, r.profile)}`;
+  const gutterOf = (r: MeasureSpec["runs"][number]) => esc(gutterWord(t, r.size, word(t, `mod.gutters.pr.prof.${r.profile}`, r.profile)));
   const runs = spec.runs
     .map(
       (r) =>

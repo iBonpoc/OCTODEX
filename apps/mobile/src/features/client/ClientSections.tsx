@@ -7,6 +7,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
@@ -545,7 +546,7 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
             <GroupRow
               key={e.id}
               testID={`client-estimate-${e.id}`}
-              {...estimateRow(e, cashOr(isForeign(e), e.totalCents, moneyWhole), { status: estView[e.status].s, label: t(estView[e.status].l) }, words)}
+              {...estimateRow(e, (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t)), { status: estView[e.status].s, label: t(estView[e.status].l) }, words)}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
           ))}

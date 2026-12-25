@@ -83,7 +83,7 @@ export function beforeSend(db: Pick<DB, "customers">, e: Pick<Estimate, "custome
   if (!canServe(db, e.customerId)) return { ok: false, reason: "no_service" };
   if (e.doc) {
     const issues = sendIssues(e.doc, { firstSend: isFirstSend(e) });
-    const canForce = issues.noPrice.length === 0;
+    const canForce = issues.noPrice.length === 0 && issues.open.length === 0; // #5314: a price that waits for a choice — never by force
     if (!canForce || (!opts.force && issueCount(issues) > 0)) return { ok: false, reason: "lines", issues, canForce };
   }
   if (e.status !== "draft" || !e.doc) return { ok: true };

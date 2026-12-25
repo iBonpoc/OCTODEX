@@ -35,7 +35,7 @@ export function ChoiceSection() {
   const [who, setWho] = useState<Who | null>("crew");
   const [tags, setTags] = useState<Tag[]>(["vip"]);
   const [corner, setCorner] = useState<"out" | "in">("out");
-  const [dsKind, setDsKind] = useState<"rectPlain" | "rectRibbed" | "roundPlain" | "roundRibbed" | "chain">("rectPlain");
+  const [dsKind, setDsKind] = useState<"rectPlain" | "rectRibbed" | "roundPlain" | "roundRibbed" | "chain" | "later">("rectPlain");
   const [unlinked, setUnlinked] = useState(false);
   const [billing, setBilling] = useState(false);
   const [billTo, setBillTo] = useState<"manager" | "owner" | null>(null);
@@ -127,6 +127,8 @@ export function ChoiceSection() {
           // #495 а PR-2 (DS §А2б): another kind of the same choice — its own row under the four, the same width
           more={[{ key: "chain", label: t("ds.ch.tile.k.chain"), icon: "dsChain" }]}
           moreLabel={t("ds.ch.tile.moreLabel")}
+          // #5314: an answer that is not one of the kinds — the low row under them
+          low={{ key: "later", label: t("ds.ch.tile.later"), icon: "clock" }}
           value={dsKind}
           onChange={setDsKind}
         />

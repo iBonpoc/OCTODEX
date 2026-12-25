@@ -32,6 +32,7 @@ export function EstimateView({
   terms,
   totalLabel,
   noPriceMarks,
+  openMarks,
   noMoney,
 }: {
   doc: EstimateDoc;
@@ -50,6 +51,8 @@ export function EstimateView({
    *  `clientDoc` drops the marks): such a line says «Без цены» (not $0.00, DS §12 #3072) and the total «Без цены» / «без цены: N —
    *  не в сумме» (DS §8). Never on the client's page: such an estimate never reaches the client (П23.9) */
   noPriceMarks?: ReadonlySet<string>;
+  /** #5314: of them — the ones that wait for a choice of the client: «Не выбрано», not «Нет цены» */
+  openMarks?: ReadonlySet<string>;
   /** #4986 PR-3: another person's deal of a salesman — its sums are not his: every sum reads «—» (never $0), a line its quantity */
   noMoney?: boolean;
 }) {
@@ -82,7 +85,7 @@ export function EstimateView({
     const details = lineDetails(l.name, l.description);
     // a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733)
     const qty = np || noMoney ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
-    const sum = np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
+    const sum = openMarks?.has(l.id) ? t("est.open.line") : np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
     const open = openId === l.id;
     const aside = l.optional ? (
       readOnly || !onAddons ? (
@@ -219,15 +222,15 @@ export function EstimateView({
       {/* no sums to add up: no empty «Total —» (#5146) */}
       {noMoney ? null : (
         <DocBlock flush={inBlock}>
-          {shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
-          {tot.discount ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
-          {tot.tax ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
+          {openMarks?.size || shown?.kind === "noPrice" || !once.sum ? null : <Line small={inBlock} label={t("ue.subtotal")} v={money(tot.subtotal)} />}
+          {tot.discount && !openMarks?.size ? <Line small={inBlock} label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
+          {tot.tax && !openMarks?.size ? <Line small={inBlock} label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
           <RowView style={{ justifyContent: "space-between" }}>
             <T v={inBlock ? "heading" : "title"}>{totalLabel ?? t("ue.total")}</T>
             <View testID="est-client-total">
-              {shown?.kind === "noPrice" ? (
+              {openMarks?.size || shown?.kind === "noPrice" ? (
                 <T v="title" tone="mut">
-                  {t("est.np.total")}
+                  {t(openMarks?.size ? "est.open.total" : "est.np.total")}
                 </T>
               ) : (
                 <T v={inBlock ? "title" : "display"} tabular>
@@ -236,14 +239,14 @@ export function EstimateView({
               )}
             </View>
           </RowView>
-          {shown?.kind === "sum" && shown.noPrice > 0 ? (
+          {shown?.kind === "sum" && shown.noPrice > 0 && !openMarks?.size ? (
             <View testID="est-client-total-noprice" style={{ alignItems: "flex-end" }}>
               <T v="caption" tone="mut">
                 {t("est.np.part", { n: shown.noPrice })}
               </T>
             </View>
           ) : null}
-          {tot.deposit ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
+          {tot.deposit && !openMarks?.size ? <Line small={inBlock} label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
         </DocBlock>
       )}
       {/* #1304: Notes and Terms under their headings, in the body font — the client reads them before signing */}

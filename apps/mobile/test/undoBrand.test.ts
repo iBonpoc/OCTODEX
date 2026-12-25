@@ -104,7 +104,11 @@ describe("unit:undoBrand — the toast takes only the store's undo", () => {
       bodies.push(f.text.slice(m.index! + "localUndo(".length, end));
     }
     expect(bodies.length).toBeGreaterThan(10);
-    expect(bodies.filter((b) => !/\bcommit\(/.test(b) || /\bstore\.|moduleOp|undoTogether|asUndo/.test(b))).toEqual([]);
+    // #5314, by name: «Выбрано для всего чертежа» from the estimate — the canvas is already left (no «Назад» of it): the drawing before is
+    // written by the same `saver.flush`, the estimate's part goes by the store's own undo
+    const chosen = bodies.filter((b) => b.includes("saver.flush(mm, toElements(before, mm.id))"));
+    expect(chosen.length).toBe(1);
+    expect(bodies.filter((b) => !chosen.includes(b)).filter((b) => !/\bcommit\(/.test(b) || /\bstore\.|moduleOp|undoTogether|asUndo/.test(b))).toEqual([]);
   });
   it("no way around the types near the toast: no cast in what toast.show / an onUndo gets; asUndo only in a module's data.ts", () => {
     const bad: string[] = [];

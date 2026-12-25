@@ -67,6 +67,7 @@ export function MoneyTotal({ tab, selected, onSelect }: { tab: MoneyTab; selecte
   if (tab === "estimates") {
     const o = moneyOverview(db, db.estimates.filter((e) => canSeeEstimate(db, { role, mode, me: db.me }, e.id)));
     if (o.estimates.n) items.push({ label: t("px3.money.est"), value: moneyWhole(o.estimates.cents), testID: "money-tile-estimates" });
+    if (o.estimates.noSum) items.push({ label: t("est.open.count", { n: o.estimates.noSum }), value: "", testID: "money-tile-noSum" }); // #5314
     if (o.estimates.waiting) items.push({ label: tn("px3.money.waitN", o.estimates.waiting), value: "", status: "warn", testID: "money-tile-waitReply" });
   } else {
     const s = moneySummary(db);

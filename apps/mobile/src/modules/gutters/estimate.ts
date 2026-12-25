@@ -15,7 +15,8 @@
 import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
-import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
+import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
+import { countable, OPEN_COLOR, openInPart } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -47,6 +48,8 @@ export interface LineSource extends CoreLineSource {
   noPrice?: true;
   /** the item's price is a TEST one (rule 9): the check before sending says so (C5) */
   testPrice?: true;
+  /** #5314: not chosen yet, the price waits for it («profile», «size», «kind») — a line with it is never sent, whatever price stands in it */
+  open?: string[];
   /** gone from the measurement, kept because someone changed it by hand */
   gone?: true;
   /** the measurement revision the line was made from (M8b) */
@@ -76,7 +79,7 @@ export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(
  */
 export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
-  for (const p of parts) {
+  for (const p of countable(parts)) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
     const key = matchKey(p);
     const was = byKey.get(key);
@@ -100,8 +103,10 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
     // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
+    // #5314: the colour alone is open — the item for every colour prices it; a company with a price for each colour has none until it is chosen
+    const open = openInPart(part).length ? openInPart(part) : noPrice && pricedByColour(catalog, part) ? ["color"] : [];
     const cost = it ? knownUnitCost(it) : undefined;
-    const description = describe?.(members, parts) || undefined;
+    const description = openInPart(part).length ? undefined : describe?.(members, parts) || undefined;
     return {
       id: uid(),
       name: lineName,
@@ -115,7 +120,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
       source: {
         module: "gutters", key, section: part.section, qty: quantity, priceCents, name: lineName, ...(description ? { description } : {}), unit: part.unit,
         ...(variant ? { variant } : {}),
-        ...(noPrice ? { noPrice: true as const } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
+        ...(noPrice ? { noPrice: true as const } : {}), ...(open.length ? { open } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
       },
     };
   });
@@ -132,9 +137,9 @@ export type LineDescribe = (members: readonly PartQty[], all: readonly PartQty[]
  * engine (rule 8) — never sample rates. A part with no price in the company's list («нет цены» in the estimate) is not in the sum;
  * `noPrice` counts those lines. Was `listPreview` with sample rates: the card said $310.58 while the estimate came out $0.00.
  */
-export function measurementTotal(parts: readonly PartQty[], catalog: readonly CatalogItem[]): { totalCents: number; noPrice: number; lines: number } {
+export function measurementTotal(parts: readonly PartQty[], catalog: readonly CatalogItem[]): { totalCents: number; noPrice: number; /** #5314: the lines whose price waits for a choice; none — not said */ open?: number; lines: number } {
   const lines = linesFromParts(parts, catalog, () => "", () => "");
-  return { totalCents: lines.reduce((s, l) => s + lineTotal(l), 0), noPrice: lines.filter((l) => l.source?.noPrice).length, lines: lines.length };
+  return { totalCents: lines.reduce((s, l) => s + lineTotal(l), 0), noPrice: lines.filter((l) => l.source?.noPrice && !l.source.open).length, ...(lines.some((l) => l.source?.open) ? { open: lines.filter((l) => l.source?.open).length } : {}), lines: lines.length };
 }
 
 /** what a person changed in a module line since the module wrote it; a quantity that is not a number counts as changed
@@ -211,7 +216,17 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       const ps = n.source.key.split("|");
       return ps.filter((s) => s.startsWith("color=")).length === 1 && ps.filter((s) => !s.startsWith("color=")).join("|") === key;
     });
+  // #5314: the open colour is chosen — the same part: a price, a name or a quantity set by hand carries over (as below, one colour only)
+  const chosenColourOf = (l: ModuleLine & { source: LineSource }) => {
+    const none = `color=${OPEN_COLOR}`;
+    const ps = l.source.key.split("|");
+    if (l.source.gone || !ps.includes(none) || nextByKey.has(l.source.key)) return undefined;
+    const hits = colouredOfBase(ps.filter((s) => s !== none).join("|"));
+    return hits.length === 1 && !oldKeys.has(hits[0]!.source.key) && !seen.has(hits[0]!.source.key) ? hits[0] : undefined;
+  };
   const colouredOf = (l: ModuleLine & { source: LineSource }): (ModuleLine & { source: LineSource }) | undefined => {
+    const now = chosenColourOf(l);
+    if (now) return now;
     const key = extBase(l.source.key);
     // a line already «gone» is the person's to look at: it is never given a colour later (review №1)
     if (!key || l.source.gone || nextByKey.has(key)) return undefined;
@@ -244,9 +259,10 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     const n = split ? undefined : exact ?? colouredOf(l);
     if (n) seen.add(n.source!.key);
     if (!n) {
+      // #5314: a line that waited for a choice waits no more once it is made — changed by hand, it is the person's to look at («gone»)
       // a split line keeps its old version: at the next update it is still not the mill line's (it counted the coloured ones too)
       if (split) out.push({ ...l, source: { ...l.source, gone: true } });
-      else if (touched(l)) out.push({ ...l, source: { ...l.source, gone: true, ...(engineNow ? { engineVersion: engineNow } : {}) } });
+      else if (touched(l)) out.push({ ...l, source: { ...(({ open: _o, ...was }) => was)(l.source), gone: true, ...(engineNow ? { engineVersion: engineNow } : {}) } });
       continue;
     }
     // the old key too (#4164): a copy of this line after it is the person's, as above
