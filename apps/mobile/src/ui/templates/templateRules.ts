@@ -138,8 +138,11 @@ export function orderMore<I extends { key: string; place?: MorePlace }>(items: I
   return items.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i);
 }
 
-/** a dangerous item asks first (the template's confirm sheet); the rest run at once; one that asks its own question (`ownAsk`) — not twice */
-export const asksFirst = (item: MenuItem<string> | undefined) => !!item?.destructive && !item.ownAsk;
+/** a dangerous item asks first (the template's confirm sheet); the rest run at once; one that asks its own question (`ownAsk`) — not
+ *  twice; one with «Вернуть» (`undoable`) — not at all: «Это нельзя отменить» would be untrue (#5432) */
+export const asksFirst = (item: MenuItem<string> | undefined) => !!item?.destructive && !item.ownAsk && !item.undoable;
+/** the menu word in the question and on its button: «Аннулировать…» → «Аннулировать» (never «…?») */
+export const confirmWord = (label: string) => label.replace(/(…|\.\.\.)\s*$/, "");
 
 /** «Нужно внимание» on an Overview: at most three rows, the rest behind «Все ›» (BUILD-PLAN §1 Г) */
 export const ATTENTION_MAX = 3;

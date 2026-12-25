@@ -114,7 +114,6 @@ export const ru = {
   "nav.search.empty": "Ничего не нашлось по «{q}»",
   "nav.search.emptyHint": "Проверьте написание или введите часть номера телефона — от 3 цифр.",
   "nav.search.showAll": "Показать все · {n}",
-  "nav.search.closed": "Закрыт · в архиве",
   "nav.search.slash": "клавиша /",
   "nav.search.g.clients": "Клиенты",
   "nav.search.g.leads": "Лиды",

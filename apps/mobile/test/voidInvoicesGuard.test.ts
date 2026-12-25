@@ -27,6 +27,10 @@ const ALLOWED = new Set([
   "features/client/ClientSections.tsx",
   "features/clientDuplicates.ts",
   "features/invoice/VoidInvoice.tsx",
+  // #5432: «Счета → Аннулированные» — the list of the voided ones itself, shown as such, in no count and no sum
+  "features/moneyLists.ts",
+  // #5432: the search finds a voided one and marks it «Аннулирован»; counts nothing
+  "features/search.ts",
 ]);
 
 const files = (dir: string): string[] =>

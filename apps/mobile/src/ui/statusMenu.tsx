@@ -59,7 +59,7 @@ export function StatusMenu({
       key: r.key,
       label: r.label,
       icon: it.icon,
-      destructive: r.destructive,
+      destructive: r.destructive, ownAsk: true, // the status menu runs its own way: «Вернуть» or the step's own sheet
       next: r.next,
       dim: r.dim,
       group: r.group,

@@ -77,7 +77,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
         title={label}
         items={[
           ...items.map(({ key, label: l, icon, testID }) => ({ key, label: l, icon, testID })),
-          ...(director ? [{ key: "void", label: t("inv.void.menu"), icon: "close" as const, destructive: true, dim: !!blocked, testID: "invoice-void-item" }] : []),
+          ...(director ? [{ key: "void", label: t("inv.void.menu"), icon: "close" as const, destructive: true, ownAsk: true, dim: !!blocked, testID: "invoice-void-item" }] : []),
         ]}
         onSelect={(k) => {
           setAt(null);
@@ -113,8 +113,8 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
 
 /**
  * «Аннулировать…» for the Object template's «⋯» (DS §12.11 #2350): the item (the director's only — red and last; with a payment
- * it is dimmed and says why, never a dead end), what picking it does, and the reason sheet (В1-5, unchanged rules). The template
- * asks «Аннулировать?» first for a red item; the sheet then takes the reason.
+ * it is dimmed and says why, never a dead end), what picking it does, and the reason sheet (В1-5, unchanged rules). That sheet is
+ * its own question (`ownAsk`, #5432): it says what stays and that there is no way back.
  */
 export function useVoidInvoice(inv: Invoice) {
   const store = useStore();
@@ -139,7 +139,7 @@ export function useVoidInvoice(inv: Invoice) {
     close();
     toast.show(t("inv.void.done"));
   };
-  const item = director ? { key: "void", label: t("inv.void.menu"), icon: "close" as const, destructive: !blocked, dim: !!blocked, testID: "invoice-void-item" } : null;
+  const item = director ? { key: "void", label: t("inv.void.menu"), icon: "close" as const, destructive: !blocked, ownAsk: true, dim: !!blocked, testID: "invoice-void-item" } : null;
   // #5161 (rule 33): the sum is changed by a change order — the way right there, for who may write one on this job
   const wayOut = async () => {
     const go = canWriteChangeOrder(store.db, store.role, inv.jobId);
