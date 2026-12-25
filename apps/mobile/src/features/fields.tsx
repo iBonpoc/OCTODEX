@@ -58,6 +58,7 @@ export function CaptionField({ label, children, required }: { label: string; chi
 
 const centsToText = (c: number) => (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const bpsToText = (b: number) => String(b / 100);
+const rateOrBlank = (p: number) => (p === 0 ? "" : ppmToPctText(p));
 
 /** what a field in a totals row takes (DS §8.7а): the word read by the screen reader (the row's word is not tied to the field), its unit
  *  in the field («$» before, «%» after), the focus asked for when the person picks «%» or «$» (the text is selected — typed over) */
@@ -217,13 +218,14 @@ export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, 
  *  taxRatePpm(s.tax), onChange — setSettings({ tax: taxWithRatePpm(s.tax, p) }) (ratePpm and its basis points together).
  *  A text that is not a rate (letters, above 100 %, more than four decimals) does not change the rate: with `onTyped` the screen says
  *  it under the row, else the field does; on leaving it shows the rate that is saved (never a number that is not). */
-export function RatePctField({ ppm, onChange, placeholder, a11yLabel, unit, focusNow, onTyping, barNote, onTyped, place }: { ppm: number; onChange: (p: number) => void; placeholder?: string } & InRow) {
+export function RatePctField({ ppm, onChange, placeholder, a11yLabel, unit, focusNow, onTyping, barNote, onTyped, place, label, testID, onBad, invalid, required }: { ppm: number; onChange: (p: number) => void; placeholder?: string; /** #5154: a field of a form — the label inside it, no rate stands as an empty field (never «0»), the words of a wrong text are the screen's (`onBad`, `invalid`) */ label?: string; testID?: string; onBad?: OnBad; invalid?: boolean; required?: boolean } & InRow) {
   const { t } = useI18n();
-  const f = useParsedNumber({ value: ppm, toText: ppmToPctText, parse: parseRate, emptyValue: 0, onChange, onTyped, row: true });
+  const form = label !== undefined;
+  const f = useParsedNumber({ value: ppm, toText: form ? rateOrBlank : ppmToPctText, parse: parseRate, emptyValue: 0, onChange, onTyped, onBad, row: !form });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} error={f.bad && !onTyped ? (f.over ? t("num.bad.over", { max: 100 }) : t("ue.taxRateHint")) : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} accessoryID={tb.accessoryID} field={placeOf(place)} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (form ? "" : "0")} label={label} float={form} testID={testID} required={required} invalid={form ? f.bad || invalid : undefined} error={f.bad && !onTyped && !form ? (f.over ? t("num.bad.over", { max: 100 }) : t("ue.taxRateHint")) : undefined} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} accessoryID={tb.accessoryID} field={placeOf(place)} />
       {tb.bar}
     </>
   );

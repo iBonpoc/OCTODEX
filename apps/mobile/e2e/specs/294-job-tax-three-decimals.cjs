@@ -10,6 +10,8 @@ exports.run = async (h) => {
   const jobIs = (cond) => p.waitForFunction(cond, null, { timeout: 5000 });
 
   // a job of its own lines: one $1000 taxable line, no tax yet
+  // #5154: the company charges 10.25 % — the job has its tax switch
+  await require("../estimateTotals.cjs").companyCharges(h, 102500);
   await h.go("/job/j3");
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   h.expect(raw?.db?.jobs?.some((j) => j.id === "j3"), "demo has job j3");
@@ -22,7 +24,7 @@ exports.run = async (h) => {
 
   const tax = () => visible("job-tax-toggle").getByRole("switch").click();
   const amount = (c) => p.waitForFunction((x) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.jobs?.find((j) => j.id === "j3")?.amountCents === x, c, { timeout: 5000 });
-  // #5147: a job with no rate — the tax is switched on with the standard 10.25 %
+  // #5147, #5154: a job with no rate — the tax is switched on with the company's 10.25 %
   await tax();
   await amount(110250);
   h.expect((await visible("job-tax-rate").locator("input").inputValue()) === "10.25", "switched on with no rate: 10.25 % ($1102.50)");
