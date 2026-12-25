@@ -11,7 +11,7 @@ import { leadMoveBlock, leadMoveNext, type LeadMovePlan, type LeadMoveTo } from 
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { paidAtIn } from "@/features/invoicePaidAt";
-import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, setPayBack, type CreditNoteError } from "@/features/payments/creditNote";
+import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, setPayBack, withCreditsBack, withNextCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
@@ -2750,7 +2750,11 @@ export function StoreProvider({
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
             for (const p of parts) {
-              if (!p.invoice) next = withTaxSplit({ ...next, invoices: [...next.invoices, { id: invoiceId, customerId, jobId, totalCents: p.amountCents, paidCents: 0, dueDate: now, method, kind: "final" as const }] }, invoiceId);
+              // #5161 part 4: the new final is the whole rest; the refund not given back yet comes off it, the money in hand is what is left
+              if (!p.invoice) {
+                next = withTaxSplit({ ...next, invoices: [...next.invoices, { id: invoiceId, customerId, jobId, totalCents: sumCents([p.amountCents, p.creditCents ?? 0]), paidCents: 0, dueDate: now, method, kind: "final" as const }] }, invoiceId);
+                next = withNextCredit(next, invoiceId, modeRef.current === "demo", uid, now);
+              }
               // the invoice's client, as the server writes it (record_visit_payment, #857 С4) — review of #1103 №3
               const payer = p.invoice?.customerId ?? customerId;
               next = withPayment(next, { id: p.paymentId, invoiceId: p.invoice?.id ?? invoiceId, customerId: payer, amountCents: p.amountCents, ...paidBy, at: goesAt(d, payer, now), receivedBy: d.me }, modeRef.current === "demo");
@@ -3245,10 +3249,12 @@ export function StoreProvider({
           (d) => {
             const cur = d.invoices.find((i) => i.id === id);
             if (!cur) return d;
+            // #5161 part 4: a refund taken off it waits again (the cloud's notes are the server's; till then creditsAhead counts it back)
+            const { creditedCents: _c, creditHereCents: _h, paidAt: _p, ...was } = cur;
             return {
-              ...d,
+              ...(modeRef.current === "demo" ? withCreditsBack(d, id) : d),
               invoices: d.invoices.filter((i) => i.id !== id),
-              voidInvoices: [...(d.voidInvoices ?? []).filter((i) => i.id !== id), { ...cur, status: "void", voidReason: why, voidedAt: new Date().toISOString() }],
+              voidInvoices: [...(d.voidInvoices ?? []).filter((i) => i.id !== id), { ...was, paidCents: 0, status: "void", voidReason: why, voidedAt: new Date().toISOString() }],
             };
           },
           { k: "invoice.void", id, jobId: inv.jobId, reason: why, totalCents: inv.totalCents },
@@ -3380,9 +3386,11 @@ export function StoreProvider({
           money.bill.kind === "new" && modeRef.current !== "cloud"
             ? coNewInvoice(d0, job, co!, money.bill.totalCents, companyToday(), at, uid())
             : undefined;
+        // #5161 part 4: that new invoice takes the refund not given back yet, as any other (the server's t44)
+        const deducted = (d: DB): DB => (fresh ? withNextCredit(d, fresh.id, true, uid, at) : d);
         const undo = mutate(
           "co.approve",
-          (d) => ({
+          (d) => deducted({
             ...d,
             changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at, ...(fresh ? { billedInvoiceId: fresh.id } : {}) } : c)),
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
@@ -3467,13 +3475,14 @@ export function StoreProvider({
         const due = changeOrderInvoiceDue(companyToday(Date.parse(now)), d0.company?.payment.invoiceDueDays ?? 0);
         return mutate(
           "invoice.issue",
-          (d) => ({
+          // #5161 part 4: the refund not given back yet comes off it by itself, as the server's t44
+          (d) => withNextCredit({
             ...d,
             invoices: [
               ...d.invoices,
               { id, customerId, jobId, kind, title, totalCents: amountCents, ...split, paidCents: 0, dueDate: due, sentAt: goesAt(d, customerId, now), number: modeRef.current === "demo" ? nextInvoiceNumber(d) : undefined },
             ],
-          }),
+          }, id, modeRef.current === "demo", uid, now),
           { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },

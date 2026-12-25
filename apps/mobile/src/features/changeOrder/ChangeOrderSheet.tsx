@@ -5,6 +5,7 @@
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
+import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -412,6 +413,8 @@ export function ChangeOrderSheet({
                   : { key, title: t("chg.way.link"), subtitle: t("chg.way.linkSub"), icon: "send" as const },
             )}
           />
+          {/* #5161: the yes makes a new invoice — what comes off it by itself; not over the client's signature (the client holds the phone) */}
+          {way === "manual" && newInvoice !== null && showMoney ? <NextInvoiceCredit jobId={jobId} amountCents={newInvoice} inForm testID="next-credit-co" /> : null}
           {way === "on_site" ? (
             <View testID="chg-sign" style={{ gap: space[3] }}>
               {/* #3744 (founder: «Да показывать сумму»): the client signs a sum they see — «Итого +$X» over the pad, in THEIR

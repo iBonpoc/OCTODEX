@@ -289,6 +289,13 @@
   },
   "approved": [
     {
+      "list": "filterGuard.test.ts:EXCEPTIONS",
+      "key": "app/(tabs)/messages.tsx",
+      "count": 1,
+      "reason": "Переключатель вида «Переписка · Звонки», не фильтр (DS §9 А1). Был на странице «как есть | как будет» (пара 8, shots/5230-more); основатель 24.12.2026: «там 9 пар как есть и будет - реши сам», решение оркестратора — делать все пары (#5230).",
+      "task": 5230
+    },
+    {
       "list": "solutionNear.test.ts:NO_ACTION",
       "key": "features/estimate/LineProfit.tsx",
       "count": 2,
