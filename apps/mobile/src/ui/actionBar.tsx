@@ -87,7 +87,7 @@ export function CardBar({ hint, side, main, testID, hintLines = 1 }: {
       }}
     >
       {/* #5362: a card has no tab bar — the sync line stands in its own bar */}
-      <QueueLine />
+      <QueueLine card />
       {hint ? (
         <View
           testID={testID ? `${testID}-hint` : undefined}

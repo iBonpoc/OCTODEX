@@ -37,6 +37,8 @@ exports.run = async (h, { seed }) => {
   h.expect((await p.getByTestId("rejected-q-rej").count()) > 0, "the refused expense is a card in the sync sheet");
   const card = await p.getByTestId("rejected-q-rej").last().innerText();
   h.expect(/Расход не записан на сервере/.test(card) && /\$43\.21/.test(card), `what it was and its amount (${card})`);
+  const about = await p.getByTestId("rejected-about-q-rej").last().innerText();
+  h.expect(about === "Расход · $43.21", `#5362: what was not accepted (${about})`);
   h.expect(!/row-level|violates/.test(card), "our own words, not the server's English text");
   // the outbox is written to the phone 250 ms after the change (persist): wait for it, not for the card (CHECKS §9 №3)
   const outboxIds = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").map((x) => x.id));
@@ -60,6 +62,9 @@ exports.run = async (h, { seed }) => {
   const homeCard = p.getByTestId("today-queue-card").locator("visible=true").first();
   await homeCard.waitFor({ timeout: 10000 });
   h.expect(/Расход не записан на сервере/.test(await homeCard.innerText()), "«Главная»: the refused expense is the first card");
+  // #5362: the line's finger zone is 44 and none of it is under the tabs
+  const zone = await p.getByTestId("queue-line").locator("visible=true").first().boundingBox();
+  if (h.layout.width < 500) h.expect(!!zone && zone.height >= 44, `#5362: the line's zone is 44 (${zone && zone.height})`);
 
   // «Открыть» on the top card of «Разобрать»: an expense without a job has no record of its own — its card opens in the sync sheet
   await h.go("/triage");

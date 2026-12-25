@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { queueLine, queueLineKey, SLOW_MS, waitingSince, type QueueLineIn } from "../src/ui/queueLineRules";
+import { queueLine, queueLineCardKey, queueLineKey, SLOW_MS, waitingSince, type QueueLineIn } from "../src/ui/queueLineRules";
 
 const base: QueueLineIn = { online: true, link: "ok", queued: 0 };
 const say = (x: Partial<QueueLineIn>) => queueLine({ ...base, ...x });
@@ -40,5 +40,15 @@ describe("the sync line (#2214, #5362) — only when the person should know", ()
     expect(waitingSince([{ at }], 0)).toBe(t);
     expect(waitingSince([{ at }], t + SLOW_MS)).toBe(t + SLOW_MS);
     expect(waitingSince([{ at: "2026-12-25T12:01:00.000Z" }, { at }], t - 1)).toBe(t);
+  });
+});
+
+describe("#5362: in a card's bar — never a second «ждёт» beside the hint", () => {
+  it("waiting words become «не отправлено»; the rest are the same", () => {
+    expect(queueLineCardKey(say({ online: false, link: "offline", queued: 1 })!)).toBe("ql.card.offline");
+    expect(queueLineCardKey(say({ online: false, link: "server", queued: 1 })!)).toBe("ql.card.server");
+    expect(queueLineCardKey(say({ queued: 1, stalled: true })!)).toBe("ql.card.waiting");
+    expect(queueLineCardKey(say({ online: false, link: "offline" })!)).toBe("ql.offlineEmpty");
+    expect(queueLineCardKey(say({ rejected: 1 })!)).toBe("ql.rejected");
   });
 });

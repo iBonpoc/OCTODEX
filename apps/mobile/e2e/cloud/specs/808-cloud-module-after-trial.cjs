@@ -49,7 +49,7 @@ exports.run = async (h, { seed, admin }) => {
     const cardId = `rejected-module.gutters.${a1.userId}.${A}`;
     await tid(cardId).waitFor({ timeout: 30000 });
     const card = await tid(cardId).innerText();
-    h.expect(/пока не на сервере/.test(card) && /ждут на телефоне/.test(card), `the card says the changes wait on the phone (${card})`);
+    h.expect(/пока не на сервере/.test(card) && /ждут на этом устройстве/.test(card), `the card says the changes wait on the phone (${card})`);
     await h.shot("profile");
     // the changes are still on the phone, marked as waiting — never erased (before #808 the outbox was emptied)
     const queued = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").map((x) => ({ id: x.id, parked: !!x.parked })));

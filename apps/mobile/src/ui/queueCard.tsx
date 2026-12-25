@@ -5,9 +5,9 @@
  * A card: the status with its term; under it the name, «адрес или сумма» and ONE verb 44 (yellow only on the first). The card
  * opens the record; under a bigger system text (or a narrow column) the button stands under the name.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
-import { component, rhythm, space, type StatusName } from "@octo/design-tokens";
+import { component, motion, rhythm, space, type StatusName } from "@octo/design-tokens";
 import { Button } from "./controls";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useFontScale } from "./fontScale";
@@ -95,6 +95,24 @@ export function QueueCard({ title, all, more, help, items, of, grid = false, tes
 }) {
   const phone = useDevice().device === "phone";
   const [room, setRoom] = useState(0);
+  // #5362: a new first card («Не принято») is seen at once — the strip keeps the card it stood on and would push the new one off the
+  // left edge. It goes back to the start, but never under the finger: it waits until the person has let go and the strip has stopped
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const touched = useRef(false);
+  const movedAt = useRef(0);
+  const firstId = items[0]?.id;
+  const was = useRef(firstId);
+  useEffect(() => {
+    if (was.current === firstId) return;
+    was.current = firstId;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const home = () => {
+      if (touched.current || Date.now() - movedAt.current < motion.durSlow) timer = setTimeout(home, motion.durSlow);
+      else strip.current?.scrollTo({ x: 0, animated: false });
+    };
+    home();
+    return () => clearTimeout(timer);
+  }, [firstId]);
   if (!items.length) return null;
   const shown = items.slice(0, grid ? QUEUE_GRID_MAX : QUEUE_STRIP_MAX);
   const card = (x: QueueItem, i: number, width?: number) => (
@@ -117,7 +135,13 @@ export function QueueCard({ title, all, more, help, items, of, grid = false, tes
         <View style={{ marginHorizontal: -edge }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
           {room ? (
             <ScrollView
+              ref={strip}
               testID={`${testID}-strip`}
+              onScroll={() => (movedAt.current = Date.now())}
+              scrollEventThrottle={motion.durPress}
+              onTouchStart={() => (touched.current = true)}
+              onTouchEnd={() => (touched.current = false)}
+              onTouchCancel={() => (touched.current = false)}
               horizontal
               showsHorizontalScrollIndicator={false}
               decelerationRate="fast"

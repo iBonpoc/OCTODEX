@@ -142,14 +142,14 @@ describe("Б2′: право на копию — по назначению, а �
     expect(rejectedHint({ ...base, estimateEdit: edit } as never, "tech", false)).toBe("est.rej.choice.whyOffice");
     expect(rejectedHint({ ...base, estimateEdit: edit } as never, "tech", true)).toBe("est.rej.choice.why");
   });
-  it("Б1: подсказка без права не обещает копию от офиса — правки только на этом телефоне, нужно назначение на объект (RU/EN/ES)", () => {
-    expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/только на этом телефоне/);
+  it("Б1: подсказка без права не обещает копию от офиса — правки только на этом устройстве, нужно назначение на объект (RU/EN/ES)", () => {
+    expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/только на этом устройстве/);
     expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/назначить/);
     expect((ru as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/может сделать/);
-    expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/only on this phone/);
+    expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/only on this device/);
     expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/assign/);
     expect((en as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/can make/);
-    expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/solo en este teléfono/);
+    expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/solo en este dispositivo/);
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).toMatch(/asigne/);
     expect((es as Record<string, string>)["est.rej.choice.whyOffice"]).not.toMatch(/puede hacer/);
   });

@@ -42,6 +42,11 @@ const KEYS = { notSaved: "ql.notSaved", rejected: "ql.rejected", stuck: "ql.stuc
 /** the dictionary key of the words — the line and the sheet's title say the same: «Нет сети» alone when nothing waits */
 export const queueLineKey = (s: QueueLineSay) => (s.state === "offline" && s.n === 0 ? "ql.offlineEmpty" : KEYS[s.state]);
 
+/** in a card's bar (CardBar) the hint under it often says «Ждёт …» about the client: the line says «не отправлено», never a second
+ *  «ждёт» next to it */
+export const queueLineCardKey = (s: QueueLineSay) =>
+  (s.state === "offline" && s.n > 0) || s.state === "server" || s.state === "waiting" ? (`ql.card.${s.state}` as const) : queueLineKey(s);
+
 /** the narrow side menu (820/1280, closed): two short words and the number — the whole words are said to a screen reader and stand on
  *  the sheet's title; long ones broke in the middle of a word there */
 export const queueLineRailKey = (s: QueueLineSay) => `ql.rail.${s.state === "offline" && s.n === 0 ? "offlineEmpty" : s.state}` as const;

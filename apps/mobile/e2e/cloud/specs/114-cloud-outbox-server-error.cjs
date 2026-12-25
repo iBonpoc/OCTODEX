@@ -77,7 +77,7 @@ exports.run = async (h, { seed, admin }) => {
   t = await h.text();
   h.expect(/Не отправлено/.test(t), "the stuck changes are cards in the sync sheet");
   h.expect((await p.getByTestId("stuck-q-stuck").count()) > 0 && (await p.getByTestId("stuck-q-gone").count()) > 0, "each is its own card");
-  h.expect(/С телефоном всё в порядке/.test(t) && !/canceling statement/.test(t), "our own words on the card, not the server's English text");
+  h.expect(/С этим устройством всё в порядке/.test(t) && !/canceling statement/.test(t), "our own words on the card, not the server's English text");
 
   // a lead typed meanwhile does not wait for them (two timeouts in a row read as the whole server for a moment; the
   // lead's answer ends that — then the header names the stuck ones)

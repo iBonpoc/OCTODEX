@@ -1,3 +1,4 @@
+import { useQueueLine } from "../queueLine";
 import { rhythm } from "@octo/design-tokens";
 import { ColumnGapCtx } from "../inBlock";
 /**
@@ -265,9 +266,13 @@ function ObjectRight({ create, onCreate, edit, items, onMore, testID }: { create
 
 function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
   const { right, tabs, top, head, under, bar, side, room } = useObjectParts(p);
+  const footerOn = useFooterShown();
+  const say = useQueueLine();
   return (
     <Screen
-      footer={bar ?? undefined}
+      // #5362: a card with no pinned bar on a phone (a receipt, an invoice with no step there) still has the place of the sync line:
+      // an empty footer, and the Screen draws the line over it
+      footer={bar ?? (footerOn && say ? <></> : undefined)}
       footerFlush={!!p.cardBar && bar === p.cardBar}
       help={p.help}
       side={side ?? (room ? { node: null, testID: `${p.testID}-room`, empty: true } : undefined)}

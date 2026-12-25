@@ -1386,6 +1386,8 @@ export interface QueuedAction {
   photoId?: ID;
   /** #5362: whom the change is about and its sum — filled for the person's own cloud queue (data/queueWhat.ts), never saved */
   of?: string;
+  /** #5362: the record it opens, when it is on this device */
+  href?: string;
   amountCents?: number;
 }
 

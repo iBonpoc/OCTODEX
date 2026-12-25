@@ -6,7 +6,7 @@ import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T } from "./primitives";
-import { queueLine, queueLineKey, queueLineRailKey, type QueueLineSay } from "./queueLineRules";
+import { queueLine, queueLineCardKey, queueLineKey, queueLineRailKey, type QueueLineSay } from "./queueLineRules";
 import { openSyncSheet, useSyncStalled } from "./syncState";
 
 /** what the line says now (null — nothing to say) */
@@ -21,26 +21,29 @@ export function useQueueLine(): QueueLineSay | null {
  * state, the words, «›». A tap opens the sheet (features/SyncSheet). `docked` — inside the tab bar (it reports its height to the
  * toasts); `place` — in the side menu: «rail» (the icon over the words) or «row» (the open menu). `say` — a fixed state (the showcase).
  */
-export function QueueLine({ say: fixed, docked, place = "line" }: { say?: QueueLineSay | null; docked?: boolean; place?: "line" | "rail" | "row" }) {
+export function QueueLine({ say: fixed, docked, place = "line", card }: { say?: QueueLineSay | null; docked?: boolean; place?: "line" | "rail" | "row"; /** in a card's bar: its hint may already say «ждёт» */ card?: boolean }) {
   const live = useQueueLine();
   const say = fixed === undefined ? live : fixed;
   const { c } = useTheme();
   const { t } = useI18n();
   const [h, setH] = useState(0);
   const shown = !!say;
+  // the line is low (28): the finger's 44 are added upward only — the tabs, the buttons of a bar stand right under it and cover the rest
+  const up = size.hitMin - component.queueLine.h;
   useEffect(() => {
     if (!docked) return;
     setQueueLineHeight(shown ? Math.max(h, component.queueLine.h) : 0);
     return () => setQueueLineHeight(0);
   }, [docked, shown, h]);
   if (!say) return null;
-  const label = t(queueLineKey(say) as DictKey, { n: say.n });
+  const label = t((card ? queueLineCardKey(say) : queueLineKey(say)) as DictKey, { n: say.n });
   const rail = place === "rail";
   return (
     <Press
       testID="queue-line"
       onPress={openSyncSheet}
-      visibleHeight={place === "line" ? component.queueLine.h : size.hitMin}
+      containerStyle={place === "line" ? { marginTop: -up } : undefined}
+      style={place === "line" ? { paddingTop: up } : undefined}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={t("ql.open")}

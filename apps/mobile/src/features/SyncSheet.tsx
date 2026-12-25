@@ -1,16 +1,18 @@
 /**
  * The one sheet of the sync line (#5362, DS §15.3б): what the server refused or keeps refusing (the cards of StuckOps, with their
- * choices and confirmations) on top, then what simply waits — a row per change with whom it is about, when, and its sum. Mounted once
+ * choices and confirmations) on top, then what simply waits — a row per change with whom it is about, when, and its sum; a tap opens its record when there is one. Mounted once
  * by the shell, so it never closes under the hand when the line goes; it also tells the line when the sending has stalled.
  */
 import { useEffect, useRef } from "react";
 import { View } from "react-native";
-import { usePathname } from "expo-router";
+import { router, usePathname, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { stuckKindKey } from "@/data/syncLink";
+import { rejectedOpens } from "@/features/attention";
 import { StuckOps } from "@/features/StuckOps";
 import { useI18n, type DictKey } from "@/i18n";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { SectionTitle } from "@/ui/surfaces";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { useQueueLine } from "@/ui/queueLine";
@@ -71,13 +73,20 @@ function useCloseOnTaken() {
 }
 
 function SyncBody() {
-  const { queue, stuckOps, rejectedOps, notSavedOnDevice, online } = useStore();
+  const { queue, stuckOps, rejectedOps, notSavedOnDevice, online, role } = useStore();
+  const say = useQueueLine();
+  const path = usePathname();
   const stalled = useSyncStalled();
   const { t, day, time, moneyWhole } = useI18n();
   useCloseOnTaken();
   // a stuck one has its own card above
   const waiting = queue.filter((q) => !stuckOps.some((s) => s.id === q.id));
-  const titles = [rejectedOps.length, stuckOps.length, waiting.length].filter(Boolean).length > 1;
+  // a heading that would repeat the sheet's own title is not said (the first section); «Ждёт отправки» — only under other sections
+  const under = rejectedOps.length > 0 || stuckOps.length > 0 || notSavedOnDevice;
+  const open = (href: string) => () => {
+    closeSyncSheet();
+    if (href !== path) router.push(href as Href);
+  };
   return (
     <>
       {notSavedOnDevice ? (
@@ -85,15 +94,17 @@ function SyncBody() {
           <T v="body">{t("ql.notSavedHint")}</T>
         </View>
       ) : null}
-      <StuckOps titles={titles} />
+      <StuckOps titled={{ rejected: say?.state !== "rejected", stuck: say?.state !== "stuck" }} />
+      {under && waiting.length ? <SectionTitle title={t("ql.waitingTitle")} /> : null}
       {waiting.length || (!online && !stuckOps.length && !rejectedOps.length) ? (
         <T v="body" tone="mut">
           {online && stalled ? `${t("ql.hintSlow")} ${t("ql.hint")}` : t("ql.hint")}
         </T>
       ) : null}
-      <ListGroup title={titles ? t("ql.waitingTitle") : undefined} separate testID="sync-waiting">
+      <ListGroup separate testID="sync-waiting">
         {waiting.map((q) => {
           const kind = t(stuckKindKey(q.label));
+          const href = q.href && rejectedOpens({ href: q.href }, role) ? q.href : undefined;
           return (
             <GroupRow
               key={q.id}
@@ -102,6 +113,8 @@ function SyncBody() {
               subtitle={`${q.of ? `${kind} · ` : ""}${day(q.at)} ${time(q.at)}`}
               value={q.amountCents != null ? moneyWhole(q.amountCents) : undefined}
               wrap
+              chevron={!!href}
+              onPress={href ? open(href) : undefined}
             />
           );
         })}

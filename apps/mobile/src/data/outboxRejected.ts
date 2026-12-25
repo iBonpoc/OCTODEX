@@ -127,6 +127,10 @@ export interface RejectedOp {
   what: RejectedWhat;
   /** where it opens: the record the change was about */
   href: string;
+  /** #5362: whom it is about, by the name a person knows, taken when it was refused (data/queueWhat) */
+  of?: string;
+  /** #5362: one card holds several refused changes of its record — their kinds, oldest first (none — one change) */
+  kinds?: Op["k"][];
   amountCents?: number;
   /** what = module: which module, how many changes were not saved, its own text (ModuleDef.rejectedKey; params {count}) */
   module?: string;
@@ -320,6 +324,19 @@ function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): Reject
   if (quiet(op)) return null;
   const href = changeHref(op);
   return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${href.replace(/[^A-Za-z0-9]+/g, "-")}`, what: "change", href };
+}
+
+/**
+ * #5362: what the card says it is about. Every card that is new in `next` gets the name of the refused change; one that took the place
+ * of a card of the same record counts both, so «Понятно» never takes away a change nobody was told of
+ */
+export function describedRejected(prev: readonly RejectedOp[], next: readonly RejectedOp[], of?: string): RejectedOp[] {
+  return next.map((r) => {
+    if (prev.includes(r)) return r;
+    const was = prev.find((x) => x.id === r.id);
+    const name = of ?? r.of ?? was?.of;
+    return { ...r, ...(name ? { of: name } : {}), ...(was && r.what !== "module" ? { kinds: [...(was.kinds ?? [was.kind]), r.kind] } : {}) };
+  });
 }
 
 /** not older than REJECTED_KEEP_MS (a record without a readable time stays: never drop what cannot be dated) */
