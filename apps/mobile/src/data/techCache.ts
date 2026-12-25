@@ -60,7 +60,7 @@ function estimate(e: Estimate, d: DB): Estimate {
     totalCents: 0,
     // signed by both: the deposit is his to take
     ...(e.status === "approved" && depositCents !== undefined ? { depositCents } : {}),
-    ...(approval ? { approval: (({ taxCents: _t, ...a }) => ({ ...a, totalCents: 0 }))(approval) } : {}),
+    ...(approval ? { approval: (({ taxCents: _t, signedHead: _h, ...a }) => ({ ...a, totalCents: 0 }))(approval) } : {}),
     ...(e.lines ? { lines: e.lines.map((l) => ({ ...l, totalCents: 0 })) } : {}),
     ...(e.doc && Array.isArray(e.doc.options) ? { doc: docOf(e.doc, false) } : {}),
   };
@@ -78,8 +78,9 @@ function changeOrder(c: ChangeOrder, d: DB): ChangeOrder {
   if (c.priceHidden || c.local) return c;
   const job = d.jobs.find((j) => j.id === c.jobId);
   const toSign = !!job && ((c.status === "draft" || c.status === "sent") ? !job.closed : c.status === "approved" && c.approvalMethod === "manual" && !coSignedVia(c));
+  const { signedHead: _h, ...rest } = c;   // the PDF is not his (#5384)
   return {
-    ...c, taxCents: 0, priceHidden: true,
+    ...rest, taxCents: 0, priceHidden: true,
     lines: c.lines.map(({ unitCostCents: _c, ...l }) => ({ ...l, unitPriceCents: 0 })),
     ...(toSign ? {} : { amountCents: 0, amountHidden: true as const }),
   };

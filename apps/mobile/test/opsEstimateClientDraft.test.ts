@@ -47,7 +47,7 @@ beforeEach(() => {
   order.length = 0;
   for (const k of Object.keys(answers)) delete answers[k];
   found.estimates = { status: "draft", current_version_id: "v-1", customer_id: "c-old", property_id: "p-old" };
-  found.estimate_versions = { locked_at: null, version_no: 1 };
+  found.estimate_versions = { locked_at: null, version_no: 1, updated_by: "u-1" };
 });
 
 describe("unit:opsEstimateClientDraft — #2643", () => {

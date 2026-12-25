@@ -1,10 +1,13 @@
 /**
- * e2e 4765 — the canvas header on the shared parts (founder 19.12): «Весь рисунок» left «⋯» and is a button under the compass,
- * shown only while the view is away from the whole drawing; the main button of the header («Готово») is visible ≥ 44 (rule 3).
+ * e2e 4765 — the canvas header on the shared parts (founder 19.12): «Весь рисунок» left «⋯» and is a button under the corner's
+ * «компас · 3D», shown only while the view is away from the whole drawing; the main button of the header («Готово») is visible ≥ 44 (rule 3).
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
+
+/** `space[2]`: the step between the corner's buttons */
+const space2 = 8;
 
 exports.run = async (h) => {
   const p = h.page;
@@ -35,9 +38,16 @@ exports.run = async (h) => {
   for (let i = 0; i < 3; i++) await p.mouse.wheel(0, 60);
   await p.keyboard.up("Control");
   await tid("draw-fit").waitFor({ timeout: 5000 });
+  // #5149: the corner is a row «компас · 3D»; «Весь рисунок» is the next one of that column — right under the row, its right edge
+  // the corner's (under «3D», which stands at the edge)
   const nb = await tid("draw-north").boundingBox();
+  const vb = await tid("draw-3d-toggle").boundingBox();
   const fb = await tid("draw-fit").boundingBox();
-  h.expect(fb.y >= nb.y + nb.height - 1 && Math.abs(fb.x + fb.width - (nb.x + nb.width)) < 2, "the button stands right under the compass");
+  h.expect(Math.abs(nb.y - vb.y) < 2 && nb.x + nb.width <= vb.x, "the compass stands left of «3D», in one row");
+  const rowBottom = Math.max(nb.y + nb.height, vb.y + vb.height);
+  const gap = fb.y - rowBottom;
+  h.expect(Math.abs(gap - space2) < 2, `the button stands right under the corner's row (${gap} px)`);
+  h.expect(Math.abs(fb.x + fb.width - (vb.x + vb.width)) < 2, `one right edge: the button ${fb.x + fb.width}, «3D» ${vb.x + vb.width}`);
   // the button stands inside the canvas: left of the right panel (820/1280) and above the toolbar and the plate (no overlap)
   const panel = await p.getByTestId("draw-panel").locator("visible=true").first().boundingBox().catch(() => null);
   if (panel) h.expect(fb.x + fb.width <= panel.x + 1, `the button does not run into the right panel (${Math.round(fb.x + fb.width)} ≤ ${Math.round(panel.x)})`);
