@@ -2410,6 +2410,7 @@ export const en: Dict = {
   "w2m.rcpt.undoLate": "This payment can no longer be undone. You can refund it from the receipt.",
   "w2m.rcpt.undoLateAsk": "This payment can no longer be undone. The owner or an admin can refund it.",
   "w2m.rcpt.open": "Open receipt",
+  "w2m.pay.refused": "The payment was not saved: the server did not accept it. Record it again.",
   "w2m.rcpt.lang": "The receipt goes in the client's language: {lang}",
   "mny.refund.reviewHint": "The server asks you to check this payment: it is above the invoice balance, or a refund of it is waiting for a retry",
   "mny.refund.err.refund_above_available": "Too much: part of it is already refunded or on its way",

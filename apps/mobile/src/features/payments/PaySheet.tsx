@@ -20,6 +20,7 @@ import { Button, Segmented, TextField } from "@/ui/controls";
 import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { paymentWayName } from "@/features/payments/payWays";
 import { mayRefund } from "@/features/payments/refund";
+import { paymentRefused } from "@/features/payments/payRefused";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ButtonPair } from "@/ui/pairs";
 import { Icon, T } from "@/ui/primitives";
@@ -76,8 +77,10 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const way = usePayWay(db.company?.payment, form);
   const [ref, setRef] = useState("");
   /** step 2: the payment just written (its receipt), how to take it back, and `late` — that was refused (#5386) */
-  const [done, setDone] = useState<{ before: Set<string>; undo: GuardedUndo; late?: boolean } | null>(null);
-  const mine = useRef<string | undefined>(undefined);
+  const [done, setDone] = useState<{ before: Set<string>; rejected: Set<string>; undo: GuardedUndo; late?: boolean } | null>(null);
+  const mine = useRef<Payment | undefined>(undefined);
+  /** #5386: the server refused the payment for good and it left the data — said at the sum, where it is recorded again */
+  const [refused, setRefused] = useState(false);
   const wasOpen = useRef(false);
   useEffect(() => {
     // each opening starts at the sum the screen asks for, on the first step
@@ -86,6 +89,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
       form.clearAll();
       setAmount(startCents);
       setDone(null);
+      setRefused(false);
       way.reset();
       setRef("");
     }
@@ -109,18 +113,22 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
     const undo = store.recordPayment(inv.id, amount, pick.method, hasRef ? ref : undefined, undefined, pick.methodLabel);
     // online the receipt below says it; offline the toast says it waits for the network (rule 6) — «Отменить» on both
     if (!store.online) toast.show(t("offline.queued"), undo);
-    setDone({ before, undo });
+    setDone({ before, rejected: new Set(store.rejectedOps.map((x) => x.id)), undo });
+    setRefused(false);
     setRef("");
   };
   const fresh = done ? db.payments.filter((p) => p.invoiceId === inv.id && !done.before.has(p.id)).sort((a, b) => b.at.localeCompare(a.at)) : [];
   // #5386: the first one seen is the one recorded here; another person's payment of this invoice that comes later never takes its place (the id is the phone's: the server keeps it)
-  const paid: Payment | undefined = mine.current ? fresh.find((p) => p.id === mine.current) : fresh[0];
+  const paid: Payment | undefined = mine.current ? fresh.find((p) => p.id === mine.current?.id) : fresh[0];
   useEffect(() => {
-    mine.current = done ? (mine.current ?? paid?.id) : undefined;
+    mine.current = done ? (mine.current ?? paid) : undefined;
   }, [done, paid?.id]);
-  // «Отменить» from the toast took it back: the receipt is gone — the sheet is back at the sum
+  // «Отменить» from the toast took it back, or the server refused it: the receipt is gone — the sheet is back at the sum
   useEffect(() => {
     if (done && !paid) {
+      const was = mine.current;
+      const estimateId = db.jobs.find((j) => j.id === inv.jobId)?.estimateId;
+      if (was) setRefused(paymentRefused(store.rejectedOps, { before: done.rejected, invoiceId: inv.id, estimateId, amountCents: was.amountCents }));
       taken.current = false;
       setDone(null);
     }
@@ -274,7 +282,11 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             <GroupRow compact testID="pay-link-sms" title={t("proto.money.pay.link")} chevron onPress={payLink} />
           </ListGroup>
         ) : null}
-        {amount > balanceCents ? <StatusNote tone="warn">{t("inv.capped", { max: money(balanceCents) })}</StatusNote> : null}
+        {amount > balanceCents || refused ? (
+          <View testID={refused ? "pay-refused" : undefined} accessibilityLiveRegion="polite">
+            <StatusNote tone="warn">{amount > balanceCents ? t("inv.capped", { max: money(balanceCents) }) : t("w2m.pay.refused")}</StatusNote>
+          </View>
+        ) : null}
       </View>
     </Sheet>
   );
