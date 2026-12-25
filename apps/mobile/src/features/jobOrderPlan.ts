@@ -5,9 +5,10 @@
  * phones without a network, an older app) become one. The same on every phone: nothing here depends on who asks, nor on a time (two phones
  * see an order's time differently until it is read back) — drafts go by their id. Pure.
  */
+import { sumQty } from "@octo/estimating-engine";
 import type { DB, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { jobMaterialRows, lineKey, supplierOf, unsetItems, type JobMaterialRow } from "./jobMaterials";
-import { needKey, variantFits } from "./jobMaterialRecord";
+import { keyVariant, needKey, variantFits } from "./jobMaterialRecord";
 import { draftsForJob, lineIsCounted, needsOfJob, ordersOfJob, unreadableNeeds, variantAsk, type DraftGroup, type ModulePurchaseLine, type OrderWords, type VariantAsk } from "./purchaseOrders";
 
 /** a line of a draft the app does not change by itself: what it says and what the job needs now (packs "0" — none) */
@@ -286,15 +287,24 @@ export function settledLine(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]
 }
 
 /** the materials a person took out of a draft («basket» = «do not order», §3.1): their lines are gone from every draft of the job, the job
- *  needs them and they are not refused yet. `db` — before the save */
-export function droppedNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], prev: PurchaseOrder, next: PurchaseOrder): { catalogItemId: ID; variant?: { attr: string; value: string } }[] {
+ *  needs them and they are not refused yet. `db` — before the save. `blocked` — the need cannot be counted whole now (the store's draftsRefused): a
+ *  line the app counted then says by itself how much is refused (`units`, refuseUnits) — else the next count would bring it back */
+export function droppedNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], prev: PurchaseOrder, next: PurchaseOrder, blocked = false): { catalogItemId: ID; variant?: { attr: string; value: string }; units?: string }[] {
   const needs = needsOfJob(db, jobId, moduleLines);
   const unset = unsetItems(needs);
   const keys = (ls: readonly PurchaseOrderLine[]) => new Set(ls.flatMap((l) => draftKey(db, l, needs, unset)?.key ?? []));
   const left = keys([...next.lines, ...ordersOfJob(db, jobId).filter((x) => x.status === "draft" && x.id !== next.id).flatMap((x) => x.lines)]);
-  const out = keys(prev.lines.filter((l) => !next.lines.some((x) => x.id === l.id)));
-  return jobMaterialRows(db, jobId, moduleLines).filter((r) => out.has(r.key) && !left.has(r.key) && !r.skipped && (!r.ready || Number(r.order) > 0))
-    .map((r) => ({ catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }));
+  const taken = prev.lines.filter((l) => !next.lines.some((x) => x.id === l.id));
+  const out = keys(taken);
+  const told = new Map<string, { catalogItemId: ID; variant?: { attr: string; value: string }; units: string }>();
+  if (blocked) for (const l of taken) {
+    const f = l.bomQty !== undefined && Number(l.bomQty) > 0 ? lineKey(db, l) : undefined;
+    if (!f?.key || left.has(f.key)) continue;
+    const variant = keyVariant(f.key);
+    told.set(f.key, { catalogItemId: f.item.id, ...(variant ? { variant } : {}), units: sumQty([told.get(f.key)?.units ?? "0", l.bomQty!]) });
+  }
+  return [...told.values(), ...jobMaterialRows(db, jobId, moduleLines).filter((r) => !told.has(r.key) && out.has(r.key) && !left.has(r.key) && !r.skipped && (!r.ready || Number(r.order) > 0))
+    .map((r) => ({ catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }))];
 }
 
 /** what the app changed in a draft, for the queue (ops.ts PoAuto): the lines changed or new, and every line it changed or took out as it was */

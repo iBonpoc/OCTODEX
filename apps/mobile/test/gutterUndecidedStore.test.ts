@@ -97,7 +97,7 @@ vi.mock("@/data/outboxOwner", async (orig) => {
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
-import type { CatalogItem, DB, Estimate } from "../src/data/types";
+import type { CatalogItem, DB, Estimate, PurchaseOrder } from "../src/data/types";
 import type { ModuleEstimateStore, ModuleStore } from "../src/modules/registry";
 
 type Value = {
@@ -117,6 +117,8 @@ type Value = {
   syncJobDrafts: (jobId: string) => { ok: boolean; reason?: string };
   setJobMaterial: (jobId: string, what: { catalogItemId: string; variant?: { attr: string; value: string } }, d: { ownQty?: string; skipped?: boolean }) => { ok: boolean };
   jobOrderPlan: (jobId: string) => { rows: { key: string }[] };
+  savePurchaseOrder: (o: PurchaseOrder, basket?: string[]) => () => boolean | undefined;
+  sendPurchaseOrder: (id: string) => PurchaseOrder | null;
   queue: { id: string; label: string }[];
 };
 type P = { children: null };
@@ -308,6 +310,73 @@ describe("#5314 п.6: the supplier's order", () => {
     if (taken) expect(got[0]!.join()).toMatch(/end cap/i);
     expect(got[1]).toEqual(got[0]);
     expect(got[2]).toEqual(got[0]);
+    }
+  });
+  /** the drafts are made, then a wall without a colour is drawn; `choose` — its colour is chosen, the drafts are counted again */
+  const heldDraft = async () => {
+    const was = drawing(CHOSEN), d = both(was, drawing(NO_COLOR, "r2", 300));
+    const { v } = await start("approved", was);
+    const sup = v().db.suppliers![0]!.id;
+    v().makeJobOrders("j-5314");
+    await settle();
+    const mine = () => v().db.purchaseOrders!.filter((o) => o.jobId === "j-5314");
+    for (const o of mine()) v().savePurchaseOrder({ ...o, supplierId: sup });
+    await settle();
+    const saver = makeSaver(makeModuleStore(() => v() as never, MID));
+    const m = gutterData(v().db).measurements[0]!;
+    saver.seed(toElements(was, MID), m);
+    const draw = async () => { await saver.flush(m, toElements(d, MID)); await settle(); };
+    const choose = async () => {
+      await saver.flush(m, toElements(chooseOpen(d, { run: { color: "brown" }, ds: { color: "@run" } }, ch), MID));
+      await settle();
+      expect(v().syncJobDrafts("j-5314")).toMatchObject({ ok: true });
+      await settle();
+    };
+    return { v, sup, mine, draw, choose };
+  };
+  it("ревью 4 п.1: a draft is not sent while a wall has no colour, whoever asks; chosen — it is; sent already — again; an order a person wrote — as before", async () => {
+    const { v, sup, mine, draw, choose } = await heldDraft();
+    const id = mine()[0]!.id;
+    await draw();
+    expect(modulePurchaseHold(v().db, "j-5314")).not.toBeNull();
+    expect(v().sendPurchaseOrder(id)).toBeNull();
+    // «Сохранить» and then «Отправить», and a save that says «sent» by itself
+    v().savePurchaseOrder({ ...mine()[0]!, note: "to the gate" });
+    expect(v().sendPurchaseOrder(id)).toBeNull();
+    v().savePurchaseOrder({ ...mine()[0]!, status: "sent" });
+    await settle();
+    expect(mine()[0]).toMatchObject({ status: "draft", revision: 0, note: "to the gate" });
+    // …not of the drawing
+    const own: PurchaseOrder = { ...mine()[0]!, id: "po-own", rowVersion: undefined, lines: [{ id: "l-own", position: 0, name: "Ladder", qty: "1", unit: "ea", receivedQty: "0", checkPack: false }] };
+    v().savePurchaseOrder(own);
+    v().savePurchaseOrder({ ...own, id: "po-stock", jobId: undefined });
+    expect(v().sendPurchaseOrder("po-own")).toMatchObject({ status: "sent" });
+    expect(v().sendPurchaseOrder("po-stock")).toMatchObject({ status: "sent", supplierId: sup });
+    await choose();
+    expect(v().sendPurchaseOrder(id)).toMatchObject({ status: "sent", revision: 1 });
+    // a new choice open after it went: sending it again is allowed
+    await draw();
+    expect(modulePurchaseHold(v().db, "j-5314")).not.toBeNull();
+    expect(v().sendPurchaseOrder(id)).toMatchObject({ status: "sent", revision: 2 });
+  });
+  it("ревью 4 п.2: the basket while a choice is open is «do not order»: chosen — it does not come back; «Вернуть» — it does", async () => {
+    // an outlet (its colour is not asked) and the gutter itself
+    for (const part of ["outlet", "gutter"]) for (const back of [false, true]) {
+      const { v, mine, draw, choose } = await heldDraft();
+      const it = catalog.find((c) => c.attributes?.part === part && ordered(v()).some((l) => l.catalogItemId === c.id))!;
+      await draw();
+      const o = mine().find((x) => x.lines.some((l) => l.catalogItemId === it.id))!;
+      const out = o.lines.filter((l) => l.catalogItemId === it.id);
+      const undo = v().savePurchaseOrder({ ...o, lines: o.lines.filter((l) => !out.includes(l)) }, out.map((l) => l.id));
+      await settle();
+      expect(v().db.jobMaterials?.filter((x) => x.jobId === "j-5314")).toMatchObject([{ catalogItemId: it.id, skipped: true }]);
+      if (back) expect(undo()).toBe(true);
+      await settle();
+      await choose();
+      const v0 = out[0]!.variant?.value;
+      expect(ordered(v()).some((l) => l.catalogItemId === it.id && l.variant?.value === v0), `${part} ${back ? "back" : "not ordered"}`).toBe(back);
+      root?.unmount();
+      root = null;
     }
   });
   it("the colour chosen after the signature: each part once, in the chosen colour, as much as the estimate has", async () => {

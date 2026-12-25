@@ -7,7 +7,7 @@ import { seeCosts } from "@/features/access";
 import { APP_NAME } from "@/config/product";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, type Href, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { space, component, size } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon } from "@/ui/primitives";
@@ -46,7 +46,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { useSyncDrafts } from "@/features/useSyncDrafts";
 import { JobMaterialSheet } from "@/features/JobMaterialSheet";
 import { OrderHold } from "@/features/JobOrderNotices";
-import { materialsBlock, overWords, rowChoice, rowOfLine, rowOver } from "@/features/jobMaterialsView";
+import { materialsBlock, orderHold, overWords, rowChoice, rowOfLine, rowOver } from "@/features/jobMaterialsView";
 import { lineKey } from "@/features/jobMaterials";
 import { variantWordOf } from "@/modules/registry";
 import type { CatalogItem, ID } from "@/data/types";
@@ -182,12 +182,14 @@ export default function PurchaseOrderScreen() {
     setBasket((x) => [...x, l.id]);
     // «Вернуть» 5 s (rule 5): the line back where it was
     // a line of the job's material taken out of its draft is «do not order» (on «Сохранить»)
-    toast.show(t(found.status === "draft" && plan && rowOfLine(db, plan.rows, l) ? "stock90.toastSkip" : "po.lineRemoved", { name: l.name }), localUndo(() => { set({ lines: before }); setBasket((x) => x.filter((y) => y !== l.id)); }));
+    toast.show(t(found.status === "draft" && plan && !db.jobMaterialsLegacy && (rowOfLine(db, plan.rows, l) || ((block === "not_chosen" || block === "need_unknown") && Number(l.bomQty) > 0 && lineKey(db, l)?.key)) ? "stock90.toastSkip" : "po.lineRemoved", { name: l.name }), localUndo(() => { set({ lines: before }); setBasket((x) => x.filter((y) => y !== l.id)); }));
   };
   // #5318 (spec 90): the job's materials behind a draft — the line's window, what differs, what is not ordered
   const plan = job && office && !db.purchaseOrdersLegacy ? store.jobOrderPlan(job.id) : undefined;
   const block = job ? materialsBlock(db, job, store.mode === "cloud") : null;
   const draftOfJob = !!plan && found.status === "draft";
+  // #5314 (spec 90 §3.10): a choice is open in the drawing — «Выбрать» in the place of «Отправить» (the order would go without it)
+  const hold = isUnreadOrder(found) ? null : orderHold(db, { ...o, status: found.status });
   const toSource = job?.estimateId
     ? { label: t("stock90.openEstimate"), onPress: () => router.push(`/estimate/${job.estimateId}`) }
     : { label: t("stock90.openJob"), onPress: () => router.push(`/job/${o.jobId}`) };
@@ -493,7 +495,7 @@ export default function PurchaseOrderScreen() {
         {stale ? (
           <Banner tone="warn" testID="po-recount" title={t(dirty ? "stock90.saveRecount" : "stock90.stale")} hint={t("stock90.staleHint")} action={dirty ? { label: t("stock90.saveRecountDo"), onPress: saveAndRecount } : { label: t("stock90.recount"), onPress: () => void recount() }} />
         ) : null}
-        {draftOfJob && job && block === "not_chosen" ? <OrderHold job={job} testID="po-hold" /> : draftOfJob && block ? (
+        {draftOfJob && job && block === "not_chosen" ? <OrderHold job={job} testID="po-hold" said={!!hold && edit} /> : draftOfJob && block ? (
           <Banner tone="warn" testID="po-need-unknown" title={t(block === "job_closed" ? "stock90.closed" : "stock90.unknown")} hint={t(block === "job_closed" ? "stock90.closedHint" : "stock90.unknownHint")} action={toSource} />
         ) : null}
         {draftOfJob && plan.spare.some((x) => x.orderId === o.id) ? (
@@ -636,8 +638,8 @@ export default function PurchaseOrderScreen() {
 
       {edit && !receiveMain ? (
         <ButtonPair
-          ids={{ main: "po-send", second: "po-save" }}
-          main={{ label: found.status === "sent" ? t("po.sendAgain", { n: found.revision + 1 }) : t("po.send"), icon: "send", disabled: !o.supplierId || !o.lines.length || dateBad, onPress: send }}
+          ids={{ main: hold ? "po-choose" : "po-send", second: "po-save" }}
+          main={hold ? { label: t("po.holdChoose"), onPress: () => router.push(hold.href as Href) } : { label: found.status === "sent" ? t("po.sendAgain", { n: found.revision + 1 }) : t("po.send"), icon: "send", disabled: !o.supplierId || !o.lines.length || dateBad, onPress: send }}
           second={dirty ? { label: t("ue.save"), icon: "check", variant: "secondary", disabled: dateBad, onPress: save } : null}
         />
       ) : canRecv ? (
@@ -645,7 +647,7 @@ export default function PurchaseOrderScreen() {
           <Button label={t("po.receive")} icon="check" full onPress={startReceive} />
         </View>
       ) : null}
-      {edit && !o.supplierId ? <T v="caption" tone="mut">{t("po.needSupplier")}</T> : null}
+      {edit && !o.supplierId && !hold ? <T v="caption" tone="mut">{t("po.needSupplier")}</T> : null}
       {edit && isNew && !o.lines.length ? <T v="caption" tone="mut">{t("po.needLines")}</T> : null}
       <Menu
         visible={!!moreAt}

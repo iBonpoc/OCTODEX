@@ -134,7 +134,8 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { answerEarlier, answerNeed, decide, type Decided, type DecideRefusal } from "@/features/jobMaterials";
+import { answerEarlier, answerNeed, decide, refuseUnits, type Decided, type DecideRefusal } from "@/features/jobMaterials";
+import { orderHold } from "@/features/jobMaterialsView";
 import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
 import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
@@ -4482,14 +4483,17 @@ export function StoreProvider({
         const came = basket ? (prev?.lines ?? []).filter((l) => !basket.includes(l.id) && !form.lines.some((x) => x.id === l.id)) : [];
         const o = came.length ? { ...form, lines: [...form.lines, ...came] } : form;
         if (prev && !linesEditable(prev) && JSON.stringify(prev.lines) !== JSON.stringify(o.lines)) return noop;
+        // #5314: a save is no way round sendPurchaseOrder
+        if (o.status !== "draft" && (!prev || prev.status === "draft") && orderHold(d0, { ...o, status: "draft" })) return noop;
         const removed = (prev?.lines ?? []).filter((l) => !o.lines.some((x) => x.id === l.id)).map((l) => l.id);
         // spec 90 §3.1: the basket in a draft is «do not order» — else the next «Order» would bring the line back
         const jobId = o.jobId;
-        const dropped = basket?.length && prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && !d0.jobMaterialsLegacy && !draftsRefused(jobId)
-          ? droppedNeeds(...needOf(jobId), prev, o) : [];
+        // …said and kept also while the drafts are not counted (a choice is open, the need is not known, the job is finished): they will be
+        const dropped = basket?.length && prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && !d0.jobMaterialsLegacy
+          ? droppedNeeds(...needOf(jobId), prev, o, /^(not_chosen|need_unknown)$/.test(draftsRefused(jobId) ?? "")) : [];
         const undos = [putOrder({ ...o, lines: honest(o).map((l, i) => ({ ...l, position: i })) }, removed)];
-        for (const what of dropped) {
-          const r = writeDecision(jobId!, decide(...needOf(jobId!), what, { skipped: true }));
+        for (const { units, ...what } of dropped) {
+          const r = writeDecision(jobId!, units ? refuseUnits(dbRef.current, jobId!, what, units) : decide(...needOf(jobId!), what, { skipped: true }));
           if (r.ok) undos.push(r.undo);
         }
         return undos.length > 1 ? undoTogether(undos) : undos[0]!;
@@ -4504,6 +4508,8 @@ export function StoreProvider({
           refuseUnread(o, { k: "po.save", order: o, removedLineIds: [], send: true });
           return null;
         }
+        // #5314: something in the job's drawing is not chosen: the order would go without it (the screen leads to the choice)
+        if (orderHold(d0, o)) return null;
         const sent: PurchaseOrder = {
           ...o, lines: honest(o), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,

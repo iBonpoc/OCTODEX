@@ -448,6 +448,27 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     expect(qtyOf(r)).toEqual([["draft", "2"]]);
   });
+  it("#5314: …and the same while the drafts are not counted: the estimate is not on the phone, the job is finished", async () => {
+    const made = await signedIn();
+    valueOf(made).makeJobOrders(JOB);
+    await settle();
+    const o = orders(made)[0]!;
+    made.unmount();
+    const all = company();
+    for (const [why, over] of [["need_unknown", { estimates: [] }], ["job_closed", { jobs: all.jobs.map((j) => (j.id === JOB ? { ...j, status: "done" as const } : j)) }]] as const) {
+      storage.clear();
+      const r = await signedIn({ ...over, purchaseOrders: [o] } as Partial<DB>);
+      expect(valueOf(r).syncJobDrafts(JOB)).toEqual({ ok: false, reason: why });
+      const undo = valueOf(r).savePurchaseOrder({ ...o, lines: [] }, [o.lines[0]!.id]) as () => boolean | undefined;
+      await settle();
+      expect(mats(r), why).toEqual([[ITEM, "0", true]]);
+      expect(undo()).toBe(true);
+      await settle();
+      expect(mats(r), why).toEqual([]);
+      r.unmount();
+    }
+    root = null;
+  });
   it("№1: the form was opened on a draft, the order is sent now: not a line of it is written or sent; a card says so and keeps what was typed; «send» of that form sends nothing", async () => {
     const r = await signedIn();
     const { ids } = valueOf(r).makeJobOrders(JOB);

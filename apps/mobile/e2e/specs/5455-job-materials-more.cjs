@@ -2,9 +2,13 @@
  * #5318, the code review and the second walk: more after the order went — into a new draft of the same supplier; «do not order» of it is only
  * about these («не докупаем»), nothing is too much; put back — into his draft again; nothing to order — said; the counter of «Заказы
  * поставщикам» counts what is listed.
+ * #5314: a wall without a colour is drawn after the draft: «Выбрать» in the place of «Отправить»; the basket there is kept — the colour chosen,
+ * the outlet does not come back, and the order can be sent.
  */
 const { objSection } = require("../objectScreen.cjs");
 const { settle } = require("../settle.cjs");
+
+exports.moduleDemo = "on";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -93,4 +97,54 @@ exports.run = async (h) => {
   await tid("mat-back-cat-bracket").click();
   await drafts(`${sup.id}:5`, "put back: into his draft again, by itself, one");
   await tid("mat-open-draft").waitFor({ timeout: 5000 });
+
+  // a gutters job: its draft is ready, then a wall is drawn without a colour
+  await h.go("/module/gutters/prices");
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5"))?.db.catalog || []).some((c) => c.attributes?.part === "outlet"), null, { timeout: 8000 });
+  await h.go("/module/gutters/view?m=gm-demo-1&estimate=1");
+  await press("view-estimate-ask-action");
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.some((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source?.module === "gutters"))), null, { timeout: 8000 });
+  const g = await read();
+  const est = g.db.estimates.find((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source?.module === "gutters")));
+  const busy = new Set(g.db.purchaseOrders.map((o) => o.jobId));
+  const job = g.db.jobs.find((j) => !busy.has(j.id) && j.status !== "done").id;
+  g.db.jobs = g.db.jobs.map((j) => (j.id === job ? { ...j, estimateId: est.id } : j));
+  await h.seed("octo.db.v5", g);
+  await h.go(`/job/plan?jobId=${job}`);
+  await tid("mat-make").click();
+  await p.waitForFunction((j) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.some((o) => o.jobId === j), job, { timeout: 6000 });
+  const held = await read();
+  const outlets = new Set(held.db.catalog.filter((c) => c.attributes?.part === "outlet").map((c) => c.id));
+  const po = held.db.purchaseOrders.find((o) => o.jobId === job && o.lines.some((l) => outlets.has(l.catalogItemId)));
+  h.expect(!!po, "an outlet is in the draft");
+  held.db.purchaseOrders = held.db.purchaseOrders.map((o) => (o.id === po.id ? { ...o, supplierId: sup.id } : o));
+  const wall = held.db.moduleData.gutters.elements.find((x) => x.id === "gr-demo-2");
+  const chosen = { ...wall.attrs };
+  Object.assign(wall.attrs, { tbd: "color", tbdWork: `color=${wall.attrs.color}`, color: "TBD" });
+  await h.seed("octo.db.v5", held);
+  await h.go(`/purchase-order/${po.id}`);
+  await tid("po-choose").waitFor({ timeout: 6000 }).catch(() => h.expect(false, "«Выбрать» in the place of «Отправить»"));
+  h.expect((await tid("po-choose").innerText()).trim() === "Выбрать" && !(await p.getByTestId("po-send").count()), "no «Отправить» while the colour is open");
+  await tid("po-hold").waitFor({ timeout: 5000 });
+  h.expect(!(await p.getByTestId("po-hold-action").count()), "one way to choose, not two");
+  await shot("5455-03-hold");
+  const at = po.lines.findIndex((l) => outlets.has(l.catalogItemId));
+  await tid(`po-line-${at}`).getByRole("button", { name: "Убрать позицию" }).click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => /не заказываем/i.test(e.innerText)), null, { timeout: 5000 }).catch(() => h.expect(false, "said: not ordered"));
+  await press("po-save");
+  await p.waitForFunction(([j, id]) => (JSON.parse(localStorage.getItem("octo.db.v5")).db.jobMaterials || []).some((m) => m.jobId === j && m.catalogItemId === id && m.skipped), [job, po.lines[at].catalogItemId], { timeout: 5000 }).catch(() => h.expect(false, "«do not order» is kept"));
+  await press("po-choose");
+  await tid("open-sheet").waitFor({ timeout: 8000 });
+
+  // the colour is chosen: the draft is counted again, the outlet stays out, «Отправить» is back and sends
+  const after = await read();
+  after.db.moduleData.gutters.elements.find((x) => x.id === "gr-demo-2").attrs = chosen;
+  await h.seed("octo.db.v5", after);
+  await h.go(`/purchase-order/${po.id}`);
+  await tid("po-send").waitFor({ timeout: 6000 });
+  await settle(p, { quietMs: 400 });
+  const ordered = (await read()).db.purchaseOrders.filter((o) => o.jobId === job).flatMap((o) => o.lines);
+  h.expect(ordered.length > 0 && !ordered.some((l) => l.catalogItemId === po.lines[at].catalogItemId), "the outlet does not come back");
+  await press("po-send");
+  await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.find((o) => o.id === id).status === "sent", po.id, { timeout: 6000 }).catch(() => h.expect(false, "sent"));
 };

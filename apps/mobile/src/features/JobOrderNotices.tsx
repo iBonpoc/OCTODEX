@@ -12,12 +12,12 @@ import { modulePurchaseHold } from "@/modules/registry";
 import { Banner } from "@/ui/banner";
 import { useDraftToast } from "@/features/useDraftToast";
 
-/** #5314: something in the job's drawing is not chosen (a colour) — nothing of it is ordered; what, and the way to choose it */
-export function OrderHold({ job, testID }: { job: Job; testID: string }) {
+/** #5314: something in the job's drawing is not chosen (a colour) — nothing of it is ordered; what, and the way to choose it (`said` — the screen's main button is that way) */
+export function OrderHold({ job, testID, said }: { job: Job; testID: string; said?: boolean }) {
   const { db } = useStore();
   const { t } = useI18n();
   const hold = modulePurchaseHold(db, job.id);
-  return hold ? <Banner tone="info" testID={testID} title={t(hold.titleKey, { what: hold.what(t) })} hint={t("po.holdHint")} action={{ label: t("po.holdChoose"), onPress: () => router.push(hold.href as Href) }} /> : null;
+  return hold ? <Banner tone="info" testID={testID} title={t(hold.titleKey, { what: hold.what(t) })} hint={t("po.holdHint")} action={said ? undefined : { label: t("po.holdChoose"), onPress: () => router.push(hold.href as Href) }} /> : null;
 }
 
 export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: JobOrderPlan; block: MaterialsBlock | null; onRow: (key: string) => void }) {

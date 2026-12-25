@@ -11,6 +11,11 @@ export type Variant = { attr: string; value: string };
 
 /** the key of a need: the item, and its variant when it has one */
 export const needKey = (itemId: ID, v?: Variant) => (v ? `${itemId}|${v.attr}=${v.value}` : itemId);
+/** the variant a need's key is of (ids and properties hold no «|», a property no «=») */
+export const keyVariant = (key: string): Variant | undefined => {
+  const v = key.includes("|") ? key.slice(key.indexOf("|") + 1) : "";
+  return v ? { attr: v.slice(0, v.indexOf("=")), value: v.slice(v.indexOf("=") + 1) } : undefined;
+};
 export const normVariant = (v: Variant | undefined): Variant | undefined =>
   v && v.attr && v.value?.trim() ? { attr: v.attr, value: v.value.trim().toLowerCase() } : undefined;
 /** a variant the server's columns take (job_materials, purchase_order_lines) */

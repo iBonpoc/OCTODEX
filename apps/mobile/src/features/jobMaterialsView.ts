@@ -3,7 +3,7 @@
  * the drafts of the job can be counted now. Pure; the numbers are jobMaterials / jobOrderPlan.
  */
 import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
-import type { DB, ID, Job, PurchaseOrderLine } from "@/data/types";
+import type { DB, ID, Job, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { modulePurchaseHold, modulePurchaseKnown } from "@/modules/registry";
 import { lineKey, supplierOf, type JobMaterialRow } from "./jobMaterials";
 import { linePack, needPackSize, variantAsk } from "./purchaseOrders";
@@ -16,6 +16,13 @@ export function materialsBlock(db: DB, job: Job, cloud: boolean): MaterialsBlock
   if (!needsKnown(db, job.id) || !modulePurchaseKnown(db, job.id, cloud)) return "need_unknown";
   return modulePurchaseHold(db, job.id) ? "not_chosen" : null;
 }
+
+/**
+ * #5314 (spec 90 §3.10): a draft that is not to be sent: a choice is open in the drawing of its job, so it is short of what is not chosen. An order
+ * sent already (it is only repeated), one of no line counted for the job (a person wrote it) and a finished job's — as they are.
+ */
+export const orderHold = (db: DB, o: Pick<PurchaseOrder, "jobId" | "status" | "lines">) =>
+  o.jobId && o.status === "draft" && o.lines.some((l) => l.bomQty !== undefined) && db.jobs.find((j) => j.id === o.jobId)?.status !== "done" ? modulePurchaseHold(db, o.jobId) : null;
 
 /** as the order's line is named (draftsForJob) */
 export const rowName = (r: Pick<JobMaterialRow, "item" | "variant">) => (r.variant ? `${r.item.name} · ${r.variant.value}` : r.item.name);

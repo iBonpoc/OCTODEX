@@ -167,6 +167,26 @@ export function decide(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], wha
   return { ok: true, save, gone: from.filter((m) => m.id !== save.id), ...ofPart(from, save.id, "own") };
 }
 
+/**
+ * «Do not order» of a line taken out of a draft while the need cannot be counted whole (a colour is not chosen, the estimate or a module's data is not
+ * here): the material may be missing from the rows, or be less there than it will be, so the line itself says how much is refused — `units` (its
+ * bomQty). Nothing of it went to a supplier — the whole material; some did — these units on top of what was refused before.
+ */
+export function refuseUnits(db: DB, jobId: ID, what: { catalogItemId: ID; variant?: Variant }, units: string): Decided {
+  const variant = normVariant(what.variant), key = needKey(what.catalogItemId, variant);
+  if (!qtyFits(units) || (variant && !variantFits(variant))) return { ok: false, reason: "bad_quantity" };
+  const had = decisionsOf(db, jobId).get(key);
+  if (had?.skipped) return { ok: true, gone: [] };
+  const went = ordersOfJob(db, jobId).some((o) => o.status !== "draft" && o.lines.some((l) => lineKey(db, l)?.key === key && Number(o.status === "cancelled" ? l.receivedQty : l.qty) > 0));
+  const save: JobMaterial = {
+    id: jobMaterialId(jobId, what.catalogItemId, variant), jobId, catalogItemId: what.catalogItemId, ...(variant ? { variant } : {}),
+    ownQty: went ? had?.ownQty ?? "0" : "0", skipped: !went, ...(went ? { skipQty: sumQty([had?.skipQty ?? "0", units]) } : {}), needSeen: had?.needSeen ?? units,
+    ...(had?.ordered ? { ordered: had.ordered } : {}), ...(had?.pick ? { pick: had.pick } : {}),
+  };
+  const from = had?.from ?? [];
+  return { ok: true, save, gone: from.filter((m) => m.id !== save.id), ...ofPart(from, save.id, "own") };
+}
+
 /** the answer about the earlier orders of a material (row.checkLineIds): `qty` of it is in them, "0" — do not count them. The rest of the
  *  decision stays. "not_needed" — also when there is nothing to answer about */
 export function answerEarlier(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], what: { catalogItemId: ID; variant?: Variant }, qty: string): Decided {
