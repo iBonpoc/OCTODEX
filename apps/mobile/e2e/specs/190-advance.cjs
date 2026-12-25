@@ -71,7 +71,9 @@ exports.run = async (h) => {
   await rs.getByRole("textbox").first().fill("10");
   await rs.getByRole("button", { name: /^Дальше: вернуть \$10(\.00)?$/ }).click();
   await rs.getByTestId("refund-confirm").waitFor({ timeout: 3000 });
-  h.expect(/деньги уйдут клиенту/.test(await rs.innerText()), "no invoice owes it again");
+  // a card taken outside Stripe: a record, the money is handed over by the person; an advance has no invoice to owe it again
+  const words = await rs.innerText();
+  h.expect(/отдайте деньги клиенту сами/.test(words) && !/деньги уйдут клиенту|снова будет ждать/.test(words), "a record: «give the money yourself», no invoice owes it again");
   await rs.getByRole("button", { name: /^Вернуть \$10(\.00)?$/ }).click();
   await p.waitForFunction(() => {
     const d = JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db;

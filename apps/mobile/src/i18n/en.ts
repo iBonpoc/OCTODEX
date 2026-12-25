@@ -2295,6 +2295,7 @@ export const en: Dict = {
   "mny.refund.next": "Next: refund {amount}",
   "mny.refund.confirmTitle": "Refund {amount} to the client?",
   "mny.refund.irreversible": "This cannot be undone: the money goes to the client and the invoice will be owed this amount again.",
+  "mny.refund.irreversibleRecord": "This cannot be undone. This is only a record — give the client the money yourself. The invoice will be owed this amount again.",
   "mny.refund.do": "Refund {amount}",
   "mny.refund.busy": "Refunding…",
   "mny.refund.back": "Back",
@@ -2519,6 +2520,7 @@ export const en: Dict = {
   // spec 35 §4г («Деньги и отчёты»): advances, Stripe's fee, refunds on their way, a closed company
   "mny.refund.err.company_closed": "The company is closed — refunds are off",
   "mny.refund.irreversibleAdvance": "This cannot be undone: the money goes back to the client.",
+  "mny.refund.irreversibleAdvanceRecord": "This cannot be undone. This is only a record — give the client the money yourself.",
   "mny.refund.fee": "Stripe's fee",
   "mny.refund.inTransit": "Refund on its way",
   "mny.adv.section": "No invoice — to check",

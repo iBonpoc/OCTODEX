@@ -2294,6 +2294,7 @@ export const ru = {
   "mny.refund.next": "Дальше: вернуть {amount}",
   "mny.refund.confirmTitle": "Вернуть клиенту {amount}?",
   "mny.refund.irreversible": "Это нельзя отменить: деньги уйдут клиенту, счёт снова будет ждать оплаты на эту сумму.",
+  "mny.refund.irreversibleRecord": "Это нельзя отменить: здесь это только запись — отдайте деньги клиенту сами. Счёт снова будет ждать оплаты на эту сумму.",
   "mny.refund.do": "Вернуть {amount}",
   "mny.refund.busy": "Возвращаем…",
   "mny.refund.back": "Назад",
@@ -2518,6 +2519,7 @@ export const ru = {
   // spec 35 §4г («Деньги и отчёты»): advances, Stripe's fee, refunds on their way, a closed company
   "mny.refund.err.company_closed": "Компания закрыта — возвраты недоступны",
   "mny.refund.irreversibleAdvance": "Это нельзя отменить: деньги уйдут клиенту.",
+  "mny.refund.irreversibleAdvanceRecord": "Это нельзя отменить: здесь это только запись — отдайте деньги клиенту сами.",
   "mny.refund.fee": "Комиссия Stripe",
   "mny.refund.inTransit": "Возврат в пути",
   "mny.adv.section": "Без счёта — на проверку",

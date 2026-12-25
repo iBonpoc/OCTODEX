@@ -2295,6 +2295,7 @@ export const es: Dict = {
   "mny.refund.next": "Siguiente: reembolsar {amount}",
   "mny.refund.confirmTitle": "¿Reembolsar {amount} al cliente?",
   "mny.refund.irreversible": "No se puede deshacer: el dinero va al cliente y la factura volverá a deber este monto.",
+  "mny.refund.irreversibleRecord": "No se puede deshacer. Aquí solo queda registrado: entregue usted el dinero al cliente. La factura volverá a deber este monto.",
   "mny.refund.do": "Reembolsar {amount}",
   "mny.refund.busy": "Reembolsando…",
   "mny.refund.back": "Atrás",
@@ -2519,6 +2520,7 @@ export const es: Dict = {
   // spec 35 §4г («Деньги и отчёты»): advances, Stripe's fee, refunds on their way, a closed company
   "mny.refund.err.company_closed": "La empresa está cerrada: no hay reembolsos",
   "mny.refund.irreversibleAdvance": "No se puede deshacer: el dinero vuelve al cliente.",
+  "mny.refund.irreversibleAdvanceRecord": "No se puede deshacer. Aquí solo queda registrado: entregue usted el dinero al cliente.",
   "mny.refund.fee": "Comisión de Stripe",
   "mny.refund.inTransit": "Reembolso en camino",
   "mny.adv.section": "Sin factura: para revisar",
