@@ -169,6 +169,26 @@ describe("makeEstimate — through the core's store", () => {
     return r;
   };
 
+  it("#5154 the company's sales tax: a new estimate takes it, a tax-exempt client — none; an estimate made before keeps its own", () => {
+    const seed = on(withGutterData(makeSeed(), putMeasurement(M)));
+    const taxed = (d: DB): DB => ({ ...d, company: { ...d.company!, estimate: { ...d.company!.estimate, salesTax: { enabled: true, ratePpm: 88750 } } } });
+    const madeTax = (d: DB) => {
+      const h = harness(d);
+      ok(makeEstimate(h.s, input(M)));
+      return h.saved[0]!.doc.settings.tax;
+    };
+    expect(madeTax(seed).enabled).toBe(false);
+    expect(madeTax(taxed(seed))).toMatchObject({ enabled: true, ratePpm: 88750, groups: { service: true, labor: true, material: true } });
+    const exempt = { ...seed, customers: [...seed.customers, { ...seed.customers[0]!, id: "c-new", taxExempt: true }] };
+    expect(madeTax(taxed(exempt)).enabled).toBe(false);
+    // the setting is turned on after the estimate was made: the changes of the drawing go in, its tax stays
+    const h = harness(seed);
+    ok(makeEstimate(h.s, input(M)));
+    h.s.db = taxed(h.s.db);
+    ok(makeEstimate(h.s, input(M)));
+    expect(h.saved).toHaveLength(2);
+    expect(h.saved[1]!.doc.settings.tax).toEqual(h.saved[0]!.doc.settings.tax);
+  });
   it("«Смета» of a lead: the client from the lead, a revision first, the measurement ready, then the estimate", () => {
     const h = harness(on(withGutterData(makeSeed(), putMeasurement(M))));
     const r = ok(makeEstimate(h.s, input(M)));

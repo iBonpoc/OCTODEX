@@ -1,8 +1,9 @@
 /** Company profile ↔ database rows (companies, company_secrets, company_licenses, company_contacts). */
 import { DOC_LANGS } from "@/i18n/translate";
-import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind, PayWay, PayWayKind } from "@/data/types";
+import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind, PayWay, PayWayKind, SalesTaxSetting } from "@/data/types";
 import { validZone } from "@/features/zone";
 import { cleanTerms, termsByLangFrom } from "@/features/estimateTerms";
+import { salesTaxOf } from "@/features/estimateTax";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -16,10 +17,22 @@ export const invoiceDueDaysOf = (v: unknown): number => {
 };
 const dueDaysFrom = (v: unknown): { invoiceDueDays?: number } => (v === undefined || v === null ? {} : { invoiceDueDays: invoiceDueDaysOf(v) });
 
+/** #5154: the sales tax of new estimates; a stored one without a right rate — not a setting */
+const salesTaxFrom = (v: unknown): { salesTax?: SalesTaxSetting } => {
+  const r = v as { enabled?: unknown; rate_ppm?: unknown } | null | undefined;
+  const s = salesTaxOf(r && typeof r === "object" ? { enabled: r.enabled, ratePpm: r.rate_ppm } : undefined);
+  return s ? { salesTax: s } : {};
+};
+/** written only when the phone knows it: an older build's or an unaware phone's save never resets another admin's choice */
+const salesTaxToDb = (c: Company) => {
+  const s = salesTaxOf(c.estimate.salesTax);
+  return s ? { sales_tax: { enabled: s.enabled, rate_ppm: s.ratePpm } } : {};
+};
+
 export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], contacts: Row[]): Company {
   const brand = (r.brand ?? {}) as { logo?: string; color?: string };
   const contract = (r.contract_settings ?? {}) as { insurance?: Company["insurance"]; cancel_email?: string };
-  const est = (r.estimate_settings ?? {}) as { valid_days?: number; deposit_bps?: number | null; terms?: string; terms_by_lang?: unknown };
+  const est = (r.estimate_settings ?? {}) as { valid_days?: number; deposit_bps?: number | null; terms?: string; terms_by_lang?: unknown; sales_tax?: unknown };
   // #1304 (rule 16, step 1): the defaults by language; a row the migration has not reached (or an older phone wrote) — the
   // old single text is the English one
   const byLang = termsByLangFrom(est.terms_by_lang);
@@ -50,7 +63,7 @@ export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], 
     leadDefaultAssigneeId: opt(r.lead_default_assignee_id) ?? null,
     scheduleSettings: (r.schedule_settings as Company["scheduleSettings"] | null) ?? undefined,
     businessHours: (r.business_hours as Company["businessHours"] | null) ?? undefined,
-    estimate: { validDays: est.valid_days ?? 15, depositBps: est.deposit_bps === undefined ? 1000 : est.deposit_bps, terms: est.terms, termsByLang: byLang },
+    estimate: { validDays: est.valid_days ?? 15, depositBps: est.deposit_bps === undefined ? 1000 : est.deposit_bps, terms: est.terms, termsByLang: byLang, ...salesTaxFrom(est.sales_tax) },
     payment: { zelle: pay.zelle, checkPayableTo: pay.check_payable_to, ...dueDaysFrom(pay.invoice_due_days), ...payWaysFrom(pay.methods) },
     licenses: licenses.map(licenseFromDb),
     contacts: contacts.sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0)).map(contactFromDb),
@@ -167,7 +180,7 @@ export function companyToDb(c: Company, stored: Row, tzChanged?: boolean) {
     doc_language: c.docLanguage ?? "en",
     brand: { ...((stored.brand as Row) ?? {}), logo: c.brand.logo ?? null, color: c.brand.color ?? null },
     contract_settings: { ...((stored.contract_settings as Row) ?? {}), insurance: c.insurance, cancel_email: n(c.cancelEmail) },
-    estimate_settings: { ...((stored.estimate_settings as Row) ?? {}), valid_days: c.estimate.validDays, deposit_bps: c.estimate.depositBps, ...termsToDb(c) },
+    estimate_settings: { ...((stored.estimate_settings as Row) ?? {}), valid_days: c.estimate.validDays, deposit_bps: c.estimate.depositBps, ...termsToDb(c), ...salesTaxToDb(c) },
     // #3866: the terms only when the phone knows them (an older build's op never resets another admin's choice)
     payment_settings: { ...((stored.payment_settings as Row) ?? {}), ...payWaysToDb(c.payment), ...(c.payment.invoiceDueDays !== undefined ? { invoice_due_days: invoiceDueDaysOf(c.payment.invoiceDueDays) } : {}) },
     onboarding_state: { ...((stored.onboarding_state as Row) ?? {}), skipped: c.skipped },
