@@ -6588,7 +6588,7 @@ export const es: Dict = {
   "ql.rail.offline": "Sin red: {n}",
   "ql.rail.offlineEmpty": "Sin red",
   "ql.rail.server": "Servidor: {n}",
-  "ql.rail.stuck": "Error: {n}",
+  "ql.rail.stuck": "Sin envío: {n}",
   "ql.rail.rejected": "Rechazo: {n}",
   "ql.rail.notSaved": "Sin guardar",
   "ql.rail.waiting": "Espera: {n}",

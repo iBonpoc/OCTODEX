@@ -6588,7 +6588,7 @@ export const ru = {
   "ql.rail.offline": "Нет сети: {n}",
   "ql.rail.offlineEmpty": "Нет сети",
   "ql.rail.server": "Сервер: {n}",
-  "ql.rail.stuck": "Ошибка: {n}",
+  "ql.rail.stuck": "Не ушло: {n}",
   "ql.rail.rejected": "Отказ: {n}",
   "ql.rail.notSaved": "Не сохранено",
   "ql.rail.waiting": "Ждёт: {n}",
