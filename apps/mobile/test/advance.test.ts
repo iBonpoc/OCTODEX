@@ -153,5 +153,9 @@ describe("unit:advance — #5205: a payment of an invoice given back", () => {
     expect(of(ref("a", "succeeded", 3000), ref("b", "pending", 500))).toMatchObject({ refundPendingCents: 500 });
     expect(of(ref("a", "succeeded", 3000), ref("b", "pending", 500)).refundOnWayCents).toBeUndefined();
     expect(of(ref("a", "succeeded", 3000)).refundOnWayCents).toBeUndefined();
+    // the days: only the refunds that are off it
+    expect(of(ref("a", "succeeded", 1000), ref("b", "pending", 2000)).refunds).toMatchObject([{ cents: 1000, onWay: false }, { cents: 2000, onWay: true }]);
+    expect(of(ref("a", "succeeded", 3000), ref("b", "pending", 500)).refunds).toMatchObject([{ cents: 3000, onWay: false }]);
+    expect(of(ref("a", "succeeded", 4000)).refunds).toBeUndefined();
   });
 });

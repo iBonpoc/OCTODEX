@@ -56,7 +56,7 @@ export interface PortalData {
    *  portal_estimate.contract_total / change_orders (20261117970000); absent before the job, or without a change order */
   contract?: {
     totalCents: number;
-    changeOrders: { seq?: number; number?: string; cents: number }[];
+    changeOrders: { seq?: number; number?: string; cents: number; approvedAt?: string }[];
     /** #5161: Σ the job's credit notes (portal_estimate.credit_notes_total, #5139) — absent when there are none or the server is older */
     creditCents?: number;
   };
@@ -96,7 +96,7 @@ type Raw = {
   invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string; sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }[];
   company_today?: string | null;
   contract_total?: number | null;
-  change_orders?: { seq?: number; number?: string; cents: number }[] | null;
+  change_orders?: { seq?: number; number?: string; cents: number; approved_at?: string | null }[] | null;
   credit_notes_total?: number | null;
   pay_ways?: unknown;
   doc_language?: string;
@@ -106,6 +106,13 @@ type Raw = {
   pending?: Record<string, number>;
   valid_until?: string | null;
   countersign?: { signer_name: string; signer_title?: string | null; his?: string | null; signed_at: string; signature_svg?: string } | null;
+};
+
+/** the refunds' days — none from an older server or of a bad list: the sums stand without them */
+const refundDaysFromRaw = (x: unknown): InvoiceMoney["payments"][number]["refunds"] => {
+  const list = Array.isArray(x) ? (x as Record<string, unknown>[]) : [];
+  const ok = list.every((r) => r && typeof r.at === "string" && !Number.isNaN(Date.parse(r.at)) && Number.isSafeInteger(r.cents) && (r.cents as number) > 0 && typeof r.on_way === "boolean");
+  return ok ? list.map((r) => ({ at: r.at as string, cents: r.cents as number, onWay: r.on_way as boolean })) : [];
 };
 
 /** #5205: whole or not at all — a payment that cannot be read would make the client's paper add up to another sum */
@@ -125,7 +132,7 @@ export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: st
     payments: pays.map((p) => ({
       at: p.at as string, method: paymentMethodFromDb(String(p.method ?? "")), methodLabel: text(p.method_label), receiptNumber: text(p.receipt_number),
       amountCents: p.cents as number, refundedCents: p.refunded as number,
-      refundOnWayCents: p.refund_on_way as number, demo: p.demo as boolean,
+      refundOnWayCents: p.refund_on_way as number, refunds: refundDaysFromRaw(p.refunds), demo: p.demo as boolean,
     })),
     credits: credits.map((c) => ({ at: c.at as string, amountCents: c.cents as number })),
   };
@@ -143,7 +150,7 @@ export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" 
   const credit = r.credit_notes_total;
   return {
     totalCents: Number(r.contract_total),
-    changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents) })),
+    changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents), ...(c.approved_at ? { approvedAt: c.approved_at } : {}) })),
     ...(typeof credit === "number" && Number.isSafeInteger(credit) && credit > 0 ? { creditCents: credit } : {}),
   };
 }
@@ -265,7 +272,7 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
     contract: (() => {
       const job = db.jobs.find((x) => x.estimateId === e.id && !x.cancelledAt);
       const parts = job ? contractParts(db, job.id) : [];
-      const cos = parts.flatMap((p) => (p.kind === "co" ? [{ seq: p.seq, number: p.number, cents: p.cents }] : []));
+      const cos = parts.flatMap((p) => (p.kind === "co" ? [{ seq: p.seq, number: p.number, cents: p.cents, ...(p.approvedAt ? { approvedAt: p.approvedAt } : {}) }] : []));
       const credit = job ? jobCreditCents(db, job.id) : 0;
       return job && cos.length ? { totalCents: job.amountCents, changeOrders: cos, ...(credit > 0 ? { creditCents: credit } : {}) } : undefined;
     })(),

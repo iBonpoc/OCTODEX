@@ -4,15 +4,15 @@
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
-import { clientInvoiceHtml, invoiceHtml, receiptHtml } from "../src/features/docPdf";
+import { clientInvoiceHtml, invoiceHtml, receiptHtml, receiptMessage } from "../src/features/docPdf";
 import { companyForPortal, fromRaw } from "../src/cloud/portal";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Invoice, Payment } from "../src/data/types";
 
-type P = { at: string; method: string; cents: number; refunded?: number; note?: number; way?: number; demo?: boolean; label?: string; rcpt?: string };
+type P = { at: string; method: string; cents: number; refunded?: number; note?: number; way?: number; demo?: boolean; label?: string; rcpt?: string; days?: { at: string; cents: number; on_way: boolean }[] };
 const raw = (o: { total: number; paid: number; credited?: number; closed?: string; due?: string; pays?: P[]; credits?: { at: string; cents: number }[]; kind?: string; title?: string }) => ({
   id: "i1", number: "INV-0002", title: o.title ?? "Final balance", kind: o.kind ?? "final", total: o.total, paid: o.paid, due_date: o.due ?? "2026-12-31", sent_at: "2026-12-01T18:00:00Z", closed_at: o.closed ?? null, credited: o.credited ?? 0,
-  payments: (o.pays ?? []).map((p) => ({ at: p.at, method: p.method, method_label: p.label ?? null, receipt_number: p.rcpt ?? "RCT-0001", cents: p.cents, refunded: p.refunded ?? 0, refunded_note: p.note ?? 0, refund_on_way: p.way ?? 0, demo: !!p.demo })),
+  payments: (o.pays ?? []).map((p) => ({ at: p.at, method: p.method, method_label: p.label ?? null, receipt_number: p.rcpt ?? "RCT-0001", cents: p.cents, refunded: p.refunded ?? 0, refunded_note: p.note ?? 0, refund_on_way: p.way ?? 0, refunds: p.days ?? [], demo: !!p.demo })),
   credits: o.credits ?? [],
 });
 const page = (invoices: object[], more: object = {}) =>
@@ -44,6 +44,14 @@ describe("unit:clientInvoicePdf — #5205", () => {
     expect(moneyRows(html)).toEqual([40000, -10000]);
     expect(client(raw({ total: 100000, paid: 30000, pays: [{ ...PART, cents: 30000, refunded: 10000, way: 4000 }] }))).toMatch(/Refunded −\$60\.00 Refund on its way −\$40\.00/);
     expect(client(raw({ total: 100000, paid: 0, pays: [{ ...PART, cents: 0, refunded: 40000 }] }))).toMatch(/\$400\.00 Refunded −\$400\.00 Paid to date \$0\.00 Balance due \$1,000\.00/);
+  });
+  it("С3а each refund by its day, on the company's clock; an old one without a record — without a day; the rows add up", () => {
+    const pay: P = { ...PART, cents: 30000, refunded: 10000, way: 4000, days: [{ at: "2026-12-07T03:00:00Z", cents: 5000, on_way: false }, { at: "2026-12-09T18:00:00Z", cents: 4000, on_way: true }] };
+    const html = clientInvoiceHtml(page([raw({ total: 100000, paid: 30000, pays: [pay] })]), "i1", { lang: "en" });
+    expect(text(html)).toMatch(/\$400\.00 Refunded −\$10\.00 12\/06\/2026 Refunded −\$50\.00 12\/09\/2026 Refund on its way −\$40\.00 Paid to date \$300\.00/);
+    expect(sum(moneyRows(html))).toBe(30000);
+    // days that give another sum are not believed: the sums stand, without them
+    expect(client(raw({ total: 100000, paid: 30000, pays: [{ ...pay, way: 0 }] }))).toMatch(/\$400\.00 Refunded −\$100\.00 Paid to date/);
   });
   it("С4 refunded through a credit memo: the invoice stays closed, the money is not called paid, no «Other payments»", () => {
     const h = client(raw({ total: 100000, paid: 100000, closed: PART.at, pays: [{ ...PART, cents: 90000, refunded: 10000, note: 10000 }] }));
@@ -95,6 +103,10 @@ describe("unit:clientInvoicePdf — #5205", () => {
     expect(text(clientInvoiceHtml(page([raw({ total: 100000, paid: 0 }), own], cos), "i1", { lang: "en" }))).toMatch(/Estimate EST-0042 \$1,000\.00 .*CO-0001 \+\$450\.00 .*Interior painting \$1,450\.00 Less INV-0003 Change order №1 −\$450\.00 Invoice total \$1,000\.00/);
     const cut = { contract_total: 80000, change_orders: [{ seq: 1, number: "CO-0001", cents: -20000 }], credit_notes_total: 20000 };
     expect(text(clientInvoiceHtml(page([raw({ total: 100000, paid: 0 })], cut), "i1", { lang: "en" }))).toMatch(/CO-0001 −\$200\.00 .*\$800\.00 Reduced after invoicing \+\$200\.00 Invoice total \$1,000\.00/);
+    // reduced before this invoice, with an earlier one: it came off that one
+    const dep = { ...raw({ total: 20000, paid: 20000, kind: "deposit", title: "Deposit" }), id: "d", number: "INV-0001", sent_at: "2026-11-20T18:00:00Z" };
+    const early = { ...cut, change_orders: [{ ...cut.change_orders[0]!, approved_at: "2026-11-25T18:00:00Z" }] };
+    expect(text(clientInvoiceHtml(page([dep, raw({ total: 80000, paid: 0 })], early), "i1", { lang: "en" }))).toContain("Taken off earlier invoices +$200.00");
     // sent after it and not a change order's: not taken off
     const later = { ...raw({ total: 20000, paid: 0, kind: "deposit", title: "Deposit" }), id: "l", sent_at: "2026-12-20T18:00:00Z" };
     expect(text(clientInvoiceHtml(page([raw({ total: 80000, paid: 0 }), later]), "i1", { lang: "en" }))).toMatch(/Item Amount Final balance \$800\.00/);
@@ -122,6 +134,14 @@ describe("unit:clientInvoicePdf — #5205", () => {
     expect(sum(moneyRows(invoiceHtml(d, inv, companyForPortal(d, "Acme"), { lang: "en" })))).toBe(90000);
     // the receipt's key block says the same sum as its row
     expect(text(receiptHtml(d, pay, companyForPortal(d, "Acme"), { lang: "en" }))).toMatch(/Payment received \$1,000\.00.*Refunded −\$100\.00/);
+    expect(receiptMessage(pay, companyForPortal(d, "Acme"), "en").text).toContain("$1,000.00");
+    // the demo and an old cache lose a payment given back in full: the note's refund is not «Other payments», nor «Amount paid»
+    const lost = text(invoiceHtml({ ...d, payments: [], creditRefunds: [{ ...d.creditRefunds![0]!, amountCents: 100000 }] }, inv, companyForPortal(d, "Acme"), { lang: "en" }));
+    expect(lost).toContain("No balance due · payment refunded");
+    expect(lost).not.toMatch(/Other payments|Amount paid/);
+    // the same payment in both lists (a read while the plan is not paid) is printed once
+    const twice = text(invoiceHtml({ ...d, invoices: [{ ...inv, paidCents: 0 }], payments: [{ ...pay, amountCents: 100000, refundedCents: 0 }], refundedPayments: [{ ...pay, amountCents: 0, refundedCents: 100000 }], creditNotes: [] }, { ...inv, paidCents: 0 }, companyForPortal(d, "Acme"), { lang: "en" }));
+    expect(twice.match(/Check · 7781/g)).toHaveLength(1);
     // a salesman gets no refund rows (RLS): the same paper
     expect(text(invoiceHtml({ ...d, creditRefunds: undefined }, inv, companyForPortal(d, "Acme"), { lang: "en" }))).not.toContain("Other payments");
     // another invoice of the job, marked paid by hand: the note's refund is not put on it

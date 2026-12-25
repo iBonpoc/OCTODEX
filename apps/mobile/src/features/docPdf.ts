@@ -143,7 +143,13 @@ function moneyTable(m: PaperMoney, paidCents: number, t: ReturnType<typeof tFor>
   const day = (iso: string) => docDay(iso, timeZone);
   const other = sumCents([paidCents, -m.creditedCents, -m.refundedNoteCents, ...m.payments.map((p) => -p.amountCents)]);
   const rows: SheetRow[] = m.payments.flatMap((p): SheetRow[] => {
-    const back = p.refundedCents - p.refundOnWayCents;
+    // each refund by its day (the client looks for it in the bank); what has no day of its own — without one
+    const dayed = (onWay: boolean) => p.refunds.filter((r) => r.onWay === onWay);
+    const undated = { back: p.refundedCents - p.refundOnWayCents - sumCents(dayed(false).map((r) => r.cents)), way: p.refundOnWayCents - sumCents(dayed(true).map((r) => r.cents)) };
+    const known = undated.back >= 0 && undated.way >= 0;
+    const gave = (at: string, onWay: boolean, cents: number): SheetRow => ({ kind: "out", cells: [at && day(at), esc(t(onWay ? "doc.refundOnWay" : "doc.refunded")), `−${docMoney(cents)}`] });
+    const back = known ? undated.back : p.refundedCents - p.refundOnWayCents;
+    const way = known ? undated.way : p.refundOnWayCents;
     return [
       {
         kind: p.id && p.id === mark ? "me" : undefined,
@@ -153,8 +159,9 @@ function moneyTable(m: PaperMoney, paidCents: number, t: ReturnType<typeof tFor>
           docMoney(sumCents([p.amountCents, p.refundedCents])),
         ],
       },
-      ...(back > 0 ? [{ kind: "out" as const, cells: ["", esc(t("doc.refunded")), `−${docMoney(back)}`] }] : []),
-      ...(p.refundOnWayCents > 0 ? [{ kind: "out" as const, cells: ["", esc(t("doc.refundOnWay")), `−${docMoney(p.refundOnWayCents)}`] }] : []),
+      ...(back > 0 ? [gave("", false, back)] : []),
+      ...(known ? p.refunds.map((r) => gave(r.at, r.onWay, r.cents)) : []),
+      ...(way > 0 ? [gave("", true, way)] : []),
     ];
   });
   if (other > 0) rows.push({ cells: ["", esc(t("doc.otherPayments")), docMoney(other)] });
@@ -259,7 +266,8 @@ function clientInvoiceRows(p: PortalData, inv: PortalData["invoices"][number], t
         ]
       : [{ cells: [esc(`${t("inv.contract")}: ${p.title}`), docMoney(total)] }]),
     ...fit.prior.map((i): SheetRow => ({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${docMoney(i.totalCents)}`] })),
-    ...(fit.credit > 0 ? [{ cells: [esc(t("c5161.takenAfter")), creditText(-fit.credit, docMoney)] }] : []),
+    // as finalLess: every reduction made before this invoice came off the ones before it
+    ...(fit.credit > 0 ? [{ cells: [esc(t(fit.prior.length > 0 && cos.filter((c) => c.cents < 0).every((c) => !!c.approvedAt && Date.parse(c.approvedAt) < sent) ? "c5161.takenOff" : "c5161.takenAfter")), creditText(-fit.credit, docMoney)] }] : []),
   ];
 }
 
@@ -632,7 +640,8 @@ export function invoiceMessage(db: DB, inv: Invoice, company: PortalData["compan
 export function receiptMessage(p: Payment, company: PortalData["company"], lang: DocLang): { text: string; subject: string } {
   const t = tFor(lang);
   return {
-    text: t("rcpt.sendText", { company: company.name, amount: docMoney(p.amountCents), number: p.receiptNumber ?? "", date: docDay(p.at) }),
+    // what came that day, as on the receipt itself (#5205)
+    text: t("rcpt.sendText", { company: company.name, amount: docMoney(sumCents([p.amountCents, p.refundedCents ?? 0])), number: p.receiptNumber ?? "", date: docDay(p.at) }),
     subject: `${t("rcpt.title")} ${p.receiptNumber ?? ""}`.trim(),
   };
 }

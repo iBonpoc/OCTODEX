@@ -1339,8 +1339,10 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
   const settling = (r: Row) => s(r.status) === "succeeded" && now - Date.parse(s(r.created_at)) < REFUND_SETTLE_MS;
   const open = new Set(refundRows.filter((r) => s(r.status) === "pending" || settling(r)).map((r) => s(r.payment_id)));
   const pendingOf = new Map<string, number>();
+  const rowsOf = new Map<string, Row[]>();
   for (const r of refundRows) {
     if (!["pending", "succeeded"].includes(s(r.status))) continue;
+    (rowsOf.get(s(r.payment_id)) ?? rowsOf.set(s(r.payment_id), []).get(s(r.payment_id))!).push(r);
     if (s(r.status) === "pending") pendingOf.set(s(r.payment_id), (pendingOf.get(s(r.payment_id)) ?? 0) + n(r.amount_cents));
     held.set(s(r.payment_id), (held.get(s(r.payment_id)) ?? 0) + n(r.amount_cents));
   }
@@ -1364,6 +1366,7 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
       feeCents: n(p.fee_cents) > 0 ? n(p.fee_cents) : undefined,
       refundPendingCents: pending > 0 ? pending : undefined,
       ...(onWay > 0 ? { refundOnWayCents: onWay } : {}),
+      ...refundDays(rowsOf.get(s(p.id)) ?? [], refunded, onWay),
       refundOpen: open.has(s(p.id)) || undefined,
     };
   };
@@ -1375,6 +1378,15 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
     // invoice is not one (security review of spec 35 §4г) — it stays out, as before
     advances: shown.filter((p) => !p.invoice_id && s(p.idempotency_key).startsWith("stripe:")).map((p) => ({ ...base(p), invoiceId: null })).sort(newest),
   };
+}
+
+/** #5205: the days of the refunds that are off a payment (portal: payments[].refunds). A pending one counts only when all the pending is off
+ *  it (Stripe took them); rows that give more than was given back — no days, never a sum the payment has not */
+function refundDays(rows: Row[], refunded: number, onWay: number): Pick<Payment, "refunds"> {
+  const waits = rows.filter((r) => s(r.status) === "pending");
+  const off = rows.filter((r) => s(r.status) === "succeeded" || (onWay > 0 && sumCents(waits.map((w) => n(w.amount_cents))) === onWay));
+  if (!off.length || sumCents(off.map((r) => n(r.amount_cents))) > refunded) return {};
+  return { refunds: off.map((r) => ({ at: s(r.created_at), cents: n(r.amount_cents), onWay: s(r.status) === "pending" })).sort((a, b) => a.at.localeCompare(b.at)) };
 }
 
 /** ACH on its way (20в): payments.status = pending with an invoice — shown as «processing», never counted (statusMap.paymentShown) */
