@@ -4,6 +4,7 @@
  * Filters: Всё · Действия · Заметки · Звонки. Amounts only for roles that see job money (canSeeProfit); the technician
  * sees the events of his job without sums. Private notes of others are left out.
  */
+import { isClientSigned } from "@/features/estimateStatus";
 import type { DB, Photo, Role, Visit } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { IconKey } from "@/ui/primitives";
@@ -36,7 +37,7 @@ export function jobHistory(db: D, jobId: string, role: Role): JobHistoryItem[] {
   const money = canSeeProfit(role);
   const out: JobHistoryItem[] = [];
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
-  if (est?.approvedAt) out.push({ id: `est-${est.id}`, at: est.approvedAt, kind: "action", icon: "signature", title: "job3.h.estimateSigned", detail: est.number, href: role === "tech" ? undefined : `/estimate/${est.id}`, cents: money && !est.moneyHidden && !est.pricesHidden ? est.totalCents : undefined });
+  if (est?.approvedAt) out.push({ id: `est-${est.id}`, at: est.approvedAt, kind: "action", icon: "signature", title: isClientSigned(est) ? "job3.h.estimateSigned" : "c5332.hApproved", detail: est.number, href: role === "tech" ? undefined : `/estimate/${est.id}`, cents: money && !est.moneyHidden && !est.pricesHidden ? est.totalCents : undefined });
   for (const v of db.visits.filter((x) => x.jobId === job.id)) {
     out.push({ id: `visit-${v.id}`, at: v.start, kind: "action", icon: "plan", title: v.step === "paid" || v.step === "done" ? "job3.h.visitDone" : "job3.h.visit", href: `/visit/${v.id}` });
     // «В пути» (17-job §11.1): when the tech left, from the visit itself (works offline); one line per visit
