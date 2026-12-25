@@ -1133,6 +1133,9 @@ export interface Company {
     terms?: string;
     /** #1304: the default «Terms & conditions» of a new estimate by the client's language — en is the fallback, es / ru optional */
     termsByLang?: Partial<Record<import("@/i18n/translate").DocLang, string>>;
+    /** #5154: the company charges its clients sales tax — the tax a NEW estimate starts with, on the whole amount; absent — never set
+     *  (off); off keeps the rate. A saved estimate keeps its own. Server: companies.estimate_settings.sales_tax { enabled, rate_ppm } */
+    salesTax?: SalesTaxSetting;
   };
   /** invoiceDueDays (#3866, spec 82 §6, §14.3): «Срок оплаты счетов» — days from the invoice to its due date: 0 «при получении»
    *  (absent — 0), 15, 30; server: companies.payment_settings.invoice_due_days. A change order's new invoice is due by it. */
@@ -1148,6 +1151,12 @@ export interface Company {
   contacts: CompanyContact[];
   /** onboarding steps the owner chose to skip */
   skipped: string[];
+}
+
+export interface SalesTaxSetting {
+  enabled: boolean;
+  /** 8.875 % = 88750; 1 … 1 000 000 */
+  ratePpm: number;
 }
 
 export type NoteSubject = "lead" | "customer" | "property" | "job" | "estimate";

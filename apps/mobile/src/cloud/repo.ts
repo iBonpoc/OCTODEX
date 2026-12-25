@@ -2,6 +2,7 @@
  * Read the company's data from the OCTODEX database and map it to the app's view model (src/data/types.ts).
  * Tables follow docs/04-domain-model.md v0.3.1 (supabase/migrations). RLS decides what each role sees.
  */
+import { storedAddress } from "@/features/addressLine";
 import { viaStripe } from "@/features/payments/refund";
 import { invoicePaidAt } from "@/features/invoicePaidAt";
 import { estimateSavedAt } from "@/features/estimateTax";
@@ -1065,11 +1066,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     properties: properties.map((p) => ({
       id: s(p.id),
       customerId: s(p.customer_id),
-      address: s(p.address_line1),
-      city: [s(p.address_city), [s(p.address_state), s(p.address_zip)].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+      // #5331: the server's «—» is no address
+      ...storedAddress({ street: p.address_line1, city: p.address_city, state: p.address_state, zip: p.address_zip }),
       stories: n(p.stories) || 1,
       unit: (p.address_unit as string | null) ?? undefined,
-      place: { city: s(p.address_city), state: (p.address_state as string | null) ?? undefined, zip: (p.address_zip as string | null) ?? undefined },
       label: (p.label as string | null) ?? undefined,
       kind: (PROPERTY_KINDS as readonly string[]).includes(s(p.kind)) ? (s(p.kind) as Property["kind"]) : undefined,
       accessNotes: (p.access_notes as string | null) ?? undefined,

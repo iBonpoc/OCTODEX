@@ -10,7 +10,7 @@ import type { DB } from "@/data/types";
 import { canServe, leadOfProspect } from "./clients";
 
 export interface PickRow {
-  /** the PickerSheet key: a property id (a client at an address) or `lead:<id>` */
+  /** the PickerSheet key: a property id (a client at an address), `client:<id>` (no property yet, #5331) or `lead:<id>` */
   key: string;
   kind: "client" | "lead";
   label: string;
@@ -27,7 +27,7 @@ export interface PickRow {
 const t0 = (iso: string | undefined) => (iso ? Date.parse(iso) || 0 : 0);
 const isToday = (ms: number, now: number) => new Date(ms).toDateString() === new Date(now).toDateString();
 
-export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: number; words: { client: string; lead: string; recent: string } }): PickRow[] {
+export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: number; words: { client: string; lead: string; recent: string; /** #5331: given — the clients without a property are listed too, with these words */ noAddress?: string } }): PickRow[] {
   const { now, words } = opts;
   const recentN = opts.recentN ?? 5;
   const custOfProp = new Map(db.properties.map((p) => [p.id, p.customerId]));
@@ -65,6 +65,14 @@ export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: 
     if (!c || !canServe(db, c.id) || prospectIds.has(c.id)) continue;
     const recent = rank.has(`c:${c.id}`);
     rows.push({ key: p.id, kind: "client", label: c.name, subtitle: sub(words.client, recent, (joinAddress(p.address, p.city) ?? "")), match: [c.phone, c.companyName].filter(Boolean).join(" "), recent, customerId: c.id, propertyId: p.id });
+  }
+  if (words.noAddress) {
+    const placed = new Set(custOfProp.values());
+    for (const c of db.customers) {
+      if (placed.has(c.id) || c.mergedIntoId || !canServe(db, c.id) || prospectIds.has(c.id)) continue;
+      const recent = rank.has(`c:${c.id}`);
+      rows.push({ key: `client:${c.id}`, kind: "client", label: c.name, subtitle: sub(words.client, recent, words.noAddress), match: [c.phone, c.companyName].filter(Boolean).join(" "), recent, customerId: c.id });
+    }
   }
   for (const l of leads) {
     const recent = rank.has(`l:${l.id}`);

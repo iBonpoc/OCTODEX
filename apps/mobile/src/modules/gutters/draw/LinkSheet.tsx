@@ -69,7 +69,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     if (onLinked) onLinked(undo, who);
     else toast.show(t("mod.gutters.link.done", { who }), undo ?? undefined);
   };
-  const toPlace = (c: Customer, p: Property) => done(relink(store, measurementId, { propertyId: p.id }), `${c.name} · ${propertyTitle(p)}`);
+  const toPlace = (c: Customer, p: Property) => done(relink(store, measurementId, { propertyId: p.id }), [c.name, propertyTitle(p)].filter(Boolean).join(" · "));
   const close = () => {
     reset();
     onClose();
@@ -86,7 +86,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     setAddFor(null);
     setAway(false);
     // the address and the link: both or neither (DS §15.2, design + crm review #4428)
-    done(undoAll(store, [undo, relink(store, measurementId, { propertyId: p.id })]), `${c?.name ?? ""} · ${propertyTitle(p)}`);
+    done(undoAll(store, [undo, relink(store, measurementId, { propertyId: p.id })]), [c?.name, propertyTitle(p)].filter(Boolean).join(" · "));
   };
   // #4364: back from «Новый клиент» — the client made for THIS measurement; it is linked to the client's address at once (one
   // «Вернуть» for the link; the client itself is made by the form, as from an estimate — #2887 crm-reviewer №1). The sheet
@@ -142,7 +142,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
           <View testID="link-places">
             {client.places.map((p) => (
               <View key={p.id} testID={`link-place-${p.id}`}>
-                <ListRow {...propertyHead(p)} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
+                <ListRow {...propertyHead(p)} title={propertyTitle(p) || t("lead.noAddress")} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
               </View>
             ))}
             {/* #4428 (crm review Ж3): the measurement is at a third address of his — a new one right here (the office) */}
@@ -190,7 +190,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
                     <ListRow
                       title={x.c.name}
                       // #4428: no address — what to do and the way there (rule 33): add it here (#4503: the tech too)
-                      subtitle={x.places.length ? x.places.map(propertyTitle).join(" · ") : t("mod.gutters.link.noPlace")}
+                      subtitle={x.places.length ? x.places.map(propertyTitle).filter(Boolean).join(" · ") || t("lead.noAddress") : t("mod.gutters.link.noPlace")}
                       lines={x.places.length ? undefined : 2}
                       left={<Icon name="user" />}
                       onPress={onClientRow(x)}
