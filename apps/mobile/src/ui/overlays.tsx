@@ -37,6 +37,7 @@ import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 import { useStripHold } from "./stripHold";
+import { useEscWentDown } from "./escDown";
 import { useWindowInsets, WindowInsets } from "./windowInsets";
 
 /**
@@ -546,6 +547,7 @@ export function Sheet({
   presentRef.current = present;
   const open = before ? visible : visible || present;
   useStripHold(open, "wait");
+  const escWentDown = useEscWentDown(open);
   // iOS: the sheet is going out by the person's close — its body takes no touches meanwhile (a second answer must not be possible)
   const [goingOut, setGoingOut] = useState(false);
   // How it comes in (#5132, sheetEnter.ts): `enter` 1 → 0 from the panel's first layout of an opening — the way is the sheet's own
@@ -894,7 +896,7 @@ export function Sheet({
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
   return (
     <WindowInsets>
-      <Modal visible={open} transparent animationType="none" onRequestClose={() => { if (leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => { if (!escWentDown() || leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
         {/* a form in a sheet scrolls the sheet's own body, never the screen under it (DS §11 п.3) */}
         <ScreenScrollCtx.Provider value={null}>
         <SheetEscapeCtx.Provider value={escapeApi}>
