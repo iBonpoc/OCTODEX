@@ -8,6 +8,7 @@ const { useFontScale } = require("../fontScale.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  if (h.layout.width >= 820) return; // the wide editor has no state line: its head is the pinned bar
   await useFontScale(p, 1.25);
   await h.go("/estimate/new?id=e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
