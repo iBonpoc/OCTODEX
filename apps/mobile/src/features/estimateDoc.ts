@@ -514,15 +514,21 @@ const nameOf = (names: string[], fallback: string): string => {
 export const estimateTitle = (doc: EstimateDoc, fallback: string): string => nameOf(titleLines(doc).filter((l) => !markedHidden(l)).map((l) => l.name.trim()), fallback);
 
 /**
- * The title to save: typed words stay. A name the app made of the lines (of this document or of the saved one, `before`) is made
- * anew when a line is hidden — else the hidden line's name stayed in it.
+ * Does the title name a line hidden from the client? Every option of this document and of the saved one (`before`) counts: the name
+ * the app once made of the lines stays after lines are added, moved or another option recommended. A name a visible line carries
+ * too is no secret.
  */
+export function namesHidden(title: string, doc: EstimateDoc, before?: EstimateDoc): boolean {
+  const lines = [doc, ...(before ? [before] : [])].flatMap((d) => d.options.flatMap((o) => o.lines));
+  const shown = new Set(doc.options.flatMap((o) => o.lines).filter((l) => !markedHidden(l)).map((l) => l.name.trim()));
+  const list = `, ${title.trim().replace(/ \+\d+$/, "")}, `;
+  return lines.some((l) => markedHidden(l) && l.name.trim() !== "" && !shown.has(l.name.trim()) && list.includes(`, ${l.name.trim()}, `));
+}
+
+/** The title to save: typed words stay, unless they name a hidden line — then the name is made anew of what the client sees. */
 export function titleToSave(title: string, doc: EstimateDoc, fallback: string, before?: EstimateDoc): string {
   const t = title.trim();
-  if (!t) return estimateTitle(doc, fallback);
-  if (!titleLines(doc).some(markedHidden)) return t;
-  const made = [doc, before].some((d) => d && (t === estimateTitle(d, "") || t === nameOf(titleLines(d).map((l) => l.name.trim()), "")));
-  return made ? estimateTitle(doc, fallback) : t;
+  return t && !namesHidden(t, doc, before) ? t : estimateTitle(doc, fallback);
 }
 
 export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } => !!e.doc?.options?.length;
