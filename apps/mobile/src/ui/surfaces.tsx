@@ -2,7 +2,6 @@ import { useQueueLineHeight } from "./queueLineHeight";
 import { NestRadius, SheetGround, useOnSheet, useOuterNest } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
-import { UpdateBar } from "@/features/UpdateBar";
 import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
 import { RequiredMark, useRequiredName } from "./requiredMark";
 import { HeaderIcon } from "./headerIcon";
@@ -1003,7 +1002,6 @@ export function Screen({
       {overlay || pinned ? null : bar}
       {/* the big block is the page's first part: its cut at the pinned row's bottom starts right where it stands (headerMath `bigClip`) */}
       {big}
-      <UpdateBar />
       {views}
       {subtitle && kind !== "editor" ? (
         // the line under the title («Открытых: 5», Д-шапка-7): its own testID — the tests read it, not its words

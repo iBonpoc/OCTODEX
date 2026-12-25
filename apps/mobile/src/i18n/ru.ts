@@ -6106,7 +6106,7 @@ export const ru = {
   "price.quick.saveExit": "Сохранить",
   "price.quick.left": "Осталось с ценой-образцом: {n}",
   "upd.ready.title": "Доступна новая версия",
-  "upd.ready.hint": "Приложение перезапустится. Ваши изменения сохранятся.",
+  "upd.ready.hint": "Изменения сохранятся",
   "upd.apply": "Обновить",
   "upd.applying": "Обновляем…",
   "upd.needsBuild.title": "Нужна новая версия из TestFlight/App Store",

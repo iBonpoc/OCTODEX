@@ -43,6 +43,9 @@ type BannerBase = {
   action?: Act;
   /** one line 44 (§15.3): over a canvas or a busy screen, where the full two-line banner is too big */
   compact?: boolean;
+  /** #5358 (§15.3а): the app's row above everything — edge to edge, one line 44: the title, the hint only where the whole of it fits
+   *  beside, the action in the line, «✕» */
+  strip?: boolean;
   /** #4403: with `compact` — the words go into «⋯» at every width and a press on the line is the action (as on the phone), so the
    *  title keeps the whole line: «Без себестоимости: 3» is never cut to «Без себесто…» by a button beside it (a column of 384 on 1280) */
   wordsInMenu?: boolean;
@@ -82,6 +85,7 @@ export function Banner({
   hint,
   action,
   compact = false,
+  strip = false,
   wordsInMenu = false,
   count,
   facts,
@@ -99,6 +103,8 @@ export function Banner({
   // design-review: «Без цены в / смете: 3», the hint in 7 lines beside the button)
   const [w, setW] = useState(0);
   const side = device !== "phone" && (w === 0 || w > layout.sidePanel);
+  // the strip's line is as tall as its title: what does not fit beside it goes to a second line and is cut off
+  const [lineH, setLineH] = useState<number>();
   const measure = (e: { nativeEvent: { layout: { width: number } } }) => setW(e.nativeEvent.layout.width);
   // the tone is said, not only drawn (rule 2 for the screen reader): «Предупреждение. Модуль не подключён…»
   const toneWord = t(`ui.banner.tone.${tone}`);
@@ -246,6 +252,45 @@ export function Banner({
       {close}
     </>
   );
+  if (strip)
+    return (
+      <View
+        testID={testID}
+        accessibilityRole="summary"
+        accessibilityLiveRegion="polite"
+        onLayout={measure}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: space[2],
+          minHeight: size.hitMin,
+          paddingLeft: space[3],
+          paddingRight: close ? space[1] : space[3],
+          borderBottomWidth: component.hairline,
+          borderColor: c.status[tone].fill,
+          backgroundColor: c.surf,
+        }}
+      >
+        <Icon name={statusIcon[tone]} s={size.iconSm} color={c.status[tone].text} />
+        <View
+          style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[2], overflow: "hidden", maxHeight: action ? lineH : undefined }}
+        >
+          {unseen(toneWord)}
+          <View style={{ flexShrink: 1 }} onLayout={(e) => setLineH(e.nativeEvent.layout.height)}>
+            <T v="body" w="semibold" numberOfLines={action ? 1 : undefined}>
+              {title}
+            </T>
+          </View>
+          {hint ? (
+            <T v="caption" tone="mut">
+              {hint}
+            </T>
+          ) : null}
+        </View>
+        {action ? word("action") : null}
+        {close}
+      </View>
+    );
   // the phone's compact line: the title keeps the line, a press on it is the action (as an iOS banner), «⋯» holds every word
   if (place.rowAction && action)
     return (

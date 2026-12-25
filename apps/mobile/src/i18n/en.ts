@@ -6106,7 +6106,7 @@ export const en: Dict = {
   "price.quick.saveExit": "Save",
   "price.quick.left": "Sample prices left: {n}",
   "upd.ready.title": "A new version is available",
-  "upd.ready.hint": "The app restarts. Your changes are saved.",
+  "upd.ready.hint": "Your changes are saved",
   "upd.apply": "Update",
   "upd.applying": "Updating…",
   "upd.needsBuild.title": "A new version from TestFlight/App Store is needed",

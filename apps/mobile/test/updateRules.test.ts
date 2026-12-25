@@ -18,6 +18,7 @@ import {
   runningWebVersion,
   shouldCheck,
   TIMER_SLACK_MS,
+  stripView,
   updateView,
   WEB_CHECK_EVERY_MS,
   WEB_MIN_GAP_MS,
@@ -221,5 +222,24 @@ describe("unit:update — the Gutters canvas holds the update until its drawing 
     expect(await p).toBe("cancelled");
     expect(reload).not.toHaveBeenCalled();
     off();
+  });
+});
+
+describe("the app's top strip (§15.3а, #5358)", () => {
+  const ready = { view: "ready" as const, hidden: false, held: false, path: "/today" };
+  it("shows over a screen, not over a client's page", () => {
+    expect(stripView(ready)).toBe("ready");
+    expect(stripView({ ...ready, path: "/p/abc" })).toBe("none");
+    expect(stripView({ ...ready, path: "/f/abc" })).toBe("none");
+    expect(stripView({ ...ready, path: "/property/1" })).toBe("ready");
+    expect(stripView({ ...ready, path: "/payments/new" })).toBe("ready");
+  });
+  it("waits while a sheet, a signature or the drawing holds it", () => {
+    expect(stripView({ ...ready, held: true })).toBe("none");
+    expect(stripView({ ...ready, view: "needsBuild", held: true })).toBe("none");
+  });
+  it("«✕» hides the ready strip, never «a new build is needed»", () => {
+    expect(stripView({ ...ready, hidden: true })).toBe("none");
+    expect(stripView({ ...ready, view: "needsBuild", hidden: true })).toBe("needsBuild");
   });
 });

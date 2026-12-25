@@ -9,6 +9,7 @@
  * `?m=<id>` opens a measurement, none — a new one; a module that is off or past its
  * trial draws but saves nothing, and says so before the work starts (§6, founder О2). Delete → «Отменить» 5 s (rule 5).
  */
+import { useStripHold } from "@/ui/stripHold";
 import { canvasUnsaved, unsentAfter } from "./unsent";
 import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
@@ -171,6 +172,7 @@ export default function DrawScreen() {
 }
 
 function DrawCanvas() {
+  useStripHold(useIsFocused()); // #5358: the canvas takes the whole height — the app's top strip waits
   const { t, money } = useI18n();
   const { c, name: themeName } = useTheme();
   const { wide: wideScreen, device } = useDevice();

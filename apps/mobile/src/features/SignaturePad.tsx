@@ -10,6 +10,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton, useReadOnly } from "@/ui/controls";
 import { useDevice } from "@/theme/ThemeProvider";
 import { SignatureFullscreen } from "./SignatureFullscreen";
+import { useStripHold } from "@/ui/stripHold";
+import { useIsFocused } from "expo-router";
 import { T } from "@/ui/primitives";
 import { RowView, useScrollLock } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
@@ -42,6 +44,8 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // spec 29: on a phone the field can open on the whole screen, turned along the long side
   const { device } = useDevice();
   const [full, setFull] = useState(false);
+  // #5358: nothing moves the field while a person signs — the app's top strip waits
+  useStripHold(useIsFocused());
   // the stroke owns the finger: the screen does not scroll under it (iOS), the browser does not take it (web)
   const lockScroll = useScrollLock();
   const lockRef = useRef(lockScroll);

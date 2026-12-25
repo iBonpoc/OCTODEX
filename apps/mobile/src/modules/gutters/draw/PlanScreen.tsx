@@ -12,7 +12,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, useWindowDimensions, View } from "react-native";
 import Svg, { Polygon } from "react-native-svg";
-import { router, useLocalSearchParams, type Href } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams, type Href } from "expo-router";
+import { useStripHold } from "@/ui/stripHold";
 import * as Crypto from "expo-crypto";
 import { drawing, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -37,6 +38,7 @@ const MARGIN = size.hitMin / 2;
 const CORNER_KEYS = ["tl", "tr", "br", "bl"] as const;
 
 export default function PlanScreen() {
+  useStripHold(useIsFocused()); // #5358: the plan's corners are set on the picture — the app's top strip waits
   const { m } = useLocalSearchParams<{ m?: string }>();
   const { t } = useI18n();
   const { c } = useTheme();

@@ -132,3 +132,12 @@ export function webVersionChanged(running: WebVersion | null, served: WebVersion
   if (!running || !served) return false;
   return running.build !== served.build || (running.builtAt !== "" && served.builtAt !== "" && running.builtAt !== served.builtAt);
 }
+
+/** pages a company's client reads and signs: nothing of the app's own state is shown to them */
+const CLIENT_PAGES = /^\/(p|f)\//;
+
+/** what the app's top strip shows (§15.3а, #5358): nothing on a client's page, nor while a sheet, a signature or the drawing holds it */
+export function stripView(o: { view: ReturnType<typeof updateView>; hidden: boolean; held: boolean; path: string }): ReturnType<typeof updateView> {
+  if (o.held || CLIENT_PAGES.test(o.path) || (o.view === "ready" && o.hidden)) return "none";
+  return o.view;
+}
