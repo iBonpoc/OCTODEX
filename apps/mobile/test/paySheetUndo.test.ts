@@ -51,18 +51,19 @@ vi.mock("@/features/requiredFields", () => ({ SHEET_REQUIRED: { pay: {} } }));
 import { render, settle } from "./support/miniReact";
 import { PaySheet } from "../src/features/payments/PaySheet";
 import { paymentRefused } from "../src/features/payments/payRefused";
+import { rejectedOf } from "../src/data/outboxRejected";
 
 type El = { type: unknown; props: Record<string, unknown> };
 /** every element of the sheet, those handed over in props (footer) too */
 const all = (x: unknown): El[] =>
   Array.isArray(x) ? x.flatMap(all) : x && typeof x === "object" && "props" in x ? [x as El, ...Object.entries((x as El).props).filter(([k]) => k === "children" || k === "footer").flatMap(([, v]) => all(v))] : [];
 
-const open = async () => {
-  const props = { inv, visible: true, onClose: () => {}, startCents: 5000, balanceCents: 100000, who: "Client", company: {} };
+const open = async (onClose: () => void = () => {}) => {
+  const props = { inv, visible: true, onClose, startCents: 5000, balanceCents: 100000, who: "Client", company: {} };
   const r = render(PaySheet as unknown as (p: typeof props) => unknown, props);
   await settle();
-  const again = async () => {
-    r.rerender({ ...props });
+  const again = async (over: Partial<typeof props> = {}) => {
+    r.rerender({ ...props, ...over });
     await settle();
   };
   const by = (id: string) => all(r.out).find((e) => e.props.testID === id);
@@ -155,6 +156,27 @@ describe("unit:paySheetUndo — #5386", () => {
     await s.again();
     expect(s.by("pay-sheet")).toBeTruthy();
     expect(s.by("pay-refused")).toBeUndefined();
+  });
+  it("refused because another phone paid meanwhile: the balance is less than the sum in the field — both are said, «проверьте счёт» leads to the invoice", async () => {
+    let closed = 0;
+    answer = false;
+    const s = await open(() => closed++);
+    await s.press("pay-record");
+    store.rejectedOps = [{ id: "op1", kind: "payment.record", href: "/invoice/i1", amountCents: 5000 }];
+    store.db = { ...store.db, payments: [] };
+    await s.again({ balanceCents: 4000 });
+    await s.again({ balanceCents: 4000 });
+    const notes = all(s.r.out).filter((e) => e.type === "StatusNote").map((e) => e.props.children);
+    expect(notes).toEqual(["w2m.pay.refused", "inv.capped"]);
+    (s.by("pay-refused")!.props.action as { onPress: () => void }).onPress();
+    expect(closed).toBe(1);
+  });
+  it("the card the store really makes of the refused op is found (rejectedOf): a payment and the sales' deposit", () => {
+    const card = (op: object) => rejectedOf({ id: "q1", op, at: "", tries: 5 } as never, "refused", 0, null)!;
+    const p = { before: new Set<string>(), invoiceId: "i1", estimateId: "e1", amountCents: 5000 };
+    expect(paymentRefused([card({ k: "payment.record", id: "p1", invoiceId: "i1", customerId: "c1", amountCents: 5000, method: "cash" })], p)).toBe(true);
+    // a part of the deposit was paid before: the card holds the whole deposit, not what was recorded
+    expect(paymentRefused([card({ k: "estimate.deposit", id: "e1", paymentId: "p1", invoiceId: "i1", depositCents: 9000, method: "cash" })], p)).toBe(true);
   });
   it("paymentRefused: new, of this invoice or its estimate's deposit, of the same sum", () => {
     const p = { before: new Set(["old"]), invoiceId: "i1", estimateId: "e1", amountCents: 100 };

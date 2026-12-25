@@ -79,7 +79,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   /** step 2: the payment just written (its receipt), how to take it back, and `late` — that was refused (#5386) */
   const [done, setDone] = useState<{ before: Set<string>; rejected: Set<string>; undo: GuardedUndo; late?: boolean } | null>(null);
   const mine = useRef<Payment | undefined>(undefined);
-  /** #5386: the server refused the payment for good and it left the data — said at the sum, where it is recorded again */
+  /** #5386: the server refused the payment for good and it left the data — said at the sum */
   const [refused, setRefused] = useState(false);
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -283,11 +283,15 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             <GroupRow compact testID="pay-link-sms" title={t("proto.money.pay.link")} chevron onPress={payLink} />
           </ListGroup>
         ) : null}
-        {amount > balanceCents || refused ? (
-          <View testID={refused ? "pay-refused" : undefined} accessibilityLiveRegion="polite">
-            <StatusNote tone="warn">{amount > balanceCents ? t("inv.capped", { max: money(balanceCents) }) : t("w2m.pay.refused")}</StatusNote>
+        {refused ? (
+          // the usual reason is another phone's payment: look at the invoice (under this sheet) first, record again only if it is not there
+          <View accessibilityLiveRegion="polite">
+            <StatusNote tone="warn" testID="pay-refused" action={{ label: t("w2m.pay.refusedCheck"), onPress: close, testID: "pay-refused-check" }}>
+              {t("w2m.pay.refused")}
+            </StatusNote>
           </View>
         ) : null}
+        {amount > balanceCents ? <StatusNote tone="warn">{t("inv.capped", { max: money(balanceCents) })}</StatusNote> : null}
       </View>
     </Sheet>
   );
