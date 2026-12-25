@@ -7565,7 +7565,7 @@ export const ru = {
   // #5305: the invoice's warning as the common banner
   "c5305.noHowTitle": "Способы оплаты не заполнены",
   "c5305.noHowHint": "В сообщении клиент не увидит, как оплатить",
-  "c5305.noHowAskHint": "В сообщении клиент не увидит, как оплатить. Попросите директора заполнить их",
+  "c5305.noHowAskHint": "В сообщении клиент не увидит, как оплатить. Попросите владельца заполнить их",
 } as const;
 
 export type DictKey = keyof typeof ru;

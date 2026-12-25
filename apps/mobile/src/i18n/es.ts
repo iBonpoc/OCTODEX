@@ -7564,5 +7564,5 @@ export const es: Dict = {
   // #5305: the invoice's warning as the common banner
   "c5305.noHowTitle": "Aún no hay formas de pago",
   "c5305.noHowHint": "El mensaje no dirá al cliente cómo pagar",
-  "c5305.noHowAskHint": "El mensaje no dirá al cliente cómo pagar. Pida al director que las añada",
+  "c5305.noHowAskHint": "El mensaje no dirá al cliente cómo pagar. Pida al dueño que las añada",
 };
