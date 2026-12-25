@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
 import { motion, space } from "@octo/design-tokens";
-import { progressShare } from "@octo/estimating-engine";
+import { progressShare, sumCents } from "@octo/estimating-engine";
 import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
@@ -20,11 +20,13 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { SumRow } from "@/ui/sumRow";
 import { ActionRow } from "@/ui/multiValueField";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
-import { invoiceState } from "@/features/invoiceStatus";
+import { invoiceState, paidPartWords } from "@/features/invoiceStatus";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
+import { nextCreditOf } from "@/features/payments/creditNote";
 import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
@@ -118,8 +120,10 @@ export function ContractStatement({
   // #865: an invoice the store refused (above the contract) says so, with no «Отменить»; a second tap on «Выставить
   // остаток» before the screen redraws is not a second invoice and does not replace the first one's «Отменить» (rule 5)
   const issue = (kind: "progress" | "final", amount: number, name: string) => {
+    // #5161: a refund comes off it — the toast says what is due, not only that it went
+    const credit = nextCreditOf(db, jobId, amount);
     const undo = store.issueInvoice(jobId, kind, amount, name);
-    if (undo) toast.show(q(t("inv.issued")), undo);
+    if (undo) toast.show(q(credit > 0 ? t("c5161.next.issued", { due: money(sumCents([amount, -credit])) }) : t("inv.issued")), undo);
     else toast.show(t("inv.overContract.screen"));
     return !!undo;
   };
@@ -135,17 +139,7 @@ export function ContractStatement({
   const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); openOnRest(); setSheet(true); } };
 
   const row = (label: string, v: number | string, strong?: boolean, testID?: string, signed?: boolean) => (
-    <View testID={testID}>
-    {/* a long label takes a second line; the sum never breaks at its sign */}
-    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-      <T v={strong ? "heading" : "body"} tone={strong ? "ink" : "mut"} style={{ flex: 1 }}>
-        {label}
-      </T>
-      <T v={strong ? "title" : "body"} tabular>
-        {typeof v === "string" ? v : signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)}
-      </T>
-    </RowView>
-    </View>
+    <SumRow testID={testID} label={label} strong={strong} value={typeof v === "string" ? v : signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)} />
   );
 
   // the button «Выставить остаток $…» says the rest itself
@@ -164,7 +158,7 @@ export function ContractStatement({
       <ListGroup separate testID="statement-invoices">
         {invoices.map((i) => {
           const chip = invoiceChip(i);
-          const what = [invoiceTitle(i, t), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : null].filter(Boolean).join(" · ");
+          const what = [invoiceTitle(i, t), ...paidPartWords(i, t as RowWords["t"], money)].join(" · ");
           const sum = money(i.totalCents).replace(/\.00$/, "");
           const row = invoiceRow(i, what, sum, { status: chip.s, label: t(chip.l, chip.p) }, words);
           // #5105: «INV-0105 · $342», and how it was paid beside the date («Оплачен 15 дек. · карта»)
@@ -236,7 +230,7 @@ export function ContractStatement({
                 testID={`statement-invoice-${i.id}`}
                 lead={{ icon: "invoice" }}
                 title={`${invoiceTitle(i, t)} · ${money(i.totalCents)}`}
-                subtitle={[i.number || undefined, i.number ? due.charAt(0).toLocaleLowerCase() + due.slice(1) : due, i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : undefined].filter(Boolean).join(" · ")}
+                subtitle={[i.number || undefined, i.number ? due.charAt(0).toLocaleLowerCase() + due.slice(1) : due, ...paidPartWords(i, t as RowWords["t"], money)].filter(Boolean).join(" · ")}
                 extraStatus={{ status: chip.s, label: t(chip.l, chip.p) }}
                 chevron
                 // #5208: the second tap of a double «Выставить остаток» lands on the invoice that has just appeared under the finger

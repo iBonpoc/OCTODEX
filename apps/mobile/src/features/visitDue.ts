@@ -8,7 +8,7 @@ import { contractStatement, invoiceOwes, sumCents, visitParts } from "@octo/esti
 import { findJob } from "@/data/jobs";
 import type { DB, Invoice, Job, Visit } from "@/data/types";
 import { contractInvoices, jobCreditCents, type CreditsDb } from "@/features/contractKind";
-import { nextInvoiceCredit } from "@/features/payments/creditNote";
+import { jobClient, nextInvoiceCredit } from "@/features/payments/creditNote";
 import { isAssigned } from "@/features/schedule";
 
 type D = Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "pendingPayments" | "properties"> & CreditsDb;
@@ -31,7 +31,7 @@ export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
   const pendingOf = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
   const parts = visitParts(sumCents([job.amountCents, -(job.overbilledCents ?? 0)]), invoices.map((i) => ({ ...i, void: i.status === "void", pendingCents: pendingOf(i.id) })), (job.billedBackCents ?? 0) + jobCreditCents(db, job.id));
   // #5161 part 4: the final this payment makes takes the refund not given back yet (a tech has no notes here: his sum comes ready, visit_dues)
-  const customerId = job.customerId ?? db.properties?.find((p) => p.id === job.propertyId)?.customerId;
+  const customerId = jobClient(db, job);
   const part = (p: (typeof parts)[number]): VisitDuePart => {
     const credit = p.into === "new" && customerId ? nextInvoiceCredit(db, { customerId, jobId: job.id }, p.amountCents).cents : 0;
     return { rest: p.into !== "invoice", ...(p.index === undefined ? {} : { invoice: invoices[p.index]! }), amountCents: sumCents([p.amountCents, -credit]), ...(credit > 0 ? { creditCents: credit } : {}) };

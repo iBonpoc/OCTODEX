@@ -52,7 +52,7 @@ export function PayBackToggle({ notes, testID, variant = "row" }: { notes: reado
       variant={variant}
       testID={testID}
       label={t("c5161.payBack")}
-      caption={mark.online ? t("c5161.payBackSub") : t("c5161.payBackOffline")}
+      caption={mark.online ? t(mark.on ? "c5161.payBackSub" : "c5161.payBackSubOff") : t("c5161.payBackOffline")}
       value={mark.on}
       disabled={!mark.online || mark.saving}
       onChange={(on) => void mark.set(on)}

@@ -1,5 +1,8 @@
-// #5161 part 4 (#5380): $3,000.00 paid, $500.00 not given back, the next invoice $800.00 → the line before billing says «− $500.00 → $300.00»,
-// «give it back as money» takes the line away, the invoice is due $300.00 and nothing is left on the note
+// #5161 part 4 (#5380): $3,000.00 paid, $500.00 not given back, the next invoice $800.00. Before billing — two rows «Вычтем возврат −$500.00»,
+// «К оплате $300.00»; «Вернём деньгами» changes their words, not their place; the dispatcher sees it too, «Обзор» of a done job says it once.
+// The invoice: $300.00 due, «Оплачено $0», the refund is its own row that opens the note; voided by the director — $500.00 waits again
+const { pressEscUntilClosed } = require("../sheet.cjs");
+const { invAct } = require("../invoiceMenu.cjs");
 const KEY = "octo.db.v5";
 exports.run = async (h) => {
   const p = h.page;
@@ -14,29 +17,76 @@ exports.run = async (h) => {
   db.creditNotes = [{ id: "cn-t", number: "CN-0091", customerId: "c1", jobId: "j1", changeOrderId: "co-t", amountCents: 50000, taxCents: 0, refundedCents: 0, refundSentCents: 0, payBack: false, appliedCents: 0, autoCredit: false, status: "open", createdAt: at(5) }];
   db.creditApplications = []; db.creditRefunds = [];
   await h.seed(KEY, raw);
+  const flat = async (id) => (await tid(id).innerText()).replace(/\s+/g, " ");
+  const role = async (r) => {
+    const x = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    x.role = r;
+    await h.seed(KEY, x);
+  };
   await h.go("/job/j1?tab=money");
   await tid("next-credit").waitFor({ timeout: 8000 });
-  const line = await tid("next-credit").innerText();
-  h.expect(/500\.00.*300\.00/.test(line.replace(/\s+/g, " ")), `line ${line}`);
+  const line = await flat("next-credit");
+  h.expect(/Вычтем возврат −\$500\.00 К оплате \$300\.00/.test(line), `what comes off (${line})`);
+  h.expect(/Сейчас вычтем/.test(await flat("next-credit-payback")), "the switch is off: it comes off now");
   await tid("next-credit").scrollIntoViewIfNeeded();
   await h.shot("statement");
+  const top = async () => (await tid("next-credit-payback").boundingBox()).y - (await tid("next-credit").boundingBox()).y;
+  const was = await top();
   await tid("next-credit-payback").click();
-  await p.getByTestId("next-credit").locator("visible=true").waitFor({ state: "detached" });
+  await p.waitForFunction(() => /Не вычтем/.test([...document.querySelectorAll('[data-testid="next-credit-payback"]')].map((e) => e.innerText).join(" ")));
+  const on = await flat("next-credit");
+  h.expect(/Вернём деньгами \$500\.00 К оплате \$800\.00/.test(on), `given back as money (${on})`);
+  h.expect(Math.abs((await top()) - was) < 1, "the switch stays under the finger");
   await h.shot("payback");
   await tid("next-credit-payback").click();
-  await tid("next-credit").waitFor();
+  await p.waitForFunction(() => /300\.00/.test([...document.querySelectorAll('[data-testid="next-credit"]')].map((e) => e.innerText).join(" ")));
   await tid("statement-progress").click();
   await tid("next-credit-stage").waitFor({ timeout: 8000 });
+  await p.waitForFunction(() => { const e = document.querySelector('[data-testid="next-credit-stage"]'); if (!e) return false; const y = e.getBoundingClientRect().top; const same = window.__y5380 === y; window.__y5380 = y; return same && y < window.innerHeight; }, null, { polling: 200 });
   await h.shot("stage");
-  await p.keyboard.press("Escape");
+  await pressEscUntilClosed(p);
   await p.getByTestId("next-credit-stage").waitFor({ state: "detached" });
   await tid("statement-bill-balance").click();
   await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).db.invoices.some((i) => i.jobId === "j1" && i.creditedCents === 50000 && i.totalCents === 80000), KEY);
+  await p.getByText("Счёт выставлен · к оплате $300.00").first().waitFor({ timeout: 5000 });
+  h.expect(true, "the toast says what is due");
   const id = (await h.db()).invoices.find((i) => i.jobId === "j1" && i.creditedCents === 50000).id;
+  const row = await flat(`statement-invoice-${id}`);
+  h.expect(/вычли возврат \$500\.00/.test(row) && !/оплачено \$/.test(row), `the job's row: a refund, not a payment (${row})`);
+  let note = (await h.db()).creditNotes.find((n) => n.id === "cn-t");
+  h.expect(note.appliedCents === 50000 && note.status === "closed", `the note took part whole: ${JSON.stringify(note)}`);
   await h.go(`/invoice/${id}`);
   await tid("invoice-balance").waitFor();
-  h.expect(/300\.00/.test(await tid("invoice-balance").innerText()), "due 300");
+  const sum = await flat("invoice-balance");
+  h.expect(/300\.00/.test(sum) && /Оплачено \$0/.test(sum) && !/Оплачено \$500/.test(sum), `$300.00 due, nothing paid in money (${sum})`);
+  h.expect(/Вычли возврат.*−\$500\.00/.test(await flat("invoice-deducted")), "the refund is its own row");
   await h.shot("invoice");
-  const note = (await h.db()).creditNotes.find((n) => n.id === "cn-t");
-  h.expect(note.appliedCents === 50000 && note.status === "closed", `the note took part whole: ${JSON.stringify(note)}`);
+  await tid("invoice-deducted-cn-t").click();
+  await tid("cn-screen").waitFor({ timeout: 8000 });
+  h.expect(true, "the row opens the note");
+  // the director voids it: the refund waits again
+  await h.go(`/invoice/${id}`);
+  await invAct(p, "void");
+  await h.sheet().getByTestId("invoice-void-reason").locator("input, textarea").fill("Wrong amount");
+  await h.sheet().getByTestId("invoice-void-confirm").getByRole("button").click();
+  await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k)).db.voidInvoices ?? []).some((i) => i.voidReason === "Wrong amount"), KEY);
+  note = (await h.db()).creditNotes.find((n) => n.id === "cn-t");
+  h.expect(note.appliedCents === 0 && note.status === "open", `voided: $500.00 waits again (${JSON.stringify(note)})`);
+  // the dispatcher, a done job: once on «Обзор», once on «Деньги», on no other section
+  const x = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  x.db.jobs = x.db.jobs.map((j) => (j.id === "j1" ? { ...j, status: "done" } : j));
+  x.db.visits = x.db.visits.map((v) => (v.jobId === "j1" ? { ...v, step: "done" } : v));
+  await h.seed(KEY, x);
+  await role("dispatcher");
+  const count = () => p.getByTestId("next-credit").locator("visible=true").count();
+  await h.go("/job/j1");
+  await tid("next-credit").waitFor({ timeout: 8000 });
+  h.expect((await count()) === 1, "the dispatcher sees it on «Обзор», once");
+  await h.shot("overview");
+  await h.go("/job/j1?tab=history");
+  await tid("job-history").waitFor({ timeout: 8000 });
+  h.expect((await count()) === 0, "not on «История»");
+  await h.go("/job/j1?tab=money");
+  await tid("next-credit").waitFor({ timeout: 8000 });
+  h.expect((await count()) === 1, "on «Деньги», once");
 };

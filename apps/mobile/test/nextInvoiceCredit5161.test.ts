@@ -53,6 +53,9 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { keepQueuedRecords } from "../src/data/recordOverlay";
+import { withoutTechPrices } from "../src/data/techCache";
+import { moneyIn, paidPartWords } from "../src/features/invoiceStatus";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { CreditApplication, CreditNote, DB, Invoice, Job } from "../src/data/types";
@@ -66,7 +69,7 @@ import { visitDueCents, visitDueParts, withVisitDues } from "../src/features/vis
 import { tFor } from "../src/i18n/translate";
 
 type Value = {
-  db: DB; mode: string; role: string; setRole: (r: string) => void; setOnline: (on: boolean) => void;
+  db: DB; mode: string; role: string; rejectedOps: unknown[]; setRole: (r: string) => void; setOnline: (on: boolean) => void;
   issueInvoice: (jobId: string, kind: "progress" | "final", cents: number, title: string) => (() => void) | null;
   voidInvoice: (id: string, reason: string) => string | null;
   payVisit: (visitId: string, method: "cash") => () => void;
@@ -214,6 +217,124 @@ describe("unit:nextInvoiceCredit5161 — the cloud's phone", () => {
   });
 });
 
+describe("unit:nextInvoiceCredit5161 — the cloud: the server's answer, its refusal, «Вернуть», the void", () => {
+  const load = async (d0: DB) => {
+    for (const l of server.loads.splice(0)) l.resolve(d0);
+    for (let i = 0; i < 6; i++) { await settle(); await new Promise((res) => setTimeout(res, 10)); }
+  };
+  const cloud = async (d0: DB) => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "co1", companyName: "A", role: "owner" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    await load(d0);
+    expect(valueOf(r).mode).toBe("cloud");
+    return r;
+  };
+  const sent = async (k: string) => {
+    for (let i = 0; i < 40 && !server.sends.some((x) => x.op.k === k); i++) { await settle(); await new Promise((res) => setTimeout(res, 10)); }
+    return server.sends.find((x) => x.op.k === k)!;
+  };
+  /** the read after it: the invoice with its number and its credit, the note less by it */
+  const answered = (d0: DB, i: Invoice): DB => ({
+    ...d0,
+    invoices: [...d0.invoices, { ...i, creditHereCents: undefined, number: "INV-0901", paidCents: 50000, creditedCents: 50000 }],
+    creditNotes: [{ ...theNote(d0), appliedCents: 50000, status: "closed" }],
+    creditApplications: [{ id: "a", creditNoteId: "n", invoiceId: i.id, amountCents: 50000, createdAt: "2026-12-20T10:00:00.000Z" }],
+  });
+  const ready = () => scene()(makeSeed());
+
+  it("the read after the answer: taken once, the phone's mark is gone; voided and issued again — $500 is taken again, once", async () => {
+    const d0 = ready();
+    const r = await cloud(d0);
+    const job = d0.jobs[0]!.id;
+    valueOf(r).issueInvoice(job, "final", 80000, "Final balance");
+    const op = await sent("invoice.issue");
+    const mine = fresh(valueOf(r).db)!;
+    expect(mine.creditHereCents).toBe(50000);
+    op.d.resolve();
+    await settle();
+    for (let i = 0; i < 40 && !server.loads.length; i++) { await settle(); await new Promise((res) => setTimeout(res, 10)); }
+    await load(answered(d0, mine));
+    let d = valueOf(r).db;
+    expect([fresh(d)!.number, owes(fresh(d)!), fresh(d)!.creditHereCents, creditsAhead(d).creditNotes[0]!.appliedCents]).toEqual(["INV-0901", 30000, undefined, 50000]);
+    expect(valueOf(r).voidInvoice(mine.id, "wrong sum")).toBeNull();
+    await settle();
+    valueOf(r).issueInvoice(job, "final", 80000, "Final balance");
+    await settle();
+    d = valueOf(r).db;
+    expect([owes(fresh(d)!), fresh(d)!.creditHereCents, creditLeft(creditsAhead(d).creditNotes[0]!)]).toEqual([30000, 50000, 0]);
+    expect(theNote(d).appliedCents).toBe(50000);
+  });
+  it("the server refused the invoice: after the read it is gone and $500 waits", async () => {
+    const d0 = ready();
+    const r = await cloud(d0);
+    valueOf(r).issueInvoice(d0.jobs[0]!.id, "final", 80000, "Final balance");
+    await sent("invoice.issue");
+    const { PermanentError } = await vi.importActual<typeof import("../src/cloud/ops")>("../src/cloud/ops");
+    // five tries of the queue, each refused the same; then the card
+    for (let i = 0; i < 12 && !valueOf(r).rejectedOps.length; i++) {
+      for (const x of server.sends.splice(0)) x.d.reject(new PermanentError("over the contract", 400, "23514", "invoice_over_contract"));
+      await settle();
+      valueOf(r).setOnline(false);
+      await settle();
+      valueOf(r).setOnline(true);
+      await settle();
+    }
+    expect(valueOf(r).rejectedOps).toHaveLength(1);
+    for (let i = 0; i < 40 && !server.loads.length; i++) { await settle(); await new Promise((res) => setTimeout(res, 10)); }
+    await load(d0);
+    const d = valueOf(r).db;
+    expect([fresh(d), creditLeft(creditsAhead(d).creditNotes[0]!)]).toEqual([undefined, 50000]);
+  });
+  it("«Вернуть» before it goes: the invoice is gone, the next one takes $500", async () => {
+    const d0 = ready();
+    const r = await cloud(d0);
+    valueOf(r).setOnline(false);
+    await settle();
+    const undo = valueOf(r).issueInvoice(d0.jobs[0]!.id, "final", 80000, "Final balance")!;
+    await settle();
+    undo();
+    await settle();
+    expect([fresh(valueOf(r).db), creditLeft(creditsAhead(valueOf(r).db).creditNotes[0]!)]).toEqual([undefined, 50000]);
+    valueOf(r).issueInvoice(d0.jobs[0]!.id, "final", 80000, "Final balance");
+    await settle();
+    expect(owes(fresh(valueOf(r).db)!)).toBe(30000);
+  });
+  it("a visit's payment sends the money in hand — $300", async () => {
+    const d1 = ready();
+    const d0 = { ...d1, visits: d1.visits.map((v, i) => (i === 0 ? { ...v, jobId: d1.jobs[0]!.id, step: "signed" as const, payment: undefined } : v)) };
+    const r = await cloud(d0);
+    valueOf(r).payVisit(d0.visits[0]!.id, "cash");
+    expect((await sent("visit.pay")).op).toMatchObject({ amountCents: 30000 });
+    expect(fresh(valueOf(r).db)).toMatchObject({ totalCents: 80000, paidCents: 80000, creditedCents: 50000 });
+  });
+});
+
+describe("unit:nextInvoiceCredit5161 — a read laid under what still waits (recordOverlay)", () => {
+  const me = { userId: "u1", companyId: "c1" };
+  const inv = (over: Partial<Invoice>): Invoice => ({ id: "x", customerId: "c", jobId: "j", kind: "progress", totalCents: 60000, paidCents: 60000, creditedCents: 60000, dueDate: "2026-12-20", sentAt: "2026-12-20T10:00:00Z", ...over });
+  const db = (over: Partial<DB>) => ({ jobs: [], invoices: [], payments: [], creditNotes: [note({ amountCents: 100000 })], creditApplications: [], ...over }) as unknown as DB;
+  const app: CreditApplication = { id: "a", creditNoteId: "n", invoiceId: "x", amountCents: 60000, createdAt: "2026-12-20T10:00:01Z" };
+  const read = (i: Partial<Invoice>, cents: number) => db({ invoices: [inv({ number: "INV-9", ...i })], creditNotes: [note({ amountCents: 100000, appliedCents: cents })], creditApplications: [{ ...app, amountCents: cents }] });
+
+  it("the note $1,000, the invoice took $600; the op went while the read was on its way: $400 is left, not $0", () => {
+    const out = keepQueuedRecords(read({}, 60000), db({ invoices: [inv({ creditHereCents: 60000 })] }), [], me, [], [{ invoices: { x: "keep" } }]);
+    expect(out.invoices[0]).toMatchObject({ number: "INV-9", creditedCents: 60000, paidCents: 60000 });
+    expect(out.invoices[0]!.creditHereCents).toBeUndefined();
+    expect(out.creditApplications).toEqual([{ ...app, amountCents: 60000 }]);
+    expect(nextInvoiceCredit(out, { customerId: "c", jobId: "j" }, 500000).cents).toBe(40000);
+  });
+  it("its payment still waits: the money taken here stays on it, the credit is the server's — also one this phone did not know", () => {
+    const pay = { id: "p", invoiceId: "x", customerId: "c", amountCents: 20000, method: "cash", at: "2026-12-20T11:00:00Z" } as const;
+    const wait = [{ id: "o", op: { k: "payment.record" }, at: "2026-12-20T11:00:00Z", tries: 0, owner: me, touched: { invoices: { x: "keep" }, payments: { p: "keep" } } }] as never;
+    for (const here of [{ paidCents: 80000, creditedCents: 60000, creditHereCents: 60000 }, { paidCents: 20000, creditedCents: undefined }]) {
+      const out = keepQueuedRecords(read({ totalCents: 110000, paidCents: 60000 }, 60000), db({ invoices: [inv({ totalCents: 110000, ...here })], payments: [pay] }), wait, me);
+      expect([out.invoices[0]!.paidCents, out.invoices[0]!.creditedCents, out.payments.length]).toEqual([80000, 60000, 1]);
+      expect(nextInvoiceCredit(out, { customerId: "c", jobId: "j" }, 500000).cents).toBe(40000);
+    }
+  });
+});
+
 describe("unit:nextInvoiceCredit5161 — the rule read by the screens", () => {
   const job = { id: "j", customerId: "c", amountCents: 330000 } as Job;
   const st = { id: "st", number: "INV-1", customerId: "c", jobId: "j", kind: "progress", totalCents: 300000, paidCents: 300000, dueDate: "2026-12-01", sentAt: "2026-12-01T10:00:00Z" } as Invoice;
@@ -243,6 +364,20 @@ describe("unit:nextInvoiceCredit5161 — the rule read by the screens", () => {
     expect(visitDueCents(none, { jobId: "j" })).toBe(0);
     expect(visitDueCents({ ...none, jobs: [{ ...none.jobs[0]!, amountCents: 410000 }] }, { jobId: "j" })).toBe(60000);
   });
+  it("a phone's copy cleaned for a tech: a refund larger than what is not billed stays counted — an extra signed later covers it first", () => {
+    const d = withoutTechPrices(base({ creditNotes: [note({ jobId: "other", autoCredit: true })], estimates: [], changeOrders: [], jobLines: [], activities: [], catalog: [], visits: [], leads: [], customers: [], expenses: [], notices: [] } as never), "tech");
+    expect(d.jobs[0]).toMatchObject({ amountHidden: true, overbilledCents: 20000 });
+    expect(visitDueCents(d, { jobId: "j" })).toBe(0);
+    // less than what is not billed: taken once, not again by the notes of the copy
+    const once = withoutTechPrices(base({ creditNotes: [note({ jobId: "other", autoCredit: true, amountCents: 10000 })], estimates: [], changeOrders: [], jobLines: [], activities: [], catalog: [], visits: [], leads: [], customers: [], expenses: [], notices: [] } as never), "tech");
+    expect(visitDueCents(once, { jobId: "j" })).toBe(20000);
+  });
+  it("«оплачено» is money only: the refund taken off is said apart", () => {
+    const ru = tFor("ru") as never, m = (c: number) => `$${c / 100}`;
+    expect(paidPartWords(here, ru, m)).toEqual(["вычли возврат $500"]);
+    expect(paidPartWords({ ...here, paidCents: 60000 }, ru, m)).toEqual(["оплачено $100", "вычли возврат $500"]);
+    expect([paidPartWords({ ...here, paidCents: 80000 }, ru, m), moneyIn(here)]).toEqual([[], 0]);
+  });
   it("void: paid only by the deduction — yes; sent before the change order, or credited by its approval — no, with its own words; money — «paid»", () => {
     const app = (createdAt: string): CreditApplication => ({ id: "a", creditNoteId: "n", invoiceId: "new", amountCents: 50000, createdAt });
     const d = (i: Partial<Invoice>, a = app("2026-12-20T10:00:00Z"), n: Partial<CreditNote> = {}) => base({ invoices: [st, { ...here, creditHereCents: undefined, number: "INV-2", ...i }], creditApplications: [a], creditNotes: [note({ appliedCents: 50000, status: "closed", ...n })] });
@@ -253,15 +388,17 @@ describe("unit:nextInvoiceCredit5161 — the rule read by the screens", () => {
     expect(voidRefusal(d({}, app(NOTE_AT)), "new", "x", "director")).toBe("credit");
     expect(voidRefusal(d({ sentAt: "2026-12-01T10:00:00Z" }, undefined, { jobId: "other" }), "new", "x", "director")).toBeNull();
     expect(voidRefusal(d({ paidCents: 60000 }), "new", "x", "director")).toBe("paid");
-    expect(tFor("en")(voidWhy("credit"))).toContain("create a new change order");
+    expect(tFor("en")(voidWhy("credit"))).toContain("make a change order");
     expect(voidWhy("paid")).toBe("inv.void.why.paid");
   });
   it("the client is told no sum until the server has answered; then — $300 as always", () => {
     const d = base({ invoices: [st, here], company: null });
-    expect([dueNotSure(d, here, "cloud"), dueNotSure(d, here, "demo"), dueNotSure(d, { ...here, number: "INV-2" }, "cloud"), dueNotSure(base({ creditNotes: [] }), { ...here, paidCents: 0, creditedCents: undefined, creditHereCents: undefined }, "cloud")]).toEqual([true, false, false, false]);
+    expect([dueNotSure(d, here, "cloud"), dueNotSure(d, here, "demo"), dueNotSure(d, { ...here, number: "INV-2" }, "cloud"), dueNotSure(base({ creditNotes: [] }), { ...here, paidCents: 0, creditedCents: undefined, creditHereCents: undefined }, "cloud")]).toEqual(["credit", null, null, "plain"]);
     const company = { name: "Acme" } as never;
-    for (const lang of ["en", "ru", "es"] as const) {
-      for (const m of [invoiceMessage(d, here, company, lang, "https://x.test/p/t", true), reminderMessage(d, here, "Acme", lang, Date.parse("2026-12-01"), "https://x.test/p/t", true)]) {
+    for (const [lang, word] of [["en", /refund/], ["ru", /возврат/], ["es", /reembolso/]] as const) for (const sure of ["credit", "plain"] as const) {
+      for (const m of [invoiceMessage(d, here, company, lang, "https://x.test/p/t", sure), reminderMessage(d, here, "Acme", lang, Date.parse("2026-12-01"), "https://x.test/p/t", sure)]) {
+        // the client is not told of a refund this phone does not know
+        expect(word.test(m.text)).toBe(sure === "credit");
         expect(m.text).toContain("Acme");
         expect(m.text).toContain("https://x.test/p/t");
         expect(m.text).not.toMatch(/\$|\{/);

@@ -22,7 +22,8 @@
  * (a timeout, then «stuck») — what the server filled in (a receipt's number, a row version) is not seen until it goes again. Not here: the module data (#812), the photos (#4982) — own layers; a change of
  * role (`fresh`) and the company plan parked (`keepWhilePlanParked`, #4722) — store.tsx lays nothing over.
  */
-import type { DB } from "./types";
+import { sumCents } from "@octo/estimating-engine";
+import type { DB, Invoice } from "./types";
 import type { OwnedItem, Owner, Touched } from "./outboxOwner";
 import { mineOf } from "./outboxOwner";
 import { relinkHiddenSums } from "@/features/visitDue";
@@ -139,6 +140,14 @@ export function readGateCodes(kept: DB, read: DB, outbox: readonly OwnedItem[], 
  * the sum is held as the phone has it, so are ALL its parts — the phone's ones shown, another person's new one hidden until my
  * op goes — so the invoice's paid amount always equals its payments, the job's sum its lines (rule 8).
  */
+/** #5161: the phone's invoice with its own money and the server's number and credits; together never above the total (a payment may take a
+ *  credit's place, the server settles it when it comes) */
+function withServerCredit(mine: Invoice, read: Invoice): Invoice {
+  const { creditHereCents: _h, creditedCents, ...i } = mine;
+  const money = sumCents([i.paidCents, -(creditedCents ?? 0)]);
+  const credit = Math.max(0, Math.min(read.creditedCents ?? 0, sumCents([i.totalCents, -money])));
+  return { ...i, number: read.number, paidCents: sumCents([money, credit]), ...(credit > 0 ? { creditedCents: credit } : {}) };
+}
 /** the lists of money (a sum and its parts): an op that touched one is never released by a dropped one */
 const MONEY_LISTS = new Set(["invoices", "payments", "creditApplications", "creditNotes", "jobs", "jobLines", "changeOrders"]);
 const PARTS: readonly { sum: string; parts: string; fk: string }[] = [
@@ -196,6 +205,18 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
   if (!last.size) return next;
   const n = next as unknown as Rec;
   const p = prev as unknown as Rec;
+  // #5161 part 4: an invoice issued here (no number) that the read has already: held for what still waits (its payment), but the credits on it
+  // are the server's now — the notes of this read are less by them, the phone's own count over that would take the same money twice
+  const answered = new Map<string, Invoice>();
+  const heldInvoices = last.get("invoices");
+  if (heldInvoices && Array.isArray(p.invoices)) {
+    const read = new Map((next.invoices ?? []).map((i) => [i.id.toLowerCase(), i]));
+    for (const i of prev.invoices) {
+      const id = i.id.toLowerCase();
+      const there = read.get(id);
+      if (heldInvoices.get(id) === "keep" && !i.number && there?.number) answered.set(id, there);
+    }
+  }
   // a held sum: all its parts with it (the phone's — kept; one only in the read — hidden while my op waits)
   for (const { sum, parts, fk } of PARTS) {
     const held = last.get(sum);
@@ -203,6 +224,7 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
     if (!held || !Array.isArray(phoneSums)) continue;
     const sums = new Set<string>();
     for (const r of phoneSums) { const id = idOf(r); if (id && held.get(id) === "keep") sums.add(id); }
+    if (sum === "invoices" && parts === "creditApplications") for (const id of answered.keys()) sums.delete(id);
     if (!sums.size) continue;
     const fkOf = (r: unknown) => { const v = r && typeof r === "object" ? (r as Rec)[fk] : undefined; return typeof v === "string" ? v.toLowerCase() : undefined; };
     const m = last.get(parts) ?? new Map<string, "keep" | "gone">();
@@ -234,7 +256,8 @@ export function keepQueuedRecords(next: DB, prev: DB, outbox: readonly OwnedItem
       if (acts.get(id) === "gone") { changed = true; continue; } // the removal still waits: not back with the read
       const mine = phone.get(id);
       if (mine === undefined) { kept.push(r); continue; } // not on the phone at all (it has not read the company yet): as read
-      const laid = withReadOnly(list, mine, r, own);
+      const there = list === "invoices" ? answered.get(id) : undefined;
+      const laid = there ? withServerCredit(mine as Invoice, there) : withReadOnly(list, mine, r, own);
       if (laid !== r) changed = true;
       kept.push(laid);
     }

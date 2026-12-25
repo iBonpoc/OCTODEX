@@ -6,7 +6,7 @@
  */
 import { paidAtIn } from "@/features/invoicePaidAt";
 import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, nextInvoiceDeduct, sumCents } from "@octo/estimating-engine";
-import type { CreditApplication, CreditNote, CreditRefund, Invoice, Payment, PaymentMethod } from "@/data/types";
+import type { CreditApplication, CreditNote, CreditRefund, DB, Invoice, Job, Payment, PaymentMethod } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { backRows, creditsAhead, noteBack, type CreditsDb } from "@/features/contractKind";
 import { mayRefund, refundable, viaStripe } from "./refund";
@@ -35,9 +35,9 @@ export const CREDIT_FINAL: CreditNoteError[] = [
   "stripe_refused", "not_configured", "live_refused", "not_allowed", "company_closed", "key_used", "offline",
 ];
 
-/** «Зачесть» — owner, admin, office (spec 82 §15.4; the demo's «director» and «office»); «Вернуть» — as every refund */
+/** «Зачесть» — owner, admin, office (spec 82 §15.4; the demo's director and dispatcher); «Вернуть» — as every refund */
 export const mayCredit = (serverRole: string | null | undefined, mode: "cloud" | "demo", appRole?: string): boolean =>
-  mode === "demo" ? appRole === "director" || appRole === "office" : serverRole === "owner" || serverRole === "admin" || serverRole === "office";
+  mode === "demo" ? appRole === "director" || appRole === "dispatcher" : serverRole === "owner" || serverRole === "admin" || serverRole === "office";
 export const mayRefundCredit = mayRefund;
 
 /** what is left of a credit note to refund or credit */
@@ -289,7 +289,22 @@ export function withCreditsBack<T extends CreditDb>(db: T, invoiceId: string): T
   };
 }
 
-/** #5161 part 4: an invoice the server has not answered (no number yet) that a refund is taken off: what is due is this phone's count — the
- *  client is told no sum till the server's. The demo has no server: always sure */
-export const dueNotSure = (db: CreditsDb, inv: Invoice, mode: "cloud" | "demo"): boolean =>
-  mode === "cloud" && !inv.number && ((inv.creditHereCents ?? 0) > 0 || nextInvoiceCredit(db, inv, invoiceOwes(inv)).cents > 0);
+/** the client of a job: its own, else its property's */
+export const jobClient = (db: Pick<Partial<DB>, "properties">, job: Pick<Job, "customerId" | "propertyId"> | undefined): string | undefined =>
+  job?.customerId ?? db.properties?.find((p) => p.id === job?.propertyId)?.customerId;
+
+/** what a new invoice of this job takes off itself (0 — nothing, or no such client) */
+export const nextCreditOf = (db: CreditsDb & Pick<DB, "jobs" | "properties">, jobId: string, amountCents: number): number => {
+  const customerId = jobClient(db, db.jobs.find((j) => j.id === jobId));
+  return customerId && amountCents > 0 ? nextInvoiceCredit(db, { customerId, jobId }, amountCents).cents : 0;
+};
+
+/** what is left of the notes an invoice of this job would take, whatever its sum */
+export const nextCreditLeft = (db: CreditsDb, of: { customerId: string; jobId: string }): number => nextInvoiceCredit(db, of, Number.MAX_SAFE_INTEGER).cents;
+
+/** #5161 part 4: an invoice the server has not answered (no number yet): the refund it takes off may be one this phone does not know (a minus
+ *  agreed on another phone, or here with no network) — the client is told no sum till the server's word. `credit` — a refund is known to come
+ *  off it, the text says so; `plain` — not known, nothing is said of one. null — sure (the demo has no server) */
+export type DueNotSure = "credit" | "plain" | null;
+export const dueNotSure = (db: CreditsDb, inv: Invoice, mode: "cloud" | "demo"): DueNotSure =>
+  mode === "demo" || inv.number ? null : (inv.creditHereCents ?? 0) > 0 || nextInvoiceCredit(db, inv, invoiceOwes(inv)).cents > 0 ? "credit" : "plain";

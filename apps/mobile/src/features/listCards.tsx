@@ -16,7 +16,7 @@ import type { Estimate, Invoice, Lead, Payment } from "@/data/types";
 import { estimateStatusView } from "@/features/estimateStatus";
 import { estimateListAmount } from "@/features/estimateDoc";
 import { estimateSigns, invoiceSigns, leadSigns } from "@/features/listSigns";
-import { invoiceBalance, invoiceStatusView } from "@/features/invoiceStatus";
+import { invoiceBalance, invoiceStatusView, moneyIn, paidPartWords } from "@/features/invoiceStatus";
 import { estimateGroup } from "@/features/listGroups";
 import { leadStatusView, needsNextStep, openTasks, sourceName, waitingMinutes, waitStatus } from "@/features/leads";
 import { ListCard, type CardSign } from "@/ui/listCard";
@@ -175,8 +175,8 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       // #4591 (DS §12.12 «Рамка срочности»): no coloured edge in a list row — the sign's icon and word say it
       edge={null}
       facts={{ num: i.number, phone: c?.phone, email: c?.phone ? undefined : c?.email, addr, work: what || undefined, due: open ? day(i.dueDate) : undefined }}
-      figures={open && !i.amountHidden ? [...(hidesPrices(role) ? [] : [{ label: t("card.fig.total"), value: money(i.totalCents) }]), { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
-      progress={open && !i.amountHidden && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}
+      figures={open && !i.amountHidden ? [...(hidesPrices(role) ? [] : [{ label: t("card.fig.total"), value: money(i.totalCents) }]), { label: t("st.paid"), value: money(moneyIn(i)) }] : undefined}
+      progress={open && !i.amountHidden && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: paidPartWords(i, t as never, money).join(" · ") } : undefined}
       // contact buttons only open the phone / map / mail: nothing is written for an invoice
       contact={{ phone: c?.phone, email: c?.email, addr }}
       // secondary: the one accent of the screen stays the main action of the screen
