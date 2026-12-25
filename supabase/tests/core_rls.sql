@@ -30613,11 +30613,11 @@ select tst.t809(:'t809_f') as t809_j \gset
 select public.portal_estimate('tok_t809_0123456789abcdef') as t809_page \gset
 reset role;
 select tst.ok(tst.keys(:'t809_j') = 'closed_at,credited,credits,due_date,id,kind,number,paid,payments,sent_at,title,total', 'T809 signed: the new keys beside the old');
-select tst.ok((select string_agg(tst.keys(x), ' / ') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) = 'at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note / at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note',
+select tst.ok((select string_agg(tst.keys(x), ' / ') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) = 'at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note,refunds / at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note,refunds',
               'T809 С4, С5 two payments, exactly these keys: on its way, failed, returned and voided are not there');
 select tst.ok((select jsonb_agg(x - 'at') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) =
-              '[{"cents": 30000, "method": "check", "refunded": 0, "method_label": null, "refunded_note": 0, "receipt_number": "RCT-8091", "refund_on_way": 0, "demo": false},
-                {"cents": 50000, "method": "other", "refunded": 0, "method_label": "Binance", "refunded_note": 0, "receipt_number": "RCT-8092", "refund_on_way": 0, "demo": false}]', 'T809 С1 the money by days, the oldest first');
+              '[{"cents": 30000, "method": "check", "refunded": 0, "method_label": null, "refunded_note": 0, "receipt_number": "RCT-8091", "refund_on_way": 0, "demo": false, "refunds": []},
+                {"cents": 50000, "method": "other", "refunded": 0, "method_label": "Binance", "refunded_note": 0, "receipt_number": "RCT-8092", "refund_on_way": 0, "demo": false, "refunds": []}]', 'T809 С1 the money by days, the oldest first');
 select tst.ok(:'t809_page' !~* 'secret|CHECK-7781|REF-7782|R01-T809|VOID-T809|fee|received_by|reference|needs_review|dispute'
               and position(tst.co_id('809', 'd1')::text in :'t809_page') = 0 and position(tst.co_id('809', '12')::text in :'t809_page') = 0, 'T809 С5 nothing of the office on the whole page');
 select tst.ok(:'t809_j'::jsonb -> 'closed_at' = 'null' and :'t809_j'::jsonb -> 'credits' = '[]' and :'t809_j'::jsonb ->> 'credited' = '0' and :'t809_j'::jsonb ->> 'sent_at' is not null
@@ -30786,5 +30786,46 @@ select tst.ok(not has_function_privilege('authenticated', 'app.client_invoice_mo
               and has_function_privilege('anon', 'public.portal_estimate(text)', 'execute'), 'T809 С8 the helpers are nobody''s, the page answers');
 rollback;
 \echo 'T809 the client''s page says what came of each invoice ok'
+
+-- ---------------------------------------------------------------- T810 (20261226400000, #5205): the day of each refund for the client
+begin;
+select tst.co_fix('809', true, 100000);
+select tst.set_token(tst.co_id('809', '51'), 'tok_t810_0123456789abcdef');
+select tst.co_inv('809', 'final', 100000) as t810_f \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_at) values
+  (tst.co_id('809', 'd1'), tst.co_id('809', '01'), :'t810_f', tst.co_id('809', '21'), 'cash', 40000, 'succeeded', 'key-t810-1', '2026-11-02 18:00+00'),
+  (tst.co_id('809', 'd2'), tst.co_id('809', '01'), :'t810_f', tst.co_id('809', '21'), 'check', 30000, 'succeeded', 'key-t810-2', '2026-11-03 18:00+00'),
+  (tst.co_id('809', 'd3'), tst.co_id('809', '01'), :'t810_f', tst.co_id('809', '21'), 'cash', 10000, 'succeeded', 'key-t810-3', '2026-11-04 18:00+00');
+insert into public.companies (id, name) values (tst.co_id('810', '01'), 'T810 other');
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('809', '51');
+insert into public.refunds (company_id, payment_id, amount_cents, status, reason, stripe_refund_id, idempotency_key, method, tax_cents, net_cents, created_at, created_by) values
+  (tst.co_id('809', '01'), tst.co_id('809', 'd1'), 5000, 'pending', 'SECRET-T810', 're_t810a', 'key-t810-r1', 'cash', 0, 5000, '2026-11-09 18:00+00', tst.co_id('809', '11')),
+  (tst.co_id('809', '01'), tst.co_id('809', 'd1'), 2000, 'succeeded', null, null, 'key-t810-r2', 'cash', 0, 2000, '2026-11-06 18:00+00', tst.co_id('809', '11')),
+  (tst.co_id('809', '01'), tst.co_id('809', 'd1'), 700, 'pending', null, null, 'key-t810-r3', 'cash', 0, 700, '2026-11-10 18:00+00', null),
+  (tst.co_id('809', '01'), tst.co_id('809', 'd1'), 800, 'failed', null, 're_t810b', 'key-t810-r4', 'cash', 0, 800, '2026-11-11 18:00+00', null),
+  (tst.co_id('809', '01'), tst.co_id('809', 'd2'), 900, 'succeeded', null, null, 'key-t810-r5', 'check', 0, 900, '2026-11-12 18:00+00', null),
+  -- С6: the usual one — the rows give exactly what was given back; a row of another company on the same payment is not told
+  (tst.co_id('809', '01'), tst.co_id('809', 'd3'), 1500, 'succeeded', null, null, 'key-t810-r6', 'cash', 0, 1500, '2026-11-13 18:00+00', null),
+  (tst.co_id('809', '01'), tst.co_id('809', 'd3'), 2500, 'succeeded', null, null, 'key-t810-r7', 'cash', 0, 2500, '2026-11-14 18:00+00', null),
+  (tst.co_id('810', '01'), tst.co_id('809', 'd3'), 100, 'succeeded', null, null, 'key-t810-r8', 'cash', 0, 100, '2026-11-15 18:00+00', null);
+update public.payments set refunded_cents = 4000, status = 'partially_refunded' where id = tst.co_id('809', 'd3');
+-- С1: $20.00 done, $50.00 on its way, and $10.00 given back before the rows were kept; С3: the second payment's row gives more than it has
+update public.payments set refunded_cents = 8000, status = 'partially_refunded' where id = tst.co_id('809', 'd1');
+update public.payments set refunded_cents = 600, status = 'partially_refunded' where id = tst.co_id('809', 'd2');
+set session_replication_role = origin;
+set role anon;
+select public.portal_estimate('tok_t810_0123456789abcdef') as t810_p \gset
+reset role;
+select :'t810_p'::jsonb -> 'invoices' -> 0 -> 'payments' as t810_j \gset
+select tst.ok((select string_agg(((x ->> 'at')::timestamptz at time zone 'UTC')::date || ' ' || (x ->> 'cents') || ' ' || (x ->> 'on_way'), ', ' order by n) from jsonb_array_elements(:'t810_j'::jsonb -> 0 -> 'refunds') with ordinality q(x, n))
+              = '2026-11-06 2000 false, 2026-11-09 5000 true', 'T810 С1 each refund off the payment by its day, the oldest first; not taken by Stripe yet and failed — not there');
+select tst.ok(:'t810_j'::jsonb -> 0 ->> 'refunded' = '8000' and :'t810_j'::jsonb -> 0 ->> 'refund_on_way' = '5000', 'T810 С2 an old refund without a row stays in the sum, without a day');
+select tst.ok(:'t810_j'::jsonb -> 1 -> 'refunds' = '[]' and :'t810_j'::jsonb -> 1 ->> 'refunded' = '600', 'T810 С3 rows that give more than the payment gave back: no days');
+select tst.ok((select jsonb_agg(x -> 'cents') from jsonb_array_elements(:'t810_j'::jsonb -> 2 -> 'refunds') x) = '[1500, 2500]', 'T810 С6 the rows give all of it: each by its day; another company''s row is not there');
+select tst.ok(tst.keys(:'t810_j'::jsonb -> 0 -> 'refunds' -> 0) = 'at,cents,on_way' and :'t810_p' !~ 'SECRET-T810|re_t810|key-t810', 'T810 С4 the day and the sum only: no reason, no id, no key');
+select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T810 С5 the helper is still nobody''s');
+rollback;
+\echo 'T810 the day of each refund on the client''s page ok'
 
 \echo 'ALL TESTS PASSED'
