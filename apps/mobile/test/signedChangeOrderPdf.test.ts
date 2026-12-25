@@ -37,7 +37,7 @@ describe("unit:signedChangeOrderPdf", () => {
     expect(h).toContain("<svg viewBox=\"0 0 400 160\"");
     // 04:30 UTC on the 10th is still the 9th in New York
     expect(h).toContain("Signed 12/09/2026 by Ann &lt;b&gt;Client&lt;/b&gt;");
-    expect(h).toMatch(/Electronic signature · 12\/09\/2026 11:30\sPM/);
+    expect(h).toMatch(/>12\/09\/2026<.*Electronic signature<.*Date · 11:30\sPM</);
     expect(h).not.toContain("12/05/2026");
     expect(h).not.toContain("<b>Client</b>");
     expect(h).not.toContain("12/10/2026");

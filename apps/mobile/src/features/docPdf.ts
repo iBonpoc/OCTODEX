@@ -298,11 +298,11 @@ export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrde
   // where it was signed — only when the approval itself was that signature (a signature added after a «yes» by word: not told)
   const how = `${t("est.pdf.eSignature")}${d.approvalMethod === "on_site" ? ` · ${t("est.pdf.onSite")}` : ""}`;
   const consent = copy.consentText ?? (copy.consent ? t("doc.co.consentGiven") : "");
-  // one signer: how and when stand under the drawing — a record of one row would only repeat the name and send the signature to a page alone
-  const under = [t("doc.clientSig", { name: copy.signerName }), `${how} · ${day} ${docTime(copy.signedAt, tz)}`].map(esc).join("<br>");
+  // one signer: how stands under the drawing, the hour under the day — a record of one row would only repeat the name and send the signature to a page alone
+  const under = [t("doc.clientSig", { name: copy.signerName }), how].map(esc).join("<br>");
   const end = `<div class="end">${block(
     t("doc.approval"),
-    `<p>${esc(t("chg.signConsent"))}</p>${consent ? `<div class="txt">${esc(consent)}</div>` : ""}<div class="sigs"><div class="sig"><div class="ln">${drawn}</div><div class="ln">${esc(day)}</div><div class="s">${under}</div><div class="s">${esc(t("portal.date"))}</div></div></div>`,
+    `<p>${esc(t("chg.signConsent"))}</p>${consent ? `<div class="txt">${esc(consent)}</div>` : ""}<div class="sigs"><div class="sig"><div class="ln">${drawn}</div><div class="ln">${esc(day)}</div><div class="s">${under}</div><div class="s nw">${esc(`${t("portal.date")} · ${docTime(copy.signedAt, tz)}`)}</div></div></div>`,
   )}</div>`;
   return changeOrderPaper(
     {
