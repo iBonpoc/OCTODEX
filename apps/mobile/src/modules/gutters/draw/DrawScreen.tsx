@@ -581,7 +581,7 @@ function DrawCanvas() {
       ...sc.ds.flatMap((x): FitLabel[] => {
         const own = d.downspouts.find((q) => q.id === x.id), run = own && d.runs.find((r) => r.id === own.runId), len = run && dsLenText(own, run.attrs);
         if (!len || x.outlet) return [];
-        const w = textWidth(`${x.text} · ${len}`, LABEL_FONT, dt.labelGap), knee = x.elbows + x.offsets ? DS_MARK_R : 0, up = upright(run);
+        const w = textWidth(`${x.text} · ${len}`, LABEL_FONT, dt.labelGap), knee = x.elbows + x.offsets ? DS_MARK_R + space[2] : 0, up = upright(run);
         const byCorner = up && sc.corners.some((k) => Math.hypot(k.at[0] - x.at[0], k.at[1] - x.at[1]) < 2 * DS_MARK_R), out = byCorner ? (w + knee) / 2 + dt.dsR : 0;
         return [{ at: toPlan(v0, x.at), off: [x.out[0] * out, x.out[1] * out], w: byCorner || !up ? w + (up ? knee : 0) : w + 2 * knee, h: 2 * DS_MARK_R + (up ? 0 : 2 * knee) }];
       }),
@@ -593,8 +593,11 @@ function DrawCanvas() {
     const judge = (v: PlanView) => {
       const x = fitSceneRef.current?.(d, v, s, th), off = space[3] - 1;
       const have = new Set(x?.labels.filter((l) => l.id.startsWith("len:")).map((l) => l.id));
-      const marked = x?.ds.filter((q) => { if (!q.pill) return false; const at = th ? toOuter(th, s.w / 2, s.h / 2, q.at[0], q.at[1]).x : q.at[0]; return at - DS_MARK_R - q.pill.more[0] >= off && at + DS_MARK_R + q.pill.more[1] <= s.w - off; }).length ?? 0;
-      const close = x?.labels.filter((l) => { const at = th ? toOuter(th, s.w / 2, s.h / 2, l.x, l.y).x : l.x; return at - l.w / 2 < off || at + l.w / 2 > s.w - off; }).length ?? 0;
+      const xOf = (q: readonly [number, number]) => (th ? toOuter(th, s.w / 2, s.h / 2, q[0], q[1]).x : q[0]);
+      const inside = (at: number, l: number, r: number) => at - l >= off && at + r <= s.w - off;
+      const marked = x?.ds.filter((q) => q.pill && inside(xOf(q.at), DS_MARK_R + q.pill.more[0], DS_MARK_R + q.pill.more[1])).length ?? 0;
+      const kneeAt = (q: NonNullable<typeof x>["ds"][number], way: 1 | -1) => (q.elbows + q.offsets && Math.round(th ? toOuter(th, 0, 0, q.out[0], q.out[1]).x : q.out[0]) === way ? DS_MARK_R + dt.runW : 0);
+      const close = (x?.labels.filter((l) => !inside(xOf([l.x, l.y]), l.w / 2, l.w / 2)).length ?? 0) + (x?.ds.filter((q) => !inside(xOf(q.at), DS_MARK_R + (q.pill?.more[0] ?? 0) + kneeAt(q, -1), DS_MARK_R + (q.pill?.more[1] ?? 0) + kneeAt(q, 1))).length ?? 0);
       return { v, have, marked, close };
     };
     const better = (a: ReturnType<typeof judge>, b: ReturnType<typeof judge>) => a.have.size - b.have.size || b.close - a.close || a.marked - b.marked || a.v.k - b.v.k * 1.001;
@@ -602,6 +605,8 @@ function DrawCanvas() {
     let best = judge(made(tight, words));
     const take = (v: PlanView) => { const x = judge(v); if (better(x, best) > 0) best = x; };
     if (marks.length && fitSceneRef.current) take(made(tight, [...words, ...marks]));
+    // a mark still too near the edge: a little smaller, while every length said is still said
+    if (fitSceneRef.current) for (let step = tight + space[1]; step <= 0 && best.close; step += space[1]) take(made(step, words));
     // the words are counted at one scale, and a crowded house (one storey inside the other, 14 marks) moves them far off its walls there: the plain margins are tried too
     if (best.have.size < d.runs.length && fitSceneRef.current) for (let step = tight; step <= space[8] && best.have.size < d.runs.length; step += space[2]) take(made(step, []));
     if (best.have.size < d.runs.length && fitSceneRef.current) {
@@ -1012,15 +1017,15 @@ function DrawCanvas() {
       const p = plan(...pt(e));
       // «Где левый End Cap?»: the nearer end within a finger of the tap is the left one (not the lift of the stroke that drew it)
       const ask = askRef.current;
-      if (ask && !liftTap.current && Date.now() - drawnAt.current.at > motion.doubleTapMs) {
+      if (ask && !liftTap.current) {
         const r = d.runs.find((x) => x.id === ask.id)!;
         const [da, db] = [r.a, r.b].map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])) as [number, number];
-        if (Math.min(da, db) <= tolIn() * 2) {
+        if (Math.min(da, db) > tolIn()) setAskCap(null);
+        else if (Date.now() - drawnAt.current.at > motion.doubleTapMs) {
           lastTap.current = null;
           ask.answer(da <= db ? 0 : 1);
           return;
         }
-        setAskCap(null);
       }
       // a tap on a label opens what it says (founder 09.11): a length → its length, a corner → the corner, the
       // fittings word over a downspout → its menu
@@ -2137,7 +2142,7 @@ function DrawCanvas() {
     >
       <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} label={t("mod.gutters.draw.line")} selected={tool === "line"} a11y={tool === "line" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.line") }) : undefined} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
       <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} a11y={tool === "ds" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.downspout") }) : undefined} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
       <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
       {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
           the accuracy mark at the top */}
@@ -2301,6 +2306,7 @@ function DrawCanvas() {
   const house3 = useMemo(() => (on3 ? houseOf(settled, elbowRules) : null), [on3, settled, elbowRules]); // eslint-disable-line react-hooks/exhaustive-deps
   const home3 = useMemo(() => (house3 ? bestLook(house3.parts, turnRad) : firstLook(turnRad)), [house3, turnRad]);
   const three = !on3 ? null : look === "home" ? home3 : look;
+  const storyAt = (r: Drawing["runs"][number]) => Math.min(4, Math.max(1, Number(r.attrs.story) || 1));
   const text3 = (p: Picked) => {
     const x = p.kind === "ds" ? drawing.downspouts.find((d) => d.id === p.id) : undefined;
     const r = drawing.runs.find((q) => q.id === (x ? x.runId : p.id));
@@ -2310,17 +2316,21 @@ function DrawCanvas() {
       return [fmtLen(runLengthIn(r), ch.lenFormat), g === 1 ? t("mod.gutters.guard.word") : g ? `${t("mod.gutters.guard.word")} ${fmtLen(g * runLengthIn(r), ch.lenFormat)}` : ""].filter(Boolean).join(" · ");
     }
     const { elbows } = fittingsOf(x, r, elbowRules);
-    return [t("mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }), dsLenText(x, r.attrs), elbows ? t(elbows === 1 ? "mod.gutters.three.elbow" : "mod.gutters.three.elbows", { n: elbows }) : ""].filter(Boolean).join(" · ");
+    return [t("mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }), storyAt(r) > 1 ? t("mod.gutters.story", { n: storyAt(r) }) : "", dsLenText(x, r.attrs), elbows ? t(elbows === 1 ? "mod.gutters.three.elbow" : "mod.gutters.three.elbows", { n: elbows }) : ""].filter(Boolean).join(" · ");
   };
-  /** what is drawn, in feet, and what each colour is (#5149): the icon and the word in the part's colour; a guard only when there is one */
+  /** what is drawn, in feet, and what each colour is (#5149): the icon and the word in the part's colour, a gutter's in its storey's; a guard only when there is one */
   const guardFt = guardFeet(drawing.runs);
+  const levels = [...new Set(drawing.runs.map(storyAt))].sort();
   const legend = (gutterFt: number, pipeFt: number | null) => {
     const rows = [
-      { key: "gutter" as const, icon: lineIcon, n: gutterFt, color: c.drawing.part.run },
-      ...(pipeFt === null ? [] : [{ key: "downspout" as const, icon: dsIcon, n: pipeFt, color: c.drawing.part.ds }]),
-      ...(guardFt ? [{ key: "guard" as const, icon: "guard" as const, n: guardFt, color: c.drawing.part.guard }] : []),
+      // one storey — «gutter 140′»; more — each in its own colour and word: «эт 1 172′», «эт 2 72′» (the icon says it is a gutter)
+      ...(levels.length > 1
+        ? levels.map((n) => ({ key: `story${n}`, icon: lineIcon, color: c.drawing.story[n - 1], text: t("mod.gutters.legend.story", { s: n, n: gutterFeet({ ...drawing, runs: drawing.runs.filter((r) => storyAt(r) === n) }) }) }))
+        : [{ key: "gutter", icon: lineIcon, color: c.drawing.story[(levels[0] ?? 1) - 1], text: t("mod.gutters.legend.gutter", { n: gutterFt }) }]),
+      ...(pipeFt === null ? [] : [{ key: "downspout", icon: dsIcon, color: c.drawing.part.ds, text: t("mod.gutters.legend.downspout", { n: pipeFt }) }]),
+      ...(guardFt ? [{ key: "guard", icon: "guard" as const, color: c.drawing.part.guard, text: t("mod.gutters.legend.guard", { n: guardFt }) }] : []),
     ];
-    return <View testID="draw-legend" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: rows.length > 2 ? space[1] : space[2], flexShrink: 1, minWidth: 0 }}>{rows.map((x) => <PlateStat key={x.key} icon={x.icon} color={x.color} text={t(`mod.gutters.legend.${x.key}`, { n: x.n })} />)}</View>;
+    return <View testID="draw-legend" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: rows.length > 2 ? space[1] : space[2], flexShrink: 1, minWidth: 0 }}>{rows.map((x) => <PlateStat key={x.key} icon={x.icon} color={x.color} text={x.text} />)}</View>;
   };
   const legendA11y = t("mod.gutters.draw.summaryA11y", { g: gutterFeet(settled), d: settled.downspouts.filter((x) => !x.outletOnly).length, p: Math.round(pipeFeet(settledParts)) });
   const threeTop = lay.current.header + space[2] + component.button.phone;
@@ -2350,7 +2360,7 @@ function DrawCanvas() {
               {gA && gB ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                   <Svg width={size.w} height={size.h}>
-                    <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.drawing.part.run} strokeWidth={dt.runWSel} strokeLinecap="round" strokeDasharray={`${dt.runWSel * 2} ${dt.runWSel}`} />
+                    <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.drawing.story[story - 1]} strokeWidth={dt.runWSel} strokeLinecap="round" strokeDasharray={`${dt.runWSel * 2} ${dt.runWSel}`} />
                   </Svg>
                 </View>
               ) : null}
@@ -2585,7 +2595,9 @@ function DrawCanvas() {
             <T v="caption" w="semibold">{t("mod.gutters.ask.left")}</T>
             <T v="caption" tone="mut">{t("mod.gutters.ask.hint")}</T>
           </View>
-        ) : showPlate || showChecks ? (
+        ) : null}
+        {/* the plate stays under the question: it does not hold up the way to the length, the downspouts and the estimate */}
+        {showPlate || showChecks ? (
           <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
             {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool; a picked corner — its window), on «Проверить N» — the checks */}
@@ -2620,7 +2632,7 @@ function DrawCanvas() {
               </SummaryPlate>
             ) : null}
             {/* the face side of the picked gutter, changed later by one press (#5149): the same step as «Сменить сторону лица» of an end's window */}
-            {selCaps && !flat ? (
+            {!askFor && selCaps && !flat ? (
               <SummaryPlate testID="draw-swap-lr" onPress={() => flipNow(selCaps.id, selCaps.end)} label={t("mod.gutters.ask.swap")}>
                 <PlateStat icon="repeat" text={t("mod.gutters.ask.swap")} />
               </SummaryPlate>

@@ -58,7 +58,7 @@ function kneePath(d: SceneDs, r: number, tr: number): string {
   if (d.offsets) step(1, 0);
   return pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join("");
 }
-const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, tr = 0 }: { d: SceneDs; elbow: string; color: string; fill: string; /** its number and length: `surf` — ≥ 4.5:1 on every storey (`bg` on the light storey 2 is 4.49) */ word: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
+const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, stripe, tr = 0 }: { d: SceneDs; elbow: string; /** its storey's colour, from the 2nd up: a stripe on each side (the founder 24.12) */ stripe?: string; color: string; fill: string; /** its number and length: `surf` — ≥ 4.5:1 on every storey (`bg` on the light storey 2 is 4.49) */ word: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
   const [x, y] = d.at;
   // picked up (#1272): the mark itself is bigger; an outlet only (#4160) — the same shape, small, its «O1» a label beside it
   const r = (d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R) * (d.outlet ? OUTLET : 1);
@@ -72,6 +72,10 @@ const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, tr = 0 
     <G id={`ds-${d.id}`}>
       {d.elbows + d.offsets ? <Path id={`elbow-${d.id}`} d={kneePath(d, r, tr)} stroke={elbow} strokeWidth={drawing.runW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
       <Path id={`mark-${d.id}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={dsMarkPath(d.kind, x, y, r, d.alongX, p?.more)} fill={hollow ? fill : color} stroke={edge ? halo : off ? color : fill} strokeWidth={edge ? drawing.labelGap : drawing.runW / 2} strokeDasharray={dash} strokeLinejoin="round" />
+      {stripe && !d.outlet ? [-1, 1].map((s) => {
+        const u = x + s * (r + drawing.dsStripeGap + drawing.dsStripeW / 2) + (s < 0 ? -(p?.more[0] ?? 0) : p?.more[1] ?? 0);
+        return <Path key={s} id={`stripe-${d.id}-${s}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={`M${u} ${y - r}V${y + r}`} stroke={hollow ? color : stripe} strokeWidth={drawing.dsStripeW} fill="none" />;
+      }) : null}
       {/* «D1» inside (founder 08.11): the number, not an arrow */}
       {d.outlet ? null : <SvgText x={tx} y={y + fs * 0.35} fontSize={fs} fontFamily={font.families.semibold} fill={hollow ? color : word} textAnchor="middle" transform={`rotate(${tr} ${x} ${y})`}>
         {p?.text ?? d.text}
@@ -159,7 +163,7 @@ export const LABEL_FONT = FS;
 
 export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the words are turned back by it */ turnDeg?: number }) {
   const { c } = useTheme();
-  const part = c.drawing.part;
+  const part = c.drawing.part, ofStory = (n: number) => c.drawing.story[n - 1] ?? c.drawing.story[0];
   const of = (color: string, x: { work: PartWork }) => (x.work === "remove" ? part.remove : color);
   const tr = turnDeg ? -turnDeg : 0;
   return (
@@ -167,18 +171,18 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
     // side and its coordinates the same (the viewBox starts at −pad): a turned canvas has no empty corners
     <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={pad ? { position: "absolute", left: -pad, top: -pad } : undefined} testID={testID}>
       {scene.runs.map((r) => (
-        <RunLine key={r.id} r={r} color={of(part.run, r)} halo={c.drawing.node} guard={part.guard} old={part.remove} />
+        <RunLine key={r.id} r={r} color={of(ofStory(r.story), r)} halo={c.drawing.node} guard={part.guard} old={part.remove} />
       ))}
       {/* the picked one last: its length lies over a neighbour's mark, not under it (#5234) */}
       {[...scene.ds].sort((a, b) => +a.selected - +b.selected).map((d) => (
-        <DsMark key={d.id} d={d} color={of(d.outlet ? part.fitting : part.ds, d)} elbow={part.fitting} fill={c.bg} word={c.surf} halo={c.drawing.node} tr={tr} />
+        <DsMark key={d.id} d={d} color={of(d.outlet ? part.fitting : part.ds, d)} elbow={part.fitting} {...(d.story > 1 ? { stripe: ofStory(d.story) } : {})} fill={c.bg} word={c.surf} halo={c.drawing.node} tr={tr} />
       ))}
       {/* over the downspouts' marks: one put 2 ft from a corner hid the corner's diamond (#5149) */}
       {scene.corners.map((k) => (
         <CornerMark key={k.id} k={k} color={of(part.fitting, k)} fill={c.bg} halo={c.drawing.node} />
       ))}
       {scene.caps.map((k) => (
-        <CapMark key={k.id} k={k} color={of(part.fitting, k)} halo={c.drawing.node} tr={tr} />
+        <CapMark key={k.id} k={k} color={of(ofStory(k.story), k)} halo={c.drawing.node} tr={tr} />
       ))}
       {scene.labels.map((l) => (
         <Label key={l.id} l={l} bg={c.ov} ink={c.ink} tr={tr} />

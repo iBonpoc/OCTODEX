@@ -162,8 +162,11 @@ describe.each(names)("%s drawing canvas (founder О3: storeys by colour + «эт
     for (const [k, x] of Object.entries(p)) for (const s of Object.values(canvas)) expect(ratio(parse(x), s), k).toBeGreaterThanOrEqual(3);
     expect(ratio(parse(c.surf), parse(p.ds))).toBeGreaterThanOrEqual(4.5);
     // the plate's words («gutter 220′»)
-    for (const k of ["run", "ds", "guard"] as const) expect(ratio(parse(p[k]), canvas.card), k).toBeGreaterThanOrEqual(4.5);
-    const all = Object.entries(p);
+    for (const [k, x] of [["ds", p.ds], ["guard", p.guard], ...c.drawing.story.map((x, i) => [`story${i + 1}`, x])] as [string, string][]) expect(ratio(parse(x), canvas.card), k).toBeGreaterThanOrEqual(4.5);
+    // a guard is told by its ticks, in the neutral of the fittings (the coordinator 24.12)
+    expect(p.guard).toBe(p.fitting);
+    const { guard: _, ...own } = p;
+    const all = [...Object.entries(own), ...c.drawing.story.map((x, i) => [`story${i + 1}`, x] as const)];
     all.forEach(([a, x], i) => {
       for (const [b, y] of all.slice(i + 1)) expect(deltaE(x, y), `${a} vs ${b}`).toBeGreaterThanOrEqual(8);
       for (const sn of ["warn", "bad"] as const) for (const part of ["fill", "text"] as const) expect(deltaE(x, c.status[sn][part]), `${a} vs ${sn}`).toBeGreaterThanOrEqual(8);

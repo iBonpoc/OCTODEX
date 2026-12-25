@@ -515,9 +515,11 @@ export interface GroundGradient {
   stops: { offset: number; color: string }[];
 }
 
-/** the drawing by part (#5149, the founder 24.12: «чтобы как-то элементы отличались по цвету»): a colour says the part, its form says it too; `fitting` —
- *  elbow, outlet, corner, end cap (told apart by form); `remove` — it only comes off, dashed. A storey is a word, «эт 2» */
-export interface PartColors { run: string; ds: string; fitting: string; guard: string; remove: string }
+/** the drawing by part (#5149, the founder 24.12: «чтобы как-то элементы отличались по цвету»): a colour says the part, its form says it too; a line
+ *  and its end caps are in the colour of their storey (`drawing.story`, the founder 24.12: «выделить второй этаж тоже каким-то цветом»), with the word «эт 2»;
+ *  `ds` — a downspout of any storey, from the 2nd up with two stripes of the storey it comes from (`dsStripeW`, `dsStripeGap`); `guard` — the neutral of the
+ *  fittings, told by its ticks; `fitting` — elbow, outlet, corner (told apart by form); `remove` — it only comes off, dashed */
+export interface PartColors { ds: string; fitting: string; guard: string; remove: string }
 export interface ThemeColors {
   page: string;
   bg: string;
@@ -664,7 +666,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#5E3E40", text: "#FF817A", on: "#FF9A95" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
-    drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF8FD0", "#D59BFF", "#7CEBC6"], part: { run: "#7FD4FF", ds: "#FF8FD0", fitting: "#F4F5F7", guard: "#7CEBC6", remove: "#B3B6BE" } },
+    drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
     tape: { value: "#FF817A" },
   },
   light: {
@@ -715,7 +717,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
-    drawing: { node: "#111215", story: ["#0B6290", "#A0327A", "#7A3DB8", "#0B6E50"], part: { run: "#0B6290", ds: "#8A0F5E", fitting: "#111215", guard: "#00695F", remove: "#42454B" } },
+    drawing: { node: "#111215", story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
     tape: { value: "#B10011" },
   },
 };
@@ -864,7 +866,7 @@ export const print = {
  *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
  *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
  *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 12, guardTickW: 2, guardTickLen: 14, removeDash: 6, removeGap: 4, removeW: 2, behindW: 2, behindDash: 4, behindGap: 3, guessOpacity: 0.55, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 2, behindDash: 4, behindGap: 3, guessOpacity: 0.55, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

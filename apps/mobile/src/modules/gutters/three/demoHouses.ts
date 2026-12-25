@@ -1,6 +1,6 @@
 /**
- * The 3D trial (not for main): thirteen houses to look at (the founder 24.12: «Хочу разные варианты чертежей домов и гатерсов, чтобы посмотреть
- * все») — in the module's list by name, each at /module/gutters/draw?m=gm-demo-h01 … h13, in volume with &view=3d. A downspout for every started
+ * The 3D trial (not for main): fifteen houses to look at (the founder 24.12: «Хочу разные варианты чертежей домов и гатерсов, чтобы посмотреть
+ * все») — in the module's list by name, each at /module/gutters/draw?m=gm-demo-h01 … h15, in volume with &view=3d. A downspout for every started
  * 40′ of a line of gutters. Not linked to any demo client: no client, lead or estimate changes by them.
  */
 import type { DictKey } from "@/i18n/ru";
@@ -8,7 +8,7 @@ import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../canvas/model";
 import { sideGuessed } from "../canvas/edit";
 import { houseSides, type Drawing, type P } from "../geometry";
 
-interface Line { story?: number; at: readonly (readonly [number, number])[]; closed?: true; /** its sides that only come off */ off?: readonly number[]; /** downspouts: on the side, feet from its start */ ds: readonly (readonly [number, number])[]; /** they end on the lower roof */ onRoof?: true; /** gutters with a guard on the whole length: these sides, or all */ guard?: readonly number[] | true }
+interface Line { story?: number; at: readonly (readonly [number, number])[]; closed?: true; /** its sides that only come off */ off?: readonly number[]; /** its sides where the old gutter comes off and a new one goes up */ swap?: readonly number[]; /** the house is on the left of each line as it is drawn: said */ left?: true; /** downspouts: on the side, feet from its start */ ds: readonly (readonly [number, number])[]; /** they end on the lower roof */ onRoof?: true; /** gutters with a guard on the whole length: these sides, or all */ guard?: readonly number[] | true }
 
 const HOUSES = {
   h01: [{ at: [[0, 0], [40, 0]], ds: [[0, 38]] }, { at: [[40, 28], [0, 28]], ds: [[0, 38]] }],
@@ -38,6 +38,23 @@ const HOUSES = {
     { story: 2, at: [[47.9, 21], [0.15, 21.5]], ds: [[0, 1.5], [0, 45.5]] },
     { at: [[0, 12.2], [-31.75, 12.6]], ds: [[0, 30]] },
   ],
+  // everything in one drawing (the founder 24.12: «сложный один чертеж дома, необычного… с эркерами… не со всех сторон были гаттерсы… с демонтажом, с частичным. И с
+  // частичными фильтрами»): two storeys with a bay the whole height, a low bay, a wing at 45°, an addition with a jog, a porch; the back wall past the gutter
+  // and three gables have none; the wing — one side replaced, one only comes off; guards on a half
+  h14: [
+    { left: true, story: 2, guard: true, at: [[30, 0], [30, 8], [34, 12], [34, 18], [30, 22], [30, 40]], ds: [[0, 2], [4, 15]] },
+    { left: true, story: 2, at: [[0, 40], [0, 16]], ds: [[0, 11]], onRoof: true },
+    { left: true, guard: [0, 1], at: [[25, 40], [25, 62], [11, 62], [11, 52], [5, 52], [5, 40]], ds: [[1, 7], [4, 8]] },
+    { left: true, at: [[0, 37], [-5, 32], [-5, 23], [0, 18]], ds: [[1, 5]] },
+    { left: true, at: [[30, 26], [37, 26], [37, 34], [30, 34]], ds: [[1, 4]] },
+    { left: true, swap: [0], at: [[4, 0], [-7.25, -11.25]], ds: [[0, 14]] },
+    { left: true, off: [0], at: [[31 / 12, -21.25], [286 / 12, 0]], ds: [[0, 2]] },
+  ],
+  // the four storeys side by side (the founder 24.12: «если это 3-й этаж, например, или 4-й, как это все помечать?»)
+  h15: ([4, 3, 2, 1] as const).flatMap((story, i) => [
+    { left: true as const, story, at: [[i * 18, 0], [i * 18 + 12, 0]] as const, ds: [[0, 6]] as const },
+    { left: true as const, story, at: [[i * 18 + 12, 24], [i * 18, 24]] as const, ds: [[0, 6]] as const },
+  ]),
 } satisfies Record<string, readonly Line[]>;
 export type DemoHouse = keyof typeof HOUSES;
 export const DEMO_HOUSES = Object.keys(HOUSES) as DemoHouse[];
@@ -50,7 +67,7 @@ export function demoHouseOf(h: DemoHouse): Drawing {
   (HOUSES[h] as readonly Line[]).forEach((l, n) => {
     const story = l.story ?? 1, id = (i: number) => `gr-demo-${h}-${n}-${i}`;
     for (let i = 0; i < l.at.length - (l.closed ? 0 : 1); i++)
-      out.runs.push({ id: id(i), a: ft(l.at[i]!), b: ft(l.at[(i + 1) % l.at.length]!), attrs: { ...DEFAULT_RUN_ATTRS, story, ...(l.off?.includes(i) ? { tearOff: true, install: false as const } : {}), ...(l.guard === true || l.guard?.includes(i) ? guardOf(l.at[i]!, l.at[(i + 1) % l.at.length]!) : {}) } });
+      out.runs.push({ id: id(i), a: ft(l.at[i]!), b: ft(l.at[(i + 1) % l.at.length]!), ...(l.left ? { houseSide: "L" as const } : {}), attrs: { ...DEFAULT_RUN_ATTRS, story, ...(l.off?.includes(i) ? { tearOff: true, install: false as const } : l.swap?.includes(i) ? { tearOff: true } : {}), ...(l.guard === true || l.guard?.includes(i) ? guardOf(l.at[i]!, l.at[(i + 1) % l.at.length]!) : {}) } });
     for (const [side, at] of l.ds)
       out.downspouts.push({ ...DEFAULT_DS_ATTRS, dsStyle: "corrugated", id: `gd-demo-${h}-${out.downspouts.length + 1}`, runId: id(side), atIn: at * 12, ...(l.onRoof ? { bottom: { kind: "lower_roof" as const } } : {}) });
   });

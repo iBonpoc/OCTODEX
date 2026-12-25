@@ -1,7 +1,7 @@
 /**
  * The parts of a drawing and what is done to them (#5149, 24.12.2026; the founder: «Я хочу на плане и чтобы и на 3д чтобы как-то элементы отличались по цвету»):
- * one answer for the plan and for the volume. The colour of a part is one table — `themes[t].drawing.part`; the storey is
- * a word («эт 2»), not a colour. Only what the drawing really holds: a downspout knows HOW MANY elbows and offsets it
+ * one answer for the plan and for the volume. The colour of a part is one table — `themes[t].drawing.part`; a gutter and its
+ * end caps have their storey's — `drawing.story`, with the word «эт 2». Only what the drawing really holds: a downspout knows HOW MANY elbows and offsets it
  * has, not where they are. Pure.
  */
 import { dsFittings, type ElbowRules } from "./attrs";

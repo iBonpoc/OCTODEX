@@ -7,6 +7,7 @@
  */
 import { DS_PIECE_IN } from "@octo/estimating-engine";
 import type { DrawnRun, P } from "../geometry";
+import { areaOf, crossesItself } from "./roof";
 
 /** the tape's ±1 ft: a side this far off its line, or not quite parallel to the other, is still that side */
 const TAPE_IN = 12;
@@ -217,6 +218,51 @@ function wingOf(s: Side, story: number, houses: readonly GableHouse[], isLeft: (
   return found.length === 1 ? found[0]! : null;
 }
 
+/** lies on a side of a house that is there: both ends within the tape */
+const atWall = (a: P, b: P, houses: readonly (readonly P[])[]) => houses.some((o) => o.some((p, i) => {
+  const q = next(o, i), u = unit(sub(q, p)), L = len(sub(q, p));
+  return [a, b].every((x) => { const t = dot(sub(x, p), u); return Math.abs(cross(u, sub(x, p))) <= TAPE_IN && t >= -TAPE_IN && t <= L + TAPE_IN; });
+}));
+/**
+ * A line with a bay or a jog in it, alone or with one across from it (h14, the founder 24.12: «с эркерами… не со всех сторон были гаттерсы»): the outline is
+ * closed where there is no gutter. Only plainly: the side without one is square to both gutters it joins — the shorter one's wall goes on straight to it, no
+ * more than its line is long — or it stands at the wall of a house (`walls`). `isLeft` — the house is on the left of the gutter as it is drawn.
+ */
+function ringOf(cs: readonly { points: readonly P[]; runs: readonly DrawnRun[] }[], story: number, others: readonly DrawnRun[], walls: readonly (readonly P[])[], isLeft: (r: DrawnRun) => boolean): GableHouse | null {
+  const same = (p: P, q: P) => len(sub(p, q)) <= 1;
+  // each line walked with the house on the left
+  const ways: P[][] = [];
+  for (const c of cs) {
+    const inside = c.runs.map((r) => {
+      const i = c.points.findIndex((p, k) => k < c.points.length - 1 && ((same(p, r.a) && same(c.points[k + 1]!, r.b)) || (same(p, r.b) && same(c.points[k + 1]!, r.a))));
+      return i < 0 ? null : isLeft(r) === same(c.points[i]!, r.a);
+    });
+    if (inside.some((x) => x === null || x !== inside[0])) return null;
+    ways.push(inside[0] ? [...c.points] : [...c.points].reverse());
+  }
+  const outline: P[] = [], gables: number[] = [], bare: [P, P][] = [];
+  let joins: number | undefined;
+  for (let k = 0; k < ways.length; k++) {
+    const w = ways[k]!, n = ways[(k + 1) % ways.length]!;
+    outline.push(...(k === 0 ? w : w.slice(outline.length && same(outline[outline.length - 1]!, w[0]!) ? 1 : 0)));
+    const a = w[w.length - 1]!, b = n[0]!, u = unit(sub(a, w[w.length - 2]!)), v = unit(sub(n[1]!, b)), g = sub(b, a);
+    if (len(g) <= 1) return null;
+    const wall = atWall(a, b, walls);
+    if (!wall) {
+      if (dot(u, v) > -Math.cos((10 * Math.PI) / 180)) return null;
+      if (len(sub(a, w[w.length - 2]!)) < MIN_DEPTH_IN || len(sub(n[1]!, b)) < MIN_DEPTH_IN) return null; // a short return round a corner
+      const e = dot(g, u), room = Math.max(...[w, n].map((l) => l.slice(1).reduce((s, p, i) => s + len(sub(p, l[i]!)), 0))) / 2;
+      if (Math.abs(e) > room) return null;
+      if (e > TAPE_IN) { const p: P = [a[0] + u[0] * e, a[1] + u[1] * e]; bare.push([a, p]); outline.push(p); gables.push(outline.length - 1); }
+      else if (e < -TAPE_IN) { const p: P = [b[0] + v[0] * e, b[1] + v[1] * e]; bare.push([p, b]); gables.push(outline.length - 1); outline.push(p); }
+      else gables.push(outline.length - 1);
+    } else { joins = outline.length - 1; gables.push(joins); }
+  }
+  if (outline.length < 4 || areaOf(outline) < MIN_DEPTH_IN ** 2 / 2 || crossesItself(outline) || others.some((r) => holds(outline, middle([r.a, r.b])))) return null;
+  const lines: GableHouse["lines"] = new Map(cs.flatMap((c) => c.runs).map((r) => { const d = unit(sub(r.b, r.a)), n: P = [-d[1], d[0]]; return [r.id, { a: r.a, b: r.b, out: isLeft(r) ? [-n[0], -n[1]] : n }]; }));
+  return { story, outline, gables, lines, bare, ...(joins === undefined ? {} : { joins }) };
+}
+
 /** `sideOfRun` — which side of a gutter the house is on, as the drawing shows it */
 export function gableHouses(chains: readonly Chain[], sideOfRun?: (r: DrawnRun) => "L" | "R"): GableHouse[] {
   const out: GableHouse[] = [];
@@ -224,7 +270,8 @@ export function gableHouses(chains: readonly Chain[], sideOfRun?: (r: DrawnRun) 
   const all = chains.flatMap((c) => c.runs);
   const outlines: P[][] = chains.filter((c) => c.closed).map((c) => [...c.points!]);
   const others = (own: readonly DrawnRun[]) => all.filter((r) => !own.includes(r));
-  for (const story of new Set(chains.map((c) => c.story))) {
+  // from the top storey down: a low bay stands at the wall of the house over it
+  for (const story of [...new Set(chains.map((c) => c.story))].sort((a, b) => b - a)) {
     const here = chains.filter((c) => c.story === story);
     const runs = here.flatMap((c) => c.runs);
     const built: P[][] = here.filter((c) => c.closed).map((c) => [...c.points!]);
@@ -252,6 +299,21 @@ export function gableHouses(chains: readonly Chain[], sideOfRun?: (r: DrawnRun) 
       const h = boxOf(p, story, free);
       out.push(h);
       built.push(h.outline);
+    }
+    if (sideOfRun) {
+      const left = (r: DrawnRun) => sideOfRun(r) === "L", taken = new Set(out.flatMap((h) => [...h.lines.keys()]));
+      const loose = here.filter((c) => !c.closed && c.points && !taken.has(c.runs[0]!.id));
+      for (const c of loose.filter((x) => !onOneLine(sideOf(x.runs)))) {
+        if (taken.has(c.runs[0]!.id)) continue;
+        const ring = (cs: Chain[]) => ringOf(cs.map((x) => ({ points: x.points!, runs: x.runs })), story, except(cs.flatMap((x) => x.runs)), out.map((h) => h.outline), left);
+        const two = loose.filter((x) => x !== c && !taken.has(x.runs[0]!.id)).flatMap((x) => { const h = ring([c, x]); return h ? [h] : []; });
+        const h = ring([c]) ?? (two.length === 1 ? two[0]! : null);
+        if (!h) continue;
+        out.push(h);
+        built.push(h.outline);
+        for (const id of h.lines.keys()) taken.add(id);
+        for (const s of [...free]) if (s.runs.some((r) => taken.has(r.id))) free.delete(s);
+      }
     }
     alone.push(...[...free].map((side) => ({ side, story })));
   }

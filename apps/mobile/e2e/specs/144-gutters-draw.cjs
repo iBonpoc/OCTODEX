@@ -112,20 +112,20 @@ exports.run = async (h) => {
   h.expect((await labels()).some((w) => /^D1( ·|$)/.test(w)), "the downspout is «D1» on the canvas");
   await h.shot("drawn");
 
-  // pick the first run; «Этаж» moves it to storey 2 (#4156, founder 10.12; it replaces #1608) — the canvas says «эт 2», the toast says it,
+  // pick the first run; «Этаж» moves it to storey 2 (#4156, founder 10.12; it replaces #1608) — its colour changes, the toast says it,
   // «Вернуть» puts it back on storey 1
   // a tap with «Желоб» picks (#687: no «Выбрать»)
   await pickTool(p, "line");
   await p.mouse.click(x0 + (x1 - x0) * 0.2, y);
   await waitFor(async () => /Gutter/.test(await tid("draw-selected").innerText().catch(() => "")), "picked the run");
-  // #5149: a colour is the part's, the storey is said by the word «эт 2»
-  const saysTwo = async () => /эт 2/.test(await svg().evaluate((e) => e.textContent));
+  const strokes = () => svg().locator("line:not([id^=halo])").evaluateAll((ls) => ls.map((l) => l.getAttribute("stroke")).join());
+  const before = await strokes();
   await tid("draw-story").click();
   await waitFor(async () => /2/.test(await tid("draw-story").innerText()), "the story button says 2 — the picked run's storey");
-  await waitFor(saysTwo, "the picked run says «эт 2»");
+  await waitFor(async () => (await strokes()) !== before, "the picked run takes the colour of storey 2");
   await p.getByTestId("toast-text").locator("visible=true").filter({ hasText: "Этаж 2" }).first().waitFor({ timeout: 5000 });
   await pressUndo(p, "Этаж 2");
-  await waitFor(async () => !(await saysTwo()), "«Вернуть»: the run is back on storey 1, no «эт 2»");
+  await waitFor(async () => (await strokes()) === before, "«Вернуть»: the run is back on storey 1, its colour too");
 
   // delete → «Отменить»
   await tid("draw-delete").getByRole("button").click();

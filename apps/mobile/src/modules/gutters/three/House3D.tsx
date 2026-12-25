@@ -23,6 +23,12 @@ import { behindOf, faceColor, farToNear, lensFor, mix, moved, pickAt, project, s
 const BEHIND_DASH = `${dt.behindDash} ${dt.behindGap}`;
 const long = (p: Part) => Math.hypot(...[0, 1, 2].map((i) => p.pts[1]![i]! - p.pts[0]![i]!));
 
+/** the two stripes along a pipe of `w`, on the screen */
+const stripes = (a: readonly number[], b: readonly number[], w: number) => {
+  const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, L = Math.hypot(dx, dy) || 1, o = w / 2 + dt.dsStripeGap + dt.dsStripeW / 2;
+  return [-1, 1].map((s) => { const x = (-dy / L) * o * s, y = (dx / L) * o * s; return `M${(a[0]! + x).toFixed(1)} ${(a[1]! + y).toFixed(1)}L${(b[0]! + x).toFixed(1)} ${(b[1]! + y).toFixed(1)}`; }).join("");
+};
+
 export function House3D({ drawing, rules, look, onLook, size, label, picked, onPick, textOf, storyText }: { drawing: Drawing; /** the company's defaults of the elbows */ rules?: ElbowRules; look: Look; onLook: (f: (l: Look) => Look) => void; size: { w: number; h: number }; label: string; picked: Picked | null; onPick: (p: Picked | null) => void; /** «D3 · 10′ · 3 elbows», a gutter — «40′ · guard» */ textOf: (p: Picked) => string; /** «эт 2» at an upper volume */ storyText: (n: number) => string }) {
   const { c, name } = useTheme();
   const house = useMemo(() => houseOf(drawing, rules), [drawing, rules]);
@@ -78,6 +84,9 @@ export function House3D({ drawing, rules, look, onLook, size, label, picked, onP
   const path = (pts: readonly (readonly [number, number, number])[], close: boolean) => pts.map((p, i) => { const [x, y] = project([p[0], p[1], p[2]], look, lens); return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; }).join("") + (close ? "Z" : "");
   const px = (p: readonly [number, number, number]) => project([p[0], p[1], p[2]], look, lens);
   const part = c.drawing.part;
+  const storeys = new Map(order.flatMap((p) => (p.kind === "gutter" || p.kind === "ds" ? [[p.id, p.story] as const] : [])));
+  /** a gutter, its end caps, the stripes of a downspout: the colour of their storey */
+  const line = (id: string) => c.drawing.story[(storeys.get(id) ?? 1) - 1] ?? c.drawing.story[0];
   const dimmed = (own: string, color: string) => (picked && picked.id !== own ? mix(c.bg, color, component.dimOpacity) : color);
   /** the few words of the volume: «L» / «R» of the end caps before the house, «эт 2» once for each storey above the first — over its longest gutter in sight */
   const signs = (() => {
@@ -120,19 +129,30 @@ export function House3D({ drawing, rules, look, onLook, size, label, picked, onP
                 const [x, y] = px(p.pts[0]!), q = px(p.to), L = Math.hypot(q[0] - x, q[1] - y) || 1, r = p.kind === "cap" ? dt.endCapLen / 2 : dt.nodeR;
                 const n = [-((q[1] - y) / L) * r, ((q[0] - x) / L) * r] as const;
                 return p.kind === "cap"
-                  ? <Path key={i} id={`three-cap:${own}`} d={`M${x - n[0]} ${y - n[1]}L${x + n[0]} ${y + n[1]}`} stroke={ink(part.fitting)} strokeWidth={dt.endCapW} strokeLinecap="round" fill="none" />
+                  ? <Path key={i} id={`three-cap:${own}`} d={`M${x - n[0]} ${y - n[1]}L${x + n[0]} ${y + n[1]}`} stroke={ink(line(own))} strokeWidth={dt.endCapW} strokeLinecap="round" fill="none" />
                   : <Path key={i} id={`three-corner:${own}`} d={`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`} fill={p.inside ? ink(part.fitting) : c.bg} stroke={ink(part.fitting)} strokeWidth={dt.runW / 2} />;
               }
               if (!("id" in p)) return <Path key={i} id={`three-${p.kind}:${own}`} d={path(p.pts, false)} stroke={ink(part.fitting)} strokeWidth={dt.runWSel} strokeLinecap="round" fill="none" />;
-              return <Path key={i} id={`three-${p.kind}:${p.id}`} d={path(p.pts, false)} stroke={ink(p.off ? part.remove : p.kind === "ds" ? part.ds : part.run)} strokeWidth={p.kind === "gutter" ? dt.runWSel : dt.runW} strokeLinecap={p.off ? "butt" : "round"} fill="none" {...(p.off ? { strokeDasharray: REMOVE_DASH } : {})} />;
+              if (p.kind === "ds" && p.story > 1 && !p.off) return (
+                <G key={i}>
+                  <Path id={`three-stripe:${p.id}`} d={stripes(px(p.pts[0]!), px(p.pts[1]!), dt.runW)} stroke={ink(line(own))} strokeWidth={dt.dsStripeW} fill="none" />
+                  <Path id={`three-ds:${p.id}`} d={path(p.pts, false)} stroke={ink(part.ds)} strokeWidth={dt.runW} strokeLinecap="butt" fill="none" />
+                </G>
+              );
+              return <Path key={i} id={`three-${p.kind}:${p.id}`} d={path(p.pts, false)} stroke={ink(p.off ? part.remove : p.kind === "ds" ? part.ds : line(p.id))} strokeWidth={p.kind === "gutter" ? dt.runWSel : dt.runW} strokeLinecap={p.off ? "butt" : "round"} fill="none" {...(p.off ? { strokeDasharray: REMOVE_DASH } : {})} />;
             })}
             {/* what a house stands before is seen through it: its own colour by a thin fine dash; what a wall alone does — as it is before it */}
             {[false, true].map((thin) => (
               <G key={String(thin)} id={thin ? "three-through" : "three-behind"}>
-                {behind.filter((b) => !!b.thin === thin).map((b, i) => <Path key={i} id={`behind-${b.kind}:${b.id}`} d={`M${b.a[0].toFixed(1)} ${b.a[1].toFixed(1)}L${b.b[0].toFixed(1)} ${b.b[1].toFixed(1)}`} stroke={dimmed(b.id, b.off ? part.remove : b.kind === "elbow" ? part.fitting : b.kind === "ds" ? part.ds : part.run)} strokeWidth={!thin ? dt.behindW : b.kind === "ds" ? dt.runW : dt.runWSel} fill="none" {...(!thin ? { strokeDasharray: BEHIND_DASH } : b.off ? { strokeDasharray: REMOVE_DASH } : {})} />)}
+                {behind.filter((b) => !!b.thin === thin).map((b, i) => (
+                  <G key={i}>
+                    {b.kind === "ds" && !b.off && (storeys.get(b.id) ?? 1) > 1 ? <Path d={stripes(b.a, b.b, thin ? dt.runW : dt.behindW)} stroke={dimmed(b.id, line(b.id))} strokeWidth={thin ? dt.dsStripeW : dt.edgeW} fill="none" {...(thin ? {} : { strokeDasharray: BEHIND_DASH })} /> : null}
+                    <Path id={`behind-${b.kind}:${b.id}`} d={`M${b.a[0].toFixed(1)} ${b.a[1].toFixed(1)}L${b.b[0].toFixed(1)} ${b.b[1].toFixed(1)}`} stroke={dimmed(b.id, b.off ? part.remove : b.kind === "elbow" ? part.fitting : b.kind === "ds" ? part.ds : line(b.id))} strokeWidth={!thin ? dt.behindW : b.kind === "ds" ? dt.runW : dt.runWSel} fill="none" {...(!thin ? { strokeDasharray: BEHIND_DASH } : b.off ? { strokeDasharray: REMOVE_DASH } : {})} />
+                  </G>
+                ))}
               </G>
             ))}
-            {signs.map((s) => <SvgText key={s.id} id={`three-sign-${s.id}`} x={s.x} y={s.y + LABEL_FONT * 0.35} fontSize={LABEL_FONT} fontFamily={font.families.semibold} fill={dimmed(s.own, c.ink)} textAnchor="middle">{s.text}</SvgText>)}
+            {signs.map((s) => <SvgText key={s.id} id={`three-sign-${s.id}`} x={s.x} y={s.y + LABEL_FONT * 0.35} fontSize={LABEL_FONT} fontFamily={font.families.semibold} fill={dimmed(s.own, line(s.own))} textAnchor="middle">{s.text}</SvgText>)}
             {at ? (
               <G id="three-word">
                 <Rect x={at.x - at.w / 2} y={at.y - at.h / 2} width={at.w} height={at.h} rx={radius.canvasLabel} fill={c.ov} />

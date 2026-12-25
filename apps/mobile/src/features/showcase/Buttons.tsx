@@ -78,16 +78,16 @@ export function ButtonsSection() {
         <View testID="showcase-btn-plate" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.plate")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="xsK" text="line 86′" color={c.drawing.part.run} />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
             <PlateStat icon="downspout" text="drop 30′" color={c.drawing.part.ds} />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateNoDs")}</T>
           <SummaryPlate label="86′" onPress={press} then={{ children: <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={size.iconSm} color={c.ink} /><Icon name="downspout" s={size.iconSm} color={c.ink} /></View>, onPress: press, label: t("ds.cv.putDs") }} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="xsK" text="line 86′" color={c.drawing.part.run} />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press}>
-            <PlateStat icon="xsK" text="line 86′" color={c.drawing.part.run} />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
             <PlateStat icon="downspout" text="drop 30′" color={c.drawing.part.ds} />
           </SummaryPlate>
         </View>

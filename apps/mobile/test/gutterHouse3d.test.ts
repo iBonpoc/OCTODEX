@@ -3,6 +3,9 @@ import { ru } from "../src/i18n/ru";
 import { chainOf, runLengthIn, type Drawing, type P } from "../src/modules/gutters/geometry";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { DEMO_HOUSES, demoHouseId, demoHouseName, demoHouseOf, type DemoHouse } from "../src/modules/gutters/three/demoHouses";
+import { drawingChecks } from "../src/modules/gutters/canvas/checks";
+import { guardFeet, runWork } from "../src/modules/gutters/canvas/partKind";
+import { gutterFeet } from "../src/modules/gutters/draw/summary";
 import { hipRoof, roofOver, type P3 } from "../src/modules/gutters/three/roof";
 import { houseOf, ROOF_RISE, STORY_IN, type Part } from "../src/modules/gutters/three/house";
 import { themes } from "@octo/design-tokens";
@@ -244,7 +247,7 @@ describe("a gutter not on every side", () => {
 });
 
 describe("the set of houses to look at", () => {
-  const roofs: Record<DemoHouse, boolean> = { h01: true, h02: true, h03: true, h04: true, h05: true, h06: true, h07: true, h08: true, h09: true, h10: true, h11: false, h12: true, h13: true };
+  const roofs: Record<DemoHouse, boolean> = { h01: true, h02: true, h03: true, h04: true, h05: true, h06: true, h07: true, h08: true, h09: true, h10: true, h11: false, h12: true, h13: true, h14: true, h15: true };
   for (const id of DEMO_HOUSES)
     it(`${id}: ${ru[demoHouseName(demoHouseId(id))!]}`, () => {
       const d = demoHouseOf(id), h = houseOf(d);
@@ -260,7 +263,9 @@ describe("the set of houses to look at", () => {
         const up = d.runs.filter((x) => ids.has(x.id) && x.attrs.install !== false);
         const ft40 = Math.ceil(up.reduce((s, x) => s + runLengthIn(x), 0) / 480);
         // (h13 is the founder's own drawing, as he left it: one short on №1)
-        if (id !== "h13") expect(d.downspouts.filter((x) => ids.has(x.runId)).length).toBe(ft40);
+        // h14: a pipe more than needed on the front, and an old one on the gutter that only comes off
+        if (id === "h14") expect(d.downspouts.filter((x) => ids.has(x.runId)).length).toBeGreaterThanOrEqual(ft40);
+        else if (id !== "h13") expect(d.downspouts.filter((x) => ids.has(x.runId)).length).toBe(ft40);
       }
       for (const x of d.downspouts) expect(x.atIn).toBeLessThan(runLengthIn(d.runs.find((r) => r.id === x.runId)!));
     });
@@ -303,6 +308,34 @@ describe("every downspout of the plan is in the volume (the founder 24.12: «Н�
   });
 });
 
+describe("h14 — everything in one drawing (the founder 24.12: «с эркерами… не со всех сторон были гаттерсы… с демонтажом, с частичным. И с частичными фильтрами»)", () => {
+  const d = demoHouseOf("h14"), h = houseOf(d);
+  it("our own check finds nothing in it", () => expect(drawingChecks(d)).toEqual([]));
+  it("every gutter is of a house and hangs over its wall, a foot out at most", () => {
+    const walls = of(h, "wall").flatMap((w) => (w.kind === "wall" && w.run ? [w] : []));
+    expect(walls.length).toBe(d.runs.length);
+    expect(walls.some((w) => w.thin)).toBe(false);
+    for (const g of h.parts) {
+      if (g.kind !== "gutter") continue;
+      const w = walls.find((x) => x.run === g.id)!;
+      const [a, b] = [w.pts[0]!, w.pts[1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (const p of g.pts) { expect(Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L).toBeLessThanOrEqual(12); expect(p[2]).toBe(w.pts[2]![2]); }
+    }
+  });
+  it("what it is for: a wall past the gutter's end, guards on a half, one side replaced, one only taken down, a pipe from the 2nd to the ground and one onto the low roof", () => {
+    const bare = of(h, "wall").filter((w) => w.kind === "wall" && !w.run && w.pts.length === 4 && w.pts[2]![2] === 240);
+    expect(bare.some((w) => Math.abs(Math.hypot(w.pts[1]![0] - w.pts[0]![0], w.pts[1]![1] - w.pts[0]![1]) - 192) < 1)).toBe(true);
+    const share = guardFeet(d.runs) / gutterFeet(d);
+    expect(share).toBeGreaterThan(0.35);
+    expect(share).toBeLessThan(0.6);
+    expect(["new", "replace", "remove"].map((k) => d.runs.filter((r) => runWork(r) === k).length)).toEqual([d.runs.length - 2, 1, 1]);
+    const up = h.parts.flatMap((p) => (p.kind === "ds" && p.story === 2 ? [p] : [])), low = (id: string) => Math.min(...h.parts.filter((p) => (p.kind === "ds" && p.id === id) || (p.kind === "elbow" && p.of === id)).flatMap((p) => p.pts.map((q) => q[2])));
+    const ends = [...new Set(up.map((p) => p.id))].map(low);
+    expect(ends.filter((z) => z < 24)).toHaveLength(2);
+    expect(ends.filter((z) => z >= 120)).toHaveLength(1);
+  });
+});
+
 describe("two sides on two storeys, a wing (the founder's drawing 24.12)", () => {
   it("h13: one house of №1 and №3, №2 — a low wing at it; nothing left as a wall alone", () => {
     const h = houseOf(demoHouseOf("h13"));
@@ -335,7 +368,7 @@ describe("its colours", () => {
       const c = themes[name];
       for (const kind of ["wall", "roof"] as const) for (let s = 0; s <= 1.0001; s += 0.05) {
         const f = faceColor(name, kind, c.bg, c.ink, s);
-        for (const st of [c.drawing.part.run, c.drawing.part.ds, c.drawing.part.fitting, c.drawing.part.remove]) expect(ratio(st, f), `${st} on ${f}`).toBeGreaterThanOrEqual(3);
+        for (const st of [...c.drawing.story, ...Object.values(c.drawing.part)]) expect(ratio(st, f), `${st} on ${f}`).toBeGreaterThanOrEqual(3);
         expect(ratio(c.mut, f)).toBeGreaterThanOrEqual(3);
         expect(ratio(f, c.bg), f).toBeGreaterThanOrEqual(1.1);
       }

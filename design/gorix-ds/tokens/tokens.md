@@ -63,13 +63,12 @@
 | `c.status.neutral.on` | `#17181B` | `#EEEFF1` |
 | `c.drawing.node` | `#111215` | `#F4F5F7` |
 | `c.drawing.story.0` | `#0B6290` | `#7FD4FF` |
-| `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
-| `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
-| `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
-| `c.drawing.part.run` | `#0B6290` | `#7FD4FF` |
-| `c.drawing.part.ds` | `#8A0F5E` | `#FF8FD0` |
+| `c.drawing.story.1` | `#A81E6C` | `#FF90C6` |
+| `c.drawing.story.2` | `#5B3FD6` | `#C0A2FE` |
+| `c.drawing.story.3` | `#401E0B` | `#F0D2BC` |
+| `c.drawing.part.ds` | `#1F5A12` | `#8FE86A` |
 | `c.drawing.part.fitting` | `#111215` | `#F4F5F7` |
-| `c.drawing.part.guard` | `#00695F` | `#7CEBC6` |
+| `c.drawing.part.guard` | `#111215` | `#F4F5F7` |
 | `c.drawing.part.remove` | `#42454B` | `#B3B6BE` |
 | `c.tape.value` | `#B10011` | `#FF817A` |
 
