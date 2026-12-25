@@ -6213,7 +6213,6 @@ export const ru = {
   "invMsg.dueNoHow": "{company}: напоминаем о счёте {number} — остаток {amount}, оплатить до {date}.",
   "invMsg.overdueNoHow": "{company}: напоминаем, что счёт {number} просрочен на {days} дн. Остаток к оплате {amount} (срок был {date}).",
   "invMsg.payLink": "Счёт и оплата: {link}",
-  "invMsg.noHow": "Способы оплаты не заполнены — в сообщении клиент не увидит, как оплатить",
   "invMsg.fill": "Заполнить способы оплаты",
   // #2066 «Клиента нет дома»: the visit's own tech at the door; the office plans it again
   "noShow.btn": "Клиента нет дома",
@@ -7087,7 +7086,6 @@ export const ru = {
   "c4185.snapA11y": "Снять фото после",
   // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
   "wo.title": "Наряд",
-  "wo.open": "Наряд — PDF без цен",
   "wo.address": "Адрес",
   "wo.access": "Доступ",
   "wo.gate": "Код ворот",
@@ -7564,6 +7562,9 @@ export const ru = {
   "form.oneOf.name": "Нужно одно из двух: имя или компания",
   "form.oneOf.reach": "Нужно одно из двух: телефон или email",
   "form.oneOf.address": "Нужно одно из двух: улица или город",
+  // #5305: the invoice's warning as the common banner
+  "c5305.noHowTitle": "Способы оплаты не заполнены",
+  "c5305.noHowHint": "В сообщении клиент не увидит, как оплатить",
 } as const;
 
 export type DictKey = keyof typeof ru;

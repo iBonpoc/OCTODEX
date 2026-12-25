@@ -6213,7 +6213,6 @@ export const es: Dict = {
   "invMsg.dueNoHow": "{company}: le recordamos la factura {number} — saldo {amount}, vence el {date}.",
   "invMsg.overdueNoHow": "{company}: le recordamos que la factura {number} tiene {days} días de atraso. Saldo pendiente {amount} (vencía el {date}).",
   "invMsg.payLink": "Ver y pagar: {link}",
-  "invMsg.noHow": "Aún no hay formas de pago: el mensaje no dirá al cliente cómo pagar",
   "invMsg.fill": "Añadir formas de pago",
   // #2066 «Клиента нет дома»: the visit's own tech at the door; the office plans it again
   "noShow.btn": "El cliente no está",
@@ -7086,7 +7085,6 @@ export const es: Dict = {
   "c4185.snapA11y": "Tomar foto después",
   // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
   "wo.title": "Orden de trabajo",
-  "wo.open": "Orden de trabajo — PDF sin precios",
   "wo.address": "Dirección",
   "wo.access": "Acceso",
   "wo.gate": "Código de la puerta",
@@ -7563,4 +7561,7 @@ export const es: Dict = {
   "form.oneOf.name": "Se necesita uno de los dos: nombre o empresa",
   "form.oneOf.reach": "Se necesita uno de los dos: teléfono o correo",
   "form.oneOf.address": "Se necesita uno de los dos: calle o ciudad",
+  // #5305: the invoice's warning as the common banner
+  "c5305.noHowTitle": "Aún no hay formas de pago",
+  "c5305.noHowHint": "El mensaje no dirá al cliente cómo pagar",
 };

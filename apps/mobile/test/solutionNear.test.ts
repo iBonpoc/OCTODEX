@@ -92,7 +92,6 @@ const NO_ACTION: Record<string, number> = {
   "features/UpdateBar.tsx": 1,
   "features/VisitForm.tsx": 1,
   "features/comms/MessageSheet.tsx": 2,
-  "features/invoice/InvoiceCard.tsx": 1,
   "features/lead/SourcePicker.tsx": 1,
   "features/payments/PaySheet.tsx": 1,
 };
