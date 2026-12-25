@@ -81,6 +81,8 @@ exports.run = async (h, { seed, admin }) => {
   await tid("rejected-keep-mine-q-795c").click();
   await waitRows(admin, `customers?id=eq.${C}&select=first_name`, (r) => r.length === 1 && r[0].first_name === "Mine", "my first name saved over theirs", 30000);
   await p.getByTestId("rejected-q-795c").waitFor({ state: "detached", timeout: 15000 });
+  // #5362: the sheet gets out of the way of the toast «Вернуть» — the line opens it again for the next card
+  await openSync(h);
   await tid("rejected-keep-mine-q-795p").click();
   await waitRows(admin, `contacts?id=eq.${X}&select=name`, (r) => r.length === 1 && r[0].name === "Ann mine", "my person saved over theirs", 30000);
   await p.getByTestId("rejected-q-795p").waitFor({ state: "detached", timeout: 15000 });
