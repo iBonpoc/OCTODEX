@@ -5,6 +5,7 @@
  *   Reply timer runs around the clock until the first answered call / SMS / email / "I replied".
  *   "Whose turn" (leadTurn) — the one question the card answers: reply / do the step / wait for the client / snoozed.
  */
+import { joinAddress } from "@/features/addressLine";
 import { isInspectionOf, isOpenVisit, sameDayIn, visitPropertyId, workDaysAfter } from "@/features/schedule";
 import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
 import type { StatusName } from "@octo/design-tokens";
@@ -488,7 +489,7 @@ export function timelineText(e: Pick<TimelineEntry, "key" | "params">, t: (k: Di
 /** a repeat request in the feed (#5290): the person's words, then the service and the address they typed — each on its line, only what is there */
 export function repeatRequestText(a: Pick<Activity, "body" | "meta">): string | undefined {
   const m = a.meta ?? {};
-  const place = [m.address, m.city, [m.state, m.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const place = joinAddress(m.address, m.city, [m.state, m.zip].filter(Boolean).join(" "));
   return [a.body, m.service, place].filter(Boolean).join("\n") || undefined;
 }
 

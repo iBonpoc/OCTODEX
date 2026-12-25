@@ -211,9 +211,6 @@ export const z = { /** DS §14.6: the plain level — under its neighbours */ un
 export const gesture = {
   /** a finger holds a folded card / row this long to lift it (otherwise it is a scroll) */
   dragHoldMs: 230,
-  /** #2375 (founder 22.11: «срабатывает моментально, случайно хватаю позицию»; 21.11 «зажал ~0,5 с»): an estimate line is taken
-   *  by a finger only after this hold — its body and its «⠿» alike (the board keeps `dragHoldMs`) */
-  sortHoldMs: 500,
   /** a mouse (or a handle) moves this far to start a drag, px */
   dragStart: 5,
   /** near the top / bottom edge of the screen this wide the page scrolls while a row is held, px */
@@ -482,8 +479,8 @@ export const component = {
      * the name waits while the quick actions and the two lines go, then goes into the row on 56–112); `shiftX` — the name slides right
      * to the row's title place, right of «←» (40 + 8). The block never shows above the row's bottom (`bigClip`).
      */
-    root: { end: 64, kickEnd: 24, titleFrom: 16, titleFadeFrom: 40, miniFrom: 40, miniShift: 8, plateFrom: 48, hold: 16 },
-    object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plateFrom: 96, plusFrom: 96, hold: 56, shiftX: 48 },
+    root: { end: 64, kickEnd: 24, titleFrom: 16, titleFadeFrom: 40, miniFrom: 40, miniShift: 8, avatarFrom: 48, hold: 16 },
+    object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plusFrom: 96, hold: 56, shiftX: 48 },
     flick: 1,
     slow: 0.25,
     /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (DS «Отпустил посередине») */

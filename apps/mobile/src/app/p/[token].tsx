@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { logoBox } from "@/features/logoBox";
 import { joinAddress } from "@/features/addressLine";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Platform, View } from "react-native";
@@ -465,6 +466,10 @@ function ExpiredPage({ data, back }: { data: PortalData; back?: () => void }) {
 }
 
 function CompanyHeader({ company }: { company: PortalData["company"] }) {
+  const [logo, setLogo] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    if (company.logo) Image.getSize(company.logo, (w, h) => setLogo({ w, h }), () => undefined);
+  }, [company.logo]);
   const lines = [
     company.address,
     ...company.contacts.map((x) => [[x.name, x.title].filter(Boolean).join(", "), x.phone].filter(Boolean).join(" · ")),
@@ -478,7 +483,7 @@ function CompanyHeader({ company }: { company: PortalData["company"] }) {
     <Card>
       <RowView style={{ alignItems: "flex-start" }}>
         {company.logo ? (
-          <Image source={{ uri: company.logo }} style={{ width: component.logo / 2, height: component.logo / 2, borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
+          <Image testID="portal-logo" source={{ uri: company.logo }} resizeMode="contain" style={{ ...logoBox(logo?.w, logo?.h), borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
         ) : null}
         <View style={{ flex: 1, gap: space[1] }}>
           {lines.map((l, i) => (
