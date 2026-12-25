@@ -3,11 +3,11 @@
  * Cloud: public.portal_estimate / public.portal_accept (security definer, anon) — no costs ever leave the server.
  * Demo: the same shape built from the data on this device (the contractor shows the page to the client).
  */
-import { addressRest, joinAddress, storedAddress } from "@/features/addressLine";
+import { joinAddress } from "@/features/addressLine";
 import { contractParts } from "@/features/changeOrder/contractParts";
 import { jobCreditCents } from "@/features/contractKind";
 import { sumCents } from "@octo/estimating-engine";
-import type { DB, Estimate, EstimateDoc, Invoice, PaymentMethod } from "@/data/types";
+import type { DB, Estimate, EstimateDoc, Invoice, PaymentMethod, SignedHead } from "@/data/types";
 import { todayKey } from "@/features/calendar";
 import { paidAtIn } from "@/features/invoicePaidAt";
 import { clientDoc } from "@/features/estimateDoc";
@@ -20,6 +20,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/config/backend";
 import { supabase } from "./client";
 import { paymentMethodFromDb } from "./statusMap";
 import { rpcShown } from "./consentShown";
+import { companyFromRaw, placeFromRaw, signedHeadFrom, type RawCompany, type RawPlace } from "./signedHead";
 import type { ConsentShown } from "@/data/esign";
 
 export interface PortalData {
@@ -77,6 +78,8 @@ export interface PortalData {
   validUntil?: string;
   /** the company's signature: an employee in their own name */
   countersign: { signerName: string; signerTitle?: string; his?: string; signedAt: string; signature?: string } | null;
+  /** #5384: only while the client's signature stands — what the PDF prints (`asSigned`); the page itself is of today */
+  signedHead?: SignedHead;
 }
 
 /**
@@ -100,12 +103,8 @@ export interface PortalInvoiceMoney {
 
 type Raw = {
   number?: string; title?: string; status: string; sent_at?: string; doc?: EstimateDoc | null;
-  company?: {
-    name?: string; phone?: string; email?: string; website?: string; address?: string; logo?: string; color?: string; terms?: string; terms_by_lang?: unknown; license?: string; timezone?: string;
-    licenses?: { kind: string; number: string; classes?: string[] }[];
-    contacts?: { name: string; title?: string; phone?: string; email?: string }[];
-  };
-  customer?: { name?: string; phone?: string | null; email?: string | null }; property?: { address?: string; city?: string; state?: string; zip?: string };
+  company?: RawCompany;
+  customer?: { name?: string; phone?: string | null; email?: string | null }; property?: RawPlace;
   approval?: { option_id: string; signer_name: string; signed_at: string; signature_svg?: string; selection?: { addon_ids?: string[]; total?: number; deposit?: number }; channel?: string; device_user?: string | null } | null;
   deposit_paid?: boolean;
   invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string; sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }[];
@@ -120,6 +119,7 @@ type Raw = {
   pending?: Record<string, number>;
   valid_until?: string | null;
   countersign?: { signer_name: string; signer_title?: string | null; his?: string | null; signed_at: string; signature_svg?: string } | null;
+  signed_copy?: unknown;
 };
 
 /** #5205: whole or not at all — a payment that cannot be read would make the client's paper add up to another sum */
@@ -173,24 +173,19 @@ export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" 
   };
 }
 
-/** the letterhead the server gives a client's page (app.client_letterhead) — the estimate's and the signed change order's (#5330) */
-export function companyFromRaw(c: Raw["company"]): PortalData["company"] {
-  // a list that is not one is no list: a bad letterhead never takes the client's page down
-  const list = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x.filter((v) => !!v && typeof v === "object") : []);
+/** #5384: the estimate as it was signed — for its PDF. Of today stay the logo and the client's phone and mail; none kept — as it is */
+export function asSigned(p: PortalData): PortalData {
+  const h = p.signedHead;
+  if (!h) return p;
   return {
-    name: c?.name ?? "", phone: c?.phone, email: c?.email, website: c?.website,
-    address: c?.address || undefined, logo: c?.logo, color: c?.color, terms: c?.terms,
-    timezone: c?.timezone || undefined,
-    licenses: list(c?.licenses).map((l) => ({ kind: l.kind, number: l.number, classes: Array.isArray(l.classes) ? l.classes : [] })),
-    contacts: list(c?.contacts),
+    ...p, number: h.number ?? p.number, title: h.title ?? "", lang: h.lang, property: h.property,
+    customer: { ...p.customer, name: h.clientName ?? p.customer.name },
+    company: { ...h.company, logo: p.company.logo, terms: p.company.terms },
   };
 }
 
-/** where the work is (app.client_job_place). #5331: the server's «—» is no address — not on the client's page, nor in the PDF */
-export function placeFromRaw(p: Raw["property"]): PortalData["property"] {
-  const at = storedAddress({ street: p?.address, city: p?.city, state: p?.state, zip: p?.zip });
-  return { address: at.address, city: addressRest(at.address, at.city) };
-}
+/** the client's signature stands: signed by them, or by both */
+const isSigned = (status: string) => status === "approved" || status === "awaiting_countersign";
 
 export function fromRaw(r: Raw): PortalData {
   const lang: DocLang = r.doc_language === "es" || r.doc_language === "ru" ? r.doc_language : "en";
@@ -218,6 +213,7 @@ export function fromRaw(r: Raw): PortalData {
           channel: r.approval.channel === "on_site" ? "on_site" : "portal", deviceUser: r.approval.device_user ?? undefined,
         }
       : null,
+    ...(isSigned(r.status) ? { signedHead: signedHeadFrom(r.signed_copy) } : {}),
     depositPaid: !!r.deposit_paid,
     lang,
     terms: termsForClient(r.doc ?? undefined, defaults, lang, !!r.approval || r.status === "approved" || r.status === "awaiting_countersign"),
@@ -279,6 +275,7 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
           deviceUser: memberName(db, e.approval.deviceUserId, tFor(estimateLanguage(db, e))),
         }
       : null,
+    ...(isSigned(e.status) && e.approval?.signedHead ? { signedHead: e.approval.signedHead } : {}),
     depositPaid: !!e.depositPaidAt,
     lang: estimateLanguage(db, e),
     terms: termsForClient(e.doc, db.company, estimateLanguage(db, e), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign"),
