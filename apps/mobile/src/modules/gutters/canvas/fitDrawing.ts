@@ -55,8 +55,8 @@ export function clearOfCompass(made: (m: Insets) => View, pts: readonly Pt[], th
     return made(at(hi));
   };
   const under = least(m.t, compass.y1 + g, (t) => ({ ...m, t }));
-  // a tall house that is narrow at its top: a step aside costs it less than a step down («3D» stands beside the compass, #5149)
-  const aside = least(m.r, s.w - corner.x0, (x) => ({ ...m, r: x }));
+  // a tall house that is narrow at its top: a step aside costs it less than a step down («3D» stands beside the compass, #5149); a px past the edge — on the edge itself it is still in the corner
+  const aside = least(m.r, s.w - corner.x0 + 1, (x) => ({ ...m, r: x }));
   return aside.k > under.k * 1.001 && !hitsBox(pts, [], aside, th, s, corner) ? aside : under;
 }
 

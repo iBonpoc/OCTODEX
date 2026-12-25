@@ -21,10 +21,10 @@ export function crosses([a, b]: Seg, q: Box): boolean {
 }
 
 /** how far along the part the word may stand, its middle first; how much farther off the part when all near it is taken, px */
-const ALONG = [0.5, 0.35, 0.65, 0.2, 0.8, 0, 1], OFF = [0, 10, 20, 32, 46, 62];
-/** `own` — the picked part; `clear` — px kept off it (its thickness, a guard's ticks); `out` — the way out of the house on the screen; `lines` — all the other
- *  lines; `size` — the picture. */
-export function plateAt({ own, w, h, clear, out, lines, size }: { own: Seg; w: number; h: number; clear: number; out: Pt; lines: readonly Seg[]; size: { w: number; h: number } }): Box {
+const ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0, 1, -0.15, 1.15, -0.3, 1.3], OFF = [0, 6, 12, 18, 24, 32, 40, 50, 60, 72, 84, 96];
+/** `own` — the picked part; `clear` — px kept off it (its thickness, a guard's ticks); `out` — the way out of the house on the screen; `lines` — the other
+ *  parts, `edges` — the thin lines of the house, worse to cover than to go far, better than a part; `size` — the picture. */
+export function plateAt({ own, w, h, clear, out, lines, edges = [], size }: { own: Seg; w: number; h: number; clear: number; out: Pt; lines: readonly Seg[]; edges?: readonly Seg[]; size: { w: number; h: number } }): Box {
   const [a, b] = own, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
   let n: Pt = [-dy / L, dx / L];
   if (n[0] * out[0] + n[1] * out[1] < 0) n = [-n[0], -n[1]];
@@ -35,7 +35,7 @@ export function plateAt({ own, w, h, clear, out, lines, size }: { own: Seg; w: n
     const d = side * (clear + half + off), q = { x: a[0] + dx * t + n[0] * d, y: a[1] + dy * t + n[1] * d, w, h };
     if (q.x - w / 2 < 0 || q.x + w / 2 > size.w || q.y - h / 2 < 0 || q.y + h / 2 > size.h) return;
     // a line under the word is the worst; then: near the part, outside the house, by its middle
-    const cost = lines.filter((l) => crosses(l, q)).length * 1000 + (crosses(own, q) ? 5000 : 0) + k * 10 + (side < 0 ? 15 : 0) + j;
+    const cost = lines.filter((l) => crosses(l, q)).length * 1000 + edges.filter((l) => crosses(l, q)).length * 300 + (crosses(own, q) ? 5000 : 0) + k * 10 + (side < 0 ? 15 : 0) + j;
     if (cost < least) { least = cost; best = q; }
   })));
   const keep = (v: number, half_: number, all: number) => Math.min(all - half_, Math.max(half_, v));

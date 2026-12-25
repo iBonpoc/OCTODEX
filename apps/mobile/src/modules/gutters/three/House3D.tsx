@@ -119,10 +119,11 @@ export function House3D({ house, lens, look, onLook, size, label, picked, onPick
   /** the word of what is picked: beside it, on no line of the house (plate.ts) */
   const at = mark && word ? (() => {
     const seen = seenAt(order, look, lens), own = mark.pts.map(px) as [[number, number], [number, number]], c0 = project(lens.mid, look, lens);
-    const lines = order.flatMap((p): Seg[] => (p.pts.length !== 2 || ("id" in p && p.id === picked!.id) || (p.kind === "edge" && !seen(p)) ? [] : [[px(p.pts[0]!), px(p.pts[1]!)]]));
+    const segs = (edge: boolean) => order.flatMap((p): Seg[] => (p.pts.length !== 2 || (p.kind === "edge") !== edge || ("id" in p && p.id === picked!.id) || (edge && !seen(p)) ? [] : [[px(p.pts[0]!), px(p.pts[1]!)]]));
+    const lines = segs(false);
     // the letters of its ends are words too
     for (const q of signs) lines.push([[q.x - LABEL_FONT / 2, q.y], [q.x + LABEL_FONT / 2, q.y]], [[q.x, q.y - LABEL_FONT / 2], [q.x, q.y + LABEL_FONT / 2]]);
-    return plateAt({ own, w: textWidth(word, LABEL_FONT, space[2]), h: LABEL_FONT + space[2], clear: dt.guardTickLen / 2 + dt.labelGap, out: [(own[0][0] + own[1][0]) / 2 - c0[0], (own[0][1] + own[1][1]) / 2 - c0[1]], lines, size: { w: lens.w, h: lens.h } });
+    return plateAt({ own, w: textWidth(word, LABEL_FONT, space[2]), h: LABEL_FONT + space[2], clear: dt.guardTickLen / 2 + dt.labelGap, out: [(own[0][0] + own[1][0]) / 2 - c0[0], (own[0][1] + own[1][1]) / 2 - c0[1]], lines, edges: segs(true), size: { w: lens.w, h: lens.h } });
   })() : null;
   /** neighbours in the order that look the same — the thin lines, the elbows of one downspout — are one path: a third fewer nodes to turn (h14) */
   const drawn: { p: Part; d: string }[] = [];

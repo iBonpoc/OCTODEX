@@ -8,8 +8,9 @@ import { guardFeet, runWork } from "../src/modules/gutters/canvas/partKind";
 import { gutterFeet } from "../src/modules/gutters/draw/summary";
 import { hipRoof, roofOver, type P3 } from "../src/modules/gutters/three/roof";
 import { houseOf, ROOF_RISE, STORY_IN, type Part } from "../src/modules/gutters/three/house";
+import { crosses, plateAt, type Seg } from "../src/modules/gutters/three/plate";
 import { drawing, themes } from "@octo/design-tokens";
-import { behindOf, bestLook, byStorey, centred, faceColor, farToNear, firstLook, lensFor, pickAt, project, sameLook, TILT_MAX, TILT_MIN, toEye, treeOf, turned, zoomed, ZOOM_MAX } from "../src/modules/gutters/three/view3";
+import { behindOf, bestLook, byStorey, centred, contrast, faceColor, mix, paleInk, seenAt, farToNear, firstLook, lensFor, pickAt, project, sameLook, TILT_MAX, TILT_MIN, toEye, treeOf, turned, zoomed, ZOOM_MAX } from "../src/modules/gutters/three/view3";
 
 /** The house in volume (#5149): the roof, gables where there is no gutter, the walls, the downspouts, the turn under the finger and what covers what. */
 const ft = (p: number[][]): P[] => p.map(([x, y]) => [x! * 12, y! * 12]);
@@ -153,6 +154,60 @@ describe("a closed line with its side turned by hand", () => {
     const h = hangsOut({ runs: [...by(ring(box), "R"), ...ring(far, 1, "f")], downspouts: [] });
     expect([h.roof, h.open]).toEqual([true, true]);
     for (const r of of(h, "roof")) for (const q of r.pts) expect(q[0]).toBeGreaterThan(1100);
+  });
+});
+
+/** #5399: the word of the picked part stood on its own line */
+describe("the word of what is picked (plate.ts)", () => {
+  const size = { w: 390, h: 500 };
+  it("a line of any slope: beside it, on the outer side, clear of it by no less than asked", () => {
+    for (let a = 0; a < 180; a += 7) {
+      const u = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)] as const, own: Seg = [[195 - u[0] * 60, 250 - u[1] * 60], [195 + u[0] * 60, 250 + u[1] * 60]];
+      const out = [-u[1], u[0]] as const, q = plateAt({ own, w: 90, h: 21, clear: 8, out, lines: [], size });
+      expect(crosses(own, { ...q, w: q.w + 11, h: q.h + 11 }), `${a}`).toBe(false);
+      expect((q.x - 195) * out[0] + (q.y - 250) * out[1], `${a}`).toBeGreaterThan(0);
+    }
+  });
+  it("lines beside it: the word steps over them; no place at all — inside the picture still", () => {
+    const own: Seg = [[100, 200], [300, 200]], near: Seg = [[0, 180], [390, 180]], q = plateAt({ own, w: 90, h: 21, clear: 8, out: [0, -1], lines: [near], size });
+    expect([crosses(own, q), crosses(near, q)]).toEqual([false, false]);
+    const t = plateAt({ own: [[2, 2], [30, 2]], w: 90, h: 21, clear: 8, out: [0, -1], lines: [], size: { w: 92, h: 24 } });
+    expect(t.x - 45 >= 0 && t.x + 45 <= 92 && t.y - 10.5 >= 0 && t.y + 10.5 <= 24).toBe(true);
+  });
+  it("15 houses on the phone: on no gutter or downspout it tells of", () => {
+    const w = 390, h = 560;
+    let all = 0, apart = 0, clean = 0;
+    for (const id of DEMO_HOUSES) {
+      const d = demoHouseOf(id), ho = houseOf(d), lens = lensFor(ho.parts, w, h, 16), l = centred(ho.parts, bestLook(ho.parts, 0), lens, 16);
+      const order = farToNear(treeOf(ho.parts), toEye(l)), seen = seenAt(order, l, lens), px = (p: P3) => project(p, l, lens), c0 = project(lens.mid, l, lens);
+      for (const p of order) {
+        if ((p.kind !== "gutter" && p.kind !== "ds") || !seen(p)) continue;
+        const own = p.pts.map(px) as unknown as Seg, segs = (edge: boolean) => order.flatMap((q): Seg[] => (q.pts.length !== 2 || (q.kind === "edge") !== edge || ("id" in q && q.id === p.id) || (edge && !seen(q)) ? [] : [[px(q.pts[0]!), px(q.pts[1]!)]]));
+        const lines = segs(false), edges = segs(true);
+        const q = plateAt({ own, w: 96, h: 21, clear: 8, out: [(own[0][0] + own[1][0]) / 2 - c0[0], (own[0][1] + own[1][1]) / 2 - c0[1]], lines, edges, size: { w, h } });
+        expect(crosses(own, q), `${id} ${p.id}`).toBe(false);
+        all++;
+        if (!lines.some((x) => crosses(x, q))) { apart++; if (!edges.some((x) => crosses(x, q))) clean++; }
+      }
+    }
+    // (a crowded house has a wall or two with no free place near: h14)
+    expect([all, apart >= 172, clean >= 150]).toEqual([181, true, true]);
+  });
+});
+
+/** #5399: a dash at the back of the house read as a line on its roof; the words of a storey went pale with their line */
+describe("the colours of the volume", () => {
+  it.each(["dark", "light"] as const)("%s: behind the house — never brighter than before it, 3 : 1 to every face; a word on the ground — 4.5 : 1", (n) => {
+    const c = themes[n], faces = [c.bg, ...(["wall", "upper", "roof"] as const).flatMap((k) => [0, 0.5, 1].map((s) => faceColor(n, k, c.bg, c.ink, s)))];
+    for (const v of [...c.drawing.story, ...Object.values(c.drawing.part)]) {
+      const pale = paleInk(n, v, c.bg, c.ink);
+      for (const f of faces) expect(contrast(pale, f), `${v} ${f}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(pale, c.bg), v).toBeLessThanOrEqual(contrast(v, c.bg));
+      if (n === "dark") expect(contrast(pale, c.bg), v).toBeLessThan(contrast(v, c.bg) * 0.95);
+    }
+    for (const v of [...c.drawing.story, c.drawing.part.remove]) expect(contrast(v, c.bg), v).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
+    expect(mix(c.bg, c.ink, 1).toUpperCase()).toBe(c.ink.toUpperCase());
   });
 });
 
