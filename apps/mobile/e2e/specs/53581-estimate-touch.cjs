@@ -5,6 +5,8 @@
  * - a finger scrolls the estimate from a line, from a section's name and from between them;
  * - #5381 (founder 25.12): also a finger held 700 ms and then moved slowly — on a line or a section's name nothing is lifted, the page
  *   scrolls; a hold let go in place on a folded line opens its menu;
+ * - #5381: the release of a hold is not a tap — no `click` of the browser lands in the menu that has just opened (it pressed
+ *   «Удалить»), and the menu of an open line's head, opened under the held finger, stays when the finger goes;
  * - only the «≡» carries: at once by a move, no hold, and the page does not scroll under it.
  */
 const path = require("node:path");
@@ -139,15 +141,47 @@ exports.run = async (h, env) => {
       t.expect((await p.getByRole("menuitem").count()) === 0, `no menu after a scroll from ${what}`);
     }
 
-    // a hold on a folded line, let go in place — its menu
+    // a hold on a folded line, let go in place — its menu, and nothing is pressed by that release
+    // (the browser's tap comes after `touchend`: whether it beats the menu is a race, so the tap itself is what is counted)
+    const lines = () => p.locator('[data-testid^="sort-row-l:"]').count();
+    const release = async () => {
+      await p.evaluate(() => {
+        window.__clicks = 0;
+        if (!window.__counting) window.addEventListener("click", () => window.__clicks++, true);
+        window.__counting = true;
+      });
+      await touch("touchEnd");
+      await p.getByRole("menuitem").first().waitFor({ timeout: 4000 });
+      await frames(10);
+      return p.evaluate(() => window.__clicks);
+    };
     const line = await place("l", false);
+    const count = await lines();
     await touch("touchStart", line.x, line.y);
     await held();
     t.expect((await p.getByRole("menuitem").count()) === 0, "no menu while the finger is still down");
-    await touch("touchEnd");
-    await p.getByRole("menuitem").first().waitFor({ timeout: 4000 });
+    const taps = await release();
+    t.expect(taps === 0, `the release of a hold is not a tap (${taps} click)`);
+    t.expect((await lines()) === count, "a hold on a line deletes nothing");
     await t.shot("menu");
     await pressEscUntilClosed(p, p.getByRole("menuitem").first());
+
+    // the open line's head: the menu comes under the held finger and stays when the finger goes
+    const folded = await place("l", false);
+    await touch("touchStart", folded.x, folded.y);
+    await touch("touchEnd");
+    const head = p.locator('[data-testid^="est-collapse-"]').locator("visible=true").first();
+    await head.waitFor({ timeout: 4000 });
+    await frames(30);
+    const box = await head.boundingBox();
+    await touch("touchStart", box.x + 60, box.y + box.height / 2);
+    await held();
+    await p.getByRole("menuitem").first().waitFor({ timeout: 4000 });
+    const headTaps = await release();
+    t.expect(headTaps === 0 && (await p.getByRole("menuitem").count()) > 0, `the menu of an open line stays after the release (${headTaps} click)`);
+    await pressEscUntilClosed(p, p.getByRole("menuitem").first());
+    await head.tap();
+    await head.waitFor({ state: "detached", timeout: 4000 });
 
     // the «≡» — moved at once, no hold: the line is carried to another place, the finger stays the app's
     const order = () => p.locator('[data-testid^="sort-row-l:"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
