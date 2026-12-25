@@ -1,5 +1,5 @@
 /**
- * e2e 3557 — a new drawing begins with a picture of the roof, no needless gutter first (#3557, founder 24.12). Every view.
+ * e2e 3560 — a new drawing begins with a picture of the roof, no needless gutter first (#3557, founder 24.12). Every view.
  * - an empty canvas: «Чертёж по фото» stands beside «Как рисовать», clear of the header and the toolbar (also a phone on its side); a picture picked
  *   and left makes no draft, and a reload of the step comes back to a new canvas;
  * - the size picked for new gutters before (6″), no network: picture → «Далее» → two points and 60′ → the SAME canvas with the plan under it, no line, no
