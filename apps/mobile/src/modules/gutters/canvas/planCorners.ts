@@ -51,3 +51,34 @@ export function offered(c: Corners, aspect = 1): { paper: Paper; landscape: bool
 
 /** the papers the field offers, in the order of the list (≤ 6 → a menu at the field, more → a sheet-list: DS А2) */
 export const PAPER_LIST = Object.keys(PAPERS) as Paper[];
+
+/** what the picture is: `shot` — a screenshot or a crop, straight already (nothing to straighten, its own proportion is right); `sheet` — paper shot by a camera */
+export type PlanKind = "shot" | "sheet";
+const near = (a: number, b: number, tol = 0.01) => Math.abs(a / b - 1) <= tol;
+
+/** offered by the picture's proportion (`aspect` = w/h): a camera's own 3:4 (either way) — a photo of a sheet; any other — a screenshot. The person can change it */
+export const guessKind = (aspect: number): PlanKind => (near(aspect, 3 / 4) || near(aspect, 4 / 3) ? "sheet" : "shot");
+
+/**
+ * The «sheet» of a straight picture: the largest 3:4 or 4:3 (ARCH C) rectangle in its middle. The rectangle has the paper's own proportion, so
+ * the straightening is one scale the same both ways — the whole picture, outside the rectangle too, comes out undistorted. (A sheet of the picture's
+ * own proportion is not kept: the server and older phones know only the papers of the list — no new format, no migration.)
+ */
+export function shotSheet(aspect: number): { corners: Corners; paper: Paper; landscape: boolean } | null {
+  if (!(aspect > 0) || !Number.isFinite(aspect)) return null;
+  const fit = (r: number) => { const w = Math.min(aspect, r); return { w: w / aspect, h: w / r }; }; // 0..1 of the picture, the rectangle's own w/h is r
+  const [pw, ph] = PAPERS.archC;
+  const port = fit(pw / ph);
+  const land = fit(ph / pw);
+  const landscape = land.w * land.h > port.w * port.h;
+  const s = landscape ? land : port;
+  const x0 = (1 - s.w) / 2, y0 = (1 - s.h) / 2;
+  return { corners: [[x0, y0], [1 - x0, y0], [1 - x0, 1 - y0], [x0, 1 - y0]], paper: "archC", landscape };
+}
+
+/** a plan set as a screenshot (its corners are the ones `shotSheet` gives this picture): it opens for a change as it was set */
+export function isShot(u: { corners: Corners; paper: Paper; landscape: boolean }, aspect: number): boolean {
+  const s = shotSheet(aspect);
+  if (!s || u.paper !== s.paper || u.landscape !== s.landscape) return false;
+  return s.corners.every((p, i) => Math.abs(p[0] - u.corners[i]![0]) < 0.005 && Math.abs(p[1] - u.corners[i]![1]) < 0.005);
+}
