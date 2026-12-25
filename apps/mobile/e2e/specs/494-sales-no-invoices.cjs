@@ -5,6 +5,8 @@
  * tax switch. The server's side — db T414–T416.
  */
 exports.run = async (h) => {
+  // #5154: the company charges sales tax — else «no tax switch» for a role would be true for anybody
+  await require("../estimateTotals.cjs").companyCharges(h, 102500);
   const p = h.page;
   // #4199: the demo's j3 has its own lines now — this check starts from a job WITHOUT lines (as the demo was), so they are cleared
   const emptyJ3 = async () => {

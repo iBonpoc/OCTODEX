@@ -4,10 +4,11 @@
  * Refused before the store: a job from an estimate (its lines are the estimate's, t20), a job that is done, and a change
  * that brings the total below what is already invoiced (engine jobLinesBelowInvoiced, db T69).
  */
-import { DEFAULT_TAX_PPM, bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jobLinesTotals, parsePctToPpm, ppmToPctText, roundCents, taxRatePpm } from "@octo/estimating-engine";
+import { bpsFromPpm, dec, jobLineQty, jobLinesBelowInvoiced, jobLinesTotals, parsePctToPpm, ppmToPctText, roundCents, taxRatePpm } from "@octo/estimating-engine";
 import type { DB, ID, Job, JobLineItem } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { contractInvoices, jobCreditCents } from "@/features/contractKind";
+import { companyTax, salesTaxOf, taxRowShown } from "@/features/estimateTax";
 import { approvedChangeOrdersCents, changeOrderSumHidden } from "@/data/changeOrders";
 
 type D = Pick<DB, "jobs" | "jobLines" | "invoices" | "customers" | "properties"> & Pick<Partial<DB>, "creditNotes">;
@@ -105,13 +106,14 @@ export function percentToRate(s: string): { taxRatePpm: number; taxRateBps: numb
   return p === null ? null : { taxRatePpm: p, taxRateBps: bpsFromPpm(p) };
 }
 
-/** #5147: the rate the job's tax is switched on with: the job's own saved one, the standard one while it has none (0). A text left
- *  in the rate field without «Сохранить» is not a rate of the job */
-export function rateOnSwitch(j: JobTaxOf): { taxRatePpm: number; taxRateBps: number } {
-  const own = taxRatePpm({ rateBps: j.taxRateBps ?? 0, ratePpm: j.taxRatePpm });
-  const p = own === 0 ? DEFAULT_TAX_PPM : own;
+/** #5147, #5154: the rate the job's tax is switched on with: the job's own saved one, the company's while it has none (0); neither —
+ *  0, to be typed. A text left in the rate field without «Сохранить» is not a rate of the job */
+export function rateOnSwitch(j: JobTaxOf, company: Parameters<typeof companyTax>[0]): { taxRatePpm: number; taxRateBps: number } {
+  const p = taxRatePpm(taxOf(j)) || (salesTaxOf(company?.estimate?.salesTax)?.ratePpm ?? 0);
   return { taxRatePpm: p, taxRateBps: bpsFromPpm(p) };
 }
+/** #5154: does this job have a tax switch at all (`taxRowShown`) */
+export const jobTaxShown = (j: JobTaxOf, company: Parameters<typeof companyTax>[0]): boolean => taxRowShown(company, taxOf(j));
 
 /** a tax rate typed as percent ("8.25") → basis points; null when it is not a number (no throw on "7..5") */
 export function percentToBps(s: string): number | null {
