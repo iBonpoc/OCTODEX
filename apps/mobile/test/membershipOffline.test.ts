@@ -33,6 +33,8 @@ const srv = {
   over: false,
   /** the token is over and the server refuses to renew it (400 / 403): supabase-js takes the sign-in out and says SIGNED_OUT */
   refused: false,
+  /** the renewal of the token hangs: supabase-js answers nobody about the sign-in until it ends */
+  stuck: false,
   on: (() => {}) as (e: string, s: unknown) => void,
   signOuts: 0,
 };
@@ -48,6 +50,7 @@ vi.mock("@/cloud/client", () => ({
     auth: {
       storageKey: "sb-test-auth-token",
       getSession: async () => {
+        if (srv.stuck) await new Promise(() => {});
         if (srv.refused && storage.has("sb-test-auth-token")) {
           await new Promise((r) => setTimeout(r, 5)); // the round trip
           storage.delete("sb-test-auth-token");
@@ -121,7 +124,7 @@ let me = "";
 beforeEach(() => {
   root?.unmount();
   storage.clear();
-  Object.assign(srv, { answer: FAILED, waiting: [], over: false, refused: false, signOuts: 0 });
+  Object.assign(srv, { answer: FAILED, waiting: [], over: false, refused: false, stuck: false, signOuts: 0 });
   store.locked = false;
   forgetAuthMemory();
   me = `p${++n}`;
@@ -239,6 +242,11 @@ describe("unit:membershipOffline — signed in, the server gives no answer (#537
     await open();
     srv.answer = null;
     expect(await v().askAgain()).toBe("silent");
+  });
+  it("…and with the renewal of the token hanging it says so: the screen restarts the app", { timeout: 15_000 }, async () => {
+    await open();
+    srv.stuck = true;
+    expect(await v().askAgain()).toBe("expired");
   });
   it("the start's read overtaken by a newer one still on its way: waiting, not «no answer»", async () => {
     srv.answer = null;

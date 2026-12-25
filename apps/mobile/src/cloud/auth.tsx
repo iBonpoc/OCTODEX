@@ -113,7 +113,7 @@ interface AuthCtx {
   companyState: CompanyState;
   /** the same, "noAnswer": the screen «Нет связи» (nav/CompanyGate) stands instead of the app */
   noAnswer: boolean;
-  /** «Повторить» there. "expired" — the sign-in could not be renewed: only a restart asks for it again at once */
+  /** «Повторить» there. "expired" — the sign-in could not be renewed (or its renewal hangs): only a restart asks for it again at once */
   askAgain: () => Promise<"answered" | "silent" | "expired">;
   /** the server refused for lack of rights (42501) or the company's own read shows me gone / another role: the
    *  memberships are read again — at once, or at the end of the 5-minute window of the last such read (never more often) */
@@ -679,8 +679,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const read = reloadMemberships();
         // the consent and the rest follow the answer as at the start, however late it comes
         if (session) void read.then((list) => (list ? afterSession(session, read) : undefined));
+        // a renewal of the token that hangs holds every question to supabase-js: asking again changes nothing, a restart does
+        let answers = false;
+        void supabase.auth.getSession().then(() => (answers = true), () => {});
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const long = new Promise<"silent">((r) => (timer = setTimeout(() => r("silent"), motion.actionTimeoutMs)));
+        const long = new Promise<"silent" | "expired">((r) => (timer = setTimeout(() => r(answers ? "silent" : "expired"), motion.actionTimeoutMs)));
         const asked = read.then(async (list) => (list ? "answered" : (await supabase.auth.getSession()).data.session ? "silent" : "expired") as "answered" | "silent" | "expired");
         return Promise.race([asked, long]).finally(() => clearTimeout(timer));
       },

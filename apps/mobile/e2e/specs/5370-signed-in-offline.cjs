@@ -209,5 +209,5 @@ exports.run = async (h) => {
   await notDemo("a silent server");
   server = "up";
   await seen("no-connection-retry").getByRole("button").click();
-  await p.waitForFunction((k) => (localStorage.getItem(k) || "").includes("Maria"), COPY, { timeout: 20000 });
+  await p.waitForFunction((k) => (localStorage.getItem(k) || "").includes("Maria"), COPY, { timeout: 40000 });
 };
