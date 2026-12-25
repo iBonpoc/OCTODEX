@@ -43,10 +43,11 @@ function watch() {
   const shown = (sel) => [...document.querySelectorAll(sel)].filter((n) => n.getClientRects().length && opacity(n.parentElement) > 0.05);
   // a jump by a script: the header hears of it from the web's scroll event, and the page under the row is looked at from then on —
   // two more frames; a finger moves the page a few points a frame. The specs' frames are a timer of the fake clock, not the browser's
-  // own: on a busy machine one runs between `scrollTop = to` and the scroll event, a frame no browser paints (CHECKS §9 №227)
+  // own: on a busy machine one runs between `scrollTop = to` and the scroll event, a frame no browser paints (CHECKS §9 №227).
+  // `toldAt` — when the page last heard of a scroll, by its own `Date`: see `scroll` below
   let jumped = 0;
   let waited = 0;
-  document.addEventListener("scroll", (e) => { e.target.__told = e.target.scrollTop; jumped = 2; }, true);
+  document.addEventListener("scroll", (e) => { e.target.__told = e.target.scrollTop; state.toldAt = Date.now(); jumped = 2; }, true);
   const tick = () => {
     // the page stands where no scroll event has said yet; `state.box` — the scroller the spec moves
     const untold = !!state.box && state.box.scrollTop !== (state.box.__told || 0);
@@ -74,7 +75,7 @@ function watch() {
       for (const a of inRow)
         for (const b of under) {
           if (row.contains(b.node)) continue;
-          if (meet(a, b)) state.bad.push(`«${a.text}» over the page's «${b.text}», the plate at ${opacity(plate).toFixed(2)}`);
+          if (meet(a, b)) state.bad.push(`«${a.text}» over the page's «${b.text}», the plate at ${opacity(plate).toFixed(2)}, the page at ${state.box?.scrollTop}`);
         }
     }
     requestAnimationFrame(tick);
@@ -103,15 +104,27 @@ exports.run = async (h) => {
   await h.shot("long-name");
 
   // С2: the page is scrolled by a script — a jump and small steps; the header's swap is watched frame by frame
+  // react-native-web hands on a `scroll` that comes within 16 ms of the last one only 100 ms later (`scrollEventThrottle`, the
+  // trailing end). The fake clock's `Date` stands still between its ticks, so on a busy machine two of the spec's jumps fall in one
+  // such «moment» and the header hears of the second 6 frames late (CHECKS §9 №229). A jump — only after 100 ms of quiet
   const scroll = (y) =>
-    p.evaluate((to) => {
-      const title = [...document.querySelectorAll('[data-testid="screen-title"]')].find((n) => n.getClientRects().length);
-      let box = title;
-      while (box && !(box.scrollHeight > box.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-      // not `scrollTo`: react-native-web gives the node its own, with (y, x) the other way round
-      window.__head.box = box;
-      if (box) box.scrollTop = to;
-    }, y);
+    p.evaluate(
+      (to) =>
+        new Promise((done) => {
+          const go = () => {
+            if (Date.now() - (window.__head.toldAt ?? 0) <= 100) return requestAnimationFrame(go);
+            const title = [...document.querySelectorAll('[data-testid="screen-title"]')].find((n) => n.getClientRects().length);
+            let box = title;
+            while (box && !(box.scrollHeight > box.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+            // not `scrollTo`: react-native-web gives the node its own, with (y, x) the other way round
+            window.__head.box = box;
+            if (box) box.scrollTop = to;
+            done();
+          };
+          go();
+        }),
+      y,
+    );
   // drawn frames, not a sleep: longer than the header's fade (`durFast`)
   const frames = (n = 24) => p.evaluate((count) => new Promise((done) => { let i = 0; const next = () => (++i < count ? requestAnimationFrame(next) : done()); requestAnimationFrame(next); }), n);
   for (const motion of ["reduce", "no-preference"]) {
