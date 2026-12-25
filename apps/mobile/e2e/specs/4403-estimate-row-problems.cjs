@@ -21,7 +21,7 @@ exports.run = async (h) => {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-collapse-"]').length === 0, null, { timeout: 3000 });
   };
   const add = async (name, qty, price, cost) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     const id = await idOfOpen();
     await vis(`[data-testid="est-name-${id}"] input`).first().fill(name);
     await vis(`[data-testid="est-qty-${id}"] input`).first().fill(String(qty));

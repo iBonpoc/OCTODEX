@@ -43,10 +43,8 @@ exports.run = async (h) => {
   await h.shot("open-moved");
 
   // every line in a section: save, put them into «Roof», open again
-  // optional: #2363 q72 — scrolled down, «Итого» is folded; a tap opens the bar with «Готово»
   // (#2387: a late scroll may fold «Итого» right as it is pressed — open it and try again)
   for (let i = 0; ; i++) {
-    if (await p.getByTestId("ue-save-total-folded").locator("visible=true").count()) await p.getByTestId("ue-save-total-folded").click({ timeout: 2000 }).catch(() => {});
     try {
       await tid("ue-save").click({ timeout: 2000 });
       break;
@@ -68,7 +66,7 @@ exports.run = async (h) => {
   // zone over the bottom panel (taking the first, the place was ~3 rows lower and the page scrolled under the finger)
   const moved = (await ids()).at(-1);
   // the list in the middle of the screen: its end is not in the edge zone above the bottom panel (there the page would scroll)
-  await tid("est-add-new").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await tid(`sort-row-l:${moved}`).evaluate((el) => el.scrollIntoView({ block: "center" }));
   const t2 = await take(`l:${moved}`);
   // «Без раздела» is a place while a line is carried
   await tid("est-sec-loose").waitFor({ timeout: 3000 });

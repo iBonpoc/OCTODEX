@@ -31,7 +31,7 @@ exports.run = async (h) => {
   await h.shot("one");
 
   // «Добавить вариант» with a blank row open: the row goes, the copy has only the real line
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });

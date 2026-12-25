@@ -533,6 +533,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             tone="info"
             testID="view-estimate-ask"
             title={t(action.kind === "make" ? "mod.gutters.view.askMake" : "mod.gutters.view.askUpdate")}
+            hint={action.kind === "update" ? t("mod.gutters.est.keeps") : undefined}
             action={{ label: t(action.kind === "make" ? "mod.gutters.est.make" : "mod.gutters.est.update"), onPress: () => { setAsk(false); doEstimate(); } }}
             onClose={() => setAsk(false)}
           />

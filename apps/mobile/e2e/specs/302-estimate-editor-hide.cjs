@@ -25,7 +25,7 @@ exports.run = async (h) => {
   await tid("est-add-new").waitFor({ timeout: 8000 });
 
   // a row with a price cannot be hidden: the pale «Скрыть от клиента» in «⋯» says why when pressed (#2424: no switch in «Ещё»)
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-name-"]').first().locator("input").fill("Courtesy check (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("25");
   const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
@@ -80,36 +80,6 @@ exports.run = async (h) => {
   await openMenu(id);
   await tid(`est-act-catalog-${id}`).click();
   const estBefore = ((await h.db()).estimates ?? []).length;
-  await tid("est-add-new").scrollIntoViewIfNeeded();
-  // #4892: the add row is one line at the end now — scrolled to it mid-list, «Итого» folds into one line (#2363 q72); a tap
-  // on that line opens the bar with «Готово» again (the user's own way)
-  // CHECKS §9 №11: press only what stands still (two equal boxes in a row) — the fold animates
-  const settled = (id) =>
-    p
-      .waitForFunction(
-        (tid) => {
-          const el = [...document.querySelectorAll(`[data-testid="${tid}"]`)].find((x) => x.offsetParent);
-          if (!el) return false;
-          const r = el.getBoundingClientRect();
-          const cur = `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}`;
-          const same = window.__settled302 === cur;
-          window.__settled302 = cur;
-          return same;
-        },
-        id,
-        { polling: 100, timeout: 4000 },
-      )
-      .then(() => true, () => false);
-  // a wide view has no folded total (the bar does not fold there); a tap while it is still folding may be lost — tap again (≤ 5)
-  let open = false;
-  for (let i = 0; i < 5 && !open; i++) {
-    if ((await p.getByTestId("ue-save-total-folded").locator("visible=true").count()) > 0) {
-      await settled("ue-save-total-folded");
-      await tid("ue-save-total-folded").click();
-    }
-    open = (await p.getByTestId("ue-save").locator("visible=true").count()) > 0 && (await settled("ue-save"));
-  }
-  h.expect(open, "«Готово» stands in the bar again");
   await tid("ue-save").click();
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).length === n + 1, estBefore, { timeout: 5000 });
@@ -121,7 +91,7 @@ exports.run = async (h) => {
   // a material with no cost is refused, with the reason; the tech sees no switch
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-name-"]').first().locator("input").fill("Fastener (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("9");
   const sid = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
@@ -136,7 +106,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-price-"]').first().waitFor({ timeout: 3000 });
   const tid2 = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await openMenu(tid2);

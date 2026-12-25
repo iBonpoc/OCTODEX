@@ -34,6 +34,7 @@ export function EstimateView({
   totalLabel,
   noPriceMarks,
   noMoney,
+  onLine,
 }: {
   doc: EstimateDoc;
   optionId: string;
@@ -53,6 +54,8 @@ export function EstimateView({
   noPriceMarks?: ReadonlySet<string>;
   /** #4986 PR-3: another person's deal of a salesman — its sums are not his: every sum reads «—» (never $0), a line its quantity */
   noMoney?: boolean;
+  /** #5381: the owner's card of an estimate that can be changed — a press on a line opens the editor on it (not the fold) */
+  onLine?: (lineId: string) => void;
 }) {
   const { t, money: money0 } = useI18n();
   const money = (cents: number) => (noMoney ? NO_MONEY : money0(cents));
@@ -207,7 +210,8 @@ export function EstimateView({
         quiet={!!l.optional && !l.selected}
         open={open}
         onToggle={() => setOpenId(open ? null : l.id)}
-        hint={t(open ? "estc.close" : "estc.open")}
+        onOpen={onLine ? () => onLine(l.id) : undefined}
+        hint={t(onLine ? "e5381.open" : open ? "estc.close" : "estc.open")}
         aside={aside}
       >
         {details ? <FoldFact label={t("estc.details")} value={details} testID={`est-client-line-${l.id}-details`} /> : null}

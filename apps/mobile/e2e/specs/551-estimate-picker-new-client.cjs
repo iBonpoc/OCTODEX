@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p, tid("est-client-new"));
 
   // something typed in the estimate first: a line
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const nameBox = vis('[data-testid^="est-name-"]').first().locator("input");
   await nameBox.waitFor({ timeout: 3000 });
   await nameBox.fill("Gutter 551");

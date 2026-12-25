@@ -21,13 +21,15 @@ export type ViewRow =
   | { type: "unsectioned"; lineCount: number }
   /** #4590 (founder 17.12, #4588 п.1 «Б»): the quiet «＋ Позиция · Каталог» at the end of a group's own lines — it adds right there
    *  (`sectionId` — the section; none — «без раздела» or a list with no sections). Never carried; a drop before it — the group's end */
-  | { type: "add"; sectionId?: string; depth: 0 | 1 };
+  | { type: "add"; sectionId?: string; depth: 0 | 1 }
+  /** #5381: «Материалы $…» / «Работа $…» inside a section of the drawing — a view only, the data keeps its order */
+  | { type: "kind"; sectionId: string; group: LineGroup; lines: CustomLine[]; depth: 0 | 1 };
 
 /**
  * The rows in the order they stand: each top section (its own lines, then its subsections, each with theirs), then
  * «без раздела». A collapsed section keeps its heading and hides its lines and subsections. One pass over the lines.
  */
-export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed: ReadonlySet<string> = new Set(), withAdds = false): ViewRow[] {
+export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed: ReadonlySet<string> = new Set(), withAdds = false, byKind = false): ViewRow[] {
   // #4590: the «＋» rows only once there is a line — the empty estimate has its four buttons (one way to add, one place)
   const adds = withAdds && o.lines.length > 0;
   const counted = countedSections(o);
@@ -53,7 +55,15 @@ export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed:
     const closed = collapsed.has(s.id);
     rows.push({ type: "section", section: s, depth, lineCount: count(s), collapsed: closed });
     if (closed) return;
-    for (const l of byS.get(s.id) ?? []) rows.push({ type: "line", line: l, depth });
+    const own = byS.get(s.id) ?? [];
+    // #5381 (the founder: «не разделено на работы, на материалы»): a drawing's section of two kinds or more is shown kind by kind
+    const kinds = byKind && isModule(s) ? KIND_ORDER.map((group) => ({ group, lines: own.filter((l) => l.group === group) })).filter((k) => k.lines.length) : [];
+    if (kinds.length > 1)
+      for (const k of kinds) {
+        rows.push({ type: "kind", sectionId: s.id, group: k.group, lines: k.lines, depth });
+        for (const l of k.lines) rows.push({ type: "line", line: l, depth });
+      }
+    else for (const l of own) rows.push({ type: "line", line: l, depth });
     // a module's section (the measurement leads its lines) takes no line by hand — as its «⋯» has no «Добавить позицию сюда»
     if (adds && !isModule(s)) rows.push({ type: "add", sectionId: s.id, depth });
     for (const sub of subsOf.get(s.id) ?? []) emit(sub, 1);

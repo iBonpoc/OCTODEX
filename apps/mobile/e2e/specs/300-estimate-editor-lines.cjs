@@ -18,7 +18,7 @@ exports.run = async (h) => {
   h.expect((await vis('[data-testid^="est-line-"]').count()) === 0, "a fresh estimate: no rows");
 
   // «Новая позиция»: open in place, the cursor in the name
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const nameBox = vis('[data-testid^="est-name-"]').first().locator("input");
   await nameBox.waitFor({ timeout: 3000 });
   await p.waitForFunction(() => document.activeElement?.closest('[data-testid^="est-name-"]'), null, { timeout: 3000 });
@@ -30,7 +30,7 @@ exports.run = async (h) => {
   h.expect(/\$30\.00/.test(await figures.innerText()), `the sum of the open row: 3 × $10.00 (${await figures.innerText()})`);
 
   // a second row; the first folds when the second opens, what is typed stays
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await waitCount('[data-testid^="est-name-"]', 1, "one open row: one name field");
   const folded = await rows().first().innerText();
   h.expect(/Gutter/.test(folded) && /\$30\.00/.test(folded), `the first row folded: «Кратко» — its name and sum (${folded.replace(/\n/g, " ")})`);
@@ -66,8 +66,10 @@ exports.run = async (h) => {
   // «Из каталога»: one thing — its row opens
   // wave 1 п.6: «Каталог» is one of the four add buttons over the lines (no «˅» menu any more)
   h.expect((await p.getByTestId("est-add-layers").count()) === 0, "no «˅» menu beside «＋ Позиция»");
-  for (const b of ["est-add-new", "est-add-section", "est-add-catalog", "est-from-template"]) h.expect((await p.getByTestId(b).locator("visible=true").count()) === 1, `the add button ${b} is there`);
-  await tid("est-add-catalog").getByRole("button").click();
+  await tid("est-add").click();
+  for (const b of ["new", "section", "catalog", "template"]) h.expect((await p.getByTestId(`est-add-menu-${b}`).locator("visible=true").count()) === 1, `«＋ Добавить» holds ${b}`);
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
+  await require("../estimateLine.cjs").press(h, "catalog");
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
   // (the cursor in the quantity is the phone's: the browser gives the focus back to the button that opened the sheet)

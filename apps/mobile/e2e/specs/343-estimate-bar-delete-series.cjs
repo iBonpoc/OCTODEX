@@ -38,7 +38,7 @@ exports.run = async (h) => {
   h.expect(!(await line.editorMenuHas(h, "ue-save-send")), "«Отправить» is not in «⋯» (one place: the round ➤, #2403)");
 
   // the empty description: one line; it grows with the text
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   const desc = vis(`[data-testid="est-line-${a}"] textarea`).first();
   // the field's frame (the bordered box around the text), not the text itself

@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
   await settled();
-  h.expect((await vis('[data-testid$="-total-folded"]').count()) === 0, "the scroll to the variants leaves the panel whole");
+  h.expect((await vis('[data-testid="est-bar-total"]').count()) === ((p.viewportSize()?.width ?? 0) < 600 ? 1 : 0), "the scroll to the variants leaves the panel as it was");
   // back to one variant
   const [, first2] = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
   await tid(`est-var-more-${first2}`).click();
@@ -45,7 +45,7 @@ exports.run = async (h) => {
 
   // the person is at the end of the list when he asks for a variant
   await vis('[data-testid^="est-line-"]').last().scrollIntoViewIfNeeded();
-  await tid("est-add-new").scrollIntoViewIfNeeded();
+  await tid("est-totals").scrollIntoViewIfNeeded();
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
   const seen = await p

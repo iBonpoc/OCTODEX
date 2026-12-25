@@ -42,7 +42,7 @@ exports.run = async (h) => {
   await tid("est-notes-field").locator("textarea, input").first().fill("Gate code 1234");
   await tid("est-nt-done").getByRole("button").click();
   await sheetGone(p);
-  await tid("est-from-template").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "template");
   await tid(`est-start-${TPL}`).waitFor({ timeout: 5000 });
   h.expect((await count("est-start-blank")) === 0, "asked for a template: the list of templates only");
   await tid(`est-start-${TPL}`).click();
@@ -53,12 +53,12 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid^="est-section-"]').locator("visible=true").count()) >= 1, "its section came as a section");
   h.expect((await count("toast-undo")) === 0, "the empty estimate: no «Вернуть»");
   h.expect(/Gate code 1234/.test(await tid("est-notes-row").innerText()), "the note typed before stays");
-  h.expect((await count("est-from-template")) === 1, "after the first line «Шаблон» stays one of the four add buttons — it only adds");
+  h.expect((await count("est-from-template")) === 0 && (await count("est-add")) === 1, "after the first line «Шаблон» is in «＋ Добавить» — it only adds");
   await line.fold(h);
 
   // a typed estimate: «Добавить из шаблона…» (the same round button of «Позиции», v2) only adds
   // wave 1 п.6: «Шаблон» is one of the four add buttons over the lines
-  await tid("est-from-template").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "template");
   await tid(`est-start-${TPL}`).waitFor({ timeout: 5000 });
   await tid(`est-start-${TPL}`).click();
   await sheetGone(p);

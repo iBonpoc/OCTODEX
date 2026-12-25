@@ -18,7 +18,7 @@ exports.run = async (h) => {
     await noOpen();
   };
   const add = async (name, price, cost) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     const id = await openId();
     await vis(`[data-testid="est-name-${id}"] input`).first().fill(name);
     await vis(`[data-testid="est-price-${id}"] input`).first().fill(String(price));
@@ -42,7 +42,7 @@ exports.run = async (h) => {
   /* п.1 — the menu of a hold, once */
   await start();
   await add("Loose", 10, 4);
-  await tid("est-add-section").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "section");
   const nameField = vis('[data-testid^="est-sec-name-"] input').first();
   await nameField.waitFor({ timeout: 3000 });
   await nameField.fill("Front");

@@ -29,7 +29,7 @@ exports.run = async (h) => {
     await tid("est-add-new").waitFor({ timeout: 8000 });
   };
   const addLine = async (price, cost) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
     await vis(`[data-testid="est-name-${id}"] input`).first().fill("Install gutters");
     await vis(`[data-testid="est-price-${id}"] input`).first().fill(String(price));

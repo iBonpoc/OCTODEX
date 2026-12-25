@@ -10,7 +10,7 @@
  * - a double press saves once (one catalog item for the line that is sent to the catalog);
  * - review 27.11 (#2935 п.1–2): a long sum and its tax are never cut — $123,456.78 and «налог $9,144.95» whole on every view (on a
  *   phone: «Итого · налог» on the caption line of the bar, the sum under it, clear of «Готово» / «Отправить»; it takes its own line
- *   when they do not stand in one row); an estimate the client already has says «Отправить изменения» (its words and VoiceOver's).
+ *   when they do not stand in one row); an estimate the client already has says «Отправить снова» (its words and VoiceOver's).
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
@@ -59,7 +59,7 @@ exports.run = async (h) => {
   {
     const [send, done] = [await tid("est-bar-send").boundingBox(), await tid("ue-save").boundingBox()];
     h.expect(done.x + done.width <= send.x + 1 && Math.abs(done.y + done.height / 2 - (send.y + send.height / 2)) < 8, `one row: «Готово» before «Отправить» (${Math.round(done.x)} / ${Math.round(send.x)})`);
-    h.expect((await p.locator('[data-testid="estimate-editor"] [aria-label="Сохранить и отправить"]:not([data-testid="est-bar-send"]), [data-testid="estimate-editor"] [aria-label="Отправить изменения"]:not([data-testid="est-bar-send"])').count()) === 0, "no send icon in the header");
+    h.expect((await p.locator('[data-testid="estimate-editor"] [aria-label="Сохранить и отправить"]:not([data-testid="est-bar-send"]), [data-testid="estimate-editor"] [aria-label="Отправить снова"]:not([data-testid="est-bar-send"])').count()) === 0, "no send icon in the header");
     // a11y (review 27.11): the bottom «Отправить» reads what the header's ➤ read — «Сохранить и отправить» (a draft)
     h.expect((await tid("est-bar-send").getAttribute("aria-label")) === "Сохранить и отправить", `«Отправить» reads «Сохранить и отправить» (${await tid("est-bar-send").getAttribute("aria-label")})`);
   }
@@ -140,7 +140,7 @@ exports.run = async (h) => {
   await line.wholeBar(h);
   await wholeTotal("a draft");
   h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить", "a draft: «Отправить»");
-  // #2935 п.2 (CRM review): the client has it (sent) — the main one is «Отправить изменения», its words and VoiceOver's
+  // #2935 п.2 (CRM review): the client has it (sent) — the main one is «Отправить снова», its words and VoiceOver's
   await tid("ue-save").click();
   await p.waitForFunction(() => !/\/estimate\/new/.test(location.pathname), null, { timeout: 8000 });
   const isBig = (e) => e.customerId === "c2" && e.doc?.settings?.tax?.ratePpm === 80000;
@@ -153,13 +153,13 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", raw);
   await h.go(`/estimate/new?id=${big.id}`);
   await tid("est-bar-send").waitFor({ timeout: 8000 });
-  h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить изменения", `a sent one: «Отправить изменения» (${(await tid("est-bar-send").innerText()).trim()})`);
-  h.expect((await tid("est-bar-send").getAttribute("aria-label")) === "Отправить изменения", "a sent one: VoiceOver reads «Отправить изменения»");
+  h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", `a sent one: «Отправить снова» (${(await tid("est-bar-send").innerText()).trim()})`);
+  h.expect((await tid("est-bar-send").getAttribute("aria-label")) === "Отправить снова", "a sent one: VoiceOver reads «Отправить снова»");
   await line.wholeBar(h);
   await wholeTotal("a sent one");
   await h.shot("long-total-sent");
   if (phone) {
-    // М1 (round 2): two lines — «Отправить изменения» takes the rest of the row, «Готово» keeps its words' width
+    // М1 (round 2): two lines — «Отправить снова» takes the rest of the row, «Готово» keeps its words' width
     const [done, send, barBox] = [await box('[data-testid="ue-save"]'), await box('[data-testid="est-bar-send"]'), await box('[data-testid="ue-save-bar"]')];
     h.expect(send.x + send.width >= barBox.x + barBox.width - 16 && send.x - (done.x + done.width) <= 14 && send.width > done.width, `the main one fills the row (${Math.round(done.x)}+${Math.round(done.width)} / ${Math.round(send.x)}+${Math.round(send.width)})`);
     // М2: «Готово»'s edge is the `dash` token of the theme

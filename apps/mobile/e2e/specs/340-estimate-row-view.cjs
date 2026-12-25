@@ -21,7 +21,7 @@ exports.run = async (h) => {
   await tid("est-add-new").waitFor({ timeout: 8000 });
 
   // two lines, one with a description and a cost
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await vis(`[data-testid="est-name-${a}"] input`).first().fill("Gutter clean (тестовые)");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("3");

@@ -62,7 +62,6 @@ import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { canServe, sameClient, visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
-import { foldByTap, foldStart, foldStep, type FoldState } from "@/ui/totalFold";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
 import { useDayWord } from "@/features/useDayWord";
 import { Icon, Press, T } from "@/ui/primitives";
@@ -110,7 +109,7 @@ export default function EstimateBuilderScreen() {
   return <EstimateBuilder key={key} drafts={drafts} />;
 }
 
-type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its place («Изменить Better») */ option?: string };
+type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its place («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
 
 function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDrafts> }) {
   // #2381 review 4: while an editor is open it owns the drafts list — a draft put back by an undo waits until it closes
@@ -215,7 +214,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   );
   const [title, setTitle] = useState(fromEdit ? fromEdit.title : existing?.doc ? existing.title : draft?.title ?? tplEdit?.name ?? given?.name ?? "");
   // «Изменить Better» of the send sheet opens on that variant (`option` — its place)
-  const [cur, setCur] = useState(() => (doc.options[Number(params.option)] ? Number(params.option) : Math.max(0, doc.options.findIndex((o) => o.recommended))));
+  const [cur, setCur] = useState(() => (doc.options[Number(params.option)] ? Number(params.option) : Math.max(0, params.line ? doc.options.findIndex((o) => o.lines.some((l) => l.id === params.line)) : doc.options.findIndex((o) => o.recommended))));
   /** «Добавить вариант» was pressed: the variants scroll into view */
   const [varAdded, setVarAdded] = useState(0);
   // the open row of the list (DS §8.3: one open; it closes and keeps what is typed when another opens, «Новая позиция»,
@@ -967,10 +966,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const renameOption = (id: string, name: string) => setDoc((d) => ({ ...d, options: d.options.map((o) => (o.id === id ? { ...o, name } : o)) }));
   /** «Как увидит клиент» is open (#5146: the client's page full screen, features/estimate/ClientView); under it nothing of ours is drawn */
   const [clientScreen, setClientScreen] = useState(false);
-  /** «Итого ˅» of the phone's panel: open or folded (the screen's own state, not remembered) */
-  // #2387 С2 — the lead's call (22.11: «А, капсула», as the founder chose in q72; #5146 А3): scrolled down, «Итого» folds, the buttons stay;
-  // at the page's end the whole card «Итого · Готово» again (foldStep with `max`) — the folded bar's «＋» never lies over the totals at rest
-  const [fold, setFold] = useState<FoldState>(foldStart);
   /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
   const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
   // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
@@ -982,6 +977,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
   const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost" }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
+  // #5381: came by a press on a line of the card — that line is open and in view (its option is picked above)
+  const lineAsked = useRef(false);
+  useEffect(() => {
+    if (lineAsked.current || !params.line) return;
+    lineAsked.current = true;
+    if (signed || !docOrder.includes(params.line)) return;
+    setOpenId(params.line);
+    setRevealRow((r) => ({ id: params.line!, n: r.n + 1 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const goProblem = (list = queue) => {
     const x = nextProblem(list, probLast, docOrder);
     if (!x) return;
@@ -1440,7 +1445,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const act = activeLines(option.lines);
   // the sum of each line by its id, once (not `indexOf` for every row: that is n² for a long estimate)
   // a section that is carried folds while it is held (its lines go with it)
-  const view = useMemo(() => withLooseTarget(viewRows(layoutOpt, foldForDrag(layoutOpt, collapsedIds, holdSection), !signed), !!lifted?.startsWith("l:")), [layoutOpt, collapsedIds, holdSection, lifted, signed]);
+  const view = useMemo(() => withLooseTarget(viewRows(layoutOpt, foldForDrag(layoutOpt, collapsedIds, holdSection), !signed, true), !!lifted?.startsWith("l:")), [layoutOpt, collapsedIds, holdSection, lifted, signed]);
   // the first line on the list: the swipe hint plays on it
   const firstLineId = view.find((r): r is Extract<typeof r, { type: "line" }> => r.type === "line")?.line.id;
   const secTotals = useMemo(() => sectionSubtotals(layoutOpt, s), [layoutOpt, s]);
@@ -1493,24 +1498,44 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         <T v="body" w="semibold" tabular>{hintText}</T>
       </View>
     ) : null;
-  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: rowSum(totals.total), sub: totals.tax ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
+  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: rowSum(totals.total), sub: totals.tax ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total", compact: true };
   // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
-  // #2363 q72 (founder 21.11, вариант А): scrolled down, the bar's total folds into one line (#5146 А3); up 8 pt, the top, or a
-  // tap opens it (ui/totalFold.ts). An open total panel («Итого ˅») never folds under the finger
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
   const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
-  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} folded={fold.folded && option.lines.length > 0} onUnfold={() => setFold(foldByTap(Date.now()))} foldAdd={signed ? undefined : { a11y: t("px3.est.newLine"), onPress: addWhereWorking, testID: "est-fold-add" }} above={barShown ? problemRow : null} />;
-  const onAdd = (k: string) => {
+  // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
+  const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const addRef = useRef<ComponentRef<typeof View>>(null);
+  const addBtn = signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
+  const addItems: MenuItem<"new" | "catalog" | "section" | "template">[] = [
+    { key: "new", label: t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
+    { key: "catalog", label: t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
+    { key: "section", label: t("est2.add.section"), icon: "sections", testID: "est-add-menu-section" },
+    { key: "template", label: t("px3.est.template"), icon: "template", testID: "est-add-menu-template" },
+  ];
+  // a line and a thing of the price list go to the group worked in last, as the capsule's «＋» did (#4590)
+  const onAddMenu = (k: "new" | "catalog" | "section" | "template") => {
+    if (k === "new") addWhereWorking();
+    else if (k === "catalog") catalogHere(addTarget(view, workSec.current));
+    else onAdd(k);
+  };
+  // where a line and a thing of the price list will go — said over the menu when there is a choice of groups
+  const addInto = () => {
+    const id = addTarget(view, workSec.current);
+    const sec = id ? layoutOpt.sections?.find((x) => x.id === id) : undefined;
+    return t("e5381.into", { name: sec ? secTitle(sec) : t("est.sec.loose") });
+  };
+  const stepRow = tplEdit ? null : <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} above={barShown ? problemRow : null} />;
+  function onAdd(k: string) {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
     else if (k === "template") openTemplates();
     else if (k === "option") addOption();
     else if (k === "section") addSectionBtn();
     else if (k === "layout") layoutBtn();
-  };
+  }
   // founder 23.11 (audit MAP wave 1 п.6, picture n09): the ways to add are four buttons over the lines, two by two — [«＋ Позиция» ·
   // «＋ Раздел»] / [«Каталог» · «Шаблон»] — one press each, no «˅» menu (a hidden way is not found); «＋ Вариант» is in «⋯»
   // #4892 (founder 20.12 on #4833, variant «Б»): all four in ONE row of quiet buttons — «＋ Позиция · Каталог · ＋ Раздел · Шаблон»
@@ -1535,13 +1560,17 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
     return null;
   })();
+  // counted with every section open: folding one must not take the other's pair away
+  const choosesGroup = viewRows(layoutOpt, new Set(), !signed).filter((r) => r.type === "add").length > 1;
   const addRow = (sectionId: string | undefined, depth: 0 | 1, last: boolean) => {
     const at = sectionId ?? "loose";
     // #4590 (crm review): VoiceOver names the group the line goes to — «Новая позиция в «Крыша»»
     const sec = sectionId ? layoutOpt.sections?.find((x) => x.id === sectionId) : undefined;
     const name = sec ? secTitle(sec) : "";
-    // the last group's row carries all four (#4892): the section and the template stand in the same line
-    if (last && !signed) {
+    // #5381 (rule 34): with the bar's «＋ Добавить» the four tiles are gone from under the list; the quiet pair of a group (#4590)
+    // stays only where it chooses the group (two or more take a line). The template editor has no bar and keeps the four
+    if (!tplEdit && !choosesGroup) return null;
+    if (last && tplEdit) {
       return (
         <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: space[3] }}>
           {addRowFour({
@@ -1554,7 +1583,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       );
     }
     return (
-      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0 }}>
+      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: last ? space[3] : 0 }}>
         <ButtonPair
           main={{ label: t("est.row.addShort"), icon: "plus", variant: "ghost", accessibilityLabel: name ? t("e4590.newIn", { name }) : t("px3.est.newLine"), onPress: () => addHere(sectionId) }}
           second={{ label: t("cat.title"), icon: "catalog", variant: "ghost", accessibilityLabel: name ? t("e4590.catalogIn", { name }) : t("px3.est.fromCatalog"), onPress: () => catalogHere(sectionId) }}
@@ -1589,7 +1618,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
 
   return (
-    <Screen onScrollY={(y, max) => { const at = Date.now(); setFold((f) => { if (lifted) return f; /* a row is carried: the bar under the finger never changes */ const n = foldStep(f, y, undefined, max, at); return n.folded === f.folded && n.anchor === f.anchor && n.held === f.held ? f : n; }); }} onScrollBegin={() => {
+    <Screen onScrollBegin={() => {
       swipes.closeOpen();
       // the finger that starts this scroll went down a moment ago; an older touch (a tap on a field) does not count
       const inOpen = Date.now() - touchInOpen.current < motion.durSlow * 3;
@@ -1614,6 +1643,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" />}
       footer={barShown && stepRow ? stepRow : undefined}
     >
+      <Menu visible={!!addAt} anchor={addAt} title={addAt && choosesGroup ? addInto() : undefined} items={addItems} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
       <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
       <ClientView visible={clientScreen} estimateId={estimateId} existing={existing} doc={doc} title={title} customer={customer} property={property} leadId={leadOf} onClose={() => setClientScreen(false)} />
       {/* #2363 F33: no line over the estimate that pushes everything down — the header line says «изменена после отправки» */}
@@ -1711,8 +1741,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             locked={signed}
             clientScreen={clientScreen}
             reveal={varAdded}
-            // the glide to the variants is not a finger's scroll: the panel stays whole (foldByTap holds it while the offsets keep coming)
-            onRevealed={() => { setVarAdded(0); setFold(foldByTap(Date.now())); }}
+            onRevealed={() => setVarAdded(0)}
             unpriced={new Set(problems.noPrice.map((x) => x.lineId))}
             onPick={pickOption}
             onCopy={addOption}
@@ -1785,6 +1814,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     locked={signed}
                     api={sectionApi}
                   />
+                </View>
+              ) : r.type === "kind" ? (
+                <View key={`k-${r.sectionId}-${r.group}`} testID={`est-sec-kind-${r.group}`} style={{ paddingLeft: r.depth === 1 ? space[4] : 0, paddingTop: space[3], paddingBottom: space[2] }}>
+                  <GroupHead sub title={t(`est.sec.${r.group}` as DictKey)} value={docMoney(sectionSubtotals({ ...layoutOpt, lines: r.lines }, s).bySection[r.sectionId] ?? 0)} />
                 </View>
               ) : r.type === "add" ? (
                 addRow(r.sectionId, r.depth, `a:${r.sectionId ?? ""}` === lastAddKey)
