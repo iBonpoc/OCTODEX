@@ -66,7 +66,20 @@ exports.run = async (h) => {
   const kept = (k) => p.evaluate((key) => JSON.parse(localStorage.getItem(key) || "null"), k);
   /** as h.seed (a page where the app does not run) — with page.route on, Playwright itself drops a bare /favicon.ico */
   const quiet = () => p.goto(new URL("/favicon.ico?quiet", p.url()).href);
-  const seed = async (k, v) => (await quiet(), await p.evaluate(([key, x]) => localStorage.setItem(key, JSON.stringify(x)), [k, v]));
+  /** another tab without the app writes it; `say` — and tells the open app as supabase-js does */
+  const write = async (k, v, say) => {
+    const side = await p.context().newPage();
+    await side.addInitScript(([key, x, event]) => {
+      localStorage.setItem(key, JSON.stringify(x));
+      if (!event) return;
+      const tabs = new BroadcastChannel(key);
+      tabs.postMessage({ event, session: x });
+      tabs.close();
+    }, [k, v, say ?? null]);
+    await side.goto(new URL("/favicon.ico?quiet", p.url()).href);
+    await side.close();
+  };
+  const seed = async (k, v) => (await quiet(), await write(k, v));
   const queue = async () => (await kept("octo.outbox.v1")) ?? [];
   const mine = async (n, what) => {
     const q = await queue();
@@ -198,12 +211,7 @@ exports.run = async (h) => {
 
   // 7. a sign-in in the open app with a silent server: covered, then «Нет связи» — never the demo
   server = "silent";
-  await p.evaluate(([k, x]) => {
-    localStorage.setItem(k, JSON.stringify(x));
-    const tabs = new BroadcastChannel(k);
-    tabs.postMessage({ event: "SIGNED_IN", session: x });
-    tabs.close();
-  }, [KEY, session(3600)]);
+  await write(KEY, session(3600), "SIGNED_IN");
   await seen("company-wait").waitFor({ timeout: 5000 });
   await notDemo("waiting for a silent server");
   await seen("no-connection").waitFor({ timeout: 20000 });
