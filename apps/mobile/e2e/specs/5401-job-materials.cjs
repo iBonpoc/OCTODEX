@@ -75,10 +75,10 @@ exports.run = async (h) => {
   await toList();
   await tid(`mat-row-${gutter.id}`).waitFor({ timeout: 5000 });
   const rowText = await tid(`mat-row-${gutter.id}`).innerText();
-  const need = Number(/Нужно ([\d.]+) ft/.exec(rowText)?.[1]);
+  const need = Number(/Заказать\s*([\d.]+) ft/.exec(rowText)?.[1]);
+  h.expect(!/Нужно/.test(rowText), "«Нужно» is not said twice where it is the number to order");
   h.expect(need > 56, `the coil's feet are needed, more than the drawn 56 (${rowText})`);
-  await textHas(`mat-row-${gutter.id}`, new RegExp(`Заказать\\s*${need} ft`), "to order — the whole need");
-  const dsNeed = Number(/Нужно ([\d.]+) ft/.exec(await tid(`mat-row-${ds.id}`).innerText())?.[1]);
+  const dsNeed = Number(/Заказать\s*([\d.]+) ft/.exec(await tid(`mat-row-${ds.id}`).innerText())?.[1]);
   h.expect(dsNeed > 0 && dsNeed % 10 === 0, `the downspout in whole 10′ pieces (${dsNeed})`);
   await h.shot("01-list");
 
@@ -87,6 +87,11 @@ exports.run = async (h) => {
   db = await dbWhen((d) => qtyOf(d, gutter.id) === need && qtyOf(d, ds.id) === dsNeed, "the drafts hold exactly what the list said");
   h.expect(live(db).every((o) => o.status === "draft"), "drafts only, nothing is sent");
   const drafts = live(db).length;
+  h.expect(drafts === 2, "two suppliers — two drafts");
+  // the screen stays: the way to each draft by its supplier, no button to choose between two
+  await tid("mat-drafts").waitFor({ timeout: 5000 });
+  h.expect(!(await p.getByTestId("mat-make").count()) && !(await p.getByTestId("mat-open-draft").count()), "two drafts: the block, no main button");
+  h.expect(await p.locator('[data-testid^="mat-group-draft-"]').count() === 2, "«Черновик ›» at each supplier's group");
   await h.shot("02-after-make");
 
   // 3. our own: 10 ft less to order, in the window and in the draft
@@ -95,6 +100,7 @@ exports.run = async (h) => {
   await tid("mat-choice-own").click();
   await tid("mat-own").locator("input").first().fill("10");
   await textHas("mat-order", new RegExp(`^${need - 10} ft`), "the window counts the order");
+  await p.waitForTimeout(700);
   await h.shot("03-own");
   await save();
   db = await dbWhen((d) => qtyOf(d, gutter.id) === need - 10, "the draft follows our own");
@@ -105,6 +111,7 @@ exports.run = async (h) => {
   await openRow(ds.id);
   await tid("mat-choice-skip").click();
   await textHas("mat-order", /^0 ft/, "nothing of it is to be ordered");
+  await p.waitForTimeout(700);
   await h.shot("04-skip");
   await save();
   await dbWhen((d) => !linesOf(d, ds.id).length, "its line left the draft");
@@ -144,11 +151,44 @@ exports.run = async (h) => {
   db = await dbWhen((d) => qtyOf(d, gutter.id) === need - 10 + 10, "10 ft more in the draft, our own stays");
   await h.shot("06-followed");
 
+  // 6b. changed elsewhere while the draft stands open (another window of the site): the strip says the draft is behind, «Пересчитать»
+  // brings it to the need; sending does not go over it
+  const ownElsewhere = async (ownQty) => {
+    const box = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    box.db.jobMaterials = box.db.jobMaterials.map((m) => (m.jobId === job && m.catalogItemId === gutter.id ? { ...m, ownQty } : m));
+    await h.seedFromOtherWindow("octo.db.v5", box);
+  };
+  h.expect(!(await p.getByTestId("po-recount").count()), "a draft that follows the need has no strip");
+  const draftNow = async () => (await store()).purchaseOrders.find((o) => o.id === gOrder.id);
+  // with edits of one's own: never sent over it — «Сохраните и пересчитайте» with its button
+  await p.getByPlaceholder("Примечание для поставщика").last().fill("к утру");
+  await ownElsewhere("5");
+  await textHas("po-recount", /Сохраните и пересчитайте/, "edits and a draft behind: said with the way out");
+  await h.shot("06b-behind-edited");
+  await press("po-send");
+  await p.waitForTimeout(600);
+  h.expect((await draftNow()).status === "draft", "not sent while the draft is behind and edited");
+  await tid("po-recount").getByRole("button", { name: "Сохранить и пересчитать" }).click();
+  await dbWhen((d) => qtyOf(d, gutter.id) === need + 5, "saved and counted again");
+  h.expect((await draftNow()).note === "к утру", "the edit is kept");
+  await tid("po-recount").waitFor({ state: "hidden", timeout: 5000 });
+  // no edits: «Отправить» brings the draft to the need and does not send what the person has not seen
+  await ownElsewhere("10");
+  await textHas("po-recount", /Черновик отстаёт от работы/, "changed elsewhere: said on the open draft");
+  h.expect(qtyOf(await store(), gutter.id) === need + 5, "nothing is changed by itself");
+  await h.shot("06c-behind");
+  await press("po-send");
+  await dbWhen((d) => qtyOf(d, gutter.id) === need, "«Отправить» counts the draft again first");
+  h.expect((await draftNow()).status === "draft", "…and does not send yet");
+  await p.waitForFunction(() => /Обновили, не отправлено/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => h.expect(false, "said: updated, not sent"));
+  await tid("po-recount").waitFor({ state: "hidden", timeout: 5000 });
+
   // 7. the draft's line opens the same window
   const gAt = live(db).find((o) => o.id === gOrder.id).lines.slice().sort((a, b) => a.position - b.position).findIndex((l) => l.catalogItemId === gutter.id);
   await tap(`po-line-${gAt}-open`);
   await textHas("mat-need", new RegExp(`Нужно ${need + 10} ft`), "the window of the line: the new need");
   await textHas("mat-order", new RegExp(`^${need} ft`), "minus our own");
+  await p.waitForTimeout(700);
   await h.shot("07-window-from-draft");
   await pressEscUntilClosed(p, h.sheet());
   await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
@@ -167,6 +207,7 @@ exports.run = async (h) => {
   await toList();
   await textHas(`mat-row-${gutter.id}`, new RegExp(sentOrder.number ? `В заказе ${sentOrder.number}: ${need} ft` : `Уже заказано: ${need} ft`), "the row says where it is");
   await textHas("mat-all-ordered", /Всё уже заказано/, "said once on top");
+  h.expect(await p.locator('[data-testid^="mat-sent-"]').locator("visible=true").count() >= count, "a row for every sent order");
   h.expect(!(await p.getByTestId("mat-make").count()), "nothing to make: no button");
   await h.shot("08-ordered");
   await toJob();

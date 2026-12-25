@@ -50,7 +50,7 @@ export default function PurchaseOrders() {
       <ListCard
         key={o.id}
         testID={`po-card-${o.id}`}
-        title={o.number ?? t("po.noNumber")}
+        title={o.number ?? t(o.status === "draft" ? "stock90.draftTitle" : "po.order")}
         lead={{ kind: "icon", icon: "truck" }}
         status={{ tone: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
         facts={{

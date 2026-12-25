@@ -23,6 +23,9 @@ export interface EditorScreenProps {
   title: string;
   /** the state line under the title in the header's one row («Черновик · сохранено 8:19»; «Демо» joins it as a word) */
   state?: string;
+  /** #5318: the big head of an inner screen («‹», the large title, `state` as the line under it) — a list that is edited row by row
+   *  («Материалы»), not a form that is closed */
+  big?: boolean;
   /** THE main step: «Сохранить», «Отправить»; none — nothing is to be done now (#5318: «Материалы», all ordered) */
   save?: Omit<MainAction, "disabled">;
   second?: MainAction;
@@ -85,7 +88,7 @@ export function EditorScreen(p: EditorScreenProps) {
           {body}
         </TemplateFrame>
       ) : (
-        <Screen testID={p.testID} help={p.help} title={p.title} head={{ kind: "editor", state: p.state }} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") && step ? step : undefined}>
+        <Screen testID={p.testID} help={p.help} title={p.title} head={p.big ? undefined : { kind: "editor", state: p.state }} subtitle={p.big ? p.state : undefined} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") && step ? step : undefined}>
           {body}
         </Screen>
       )}

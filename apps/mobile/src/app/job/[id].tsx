@@ -773,6 +773,7 @@ export default function JobScreen() {
           </ListGroup>
         </View>
       ) : null}
+      {ordersShown ? <JobOrdersBlock job={j} /> : null}
       {showMoney ? (
         <View style={{ gap: space[2] }}>
           <SectionTitle title={t("jobs.expenses")} right={<View testID="job-add-expense">{titleAdd("job-add-expense-btn", t("c5105.receipt"), addExpense)}</View>} />
@@ -800,7 +801,6 @@ export default function JobScreen() {
           ) : null}
         </View>
       ) : null}
-      {ordersShown ? <JobOrdersBlock job={j} /> : null}
     </>
   );
 

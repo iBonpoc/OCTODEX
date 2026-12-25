@@ -55,8 +55,11 @@ exports.run = async (h) => {
   await objSection(p, "job-screen", "money");
   await tid("job-orders").waitFor({ timeout: 5000 });
   await tid("job-orders-make").locator('[role="button"]').first().click();
-  await p.waitForURL(/\/purchase-order\//, { timeout: 8000 });
+  await p.waitForURL(/\/job\/plan/, { timeout: 8000 });
+  await tid("mat-make").click();
   db = await dbWhen((d) => (d.purchaseOrders || []).some((o) => o.jobId === job.id), "the draft order");
+  const coil = db.purchaseOrders.find((o) => o.jobId === job.id && o.lines.some((l) => l.catalogItemId === gutterItem.id));
+  await h.go(`/purchase-order/${coil.id}`);
   const all = db.purchaseOrders.filter((o) => o.jobId === job.id).flatMap((o) => o.lines);
   const g = all.filter((l) => l.catalogItemId === gutterItem.id);
   const gq = Number(g[0] && (g[0].bomQty || g[0].qty));

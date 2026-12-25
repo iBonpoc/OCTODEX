@@ -30,6 +30,9 @@ exports.run = async (h) => {
   await objSection(p, "job-screen", "money"); // DS: the orders are a section of the job
   await p.getByTestId("job-orders").locator("visible=true").first().waitFor({ timeout: 5000 });
   await tap("job-orders-make");
+  await p.waitForURL(/\/job\/plan/, { timeout: 5000 });
+  await p.getByTestId("mat-make").locator("visible=true").first().click();
+  await p.getByTestId("mat-open-draft").locator("visible=true").first().click();
   await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
   let db = await dbWhen((d) => (d.purchaseOrders ?? []).some((o) => o.jobId === "j2"));
   const ord = db.purchaseOrders.find((o) => o.jobId === "j2");
@@ -43,9 +46,10 @@ exports.run = async (h) => {
   await h.go("/job/j2");
   await objSection(p, "job-screen", "money"); // DS: the orders are a section of the job
   await tap("job-orders-make");
+  await p.getByTestId("mat-open-draft").locator("visible=true").first().click();
   await p.waitForURL(new RegExp(`/purchase-order/${ord.id}`), { timeout: 5000 });
   db = await h.db();
-  h.expect(db.purchaseOrders.filter((o) => o.jobId === "j2").length === 1, "a second «Заказ поставщику» opens the same draft");
+  h.expect(db.purchaseOrders.filter((o) => o.jobId === "j2").length === 1, "a second «+ Заказ» leads to the same draft");
 
   // add an item, change a quantity, send
   await tap("po-add");

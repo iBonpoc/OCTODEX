@@ -32,6 +32,12 @@ exports.run = async (h) => {
     await h.go("/job/j2");
     await objSection(p, "job-screen", "money");
     await tap("job-orders-make");
+    await p.getByTestId("job-materials").locator("visible=true").first().waitFor({ timeout: 5000 });
+    const make = p.getByTestId("mat-make").locator("visible=true");
+    const open = p.getByTestId("mat-open-draft").locator("visible=true");
+    await make.or(open).first().waitFor({ timeout: 5000 });
+    if (await make.count()) await make.first().click();
+    await open.first().click();
   };
 
   await h.go("/today");

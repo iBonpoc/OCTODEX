@@ -82,7 +82,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
         refused(r.reason);
         return;
       }
-      toast.show(t("stock90.saved"), r.undo);
+      toast.show(t(choice === "skip" ? "stock90.toastSkip" : choice === "own" ? "stock90.toastOwn" : "stock90.toastOrder", { name: rowName(row) }), r.undo);
       onClose();
     });
   };
@@ -105,9 +105,9 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
     const text = row.checkOrderIds.includes(id)
       ? o.number ? t("stock90.checkIn", { po: o.number }) : t("stock90.checkShort")
       : o.status === "draft"
-        ? o.number ? t("stock90.inDraft", { po: o.number }) : t("stock90.inDraftNoNum")
+        ? t("stock90.openDraft")
         : o.number ? t("stock90.inOrderQty", { po: o.number, qty: `${qty} ${unit}` }) : t("stock90.orderedNoNum", { qty: `${qty} ${unit}` });
-    return <GroupRow key={id} testID={`mat-po-${id}`} title={text} chevron onPress={() => go(`/purchase-order/${id}`)} />;
+    return <GroupRow key={id} testID={`mat-po-${id}`} title={text} subtitle={o.status === "draft" ? (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? t("po.noSupplier") : undefined} chevron onPress={() => go(`/purchase-order/${id}`)} />;
   };
   const ready = row.ready;
   return (
@@ -175,7 +175,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
             onChange={(k) => setChoice(k)}
             items={[
               { key: "order", title: t("stock90.choice.order") },
-              { key: "own", title: t("stock90.choice.own") },
+              { key: "own", title: t("stock90.choice.own"), subtitle: t("stock90.choice.ownSub") },
               { key: "skip", title: t("stock90.choice.skip"), subtitle: t("stock90.choice.skipHint") },
             ]}
           />

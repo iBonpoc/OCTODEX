@@ -45,17 +45,18 @@ export default function JobMaterials() {
   const readOnly = !!block || !!db.jobMaterialsLegacy || !!db.purchaseOrdersLegacy;
   const rows = plan.rows;
   const orders = ordersOfJob(db, job.id);
+  const drafts = orders.filter((o) => o.status === "draft" && o.lines.length);
+  const sent = orders.filter((o) => o.status !== "draft" && o.status !== "cancelled");
+  const openOrder = (id: string) => router.push(`/purchase-order/${id}`);
 
   // numbers come from the server: an order not there yet is told in words
   const sentTo = (r: JobMaterialRow) => [...new Set(r.inOrders.flatMap((o) => o.number ?? []))].join(", ");
-  const draftOf = (r: JobMaterialRow) => [...new Set(r.draftIds.flatMap((id) => orders.find((o) => o.id === id)?.number ?? []))].join(", ");
   const line = (r: JobMaterialRow) => {
     const unit = r.item.unit;
     const behind = plan.behind.find((b) => b.key === r.key);
     const lines = [
       ...(r.inOrders.length ? [{ text: sentTo(r) ? t("stock90.inOrderQty", { po: sentTo(r), qty: `${r.ordered} ${unit}` }) : t("stock90.orderedNoNum", { qty: `${r.ordered} ${unit}` }), icon: "send" as const, wrap: true, testID: `mat-in-order-${r.item.id}` }] : []),
       ...(!r.skipped && Number(r.own) > 0 ? [{ text: t("stock90.ownLine", { qty: `${r.own} ${unit}` }), icon: "box" as const, testID: `mat-own-${r.item.id}` }] : []),
-      ...(r.draftIds.length && !r.skipped && Number(r.order) > 0 && !behind ? [{ text: draftOf(r) ? t("stock90.inDraft", { po: draftOf(r) }) : t("stock90.inDraftNoNum"), testID: `mat-in-draft-${r.item.id}` }] : []),
     ];
     const extraStatus = !r.ready
       ? { status: "warn" as const, label: t("stock90.checkShort") }
@@ -73,11 +74,12 @@ export default function JobMaterials() {
         key={r.key}
         testID={`mat-row-${r.item.id}`}
         title={rowName(r)}
-        subtitle={t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
+        // «Нужно» only where it is another number than the one beside it
+        subtitle={(figure && r.ready && r.order === r.need) || (!figure && r.inOrders.length && Number(r.ordered) === Number(r.need)) ? undefined : t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
         lines={lines}
         extraStatus={extraStatus}
         cols={figure && r.ready ? [{ label: t("stock90.toOrder"), value: `${r.order} ${r.item.unit}` }] : undefined}
-        wrap
+        whole
         chevron
         onPress={() => setOpen(r.key)}
       />
@@ -97,45 +99,71 @@ export default function JobMaterials() {
     if (res.ok) toast.show(t("stock90.returned", { name: rowName(r) }), res.undo);
     else toast.show(t("stock90.cannot"));
   };
-  // everything is sent: said, with the way to the order (the newest one)
-  const lastSent = orders.find((o) => o.status !== "draft" && o.status !== "cancelled");
-  const allOrdered = !block && !!lastSent && rows.length > 0 && !toOrder.length && ordered.length > 0;
+  // everything is sent: said, with the way to every order
+  const allOrdered = !block && !!sent.length && rows.length > 0 && !toOrder.length && ordered.length > 0;
   // «Сделать заказы (N)»: the drafts to make and to bring up to date; a colour not chosen keeps the order closed (§3.10)
   const pending = plan.make.length + plan.change.filter((c) => c.order.status !== "cancelled").length;
-  const colorOpen = rows.some((r) => rowNoColor(r) && !r.skipped);
+  const noColor = rows.filter((r) => rowNoColor(r) && !r.skipped);
   const make = () => {
     if (sending.current) return;
     sending.current = true;
-    const { ids, made, updated, undo, reason } = store.makeJobOrders(job.id);
-    if (reason || (!made && !updated)) {
-      sending.current = false;
-      toast.show(t("stock90.cannot"));
-      return;
-    }
-    toast.show(made ? t("po.made", { n: made }) : t("stock90.synced"), undo);
-    if (ids.length === 1) router.push(`/purchase-order/${ids[0]}`);
-    else sending.current = false;
+    const { made, updated, undo, reason } = store.makeJobOrders(job.id);
+    sending.current = false;
+    if (reason || (!made && !updated)) toast.show(t("stock90.cannot"));
+    else toast.show(made ? t("po.made", { n: made }) : t("stock90.synced"), undo);
   };
+  // the one main step: the colour first, then the drafts, then the way into the only one
+  const step = !readOnly && noColor.length
+    ? { label: t("stock90.pickColor", { n: noColor.length }), testID: "mat-pick-color", onPress: () => setOpen(noColor[0]!.key) }
+    : !readOnly && pending > 0
+      ? { label: t("stock90.make", { n: pending }), icon: "cart" as const, testID: "mat-make", onPress: make }
+      : drafts.length === 1
+        ? { label: t("stock90.openDraft"), icon: "cart" as const, testID: "mat-open-draft", onPress: () => openOrder(drafts[0]!.id) }
+        : undefined;
   return (
     <>
       <EditorScreen
         testID="job-materials"
         title={t("stock90.title")}
-        state={[job.title, job.number].filter(Boolean).join(" · ")}
+        state={[job.number, job.title].filter(Boolean).join(" · ")}
         help={help}
         back={back}
+        big
         dirty={false}
-        save={!readOnly && !colorOpen && pending > 0 ? { label: t("stock90.make", { n: pending }), icon: "cart", testID: "mat-make", onPress: make } : undefined}
+        save={step}
       >
         {canEditOrders(role) ? <JobOrderNotices job={job} plan={plan} block={block} onRow={setOpen} /> : null}
         {allOrdered ? (
-          <Banner tone="info" testID="mat-all-ordered" title={t("stock90.allOrdered")} hint={t("stock90.allOrderedHint")} action={{ label: lastSent!.number ? t("stock90.openPo", { po: lastSent!.number }) : t("stock90.openOrder"), onPress: () => router.push(`/purchase-order/${lastSent!.id}`) }} />
+          <>
+            <Banner tone="info" testID="mat-all-ordered" title={t("stock90.allOrdered")} hint={t("stock90.allOrderedHint")} />
+            <ListGroup separate testID="mat-sent">
+              {sent.map((o, i) => (
+                <GroupRow key={o.id} testID={`mat-sent-${i}`} title={o.number ?? t("po.order")} subtitle={supName(o.supplierId ?? "")} chevron onPress={() => openOrder(o.id)} />
+              ))}
+            </ListGroup>
+          </>
         ) : null}
-        {!rows.length && !block ? <Empty testID="mat-empty" icon="box" title={t("stock90.empty")} hint={t("stock90.emptyHint")} /> : null}
+        {drafts.length > 1 && !pending && !noColor.length ? (
+          <ListGroup title={t("stock90.drafts")} count={drafts.length} separate testID="mat-drafts">
+            {drafts.map((o) => (
+              <GroupRow key={o.id} testID={`mat-draft-${o.supplierId ?? "none"}`} title={supName(o.supplierId ?? "")} chevron onPress={() => openOrder(o.id)} />
+            ))}
+          </ListGroup>
+        ) : null}
+        {!rows.length && !block ? (
+          <Banner
+            tone="info"
+            testID="mat-empty"
+            title={t("stock90.empty")}
+            hint={t("stock90.emptyHint")}
+            action={job.estimateId ? { label: t("stock90.openEstimate"), onPress: () => router.push(`/estimate/${job.estimateId}`) } : { label: t("stock90.openJob"), onPress: () => router.push(`/job/${job.id}`) }}
+          />
+        ) : null}
         {suppliers.map((id) => {
           const list = toOrder.filter((r) => (rowSupplierId(r) ?? "") === id);
+          const draft = drafts.find((o) => (o.supplierId ?? "") === id);
           return (
-            <ListGroup key={id || "none"} title={supName(id)} count={list.length} separate testID={`mat-group-${id || "none"}`}>
+            <ListGroup key={id || "none"} title={supName(id)} count={list.length} separate testID={`mat-group-${id || "none"}`} all={draft ? { label: t("stock90.draftLink"), onPress: () => openOrder(draft.id), testID: `mat-group-draft-${id || "none"}` } : undefined}>
               {list.map((r) => row(r, true))}
             </ListGroup>
           );
@@ -158,7 +186,7 @@ export default function JobMaterials() {
                 testID={`mat-row-${r.item.id}`}
                 title={rowName(r)}
                 subtitle={t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
-                wrap
+                whole
                 verb={readOnly ? undefined : { label: t("stock90.putBack"), onPress: () => putBack(r), testID: `mat-back-${r.item.id}` }}
               />
             ))}
