@@ -38,6 +38,12 @@ export function noPriceIds(doc: EstimateDoc): ReadonlySet<string> {
   return new Set(sendIssues(doc).noPrice.map((x) => x.lineId));
 }
 
+/** #5314: the lines whose price waits for a choice of the client (`source.open`, every option) */
+export function openIds(doc: EstimateDoc): ReadonlySet<string> {
+  const open = (l: { source?: unknown }) => { const o = (l.source as { open?: unknown } | undefined)?.open; return Array.isArray(o) && o.length > 0; };
+  return new Set(doc.options.flatMap((o) => activeLines(o.lines).filter((l) => !zeroQty(l) && open(l)).map((l) => l.id)));
+}
+
 export function estimateNoPrice(doc: EstimateDoc, optionId?: string): EstimateNoPrice {
   const all = sendIssues(doc).noPrice.length;
   const o = (optionId && doc.options.find((x) => x.id === optionId)) || mainOption(doc);

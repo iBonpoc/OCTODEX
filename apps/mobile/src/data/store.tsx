@@ -103,7 +103,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -111,7 +111,7 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, draftsForJob, withoutModuleLines, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -4027,6 +4027,9 @@ export function StoreProvider({
       makeJobOrders: (jobId) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, undo: noop };
+        // #5314: a choice of the drawing is open — its material waits, the rest of the job is ordered
+        const held = modulePurchaseHold(d0, jobId);
+        const dn = held ? withoutModuleLines(d0, jobId, held.module) : d0;
         // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
         const en = tFor("en");
         const words = {
@@ -4034,7 +4037,7 @@ export function StoreProvider({
           variantSkuNotSet: (w: string) => en("po.variantSkuNotSet", { what: w }),
           attrWord: (attr: string) => variantWordOf(d0, attr, (k) => en(k)),
         };
-        const groups = draftsForJob(d0, jobId, modulePurchaseLines(d0, jobId), keepCosts(d0), words);
+        const groups = draftsForJob(dn, jobId, modulePurchaseLines(d0, jobId), keepCosts(d0), words);
         const job = d0.jobs.find((j) => j.id === jobId);
         const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
         const ids: ID[] = [];

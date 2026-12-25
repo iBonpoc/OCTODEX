@@ -4,12 +4,14 @@
  * orders as compact cards (the tech: where to pick up, no prices). The order itself — /purchase-order/[id].
  */
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { canEditOrders, ordersOfJob, PO_TONE, receivedCount } from "./purchaseOrders";
+import { modulePurchaseHold } from "@/modules/registry";
+import { Banner } from "@/ui/banner";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -26,9 +28,13 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   const orders = ordersOfJob(db, job.id).filter((o) => o.status !== "cancelled");
   const office = canEditOrders(role) && !db.purchaseOrdersLegacy;
   if (!office && !orders.length) return null;
+  // #5314 (founder: «не сформирован закупочный лист»): a choice is open — no order, what is missing and the way to choose
+  const hold = office && job.status !== "done" ? modulePurchaseHold(db, job.id) : null;
   const make = () => {
     const { ids, made, undo } = store.makeJobOrders(job.id);
     if (!ids.length) {
+      // #5314: the drawing's material waits for a choice — something else is ordered by hand, for this job
+      if (hold) return router.push(`/purchase-order/new?job=${job.id}` as Href);
       toast.show(t("po.jobNone"));
       return;
     }
@@ -42,6 +48,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
         title={t("po.jobBlock")}
         right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={make} /></View> : undefined}
       />
+      {hold ? <Banner tone="info" testID="job-orders-hold" title={t(hold.titleKey, { what: hold.what(t) })} hint={t("po.holdHint")} action={{ label: t("po.holdChoose"), onPress: () => router.push(hold.href as never) }} /> : null}
       {orders.length ? (
         <ListGroup separate>
           {orders.map((o) => {
@@ -71,7 +78,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
             );
           })}
         </ListGroup>
-      ) : (
+      ) : hold ? null : (
         <T v="caption" tone="mut">{t("c5105.noOrders")}</T>
       )}
     </View>

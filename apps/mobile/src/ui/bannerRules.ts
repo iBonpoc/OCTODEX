@@ -53,6 +53,8 @@ export function bannerLayout(o: {
   dismiss: boolean;
   /** #4403: a compact banner whose words go into «⋯» at any width (its title keeps the line — a count in it is never cut) */
   wordsInMenu?: boolean;
+  /** #5314: a short title with one short word: the word stands in the line on the phone too, no «⋯» */
+  wordBeside?: boolean;
 }): {
   inline: BannerSlot[];
   menu: BannerSlot[];
@@ -73,6 +75,7 @@ export function bannerLayout(o: {
       rowAction: false,
       chevron: false,
     };
+  if (o.wordBeside && o.action && !o.dismiss) return { inline: ["action"], menu: [], under: false, rowAction: false, chevron: false };
   // #4403 (design review): `wordsInMenu` with the action alone — no «⋯» holding the very press of the line (one action, one place,
   // rule 34; «⋯» means «more», HIG) — «›» says the line leads to the fix, a visible way there in one press (rule 33)
   if (o.wordsInMenu && o.action && !o.dismiss)

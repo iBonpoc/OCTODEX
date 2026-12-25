@@ -16,6 +16,7 @@ import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLin
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
+import { countable, openInPart } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -47,6 +48,8 @@ export interface LineSource extends CoreLineSource {
   noPrice?: true;
   /** the item's price is a TEST one (rule 9): the check before sending says so (C5) */
   testPrice?: true;
+  /** #5314: not chosen yet, the price waits for it («profile», «size», «kind») — a line with it is never sent, whatever price stands in it */
+  open?: string[];
   /** gone from the measurement, kept because someone changed it by hand */
   gone?: true;
   /** the measurement revision the line was made from (M8b) */
@@ -76,7 +79,7 @@ export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(
  */
 export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
-  for (const p of parts) {
+  for (const p of countable(parts)) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
     const key = matchKey(p);
     const was = byKey.get(key);
@@ -101,7 +104,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
     const cost = it ? knownUnitCost(it) : undefined;
-    const description = describe?.(members, parts) || undefined;
+    const description = openInPart(part).length ? undefined : describe?.(members, parts) || undefined;
     return {
       id: uid(),
       name: lineName,
@@ -115,7 +118,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
       source: {
         module: "gutters", key, section: part.section, qty: quantity, priceCents, name: lineName, ...(description ? { description } : {}), unit: part.unit,
         ...(variant ? { variant } : {}),
-        ...(noPrice ? { noPrice: true as const } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
+        ...(noPrice ? { noPrice: true as const } : {}), ...(openInPart(part).length ? { open: openInPart(part) } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
       },
     };
   });

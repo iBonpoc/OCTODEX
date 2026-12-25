@@ -14,7 +14,7 @@ const ESC_AFTER_CLEAR_MS = 400;
 
 /** what stands at the start of a row (DS §9б.6): a picture of the part, a colour's sample (only `ColorField`, rule 2, 3rd exception),
  *  «no colour» (a struck-through ring), or an icon */
-export type Leading = { image: ImageSourcePropType } | { swatch: string } | { none: true } | { icon: IconKey };
+export type Leading = { image: ImageSourcePropType } | { swatch: string } | { none: true } | { icon: IconKey } | { /** #5314: a quiet icon the size of a sample, no tile («Решим позже» — `clock`); does not make the list a picture list */ mark: IconKey };
 
 export interface PickerItem<K extends string> {
   key: K;
@@ -52,6 +52,12 @@ export function LeadingMark({ leading, inField }: { leading: Leading; inField?: 
     return (
       <View style={{ width: component.select.thumb, height: component.select.thumb, borderRadius: radius.inner, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
         <Icon name={leading.icon} s={size.iconSm} color={c.mut} />
+      </View>
+    );
+  if ("mark" in leading)
+    return (
+      <View style={{ width: d, height: d, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={leading.mark} s={inField ? size.iconSm : size.iconMd} color={c.mut} />
       </View>
     );
   const ring = { width: d, height: d, borderRadius: radius.round.dot, borderWidth: component.selectedBorder, borderColor: c.mut } as const;

@@ -21,6 +21,7 @@ import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { openForCount } from "./canvas/undecided";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
@@ -170,7 +171,7 @@ export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company">>, meas
   if (hit) return hit;
   const d = fromElements(all.filter((x) => x.measurementId === measurementId));
   const out = d.runs.length
-    ? writtenQty(linesFromParts(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts, [], () => "", () => "", undefined, measurementId), measurementId)
+    ? writtenQty(linesFromParts(computeGutterParts(toMeasurement(openForCount(d), { method: readRules(settings).corner }), toRulesOverride(settings)).parts, [], () => "", () => "", undefined, measurementId), measurementId)
     : new Map<string, string>();
   memo.byM.set(measurementId, out);
   return out;
@@ -195,7 +196,7 @@ export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "cat
   const d = fromElements(all.filter((x) => x.measurementId === measurementId));
   let out = new Map<string, ModuleLine & { source: LineSource }>();
   if (d.runs.length) {
-    const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
+    const parts = computeGutterParts(toMeasurement(openForCount(d), { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
     const lines = linesFromParts(parts, catalog, () => "", () => "", undefined, measurementId);
     out = new Map(lines.filter((l): l is ModuleLine & { source: LineSource } => !!l.source && typeof l.source.key === "string").map((l) => [l.source.key, l]));
   }
