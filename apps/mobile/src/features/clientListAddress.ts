@@ -15,7 +15,8 @@ export function clientListAddress(
   more: (n: number) => string,
 ): string | undefined {
   if (billing?.line1 || billing?.city) return shortAddress(billing.line1, billing.city);
-  const first = props[0];
+  // #5331: a place without an address yet is passed over
+  const first = props.find((p) => p.address || p.city);
   if (!first) return undefined;
   void more;
   return shortAddress(first.address, first.city);
