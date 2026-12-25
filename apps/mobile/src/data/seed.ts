@@ -320,6 +320,8 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
       { id: "c5", number: "CLT-0005", name: "Maria Gonzalez", phone: "(562) 555-0133", email: "maria.g@example.com", sourceId: "src-website", balanceCents: 0 },
       { id: "c6", number: "CLT-0006", name: "James O'Connor", phone: "(424) 555-0199", email: "joconnor@example.com", sourceId: "src-google", balanceCents: 0 },
       { id: "c7", number: "CLT-0007", name: "Emily Park", phone: "(213) 555-0121", email: "emily.park@example.com", sourceId: "src-thumbtack", balanceCents: 0 },
+      // #5432 prototype: a client with nothing on him (typed by mistake) — «Удалить» is offered
+      { id: "c8", number: "CLT-0008", name: "Chris Walker", phone: "(818) 555-0100", sourceId: "src-website", balanceCents: 0 },
     ],
     properties: [
       { id: "p1", customerId: "c1", address: "1420 Oak Grove Ave", city: "Pasadena, CA 91103", stories: 2 },
@@ -330,6 +332,7 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
       { id: "p5", customerId: "c5", address: "3901 E 4th St", city: "Long Beach, CA 90814", stories: 1 },
       { id: "p6", customerId: "c6", address: "11350 Culver Blvd", city: "Culver City, CA 90230", stories: 3 },
       { id: "p7", customerId: "c7", address: "520 W Olive Ave", city: "Burbank, CA 91506", stories: 2 },
+      { id: "p8", customerId: "c8", address: "15 Maple Dr", city: "Glendale, CA 91208", stories: 1 },
     ],
     jobs: [
       { id: "j1", number: "JOB-0001", customerId: "c1", jobTypeId: "jt-install", propertyId: "p1", title: "Bathroom remodel: vanity, toilet, tile", status: "scheduled", amountCents: est.e5.totalCents, estimateId: "e5" },

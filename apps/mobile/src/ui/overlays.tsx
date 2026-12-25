@@ -25,7 +25,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
-import { component, motion, radius, size, space, z } from "@octo/design-tokens";
+import { font, component, motion, radius, size, space, z } from "@octo/design-tokens";
 import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
@@ -81,6 +81,8 @@ export interface MenuItem<K extends string> {
   ownAsk?: boolean;
   /** pale (`dimOpacity`) but pressable: the press explains why it cannot be done */
   dim?: boolean;
+  /** a second line under the word — why it cannot be done now («Клиент подписал»); never pale */
+  note?: string;
   /** the first item of its own group (after a line): actions after the choices of a label menu — «Сделать основным» (DS §9 А14а) */
   group?: boolean;
   /** #4259 (DS §12.13.0 «Порядок «⋯»»): where an object's «⋯» item stands — `edit` («Изменить»), `send` (sending and contact: mail,
@@ -207,7 +209,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.snug) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -276,15 +278,26 @@ export function Menu<K extends string>({
               accessibilityLabel={it.label}
               accessibilityHint={it.hint}
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
+              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }}
             >
               {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {it.lead ?? null}
-              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
-                {it.label}
-              </T>
+              <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
+                <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={{ opacity: it.dim ? component.dimOpacity : 1 }} numberOfLines={fit ? 1 : undefined}>
+                  {it.label}
+                </T>
+                {it.note ? (
+                  <T v="caption" tone="mut">
+                    {it.note}
+                  </T>
+                ) : null}
+              </View>
               {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
-              {it.icon ? <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} /> : null}
+              {it.icon ? (
+                <View style={{ opacity: it.dim ? component.dimOpacity : 1 }}>
+                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
+                </View>
+              ) : null}
               {it.next ? (
                 <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                   <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
@@ -1130,20 +1143,22 @@ function HelpLink({ to, onPress, testID }: { to: { href: Href; label?: string };
  * «?» (DS Б7 «место → размер», #4124): by the words (a large title, a row, a field, a card, a sheet's head) — the mark 18 / 11, zone 44;
  * `place="header"` — in a row of the header's round buttons («‹» · «?» · «⋯»): the round button 40 like its neighbours (rule 3)
  */
-export function HelpButton({ title, text, to, onPress, testID, place }: { title: string; text?: string; to?: { href: Href; label?: string }; onPress?: () => void; testID?: string; place?: "header" }) {
+export function HelpButton({ title, text, to, also, onPress, testID, place }: { title: string; text?: string; to?: { href: Href; label?: string }; also?: { href: Href; label?: string }; onPress?: () => void; testID?: string; place?: "header" }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const leaving = useRef(false);
+  const way = useRef<Href | undefined>(undefined);
   // the way is taken after the sheet has gone (onExited), never while it slides out: a Modal closing under a new screen
   // jumps on iPhone (rule 27)
-  const go = () => {
+  const go = (href: Href) => {
+    way.current = href;
     leaving.current = true;
     setOpen(false);
   };
   const exited = () => {
     if (!leaving.current) return;
     leaving.current = false;
-    if (to) router.push(to.href);
+    if (way.current) router.push(way.current);
   };
   return (
     <>
@@ -1154,7 +1169,8 @@ export function HelpButton({ title, text, to, onPress, testID, place }: { title:
       )}
       <Sheet visible={open} onClose={() => setOpen(false)} onExited={exited} title={title}>
         <T v="body">{text}</T>
-        {to ? <HelpLink to={to} onPress={go} testID={testID ? `${testID}-to` : undefined} /> : null}
+        {to ? <HelpLink to={to} onPress={() => go(to.href)} testID={testID ? `${testID}-to` : undefined} /> : null}
+        {also ? <HelpLink to={also} onPress={() => go(also.href)} testID={testID ? `${testID}-also` : undefined} /> : null}
       </Sheet>
     </>
   );
@@ -1170,6 +1186,8 @@ interface ToastItem {
   text: string;
   /** false: nothing could be taken back (it was changed since, #1193 п.6) — the toast then says so */
   undo?: GuardedUndo;
+  /** another step with its own word («Открыть»), in the place of «Вернуть» */
+  action?: { label: string; onPress: () => void };
 }
 /**
  * A stack of up to `motion.toastStack` toasts, the newest on top: a second action no longer takes
@@ -1178,7 +1196,7 @@ interface ToastItem {
  * «Вернуть» with 5 fresh seconds (a series of deletions is one toast «Удалено позиций: N»). `show` returns the toast's id;
  * `showing(id)` — is it still the newest toast on screen. The arithmetic — `toastStack.ts` (unit-tested).
  */
-type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => number; showing: (id: number) => boolean };
+type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; action?: ToastItem["action"] }) => number; showing: (id: number) => boolean };
 const ToastCtx = createContext<ToastApi | null>(null);
 /** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
 const ToastShownCtx = createContext(false);
@@ -1224,7 +1242,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       stop(id);
       const item = current.current.find((x) => x.id === id);
       if (!item) return;
-      const life = stackLife(!!item.undo, readerRef.current);
+      const life = stackLife(!!item.undo || !!item.action, readerRef.current);
       if (life === null) return;
       const at = item.at;
       timers.current.set(id, setTimeout(() => {
@@ -1235,12 +1253,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [setStack, stop],
   );
   const show = useCallback(
-    (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => {
+    (text: string, undo?: GuardedUndo, opts?: { grow?: number; action?: ToastItem["action"] }) => {
       // ids are the moment it showed, made unique: three actions in one tick are three toasts
       const at = Math.max(Date.now(), lastId.current + 1);
       lastId.current = at;
       const before = current.current;
-      setStack((cur) => stackShow(cur, { id: at, at, text, undo }, opts?.grow));
+      setStack((cur) => stackShow(cur, { id: at, at, text, undo, action: opts?.action }, opts?.grow));
       const top = stackTop(current.current)!;
       // a toast pushed out of the stack takes its clock with it
       before.filter((x) => !current.current.some((y) => y.id === x.id)).forEach((x) => stop(x.id));
@@ -1360,7 +1378,7 @@ function OneToast({
           borderRadius: radius.toast,
           backgroundColor: c.toast,
           paddingLeft: space[4],
-          paddingRight: item.undo ? space[1] : space[4],
+          paddingRight: item.undo || item.action ? space[1] : space[4],
           minHeight: size.hitMin,
           flexDirection: "row",
           alignItems: "center",
@@ -1377,6 +1395,24 @@ function OneToast({
             {item.text}
           </T>
         </View>
+        {item.action ? (
+          <Press
+            testID="toast-action"
+            visibleHeight={size.hitMin}
+            accessibilityRole="button"
+            accessibilityLabel={item.action.label}
+            onPress={() => {
+              item.action?.onPress();
+              onDone(item.id);
+            }}
+          >
+            <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[3] }}>
+              <T v="button" style={{ color: c.toastAction }}>
+                {item.action.label}
+              </T>
+            </View>
+          </Press>
+        ) : null}
         {item.undo ? (
           <UndoButton
             key={item.at}

@@ -28,6 +28,8 @@ import { Arrive, Skeleton } from "../skeleton";
 
 export interface ListSelectionView {
   active: boolean;
+  /** the title before anything is marked («Выберите лиды») */
+  pickTitle: string;
   count: number;
   allPicked: boolean;
   onAll: () => void;
@@ -96,7 +98,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const sel = p.selection?.active ? p.selection : undefined;
   // on a phone the «Выбрано» panel takes the tab bar's place; from 820 the side menu stays (Б14)
   useHideTabBar(!!sel && device === "phone");
-  const title = sel ? (sel.count ? t("del.picked", { n: sel.count }) : t("del.pickTitle")) : p.title;
+  const title = sel ? (sel.count ? t("del.picked", { n: sel.count }) : sel.pickTitle) : p.title;
   const searchIcon: IconAction = { icon: "search", a11y: t("tpl.searchIn", { x: p.title }), onPress: () => { setHeld(false); setOpened(!(opened || held) || p.search.value !== ""); }, testID: `${p.testID}-search` };
   const icons = always ? (p.headerIcons ?? []) : [searchIcon, ...(p.headerIcons ?? [])];
   const chips =

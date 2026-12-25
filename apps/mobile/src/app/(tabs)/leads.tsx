@@ -146,6 +146,9 @@ function LeadsList() {
         ? [{ key: "reopen", label: t("swipe.reopen"), icon: "undo", onPress: () => toast.show(t("lead.reopened", { name: l.name }), store.reopenLead(l.id)), testID: `lead-row-reopen-${l.id}` }]
         : [];
     const sv = leadStatusView[l.status];
+    // #5432: «Удалить» in the row's menu (long press) for a lead with nothing on it; in the picking mode the others say why
+    const blocked = trashBlock(db, { kind: "lead", id: l.id });
+    if (maySelect && !blocked) swipeRight.push({ key: "delete", label: t("del.delete"), icon: "trash", tone: "bad", onPress: () => toast.show(t("del.leadGone"), store.trashRecords([{ kind: "lead", id: l.id }])), testID: `lead-row-delete-${l.id}` });
     return {
       key: l.id,
       testID: `lead-row-${l.id}`,
@@ -177,8 +180,9 @@ function LeadsList() {
       swipe: { left: swipeLeft, right: swipeRight },
       picking: sel.active,
       picked: sel.active && picked.includes(l),
-      dimmed: sel.active && !canPick(l),
-      onPress: () => (!sel.active ? panel.open(l.id) : canPick(l) ? sel.toggle(l.id) : toast.show(t("del.why.hasDocs"))),
+      dimmed: sel.active && !!blocked,
+      why: sel.active && blocked ? t(blocked === "hasEstimate" ? "del.mark.estimate" : "del.mark.booked") : undefined,
+      onPress: () => (!sel.active ? panel.open(l.id) : canPick(l) ? sel.toggle(l.id) : toast.show(t(blocked === "hasEstimate" ? "del.why.hasEstimate" : "del.why.booked"))),
       selected: !sel.active && l.id === panel.openId,
     };
   };
@@ -187,23 +191,13 @@ function LeadsList() {
   const openL = panel.openId ? db.leads.find((x) => x.id === panel.openId && canSeeLead(role, db.me, x)) : undefined;
   // only what is shown is marked: a card that left the chip or the search loses its mark
   const shownRows = groups.flatMap((g) => g.rows);
-  const canPick = (l: Lead) => isOpenLead(l) || !trashBlock(db, { kind: "lead", id: l.id });
+  const canPick = (l: Lead) => !trashBlock(db, { kind: "lead", id: l.id });
   const picked = shownRows.filter((l) => sel.ids.includes(l.id));
-  const deletable = picked.filter((l) => !trashBlock(db, { kind: "lead", id: l.id }));
-  const closable = picked.filter(isOpenLead);
   const pickable = shownRows.filter(canPick);
   const remove = () => {
-    const n = deletable.length;
-    const left = picked.length - n;
-    const undo = store.trashRecords(deletable.map((l) => ({ kind: "lead" as const, id: l.id })));
+    const undo = store.trashRecords(picked.map((l) => ({ kind: "lead" as const, id: l.id })));
     sel.cancel();
-    toast.show(left ? t("del.someLeft", { n, m: left }) : t("del.gone", { n }), undo);
-  };
-  // the prototype closes without asking the reason (the real one asks it once for all of them)
-  const closeAll = () => {
-    const undo = store.undoTogether(closable.map((l) => store.closeLead(l.id, "lost", "other")));
-    sel.cancel();
-    toast.show(t("del.closed", { n: closable.length }), undo);
+    toast.show(t("del.gone", { n: picked.length }), undo);
   };
   const newLead = () => router.push("/lead/new");
   const visible = db.leads.filter((l) => canSeeLead(role, db.me, l));
@@ -225,10 +219,12 @@ function LeadsList() {
         row={row}
         more={[
           ...(maySelect && shownRows.some(canPick) ? [{ key: "select", label: t("del.select"), icon: "checklist" as const, testID: "leads-more-select" }] : []),
-          ...(role === "director" ? [{ key: "settings", label: t("co.leads.title"), icon: "settings" as const, testID: "leads-more-settings" }] : []),
+          { key: "trash", label: t("del.trash"), icon: "trash" as const, testID: "leads-more-trash" },
+          ...(role === "director" ? [{ key: "settings", label: t("del.leadSettings"), icon: "settings" as const, testID: "leads-more-settings" }] : []),
         ]}
-        onMore={(k) => (k === "select" ? sel.start() : router.push("/company/leads"))}
+        onMore={(k) => (k === "select" ? sel.start() : router.push(k === "trash" ? "/settings/trash" : "/company/leads"))}
         selection={{
+          pickTitle: t("del.pickLeads"),
           active: sel.active,
           count: picked.length,
           allPicked: pickable.length > 0 && picked.length === pickable.length,
@@ -238,8 +234,7 @@ function LeadsList() {
             <SelectBar
               picked={picked.length}
               actions={[
-                { key: "close", label: t("lead.close.short"), icon: "close", n: closable.length, onPress: closeAll, testID: "select-close" },
-                { key: "delete", label: t("del.delete"), icon: "trash", bad: true, n: deletable.length, onPress: remove, testID: "select-delete" },
+                { key: "delete", label: t("del.delete"), icon: "trash", bad: true, n: picked.length, onPress: remove, testID: "select-delete" },
               ]}
             />
           ),

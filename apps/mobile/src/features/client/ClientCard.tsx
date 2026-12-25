@@ -46,6 +46,7 @@ import { propertyMapQuery, propertyTitle } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
 import { Sheet, useToast } from "@/ui/overlays";
+import { trashBlock } from "@/features/trash";
 import { MetaTag } from "@/ui/controls";
 import { Icon, Press } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -261,10 +262,19 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       : []),
     ...(look === "line" ? [{ key: "history", label: t("line.history"), icon: "history" as const, testID: "client-act-history" }] : []),
     ...lookItems(look, t, "client"),
+    // #5432 (spec 38 §4.1): a client with nothing on him (a mistake, a double) goes to «Корзина»; else the item says why
+    ...(office ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "customer", id: c.id }), note: trashBlock(db, { kind: "customer", id: c.id }) ? t("del.note.hasDocs") : undefined, testID: "client-act-delete" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
+    if (k === "trash") {
+      if (trashBlock(db, { kind: "customer", id: c.id })) return toast.show(t("del.why.client"));
+      const undo = store.trashRecords([{ kind: "customer", id: c.id }]);
+      toast.show(t("del.clientGone"), undo);
+      back();
+      return;
+    }
     if (k === "status") setPicking(true);
     else if (k === "tags" || k === "people") setSheet(k);
   };

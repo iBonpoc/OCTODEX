@@ -8,7 +8,7 @@ import type { StatusName } from "@octo/design-tokens";
 import type { IconKey } from "../primitives";
 
 /** the screen's «?» (DS Б7, #890): its words, or its words and the way where to set / what is related — what `Screen` takes as `help` */
-export type TemplateHelp = string | { body: string; to: { href: Href; label?: string } };
+export type TemplateHelp = string | { body: string; to: { href: Href; label?: string }; also?: { href: Href; label?: string } };
 
 /**
  * The one main step of a screen: a button (40, or 44 pinned at the bottom) and, if it is held back, the reason under / over it.

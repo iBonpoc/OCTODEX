@@ -642,7 +642,7 @@ export function Screen({
 }: {
   title: string;
   /** the screen's «?» (DS Б7, rule 33): its words, or its words and where to set / what is related (`to` — the link in the «?») */
-  help?: string | { body: string; to: { href: Href; label?: string } };
+  help?: string | { body: string; to: { href: Href; label?: string }; also?: { href: Href; label?: string } };
   right?: ReactNode;
   children: ReactNode;
   scroll?: boolean;
@@ -887,7 +887,7 @@ export function Screen({
               <RowView gap={space[2]} style={{ flexShrink: 0 }}>
                 {/* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474). #5029: one «?» a screen — it stands by the big title
                     (DS Б7); in this bar only when the screen draws no title of its own */}
-                {help && titleHidden ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null}
+                {help && titleHidden ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} also={typeof help === "string" ? undefined : help.also} /> : null}
                 {headerIconRow}
                 {headerFab}
                 {right}
@@ -946,7 +946,7 @@ export function Screen({
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
-  const helpMark = help ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null;
+  const helpMark = help ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} also={typeof help === "string" ? undefined : help.also} /> : null;
   const rightRow =
     right || headerFab || headerIconRow || home ? (
       <>

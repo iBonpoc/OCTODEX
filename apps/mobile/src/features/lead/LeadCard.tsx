@@ -394,7 +394,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
     ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
     // #5432 (spec 38 §4.1): a lead with nothing on it (spam, a double) goes to «Корзина»; else the item says why
-    ...(office ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "lead", id: l.id }), testID: "lead-act-delete" }] : []),
+    ...(office ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "lead", id: l.id }), note: ((why) => (why === "hasEstimate" ? t("del.note.estimate") : why ? t("del.note.booked") : undefined))(trashBlock(db, { kind: "lead", id: l.id })), testID: "lead-act-delete" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -406,7 +406,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
     if (k === "won") return void withClient("won");
     if (k === "trash") {
-      if (trashBlock(db, { kind: "lead", id: l.id })) return setWhyNot({ title: t("del.cantTitle"), text: `${t("del.why.hasDocs")}. ${t("del.why.hasDocsDo")}` });
+      const why = trashBlock(db, { kind: "lead", id: l.id });
+      if (why) return setWhyNot({ title: t("del.cantTitle"), text: `${t(why === "hasEstimate" ? "del.why.hasEstimate" : "del.why.booked")}. ${t("del.why.hasDocsDo")}` });
       const undo = store.trashRecords([{ kind: "lead", id: l.id }]);
       toast.show(t("del.leadGone"), undo);
       back();

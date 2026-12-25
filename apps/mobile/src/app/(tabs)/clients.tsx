@@ -92,7 +92,7 @@ export default function Clients() {
   const openC = panel.openId ? clients.find((c) => c.id === panel.openId) : undefined;
 
   /** archive in one tap with «Отменить» — the same move as the status picker (do-not-service needs a reason: the client's page) */
-  const archive = (c: Customer) => toast.show(`${c.name}: ${t(clientStatusChip.archived.l)}`, store.setCustomerStatus(c.id, "archived"));
+  const archive = (c: Customer) => toast.show(t("del.clientArchived", { name: c.name }), store.setCustomerStatus(c.id, "archived"));
   const row = (c: Customer) => {
     const st = statusOf(c);
     const m = office ? clientMoneyOf(db, c.id) : null;
@@ -142,7 +142,9 @@ export default function Clients() {
       lead: { initials: initials(c.name) },
       // one money figure: the debt; none — a call icon (BUILD-SPEC §2.3 table)
       value: m && m.owesCents > 0 ? moneyWhole(m.owesCents) : undefined,
-      status: status ? { ...status, iconOnly: true } : undefined,
+      // #5432: «В архиве» with its word, not the sign alone
+      status: status && (st !== "archived" || overdue) ? { ...status, iconOnly: true } : undefined,
+      extraStatus: st === "archived" && !overdue ? { status: "neutral" as const, label: t(clientStatusChip.archived.l) } : undefined,
       valueTop: true,
       // #3035: the client's own number under the sum
       refNo: c.number || undefined,

@@ -559,16 +559,18 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && !foreignJob(db, job.id) && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
-    // #5432 (spec 38 §4.1): a draft never sent goes to «Корзина»; a signed one — the item stands, pale, and says why
-    ...(universal && !foreign && store.role !== "tech" && trashBlock(db, { kind: "estimate", id: e.id }) !== "sentOnce"
-      ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "estimate", id: e.id }), testID: "est-act-delete" }]
+    // #5432 (spec 38 §4.1): a draft never sent goes to «Корзина»; a signed or a sent one — the item stands, pale, and says why
+    ...(universal && !foreign && store.role !== "tech"
+      ? [{ key: "trash", label: t("del.delete"), icon: "trash" as const, destructive: true, ownAsk: true, dim: !!trashBlock(db, { kind: "estimate", id: e.id }), note: ((why) => (why === "signed" ? t("del.note.signed") : why ? t("del.note.sent") : undefined))(trashBlock(db, { kind: "estimate", id: e.id })), testID: "est-act-delete" }]
       : []),
   ];
   const onMore = (k: string) => {
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
     if (k === "trash") {
-      if (trashBlock(db, { kind: "estimate", id: e.id }))
+      const why = trashBlock(db, { kind: "estimate", id: e.id });
+      if (why === "sentOnce") return setWhyNot({ title: t("del.cantTitle"), text: t("del.why.sent") });
+      if (why)
         return setWhyNot({
           title: t("del.cantTitle"),
           text: `${t("del.why.signed")}. ${t("del.why.signedDo")}`,

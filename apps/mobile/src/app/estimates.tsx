@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { useI18n } from "@/i18n";
 import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useHelp } from "@/features/help/useHelp";
@@ -49,6 +50,9 @@ export default function Estimates() {
   return (
     <ListScreen
       testID="est-list"
+      // #5432: the way to «Корзина» from the list
+      more={[{ key: "trash", label: t("del.trash"), icon: "trash" as const, testID: "est-more-trash" }]}
+      onMore={() => router.push("/settings/trash")}
       help={help}
       title={t("nav.money")}
       // #3018 (founder #3017): each estimate its own card

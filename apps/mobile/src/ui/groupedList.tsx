@@ -308,6 +308,8 @@ export interface GroupRowProps {
   picked?: boolean;
   /** Б14: no action of the bar applies to it — pale, the press says why */
   dimmed?: boolean;
+  /** Б14: the short reason in the place of line 3 («есть смета»), never pale */
+  why?: string;
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
@@ -319,7 +321,7 @@ export type RowVerb = { label: string; onPress: () => void; testID?: string; a11
  * The inside of a GroupRow — the lead, the title 15/600 over its line 13 `mut`, the figure or columns, a StatusPill and «›» — for a
  * row whose press is its owner's (an estimate's line: it opens in place, it is held to be carried). One look for every row (#2387).
  */
-export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, nameWhole, whole, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids, onLeadWidth }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "nameWhole" | "whole" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
+export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, subtitleLines, nameWhole, whole, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids, onLeadWidth, why }: Pick<GroupRowProps, "why" | "title" | "titleNote" | "extra" | "extraStatus" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "subtitleLines" | "nameWhole" | "whole" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
   /** a row that counts for nothing now (a hidden line, a line on the client's choice): the title and the figure `mut` */
   quiet?: boolean;
   padRight?: number;
@@ -366,12 +368,13 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
     </View>
   ) : null;
   const lowState = whole ? undefined : extraStatus;
+  const pale = why ? { opacity: component.dimOpacity } : null;
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
     <RowView style={[pad, { paddingLeft: check || flush ? 0 : space[4], paddingRight: flush ? 0 : padRight }]}>
       {selected && !flush ? <SelectedCheck left /> : null}
       {!lead || check ? null : refLead ? (
-        <View style={{ width: component.avatar.md, alignItems: "center", gap: spaceHalf.hair }}>
+        <View style={[{ width: component.avatar.md, alignItems: "center", gap: spaceHalf.hair }, pale]}>
           {"initials" in lead ? (
             <Avatar initials={lead.initials} s={component.avatar.md} />
           ) : (
@@ -415,7 +418,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
       <View style={{ flex: 1, minWidth: 0 }}>
         {/* #3033 (founder 27.11: «имя в одной строке и сумма в другом углу»): with an icon-only status the sum and its icon stand in the
             name's own line, at the right end; lines 2–3 keep the whole width */}
-        <View testID={ids?.title} style={titleNote ? { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space[2] } : top ? { flexDirection: "row", alignItems: "center", gap: space[2] } : undefined}>
+        <View testID={ids?.title} style={[pale, titleNote ? { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space[2] } : top ? { flexDirection: "row", alignItems: "center", gap: space[2] } : undefined]}>
           <T v="body" w="semibold" tone={check?.done || quiet ? "mut" : "ink"} numberOfLines={lines2.name} style={[check?.done ? { textDecorationLine: "line-through" } : null, titleNote || top ? { flexShrink: 1 } : null]}>
             {title}
           </T>
@@ -449,7 +452,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
         </View>
         {whole ? stateLine : null}
         {subtitle || refLine2 ? (
-          <View testID={ids?.subtitle} style={refLine2 ? { flexDirection: "row", alignItems: "baseline", gap: space[2] } : undefined}>
+          <View testID={ids?.subtitle} style={[pale, refLine2 ? { flexDirection: "row", alignItems: "baseline", gap: space[2] } : undefined]}>
             <View testID={ids?.subtitleInner} style={refLine2 ? { flex: 1, minWidth: 0 } : undefined}>
               {subtitle && addressLine && subtitle.lastIndexOf(", ") > 0 ? (
                 <View style={{ flexDirection: "row", minWidth: 0 }}>
@@ -502,6 +505,11 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
             )}
           </View>
         ))}
+        {why ? (
+          <T v="caption" w="semibold" numberOfLines={1}>
+            {why}
+          </T>
+        ) : null}
         {/* #3519: asked for the last line, a third line keeps its own line over it (the sum and the status are never cut for it) */}
         {statusBelow && !titleNote && extra ? (
           <T v="caption" tone="mut" numberOfLines={1}>
@@ -512,7 +520,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
             («⊗ Просрочен 9 дн  $1,840.00 · Сегодня 1:30 PM · …»): the name, the phone and the address keep the whole width */}
         {/* #3026 (founder 27.11: «не помещается сумма… не помещается уведомление»; design/crm review — B): a card with a mark keeps
             3 lines — line 3 is the sum and the mark, whole; the deeds then live in the object (Jobber, HCP: one mark in a list row) */}
-        {(low && !figureRight && (status || statusBelow) ? false : !!(extra || lowState)) || (low && (status || (value && !figureRight))) ? (
+        {!why && ((low && !figureRight && (status || statusBelow) ? false : !!(extra || lowState)) || (low && (status || (value && !figureRight)))) ? (
           // the deeds keep at least 40 % of the line; less left after the sum and the status — they take their own line (never «С…»);
           // the sum first and never cut (#2672, design-review 27.11)
           <RowView gap={space[2]} style={{ flexWrap: "wrap", rowGap: 0 }}>
@@ -598,7 +606,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
   );
 }
 
-export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, picking, picked, dimmed, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, subtitleLines, nameWhole, whole, selected, current, chevron, valueTestID, valueMark, statusBelow, lines, verb, picking, picked, dimmed, why, testID }: GroupRowProps) {
   const { c } = useTheme();
   const { wide } = useDevice();
   const flush = useFlushRows();
@@ -616,7 +624,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
   const check = lead && "done" in lead ? lead : null;
-  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} nameWhole={nameWhole} whole={whole} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} onLeadWidth={verbUnder ? setTimeW : undefined} />;
+  const main = <GroupRowBody why={why} title={title} titleNote={titleNote} extra={extra} extraStatus={extraStatus} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} subtitleLines={subtitleLines} nameWhole={nameWhole} whole={whole} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} onLeadWidth={verbUnder ? setTimeW : undefined} />;
   const tap = onPress || onLong ? (
     <Press
       onPress={onPress}
@@ -645,7 +653,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
   const circlePad = (size.hitMin - component.avatar.md) / 2;
   const row = (
-    <RowView gap={0} style={{ backgroundColor: down || picked || (selected && !flush) ? c.surf2 : c.surf, opacity: dimmed ? component.dimOpacity : 1 }}>
+    <RowView gap={0} style={{ backgroundColor: down || picked || (selected && !flush) ? c.surf2 : c.surf }}>
       {check ? (
         <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
           <DoneCircle done={check.done} onChange={check.onToggle} label={check.label} testID={check.testID} />
