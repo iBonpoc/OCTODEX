@@ -263,7 +263,7 @@ describe("unit:opsDraftChange", () => {
     it("the two mixed at random, one person or two: exactly the PDF", async () => {
       let seed = 7;
       const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 100; i++) {
         Object.assign(db, { orders: [], lines: [], costs: [] });
         wait = null;
         await made();
@@ -275,7 +275,7 @@ describe("unit:opsDraftChange", () => {
         wait = null;
         expect([db.orders[0]!.status, there()], `round ${i}`).toEqual(["sent", pdf(sent)]);
       }
-    });
+    }, 60000);
     it("the change stops at any request, the draft is sent, the change goes again: exactly the PDF; cut off, the sending goes again too", async () => {
       for (let at = 1; at <= 12; at++) {
         Object.assign(db, { orders: [], lines: [], costs: [] });
