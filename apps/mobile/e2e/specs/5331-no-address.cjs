@@ -3,8 +3,10 @@
  * С1 ДАНО лид с одним email, без адреса; КОГДА «Сделать клиентом» ТОГДА клиент есть, объекта у него нет, карточка клиента открывается без «—».
  * С2 ДАНО у клиента объект без адреса (смета лида, запись сервера «—»); ТОГДА карточка объекта и «Адреса» говорят «Адрес не указан», маршрута в никуда нет;
  *    КОГДА в «Изменить» вписали улицу ТОГДА адрес у того же объекта, второго объекта нет.
+ * С3 ДАНО клиент без адреса; КОГДА его выбрали в новой смете и нажали «Сохранить» ТОГДА открывается форма адреса; сохранили — смета у этого адреса.
  */
 const { sheetGone } = require("../sheet.cjs");
+const line = require("../estimateLine.cjs");
 const KEY = "octo.db.v5";
 const LEAD = "l-e2e-5331";
 const BARE = "p-e2e-5331";
@@ -34,8 +36,29 @@ exports.run = async (h) => {
   await h.expectText(/Zoe Quill/, "С1: the client's card opens");
   await h.shot("client");
 
+  // С3: an estimate of a client without an address — «Сохранить» asks for it, never «выберите клиента»
+  await h.go("/estimate/new");
+  await tid("est-client-pick").waitFor({ timeout: 8000 });
+  await h.sheet().locator("input").first().fill("Zoe Quill");
+  await h.sheet().getByText(/Адрес не указан/).first().click();
+  await sheetGone(p);
+  h.expect(/Zoe Quill/.test(await tid("est-client-card").innerText()) && /Адрес не указан/.test(await tid("est-client-card").innerText()), "С3: the client is picked, no address yet");
+  await line.addCustom(h, "Gutter cleaning", "250");
+  await tid("ue-save").click();
+  await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).fill("33 First St");
+  await h.shot("ask");
+  await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).click();
+  await sheetGone(p);
+  await tid("ue-save").click();
+  await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates?.some((e) => e.customerId === id), [KEY, lead.customerId], { timeout: 6000 });
+  db = await h.db();
+  const made = db.properties.filter((x) => x.customerId === lead.customerId);
+  h.expect(made.length === 1 && made[0].address === "33 First St" && db.estimates.find((e) => e.customerId === lead.customerId).propertyId === made[0].id, `С3: the estimate is at the new address (${JSON.stringify(made)})`);
+
   // С2
   st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  st.db.estimates = st.db.estimates.filter((e) => e.customerId !== lead.customerId);
+  st.db.properties = st.db.properties.filter((x) => x.customerId !== lead.customerId);
   st.db.properties.push({ id: BARE, customerId: lead.customerId, address: "", city: "", place: { city: "", state: "CA" }, stories: 1 });
   await h.seed(KEY, st);
   await h.go(`/client/${lead.customerId}`);

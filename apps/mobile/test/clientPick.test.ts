@@ -31,6 +31,15 @@ describe("unit:clientPick — the rows (#3247)", () => {
     expect(rows.slice(firstOld).every((r) => !r.recent)).toBe(true);
     expect(rows.filter((r) => r.recent && r.kind === "client").length + rows.filter((r) => r.recent && r.kind === "lead").length).toBeLessThanOrEqual(rows.length);
   });
+  it("#5331: a client without a property is listed only where the caller asks for the address, and says there is none", () => {
+    const db = makeSeed();
+    const c = { ...db.customers[0]!, id: "c-bare", name: "Zoe Quill (test)", people: undefined };
+    db.customers = [...db.customers, c, { ...c, id: "c-merged", mergedIntoId: c.id }, { ...c, id: "c-no", status: "do_not_service" as const }];
+    const now = Date.now();
+    expect(pickRows(db, { leads: false, now, words }).some((r) => r.customerId === "c-bare")).toBe(false);
+    const rows = pickRows(db, { leads: false, now, words: { ...words, noAddress: "Адрес не указан" } }).filter((r) => !r.propertyId);
+    expect(rows.map((r) => [r.key, r.subtitle])).toEqual([["client:c-bare", "Клиент · Адрес не указан"]]);
+  });
   it("a future visit is not «recent»: only work that has begun counts", () => {
     const db = makeSeed();
     const now = Date.now();
