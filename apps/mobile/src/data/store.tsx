@@ -84,6 +84,8 @@ import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, cli
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 /** #5387: how often a card the device refused is written again */
 const LAND_AGAIN_MS = 3000;
+/** money, and a signature: a second try could do it twice */
+const onceOnly = (o: OwnedItem) => isMoneyOp(o, MONEY_KINDS) || /\.(approve|sign|countersign)$/.test(o.op.k);
 const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
@@ -94,7 +96,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { cardsWaiting, hasCard, refusedItem, withoutCards, withWaiting } from "./refusedHandover";
+import { cardsWaiting, hasCard, heldBack, isRefused, refusedItem, withoutCards, withWaiting } from "./refusedHandover";
 import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
@@ -1008,6 +1010,8 @@ export function StoreProvider({
     if (!outboxReady || !forgetOnLoad.current) return;
     const ids = forgetOnLoad.current;
     forgetOnLoad.current = null;
+    // at once too: what reads the ref before the next render (the cards of #5387) must not take the deleted person's
+    outboxRef.current = ids.reduce((l, id) => othersOf(l, id), outboxRef.current);
     setOutbox((prev) => (outboxRef.current = ids.reduce((l, id) => othersOf(l, id), prev)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outboxReady]);
@@ -1054,7 +1058,7 @@ export function StoreProvider({
   /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
    *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
   const takeDropped = () => {
-    const inQueue = new Set(outboxRef.current.map((x) => x.id));
+    const inQueue = new Set(outboxRef.current.filter((x) => !isRefused(x)).map((x) => x.id));
     const gone = [...runTouched.current].filter(([id]) => !inQueue.has(id));
     for (const [id] of gone) runTouched.current.delete(id);
     return gone.map(([, t]) => t);
@@ -1225,6 +1229,7 @@ export function StoreProvider({
   const dropPersonOps = (me: string | null) => {
     if (!outboxReadyRef.current) forgetOnLoad.current = [...(forgetOnLoad.current ?? []), me];
     // a functional update: the latest outbox, also one that is set but not yet rendered
+    outboxRef.current = othersOf(outboxRef.current, me);
     setOutbox((prev) => (outboxRef.current = othersOf(prev, me)));
     // the refused money changes: the deleted person's go, other people's stay (review #263 №2)
     if (!rejectedReadyRef.current) forgetRejectedOnLoad.current = [...(forgetRejectedOnLoad.current ?? []), me];
@@ -1241,7 +1246,7 @@ export function StoreProvider({
     const left = withoutCards(outboxRef.current, gone);
     if (left === outboxRef.current) return;
     outboxRef.current = left;
-    setOutbox(left);
+    setOutbox((prev) => (outboxRef.current = withoutCards(prev, gone)));
   };
   const dropErased = () => {
     setRejected((prev) => {
@@ -1272,10 +1277,11 @@ export function StoreProvider({
     const cards = cardsWaiting(outboxRef.current);
     if (cards.some((c) => !hasCard(rejected, c))) return setRejected((prev) => withWaiting(prev, cards));
     let alive = true;
+    const gen = deviceGeneration();
     const land = async () => {
       if (!(await rejectedTabs.commit(rejected))) return;
       const there = parseRejected(await AsyncStorage.getItem(REJECTED_KEY));
-      if (alive) dropWaitingCards((c) => hasCard(there, c));
+      if (alive && gen === deviceGeneration()) dropWaitingCards((c) => hasCard(there, c));
     };
     void land().catch(() => {}); // not read: they stay in the queue until the next try
     return () => {
@@ -1283,12 +1289,16 @@ export function StoreProvider({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardsWait, outbox, rejected]);
-  // the device refused the list: written again until it lands
+  // the device refused the list (or the queue with the card in it): written again until it lands
+  const queueRefused = outboxHealth.writeFailed;
   useEffect(() => {
     if (!cardsWait) return;
-    const again = setInterval(() => setRejected((prev) => [...prev]), LAND_AGAIN_MS);
+    const again = setInterval(() => {
+      setRejected((prev) => [...prev]);
+      if (queueRefused) setOutbox((prev) => (outboxRef.current = [...prev]));
+    }, LAND_AGAIN_MS);
     return () => clearInterval(again);
-  }, [cardsWait, setRejected]);
+  }, [cardsWait, queueRefused, setRejected, setOutbox]);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {
@@ -1370,12 +1380,18 @@ export function StoreProvider({
   const sendingNow = () => inFlight.current ?? sendingElsewhere();
   /** #5387: the server refused `item` (out of the queue already): its card is shown, and takes its place in the queue until the list has it
    *  on the device (refusedHandover.ts). The caller writes the queue once, right after: the op out and the card in are one write */
+  const refusedOps = useRef(new Map<string, { item: OwnedItem; cards: RejectedOp[] }>());
   const refused = useCallback((item: OwnedItem, add: (prev: RejectedOp[]) => readonly RejectedOp[]) => {
     const before = rejectedRef.current;
     const next = [...add(before)];
     rejectedRef.current = next;
     const cards = next.filter((x) => !before.includes(x));
-    if (cards.length) outboxRef.current = [...outboxRef.current, refusedItem(item.id, cards)];
+    deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
+    if (cards.length) {
+      const waits = refusedItem(item.id, cards);
+      refusedOps.current.set(waits.id, { item, cards });
+      outboxRef.current = [...outboxRef.current, waits];
+    }
     setRejected((prev) => [...add(prev)]);
   }, [setRejected]);
   /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
@@ -1741,7 +1757,7 @@ export function StoreProvider({
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id && !all.gone.includes(x));
             dropped = true;
             const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(all.item, (prev) => keepRejected(prev, rej, Date.now()));
           } else {
             outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
           }
@@ -1757,8 +1773,24 @@ export function StoreProvider({
     }
     // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again); the
     // device refused the write — they stay owed in the mark, the next window drops them (review of #4422 №1)
-    if (await outboxTabs.commit(outboxRef.current)) clearSent();
-    else noteSent([...owed, ...sentNow]);
+    let written = await outboxTabs.commit(outboxRef.current);
+    if (stale(gen)) return;
+    // #5387: no room for the cards of what was just refused: the ops themselves, as nobody sends them (refusedHandover.heldBack)
+    const short = written ? [] : outboxRef.current.flatMap((x) => refusedOps.current.get(x.id) ?? []);
+    if (short.length) {
+      outboxRef.current = outboxRef.current.map((x) => {
+        const r = refusedOps.current.get(x.id);
+        return r ? heldBack(r.item, r.cards) : x;
+      });
+      setOutbox(outboxRef.current);
+      written = await outboxTabs.commit(outboxRef.current);
+      if (stale(gen)) return;
+    }
+    refusedOps.current.clear();
+    // not even that: another window must not send a refused payment or signature again. The rest it may: refused again, and what was typed
+    // is nowhere else
+    if (written) clearSent();
+    else noteSent([...owed, ...sentNow, ...short.filter((r) => onceOnly(r.item)).map((r) => r.item.id)]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;
@@ -2193,6 +2225,10 @@ export function StoreProvider({
     return markUndo(() => {
       if (!was) return undefined;
       setRejected((prev) => (prev.some((x) => x.id === was.id) ? prev : [...prev, was]));
+      // the device may refuse the list: in the queue too, until it is there (#5387)
+      const waits = refusedItem(was.id, [was]);
+      outboxRef.current = [...outboxRef.current.filter((x) => x.id !== waits.id), waits];
+      setOutbox(outboxRef.current);
       return true;
     });
   };

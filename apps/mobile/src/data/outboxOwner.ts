@@ -46,10 +46,12 @@ export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
 
 /**
  * #5387: a record of the queue that is no change any more: the cards of one the server refused, until the list of refused changes has them on
- * the device (refusedHandover.ts). It is never sent, counted or shown as waiting
+ * the device (refusedHandover.ts). It is never sent, counted or shown as waiting.
+ * The second shape — the op itself with a capital in its kind («Payment.record»), when the device has no room for the card (`heldBack`)
  */
 export const REFUSED_MODULE = "core.refused";
-export const isRefused = (o: Pick<OwnedItem, "op">): boolean => o?.op?.k === "module.op" && o.op.module === REFUSED_MODULE;
+export const isHeldBack = (o: Pick<OwnedItem, "op">): boolean => /^[A-Z]/.test(o?.op?.k ?? "");
+export const isRefused = (o: Pick<OwnedItem, "op">): boolean => isHeldBack(o) || (o?.op?.k === "module.op" && o.op.module === REFUSED_MODULE);
 
 /**
  * The ops the signed-in person sends: theirs in this company, in order. Ops of older versions carry no owner: they go

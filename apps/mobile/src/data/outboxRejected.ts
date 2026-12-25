@@ -324,12 +324,17 @@ export function changeHref(op: Op): string {
  * its id is the person's and the record's, so the store's «replace by id» keeps the latest refusal only
  */
 const ID_IN = /[0-9a-f]{8}-[0-9a-f]{4}-/i;
+const OWN_CARD: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["job.create", "property.save", "note.add", "note.update", "task.save", "calendarEvent.save", "estimate.add"]);
+/** the id of what the op writes; a module's changes are told together */
+const ownId = (op: Op): string | undefined =>
+  op.k === "module.op" ? undefined : ([...createdBy(op)][0] ?? ("id" in op && typeof op.id === "string" ? op.id : undefined));
 function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): RejectedOp | null {
   if (quiet(op)) return null;
   const href = changeHref(op);
   // #5387: a new record has no page of its own yet («/leads»): its own id tells two of them apart. The company too: «/company» is in each
-  const [made] = ID_IN.test(href) ? [] : createdBy(op);
-  const key = `${base.owner?.companyId ?? "x"}-${href}${made ? `-${made}` : ""}`.replace(/[^A-Za-z0-9]+/g, "-");
+  // …and a new record under another one's page («/client/…» for a job, a note) is not that one
+  const own = OWN_CARD.has(op.k) || !ID_IN.test(href) ? ownId(op) : undefined;
+  const key = `${base.owner?.companyId ?? "x"}-${href}${own && !href.includes(own) ? `-${own}` : ""}`.replace(/[^A-Za-z0-9]+/g, "-");
   return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${key}`, what: "change", href };
 }
 

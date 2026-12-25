@@ -9,10 +9,15 @@
  *
  * An older version of the app may find such a record in the queue. It is written as a waiting change of a module nobody has
  * (`parked`, #808): the older version does not send it and sends the rest past it; were it ever let go, it has no handler and is refused
- * on the phone, before any request. It waits there for the update. Pure: test/refusedHandover.test.ts.
+ * on the phone, before any request. It waits there for the update.
+ *
+ * The card is longer than a short op (a payment), so on a full device write 1 may not fit, and the device would keep the op — sent again
+ * after a restart. Then the op stays in the queue with a capital first letter in its kind (`heldBack`): not one character longer, so it
+ * fits where the op was. No version knows such a kind, none sends it; the card is made from it again. Pure: test/refusedHandover.test.ts.
  */
-import { isRefused, REFUSED_MODULE, type OwnedItem } from "./outboxOwner";
-import type { RejectedOp } from "./outboxRejected";
+import type { Op } from "@/cloud/ops";
+import { isHeldBack, isRefused, REFUSED_MODULE, type OwnedItem } from "./outboxOwner";
+import { rejectedOf, type RejectedOp } from "./outboxRejected";
 
 export { isRefused };
 
@@ -25,7 +30,22 @@ export function refusedItem(opId: string, cards: readonly RejectedOp[]): OwnedIt
   };
 }
 
+const recased = (o: OwnedItem, k: string): OwnedItem => ({ ...o, op: { ...o.op, k } as Op });
+/** the cards made at the refusal, while the app is open: they say more (the reason) than one made again from the op */
+const madeCards = new Map<string, RejectedOp[]>();
+/** the refused op itself, as no version sends it: exactly as long as it was */
+export function heldBack(item: OwnedItem, cards: RejectedOp[]): OwnedItem {
+  madeCards.set(item.id, cards);
+  return recased(item, item.op.k[0]!.toUpperCase() + item.op.k.slice(1));
+}
+/** after a restart: the time is when the change was made — the refusal's own is not known */
+function cardAgain(o: OwnedItem): RejectedOp[] {
+  const card = rejectedOf(recased(o, o.op.k[0]!.toLowerCase() + o.op.k.slice(1)), o.error ?? "", Date.parse(o.at) || 0, null);
+  return card ? [card] : [];
+}
+
 const cardsIn = (o: OwnedItem): RejectedOp[] => {
+  if (isHeldBack(o)) return madeCards.get(o.id) ?? cardAgain(o);
   const cards = isRefused(o) && o.op.k === "module.op" ? o.op.payload.cards : undefined;
   return Array.isArray(cards) ? (cards as RejectedOp[]) : [];
 };
@@ -41,11 +61,15 @@ export function withWaiting(list: readonly RejectedOp[], cards: readonly Rejecte
 
 /** the queue without the cards `gone` says are done with (on the list, taken away, erased); the same queue when there are none */
 export function withoutCards(items: readonly OwnedItem[], gone: (c: RejectedOp) => boolean): OwnedItem[] {
-  if (!cardsWaiting(items).some(gone)) return items as OwnedItem[];
+  // one that makes no card (nothing to tell) is done with too
+  if (!items.some((o) => isRefused(o) && (!cardsIn(o).length || cardsIn(o).some(gone)))) return items as OwnedItem[];
   return items.flatMap((o) => {
+    if (!isRefused(o)) return [o];
     const cards = cardsIn(o);
     const left = cards.filter((c) => !gone(c));
+    if (!left.length) return [];
+    if (isHeldBack(o)) return [o];
     if (left.length === cards.length) return [o];
-    return left.length && o.op.k === "module.op" ? [{ ...o, op: { ...o.op, payload: { cards: left } } }] : [];
+    return o.op.k === "module.op" ? [{ ...o, op: { ...o.op, payload: { cards: left } } }] : [];
   });
 }

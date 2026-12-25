@@ -12,13 +12,17 @@ vi.mock("expo-crypto", () => ({ randomUUID: () => globalThis.crypto.randomUUID()
 const storage = new Map<string, string>();
 /** the keys the device refuses to write (full storage) */
 const full = new Set<string>();
+/** the device's whole room, characters */
+let room = Infinity;
+const used = () => [...storage.values()].reduce((n, x) => n + x.length, 0);
 /** looked at after every write: what an app killed right then would leave */
 let onWrite: (() => void) | null = null;
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
     getItem: async (k: string) => storage.get(k) ?? null,
     setItem: async (k: string, v: string) => {
-      if (full.has(k)) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+      const size = [...storage].reduce((n, [key, x]) => n + (key === k ? 0 : x.length), 0) + v.length;
+      if (full.has(k) || size > room) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
       storage.set(k, v);
       onWrite?.();
     },
@@ -50,8 +54,8 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import { countRejected, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, wipeAfterSignOut } from "../src/cloud/signOutWipe";
-import { cardsWaiting, isRefused, refusedItem } from "../src/data/refusedHandover";
-import { forgetRejected, mineOf, unsentKept, unsentOf, type OwnedItem } from "../src/data/outboxOwner";
+import { cardsWaiting, heldBack, isRefused, refusedItem } from "../src/data/refusedHandover";
+import { forgetRejected, forgetSharedOps, mineOf, unsentKept, unsentOf, type OwnedItem } from "../src/data/outboxOwner";
 import { sendableOf } from "../src/data/outboxParked";
 import { nextToSend } from "../src/data/outboxDeps";
 import type { RejectedOp } from "../src/data/outboxRejected";
@@ -98,6 +102,7 @@ beforeEach(() => {
   storage.clear();
   full.clear();
   onWrite = null;
+  room = Infinity;
   sends.length = 0;
   Object.assign(auth, { session: null, userId: null, company: null });
 });
@@ -194,6 +199,69 @@ describe("unit:refusedHandover — the card and the queue", () => {
     expect(cardsOnDisk().map((x) => x.id)).toEqual(["theirs"]);
   });
 
+  it.each([
+    ["payment.record", { k: "payment.record", id: L(5), invoiceId: L(6), customerId: L(7), amountCents: 5000, method: "cash" }],
+    ["visit.pay", { k: "visit.pay", visitId: L(5), jobId: L(6), customerId: L(7), invoiceId: L(8), paymentId: L(9), amountCents: 5000, method: "cash" }],
+    ["estimate.countersign", { k: "estimate.countersign", id: L(5) }],
+  ])("С7: no room even for the card in the queue (%s): shown, never sent again after a restart, and the card is back then", { timeout: 30_000 }, async (_k, op) => {
+    put(last("p", op));
+    const r = await open();
+    room = used();
+    await tick();
+    expect(valueOf(r).rejectedOps).toHaveLength(1);
+    expect(valueOf(r).notSavedOnDevice).toBe(true);
+    kill();
+    const again = await open();
+    await tick();
+    expect(sends).toHaveLength(1);
+    expect(valueOf(again).rejectedOps).toHaveLength(1);
+    expect(valueOf(again).queue).toEqual([]);
+    room = Infinity;
+    await tick(3200);
+    expect(cardsOnDisk()).toHaveLength(1);
+    expect(queueOnDisk()).toEqual([]);
+    expect(sends).toHaveLength(1);
+  });
+
+  it("С5: no room even for the card in the queue, a new lead: what was typed stays on the device, not sent; after a restart the card again", { timeout: 40_000 }, async () => {
+    put(last("a", lead(1, "Ann")));
+    const r = await open();
+    room = used();
+    await tick();
+    expect(valueOf(r).rejectedOps).toHaveLength(1);
+    kill();
+    expect(storage.get(OUT)).toContain("Ann");
+    room = Infinity;
+    const again = await open();
+    for (let i = 0; i < 2; i++) await tick();
+    expect(valueOf(again).rejectedOps).toHaveLength(1);
+    expect(cardsOnDisk()).toHaveLength(1);
+    expect(queueOnDisk()).toEqual([]);
+    expect(sends).toHaveLength(1);
+  });
+
+  it("С7: a payment's card kept only in memory lands once there is room", { timeout: 30_000 }, async () => {
+    put(last("p", { k: "payment.record", id: L(5), invoiceId: L(6), customerId: L(7), amountCents: 5000, method: "cash" }));
+    await open();
+    room = used();
+    await tick();
+    room = Infinity;
+    await tick(3200);
+    expect(cardsOnDisk()).toHaveLength(1);
+    expect(sends).toHaveLength(1);
+  });
+
+  it("an account deleted before the queue was read (the repeat on start): its waiting card never gets on the list", { timeout: 20_000 }, async () => {
+    put(refusedItem("t", [card("theirs", { owner: { userId: "u2", companyId: "c1" } })]), refusedItem("m", [card("mine")]));
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    root = render(StoreProvider as (p: P) => unknown, { children: null });
+    forgetSharedOps("u2");
+    await settle();
+    await tick();
+    expect(cardsOnDisk().map((x) => x.id)).toEqual(["mine"]);
+    expect(queueOnDisk()).toEqual([]);
+  });
+
   it("С7: a refused payment and a refused signature: one send each, never again — not by time, not after a restart", { timeout: 30_000 }, async () => {
     put(
       last("p", { k: "payment.record", id: L(5), invoiceId: L(6), customerId: L(7), amountCents: 5000, method: "cash" }),
@@ -227,6 +295,37 @@ describe("unit:refusedHandover — the card and the queue", () => {
     undo();
     await settle();
     expect(valueOf(r).rejectedOps).toHaveLength(1);
+  });
+
+  it("«Понятно», then «Вернуть», while the device refuses the list: the card outlives a restart", { timeout: 30_000 }, async () => {
+    storage.set(REJ, JSON.stringify([card("x1")]));
+    const r = await open();
+    const undo = valueOf(r).dismissRejected("x1");
+    await tick();
+    expect(cardsOnDisk()).toEqual([]);
+    full.add(REJ);
+    undo();
+    await tick();
+    kill();
+    full.clear();
+    const again = await open();
+    await tick();
+    expect(valueOf(again).rejectedOps.map((x) => x.id)).toEqual(["x1"]);
+    expect(cardsOnDisk().map((x) => x.id)).toEqual(["x1"]);
+    expect(queueOnDisk()).toEqual([]);
+  });
+
+  it("the queue refused with the card in it: written again once there is room, though the list still does not fit", { timeout: 30_000 }, async () => {
+    put(last("a", lead(1, "Ann")));
+    const r = await open();
+    full.add(REJ);
+    full.add(OUT);
+    await tick();
+    expect(valueOf(r).rejectedOps).toHaveLength(1);
+    full.delete(OUT);
+    await tick(3200);
+    expect(cardsWaiting(queueOnDisk())).toHaveLength(1);
+    expect(sends).toHaveLength(1);
   });
 
   it("a refused expense keeps its receipt named, so the sweep of files leaves it", { timeout: 20_000 }, async () => {
@@ -269,6 +368,22 @@ describe("unit:refusedHandover — a card waiting in the queue is not a change",
     const { applyOp } = await vi.importActual<{ applyOp: (o: unknown, c: string, u: string) => Promise<unknown> }>("../src/cloud/ops");
     // even let go by a mistake it is refused on the phone: no request (supabase here is an empty object)
     await expect(applyOp(w.op, "c1", "u1")).rejects.toMatchObject({ code: "22023" });
+  });
+  it("no room for the card: the op itself with a capital in its kind — not longer, not sent by any version, not a change", async () => {
+    const pay = last("p", { k: "payment.record", id: L(5), invoiceId: L(6), customerId: L(7), amountCents: 5000, method: "cash" });
+    const h = heldBack(pay, [card("x1")]);
+    expect(JSON.stringify(h)).toHaveLength(JSON.stringify(pay).length);
+    expect([mineOf([h], who), sendableOf([h], who), unsentOf([h], "u1")]).toEqual([[], [], 0]);
+    expect(cardsWaiting([h]).map((c) => c.id)).toEqual(["x1"]);
+    const { applyOp } = await vi.importActual<{ applyOp: (o: unknown, c: string, u: string) => Promise<unknown> }>("../src/cloud/ops");
+    await expect(applyOp(h.op, "c1", "u1")).rejects.toMatchObject({ name: "UnknownOpError" });
+  });
+  it("С9: only cards in the queue: it is written empty, not removed (an open window would drop the changes it holds)", async () => {
+    put(w);
+    storage.set(SIGNOUT_DRAFTS_KEY, "u1");
+    storage.set(SIGNOUT_CARDS_KEY, String(Date.now() + 1000));
+    await wipeAfterSignOut("u1", { signedIn: () => null, pauseMs: 0 });
+    expect(storage.get(OUT)).toBe("[]");
   });
   it("С9: «Выйти и стереть» counts it and takes it; another person's stays; a plain sign-out leaves it", async () => {
     const theirs = refusedItem("b", [card("theirs", { owner: { userId: "u2", companyId: "c1" } })]);

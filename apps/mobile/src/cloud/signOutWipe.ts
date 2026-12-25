@@ -177,10 +177,13 @@ async function dropRejected(s: WipeStore, me: string): Promise<number> {
 async function eraseRejected(s: WipeStore, me: string, until: number, companies?: ReadonlySet<string>): Promise<number> {
   forgetRejected(me, until, companies);
   // #5387: the ones still in the queue first; the changes that wait there stay, and an untouched queue is not written
+  // (the open app was just told and writes its own queue: read after it)
+  await new Promise((r) => setTimeout(r, 0));
   const queue = parseOutbox(await s.getItem(OUTBOX_KEY));
   const left = withoutCards(queue, (c) => !rejectedAfterErase([c], me, until, companies).length);
   const waited = cardsWaiting(queue).length - cardsWaiting(left).length;
-  if (waited) await (left.length ? s.setItem(OUTBOX_KEY, JSON.stringify(left)) : s.removeItem(OUTBOX_KEY));
+  // written empty, never removed: an open window takes a removed queue for a wipe and drops the changes it holds
+  if (waited) await s.setItem(OUTBOX_KEY, JSON.stringify(left));
   const list = parseRejected(await s.getItem(REJECTED_KEY));
   const kept = rejectedAfterErase(list, me, until, companies);
   if (kept.length !== list.length) await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));

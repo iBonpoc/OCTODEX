@@ -138,7 +138,10 @@ beforeEach(() => {
   server.loads = 0;
   writes = 0;
 });
-afterEach(() => {
+afterEach(async () => {
+  // a send nobody answered keeps its mark fresh every 30 s (keepMarked) — into the tests after it: answered here
+  for (const x of server.sends) x.d.resolve();
+  await wait(50);
   for (const w of wins) w.root.unmount();
   wins.length = 0;
 });
@@ -335,6 +338,19 @@ describe("unit:outboxTabsStore — two windows, one outbox (#4367)", () => {
     const quiet = writes;
     await tick();
     expect(writes).toBe(quiet);
+  });
+  it("#5387: a payment refused, and the device refuses every write of the queue: the other window does not send it", { timeout: 30_000 }, async () => {
+    const pay = { ...op("p"), op: { k: "payment.record", id: "00000000-0000-4000-8000-000000000005", invoiceId: "00000000-0000-4000-8000-000000000006", customerId: "c", amountCents: 100, method: "cash" }, tries: 4 };
+    storage.set("octo.outbox.v1", JSON.stringify([pay]));
+    await openWindow();
+    await openWindow();
+    await settleAll();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    refuseOutbox.add(server.sends[0]!.win);
+    server.sends[0]!.d.reject(Object.assign(new Error("no"), { status: 400, code: "22023" }));
+    for (let i = 0; i < 3; i++) await tick();
+    expect(server.sends).toHaveLength(1);
   });
   it("the sender's outbox write refused (full storage): the other window never sends the op again (review of #4422 №1)", { timeout: 20_000 }, async () => {
     storage.set("octo.outbox.v1", JSON.stringify([op("o1")]));
