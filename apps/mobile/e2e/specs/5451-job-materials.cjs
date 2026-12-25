@@ -270,13 +270,17 @@ exports.run = async (h) => {
   h.expect(live(db).length === count && live(db).every((o) => o.status === "sent"), "no second order");
 
   // 9. a sent order's edit, and it starts to be received on another phone: «Сохранить» of the leave question never says «сохранён»
-  await h.go(`/purchase-order/${sentOrder.id}`);
+  // opened from the list, so «назад» of the browser is the app's own back on every width (no header arrow on a computer)
+  await toList();
+  await tap("mat-sent-0");
+  await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
+  const openedId = p.url().split("/purchase-order/")[1].split("?")[0];
   await p.getByPlaceholder("Примечание для поставщика").last().fill("ворота сбоку");
   const box9 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
-  box9.db.purchaseOrders = box9.db.purchaseOrders.map((o) => (o.id === sentOrder.id ? { ...o, status: "partially_received" } : o));
+  box9.db.purchaseOrders = box9.db.purchaseOrders.map((o) => (o.id === openedId ? { ...o, status: "partially_received" } : o));
   await h.seedFromOtherWindow("octo.db.v5", box9);
   await p.getByTestId("po-send").waitFor({ state: "hidden", timeout: 5000 });
-  await tap("hdr-back");
+  await p.goBack();
   await p.getByTestId("unsaved-save").locator("visible=true").click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => /не сохранены/.test(e.innerText)), null, { timeout: 5000 }).catch(() => h.expect(false, "said: not saved"));
   h.expect(!/Заказ сохранён/.test(await p.locator("body").innerText()), "never «Заказ сохранён» over an order that did not take it");
