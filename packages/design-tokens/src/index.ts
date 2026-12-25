@@ -333,7 +333,7 @@ export const component = {
   /** #4692 (SPEC «Вёрстка шаблона», 18.12): the card's bottom bar `CardBar` — buttons `h` high; Call · Text · Route `side` wide each,
    *  their icon `icon` over the 12 label; the yellow main takes the rest, its words `mainText`/700; the hint's icon `hintIcon`;
    *  the bar's padding `padTop` over, `padBottom` under (the home bar; a larger device inset wins). Corners — `radius.field`. */
-  cardBar: { h: 52, side: 52, icon: 20, mainText: 16, hintIcon: 15, padTop: 8, padBottom: 30 },
+  cardBar: { h: 52, side: 44, icon: 20, mainText: 16, hintIcon: 15, padTop: 8, padBottom: 30 },
   /** hairline border */
   hairline: 1,
   /** drag preview handle */
