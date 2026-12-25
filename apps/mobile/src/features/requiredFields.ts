@@ -38,9 +38,9 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     route: "/lead/new",
     status: "done",
     fields: [
-      // #5331: a phone or an email — the words go under the phone (the first of the two)
-      { id: "phone", errorKey: "proto.client.form.reach", kind: "oneOf" },
       { id: "name", errorKey: "form.req.name" },
+      // #5331: a phone or an email — its error goes under the phone, the words of the group under the pair
+      { id: "phone", errorKey: "proto.client.form.reach", kind: "oneOf" },
       { id: "email", errorKey: "sup.emailBad", kind: "format" },
     ],
     e2e: "278-required-fields.cjs",

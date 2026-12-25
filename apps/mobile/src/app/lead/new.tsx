@@ -19,7 +19,9 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { useToast } from "@/ui/overlays";
 import { FieldGroup } from "@/ui/surfaces";
-import { useRequiredForm, oneOfHint } from "@/ui/requiredForm";
+import { useRequiredForm, oneOfHint, FieldHint } from "@/ui/requiredForm";
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
 import { reachState } from "@/features/reach";
 import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
@@ -28,7 +30,7 @@ import { moduleDef } from "@/modules/registry";
  * Новый лид — шаблон «Редактор» (DS §12.11, LAYOUT-RULES §3): the fields in three groups «Кто · Адрес работ · Что нужно», the street and the city
  * in a row, ONE step «Сохранить лид» pinned at the bottom (EditorScreen) with what is still missing over it; «назад» with something
  * typed asks «Выйти без сохранения?» (rule 5). Who is there already (phone, email, address, name — #4841) → the rows of the lead's card before saving.
- * New lead in ~10 seconds, during the call: phone (paste), name, address, source, what they need.
+ * New lead in ~10 seconds, during the call: name, phone (paste) or email, address, source, what they need.
  * Everything else is filled later on the lead card.
  */
 export default function NewLead() {
@@ -59,10 +61,10 @@ export default function NewLead() {
   const reason = found.asks ? matchReason(found.lead, found.ask) : undefined;
   // #5331: a name and ONE way to reach — a phone or an email; the address may wait
   const reach = reachState([phone], [email]);
-  const form = useRequiredForm(requiredIds("lead/new.tsx"), { phone: oneOfHint(t("form.oneOf.reach"), phone, email) });
+  const form = useRequiredForm(requiredIds("lead/new.tsx"));
   const missing = [
-    ...(reach.phoneBad ? [{ id: "phone", text: t("form.req.phone") }] : reach.none ? [{ id: "phone", text: t("proto.client.form.reach") }] : []),
     ...(name.trim().length > 1 ? [] : [{ id: "name", text: t("form.req.name") }]),
+    ...(reach.phoneBad ? [{ id: "phone", text: t("form.req.phone") }] : reach.none ? [{ id: "phone", text: t("proto.client.form.reach") }] : []),
     ...(reach.emailBad ? [{ id: "email", text: t("sup.emailBad") }] : []),
     ...(zipBad(zip) ? [{ id: "zip", text: t("lead4369.zipBad") }] : []),
   ];
@@ -139,6 +141,9 @@ export default function NewLead() {
     >
       {/* «Вставить» an icon inside the phone field (DS §11 п.17–18, #1411) */}
       <FieldGroup block title={t("proto.leads.form.who")} under testID="new-lead-fields">
+        <Labeled label={t("lead.name")}>
+          <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
+        </Labeled>
         <Labeled label={t("lead.phone")}>
           <TextField
             type="phone"
@@ -151,13 +156,14 @@ export default function NewLead() {
             action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "new-lead-paste" }}
           />
         </Labeled>
-        <Labeled label={t("lead.name")}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
-        </Labeled>
-        <Labeled label={t("co.email")}>
-          {/* #5331: an email answers «phone or email» too; while neither is there the frame is on both (DS §11 п.4) */}
-          <TextField type="email" value={email} onChangeText={(v) => { setEmail(v); if (form.errors.phone === t("proto.client.form.reach")) form.field("phone").clear(); }} placeholder="client@example.com" icon="mail" invalid={form.errors.phone === t("proto.client.form.reach")} field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
-        </Labeled>
+        <View style={{ gap: space[1] }}>
+          <Labeled label={t("co.email")}>
+            {/* #5331: an email answers «phone or email» too; while neither is there the frame is on both (DS §11 п.4) */}
+            <TextField type="email" value={email} onChangeText={(v) => { setEmail(v); if (form.errors.phone === t("proto.client.form.reach")) form.field("phone").clear(); }} placeholder="client@example.com" icon="mail" invalid={form.errors.phone === t("proto.client.form.reach")} field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
+          </Labeled>
+          {/* the words of the «one of» group stand under the pair */}
+          <FieldHint testID="field-phone-hint" text={form.errors.phone ? undefined : oneOfHint(t("form.oneOf.reach"), phone, email)} />
+        </View>
       </FieldGroup>
 
       {atAddress ? null : foundBlock}

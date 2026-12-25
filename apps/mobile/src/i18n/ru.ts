@@ -7600,6 +7600,7 @@ export const ru = {
   "form.oneOf.name": "Нужно одно из двух: имя или компания",
   "form.oneOf.reach": "Нужно одно из двух: телефон или email",
   // #5331 (forms): the tech and a client without an address
+  "w5331.replySubject": "Ваш запрос",
   "w5331.callOffice": "Позвонить в офис",
   "w5331.techNoAddress": "У клиента нет адреса. Попросите офис добавить адрес и выезд",
   // #5280: «?» для мастера — без того, чего он не видит

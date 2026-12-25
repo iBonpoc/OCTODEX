@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { canServe } from "@/features/clients";
+import { pickMatches } from "@/ui/pickerMatch";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -381,11 +382,13 @@ export function PlanAddSheet({ visible, onClose, onEvent, day: onDay }: { visibl
     .map((p) => ({ p, c: db.customers.find((c) => c.id === p.customerId) }))
     .filter(({ p, c }) => !needle || `${c?.name ?? ""} ${p.address} ${p.city}`.toLowerCase().includes(needle));
   const placed = new Set(db.properties.map((p) => p.customerId));
-  const bareClients = db.customers.filter((c) => !placed.has(c.id) && !c.mergedIntoId && canServe(db, c.id) && (!needle || c.name.toLowerCase().includes(needle)));
+  // found as in the client picker: by the name, the company, the email, the phone's digits
+  const bareClients = db.customers.filter((c) => !placed.has(c.id) && !c.mergedIntoId && canServe(db, c.id) && pickMatches([c.name, c.companyName, c.email, c.phone].filter(Boolean).join(" "), q));
+  // each kind has its own first eight: the addresses never push a client without one out of the list
   const rows = [
-    ...properties.map(({ p, c }) => ({ key: p.id, title: c?.name ?? p.address, subtitle: [p.address, p.city].filter(Boolean).join(", ") || t("lead.noAddress"), pick: () => setPropertyId(p.id) })),
-    ...bareClients.map((c) => ({ key: c.id, title: c.name, subtitle: t("lead.noAddress"), pick: () => setBare(c.id) })),
-  ].slice(0, 8);
+    ...properties.slice(0, 8).map(({ p, c }) => ({ key: p.id, title: c?.name ?? p.address, subtitle: [p.address, p.city].filter(Boolean).join(", ") || t("lead.noAddress"), pick: () => setPropertyId(p.id) })),
+    ...bareClients.slice(0, 8).map((c) => ({ key: c.id, title: c.name, subtitle: t("lead.noAddress"), pick: () => setBare(c.id) })),
+  ];
   const close = () => { setQ(""); onClose(); };
   return (
     <>

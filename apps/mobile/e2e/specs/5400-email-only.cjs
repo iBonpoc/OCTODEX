@@ -22,6 +22,9 @@ exports.run = async (h) => {
   await tid("field-phone-hint").waitFor({ timeout: 3000 });
   h.expect(!(await tid("field-phone").innerText()).includes("*"), "С1: no «*» on the phone");
   h.expect((await tid("field-name").innerText()).includes("*"), "С1: «*» on the name");
+  const top = async (id) => (await tid(id).boundingBox()).y;
+  const [yName, yPhone, yEmail, yHint] = [await top("field-name"), await top("field-phone"), await top("field-email"), await top("field-phone-hint")];
+  h.expect(yName < yPhone && yPhone < yEmail && yEmail < yHint, `С1: name, phone, email, the words under the pair (${[yName, yPhone, yEmail, yHint].map(Math.round)})`);
   await input("field-name").fill("Eve Emailonly");
   await input("field-phone").fill("(626) 55");
   await tid("lead-save").click();
@@ -68,7 +71,10 @@ exports.run = async (h) => {
   await h.go("/plan");
   await tid("plan-create").getByRole("button").first().click();
   await tid("plan-create-visit").click();
-  await h.sheet().locator("input").first().fill("Mona Mailonly");
+  h.expect((await h.db()).properties.length >= 8, "С4: more addresses than the list shows");
+  await h.sheet().getByText("Mona Mailonly", { exact: true }).first().waitFor({ timeout: 3000 });
+  await h.sheet().locator("input").first().fill("mona.only@");
+  await h.sheet().getByText("Mona Mailonly", { exact: true }).first().waitFor({ timeout: 3000 });
   await h.sheet().getByText("Mona Mailonly", { exact: true }).first().click();
   await sheetStreet().waitFor({ timeout: 5000 });
   await sheetStreet().fill("54 Plan St");
@@ -85,6 +91,10 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go("/property/p-e2e-5400");
   await tid("prop-add-address").waitFor({ timeout: 6000 });
+  h.expect((await tid("prop-add-address").innerText()).includes("Добавить адрес"), "С5: the card's step");
+  h.expect((await p.getByTestId("prop-main").locator("visible=true").count()) === 0, "С5: no visit before the address");
+  h.expect((await p.getByTestId("prop-edit").locator("visible=true").count()) === 0, "С5: «Изменить» does not repeat it (rule 34)");
+  h.expect((await tid("property-screen").innerText()).split("Адрес не указан").length === 2, "С5: «Адрес не указан» once");
   await h.shot("property");
   await tid("prop-add-address").click();
   await sheetStreet().waitFor({ timeout: 5000 });
@@ -108,7 +118,14 @@ exports.run = async (h) => {
   await tid("ue-save").click();
   await tid("ue-tech-no-address").waitFor({ timeout: 3000 });
   h.expect((await sheetStreet().count()) === 0, "С7: the tech gets no address form");
+  h.expect((await p.getByText(/составит офис/).locator("visible=true").count()) === 0, "С7: one message, not two");
   h.expect(/Попросите офис добавить адрес и выезд/.test(await tid("ue-tech-no-address").innerText()), "С7: what to do");
+  // the action stands under the words, not in a column beside them
+  const note = await tid("ue-tech-no-address-icon").boundingBox();
+  const words = await tid("ue-tech-no-address").getByText(/Попросите офис/).boundingBox();
+  const call = tid("ue-tech-call-office");
+  if (await call.count()) h.expect((await call.boundingBox()).y >= words.y + words.height - 1 && words.x > note.x, "С7: the action is under the words");
+  h.expect((await call.count()) === 1, "С7: «Позвонить в офис»");
   await h.shot("tech-estimate");
   // the same with an empty address card he has no visit at
   st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);

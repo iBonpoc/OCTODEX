@@ -9,9 +9,9 @@ import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
 import type { Lead } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { canSeeLead, canSeeLeadCost, filterLeads, isClosedLead, isOpenLead, leadStatusView, leadTurn, sourceName } from "@/features/leads";
+import { canSeeLead, canSeeLeadCost, filterLeads, isClosedLead, isOpenLead, leadStatusView, leadTurn, leadContact, leadSourceWord, sourceName } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { cleanPhone, smsHref, mailtoHref } from "@/features/contactLinks";
+import { cleanPhone, smsHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { CloseSheet } from "@/features/lead/LeadParts";
 import { CallResultSheet } from "@/features/lead/LeadSheets";
@@ -128,7 +128,7 @@ function LeadsList() {
     const tel = cleanPhone(l.phone);
     const bySms = l.preferredContact === "sms";
     // #5331: no phone — the way to reach him is a letter (the reply's sheet sends it by email)
-    const byMail = !tel && !!mailtoHref(l.email);
+    const byMail = leadContact(l) === "mail";
     const swipeLeft: SwipeAction[] = tel
       ? [{ key: "call", label: t("swipe.call"), icon: "phone", onPress: () => call(l), testID: `lead-row-call-${l.id}` }]
       : byMail
@@ -152,7 +152,7 @@ function LeadsList() {
       valueTop: true,
       subtitle: shortAddress(l.address, l.city),
       addressLine: true,
-      extra: leadRowLine({ ...l, city: "" }, turn, { t, day, source: sourceName(db, l.sourceId) }) || undefined,
+      extra: leadRowLine({ ...l, city: "" }, turn, { t, day, source: leadSourceWord(db, l.sourceId) }) || undefined,
       refNo: l.number || undefined,
       lead: { initials: initials(l.name) },
       // a closed or won lead says its status

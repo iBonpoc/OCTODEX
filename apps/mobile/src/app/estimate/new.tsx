@@ -1241,6 +1241,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
       return void back();
     }
+    // the tech may not (`techNoAddress`): the words under the client say what to do (said first: one message, not the «no visit» toast too)
+    if (techNoAddress) {
+      setRevealTick((n) => n + 1);
+      haptics.warning();
+      return;
+    }
     // #1138: the main button stays active (DS §11 п.3, the director's review of #1169): where the tech may not make one, it says why
     if (!mayHere) return void toast.show(t("est.tech.notHere"));
     // something is missing (no client, no line): the button is not off — it says what and takes the person there (DS §11 п.3, Р10)
@@ -1251,12 +1257,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       return;
     }
     // #5331: the client is there, his address is not — asked right here (rule 33); saved, it is the estimate's, and the next press saves it
-    // the tech may not (`techNoAddress`): the words under the client say what to do
-    if (techNoAddress) {
-      setRevealTick((n) => n + 1);
-      haptics.warning();
-      return;
-    }
     if (!property) return askPlace(customer.id);
     // «не обслуживаем» set while the estimate was being made: the server refuses a new one — said now, the draft stays
     if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }));
@@ -1953,7 +1953,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             </View>
           ) : (
             <>
-              {!mayHere && property ? (
+              {!mayHere && property && !techNoAddress ? (
                 <View testID="ue-not-here">
                   <T v="caption" tone="mut">
                     {t("est.tech.notHere")}

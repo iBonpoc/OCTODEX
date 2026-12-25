@@ -7599,6 +7599,7 @@ export const es: Dict = {
   "form.oneOf.name": "Se necesita uno de los dos: nombre o empresa",
   "form.oneOf.reach": "Se necesita uno de los dos: teléfono o correo",
   // #5331 (forms): the tech and a client without an address
+  "w5331.replySubject": "Su solicitud",
   "w5331.callOffice": "Llamar a la oficina",
   "w5331.techNoAddress": "Este cliente no tiene dirección. Pida a la oficina que agregue la dirección y una visita",
   // #5280: «?» для мастера — без того, чего он не видит

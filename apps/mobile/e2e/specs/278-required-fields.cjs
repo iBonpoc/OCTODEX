@@ -42,23 +42,23 @@ exports.run = async (h) => {
   await vis("field-phone-error").waitFor({ timeout: 3000 });
   await vis("field-name-error").waitFor({ timeout: 3000 });
   h.expect(/телефон или email/i.test(await vis("field-phone-error").innerText()), "lead: the error says what to enter");
-  // the first wrong field (the phone) takes the focus — only then is it typed into (#3163)
-  await focusIn("field-phone");
+  // the first wrong field (the name, #5331: it stands first) takes the focus — only then is another typed into (#3163)
+  await focusIn("field-name");
   h.expect((await p.getByTestId("field-source-error").count()) === 0, "lead: the source has a default — no error");
   await p.waitForFunction(() => {
-    const el = document.querySelector('[data-testid="field-phone"]');
+    const el = document.querySelector('[data-testid="field-name"]');
     if (!el) return false;
     const r = el.getBoundingClientRect();
     return r.top >= 0 && r.bottom <= window.innerHeight;
   }, null, { timeout: 4000 });
-  h.expect(await inView(vis("field-phone")), "lead: the first wrong field is in view");
+  h.expect(await inView(vis("field-name")), "lead: the first wrong field is in view");
   h.expect(/\/lead\/new/.test(p.url()), "lead: the screen stays");
   h.expect((((await h.db()).leads ?? []).length) === leadsBefore, "lead: nothing saved");
   // an incomplete phone keeps an error with its own words
   await input("field-phone").fill("55555");
   await save.click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="field-phone-error"]')].some((e) => /10 цифр/.test(e.textContent)), null, { timeout: 3000 });
-  await focusIn("field-phone");
+  await focusIn("field-name");
   await input("field-phone").fill("5555550100");
   await p.getByTestId("field-phone-error").waitFor({ state: "detached", timeout: 3000 });
   h.expect((await vis("field-name-error").count()) === 1, "lead: the other error stays while the name is empty");
@@ -201,5 +201,5 @@ exports.run = async (h) => {
     h.expect(ok, `${what}: the screen scrolled up to the first wrong field (top ${Math.round(before)} → ${Math.round(after)}, window 480)`);
     await p.setViewportSize({ width: h.layout.width, height: h.layout.width === 390 ? 844 : 900 });
   };
-  await scrolledUp("/lead/new", "lead-save", "field-phone", "lead");
+  await scrolledUp("/lead/new", "lead-save", "field-name", "lead");
 };
