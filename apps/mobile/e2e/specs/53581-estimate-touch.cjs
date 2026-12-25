@@ -38,7 +38,10 @@ exports.run = async (h, env) => {
     const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     const frames = (n) => p.evaluate((k) => new Promise((r) => { const f = () => (k-- ? requestAnimationFrame(f) : r()); f(); }), n);
     /** the finger rests longer than a long press (`longPressMs` 500): the page's own clock says when */
-    const held = async () => p.waitForFunction((till) => performance.now() > till, await p.evaluate(() => performance.now() + 700), { timeout: 4000 });
+    const held = async () => {
+      await frames(3); // the page has taken the touch first: a busy machine hands it over late and the hold reads short
+      await p.waitForFunction((till) => performance.now() > till, await p.evaluate(() => performance.now() + 700), { timeout: 4000 });
+    };
     /** a finger from (x, y) by dy */
     const swipe = async (x, y, dy) => {
       await touch("touchStart", x, y);
