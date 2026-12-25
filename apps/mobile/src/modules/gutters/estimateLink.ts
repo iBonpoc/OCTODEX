@@ -317,11 +317,16 @@ export type EstimateAction =
   | { kind: "update"; estimateId: string }
   | { kind: "open"; estimateId: string; signed?: true };
 
+/** #3557: gutters traced on a picture whose scale is not known yet — they have no length, so nothing is counted of them */
+export const waitsForLength = (elements: readonly Pick<ElementRow, "kind" | "geom">[]): boolean => elements.some((e) => e.kind === "run" && e.geom.noScale === true);
+
 /** what the estimate button does for a measurement now */
 export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): EstimateAction {
   if (!m || !hasElements) return { kind: "none" };
   const e = estimateOfMeasurement(db, m.id);
   if (e && SIGNED.has(e.status)) return { kind: "open", estimateId: e.id, signed: true };
+  // no length yet: its own estimate is only opened, none is made or changed
+  if (waitsForLength(gutterData(db).elements.filter((x) => x.measurementId === m.id))) return e ? { kind: "open", estimateId: e.id } : { kind: "none" };
   // an estimate the engine computed in an older version is updated too, though the drawing is as it was (#1165)
   if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
   if (!m.leadId && !m.propertyId) return { kind: "needLead" };
@@ -461,7 +466,7 @@ export interface MakeInput {
 export type MakeResult =
   | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true }
   /** off: the module is not active (О2); signed: never changed; noClient: no lead or property this person can make an estimate for */
-  | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" };
+  | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" | "noLength" };
 
 /** the namespace of the estimate ids made from a measurement (spec 70 §5, §8) — fixed, never change it */
 const ESTIMATE_NS = "3b8e6f2a-9c41-5d07-8e3a-2f6b0c9d4a17";
@@ -486,6 +491,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const db = store.db;
   // the module first: a lead's client is made only for an estimate that will be (review M8b №1, rule 5)
   if (!moduleActive(db.company, KEY)) return { ok: false, reason: "off" };
+  if (waitsForLength(x.elements)) return { ok: false, reason: "noLength" }; // #3557
   // #3027: one estimate for the job — its own, else the lead's / the address's open one (a section «Gutters» in it), else a new one
   const to = estimateTarget(db, x.m);
   const e = to.kind === "new" ? undefined : to.estimate;

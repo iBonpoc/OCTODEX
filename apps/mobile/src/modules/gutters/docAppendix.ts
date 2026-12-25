@@ -17,6 +17,7 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
+import { noScale } from "./canvas/planSide";
 import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
@@ -66,7 +67,7 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   return ids.flatMap((id) => {
     const d = fromElements(els.filter((e) => e.measurementId === id));
-    if (!d.runs.length) return [];
+    if (!d.runs.length || noScale(d)) return []; // #3557: no length yet — nothing to count
     const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts, fmt);
     return page ? [page] : [];
   });

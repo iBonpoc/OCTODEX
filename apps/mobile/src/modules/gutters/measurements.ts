@@ -11,6 +11,7 @@ import type { MeasurementRow } from "./canvas/model";
 import { gutterData } from "./data";
 import { GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
 import { engineChangedFor, estimateOfMeasurement, ofMeasurement } from "./estimateLink";
+import { noScale } from "./canvas/planSide";
 import { runLengthIn } from "./geometry";
 
 /**
@@ -67,6 +68,8 @@ export interface MeasurementItem {
   downspouts: number;
   /** total gutter length, inches */
   lengthIn: number;
+  /** #3557: traced on a picture with no scale yet — there is no length to say */
+  noLength: boolean;
   updatedAt: string | null;
   view: MeasurementStateView;
 }
@@ -93,6 +96,7 @@ export function measurementList(db: ListDB): MeasurementItem[] {
         runs: d.runs.length,
         downspouts: d.downspouts.length,
         lengthIn: d.runs.reduce((n, r) => n + runLengthIn(r), 0),
+        noLength: noScale(d),
         updatedAt: m.updatedAt ?? null,
         view: measurementState(db, m, d.runs.length > 0),
       };

@@ -64,7 +64,7 @@ export function toElements(d: Drawing, measurementId: string): ElementRow[] {
     id: r.id,
     measurementId,
     kind: "run",
-    geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}) },
+    geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}), ...(r.noScale ? { noScale: true } : {}) },
     // #4230 Б: the ordinal goes with the element's attrs (none — an old drawing not yet numbered: nothing written for it)
     attrs: { ...r.attrs, ...(r.seq !== undefined ? { seq: r.seq } : {}) },
     confidence: r.lengthIn !== undefined ? "taped" : "drawn",
@@ -101,8 +101,8 @@ export function fromElements(rows: readonly ElementRow[]): Drawing {
   const downspouts: DrawnDownspout[] = [];
   for (const e of rows) {
     if (e.kind === "run" && isPt(e.geom.a) && isPt(e.geom.b)) {
-      const g = e.geom as { a: P; b: P; lengthIn?: number; houseSide?: "L" | "R"; noCap?: [boolean, boolean]; unit?: unknown };
-      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...seqField(e.attrs.seq), attrs: { ...RUN_BASE, ...withoutSeq(e.attrs as Partial<DrawnRun["attrs"]>) } });
+      const g = e.geom as { a: P; b: P; lengthIn?: number; houseSide?: "L" | "R"; noCap?: [boolean, boolean]; unit?: unknown; noScale?: unknown };
+      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...(g.noScale === true ? { noScale: true as const } : {}), ...seqField(e.attrs.seq), attrs: { ...RUN_BASE, ...withoutSeq(e.attrs as Partial<DrawnRun["attrs"]>) } });
     }
   }
   const runIds = new Set(runs.map((r) => r.id));

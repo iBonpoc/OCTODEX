@@ -36,7 +36,7 @@ import { fmtLen } from "../canvas/format";
 import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
-import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, ofMeasurement, otherEstimates } from "../estimateLink";
+import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, ofMeasurement, otherEstimates, waitsForLength } from "../estimateLink";
 import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
 import { estimateHref } from "./exitStep";
 import { estimateFromDrawing } from "./estimateInput";
@@ -85,14 +85,16 @@ export default function ViewScreen() {
   const { t } = useI18n();
   const params = useLocalSearchParams<{ m?: string; estimate?: string; from?: string; crew?: string }>();
   const mid = typeof params.m === "string" ? params.m : "";
-  const m = mid ? measurementOf(gutterData(store.db), mid)?.m : undefined;
+  const row = mid ? measurementOf(gutterData(store.db), mid) : undefined;
+  const m = row?.m;
+  const waits = !!row && waitsForLength(row.elements); // #3557: no length yet — nothing to review, the way back to the drawing instead
   const lead = m?.leadId ? store.db.leads.find((l) => l.id === m.leadId) : undefined;
   const addr = m?.propertyId ? store.db.properties.find((p) => p.id === m.propertyId) : undefined;
   const back = () => (router.canGoBack() ? router.back() : router.replace(moduleHref("gutters", "list") as Href));
   // #2995 (the open cards' one frame, ObjectScreen): a found measurement is an object screen of its own; «not found» stays a plain screen
-  if (m) return <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} crew={params.crew === "1"} onGone={back} route={{ back }} />;
+  if (m && !waits) return <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} crew={params.crew === "1"} onGone={back} route={{ back }} />;
   return (
-    <Screen title={t("mod.gutters.view.title")} subtitle={lead?.name ?? addr?.address} back={back} help={{ body: t("mod.gutters.view.helpGone"), to: { href: moduleHref("gutters", "list") as Href, label: t("mod.gutters.view.toList") } }}>
+    <Screen title={t("mod.gutters.view.title")} subtitle={lead?.name ?? addr?.address} back={back} help={{ body: t(waits ? "mod.gutters.plan.side.gateHint" : "mod.gutters.view.helpGone"), to: { href: moduleHref("gutters", "list") as Href, label: t("mod.gutters.view.toList") } }}>
       <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} onGone={back} />
     </Screen>
   );
@@ -202,7 +204,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       busy.current = false;
       if (link) return sayLinked(link);
       if (silent) return;
-      toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
+      toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : r.reason === "noLength" ? "mod.gutters.plan.side.gate" : "mod.gutters.est.off"));
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
@@ -291,6 +293,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       </View>
     );
   }
+  // #3557: traced on a picture with no scale yet — no length, no parts, no sheet: what to do and the way there (rule 33)
+  if (waitsForLength(elements ?? [])) return (
+    <View testID="view-no-length">
+      <Banner tone="warn" title={t("mod.gutters.plan.side.gate")} hint={t("mod.gutters.plan.side.gateHint")} action={{ label: t("mod.gutters.plan.scale.next"), onPress: edit }} />
+    </View>
+  );
   const rough = m.accuracy !== "tape";
   // «Чертёж в PDF» (#509): the client's — no prices, in the client's language; the crew's — the cut, in the app's
   // the client's document: their estimate when there is one (its PDF carries the drawing's page, P4b) — only to those

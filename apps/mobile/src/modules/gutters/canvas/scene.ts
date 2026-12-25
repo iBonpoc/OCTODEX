@@ -169,6 +169,8 @@ export interface SceneOpts {
   cornerText?: (kind: SceneCorner["kind"], splash: boolean, angleDeg: number) => string;
   /** the company's format of lengths (#1092): every label is in it */
   fmt?: LenFormat;
+  /** the word in place of a length that is not known yet (`run.noScale`, #3557) */
+  noLen?: string;
   /** how far the face line stands off the run, px */
   faceOff?: number;
   /** the gutters whose face was just flipped (#3830 п.4): their face line is lit for a moment */
@@ -315,7 +317,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const numbered = new Map<string, string>();
   d.runs.forEach((r, i) => {
     const s = runs[i]!;
-    const len0 = fmtLen(runLengthIn(r), o.fmt);
+    const len0 = r.noScale && o.noLen ? o.noLen : fmtLen(runLengthIn(r), o.fmt);
     // «· эт N» only when the drawing has more than one storey (founder 12.11: with one it is noise, #1275)
     const withStory = (x: string) => (o.lenWithStory && manyStories ? `${x} · ${o.storyText(s.story)}` : x);
     const bare = withStory(len0);

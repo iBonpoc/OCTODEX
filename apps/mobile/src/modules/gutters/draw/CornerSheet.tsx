@@ -74,7 +74,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
               const r = d.runs.find((x) => x.id === j.id);
               return (
                 <View key={`${j.id}:${j.end}`} testID={`corner-detach-${j.id}`}>
-                  <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n, len: r ? fmtLen(runLengthIn(r), fmt) : "" })} chevron={false} minHeight={component.rowOption} onPress={() => onDetach!(j.id, j.end)} />
+                  <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n, len: !r ? "" : r.noScale ? t("mod.gutters.plan.side.word") : fmtLen(runLengthIn(r), fmt) })} chevron={false} minHeight={component.rowOption} onPress={() => onDetach!(j.id, j.end)} />
                 </View>
               );
             })}

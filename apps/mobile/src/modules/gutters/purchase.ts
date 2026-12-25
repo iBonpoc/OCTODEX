@@ -17,6 +17,7 @@ import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
+import { noScale } from "./canvas/planSide";
 import { findPriced, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
 import { readRules, rulesOfVersion } from "./settings";
@@ -103,7 +104,7 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const est = db.estimates.find((e) => e.id === job.estimateId);
   return ids.flatMap((id) => {
     const d = fromElements(g.elements.filter((e) => e.measurementId === id));
-    if (!d.runs.length) return [];
+    if (!d.runs.length || noScale(d)) return []; // #3557: no length yet — nothing to count
     const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
     return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0);

@@ -16,6 +16,9 @@ export interface DrawnRun {
   b: P;
   /** typed length (tape or keypad) wins over the drawn length */
   lengthIn?: number;
+  /** traced on a picture whose scale is not known yet (canvas/planSide.ts, #3557): the drawn length is no length — nothing shows or counts it.
+   *  Rule 16: optional; none — an ordinary gutter */
+  noScale?: true;
   /** auto: from the house centre; the user can flip it */
   houseSide?: "L" | "R";
   /** #4230 Б: the part's ordinal (attrs.seq on the server, canvas/seq.ts): its number and place in the drawing on every phone; none — an old drawing */
