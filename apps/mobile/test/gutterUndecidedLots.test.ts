@@ -434,6 +434,16 @@ describe("#5314 the sixth review — the older build wrote the estimate (red bef
       expect(both(base())).toEqual([out, out]);
     });
   }
+  for (const [name, second] of [["both waited", NO_COLOR], ["the second was White", WHITE]] as const)
+    it(`the final review (${name}): this build answers one gutter, the older build the other into the same part — all its feet, not the first gutter's alone`, () => {
+      const Q = (x: RunA, y: RunA): Plan => ({ runs: [{ id: "r1", ft: 60, a: x }, { id: "r2", ft: 40, a: y }] });
+      const mine = update(update(undefined, Q(NO_COLOR, second)), Q(BROWN, second));
+      const theirs = olderUpdate(mine, Q(BROWN, BROWN));
+      expect(g(theirs)).toEqual([["brown", "100", 193, false]]);
+      const out = update(theirs, Q(BROWN, BROWN));
+      expect(g(out)).toEqual([["brown", "100", 193, false]]);
+      expect(linesOf(orderOf(theirs, Q(BROWN, BROWN))).filter(isGutter).map(row5)).toEqual([["brown", "100", 193, false]]);
+    });
   it("№2: one line of two gutters «на выбор», one of them answered — it is «на выбор» still, in the estimate and in the order", () => {
     const doc = edit(olderUpdate(undefined, P3(NO_COLOR, NO_COLOR)), open, extra);
     const one = update(doc, P3(BROWN, NO_COLOR));
@@ -692,6 +702,30 @@ describe("#5314 random chains (fixed seed)", () => {
     expect(marked).toBeGreaterThan(0);
     expect(orders).toBeGreaterThan(REWRITES / 20);
   }, 240_000);
+
+  it("300 chains of the final review: this build answers some gutters of a line that waited, the older build the others (or re-colours a chosen one) into the same part — its feet are all the drawing's, once", () => {
+    let joined = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const r = rnd(seed * 104729);
+      const count = 2 + Math.floor(r() * 3);
+      const first: Plan = { runs: Array.from({ length: count }, (_, i) => ({ id: `r${i}`, ft: 20 + 5 * Math.floor(r() * 9), a: i > 0 && r() < 0.3 ? WHITE : NO_COLOR })) };
+      const to = (plan: Plan, ids: readonly string[]): Plan => ({ runs: plan.runs.map((x) => (ids.includes(x.id) ? { ...x, a: BROWN } : x)) });
+      const waiting = first.runs.filter((x) => isOpenA(x.a)).map((x) => x.id);
+      const mine = waiting.filter((_, i) => i === 0 || r() < 0.4);
+      const theirs = first.runs.map((x) => x.id).filter((id) => !mine.includes(id) && r() < 0.7);
+      const p1 = to(first, mine);
+      const p2 = to(p1, theirs);
+      const older = freeze(olderUpdate(freeze(update(update(undefined, first), p1)), p2));
+      const out = freeze(update(older, p2));
+      expect(update(out, p2), `seed ${seed}: again`).toEqual(out);
+      const want = [...new Map(p2.runs.map((x) => [x.a.color, p2.runs.filter((y) => y.a.color === x.a.color).reduce((q, y) => q + y.ft, 0)])).entries()].map(([c, q]) => [c === later ? "TBD" : c, q]).sort();
+      const feet = (d: EstimateDoc) => { const m = new Map<string, number>(); for (const l of liveStock(d).filter(isGutter)) m.set(prop(l, "color")!, (m.get(prop(l, "color")!) ?? 0) + Number((l.source as { qty: string }).qty)); return [...m.entries()].sort(); };
+      expect(feet(out), `seed ${seed}: ${JSON.stringify([first, mine, theirs])}`).toEqual(want);
+      if (!p2.runs.some((x) => isOpenA(x.a))) expect(feet(orderOf(older, p2)), `seed ${seed}: the order`).toEqual(want);
+      if (mine.length && theirs.length) joined++;
+    }
+    expect(joined).toBeGreaterThan(100);
+  }, 120_000);
 
   it("600 chains with nothing open: the estimate is counted as before — the drawing's count changes nothing, the estimate keeps no memory of it", () => {
     for (let seed = 1; seed <= 600; seed++) {

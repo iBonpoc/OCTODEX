@@ -100,7 +100,6 @@ export const writtenOver = (o: EstimateDoc["options"][number], measurementId: st
   return plainLines(o.lines, measurementId).some((l) => !mine.has(markOf(sourceOf(l)!.key as string, sourceOf(l)?.qty)));
 };
 
-/** the parts of the measurement a person deleted from this option (#536) */
 /**
  * #5314 (the sixth review): a line of the drawing's gutters whose source an older build rewrote (it keeps the line, its key and its id, and
  * none of what it does not know) is that line still — its gutters are put back from the section's memory, before anything is counted.
@@ -119,6 +118,7 @@ export function withLots<O extends EstimateDoc["options"][number]>(o: O, measure
   return any ? { ...o, lines: lines as O["lines"] } : o;
 }
 
+/** the parts of the measurement a person deleted from this option (#536) */
 export function deletedKeys(o: EstimateDoc["options"][number], measurementId: string): Set<string> {
   if (!o.lines.some((l) => ofMeasurement(l, measurementId))) return new Set();
   const here = keysIn(o.lines, measurementId);
@@ -126,10 +126,10 @@ export function deletedKeys(o: EstimateDoc["options"][number], measurementId: st
 }
 /** #5314: what `resyncAll` reads of the option besides its lines: the deleted parts (#536), the deleted lines that waited for a choice and the
  *  hand quantities. All the measurement's lines removed — nothing is deleted (as before #536: the first option gets them again) */
-export function deletedOf(o: EstimateDoc["options"][number], measurementId: string, /** the option as stored, before `withLots`: the parts deleted are read as whoever wrote it last kept them */ stored: EstimateDoc["options"][number] = o): LotMemo & { keys: Set<string> } {
+export function deletedOf(o: EstimateDoc["options"][number], measurementId: string, /** the option as stored, before `withLots`: the parts deleted and «another build wrote it» are read as whoever wrote it last left them (a line whose gutters are put back is no plain line any more — the marks would not see it) */ stored: EstimateDoc["options"][number] = o): LotMemo & { keys: Set<string> } {
   const keys = deletedKeys(stored, measurementId);
   const x = sectionOf(o, measurementId);
   const any = o.lines.some((l) => ofMeasurement(l, measurementId));
   const here = pinsIn(o.lines, measurementId);
-  return { keys, is: (k) => isDeleted(keys, k), gone: any && !writtenOver(o, measurementId) ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
+  return { keys, is: (k) => isDeleted(keys, k), gone: any && !writtenOver(stored, measurementId) ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
 }
