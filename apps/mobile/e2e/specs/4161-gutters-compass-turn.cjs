@@ -10,6 +10,7 @@
  * - the turn is the view's only: the stored drawing is the same.
  * Finds things by testID; waits on what it checks.
  */
+const { settle } = require("../settle.cjs");
 const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 exports.autoDs = true;
@@ -35,6 +36,7 @@ exports.run = async (h) => {
   await stroke(B, C);
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.75);
   await tid("draw-north").waitFor({ timeout: 5000 });
+  await settle(p); // the canvas has measured the compass's corner (its fit keeps clear of it)
   h.expect(/север/.test(await label()), `a line drawn: the compass stands, north on top («${await label()}»)`);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === 2, KEY, { timeout: 8000 });
   const stored = await runs();
@@ -70,6 +72,7 @@ exports.run = async (h) => {
     // the gutter (outside first, taken — the other side), not past the end. The L is upright or level at every side: the thin side of a line's box is across it
     const wrong = await p.evaluate(() => {
       const svg = [...document.querySelectorAll('[data-testid="draw-svg"]')].find((e) => e.getClientRects().length > 0);
+      const area = [...document.querySelectorAll('[data-testid="draw-canvas"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
       const mid = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
       const lines = [...svg.querySelectorAll("line:not([id])")].map((e) => e.getBoundingClientRect());
       const bad = [];
@@ -79,7 +82,9 @@ exports.run = async (h) => {
         if (!run) { bad.push(`no line of ${id}`); continue; }
         const outside = (el) => { const c = mid(el.getBoundingClientRect()); return Math.abs(c[i] - fm[i]) < Math.abs(c[i] - mid(run)[i]); };
         const len = svg.querySelector(`[id="lbl-len:${id}"]`);
-        if (len && !outside(len)) bad.push(`len:${id} on the house side`);
+        // (#5346: a numbered length, «№ 2 · 36′», goes to the house side where the edge leaves it no room outside)
+        const lr = len?.getBoundingClientRect(), left = lr && (up ? (fm[0] < mid(run)[0] ? run.left - area.left : area.right - run.right) : Infinity);
+        if (len && !outside(len) && !(/\d\D+\d+′/.test(len.textContent || "") && left < lr.width + 16)) bad.push(`len:${id} on the house side`);
         for (const m of svg.querySelectorAll('[id^="mark-"]')) {
           const mr = m.getBoundingClientRect(), mm = mid(mr);
           if (Math.abs(mm[i] - mid(run)[i]) > 4) continue; // a mark of another gutter
@@ -97,13 +102,13 @@ exports.run = async (h) => {
     // downspout's mark, an end's cap (they stand out of the line's points, as under the header) — 16 px
     const under = await p.evaluate(() => {
       const n = [...document.querySelectorAll('[data-testid="draw-north"]')].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
-      if (!n) return -1;
-      const near = (sel, g) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0)
-        .filter((r) => r.right >= n.left - g && r.top <= n.bottom + g).length;
+      if (!n) return "no compass";
+      const near = (sel, g) => [...document.querySelectorAll(sel)].map((e) => ({ id: e.id || e.tagName, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 0 || r.height > 0)
+        .filter(({ r }) => r.right >= n.left - g && r.top <= n.bottom + g).map(({ id, r }) => `${id} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} by ${Math.round(n.left)},${Math.round(n.bottom)}`);
       const svg = '[data-testid="draw-svg"]';
-      return near(`${svg} line:not([id^=halo])`, 48) + near(`${svg} [id^="mark-"], ${svg} [id^="cap-"], ${svg} [id^="lbl-"]`, 16);
+      return [...near(`${svg} line:not([id^=halo])`, 48), ...near(`${svg} [id^="mark-"], ${svg} [id^="cap-"], ${svg} [id^="lbl-"]`, 16)].join("; ");
     });
-    h.expect(under === 0, `${side} on top: nothing of the drawing under the compass (${under})`);
+    h.expect(under === "", `${side} on top: nothing of the drawing under the compass (${under})`);
     const toasts = await p.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].filter((e) => e.getClientRects().length > 0 && /Сверху:/.test(e.textContent || "")).length);
     h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
     await h.shot(`top-${side === "восток" ? "e" : side === "юг" ? "s" : side === "запад" ? "w" : "n"}`);

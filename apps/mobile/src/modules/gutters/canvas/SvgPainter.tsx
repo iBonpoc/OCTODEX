@@ -153,10 +153,11 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
   const part = c.drawing.part, ofStory = (n: number) => c.drawing.story[n - 1] ?? c.drawing.story[0];
   const of = (color: string, x: { work: PartWork }) => (x.work === "remove" ? part.remove : color);
   const tr = turnDeg ? -turnDeg : 0;
+  // the finger is the surface's: a mark under it goes last in the picture once it is picked, and a browser cancels the drag of a node that moved (e2e 5149)
   return (
     // the grid is not here (#1434): its own screen-sized layer under this one (GridLayer). With `pad` the sheet is bigger by it on every
     // side and its coordinates the same (the viewBox starts at −pad): a turned canvas has no empty corners
-    <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={pad ? { position: "absolute", left: -pad, top: -pad } : undefined} testID={testID}>
+    <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={{ pointerEvents: "none", ...(pad ? { position: "absolute" as const, left: -pad, top: -pad } : {}) }} testID={testID}>
       {scene.runs.map((r) => (
         <RunLine key={r.id} r={r} color={of(ofStory(r.story), r)} halo={c.drawing.node} guard={part.guard} old={part.remove} />
       ))}

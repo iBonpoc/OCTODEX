@@ -40,7 +40,7 @@ export interface FitIn {
 export function clearOfCompass(made: (m: Insets) => View, pts: readonly Pt[], th: number, s: Size, m: Insets, compass: ScreenBox | null): View {
   const v = made(m);
   if (!compass || !pts.length) return v;
-  const g = space[4] + space[8];
+  const g = space[4] + space[8] + 1; // (the last px: a line drawn right on the margin's edge is not off it)
   const corner = { x0: compass.x0 - g, y0: 0, x1: s.w, y1: compass.y1 + g };
   if (!hitsBox(pts, [], v, th, s, corner)) return v;
   // the least top margin that leaves the corner empty (design-review #4244: all of the compass's height cost 820 a tenth of the size
