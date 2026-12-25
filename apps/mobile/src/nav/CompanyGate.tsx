@@ -1,10 +1,10 @@
 /**
  * #5370: stands between the sign-in and the app; what it shows is decided in one place (cloud/companyState.ts, companyGateRule.ts). While the
- * server is asked the app is covered. Signed in, but the server has not said which companies the person has and this phone has not opened one yet. Neither the demo nor
- * «create a company» is true then: «Нет связи» stands instead of the app — the store is not mounted, so nothing can be written into the
- * demo. «Повторить» asks again (the app asks by itself too: back in the app, the network is back, every minute); «Выйти» — nobody is locked
- * in. What waits to be sent is named: it stays on the phone. The pages that need no company (the client's page, the lead form, the sign-in,
- * the texts, an invitation) stay open.
+ * server is asked, the app is covered. When it has not said which companies the person has, and this phone has none to open, neither the demo
+ * nor «create a company» is true: «Нет связи» stands instead of the app — the store is not mounted, so nothing can be written into the demo.
+ * «Повторить» asks again (the app asks by itself too: back in the app, the network is back, every minute); «Выйти» — nobody is locked in.
+ * What waits to be sent is named: it stays on the phone. The pages that need no company (the client's page, the lead form, the sign-in, the
+ * texts, an invitation) stay open.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
