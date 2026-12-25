@@ -4,10 +4,25 @@
  */
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
 
-/** turn a row's switch to `mode` and wait for it to stand chosen */
+/**
+ * #5154: the demo company charges sales tax at `ppm` (8.875 % = 88750) — without it a new estimate and a job have no tax row. Seeded
+ * with `h.seed` into the company's setting; the page is left on the favicon, the next `h.go` loads the app with it.
+ */
+async function companyCharges(h, ppm) {
+  const p = h.page;
+  const KEY = "octo.db.v5";
+  await h.go("/");
+  await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company, KEY, { timeout: 8000 });
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  raw.db.company.estimate = { ...raw.db.company.estimate, salesTax: { enabled: true, ratePpm: ppm } };
+  await h.seed(KEY, raw);
+}
+
+/** turn a row's switch to `mode` and wait for it to stand chosen. The tax's toggle is a switch — a press on the chosen half flips it
+ *  (#4416), so a row that already stands at `mode` is not pressed (#5154: a new estimate of a company that charges has the tax on) */
 async function mode(h, row, m) {
   const p = h.page;
-  await vis(p, `${row}-mode-${m}`).click();
+  if ((await vis(p, `${row}-mode-${m}`).getAttribute("aria-checked")) !== "true") await vis(p, `${row}-mode-${m}`).click();
   await p.waitForFunction(([r, k]) => [...document.querySelectorAll(`[data-testid="${r}-mode-${k}"]`)].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "true"), [row, m], { timeout: 3000 });
 }
 
@@ -37,4 +52,4 @@ async function sumIs(h, row, v) {
   return came ? v : sumOf(h, row);
 }
 
-module.exports = { mode, fill, setTax, sumOf, sumIs };
+module.exports = { companyCharges, mode, fill, setTax, sumOf, sumIs };

@@ -61,7 +61,7 @@ import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection,
 import { hasAddress } from "@/features/addressLine";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
 import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
-import { salesTaxDiffers } from "@/features/estimateTax";
+import { companyTax, salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -2657,7 +2657,7 @@ export function StoreProvider({
         const moves = copyMoves(rec);
         const place = moves ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
         if (!place) return null;
-        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid);
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid, companyTax(dbRef.current.company));
         // #5245: another client — the tax and the Terms by the rule of the editor when the client is changed there
         if (moves) {
           const leadId = rec.estimateEdit.leadId;
