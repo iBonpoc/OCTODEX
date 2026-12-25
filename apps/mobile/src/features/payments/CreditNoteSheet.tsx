@@ -158,6 +158,7 @@ export function CreditNoteSheet({
       onClose={busy ? () => {} : onClose}
       // the sheet is named by its task (HIG); the credit note's number is the screen's
       title={t(toRefund ? "c5161.sheet.refund" : only ? "cn.way.apply" : "cn.choose")}
+      help={{ body: t("c5280.sheet.creditNote") }}
       dirty={false}
     >
       {step === "form" ? (
