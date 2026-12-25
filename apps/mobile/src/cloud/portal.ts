@@ -7,9 +7,9 @@ import { addressRest, joinAddress, storedAddress } from "@/features/addressLine"
 import { contractParts } from "@/features/changeOrder/contractParts";
 import { jobCreditCents } from "@/features/contractKind";
 import { sumCents } from "@octo/estimating-engine";
-import type { DB, Estimate, EstimateDoc, Invoice, PaymentMethod } from "@/data/types";
+import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { todayKey } from "@/features/calendar";
-import { paidAtIn } from "@/features/invoicePaidAt";
+import { invoiceMoneyLocal, type InvoiceMoney } from "@/features/invoiceMoney";
 import { clientDoc } from "@/features/estimateDoc";
 import { termsByLangFrom, termsForClient } from "@/features/estimateTerms";
 import { estimateLanguage } from "@/data/people";
@@ -49,7 +49,7 @@ export interface PortalData {
   approval: { optionId: string; addonIds: string[]; signerName: string; signedAt: string; signature?: string; totalCents?: number; depositCents?: number; channel?: "on_site" | "portal"; deviceUser?: string } | null;
   depositPaid: boolean;
   /** issued invoices of the job (client pays them on this page) */
-  invoices: { id: string; number?: string; title?: string; kind: string; totalCents: number; paidCents: number; dueDate?: string; pendingCents: number; money?: PortalInvoiceMoney }[];
+  invoices: { id: string; number?: string; title?: string; kind: string; totalCents: number; paidCents: number; dueDate?: string; pendingCents: number; money?: InvoiceMoney }[];
   /** #5205: the company's day, YYYY-MM-DD (portal_estimate.company_today) — «overdue» by it, never by the browser's; none from an older server */
   companyToday?: string;
   /** #3852 (spec 82 §14.4): the job's sum and the approved change orders in it, by number — the server's
@@ -60,6 +60,10 @@ export interface PortalData {
     /** #5161: Σ the job's credit notes (portal_estimate.credit_notes_total, #5139) — absent when there are none or the server is older */
     creditCents?: number;
   };
+  /** #5205: the job's sum (portal_estimate.contract_total), with or without change orders — the invoice's paper counts from it */
+  jobTotalCents?: number;
+  /** #5205: Zelle and the check of the company, for «How to pay» on the invoice's paper (portal_estimate.pay_ways, #4858) */
+  payTo?: { zelle?: string; check?: string };
   /** the client's language for this page and its PDF (rule 7); from the server: portal_estimate.doc_language */
   lang: DocLang;
   /** #1304: the «Terms & conditions» the client reads above the signature — the estimate's own text, or (an estimate made
@@ -79,25 +83,6 @@ export interface PortalData {
   countersign: { signerName: string; signerTitle?: string; his?: string; signedAt: string; signature?: string } | null;
 }
 
-/**
- * #5205: what came of an invoice, for the client (app.client_invoice_money): paidCents = Σ payments' amountCents + refundedNoteCents +
- * creditedCents (+ what was marked paid by hand). None — an older server, not signed, another client's: no invoice PDF is offered then.
- */
-export interface PortalInvoiceMoney {
-  sentAt?: string;
-  /** the day the last cent closed it; none — it is not closed, or not known */
-  closedAt?: string;
-  /** of paidCents — a refund credited: nobody paid it as money */
-  creditedCents: number;
-  /** given back through a credit note: the invoice stays closed by it, though the payment's row is net */
-  refundedNoteCents: number;
-  /** the money that came, the oldest first; amountCents — net of refundedCents (0 — all of it given back) */
-  payments: { at: string; method: PaymentMethod; methodLabel?: string; receiptNumber?: string; amountCents: number; refundedCents: number;
-    /** of refundedCents — Stripe took it, the bank has not settled it yet (may overlap refundedNoteCents: never add the two) */ refundOnWayCents: number;
-    /** the simulated card of a demo company: no money moved (#885) */ demo: boolean }[];
-  credits: { at: string; amountCents: number }[];
-}
-
 type Raw = {
   number?: string; title?: string; status: string; sent_at?: string; doc?: EstimateDoc | null;
   company?: {
@@ -113,6 +98,7 @@ type Raw = {
   contract_total?: number | null;
   change_orders?: { seq?: number; number?: string; cents: number }[] | null;
   credit_notes_total?: number | null;
+  pay_ways?: unknown;
   doc_language?: string;
   simulated_pay?: boolean;
   online_pay?: boolean;
@@ -123,7 +109,7 @@ type Raw = {
 };
 
 /** #5205: whole or not at all — a payment that cannot be read would make the client's paper add up to another sum */
-export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }): PortalInvoiceMoney | undefined {
+export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }): InvoiceMoney | undefined {
   if (!Array.isArray(i.payments) || !Array.isArray(i.credits)) return undefined;
   const cents = (x: unknown) => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
   const day = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
@@ -145,21 +131,10 @@ export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: st
   };
 }
 
-/** #5205: the same of what this device holds (the demo's page, «open as client»). A payment given back in full is not on the phone
- *  (cloud/repo.ts paymentsFromRows): no row of it here, the server's page has one */
-function invoiceMoneyLocal(db: DB, inv: Invoice): PortalInvoiceMoney {
-  const pays = db.payments.filter((p) => p.invoiceId === inv.id).sort((a, b) => a.at.localeCompare(b.at));
-  const credited = inv.creditedCents ?? 0;
-  const beyond = inv.paidCents - credited - sumCents(pays.map((p) => p.amountCents));
-  return {
-    sentAt: inv.sentAt,
-    closedAt: inv.totalCents > 0 && inv.paidCents >= inv.totalCents ? (inv.paidAt ?? (beyond <= sumCents(pays.map((p) => p.refundedCents ?? 0)) ? paidAtIn(db, inv) : undefined)) : undefined,
-    creditedCents: credited,
-    refundedNoteCents: Math.max(0, Math.min(beyond, sumCents(pays.map((p) => p.refundedCents ?? 0)))),
-    payments: pays.map((p) => ({ at: p.at, method: p.method, methodLabel: p.methodLabel, receiptNumber: p.receiptNumber, amountCents: p.amountCents, refundedCents: p.refundedCents ?? 0, refundOnWayCents: 0, demo: p.reference === "stripe-simulated" })),
-    credits: (db.creditApplications ?? []).filter((a) => a.invoiceId === inv.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((a) => ({ at: a.createdAt, amountCents: a.amountCents })),
-  };
-}
+const payToFromRaw = (x: unknown): PortalData["payTo"] => {
+  const of = (kind: string) => (Array.isArray(x) ? x : []).find((w) => w?.kind === kind && typeof w.handle === "string" && w.handle.trim())?.handle as string | undefined;
+  return { zelle: of("zelle"), check: of("check") };
+};
 
 /** #3852: only a job with an approved change order shows its parts; a bad row (no sum) is left out, never a crash */
 export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" | "credit_notes_total">): PortalData["contract"] {
@@ -227,6 +202,8 @@ export function fromRaw(r: Raw): PortalData {
     // an older server has neither: no online payment, nothing on its way
     onlinePay: r.status !== "closed" && r.online_pay === true,
     contract: contractFromRaw(r),
+    jobTotalCents: typeof r.contract_total === "number" && Number.isSafeInteger(r.contract_total) ? r.contract_total : undefined,
+    payTo: payToFromRaw(r.pay_ways),
     invoices: (r.invoices ?? []).map((i) => ({
       id: i.id, number: i.number, title: i.title ?? undefined, kind: i.kind, totalCents: Number(i.total), paidCents: Number(i.paid), dueDate: i.due_date,
       pendingCents: Number(r.pending?.[i.id] ?? 0) || 0,
@@ -303,6 +280,8 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
         : [];
     })(),
     companyToday: todayKey(),
+    jobTotalCents: db.jobs.find((x) => x.estimateId === e.id && !x.cancelledAt)?.amountCents,
+    payTo: { zelle: db.company?.payment?.zelle, check: db.company?.payment?.checkPayableTo },
   };
 }
 

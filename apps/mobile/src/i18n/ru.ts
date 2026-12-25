@@ -7344,6 +7344,11 @@ export const ru = {
   "doc.rcptNote": "Спасибо за оплату. Сохраните эту квитанцию.",
   "doc.otherPayments": "Другие оплаты",
   "doc.credited": "Зачтено из возврата",
+  "doc.refunded": "Возвращено",
+  "doc.refundOnWay": "Возврат отправлен",
+  "doc.reducedRefunded": "Цена снижена, деньги возвращены",
+  "doc.closedByCredit": "Закрыт зачётом",
+  "doc.closedByCreditOn": "Закрыт зачётом {date}",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Итого по смете",
   "doc.optionsN": "Варианты на выбор: {n}",

@@ -7343,6 +7343,11 @@ export const es: Dict = {
   "doc.rcptNote": "Gracias por su pago. Conserve este recibo para sus registros.",
   "doc.otherPayments": "Otros pagos",
   "doc.credited": "Acreditado (nota de crédito)",
+  "doc.refunded": "Reembolsado",
+  "doc.refundOnWay": "Reembolso en camino",
+  "doc.reducedRefunded": "Precio reducido, reembolsado",
+  "doc.closedByCredit": "Cerrada con crédito",
+  "doc.closedByCreditOn": "Cerrada con crédito el {date}",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Total del presupuesto",
   "doc.optionsN": "{n} opciones para elegir",

@@ -7343,6 +7343,11 @@ export const en: Dict = {
   "doc.rcptNote": "Thank you for your payment. Keep this receipt for your records.",
   "doc.otherPayments": "Other payments",
   "doc.credited": "Credited (credit memo)",
+  "doc.refunded": "Refunded",
+  "doc.refundOnWay": "Refund on its way",
+  "doc.reducedRefunded": "Price reduced, refunded to you",
+  "doc.closedByCredit": "Closed by credit",
+  "doc.closedByCreditOn": "Closed by credit on {date}",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Estimate total",
   "doc.optionsN": "{n} options to choose from",
