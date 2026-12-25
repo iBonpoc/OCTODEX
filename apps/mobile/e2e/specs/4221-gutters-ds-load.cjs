@@ -1,6 +1,6 @@
 /**
  * e2e 4221 — «Воды больше — поставьте downspout» (#4221, founder 12.12: «давай подсказку только»; spec 79 §5.8).
- * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey (30 ft) with its pipe and Outlet № 1 at 20 ft over Gutter № 2
+ * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey (30 ft) with its pipe and Outlet O1 at 20 ft over Gutter № 2
  * (1st storey, 40 ft, one downspout). The outlet brings 15 ft of water (30 ft ÷ two drains): 40 + 15 ft wants two downspouts.
  * - С42 «Проверка чертежа»: «Воды больше — поставьте downspout» · «Gutter № 2 · downspout 1 из 2»; the drawing is not changed by itself
  *   (still one downspout on Gutter № 2 in the store — the estimate as it was);

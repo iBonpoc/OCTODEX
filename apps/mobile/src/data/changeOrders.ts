@@ -9,6 +9,7 @@ import { changeOrderInvoiceDue, changeOrderTotals, type TaxContext } from "@octo
 import type { ChangeOrder, ChangeOrderLine, DB, ID, Invoice } from "./types";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { docLanguageFor } from "./people";
+import type { ConsentShown } from "./esign";
 
 const OFF: TaxContext = { mode: "added_on_top", enabled: false, rateBps: 0 };
 /** the server's rate rule (app.version_tax_ppm): the ppm when it is set, else the basis points × 100 */
@@ -154,7 +155,7 @@ export function coSignedVia(co: Pick<ChangeOrder, "approvalMethod" | "signed" | 
   return co.signed ? (co.signedVia ?? "on_site") : undefined;
 }
 
-export type CoApproveOp = { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; expectedCents: number; rowVersion?: number };
+export type CoApproveOp = { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; /** #5330: which consent the client saw */ shown?: ConsentShown; expectedCents: number; rowVersion?: number };
 
 export type ChangeOrderApproveRefusal = "not_found" | "locked" | "signature_required" | "job_closed" | "below_billed";
 /** the checks of change_order_approve that the phone can make before queuing, and the op (the amount the client saw) */
@@ -163,6 +164,7 @@ export function changeOrderApproveOp(
   method: "manual" | "on_site",
   svg: string | undefined,
   ownSaveWaits: boolean,
+  shown?: ConsentShown,
 ): { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; op: CoApproveOp | null; signatureOnly?: true } {
   if (!co) return { ok: false, reason: "not_found" };
   if (method === "on_site" && !svg?.trim()) return { ok: false, reason: "signature_required" };
@@ -171,7 +173,7 @@ export function changeOrderApproveOp(
     // as a second approval row; nothing about the money changes. Signed on site already, or another «yes» — a replay, nothing sent
     if (method !== "on_site" || coSignedVia(co)) return { ok: true, op: null };
     if (co.amountHidden) return { ok: false, reason: "locked" };
-    return { ok: true, signatureOnly: true, op: { k: "co.approve", id: co.id, jobId: co.jobId, method, svg, consent: true, expectedCents: co.amountCents } };
+    return { ok: true, signatureOnly: true, op: { k: "co.approve", id: co.id, jobId: co.jobId, method, svg, consent: true, ...(shown ? { shown } : {}), expectedCents: co.amountCents } };
   }
   if (co.status !== "draft" && co.status !== "sent") return { ok: false, reason: "locked" };
   // #5146: nobody agrees to a sum this phone does not know: the job would not grow and the visit would close without the money
@@ -179,7 +181,7 @@ export function changeOrderApproveOp(
   const version = !co.local && co.rowVersion !== undefined && !ownSaveWaits ? co.rowVersion : undefined;
   return {
     ok: true,
-    op: { k: "co.approve", id: co.id, jobId: co.jobId, method, ...(method === "on_site" ? { svg, consent: true } : {}), expectedCents: co.amountCents, ...(version !== undefined ? { rowVersion: version } : {}) },
+    op: { k: "co.approve", id: co.id, jobId: co.jobId, method, ...(method === "on_site" ? { svg, consent: true, ...(shown ? { shown } : {}) } : {}), expectedCents: co.amountCents, ...(version !== undefined ? { rowVersion: version } : {}) },
   };
 }
 
