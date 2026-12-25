@@ -4,6 +4,7 @@
  * order» → the measurement grows: the draft follows and says so → sent: the list says «В заказе PO-…», «Заказать» makes no second order.
  * Numbers are checked at each step, against what the phone keeps.
  */
+const { settle } = require("../settle.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { objSection } = require("../objectScreen.cjs");
 const { openedDoc, closeDoc } = require("../docView.cjs");
@@ -101,7 +102,7 @@ exports.run = async (h) => {
   await tid("mat-choice-own").click();
   await tid("mat-own").locator("input").first().fill("10");
   await textHas("mat-order", new RegExp(`^${need - 10} ft`), "the window counts the order");
-  await p.waitForTimeout(700);
+  await settle(p, { quietMs: 400 });
   await h.shot("03-own");
   await save();
   db = await dbWhen((d) => qtyOf(d, gutter.id) === need - 10, "the draft follows our own");
@@ -112,7 +113,7 @@ exports.run = async (h) => {
   await openRow(ds.id);
   await tid("mat-choice-skip").click();
   await textHas("mat-order", /^0 ft/, "nothing of it is to be ordered");
-  await p.waitForTimeout(700);
+  await settle(p, { quietMs: 400 });
   await h.shot("04-skip");
   await save();
   await dbWhen((d) => !linesOf(d, ds.id).length, "its line left the draft");
@@ -168,7 +169,7 @@ exports.run = async (h) => {
   await textHas("po-recount", /Сохраните и пересчитайте/, "edits and a draft behind: said with the way out");
   await h.shot("06b-behind-edited");
   await press("po-send");
-  await p.waitForTimeout(600);
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => /Сохраните и пересчитайте/.test(e.innerText)), null, { timeout: 5000 });
   h.expect((await draftNow()).status === "draft", "not sent while the draft is behind and edited");
   await tid("po-recount").getByRole("button", { name: "Сохранить и пересчитать" }).click();
   await dbWhen((d) => qtyOf(d, gutter.id) === need + 5, "saved and counted again");
@@ -191,7 +192,7 @@ exports.run = async (h) => {
   await tap(`po-line-${gAt}-open`);
   await textHas("mat-need", new RegExp(`Нужно ${need + 10} ft`), "the window of the line: the new need");
   await textHas("mat-order", new RegExp(`^${need} ft`), "minus our own");
-  await p.waitForTimeout(700);
+  await settle(p, { quietMs: 400 });
   await h.shot("07-window-from-draft");
   await pressEscUntilClosed(p, h.sheet());
   await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
