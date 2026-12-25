@@ -1,6 +1,6 @@
 /**
  * The figures of the drawing in the canvas's plate — its legend too (#5149, DS §19а): the icon and the word in the part's own colour. One storey —
- * «gutter 140′»; more, or some only come off — the total first, then each in its colour and word: «всего 244′ · эт 1 · 172′ · эт 2 · 72′ · снять 30′».
+ * «gutter 140′»; more — the total first, then each storey by a piece of its line: «всего 244′ · эт 1 · 172′ · эт 2 · 72′»; what only comes off — «снять 30′».
  */
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -16,7 +16,7 @@ export function DrawLegend({ runs, pipeFt, lineIcon, dsIcon }: { runs: Drawing["
   const { c } = useTheme();
   const { story, part } = c.drawing;
   const rows = legendRows(runs, pipeFt);
-  const icon = { total: lineIcon, gutter: lineIcon, story: lineIcon, remove: "detach", downspout: dsIcon, guard: "guard" } as const;
+  const icon = { total: lineIcon, gutter: lineIcon, story: undefined, remove: "detach", downspout: dsIcon, guard: "guard" } as const;
   return (
     <View testID="draw-legend" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: rows.length > 2 ? space[1] : space[2], flexShrink: 1, minWidth: 0 }}>
       {rows.map((x) => (

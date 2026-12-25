@@ -1052,8 +1052,7 @@ export function restoreRemoved(cur: Drawing, before: Drawing, removedId: string)
  * that can be moved, a joint of three ends (whole, #4096), the middle of a gutter (the whole gutter, #4099) — with the id to select (the picked ring is the visible «поднято»); nothing — null.
  */
 export type Lift = { kind: "ds"; id: string } | { kind: "end"; id: string; end: 0 | 1 } | { kind: "corner"; id: string; cornerId: string } | { kind: "joint"; id: string; at: P } | { kind: "run"; id: string };
-export function liftTarget(d: Drawing, p: P, tolIn: number): Lift | null {
-  const h = hitTest(d, p, tolIn);
+export function liftTarget(d: Drawing, p: P, tolIn: number, /** what is under the finger as the screen shows it (canvas/touch.ts) */ h: Hit | null = hitTest(d, p, tolIn)): Lift | null {
   if (!h) return null;
   if (h.kind === "ds") return { kind: "ds", id: h.id };
   // the middle of a gutter (#4099): the whole gutter is taken (its ends stay «a new line» / «a pull»)
@@ -1069,8 +1068,10 @@ export function liftTarget(d: Drawing, p: P, tolIn: number): Lift | null {
 }
 
 /** a one-finger stroke in progress */
-export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: number } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: number } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
+export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing; /** how far from its point it was taken (canvas/touch.ts `dsGrab`) */ off?: P } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: number } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: number } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
 
+/** the frame of a downspout's drag: the finger less the place it was taken by */
+export const dragDs = (g: { id: string; before: Drawing; off?: P }, p: P): Drawing => moveDs(g.before, g.id, g.off ? [p[0] - g.off[0], p[1] - g.off[1]] : p);
 /** a downspout dragged by the finger (founder 08.11): it slides along its own run only */
 export function moveDs(d: Drawing, id: string, p: P): Drawing {
   const s = d.downspouts.find((x) => x.id === id);
@@ -1118,7 +1119,7 @@ function dsOverJoin(d: Drawing, r: DrawnRun, p: P): { runId: string; atIn: numbe
  */
 export function finishStroke(g: Stroke, d: Drawing, p: P, tolIn: number, canceled: boolean, newRun: { id: string; attrs: DrawnRun["attrs"] }, snapKey?: string | null): Drawing {
   if (g.kind === "end") return canceled ? g.before : moveEnd(g.before, g.id, g.end, p, tolIn);
-  if (g.kind === "ds") return canceled ? g.before : moveDs(g.before, g.id, p);
+  if (g.kind === "ds") return canceled ? g.before : dragDs(g, p);
   if (g.kind === "corner") return canceled ? g.before : (moveCorner(g.before, g.cornerId, grabbedCorner(g.before, g.cornerId, g.from, p), g.held, g.tol, g.onEnd ?? null)?.drawing ?? d);
   if (g.kind === "pull") return canceled ? g.before : (swingEnd(g.before, g.id, g.end, grabbedEnd(g.before, g.id, g.end, g.from, p), g.held ?? null, g.tol, g.onEnd ?? null)?.drawing ?? d);
   // #4099: the gutter where the last move put it (the same math as the frame)

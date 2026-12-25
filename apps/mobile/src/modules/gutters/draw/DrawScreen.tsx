@@ -44,8 +44,8 @@ import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { DrawLegend } from "./DrawLegend";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
-import { fitTurned, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
-import { fitLabels } from "../canvas/fitLabels";
+import { labelTurnDeg, toInner, toOuter, turned, turnPad, type ScreenBox } from "../canvas/outerTurn";
+import { dsGrab, underFinger } from "../canvas/touch";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
@@ -62,11 +62,11 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
-import { runKindText as kindTextOf } from "./kindText";
+import { dsKindWords, runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
 import { haptics } from "@/ui/haptics";
@@ -84,7 +84,7 @@ import { MeasurePhotos } from "./Photos";
 import { dsLabelFt } from "../canvas/dsLength";
 import { fmtLen, type LenUnit } from "../canvas/format";
 import { textWidth } from "../canvas/labels";
-import { clearOfCompass, fitDrawing, frameView, keepFit } from "../canvas/fitDrawing";
+import { fitDrawing, fitKey, frameView, keepFit, sidesKey } from "../canvas/fitDrawing";
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
@@ -109,7 +109,7 @@ import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
-import { buildScene, manyStories, showPlace, nextStoryOf, pillAt, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
+import { buildScene, manyStories, showPlace, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
@@ -424,11 +424,8 @@ function DrawCanvas() {
     const moves = (normAngle(live.r.value) || 0) !== end;
     if (moves && s.w > 0 && d.runs.length) {
       touched.current = true; // the person's view now: it does not fit itself back unturned
-      // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
-      // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
-      // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
-      const pts = [...d.runs.flatMap((r) => [r.a, r.b]), ...planPtsRef.current], ls = scene ? fitLabels(scene, d, viewNow, { th: end, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
-      setView(clearOf((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
+      // the same whole-drawing view as the opening's, at that turn (#4243, #5149): a full round comes back to it
+      setView(fit(d, s, end));
     }
     if (moves) {
       live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
@@ -520,18 +517,16 @@ function DrawCanvas() {
   }, []);
   /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
   const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
-  /** the fit of a turned view clear of the compass too (#4244, canvas/fitDrawing.ts) */
-  const clearOf = useCallback((made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], th: number, s: { w: number; h: number }): PlanView => clearOfCompass(made, pts, th, s, freeInsets(), compassAt), [freeInsets, compassAt]);
   /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
   const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => Scene) | null>(null);
   /** the plan's sheet on the canvas (set below): the view takes it in with the drawing — the canvas opens on the plan (#3557) */
   const planPtsRef = useRef<[number, number][]>([]);
-  /** «Весь чертёж» (canvas/fitDrawing.ts): counted once for the same drawing on the same screen (#5149) */
+  /** «Весь чертёж» (canvas/fitDrawing.ts): counted once for the same lines on the same screen — a colour or a pick counts nothing (#5149) */
   const fitKept = useMemo(() => keepFit((d: Drawing, w: number, h: number, turn: number, _covers: Insets, compass: ScreenBox | null, more: [number, number][], scene: NonNullable<typeof fitSceneRef.current>, words: boolean) => fitDrawing({
     drawing: d, size: { w, h }, turn, insets: freeInsets(), compass, more, words, scene, dsR: DS_MARK_R, font: LABEL_FONT,
     lenW: (r) => { const len = fmtLen(runLengthIn(r), ch.lenFormat), n = storyOf(r.attrs.story); return textWidth(n > 1 ? `${len} · ${t("mod.gutters.story", { n })}` : len, LABEL_FONT, space[1]); },
     dsW: (x, r, no) => { const len = dsLenText(x, r.attrs); return len ? textWidth(`${no} · ${len}`, LABEL_FONT, dt.labelGap) : undefined; },
-  })), [freeInsets, ch.lenFormat, dsLenText, t]);
+  }), (d, w, h, turn, covers, compass, more, scene, words) => [fitKey(d), w, h, turn, sidesKey(covers), sidesKey(compass), more, scene, words]), [freeInsets, ch.lenFormat, dsLenText, t]);
   const fit = useCallback((d: Drawing, s: { w: number; h: number }, th = 0) => fitKept(d, s.w, s.h, th, coverRef.current, compassAt, planPtsRef.current, fitSceneRef.current!, layers.labels), [fitKept, compassAt, layers.labels]);
 
   const later = useRef<() => void>(() => {});
@@ -667,10 +662,12 @@ function DrawCanvas() {
     if (r.light) haptics.light();
     if (target) setLifted(target);
   };
+  /** what is under the finger — the same for a tap, a hold and a drag (canvas/touch.ts, #5149) */
+  const under = (at: [number, number]) => underFinger(withoutDs(cur.current.drawing, !cur.current.layers.ds), sceneRef.current?.ds, at, plan(at[0], at[1]), tolIn(), DS_MARK_R, live.r.value);
   /** the hold ran out with the finger still: if it is on something that can be taken, `light` and the lifted look — before any move */
   const liftAtHold = () => {
     holdTimer.current = null;
-    const target = dragRef.current || !cur.current.canSave ? null : liftTarget(withoutDs(cur.current.drawing, !cur.current.layers.ds), plan(downAt.current[0], downAt.current[1]), tolIn());
+    const target = dragRef.current || !cur.current.canSave ? null : liftTarget(cur.current.drawing, plan(downAt.current[0], downAt.current[1]), tolIn(), under(downAt.current));
     const r = holdFire(hold.current, !!target);
     hold.current = r.hold;
     if (!r.light || !target) return;
@@ -707,7 +704,7 @@ function DrawCanvas() {
       lineSnap.current = null;
       const { drawing: d, tool: tl } = cur.current;
       const p0 = plan(downAt.current[0], downAt.current[1]);
-      const h = hitTest(withoutDs(d, !cur.current.layers.ds), p0, tolIn());
+      const h = under(downAt.current);
       const held = Date.now() - downTime.current >= motion.longPressMs;
       // An end or a corner taken (#818, П35; founder 12.11: «долгое нажатие работает в любом режиме»). Taken: by a long press on any end
       // with ANY tool, and by a drag from an end with the downspout tool (it has no other use for it; the picked gutter's ring too).
@@ -756,7 +753,7 @@ function DrawCanvas() {
       }
       // a downspout under the finger slides along its run (founder 08.11), whatever the tool
       if (h?.kind === "ds" && cur.current.canSave) {
-        dragRef.current = { kind: "ds", id: h.id, before: d };
+        dragRef.current = { kind: "ds", id: h.id, before: d, off: dsGrab(d, h.id, p0) };
         takeTick({ kind: "ds", id: h.id });
         setSelected(h.id);
         return;
@@ -808,7 +805,7 @@ function DrawCanvas() {
         if (drawTick(key, lineSnap.current)) haptics.selection();
         lineSnap.current = key;
       }
-      else if (g.kind === "ds") setDrawing(moveDs(g.before, g.id, p));
+      else if (g.kind === "ds") setDrawing(dragDs(g, p));
       else if (g.kind === "corner") {
         const mv = moveCorner(g.before, g.cornerId, grabbedCorner(g.before, g.cornerId, g.from, p), g.held, g.tol, g.onEnd ?? null, why);
         // none: the joint would land on another gutter's end, or a side would be too short — the last frame stays
@@ -962,8 +959,7 @@ function DrawCanvas() {
       // what is under the finger; a tap on a downspout that is there never puts a second one on top — with any tool it is the common rule
       // (#1563, founder 14.11: «если выбран даунспот — меню сразу, если жёлоб — надо два раза»): one tap picks, two open its properties
       // (#5149: a mark with its length inside is wider than a finger's reach of its point — any part of it is the downspout)
-      const wideDs = sceneRef.current ? pillAt(sceneRef.current.ds, ex, ey, DS_MARK_R, th) : undefined;
-      const h = wideDs && d.downspouts.some((x) => x.id === wideDs) ? { kind: "ds" as const, id: wideDs } : hitTest(withoutDs(d, !cur.current.layers.ds), p, tolIn());
+      const h = under([ex, ey]);
       const found = h?.kind === "end" ? findCorners(d) : [];
       const corner = h?.kind === "end" ? found.find((f) => f.runs.some((x) => x.id === h.id && x.end === h.end)) : undefined;
       const key = !h ? "" : corner ? `corner:${corner.id}` : h.kind === "end" ? `end:${h.id}:${h.end}` : h.id;
@@ -1114,10 +1110,10 @@ function DrawCanvas() {
       : sel.chain
       // #495 а PR-2: a rain chain has no size — «Downspout № 1 · Rain Chain»
       ? t(many ? "mod.gutters.chain.sel" : "mod.gutters.chain.selOne", { no: nos.ds.get(sel.id) ?? 1, kind: t("mod.gutters.attr.kind.chain").replace("\n", " "), n: storyOf(sel.story ?? drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })
-      : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { no: nos.ds.get(sel.id) ?? 1, kind: t(`mod.gutters.attr.kind.${dsKindOf(sel.shape, sel.dsStyle).key}`).replace("\n", " "), size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
+      : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { no: nos.ds.get(sel.id) ?? 1, ...dsKindWords(t, sel), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
   /** #5149: on a phone, beside «Проверить N», the picked downspout is short — «D1 · 2×3 · эт 2»: its kind is the icon, its whole name in its window and read aloud */
   const selShort = sel && !pickedC && !("a" in sel) && !sel.outletOnly && !sel.chain
-    ? [t("mod.gutters.ds", { n: nos.ds.get(sel.id) ?? 1 }), dsSizeText(sel.size), ...(many ? [t("mod.gutters.story", { n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })] : [])].join(" · ")
+    ? [t("mod.gutters.ds", { n: nos.ds.get(sel.id) ?? 1 }), dsKindWords(t, sel).size, ...(many ? [t("mod.gutters.story", { n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })] : [])].join(" · ")
     : null;
   /** the picked downspout's kind icon on the bottom bar (#929): the kind seen at a glance, no colour */
   const selDsIcon = pickedC ? (pickedC.kind === "in" ? "cornerIn" : "cornerOut") : sel && !("a" in sel) ? (sel.outletOnly ? "outlet" : dsKindOfDs(sel).icon) : null;

@@ -4,7 +4,9 @@
  */
 import type { GutterProfile } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
-import type { DrawnRun } from "../geometry";
+import { dsKindOfDs } from "../canvas/attrs";
+import type { DrawnDownspout, DrawnRun } from "../geometry";
+import { sizeText } from "../sizeText";
 
 type T = (key: DictKey, p?: Record<string, string | number>) => string;
 
@@ -15,3 +17,8 @@ export function runKindText(t: T, attrs: Pick<DrawnRun["attrs"], "profile" | "si
 
 /** the kind kept whole on one line where it is part of a sentence (design-review #4177: «K-Style / 5″» broke at the space) */
 export const unbroken = (s: string): string => s.replace(/ /g, " ").replace(/-/g, "‑");
+
+/** a downspout's kind and its size apart, for the canvas's plate */
+export function dsKindWords(t: T, x: Pick<DrawnDownspout, "shape" | "dsStyle" | "size" | "chain">): { kind: string; size: string } {
+  return { kind: t(`mod.gutters.attr.kind.${dsKindOfDs(x).key}` as DictKey).replace("\n", " "), size: x.chain ? "" : sizeText(x.size) };
+}

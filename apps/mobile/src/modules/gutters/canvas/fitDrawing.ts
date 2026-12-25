@@ -7,7 +7,7 @@ import { drawing as dt, space } from "@octo/design-tokens";
 import type { Drawing } from "../geometry";
 import { fitLabels } from "./fitLabels";
 import { fitTurned, hitsBox, toOuter, type FitLabel, type ScreenBox } from "./outerTurn";
-import { autoFitView, fitView, storyOf, toPlan, type Insets, type Scene, type View } from "./scene";
+import { autoFitView, fitView, storeyGroups, toPlan, type Insets, type Scene, type View } from "./scene";
 
 type Size = { w: number; h: number };
 type Pt = readonly [number, number];
@@ -101,7 +101,7 @@ export function fitDrawing(q: FitIn): View {
   };
   type Judged = ReturnType<typeof judge>;
   const better = (a: Judged, b: Judged) => a.have.size - b.have.size || b.cut - a.cut || a.storeys - b.storeys || a.worth - b.worth - 0.001;
-  const all = d.runs.length, levels = d.runs.filter((r) => storyOf(r.attrs.story) > 1).length;
+  const all = d.runs.length, levels = storeyGroups(d).length;
   const lost = () => best.have.size < all || best.storeys < levels;
   const tight = space[3] - space[8]; // the margin of words nobody counted: every word is counted now
   let best = judge(made(tight, words));
@@ -123,11 +123,22 @@ export function fitDrawing(q: FitIn): View {
   return best.v;
 }
 
-/** the last answer of `count`, given again while `key` is the same (compared one by one) */
-export function keepFit<K extends readonly unknown[], T>(count: (...key: K) => T): (...key: K) => T {
-  let last: { key: K; v: T } | undefined;
-  return (...key) => {
-    if (!last || last.key.length !== key.length || last.key.some((x, i) => !Object.is(x, key[i]))) last = { key, v: count(...key) };
+const keys = new WeakMap<Drawing, string>();
+/** what of a drawing the whole view depends on: all but the looks (a colour, a metal) */
+const LOOKS = new Set(["color", "material", "gauge", "finish", "checkOk"]);
+export function fitKey(d: Drawing): string {
+  let k = keys.get(d);
+  if (k === undefined) keys.set(d, (k = JSON.stringify(d, (name, v: unknown) => (LOOKS.has(name) ? undefined : v))));
+  return k;
+}
+/** the numbers of a box or of four sides: the same numbers — the same key */
+export const sidesKey = (m: object | null): string => (m ? Object.entries(m).map(([k, v]) => `${k}${Math.round(Number(v))}`).sort().join() : "");
+/** the last answer of `count`, given again while `keyOf` its arguments is the same (compared one by one) */
+export function keepFit<K extends readonly unknown[], T>(count: (...on: K) => T, keyOf: (...on: K) => readonly unknown[] = (...on) => on): (...on: K) => T {
+  let last: { key: readonly unknown[]; v: T } | undefined;
+  return (...on) => {
+    const key = keyOf(...on);
+    if (!last || last.key.length !== key.length || last.key.some((x, i) => !Object.is(x, key[i]))) last = { key, v: count(...on) };
     return last.v;
   };
 }

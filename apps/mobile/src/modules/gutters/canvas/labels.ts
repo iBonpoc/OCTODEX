@@ -37,10 +37,10 @@ export interface LabelWant {
    *  any other gutter. The gutters it belongs to (`LabelLine.id`); none — the places as before (tests, the bench) */
   close?: readonly string[];
   /** `close`: narrower words to try when the first has no place of its own, widest first (the number, then the storey give way — the length does not) */
-  narrower?: readonly number[];
+  narrower?: readonly { w: number; h: number }[];
   /** no clear place beside its line, near or a row farther: its shortest words where its own line is only just the nearest, then (a wall's length) ON its own line, as a road's name — never on another's,
    *  and with some of the line seen on both sides; no room there — it waits */
-  least?: true;
+  least?: /** how many of its last words are tried so */ number;
   /** #5149 (the founder 24.12): a downspout's length INSIDE its mark («D9 · 20′»): `a` is the mark's centre, `r` half its side; the box is the mark made
    *  wider — both ways, or one. Only what it adds is checked (the mark itself stands as ever): it lies on no word, no other mark, no line but
    *  its own gutter's (`close`), and is on the free part of the screen. Else — not shown; `must` — shown at all events */
@@ -257,7 +257,7 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
     return true;
   };
   /** `close`: is the box its own — nearer to its line (its mark) than to any other gutter, and no other gutter between them; `plain` — it is so at a glance */
-  const beside = (l: LabelWant, x: number, y: number, b: Box, plain = true): boolean => {
+  const beside = (l: LabelWant, x: number, y: number, b: Box, plain = true, /** a gutter that says its own length already is no rival: the word cannot be read as its */ said?: ReadonlySet<string>): boolean => {
     const mine = (id: string | undefined) => id === undefined || l.close!.includes(id);
     const at = onSegment([x, y], l.a, l.b);
     // (a mark is as wide as `pad`)
@@ -273,6 +273,7 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
       if (mine(q.id)) continue;
       work.segTests++;
       if (crosses([x, y], at, q.a, q.b)) return false;
+      if (said?.has(`len:${q.id}`)) continue;
       const d = boxToSegment(b, q.a, q.b);
       if (d <= own) return false;
       // the one behind its own gutter is no rival: the word and that one stand on its two sides
@@ -329,14 +330,14 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
     }
     if (l0.close) {
       const seen = l0.a === l0.b ? null : clipSegment(l0.a, l0.b, open);
-      const widths = [l0.w, ...(l0.narrower ?? [])];
+      const sizes = [{ w: l0.w, h: l0.h }, ...(l0.narrower ?? [])];
       const offKnees = (b: Box) => !knees.some((q) => segmentHitsBox(q.a, q.b, grow(b, gap / 2)));
       // every place is looked at once: is it good, has it room round it, is it off the knees
       const seenAt = new Map<string, { x: number; y: number; roomy: boolean; off: boolean }[]>();
       const good = (i: number, farther: number) => {
         const key = `${i}:${farther}`, had = seenAt.get(key);
         if (had) return had;
-        const l = { ...l0, w: widths[i]! }, out: { x: number; y: number; roomy: boolean; off: boolean }[] = [];
+        const l = { ...l0, ...sizes[i]! }, out: { x: number; y: number; roomy: boolean; off: boolean }[] = [];
         for (const [x, y] of closePlaces(l, gap, seen, marks, farther)) {
           const b = boxOf(x, y, l.w, l.h);
           if (inOpen(b) && free(b, l.kind, 0) && offMarks(b) && offLines(b) && itsOwn(l, x, y) && beside(l, x, y, b)) out.push({ x, y, roomy: apart > 0 && free(b, l.kind, apart), off: offKnees(b) });
@@ -345,27 +346,34 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
         return out;
       };
       const find = (i: number, roomy: boolean, soft: boolean, farther: number): boolean => {
-        const ok = good(i, farther).filter((q) => (!roomy || q.roomy) && (soft || q.off)), w = widths[i]!;
-        const at = ok.find(({ x, y }) => { const b = grow(boxOf(x, y, w, l0.h), gap / 2); return !toCome.some((q) => overlaps(b, q)); }) ?? ok[0];
-        if (at) put({ ...l0, w }, at.x, at.y, i);
+        const ok = good(i, farther).filter((q) => (!roomy || q.roomy) && (soft || q.off)), size = sizes[i]!;
+        const at = ok.find(({ x, y }) => { const b = grow(boxOf(x, y, size.w, size.h), gap / 2); return !toCome.some((q) => overlaps(b, q)); }) ?? ok[0];
+        if (at) put({ ...l0, ...size }, at.x, at.y, i);
         return !!at;
       };
       // the whole word with room round it, the whole word, the same a row farther off its line, then the shorter ones
-      const rows = l0.a === l0.b ? [0] : [0, l0.h];
-      if ([false, true].some((soft) => (!soft || knees.length > 0) && widths.some((_, i) => rows.some((far) => (apart > 0 && find(i, true, soft, far)) || find(i, false, soft, far))))) continue;
+      const row = Math.min(...sizes.map((x) => x.h)), rows = l0.a === l0.b ? [0] : [0, row];
+      if ([false, true].some((soft) => (!soft || knees.length > 0) && sizes.some((_, i) => rows.some((far) => (apart > 0 && find(i, true, soft, far)) || find(i, false, soft, far))))) continue;
       if (l0.least) {
-        const last = widths.length - 1, short = { ...l0, w: widths[last]! };
-        const tight = rows.flatMap((far) => closePlaces(short, gap, seen, marks, far)).filter(([x, y]) => { const b = boxOf(x, y, short.w, short.h); return inOpen(b) && free(b, l0.kind, 0) && offMarks(b) && offLines(b) && beside(short, x, y, b, false); });
-        const near = tight.find(([x, y]) => offKnees(boxOf(x, y, short.w, short.h))) ?? tight[0];
-        if (near) { put(short, near[0], near[1], last); continue; }
-        const w = widths[last]!, [p, q] = seen ?? [l0.a, l0.b], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-        // (how much of the line the word covers each way from its middle, and a gap: the line is seen on both sides of it)
-        const over = Math.min(w / 2 / (Math.abs(q[0] - p[0]) / L || 1e-6), l0.h / 2 / (Math.abs(q[1] - p[1]) / L || 1e-6)) + 2 * gap;
-        const at = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].filter((t) => Math.min(t, 1 - t) * L >= over).map((t): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]).find(([x, y]) => {
-          const b = boxOf(x, y, w, l0.h);
-          return inOpen(b) && free(b, l0.kind, 0) && offMarks(b) && keys(b).every((k) => (lineGrid.get(k) ?? []).every((s) => (s.id !== undefined && l0.close!.includes(s.id)) || !segmentHitsBox(s.a, s.b, b)));
+        const shortest = sizes.map((_, i) => i).slice(-l0.least);
+        shortest.some((n) => {
+          const short = { ...l0, ...sizes[n]! }, { w, h } = short;
+          const spots = rows.flatMap((far) => (far ? [far / 2, far] : [far])).flatMap((far) => closePlaces(short, gap, seen, marks, far)).filter(([x, y]) => { const b = boxOf(x, y, w, h); return inOpen(b) && free(b, l0.kind, 0) && offMarks(b) && offLines(b); });
+          const tight = spots.filter(([x, y]) => beside(short, x, y, boxOf(x, y, w, h), false));
+          const near = tight.find(([x, y]) => offKnees(boxOf(x, y, w, h))) ?? tight[0];
+          if (near) { put(short, near[0], near[1], n); return true; }
+          const [p, q] = seen ?? [l0.a, l0.b], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+          // (how much of the line the word covers each way from its middle, and a gap: the line is seen on both sides of it)
+          const over = Math.min(w / 2 / (Math.abs(q[0] - p[0]) / L || 1e-6), h / 2 / (Math.abs(q[1] - p[1]) / L || 1e-6)) + 2 * gap;
+          const at = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].filter((t) => Math.min(t, 1 - t) * L >= over).map((t): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]).find(([x, y]) => {
+            const b = boxOf(x, y, w, h);
+            return inOpen(b) && free(b, l0.kind, 0) && offMarks(b) && keys(b).every((k) => (lineGrid.get(k) ?? []).every((s) => (s.id !== undefined && l0.close!.includes(s.id)) || !segmentHitsBox(s.a, s.b, b)));
+          });
+          // last — in a tight corner by a gutter that says its own length already (the length is not lost: the review of #5346)
+          const says = at ? undefined : new Set(out.map((x) => x.id)), end = at ?? spots.find(([x, y]) => beside(short, x, y, boxOf(x, y, w, h), false, says));
+          if (end) put(short, end[0], end[1], n);
+          return !!end;
         });
-        if (at) put({ ...l0, w }, at[0], at[1], last);
         continue;
       }
       // the one in the hand always says it (`must`): over a line rather than not at all

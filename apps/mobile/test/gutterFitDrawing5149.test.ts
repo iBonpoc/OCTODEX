@@ -12,12 +12,10 @@ const PHONE = { w: 390, h: 844 }, TABLET = { w: 820, h: 1180 }, DESK = { w: 1280
 const mute = (d: Drawing, x: Scene) => d.runs.filter((r) => !/\d+′/.test(x.labels.find((l) => l.id === `len:${r.id}`)?.text ?? "")).length;
 
 describe("the whole drawing (canvas/fitDrawing.ts)", () => {
-  // the crowded house of 19 short walls: some wait for a zoom (before #5149: 9 / 3 / 3 of them)
-  const wait: Record<string, number> = { "390 h14": 3, "1280 h14": 1 };
   it.each([PHONE, TABLET, DESK])("15 houses at $w: every wall says its length, nothing is cut by the edge", (s) => {
     for (const h of DEMO_HOUSES) {
       const d = demoHouseOf(h), x = sceneOf(d, fitOf(d, s), s);
-      expect(mute(d, x), h).toBeLessThanOrEqual(wait[`${s.w} ${h}`] ?? 0);
+      expect(mute(d, x), h).toBe(0); // (h14, 19 short walls: 9 / 3 / 3 of them were lost before #5149)
       expect(x.labels.filter((l) => l.x - l.w / 2 < 0 || l.x + l.w / 2 > s.w).map((l) => l.text), h).toEqual([]);
       // a word of a wall without its length says nothing: «эт 2» alone read as the length of the mark beside it
       expect(x.labels.filter((l) => l.id.startsWith("len:") && !/\d+′/.test(l.text)).map((l) => l.text), h).toEqual([]);

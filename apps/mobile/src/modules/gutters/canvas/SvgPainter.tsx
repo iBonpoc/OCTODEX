@@ -9,9 +9,9 @@ import { memo } from "react";
 import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { drawing, font, radius, size as sizes } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { dsMarkPath, guardTicks, OUTLET } from "./dsMark";
+import { dsMarkPath, guardTicks, OUTLET, SQUARE } from "./dsMark";
 import type { PartWork } from "./partKind";
-import { capLabelAt, capZoneHalf, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
+import { capLabelAt, capZoneHalf, kneePoints, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
 
 const FS = font.size.caption;
 const NO_DASH: number[] = [];
@@ -42,22 +42,6 @@ const RunLine = memo(function RunLine({ r, color, halo, guard, old }: { r: Scene
  *  The shape is the downspout's kind (#4157, variant Б′, canvas/dsMark.ts): a rounded square or a disc, ribs — notches or teeth on its
  *  own edge. Picked: a thick outline in the ring's colour. e2e find it by `ds-<id>` (a square is no <circle>) */
 export const DS_MARK_R = drawing.dsR + drawing.nodeR;
-/** the knee of its elbows: out of the mark away from the house and round along the gutter; an offset — one step more. A wide mark («D9 · 20′», level on the
- *  screen) is left by its own edge */
-function kneePath(d: SceneDs, r: number, tr: number): string {
-  const [x0, y0] = d.at, [ix, iy] = d.out, [ax, ay] = d.along;
-  const a = (-tr * Math.PI) / 180, sx = ix * Math.cos(a) - iy * Math.sin(a), sy = ix * Math.sin(a) + iy * Math.cos(a);
-  // a mark that stands aside of its point (a corner is there): the knee goes from the mark, not from the corner
-  const [mL, mR] = d.pill?.more ?? [0, 0], aside = Math.abs(sy) > Math.abs(sx) ? (mL < 0 ? -mL : mR < 0 ? mR : 0) : 0;
-  const x = x0 + aside * Math.cos(a), y = y0 - aside * Math.sin(a);
-  const half = r + Math.max(0, sx < 0 ? mL : mR);
-  const reach = Math.min(half / (Math.abs(sx) || 1e-6), r / (Math.abs(sy) || 1e-6)), k = drawing.dsR;
-  const pts: [number, number][] = [[x, y], [x + ix * (reach + k / 2), y + iy * (reach + k / 2)]];
-  const step = (i: number, g: number) => { const p = pts[pts.length - 1]!; pts.push([p[0] + ix * k * i + ax * k * g, p[1] + iy * k * i + ay * k * g]); };
-  step(0.6, 1);
-  if (d.offsets) step(1, 0);
-  return pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join("");
-}
 const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, stripe, tr = 0 }: { d: SceneDs; elbow: string; /** its storey's colour, from the 2nd up: a stripe on each side (the founder 24.12) */ stripe?: string; color: string; fill: string; /** its number and length: `surf` — ≥ 4.5:1 on every storey (`bg` on the light storey 2 is 4.49) */ word: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
   const [x, y] = d.at;
   // picked up (#1272): the mark itself is bigger; an outlet only (#4160) — the same shape, small, its «O1» a label beside it
@@ -70,11 +54,11 @@ const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, stripe,
   const hollow = d.dim || off, edge = d.selected || d.dim || d.lifted, dash = off && !edge ? REMOVE_DASH : NO_DASH;
   return (
     <G id={`ds-${d.id}`}>
-      {d.elbows + d.offsets ? <Path id={`elbow-${d.id}`} d={kneePath(d, r, tr)} stroke={elbow} strokeWidth={drawing.runW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
+      {d.elbows + d.offsets && !d.noKnee ? <Path id={`elbow-${d.id}`} d={kneePoints(d, r, (-tr * Math.PI) / 180).map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join("")} stroke={elbow} strokeWidth={drawing.runW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
       <Path id={`mark-${d.id}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={dsMarkPath(d.kind, x, y, r, d.alongX, p?.more)} fill={hollow ? fill : color} stroke={edge ? halo : off ? color : fill} strokeWidth={edge ? drawing.labelGap : drawing.runW / 2} strokeDasharray={dash} strokeLinejoin="round" />
       {stripe && !d.outlet ? [-1, 1].map((s) => {
         const u = x + s * (r + drawing.dsStripeGap + drawing.dsStripeW / 2) + (s < 0 ? -(p?.more[0] ?? 0) : p?.more[1] ?? 0);
-        return <Path key={s} id={`stripe-${d.id}-${s}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={`M${u} ${y - r}V${y + r}`} stroke={hollow ? color : stripe} strokeWidth={drawing.dsStripeW} fill="none" />;
+        return <Path key={s} id={`stripe-${d.id}-${s}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={`M${u} ${y - r * SQUARE}V${y + r * SQUARE}`} stroke={hollow ? color : stripe} strokeWidth={drawing.dsStripeW} fill="none" />;
       }) : null}
       {/* «D1» inside (founder 08.11): the number, not an arrow */}
       {d.outlet ? null : <SvgText x={tx} y={y + fs * 0.35} fontSize={fs} fontFamily={font.families.semibold} fill={hollow ? color : word} textAnchor="middle" transform={`rotate(${tr} ${x} ${y})`}>

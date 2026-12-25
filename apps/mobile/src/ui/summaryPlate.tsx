@@ -6,17 +6,17 @@
  */
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { component, radius, size as sizes, space } from "@octo/design-tokens";
+import { component, drawing, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 
 /** an icon and its figure — «86′», «3 · 30′». `color` — a drawing's part (`drawing.part`): the plate is then the drawing's legend, the icon and the word in
  *  the colour of what they name (#5149) */
-export function PlateStat({ icon, text, color }: { icon: IconKey; text: string; color?: string }) {
+export function PlateStat({ icon, text, color }: { /** none — a piece of the drawing's line in `color` (the storeys of a gutter, #5149) */ icon?: IconKey; text: string; color?: string }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-      <Icon name={icon} s={sizes.iconSm} color={color ?? c.ink} />
+      {icon ? <Icon name={icon} s={sizes.iconSm} color={color ?? c.ink} /> : <View style={{ width: sizes.iconSm, height: drawing.runW, borderRadius: drawing.runW / 2, backgroundColor: color ?? c.ink }} />}
       <T v="caption" w="semibold" {...(color ? { style: { color } } : {})}>{text}</T>
     </View>
   );

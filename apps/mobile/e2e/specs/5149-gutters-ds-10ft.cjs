@@ -7,6 +7,8 @@
  * plate, no «В смету» in the window.
  */
 const { attrKeys, enableGutters, pastDoubleTap, showSection } = require("../gutters.cjs");
+const { settle } = require("../settle.cjs");
+const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e5149ft";
 /** the demo's price list — the card says a sum */
@@ -121,6 +123,33 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   await tapOn('[id^="lbl-corner:"]');
   h.expect(await tid("corner-sheet").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on «90°» of the picked gutter opens the corner's window");
+
+  // the compass round and back: the whole drawing stands as it opened (the review 25.12)
+  await fresh();
+  await settle(p);
+  const where = () => p.evaluate((m) => [0, 1, 2, 3].flatMap((i) => { const r = [...document.querySelectorAll(`[id="mark-${m}-d${i}"]`)].find((e) => e.getClientRects().length).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }), M);
+  const at0 = await where();
+  for (const side of ["восток", "юг", "запад", "север"]) {
+    await tid("draw-north").getByRole("button").click();
+    await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].some((e) => e.getClientRects().length && (e.getAttribute("aria-valuetext") || "").includes(w)), side, { timeout: 5000 });
+    await settle(p);
+  }
+  const at1 = await where();
+  h.expect(at0.every((x, i) => Math.abs(x - at1[i]) <= 1), `a full round of the compass: the same view (${at0} / ${at1})`);
+
+  // a mark taken by its figures: the downspout slides, no gutter is drawn or moved
+  await fresh();
+  await settle(p);
+  const kept = () => p.evaluate(([k, m]) => { const e = JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && !x.deletedAt); return { runs: JSON.stringify(e.filter((x) => x.kind === "run").map((x) => x.geom)), n: e.filter((x) => x.kind === "run").length, at: e.find((x) => x.id === `${m}-d0`).geom.atIn }; }, [KEY, M]);
+  const was = await kept(), wideMark = await p.locator(`[data-testid="draw-svg"]:visible [id="mark-${M}-d0"]`).first().boundingBox();
+  const from = [wideMark.x + wideMark.width - 4, wideMark.y + wideMark.height / 2];
+  await p.mouse.move(...from);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(from[0] + i * 5, from[1]);
+  await p.mouse.up();
+  await waited(p.waitForFunction(([k, m, at]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === `${m}-d0`).geom.atIn > at + 12, [KEY, M, was.at], { timeout: 5000 }));
+  const now = await kept();
+  h.expect(now.n === 4 && now.runs === was.runs && now.at > was.at + 12, `dragged by «D1 · 10′» the downspout slides, the gutters stay (${was.at} → ${now.at}, ${now.n} gutters)`);
 
   // drawn so before: the check says it and leads to the downspout; a typed length is said in the review
   const M2 = "e2e5149rf";
