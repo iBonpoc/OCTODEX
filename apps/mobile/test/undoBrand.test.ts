@@ -126,6 +126,16 @@ describe("unit:undoBrand — the toast takes only the store's undo", () => {
     }
     expect(bad).toEqual([]);
   });
+  it("#5386: an undo called by a screen — its answer is read (false — too late, nothing went back), never dropped", () => {
+    // `x?.undo();` as a statement: the screen goes on as if it went back. Left, not money: each runs at once, before anything is sent
+    const LEFT: Record<string, number> = { "app/job/new.tsx": 1, "modules/gutters/estimateLink.ts": 1 };
+    const dropped = (text: string) => text.split("\n").filter((l) => /(^|[;{)]|=>)\s*(?:void\s+)?(?:\w+\??\.)*undo\w*(?:\?\.)?\(\);/i.test(l)).length;
+    expect(dropped("                done?.undo();")).toBe(1);
+    expect(dropped('if (x) answer.undo?.();')).toBe(1);
+    expect(dropped("if (done.undo() === false) return;\nconst r = undo();")).toBe(0);
+    const now = Object.fromEntries(all.filter((f) => f.rel !== "data/store.tsx").map((f) => [f.rel, dropped(f.text)] as const).filter(([, n]) => n > 0));
+    expect(now).toEqual(LEFT);
+  });
   it("a module's asUndo: the store's undo as it is; any other function — NO_UNDO (review of #1279 Б2)", async () => {
     const { asUndo } = await import("../src/modules/gutters/data");
     const { markUndo } = await import("../src/data/undo");

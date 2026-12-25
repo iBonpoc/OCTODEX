@@ -3,7 +3,10 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { invoiceOwes } from "@octo/estimating-engine";
+import { router } from "expo-router";
 import { useStore } from "@/data/store";
+import type { GuardedUndo } from "@/data/undo";
+import { useAuth } from "@/cloud/auth";
 import type { Customer, Invoice, Payment, PaymentMethod } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
@@ -16,6 +19,7 @@ import { bigAmount, quickAmounts, quickChosen, recordedCents, type QuickKey } fr
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { paymentWayName } from "@/features/payments/payWays";
+import { mayRefund } from "@/features/payments/refund";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ButtonPair } from "@/ui/pairs";
 import { Icon, T } from "@/ui/primitives";
@@ -35,7 +39,7 @@ const QUICK_LABEL: Record<QuickKey, DictKey> = { all: "w2m.pay.all", half: "w2m.
  * Step 1, the sum: the one value large (22/700 tabular, the system number keyboard — no keyboard of our own), under it the quick
  * amounts «Весь остаток · Половина · Задаток» in one row; the way (#4573: none picked beforehand; a card is one's own terminal); the number only for a check or Zelle; ONE
  * button with the sum. Step 2, the receipt — at once, in the same sheet (#2212): «Оплата записана», the sum, the way · number · day,
- * what is left; «Отправить клиенту» (in the CLIENT's language, rule 7) and «Готово» side by side; «Отменить оплату» stays (rule 5).
+ * what is left; «Отправить клиенту» (in the CLIENT's language, rule 7) and «Готово» side by side; «Отменить оплату» stays (rule 5); too late — said there, with the way to the refund (#5386).
  * `fixed` — the sum is not typed (sales: only the whole deposit, #868).
  */
 export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixed, depositCents, who, cust, company, payLink }: {
@@ -59,6 +63,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const { t, money, day } = useI18n();
   const { c } = useTheme();
   const toast = useToast();
+  const auth = useAuth();
   const [amount, setAmount] = useState(startCents);
   // #869: the field's text is not a sum — nothing is recorded on the sum that stood before
   const [badAmount, setBadAmount] = useState(false);
@@ -70,8 +75,9 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const taken = useRef(false);
   const way = usePayWay(db.company?.payment, form);
   const [ref, setRef] = useState("");
-  /** step 2: the payment just written (its receipt), and how to take it back */
-  const [done, setDone] = useState<{ before: Set<string>; undo: () => unknown } | null>(null);
+  /** step 2: the payment just written (its receipt), how to take it back, and `late` — that was refused (#5386) */
+  const [done, setDone] = useState<{ before: Set<string>; undo: GuardedUndo; late?: boolean } | null>(null);
+  const mine = useRef<string | undefined>(undefined);
   const wasOpen = useRef(false);
   useEffect(() => {
     // each opening starts at the sum the screen asks for, on the first step
@@ -106,7 +112,12 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
     setDone({ before, undo });
     setRef("");
   };
-  const paid: Payment | undefined = done ? db.payments.filter((p) => p.invoiceId === inv.id && !done.before.has(p.id)).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
+  const fresh = done ? db.payments.filter((p) => p.invoiceId === inv.id && !done.before.has(p.id)).sort((a, b) => b.at.localeCompare(a.at)) : [];
+  // #5386: the first one seen is the one recorded here; another person's payment of this invoice that comes later never takes its place (the id is the phone's: the server keeps it)
+  const paid: Payment | undefined = mine.current ? fresh.find((p) => p.id === mine.current) : fresh[0];
+  useEffect(() => {
+    mine.current = done ? (mine.current ?? paid?.id) : undefined;
+  }, [done, paid?.id]);
   // «Отменить» from the toast took it back: the receipt is gone — the sheet is back at the sum
   useEffect(() => {
     if (done && !paid) {
@@ -119,7 +130,16 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
     setDone(null);
     onClose();
   };
+  // #5386: false — too late (on its way to the server, there, or the invoice changed since): the payment stays, so does its receipt —
+  // back at the sum it would be recorded twice. true — taken back; undefined — nothing to take back: the sum again
+  const takeBack = () => {
+    if (!done) return;
+    if (done.undo() === false) return setDone({ ...done, late: true });
+    taken.current = false;
+    setDone(null);
+  };
 
+  const canRefund = mayRefund(auth.company?.role, store.mode, store.role);
   // the receipt goes to the client in the client's language (rule 7), not the app's
   const lang = docLanguageFor(db, { customerId: inv.customerId });
   const msg = paid ? receiptMessage(paid, company, lang) : undefined;
@@ -168,19 +188,22 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
               {t("w2m.rcpt.lang", { lang: DOC_LANG_LABEL[lang] })}
             </T>
           ) : null}
-          <View testID="pay-receipt-undo" style={{ alignSelf: "flex-start" }}>
-            <Button
-              label={t("w2m.rcpt.undo")}
-              icon="undo"
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                done?.undo();
-                taken.current = false;
-                setDone(null);
-              }}
-            />
-          </View>
+          {done?.late ? (
+            // the way out next to it (rule 33): the refund is in the receipt; who cannot refund — whom to ask, no button to nowhere
+            <View accessibilityLiveRegion="polite">
+              <StatusNote
+                tone="warn"
+                testID="pay-receipt-late"
+                action={canRefund ? { label: t("w2m.rcpt.open"), onPress: () => { close(); router.push(`/receipt/${paid.id}`); }, testID: "pay-receipt-open" } : undefined}
+              >
+                {t(canRefund ? "w2m.rcpt.undoLate" : "w2m.rcpt.undoLateAsk")}
+              </StatusNote>
+            </View>
+          ) : (
+            <View testID="pay-receipt-undo" style={{ alignSelf: "flex-start" }}>
+              <Button label={t("w2m.rcpt.undo")} icon="undo" variant="ghost" size="sm" onPress={takeBack} />
+            </View>
+          )}
         </View>
       </Sheet>
     );
