@@ -1,5 +1,7 @@
 import { joinAddress } from "@/features/addressLine";
 import { useMemo } from "react";
+import { estimateCents } from "@/features/estimate/sumText";
+import { unsummed } from "@/features/estimateDoc";
 import { visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
@@ -129,7 +131,8 @@ export default function Today() {
   const got = receivedSoFar(idx, "today", today);
   // another salesman's deal (#4986) has no sum here — not counted, not added
   const sentEstimates = db.estimates.filter((e) => e.status === "sent" && !e.moneyHidden && !e.pricesHidden);
-  const estCents = sentEstimates.reduce((s, e) => s + e.totalCents, 0);
+  const estCents = sentEstimates.reduce((s, e) => s + (estimateCents(e) ?? 0), 0);
+  const estNoSum = sentEstimates.filter(unsummed).length; // #5314: their price waits for a choice — said beside, never a part of the sum
   const estDays = Math.max(0, ...sentEstimates.map((e) => daysSince(e.sentAt) ?? 0));
 
   // «Дальше»: the next visit of the day; the running ones are in «Сегодня у бригад»
@@ -261,7 +264,7 @@ export default function Today() {
         testID="money-estimates"
         chevron
         title={t("proto.home.tile.estimates")}
-        subtitle={[tn("home5124.estN", sentEstimates.length), estDays ? t("home5124.longest", { n: estDays }) : ""].filter(Boolean).join(" · ")}
+        subtitle={[tn("home5124.estN", sentEstimates.length), estDays ? t("home5124.longest", { n: estDays }) : "", estNoSum ? t("est.open.count", { n: estNoSum }) : ""].filter(Boolean).join(" · ")}
         value={moneyWhole(estCents)}
         onPress={() => router.push("/estimates")}
       />

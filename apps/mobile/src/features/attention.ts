@@ -1,4 +1,5 @@
 import type { Mode } from "@/data/store";
+import { estimateCents } from "./estimate/sumText";
 import { estimateWaitOf } from "./estimateRemind";
 import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
@@ -405,20 +406,20 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // the client signed → «sign the contract», only for those who may sign for the company
     if (e.status === "awaiting_countersign") {
       if (canCountersign(db, db.me))
-        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.pricesHidden ? undefined : e.approval?.totalCents ?? e.totalCents, score: 960 });
+        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.pricesHidden ? undefined : e.approval?.totalCents ?? estimateCents(e), score: 960 });
       continue;
     }
     // declined by the company after the client signed: change it or close the lead (the lead itself does not change)
     if (e.status === "declined" && e.declinedText) {
       const lead = e.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
       if (office && lead && !["won", "lost", "declined"].includes(lead.status) && !lead.archivedAt)
-        out.push({ id: `decl-${e.id}`, kind: "estimateDeclined", refId: e.id, name: who, label: "att.declined", params: { name: who, text: e.declinedText }, chip: "att.declinedChip", status: "warn", amountCents: e.totalCents, score: 640 });
+        out.push({ id: `decl-${e.id}`, kind: "estimateDeclined", refId: e.id, name: who, label: "att.declined", params: { name: who, text: e.declinedText }, chip: "att.declinedChip", status: "warn", amountCents: estimateCents(e), score: 640 });
       continue;
     }
     // past «valid until», still unsigned: director and office; replaces «no reply N days» (no duplicate)
     if (e.status === "sent" && e.validUntil && e.validUntil < today && !e.linkRevokedAt) {
       if (office)
-        out.push({ id: `exp-${e.id}`, kind: "estimateExpired", refId: e.id, name: who, label: "att.expired", params: { name: who }, chip: "att.expiredChip", status: "neutral", amountCents: e.totalCents, score: 500 });
+        out.push({ id: `exp-${e.id}`, kind: "estimateExpired", refId: e.id, name: who, label: "att.expired", params: { name: who }, chip: "att.expiredChip", status: "neutral", amountCents: estimateCents(e), score: 500 });
       continue;
     }
     const depLine = deposits.get(e.id);
@@ -438,7 +439,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     const c = db.customers.find((x) => x.id === e.customerId);
     // one card for the pair lead + estimate: the estimate's (it has the sum and «Напомнить»); the lead's «напомнить» goes
     if (e.leadId) pairedLeads.add(e.leadId);
-    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: sign.tone, amountCents: e.totalCents, score: 700 + d });
+    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: sign.tone, amountCents: estimateCents(e), score: 700 + d });
   }
   // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
   // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first

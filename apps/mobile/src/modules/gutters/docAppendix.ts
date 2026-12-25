@@ -15,6 +15,7 @@ import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
+import { countable } from "./canvas/undecided";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { linesVersion } from "./estimateVersion";
@@ -67,7 +68,7 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   return ids.flatMap((id) => {
     const d = fromElements(els.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts, fmt);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt);
     return page ? [page] : [];
   });
 }

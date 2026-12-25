@@ -7,6 +7,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
@@ -214,7 +215,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
             <GroupRow
               key={waiting.id}
               testID={`client-ov-estimate-${waiting.id}`}
-              {...estimateRow(waiting, f.office ? cashOr(isForeign(waiting), waiting.totalCents, moneyWhole) : "", { status: estView(waiting).s, label: t(estView(waiting).l) }, words)}
+              {...estimateRow(waiting, f.office ? isForeign(waiting) ? cashOr(true, 0, moneyWhole) : estimateSum(waiting, moneyWhole, t) : "", { status: estView(waiting).s, label: t(estView(waiting).l) }, words)}
               onPress={() => router.push(`/estimate/${waiting.id}`)}
             />
           ) : null}
@@ -546,7 +547,7 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
             <GroupRow
               key={e.id}
               testID={`client-estimate-${e.id}`}
-              {...estimateRow(e, cashOr(isForeign(e), e.totalCents, moneyWhole), { status: estView(e).s, label: t(estView(e).l) }, words)}
+              {...estimateRow(e, (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t)), { status: estView(e).s, label: t(estView(e).l) }, words)}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
           ))}

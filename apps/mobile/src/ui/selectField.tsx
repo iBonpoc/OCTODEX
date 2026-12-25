@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Menu, Sheet, useSheetBody, type MenuItem } from "./overlays";
-import { LeadingMark, PickerSheet, type PickerItem } from "./pickerSheet";
+import { LeadingMark, PickerSheet, type Leading, type PickerItem } from "./pickerSheet";
 import { ChoiceList } from "./choiceList";
 import { selectWay, sheetRowScroll } from "./menuLayout";
 import { useFontScale } from "./fontScale";
@@ -16,6 +16,9 @@ import { useReadOnly } from "./readOnly";
 
 /** a longer list is not a menu (DS А2, Б0: more than 6 → a sheet-list; #3635) */
 export const MENU_MAX = component.select.menuMaxItems;
+
+/** #5314: the icon of an answer that is not a value («Решим позже») */
+const markOf = (i: { leading?: Leading }) => (i.leading && "mark" in i.leading ? i.leading.mark : undefined);
 
 /**
  * One value of a form, kept in a form row (DS А2, §9б, #947): a row — the label, the value (`mut`) and an arrow — and on a tap
@@ -103,7 +106,7 @@ export function SelectField<K extends string>({
   // «Ничего» and the like first, their own group — in the menu as in the list (DS §9б.2)
   // «Своя…» last, after a line, with the pencil (#3780)
   const ordered = [...items.filter((i) => i.top), ...items.filter((i) => !i.top && !i.own), ...items.filter((i) => i.own && !i.top)];
-  const menu: MenuItem<K>[] = ordered.map((i, n) => ({ key: i.key, label: i.label, selected: i.key === value, icon: i.own ? "pencil" : undefined, group: n > 0 && ((!!ordered[n - 1]!.top && !i.top) || (!!i.own && !ordered[n - 1]!.own)), testID: testID ? `${testID}-${i.key}` : undefined }));
+  const menu: MenuItem<K>[] = ordered.map((i, n) => ({ key: i.key, label: i.label, selected: i.key === value, icon: i.own ? "pencil" : markOf(i), group: n > 0 && ((!!ordered[n - 1]!.top && !i.top) || (!!i.own && !ordered[n - 1]!.own)), testID: testID ? `${testID}-${i.key}` : undefined }));
   // more than 6 values, the big text, a picture or the place's `list` are not a menu: a list (DS §9б.1, Б0); the field's «›» says so before the tap
   const way = onOpen ? "menu" : selectWay(items, { fontScale, list, maxItems: MENU_MAX });
   const long = way !== "menu";
@@ -170,7 +173,7 @@ export function SelectField<K extends string>({
               <RequiredMark on={required} />
             </T>
           )}
-          {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
+          {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading || "mark" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
           {lead ?? null}
           <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={(labelAbove || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
@@ -230,7 +233,7 @@ function ValueList<K extends string>({ label, items, value, onChange, testID }: 
         tryAt(5);
       }}
     >
-      <ChoiceList<K> label={label} testID={testID} items={items.map((i, n) => ({ key: i.key, title: i.label, icon: i.own ? ("pencil" as const) : undefined, group: n > 0 && ((!!items[n - 1]!.top && !i.top) || (!!i.own && !items[n - 1]!.own)) }))} value={value} onChange={onChange} closeOnPick />
+      <ChoiceList<K> label={label} testID={testID} items={items.map((i, n) => ({ key: i.key, title: i.label, icon: i.own ? ("pencil" as const) : markOf(i), group: n > 0 && ((!!items[n - 1]!.top && !i.top) || (!!i.own && !items[n - 1]!.own)) }))} value={value} onChange={onChange} closeOnPick />
     </View>
   );
 }

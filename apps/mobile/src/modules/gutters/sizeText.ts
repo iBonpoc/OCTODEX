@@ -7,7 +7,8 @@
  */
 const FRAC: Record<string, string> = { "1/8": "⅛", "1/4": "¼", "3/8": "⅜", "1/2": "½", "5/8": "⅝", "3/4": "¾", "7/8": "⅞" };
 
-export function sizeText(v: string): string {
+export function sizeText(v0: string): string {
+  const v = v0.split("~")[0]!; // #5314: the mark of what is not chosen (canvas/undecided.ts) is never read out
   if (/^\d+(\.\d+)?$/.test(v)) return `${v}″`;
   const f = /^(\d+)-(\d\/\d)$/.exec(v);
   if (f && FRAC[f[2]!]) return `${f[1]}${FRAC[f[2]!]}″`;
