@@ -29190,6 +29190,12 @@ returns void language sql as $$
     own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at;
 $$;
 grant execute on function tst.t801_save(text, text, numeric, boolean, timestamptz, numeric) to authenticated;
+-- a first decision about a material (nothing to conflict with): the insert's own check, not the update's
+create function tst.t801_new() returns text language sql immutable as $$
+  select $q$insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty)
+           values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'c1'), 'color', 'green', 1)$q$::text;
+$$;
+grant execute on function tst.t801_new() to authenticated;
 
 select tst.co_as('801', '11'); set role authenticated;
 select tst.t801_save('c1', 'white', 7);
@@ -29231,14 +29237,17 @@ select tst.fails($q$insert into public.job_materials (company_id, job_id, item_i
 reset role; select tst.co_as('801', '13'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 the job''s tech reads the decisions');
 select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 the tech decides nothing');
+select tst.fails(tst.t801_new(), 'T801 …nor makes a new decision');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
 -- not his job, sales: nothing
 reset role; select tst.co_as('801', '14'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech who is not on the job reads nothing');
 select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …and writes nothing');
+select tst.fails(tst.t801_new(), 'T801 …nor makes a new decision');
 reset role; select tst.co_as('801', '15'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 sales reads nothing');
 select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …and writes nothing');
+select tst.fails(tst.t801_new(), 'T801 …nor makes a new decision');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
 reset role;
 -- the same person on the job as a subcontractor: nothing
@@ -29252,6 +29261,7 @@ reset role;
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 another company reads nothing');
 select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …cannot write into it');
+select tst.fails(tst.t801_new(), 'T801 …nor make a new decision there');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …cannot change it');
 select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values ('cb000000-0000-0000-0000-000000000000', tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
   'T801 …nor point its own row at that job');
