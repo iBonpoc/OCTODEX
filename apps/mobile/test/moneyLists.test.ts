@@ -13,6 +13,13 @@ const inv = (id: string, totalCents: number, paidCents: number, dueDate: string,
 // 00:30Z on Nov 6 = 4:30 PM on Nov 5 in LA: the company's day is still the 5th
 const NOW = Date.parse("2026-11-06T00:30:00Z");
 
+describe("«Оплачено» in the list is money (#5161)", () => {
+  it("$800 closed by $300 of money and a $500 refund taken off: the group says $300", () => {
+    const v = invoiceList({ invoices: [inv("a", 80000, 80000, "2026-10-01", { creditedCents: 50000 })] }, "paid", { now: NOW, tz: LA });
+    expect(v.groups[0]!.cents).toBe(30000);
+  });
+});
+
 describe("overdue by the company's calendar", () => {
   it("due the 5th, at 00:30Z on the 6th: not overdue yet in LA", () => {
     expect(daysOverdue({ dueDate: "2026-11-05" }, NOW, LA)).toBe(0);

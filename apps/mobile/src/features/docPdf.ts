@@ -8,6 +8,7 @@
  */
 import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
+import type { DueNotSure } from "@/features/payments/creditNote";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
@@ -33,6 +34,8 @@ export interface DocOpts {
   style?: PrintStyleName;
   /** #4852: the client page where the invoice is paid (`clientLink(invoicePageToken(…))`) — «Pay online: …» and the QR; none — neither */
   payUrl?: string;
+  /** #5161: an invoice the server has not answered (creditNote.ts dueNotSure) — the document says its amount due is not final */
+  notSure?: boolean;
   /** the moment «overdue» is judged at (tests); default now */
   now?: number;
 }
@@ -180,6 +183,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
         fig: money(owes),
         lines:
           (isOverdue(inv.dueDate, opts.now) ? stateLine("bad", t("doc.overdueSince", { date: day(inv.dueDate) })) : `<div class="due">${withBold((date) => t("doc.dueBy", { date }), day(inv.dueDate))}</div>`) +
+          (opts.notSure ? `<div class="s">${esc(t("c5161.next.doc"))}</div>` : "") +
           goLine(t("doc.payOnline"), opts.payUrl),
       });
   // #3852 Ф3: «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent
@@ -378,9 +382,14 @@ export function invoicePageToken(db: Pick<DB, "jobs" | "estimates">, inv: Pick<I
   return e.token && !e.linkRevokedAt ? e.token : undefined;
 }
 
-/** SMS / email text for an invoice — in the CLIENT's language (rule 7); `link` — the client page of the invoice (#2017). */
-export function invoiceMessage(db: DB, inv: Invoice, company: PortalData["company"], lang: DocLang, link?: string): { text: string; subject: string } {
+/** SMS / email text for an invoice — in the CLIENT's language (rule 7); `link` — the client page of the invoice (#2017). `notSure` — the server
+ *  has not said yet what is due of it (creditNote.ts dueNotSure, #5161): no sum in the text; `credit` — a refund is known to come off it. */
+export function invoiceMessage(db: DB, inv: Invoice, company: PortalData["company"], lang: DocLang, link?: string, notSure: DueNotSure = null): { text: string; subject: string } {
   const t = tFor(lang);
+  if (notSure) {
+    const text = t(notSure === "credit" ? "c5161.next.msg" : "c5161.next.msgPlain", { company: company.name, date: docDay(inv.dueDate) });
+    return { text: link ? `${text} ${t("invMsg.payLink", { link })}` : text, subject: t("inv.title") };
+  }
   const how = paymentHow(db, t);
   const balance = invoiceOwes(inv);
   const params = { company: company.name, number: inv.number ?? "", amount: docMoney(balance), date: docDay(inv.dueDate), how };

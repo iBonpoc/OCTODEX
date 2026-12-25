@@ -11,6 +11,7 @@ import { coSignedVia } from "@/data/changeOrders";
 import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 import { canCountersign } from "@/features/estimateSign";
 import { invoiceState } from "@/features/invoiceStatus";
+import { jobClient, nextCreditLeft } from "@/features/payments/creditNote";
 import { visitDueParts, withHiddenSums, type VisitDueRow } from "@/features/visitDue";
 import type { Activity, ChangeOrder, DB, Estimate, EstimateDoc, EstimateTemplate, Invoice, Job, JobLineItem } from "./types";
 
@@ -99,12 +100,14 @@ function withoutSums(d: DB): DB {
   for (const j of [...d.jobs, ...(d.cancelledJobs ?? [])]) {
     const own = d.invoices.filter((i) => i.jobId === j.id);
     for (const p of visitDueParts({ ...d, jobs: [j] }, { jobId: j.id })) rows.push({ job_id: j.id, invoice_id: p.invoice?.id ?? null, amount_cents: p.amountCents });
-    // billed above its sum: an extra signed later covers that first
-    const over = sumCents([contractStatement(j.amountCents, contractInvoices(d, j.id)).invoiced, -(j.billedBackCents ?? 0), -jobCreditCents(d, j.id), -j.amountCents]);
+    // billed above its sum, or a refund larger than what is not billed (as visit_dues): an extra signed later covers that first
+    const client = jobClient(d, j);
+    const refund = client ? nextCreditLeft(d, { customerId: client, jobId: j.id }) : 0;
+    const over = sumCents([contractStatement(j.amountCents, contractInvoices(d, j.id)).invoiced, -(j.billedBackCents ?? 0), -jobCreditCents(d, j.id), -j.amountCents, j.overbilledCents ?? 0, refund]);
     if (over > 0 && !own.some((i) => i.kind === "final")) rows.push({ job_id: j.id, invoice_id: null, amount_cents: -over });
   }
   const job = ({ billedBackCents: _b, contractTaxCents: _t, ...j }: Job): Job => ({ ...j, amountCents: 0, amountHidden: true });
-  const invoice = ({ creditedCents: _c, subtotalCents: _s, taxCents: _t, taxMode: _m, paidAt: _p, voidReason: _v, ...i }: Invoice): Invoice => ({
+  const invoice = ({ creditedCents: _c, creditHereCents: _h, subtotalCents: _s, taxCents: _t, taxMode: _m, paidAt: _p, voidReason: _v, ...i }: Invoice): Invoice => ({
     ...i, totalCents: 0, paidCents: 0, amountHidden: true, ...((d.pendingPayments ?? []).some((p) => p.invoiceId === i.id) ? { onItsWay: true as const } : {}), payState: invoiceState({ totalCents: i.totalCents, paidCents: i.paidCents }),
   });
   const hidden: DB = {
@@ -112,6 +115,8 @@ function withoutSums(d: DB): DB {
     invoices: d.invoices.map(invoice), ...(d.voidInvoices ? { voidInvoices: d.voidInvoices.map(invoice) } : {}),
     // what is taken is counted already: his own rows and the ones the read made for the difference (withVisitDues)
     ...(d.pendingPayments ? { pendingPayments: [] } : {}),
+    // a technician reads no credit note; what they take is in the rows already — never a second time
+    ...(d.creditNotes ? { creditNotes: [] } : {}), ...(d.creditApplications ? { creditApplications: [] } : {}), ...(d.creditRefunds ? { creditRefunds: [] } : {}),
   };
   return withHiddenSums(hidden, rows);
 }
