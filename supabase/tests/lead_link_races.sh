@@ -29,11 +29,32 @@ begin
     perform pg_sleep(0.02);
   end loop;
 end $$;
+-- …or, when the second must not wait at all: holds until it has come and gone (a pause of a second was missed on a busy machine)
+create or replace function tst.hold_through(p_race text) returns void language plpgsql security definer set search_path = '' as $$
+declare t0 timestamptz := clock_timestamp(); v_came boolean := false; v_here boolean;
+begin
+  perform pg_advisory_xact_lock_shared(4842, hashtext(p_race));   -- «do not start until I have seen you»: before «I hold»
+  perform pg_advisory_xact_lock_shared(4841, hashtext(p_race));   -- «I hold»
+  loop
+    perform pg_stat_clear_snapshot();
+    v_here := exists (select 1 from pg_stat_activity where application_name = 'race2 ' || p_race);
+    exit when v_came and not v_here;
+    if v_here and not v_came then
+      v_came := true;
+      perform pg_advisory_xact_lock_shared(4843, hashtext(p_race));   -- «seen»: it may come and go now, however fast
+    end if;
+    if clock_timestamp() - t0 > interval '60 s' then raise exception 'the second session never came, or waited'; end if;
+    perform pg_sleep(0.02);
+  end loop;
+end $$;
 -- the second session: starts when the first holds
 create or replace function tst.after_hold(p_race text) returns void language plpgsql security definer set search_path = '' as $$
 declare t0 timestamptz := clock_timestamp();
 begin
-  while not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4841 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted) loop
+  while not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4841 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)
+        -- held by tst.hold_through: only once the first has seen this session (else it came and went between two looks)
+        or (exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4842 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)
+            and not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4843 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)) loop
     if clock_timestamp() - t0 > interval '60 s' then raise exception 'the first session never held its locks'; end if;
     perform pg_sleep(0.02);
   end loop;
@@ -90,6 +111,20 @@ SQL
     insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
       (tst.co_id('999', 'b2'), tst.co_id('999', '01'), 'T799-STAGE', tst.co_id('999', '21'), tst.co_id('999', '31'), 'progress', 'sent', 100000, 100000, now());
     set session_replication_role = origin;"
+  # T800 (#5161): a job's money is one for its notes and its refunds. $3,000.00 paid, a note of $500.00, +$800.00 not billed; an open invoice of another job
+  for k in 800 801 808 809; do
+    echo "select tst.t800_fix('$k'); reset request.jwt.claim.sub; select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000);"
+  done
+  # …a small one, another comes later
+  echo "select tst.t800_fix('810'); reset request.jwt.claim.sub; select tst.t800_inv('810', 'b3', '32', 'standalone', 20000);"
+  # …two notes: with $600.00 left; as they are
+  echo "select tst.t800_two('804'); select tst.cn_approve('804', 'a4', 80000); select tst.t800_refund('804', 240000, 'r804'); select tst.t800_two('805'); reset request.jwt.claim.sub;"
+  for k in 804 805; do echo "select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000), tst.t800_inv('$k', 'b4', '33', 'standalone', 50000);"; done
+  # …a stage paid by another job's note, and a note of its own
+  for k in 806 807; do
+    echo "select tst.t800_fix('$k'); select tst.t800_inv('$k', 'b5', '32', 'progress', 50000), tst.t800_inv('$k', 'b6', '33', 'progress', 40000);
+      select tst.t800_apply('$k', 'b5', 50000); select tst.t800_note('$k', '9', '32', 40000); reset request.jwt.claim.sub;"
+  done
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
   for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
@@ -199,7 +234,7 @@ race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update;
 move() { echo "select public.move_lead_client('$(ml "$1")', '$(mc "$2")', '$(mc "$3")', '$(ma "$3")');"; }
 at() { echo "(select l.customer_id = '$(mc "$2")' and e.customer_id = l.customer_id and e.property_id = l.property_id and (v.id is null or v.property_id = l.property_id) from public.leads l join public.estimates e on e.lead_id = l.id left join public.visits v on v.lead_id = l.id where l.id = '$(ml "$1")')"; }
 # the estimate is being sent: the move does not wait, nothing is written
-race move-send-first "select public.send_estimate('$(me 01)'); select pg_advisory_xact_lock_shared(4841, hashtext('move-send-first')); select pg_sleep(1);" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
+race move-send-first "select public.send_estimate('$(me 01)'); select tst.hold_through('move-send-first');" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
 # …the other way round: it goes to the new client
 race move-send-second "$(at_write move-send-second) $(move 02 102 202)" "select public.send_estimate('$(me 02)');" ok ok "$(at 02 202) and (select status = 'sent' from public.estimates where id = '$(me 02)')" & pids+=($!)
 race move-cancel-first "$(at_write move-cancel-first) update public.leads set status = 'inspection_scheduled' where id = '$(ml 03)'; select public.cancel_visit('$(mv_id 03)', 'client_cancelled');" "$(move 03 103 203)" ok ok \
@@ -231,7 +266,7 @@ race save-lead-moved "$(at_write save-lead-moved) $(move 15 115 215)" "$(saveto 
 # …and against a merge of the chosen client: it holds the clients, the save waits for them BEFORE the estimate (no deadlock) and goes to the kept card
 race save-merge "select 1 from public.customers where id in ('$(mc 217)', '$(mc 117)') order by id for update; $(hold save-merge) select public.merge_customers('$(mc 117)', '$(mc 217)');" "$(saveto 17 117 217)" ok ok \
   "(select e.customer_id = '$(mc 117)' and e.title = 'T791 raced' from public.estimates e where e.id = '$(me 17)')" & pids+=($!)
-race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, hashtext('save-first')); select pg_sleep(1);" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
+race save-first "$(saveto 16 116 201) select tst.hold_through('save-first');" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
 # T798 (#5161): $30.00 handed over by one invoice's payment while a $60.00 refund by the other's fails: the note counts both
 race note-two-refunds "select tst.co_as('898', '11'); set role authenticated; select public.credit_note_refund((tst.cn_of('898')).id, tst.co_id('898', 'd2'), 3000, 'x', 'key-t898-0004'); reset role; $(hold note-two-refunds)" \
   "update public.refunds set status = 'failed' where id = tst.co_id('898', 'e1');" ok ok "(select refunded_cents = 3000 and status = 'open' and pay_back from public.credit_notes where job_id = tst.co_id('898', '31'))" & pids+=($!)
@@ -250,8 +285,39 @@ race invoice-then-refund "$(send 899) $(hold invoice-then-refund)" "$(give 899)"
 # T802 (#5330): two phones ask for the signed copy's first link at one moment: one link, the second waits and gets the same
 copylink() { echo "select tst.co_as('897', '$1'); set role authenticated; select public.signed_change_order_link(tst.co_id('897', 'a1'), tst.co_id('897', '21')); reset role;"; }
 race copy-link-twice "$(copylink 11) $(hold copy-link-twice)" "$(copylink 12)" ok ok "(select count(*) = 1 from app.change_order_tokens where change_order_id = tst.co_id('897', 'a1'))" & pids+=($!)
+# T800 (#5161): the refund first — the credit sees no money; the credit first — the refund is no more than what is left
+own() { echo "select tst.co_as('$1', '11'); set role authenticated; $2 reset role;"; }
+back() { own "$1" "select public.refund_record(tst.t800_pay('$1'), 300000, 'other', 'x', 'key-t800-r$1');"; }
+credit() { own "$1" "select public.credit_note_apply($2, tst.co_id('$1', '$3'), $4);"; }
+void() { own "$1" "update public.invoices set status = 'void', void_reason = 'x' where id = tst.co_id('$1', '$2');"; }
+race refund-then-credit "$(back 800) $(hold refund-then-credit)" "$(credit 800 "(tst.cn_of('800')).id" b3 50000)" ok credit_note_above_job_money \
+  "tst.t800m('800') = 0 and tst.t799n('800') = '(0,50000,open)'" & pids+=($!)
+race credit-then-refund "$(credit 801 "(tst.cn_of('801')).id" b3 50000) $(hold credit-then-refund)" "$(back 801)" ok refund_credited_elsewhere \
+  "tst.t800m('801') = 250000 and tst.t799n('801') = '(50000,0,closed)'" & pids+=($!)
+# two notes of one job into two invoices: together no more than its money
+race two-notes "$(credit 804 "(tst.cn_of('804')).id" b3 50000) $(hold two-notes)" "$(credit 804 "tst.t800_second('804')" b4 50000)" ok credit_note_above_job_money \
+  "tst.t800m('804') = 10000" & pids+=($!)
+# one note is credited while the other is given back: one order of locks, both go through
+race credit-and-give-back "$(credit 805 "(tst.cn_of('805')).id" b3 50000) $(hold credit-and-give-back)" \
+  "$(own 805 "select public.credit_note_refund(tst.t800_second('805'), tst.t800_pay('805'), 50000, 'x', 'key-t800-r805');")" ok ok \
+  "tst.t800m('805') = 200000 and (select bool_and(status = 'closed') from public.credit_notes where job_id = tst.co_id('805', '31'))" & pids+=($!)
+# the invoice that brought the credit is voided while the job's own note goes on, and the other way round
+race void-then-credit "$(void 806 b5) $(hold void-then-credit)" "$(credit 806 "tst.co_id('806', 'c9')" b6 40000)" ok credit_note_above_job_money \
+  "tst.t800m('806', '32') = 0 and tst.t800m('806') = 300000" & pids+=($!)
+race credit-then-void "$(credit 807 "tst.co_id('807', 'c9')" b6 40000) $(hold credit-then-void)" "$(void 807 b5)" ok 'already credited elsewhere' \
+  "tst.t800m('807', '32') = 10000" & pids+=($!)
+# a payment is voided while the job's note is credited to another job, and the other way round: the job's money never goes below nothing
+unpay() { own "$1" "update public.payments set status = 'voided', void_reason = 'x' where id = tst.t800_pay('$1');"; }
+race pay-void-then-credit "$(unpay 808) $(hold pay-void-then-credit)" "$(credit 808 "(tst.cn_of('808')).id" b3 50000)" ok credit_note_above_job_money \
+  "tst.t800m('808') = 0 and tst.t799n('808') = '(0,50000,open)'" & pids+=($!)
+race credit-then-pay-void "$(credit 809 "(tst.cn_of('809')).id" b3 50000) $(hold credit-then-pay-void)" "$(unpay 809)" ok payment_credited_elsewhere \
+  "tst.t800m('809') = 250000 and tst.t799n('809') = '(50000,0,closed)'" & pids+=($!)
+# «to the next invoice» waits for the note while another invoice comes: only the invoices it has locked are credited
+race auto-and-new-invoice "select 1 from public.credit_notes where job_id = tst.co_id('810', '31') for update; select tst.t800_inv('810', 'b4', '33', 'standalone', 20000); $(hold auto-and-new-invoice)" \
+  "$(own 810 "select public.credit_note_auto((tst.cn_of('810')).id, true);")" ok ok \
+  "tst.t799i(tst.co_id('810', 'b3')) = '(20000,20000,20000,0,paid,sent)' and tst.t799i(tst.co_id('810', 'b4')) = '(20000,0,0,20000,unpaid,sent)' and tst.t799n('810') = '(20000,30000,open)'" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo "T4841, T5118, T789, T790, T791, T798, T799, T802 the races of a lead, its client, its visits, of a credit note and of a signed copy's link: no deadlock ok"
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802 the races of a lead, its client, its visits, of a credit note and of a signed copy's link: no deadlock ok"
