@@ -4,7 +4,7 @@
  * order» → the measurement grows: the draft follows and says so → sent: the list says «В заказе PO-…», «Заказать» makes no second order.
  * Numbers are checked at each step, against what the phone keeps.
  */
-const { closeSheet } = require("../sheet.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const { objSection } = require("../objectScreen.cjs");
 const { openedDoc, closeDoc } = require("../docView.cjs");
 exports.moduleDemo = "on";
@@ -150,7 +150,7 @@ exports.run = async (h) => {
   await textHas("mat-need", new RegExp(`Нужно ${need + 10} ft`), "the window of the line: the new need");
   await textHas("mat-order", new RegExp(`^${need} ft`), "minus our own");
   await h.shot("07-window-from-draft");
-  await closeSheet(p);
+  await pressEscUntilClosed(p, h.sheet());
   await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
 
   // 8. sent: «В заказе PO-…», and «Заказать» makes no second order
