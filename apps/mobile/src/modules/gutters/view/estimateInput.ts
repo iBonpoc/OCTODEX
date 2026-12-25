@@ -61,7 +61,7 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     ? sheetPage(pageIdOf(m.id), tc("mod.gutters.pdf.title"), blueprint(drawing, tc, { company: company.name, address: where, date: today, rough: m.accuracy !== "tape", fmt, rules: toRulesOverride(settings) }, DP.pageW))
     : undefined;
   // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
-  const appendix = readUse(settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tc, ps, fmt) ?? null : null;
+  const appendix = readUse(settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tc, ps, fmt, drawing.runs) ?? null : null;
   return makeEstimate(store, {
     m,
     elements,

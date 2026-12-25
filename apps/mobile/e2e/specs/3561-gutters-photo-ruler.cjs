@@ -1,13 +1,15 @@
 /**
  * e2e 3561 — the ruler of a picture: the ways round the straight one (#3557, founder 25.12; DS §19а «Снимок сразу на холсте»). Every view.
  * - a wall's length entered by hand changes that wall alone and stays when the ruler is corrected; the corner still meets;
+ * - the corner of a wall read off the photo: «Раскрой» says «≈»; from 820 «Длина верна» in the column — measured (review of #5363);
+ * - the ruler's ends too near each other: said in the window, «Готово» loses neither the number nor the points;
  * - ready lines first, the picture after: the same ruler, the lines stay exactly as they are; «Слои» only hide the photo;
  * - a wall's window: «Применить» with the number as it is — measured, no «≈»; «Другое фото» over traced walls asks what of them, «Вернуть» brings all back;
  * - a photo that is not on this phone yet: said, no line is taken;
  * - «Другое фото»: the new picture asks its ruler at once, no screens between, the lines stay; «Вернуть» → the picture before and its ruler;
  * - a phone with its keyboard up: the line asked about is in sight between the window and the keyboard.
  */
-const { enableGutters, pressUndo, sheetGone, skipLength } = require("../gutters.cjs");
+const { doubleTap, enableGutters, pressUndo, sheetGone, skipLength } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
@@ -56,6 +58,16 @@ exports.run = async (h) => {
   h.expect(a.geom.b.join() === b.geom.a.join(), "the corner meets");
   await sheetGone(p);
 
+  // the corner of the two: the piece read off the photo is not cut by as if measured
+  await stands();
+  await doubleTap(p, ...(await where(190, 90)));
+  await tid("corner-cut").waitFor({ timeout: 5000 });
+  const cuts = (await tid("corner-cut").innerText()).replace(/\u00a0/g, " ");
+  h.expect((cuts.match(/≈/g) || []).length === 2 && cuts.includes("Длины сняты по фото, приблизительно"), "«≈» at both lengths of the photo's piece, none at the measured one: " + cuts);
+  await h.shot("0-corner");
+  await pressEscUntilClosed(p);
+  await sheetGone(p);
+
   // the other wall let go as it is: «Применить» — measured, «≈» goes
   if (h.layout.width === 390) {
     await stands();
@@ -68,6 +80,17 @@ exports.run = async (h) => {
     await tid("quick-length-apply").click();
     await winGone();
     await waitFor(async () => (await top()).geom.lengthIn === l0 && !/≈/.test(await labels()), "measured: the same length, no «≈»: " + (await labels()));
+    await sheetGone(p);
+  } else {
+    await stands();
+    await p.mouse.click(...(await label(/≈/)));
+    await tid("attr-length-sure").waitFor({ timeout: 5000 });
+    await h.shot("0-wall");
+    const l0 = Math.round(len(await top()));
+    await tid("attr-length-sure").getByRole("button").click();
+    await waitFor(async () => (await top()).geom.lengthIn === l0 && !/≈/.test(await labels()), "«Длина верна»: the same length, measured: " + (await labels()));
+    h.expect((await tid("attr-length-sure").count()) === 0, "nothing more to say of it");
+    await tid("attrs-close").click().catch(() => {});
     await sheetGone(p);
   }
 
@@ -143,6 +166,41 @@ exports.run = async (h) => {
   h.expect(JSON.stringify((await runs(two)).map((e) => e.geom)) === line, "the line stays");
   await pressUndo(p, "Фото заменено");
   await waitFor(async () => (await row(two))?.underlay?.photoId === id0 && /Линейка 40′/.test(await labels()), "«Вернуть»: the picture before and its ruler");
+  await sheetGone(p);
+
+  // the ruler's points too near each other (a deep zoom): said in the window, nothing is lost; an end moved off — taken
+  await open();
+  await pickShot();
+  await stands();
+  const Z = await where(120, 440);
+  await p.mouse.move(...Z);
+  await p.keyboard.down("Control");
+  // the least line is a quarter inch of the sheet, a 72nd of this photo's width: more than the 40 px between the two taps, less than the 140 after the pull
+  const least = async () => Math.hypot(...(await Promise.all([where(0, 440), where(240, 440)])).reduce(([x, y], [u, v]) => [u - x, v - y])) / 72;
+  await waitFor(async () => { if ((await least()) > 60) return true; await p.mouse.wheel(0, -60); return false; }, "zoomed in");
+  await p.keyboard.up("Control");
+  h.expect((await least()) < 120, "not farther than needed: " + (await least()));
+  await stands();
+  await p.mouse.click(Z[0] - 20, Z[1]);
+  await tid("draw-aim-a").waitFor({ timeout: 5000 });
+  await p.mouse.click(Z[0] + 20, Z[1]);
+  await win();
+  await stillWin();
+  await tid("quick-length-stop").waitFor({ timeout: 5000 });
+  await tid("quick-length-ft").locator("input").fill("40");
+  await tid("quick-length-apply").click();
+  h.expect((await tid("quick-length-stop").innerText()).includes("Точки слишком близко") && (await tid("quick-length-ft").locator("input").inputValue()) === "40" && (await p.getByTestId("draw-ruler").count()) === 1, "said; the number and the points stay");
+  await h.shot("4-too-close");
+  const eb = await tid("plan-ruler-end-b").boundingBox();
+  await p.mouse.move(eb.x + eb.width / 2, eb.y + eb.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(eb.x + eb.width / 2 + i * 10, eb.y + eb.height / 2);
+  await p.mouse.up();
+  await waitFor(async () => (await tid("quick-length-stop").count()) === 0, "an end moved off: nothing to say");
+  await tid("quick-length-apply").click();
+  if (await tid("quick-length-doubt").count()) await tid("quick-length-apply").click();
+  await winGone();
+  await waitFor(async () => (await g()).measurements.some((m) => m.underlay?.scale?.lengthIn === 480 && m.id !== two), "the length is taken");
   await sheetGone(p);
 
   // the line asked about is in sight, with the keyboard up too (a phone's browser: the visual viewport is less than the window)

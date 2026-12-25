@@ -42,6 +42,9 @@ export const ofMeasurement = (l: { source?: unknown }, measurementId: string) =>
 };
 const hasLinesOf = (e: Estimate, measurementId: string) => !!e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)));
 
+/** every estimate with this measurement's lines, whatever its status */
+export const estimatesOf = (db: Pick<DB, "estimates">, measurementId: string): Estimate[] => db.estimates.filter((e) => hasLinesOf(e, measurementId));
+
 /** the measurement's estimate: the newest open one with its lines, else the newest signed one; a declined one never */
 /** a signed estimate (awaiting countersign or approved) stands on this measurement — it can not be deleted (П24 Б6) */
 export const signedOn = (db: Pick<DB, "estimates">, measurementId: string) => db.estimates.some((e) => SIGNED.has(e.status) && hasLinesOf(e, measurementId));

@@ -13,7 +13,7 @@
 import type { History } from "./edit";
 import { LEN_UNITS, type LenUnit } from "./format";
 import { setLength } from "./edit";
-import { apply, calibrate, invert, straighten, type H, type Paper, type Pt, type Underlay } from "./underlay";
+import { apply, calibrate, invert, MIN_CALIBRATION_PAPER_IN, straighten, type H, type Paper, type Pt, type Underlay } from "./underlay";
 import { boxCorners, planArea, UNDERLAY_BOX } from "./underlayPlace";
 import { drawnLengthIn, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
@@ -115,6 +115,16 @@ export function putScale(u: Underlay | null | undefined, scale: NonNullable<Unde
   const per = l && calibrate(scale.a, scale.b, scale.lengthIn);
   if (!u || !l || !per) return null;
   return { underlay: withAt({ ...u, scale }, placeAt(u, l.size, per)), k: ownOf(u) ? 1 : per / l.per, at: l.at };
+}
+
+/** the ruler's points stand so near each other that a pixel of the photo is the scale: no length is taken from them, the window says so (review of #5363 №3).
+ *  The limit is of the PHOTO, not of the screen — `MIN_CALIBRATION_PAPER_IN` is 13 px of a tall screenshot kept at 945 × 2048, 21 px of a 4:3 photo: a map's small bar
+ *  brought near by a zoom goes in; under it a pixel at each end is a tenth of the length, and no zoom helps */
+export function tooClose(u: Underlay | null | undefined, line: { a: P; b: P } | null | undefined): boolean {
+  const l = line && traced(u) ? lie(u) : null;
+  if (!l || !line) return false;
+  const [a, b] = [fine(sheetAt(l, line.a)), fine(sheetAt(l, line.b))];
+  return Math.hypot(a[0] - b[0], a[1] - b[1]) < MIN_CALIBRATION_PAPER_IN;
 }
 
 /** a picture of a house is not narrower than this, nor wider: a ruler that makes it so is asked about once more (a slip: 6 for 60, inches for feet) */

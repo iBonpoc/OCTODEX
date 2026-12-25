@@ -16,7 +16,7 @@ import type { NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
 import { calibrate, type Pt } from "../src/modules/gutters/canvas/underlay";
 import { planBounds } from "../src/modules/gutters/canvas/underlayPlace";
 import { gutterData, K, removePlan, setUnderlay } from "../src/modules/gutters/data";
-import { putPlan } from "../src/modules/gutters/draw/planBegin";
+import { putPlan, takePhotoOff } from "../src/modules/gutters/draw/planBegin";
 import type { ModuleStore } from "../src/modules/registry";
 import { runLengthIn, type DrawnRun } from "../src/modules/gutters/geometry";
 
@@ -27,7 +27,7 @@ const U = { photoId: PLAN, ...shotSheet(9 / 19.5)!, scale: null };
 
 /** a store as a screen holds it: `db` is the copy of the render — it does not change under the hand (the live one is `now()`) */
 function screenStore(active = true) {
-  let live = { moduleData: { gutters: { measurements: [], elements: [] } }, leads: [], files: [] } as unknown as DB;
+  let live = { moduleData: { gutters: { measurements: [], elements: [] } }, leads: [], files: [], estimates: [] } as unknown as DB;
   const ops: { kind: string; payload: Record<string, unknown> }[] = [];
   const moduleOp: ModuleStore["moduleOp"] = (_m, ch) => {
     if (!active) return null;
@@ -37,8 +37,9 @@ function screenStore(active = true) {
     return markUndo(() => ((live = before), true));
   };
   const undoTogether: ModuleStore["undoTogether"] = (parts) => markUndo(() => (parts.slice().reverse().forEach((u) => u?.()), true));
-  return { ops, now: () => live, render: (): ModuleStore => ({ db: live, moduleOp, undoTogether }) };
+  return { ops, now: () => live, set: (f: (d: DB) => DB) => void (live = f(live)), render: (): ModuleStore => ({ db: live, moduleOp, undoTogether }) };
 }
+const ME = { role: "owner", me: "u1" };
 const put = (s: ReturnType<typeof screenStore>, x: object = {}) => putPlan(s.render(), { measurementId: "m1", uri: "blob:x", at: "2026-12-25T01:00:00Z", underlay: U, fresh: { m: M, newDefaults: ND }, ...x });
 
 describe("the plan of a drawing with no line", () => {
@@ -90,12 +91,50 @@ describe("the plan of a drawing with no line", () => {
     const s = screenStore();
     await put(s);
     const full = s.now();
-    const undo = removePlan(s.render(), "m1");
+    const undo = takePhotoOff(s.render() as never, "m1", ME);
     // nothing else was in it: no empty draft is left (review B7)
     expect(gutterData(s.now()).measurements).toEqual([]);
     expect(s.now().files).toEqual([]);
     undo!();
     expect(s.now()).toEqual(full);
+  });
+  // review of #5363 №1: «Убрать фото» took the whole measurement away in silence whenever this phone saw no line in it
+  const onlyPhoto = (s: ReturnType<typeof screenStore>) => {
+    const undo = takePhotoOff(s.render() as never, "m1", ME)!;
+    const kept = [gutterData(s.now()).measurements.map((m) => [m.id, m.underlay]), s.now().files, s.ops.some((o) => o.kind === K.mRemove)];
+    undo();
+    return kept;
+  };
+  const LEFT = [[["m1", undefined]], [], false];
+  it("«Убрать фото»: an estimate stands on the measurement, signed, a draft or declined — only the photo goes", async () => {
+    for (const status of ["approved", "signed_pending_countersign", "sent", "draft", "declined"]) {
+      const s = screenStore();
+      await put(s);
+      s.set((d) => ({ ...d, estimates: [{ id: "e1", status, number: "EST-1", createdBy: "u1", doc: { options: [{ id: "o", lines: [{ id: "l", source: { module: "gutters", measurementId: "m1", key: "gutter" } }] }] } }] }) as never);
+      expect([status, onlyPhoto(s)]).toEqual([status, LEFT]);
+    }
+  });
+  it("«Убрать фото»: another phone traced the walls and this one has not got them yet — only the photo goes", async () => {
+    // the measurement came with its photo and its ruler from the other phone
+    const s = screenStore();
+    s.set((d) => ({ ...d, moduleData: { gutters: { measurements: [{ ...M, id: "m1", underlay: { ...U, trace: true, scale: { a: [2, 3], b: [14, 3], lengthIn: 720 } } }], elements: [] } }, files: [{ id: PLAN, measurementId: "m1", kind: "photo" }] }) as never);
+    expect(onlyPhoto(s)).toEqual(LEFT);
+    // made here, but its ruler is set: from then on anybody may trace over it
+    const mine = screenStore();
+    await put(mine);
+    setUnderlay(mine.render(), "m1", { ...U, scale: { a: [2, 3], b: [14, 3], lengthIn: 720 } });
+    expect(onlyPhoto(mine)).toEqual(LEFT);
+  });
+  it("«Убрать фото»: the measurement was there before the photo, or has another photo — only this photo goes", async () => {
+    const was = screenStore();
+    was.set((d) => ({ ...d, moduleData: { gutters: { measurements: [{ ...M, id: "m1" }], elements: [] } } }) as never);
+    await put(was, { fresh: undefined });
+    expect(onlyPhoto(was)).toEqual(LEFT);
+    const two = screenStore();
+    await put(two);
+    two.set((d) => ({ ...d, files: [...d.files!, { id: "f2", measurementId: "m1", kind: "photo" }] }) as never);
+    takePhotoOff(two.render() as never, "m1", ME);
+    expect([gutterData(two.now()).measurements.length, two.now().files!.map((x) => x.id)]).toEqual([1, ["f2"]]);
   });
   it("a wrong plan or a module that is off leaves nothing behind", async () => {
     for (const [s, x] of [[screenStore(), { underlay: { ...U, more: "x".repeat(5000) } }], [screenStore(), { underlay: { ...U, corners: [] } }], [screenStore(false), {}], [screenStore(), { fresh: undefined }]] as const) {

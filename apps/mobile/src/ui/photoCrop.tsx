@@ -104,7 +104,7 @@ export function PhotoCrop({ uri, title, hint, onCancel, onDone, onBroken, busy, 
   };
   const dim = (k: string, s: { left: number; top: number; width: number; height: number }) => <View key={k} pointerEvents="none" style={{ position: "absolute", backgroundColor: c.scrim, ...s }} />;
   return (
-    <FullscreenOverlay visible={!!uri} onClose={onCancel} testID="photo-crop">
+    <FullscreenOverlay visible={!!uri} /* «Назад» and Esc wait as «Отмена» does: the photo is being put */ onClose={() => { if (!busy) onCancel(); }} testID="photo-crop">
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + space[4], paddingBottom: ins.bottom + space[4], paddingLeft: ins.left + space[4], paddingRight: ins.right + space[4], gap: space[4] }}>
         <View style={{ gap: space[1], alignItems: "center" }}>
           <T v="heading" w="semibold" center>{title}</T>

@@ -4,12 +4,14 @@
  * - the points: «Поставьте первую точку» → «Поставьте вторую точку» → the length; no line before a touch; the finger down moves its point, the loupe
  *   beside it, on the other side at the screen's edge, gone at the lift; two fingers put no point; a mouse has no loupe;
  * - «9 м» is entered in metres: the ruler says so, the walls after it are in feet;
+ * - «Готово» pressed and Esc («Назад») while the photo is being cut: the crop stays till the photo is on the canvas (review of #5363 №5);
  * - a wall under a finger has the loupe too; «⋯ → Убрать фото» → «Обвести по фото» is in sight again at once;
  * - a frame of 12 MP on a slow network goes through and is kept small; a file that does not open, a photo that could not be made ready and one the
  *   cloud refused say so with the way out.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { enableGutters, sheetGone } = require("../gutters.cjs");
+const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
@@ -126,7 +128,16 @@ exports.run = async (h) => {
   // off and on again
   await h.go("/module/gutters/draw");
   await newCanvas();
-  await pickShot();
+  await p.evaluate(() => { const to = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (cb, ...a) { to.call(this, (b) => { globalThis.__cut = () => cb(b); }, ...a); }; globalThis.__cutFast = () => { HTMLCanvasElement.prototype.toBlob = to; globalThis.__cut(); }; });
+  await choose(start);
+  await tid("photo-crop-frame").waitFor({ timeout: 8000 });
+  await tid("photo-crop-done").getByRole("button").click();
+  await p.waitForFunction(() => !!globalThis.__cut, null, { timeout: 8000 });
+  const closed = await waited(pressEscUntilClosed(p, tid("photo-crop"), { tries: 2, timeout: 1000 }));
+  h.expect(!closed && (await tid("photo-crop-frame").count()) === 1 && (await p.getByTestId("draw-plan").count()) === 0, "Esc while the photo is being cut does not close it");
+  await p.evaluate(() => globalThis.__cutFast());
+  await tid("photo-crop").waitFor({ state: "detached", timeout: 8000 });
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "then the photo is on the canvas");
   await stands();
   await menu("Убрать фото");
   await tid("draw-plan-start").waitFor({ timeout: 5000 });

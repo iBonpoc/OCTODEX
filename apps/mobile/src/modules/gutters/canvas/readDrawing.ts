@@ -4,10 +4,18 @@
  * and is not scaled twice. Every reader of a drawing takes it from here, not from the rows alone. Pure.
  */
 import type { Drawing } from "../geometry";
-import { fromElements, type ElementRow, type MeasurementRow } from "./model";
+import { fromElements, toElements, type ElementRow, type MeasurementRow } from "./model";
 import { follow } from "./planSide";
 
 export const drawnNow = (m: Pick<MeasurementRow, "underlay"> | null | undefined, rows: readonly ElementRow[]): Drawing => follow(fromElements(rows), m?.underlay);
+
+/** the rows themselves as `drawnNow` reads them — for a copy that leaves the photo behind; nothing moved — the very rows. Only the places are new: what a newer version keeps in a row stays */
+export function rowsNow(m: Pick<MeasurementRow, "underlay"> | null | undefined, rows: readonly ElementRow[]): readonly ElementRow[] {
+  const was = fromElements(rows), now = follow(was, m?.underlay);
+  if (now === was) return rows;
+  const geom = new Map(toElements(now, "").map((e) => [e.id, e.geom]));
+  return rows.map((e) => ({ ...e, geom: geom.get(e.id) ?? e.geom }));
+}
 
 /** the same by the measurement's id */
 export const drawingOf = (g: { measurements: readonly MeasurementRow[]; elements: readonly ElementRow[] }, id: string): Drawing =>

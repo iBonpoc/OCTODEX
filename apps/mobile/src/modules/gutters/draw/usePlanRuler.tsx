@@ -14,7 +14,7 @@ import { useToast } from "@/ui/overlays";
 import { aimAt, type Aim } from "../canvas/aim";
 import { fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import type { History } from "../canvas/edit";
-import { mapHistory, oddWidth, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, traced } from "../canvas/planSide";
+import { mapHistory, oddWidth, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced } from "../canvas/planSide";
 import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
 import type { Underlay } from "../canvas/underlay";
@@ -151,6 +151,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     const w = oddWidth(plan, lengthIn, line ?? undefined);
     return w === null ? null : t("mod.gutters.plan.ruler.doubt", { len: rulerLen(t, lengthIn, unitNow), w: fmtLen(Math.round(w), fmt) });
   };
+  /** the points say no scale: said while they stand so, the number and the points stay */
+  const stop = asked && tooClose(plan, asked) ? { text: t("mod.gutters.plan.ruler.close"), label: t("mod.gutters.plan.ruler.again") } : null;
   const close = () => { setLine(null); setKnown(null); setFirst(null); setAim(null); setSide(null); setFix(false); setBottom(0); };
   const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFirst(null); setAim(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
   // another picture: its points are not this one's
@@ -179,7 +181,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
           fmt={unitNow}
           onUnit={setUnit}
           start={waits ? (known ?? undefined) : has?.lengthIn}
-          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt }}
+          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt, stop }}
           onLength={enter}
           onDone={close}
           onCancel={close}

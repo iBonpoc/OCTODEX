@@ -248,7 +248,7 @@ const barOf = (pre: string, runId: string) => `${pre}-${runId.replace(/[^a-zA-Z0
  * number pad, the last field's return key applies. A wrong part is named under the fields and «Применить» waits.
  * «Отменить» (or a tap outside) takes a new gutter away — the screen shows «Gutter удалён · Вернуть» (#3881).
  */
-export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3557: the window asks the length of the picture's ruler — its own title, the line under the fields; `blank` — no length yet */ ask?: { title: string; note: string; need: string; blank: boolean; /** the length is not believable — what it makes, asked in the same window; the second «Готово» takes it */ doubt: (lengthIn: number) => string | null; /** grows — the fields take the focus again (an end of the line let go) */ focusN: number }; /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
+export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3557: the window asks the length of the picture's ruler — its own title, the line under the fields; `blank` — no length yet */ ask?: { title: string; note: string; need: string; blank: boolean; /** the length is not believable — what it makes, asked in the same window; the second «Готово» takes it */ doubt: (lengthIn: number) => string | null; /** grows — the fields take the focus again (an end of the line let go) */ focusN: number; /** the line can not be measured as it stands: said, «Готово» waits */ stop: { text: string; /** the points put anew */ label: string } | null }; /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
   const { t } = useI18n();
   const drawn = ask?.blank ? 0 : (start ?? drawnLengthIn(run));
   const e = useLenEntry({ start: drawn, unit0: fmt, firstOpen: start === undefined, onUnit, blank0: ask?.blank });
@@ -270,6 +270,7 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
   const odd = ask && e.good !== null ? ask.doubt(e.good) : null;
   const [asked, setAsked] = useState<string | null>(null); // what was asked: another number or the line moved — asked again
   const apply = () => {
+    if (ask?.stop) return;
     if (missing) { setPressed(true); e.focus(e.fields[0]!); return; }
     if (odd && asked !== odd) return setAsked(odd);
     if (keep(true)) onDone();
@@ -282,7 +283,8 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
     <View testID="quick-length" style={{ gap: space[3], flexShrink: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
         <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{ask?.title ?? t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} noTape={!!ask} need={ask && pressed && e.blank ? ask.need : undefined} note={ask ? ask.note : run.byPhoto && typedNow === null ? t("mod.gutters.plan.ruler.wall") : fromDrawing ? t(k("drawnNote")) : undefined} />
-        {odd && asked === odd ? <StatusNote testID="quick-length-doubt" tone="warn" action={{ label: t("mod.gutters.plan.ruler.fix"), testID: "quick-length-fix", onPress: () => e.focus(e.fields[0]!) }}>{odd}</StatusNote> : null}
+        {ask?.stop ? <StatusNote testID="quick-length-stop" tone="warn" action={{ label: ask.stop.label, testID: "quick-length-again", onPress: onCancel }}>{ask.stop.text}</StatusNote> : null}
+        {!ask?.stop && odd && asked === odd ? <StatusNote testID="quick-length-doubt" tone="warn" action={{ label: t("mod.gutters.plan.ruler.fix"), testID: "quick-length-fix", onPress: () => e.focus(e.fields[0]!) }}>{odd}</StatusNote> : null}
         {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7).
             #4163 (founder 10.12: «надпись по рисунку — что она значит?»): no row «По рисунку 14′ 8″» repeating the fields — the line under them says it */}
         {onMore ? (
@@ -324,6 +326,10 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
   return (
     <>
       <LengthBody e={e} id="attr-length" title={<T v="caption" tone="mut" w="semibold" style={{ flexShrink: 1 }}>{t(k("length"))}</T>} onLast={done} autoFocus={false} barID={barID} note={note} />
+      {/* #3557: the number read off the photo is right — said by a press, it is measured now and «≈» goes (in the window «Применить» does it) */}
+      {run.byPhoto && e.good !== null ? (
+        <View testID="attr-length-sure" style={{ alignSelf: "flex-start" }}><Button size="sm" variant="secondary" label={t("mod.gutters.plan.sure")} onPress={() => onLength(e.good!)} /></View>
+      ) : null}
       <Bar e={e} barID={barID} onLast={done} />
     </>
   );

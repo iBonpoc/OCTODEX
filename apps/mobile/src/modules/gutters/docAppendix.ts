@@ -16,7 +16,8 @@ import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { drawingOf, rowsIn } from "./canvas/readDrawing";
-import { toMeasurement } from "./geometry";
+import { toMeasurement, type DrawnRun } from "./geometry";
+import { aboutOf } from "./photoParts";
 import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
@@ -30,15 +31,16 @@ type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measurementId}`;
 
 /** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price */
-export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): DocAttachPage | undefined {
+export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** the gutters drawn: read off a photo — «≈» at their feet and one line (#3557) */ runs: readonly DrawnRun[] = []): DocAttachPage | undefined {
   // materials only: the work (install, haul) is the estimate's lines, never a part that goes on the house
-  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt)
+  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt, aboutOf(runs))
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.buy) }))
     .filter((g) => g.rows.length);
   if (!groups.length) return undefined;
   return {
     id,
     title: t("mod.gutters.docAppx.title"),
+    ...(runs.some((r) => r.byPhoto) ? { note: t("mod.gutters.pdf.byPhoto") } : {}),
     w: 1,
     h: 1,
     items: [],
@@ -66,7 +68,7 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   return ids.flatMap((id) => {
     const d = drawingOf(g, id);
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts, fmt);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts, fmt, d.runs);
     return page ? [page] : [];
   });
 }

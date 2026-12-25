@@ -14,6 +14,7 @@ import type { DictKey } from "@/i18n";
 import { docPageLabel, type DocOpts } from "@/features/docPdf";
 import { esc, mapLink, sheetPage } from "@/features/docSheet";
 import type { PortalData } from "@/cloud/portal";
+import { aboutOf } from "../photoParts";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import type { Drawing } from "../geometry";
 import { blueprint } from "./blueprint";
@@ -99,7 +100,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .join("")}</table>`
     : "";
   const partsTable = crew && spec.parts.length
-    ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt)
+    ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt, aboutOf(x.drawing.runs))
         .map(
           // three groups (#1766, DS §8.14): the group's common properties once, then a row per part
           (g) =>

@@ -31,6 +31,7 @@ import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { liveUri } from "@/features/photoUri";
+import { rowsNow } from "./canvas/readDrawing";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
 import { hasAny, newDefaultsFit, newDefaultsFromJson, type NewDefaults } from "./canvas/toolDefaults";
 
@@ -334,7 +335,8 @@ export function copyRows(m: MeasurementRow, elements: readonly ElementRow[], new
 export function duplicateMeasurement(store: ModuleStore, ref: string, newId: () => string, now = () => new Date().toISOString()): { id: string; undo: GuardedUndo } | null {
   const v = measurementOf(gutterData(store.db), ref);
   if (!v) return null;
-  const c = copyRows(v.m, v.elements, newId);
+  // #3557: the copy has no photo to follow — it takes the lines where the ruler of now has them
+  const c = copyRows(v.m, rowsNow(v.m, v.elements), newId);
   const at = now();
   const undos: GuardedUndo[] = [];
   const put = (u: unknown) => {
@@ -478,15 +480,15 @@ export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null)
   return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
 }
 /** «Убрать план» (§8 №2, review of #4709 №3): the underlay AND its photo go together, and one «Вернуть» puts both back (a plan taken off
- *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null */
-export function removePlan(store: ModuleStore, ref: string): GuardedUndo | null {
+ *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null. `whole` — the empty measurement
+ *  the photo made goes with it: only `takePhotoOff` (draw/planBegin.ts) says so, never this phone's empty copy alone (review of #5363 №1) */
+export function removePlan(store: ModuleStore, ref: string, whole = false): GuardedUndo | null {
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   const photoId = m?.underlay?.photoId;
   if (!m || !photoId) return null;
   const a = setUnderlay(store, ref, null) as GuardedUndo | null; // null is never too big
   const b = (store.db.files ?? []).some((f) => f.id === photoId) ? removePhoto(store, photoId) : null;
-  // nothing but the picture was in it: it is no measurement — no empty draft is left behind (#3557; the first line drawn makes it again)
-  const bare = !gutterData(store.db).elements.some((e) => e.measurementId === ref) && !(store.db.files ?? []).some((f) => f.measurementId === ref && f.id !== photoId);
+  const bare = whole && !gutterData(store.db).elements.some((e) => e.measurementId === ref) && !(store.db.files ?? []).some((f) => f.measurementId === ref && f.id !== photoId);
   const c = bare ? removeMeasurement(store, ref) : null;
   return a || b ? undoAll(store, [a, b, c]) : null;
 }

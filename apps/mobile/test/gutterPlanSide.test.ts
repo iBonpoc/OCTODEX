@@ -6,16 +6,17 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 
+import { markUndo } from "../src/data/undo";
 import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { drawSnap, moveEnd, setLength, SNAP_PHOTO_DEG, swingEnd } from "../src/modules/gutters/canvas/edit";
 import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { anchor, follow, mapHistory, nearLine, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, waitingPlan } from "../src/modules/gutters/canvas/planSide";
-import { drawingOf, drawnNow } from "../src/modules/gutters/canvas/readDrawing";
+import { anchor, follow, mapHistory, nearLine, photoPoint, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, tooClose, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { drawingOf, drawnNow, rowsNow } from "../src/modules/gutters/canvas/readDrawing";
 import { buildScene } from "../src/modules/gutters/canvas/scene";
 import { underlayFits, underlayFromJson, type Pt, type Underlay } from "../src/modules/gutters/canvas/underlay";
 import { planBounds } from "../src/modules/gutters/canvas/underlayPlace";
-import { elementFromRow, elementToDb, latestFor } from "../src/modules/gutters/data";
+import { duplicateMeasurement, elementFromRow, elementToDb, latestFor } from "../src/modules/gutters/data";
 import { linesNowOf } from "../src/modules/gutters/estimateLink";
 import { runLengthIn, type Drawing, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 
@@ -185,6 +186,15 @@ describe("a picture put under ready lines", () => {
     expect(n.runs.slice(0, 2)).toEqual(lines.runs);
     expect(follow(n, again(u, 480))).toBe(n);
   });
+  it("the ruler's points too close are said, not lost in silence; a map's small bar found by a zoom goes in (review of #5363 №3)", () => {
+    const tall = waitingPlan(PLAN, shotSheet(1290 / 2796)!);
+    const line = (share: number) => ({ a: photoPoint(tall, [0.2, 0.9])!, b: photoPoint(tall, [0.2 + share, 0.9])! });
+    // a tall screenshot 1290 × 2796 kept at 945 × 2048: 2% of its width is a bar of 19 px — read to a pixel by a zoom
+    expect([tooClose(tall, line(0.02)), setRuler(tall, 120, line(0.02)) !== null]).toEqual([false, true]);
+    // 11 px: a pixel at each end is a fifth of the length — no zoom helps
+    expect([tooClose(tall, line(0.012)), setRuler(tall, 120, line(0.012))]).toEqual([true, null]);
+    expect(tooClose(tall, null)).toBe(false);
+  });
   it("another picture: what was traced on the first is a ready line for it", () => {
     const u = ruled(240);
     const d = add(EMPTY, u, TOP, RIGHT);
@@ -205,6 +215,19 @@ describe("two phones on one drawing", () => {
     expect(ends(mixed)).toEqual(ends(now));
     expect(follow(mixed, v)).toBe(mixed);
     expect(ends(drawingOf({ measurements: [{ id: "m", underlay: v }] as never, elements: old }, "m"))).toEqual(ends(now));
+  });
+  it("«Дублировать»: the copy has no photo to follow — it takes the lines as they stand now, the rest of the rows as it is", () => {
+    const old = toElements(d, "m").map((e) => ({ ...e, attrs: { ...e.attrs, later: 1 } }));
+    const ops: { kind: string; payload: { e?: (typeof old)[number] } }[] = [];
+    let db = { moduleData: { gutters: { measurements: [{ id: "m", label: null, status: "draft", propertyId: null, leadId: null, underlay: v }], elements: old } } } as never;
+    const store = { get db() { return db; }, moduleOp: (_m: string, c: { kind: string; payload: never; apply: (x: never) => never }) => { db = c.apply(db); ops.push(c); return markUndo(() => true); }, undoTogether: () => markUndo(() => true) };
+    let n = 0;
+    duplicateMeasurement(store as never, "m", () => `c${++n}`);
+    const rows = ops.flatMap((o) => (o.payload.e ? [o.payload.e] : []));
+    expect(fromElements(rows).runs.map((r) => [r.a, r.b])).toEqual(rescale(d, u, v).runs.map((r) => [r.a, r.b]));
+    expect(rows.every((e) => (e.attrs as { later?: number }).later === 1)).toBe(true);
+    // nothing to follow — the rows themselves
+    expect(rowsNow({ underlay: undefined }, old)).toBe(old);
   });
   it("both entered a length: the plan has one, both drawings are its", () => {
     const mine = rescale(d, u, again(u, 100));

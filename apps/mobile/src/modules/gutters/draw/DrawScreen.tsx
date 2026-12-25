@@ -89,7 +89,7 @@ import { fitDrawing, fitKey, frameView, keepFit, sidesKey } from "../canvas/fitD
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
-import { gutterData, measurementOf, photosOf, removePlan, retryPhoto, retryable, setNewDefaults, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
+import { gutterData, measurementOf, photosOf, retryPhoto, retryable, setNewDefaults, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds, underlayOpacityOf } from "../canvas/underlayPlace";
 import { Loupe, type LoupeRef } from "../canvas/Loupe";
@@ -100,6 +100,7 @@ import { askWalls, dropWalls } from "./otherPhoto";
 import { PlanStart } from "./PlanStart";
 import type { FreshDrawing } from "./planBegin";
 import { placeShot } from "./placeShot";
+import { takePhotoOff } from "./planBegin";
 import { planWaits, rulerUnit, anchor, nearLine, shownPlan, traced, tracedOver } from "../canvas/planSide";
 import { drawingOf, drawnNow } from "../canvas/readDrawing";
 import type { Underlay } from "../canvas/underlay";
@@ -118,7 +119,7 @@ import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { summaryOf } from "./summary";
 import { toastLane } from "./toastLane";
-import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
+import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
 import { buildScene, manyStories, showPlace, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
@@ -1906,7 +1907,7 @@ function DrawCanvas() {
     if (k === "photos") return setPhotoSheet(true);
     if (k === "dim") { setDimSide(photoSide()); return setDimOpen(true); }
     if (!m) return;
-    if (k === "planOff") { const u = removePlan(store, m.id); if (u) toast.show(t("mod.gutters.plan.removed"), u); return; }
+    if (k === "planOff") { const u = takePhotoOff(store as unknown as ModuleEstimateStore, m.id, who); if (u) toast.show(t("mod.gutters.plan.removed"), u); return; }
     flush();
     if (k === "client") setLinkSheet(true);
     else if (deleteBlock(store.db, m.id, who)) toast.show(t(deleteBlock(store.db, m.id, who) === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
