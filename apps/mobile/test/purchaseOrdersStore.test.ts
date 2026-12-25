@@ -57,7 +57,7 @@ import { DEFAULT_PO_TAX_PPM } from "@octo/estimating-engine";
 import { poToRow } from "../src/features/purchaseOrderRows";
 import { PermanentError } from "../src/cloud/ops";
 import type { RejectedOp } from "../src/data/outboxRejected";
-import { orderRejectedLines } from "../src/features/purchaseOrders";
+import { orderRejectedLines, orderUndoneLines } from "../src/features/purchaseOrders";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate, Job, PurchaseOrder } from "../src/data/types";
@@ -569,4 +569,204 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     expect(orders(r)).toEqual([]);
   });
+
+  // #5318: two phones sent one order. The other's (box 20) is on the server; this one, without a network, did more with its own
+  const PO1 = "00000000-0000-4000-8000-0000000007d1";
+  const PO2 = "00000000-0000-4000-8000-0000000007d2";
+  const lineOf = (po: string) => po.slice(0, -2) + (po === PO1 ? "e1" : "e2");
+  const draftOf = (id: string): PurchaseOrder => ({
+    id, supplierId: S1, status: "draft", revision: 0, fulfillment: "pickup", printPrices: false, createdAt: "2026-12-25T10:00:00Z", rowVersion: 2,
+    lines: [{ id: lineOf(id), position: 0, name: "Box (test)", qty: "5", unit: "box", receivedQty: "0", checkPack: false, costCents: 1234 }],
+  });
+  const byB = (more: Partial<PurchaseOrder> = {}): PurchaseOrder => ({ ...draftOf(PO1), status: "sent", revision: 1, sentAt: "2026-12-25T11:00:00Z", rowVersion: 5, lines: [{ ...draftOf(PO1).lines[0]!, qty: "20" }], ...more });
+  const one = (r: Root<P>, id = PO1) => orders(r).find((o) => o.id === id)!;
+  const withQty = (o: PurchaseOrder, qty: string): PurchaseOrder => ({ ...o, lines: o.lines.map((l) => ({ ...l, qty })) });
+  const queued = () => (JSON.parse(storage.get("octo.outbox.v1") ?? "[]") as { op: { k: string; id?: string; order?: PurchaseOrder } }[]).map((x) => `${x.op.k} ${(x.op.order?.id ?? x.op.id ?? "").slice(-2)}`);
+  const refusal = (hint: string) => new PermanentError("no", 400, "P0001", hint);
+  /** the server: PO1 is the other phone's (`hint`), anything else is taken; what went to it, by order */
+  const serve = async (hint = "po_sent_twice", rounds = 6) => {
+    const got: string[] = [];
+    for (let i = 0; i < rounds; i++) {
+      await tick();
+      for (const s of server.sends.splice(0)) {
+        const id = ((s.op.order as PurchaseOrder | undefined)?.id ?? s.op.id) as string;
+        got.push(`${s.op.k} ${id?.slice(-2)}`);
+        if (id === PO1 && got.filter((x) => x.endsWith("d1")).length === 1) s.d.reject(refusal(hint));
+        else s.d.resolve(undefined);
+      }
+    }
+    return got;
+  };
+  const offline = async () => {
+    const r = await signedIn({ purchaseOrders: [draftOf(PO1), draftOf(PO2)] });
+    valueOf(r).setOnline(false);
+    await settle();
+    return r;
+  };
+  const sendMine = async (r: Root<P>, qty = "7", id = PO1) => {
+    valueOf(r).savePurchaseOrder(withQty(one(r, id), qty));
+    expect(valueOf(r).sendPurchaseOrder(id)).toBe(true);
+    await settle();
+  };
+  const goOnline = async (r: Root<P>) => {
+    valueOf(r).setOnline(true);
+    await settle();
+  };
+  const cards = (r: Root<P>) => valueOf(r).rejectedOps.filter((x) => x.href === `/purchase-order/${PO1}`);
+  const undone = (r: Root<P>, now?: PurchaseOrder) => orderUndoneLines(now, cards(r)[0]!.orderUndone ?? {}, (k, p) => `${k} ${Object.values(p).join(" ")}`.trim());
+
+  it.each([1, 2])("sent twice, revision %i: the edits after the refused sending do not go over the other phone's order; the card has the last form", async (rev) => {
+    const r = await offline();
+    // no save of the draft before it: the sending is the first op
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toBe(true);
+    await settle();
+    if (rev === 2) valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    valueOf(r).savePurchaseOrder({ ...withQty(one(r), "9"), note: "Gate 12" });
+    await settle();
+    const undoLate = valueOf(r).savePurchaseOrder({ ...withQty(one(r), "8"), note: "Gate 14" }) as () => boolean | undefined;
+    await goOnline(r);
+    expect(await serve()).toEqual(["po.save d1"]);
+    expect(queued()).toEqual([]);
+    expect(cards(r)).toMatchObject([{ reason: "po_sent_twice", labelKey: "po.rej.sendTitle", orderEdit: { note: "Gate 14", lines: [{ qty: "8" }] } }]);
+    expect(cards(r)[0]!.orderUndone).toBeUndefined();
+    expect(JSON.stringify(cards(r))).not.toMatch(/1234|cents/i);
+    undoLate();
+    await settle();
+    expect(queued()).toEqual([]);
+    // the server's is read: now a new edit goes over it, knowingly
+    await readNow(r, { purchaseOrders: [byB()] });
+    expect(one(r)).toMatchObject({ rowVersion: 5, lines: [{ qty: "20" }] });
+    valueOf(r).savePurchaseOrder(withQty(one(r), "8"));
+    await tick();
+    expect(server.sends.map((x) => x.op)).toMatchObject([{ k: "po.save", order: { rowVersion: 6, sentAt: "2026-12-25T11:00:00Z", lines: [{ qty: "8" }] } }]);
+  }, 60000);
+  it("sent twice, then cancelled: the other phone's order is not cancelled; the card says the cancel is not done", async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await goOnline(r);
+    expect(await serve()).toEqual(["po.save d1"]);
+    expect(cards(r)).toMatchObject([{ reason: "po_sent_twice", labelKey: "po.rej.cancelTitle", orderUndone: { cancel: true } }]);
+    expect(undone(r, byB())).toEqual(["po.rej.undoneCancel"]);
+    expect(undone(r, byB({ status: "cancelled" }))).toEqual([]);
+  }, 60000);
+  it("sent twice, then «Получено»: nothing is marked in the other phone's order; the card says how much came; a marking taken back is not said", async () => {
+    const r = await offline();
+    await sendMine(r);
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "3" }]);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "7" }]);
+    await goOnline(r);
+    // the save of the draft goes by (this phone's sending carries it), the sending is refused
+    for (let i = 0; i < 2; i++) {
+      await tick();
+      const [s] = server.sends.splice(0);
+      if (s!.op.send) s!.d.reject(refusal("po_sent_twice"));
+      else s!.d.resolve(undefined);
+    }
+    expect(await serve()).toEqual([]);
+    expect(cards(r)).toMatchObject([{ labelKey: "po.rej.receiveTitle", orderEdit: { lines: [{ qty: "7" }] }, orderUndone: { received: [{ name: "Box (test)", qty: "7", unit: "box" }] } }]);
+    expect(undone(r, byB())).toEqual(["po.rej.undoneReceive", "po.rej.line Box (test) 7 box"]);
+    // he marked it again: said no more
+    expect(undone(r, byB({ lines: [{ ...byB().lines[0]!, receivedQty: "7" }] }))).toEqual([]);
+    root?.unmount();
+    storage.clear();
+    const r2 = await offline();
+    valueOf(r2).sendPurchaseOrder(PO1);
+    await settle();
+    const undo = valueOf(r2).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "3" }]) as () => unknown;
+    await settle();
+    undo();
+    await goOnline(r2);
+    expect(await serve()).toEqual(["po.save d1"]);
+    expect(cards(r2)[0]).toMatchObject({ labelKey: "po.rej.sendTitle" });
+    expect(cards(r2)[0]!.orderUndone).toBeUndefined();
+  }, 90000);
+  it("two orders in turn: only the refused one's ops leave, the other's go in their order", async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    valueOf(r).sendPurchaseOrder(PO2);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "3" }]);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO2, [{ id: lineOf(PO2), received: "5" }]);
+    await settle();
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
+    await settle();
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await goOnline(r);
+    expect(await serve("po_sent_twice", 8)).toEqual(["po.save d1", "po.save d2", "po.receive d2", "job.material undefined"]);
+    expect(cards(r)).toHaveLength(1);
+    expect(valueOf(r).rejectedOps).toHaveLength(1);
+  }, 90000);
+  it.each([["po_sent", "sent"], ["po_receiving", "partially_received"]])("a draft's save refused (%s), then a cancel: the order is not cancelled either", async (hint) => {
+    const r = await offline();
+    valueOf(r).savePurchaseOrder(withQty(one(r), "9"));
+    await settle();
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await goOnline(r);
+    expect(await serve(hint)).toEqual(["po.save d1"]);
+    expect(cards(r)).toMatchObject([{ reason: hint, labelKey: "po.rej.cancelTitle", orderEdit: { lines: [{ qty: "9" }] }, orderUndone: { cancel: true } }]);
+  }, 60000);
+  it("refused, the server's order is not read yet: a new edit, sending, marking or cancel goes nowhere, it is on the card", async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await goOnline(r);
+    expect(await serve("po_sent_twice", 2)).toEqual(["po.save d1"]);
+    valueOf(r).setOnline(false);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "5" }]);
+    await settle();
+    valueOf(r).savePurchaseOrder(withQty(one(r), "6"));
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toBe(false);
+    await settle();
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await settle();
+    expect(queued()).toEqual([]);
+    expect(cards(r)).toMatchObject([{ reason: "po_sent_twice", labelKey: "po.rej.receiveTitle", orderUndone: { cancel: true, received: [{ qty: "5" }] } }]);
+    // a form still open from that version, saved after the read: not over the other phone's order either
+    const form = { ...one(r), note: "old form" };
+    await goOnline(r);
+    await readNow(r, { purchaseOrders: [byB()] });
+    valueOf(r).savePurchaseOrder(form);
+    await settle();
+    expect(queued()).toEqual([]);
+    expect(one(r).note).toBeUndefined();
+    expect(cards(r)).toMatchObject([{ reason: "po_sent_twice", orderEdit: { note: "old form" }, orderUndone: { received: [{ qty: "5" }] } }]);
+  }, 60000);
+  it("the app closed at any moment of it: the ops are all there or none is, and none only with the card on the device; opened again — one card, nothing goes", async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "3" }]);
+    await settle();
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await settle();
+    expect(queued()).toHaveLength(3);
+    const seen: Map<string, string>[] = [];
+    const set = storage.set.bind(storage);
+    storage.set = (k, v) => {
+      set(k, v);
+      seen.push(new Map(storage));
+      return storage;
+    };
+    await goOnline(r);
+    await serve();
+    storage.set = set;
+    const at = (m: Map<string, string>) => [JSON.parse(m.get("octo.outbox.v1") ?? "[]").length, JSON.parse(m.get("octo.cloud.v1.rejected") ?? "[]").length].join();
+    expect([...new Set(seen.map(at))]).toEqual(["3,0", "3,1", "0,1"]);
+    // the worst of them: the card is kept, the ops are still there
+    root?.unmount();
+    storage.clear();
+    seen.find((m) => at(m) === "3,1")!.forEach((v, k) => set(k, v));
+    server.sends.length = server.loads.length = 0;
+    const again = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    expect(await serve()).toEqual(["po.save d1"]);
+    expect(queued()).toEqual([]);
+    expect(cards(again)).toMatchObject([{ labelKey: "po.rej.receiveTitle", orderUndone: { cancel: true, received: [{ qty: "3" }] } }]);
+  }, 90000);
 });

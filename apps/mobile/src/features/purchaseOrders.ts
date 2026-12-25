@@ -2,7 +2,7 @@
  * Purchase orders (docs/specs/37, SUP2): what a job needs to buy, grouped by supplier, in packs of the purchase unit;
  * the moves of an order; who may do what. Pure (no React). Quantities only through the engine (purchasePacks, sumQty).
  */
-import type { OrderEdit } from "@/data/outboxRejected";
+import type { OrderEdit, OrderUndone } from "@/data/outboxRejected";
 import { orderCostCents, orderNeed, packCostCents, packsToUnits, ppmToPctText, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
@@ -336,7 +336,15 @@ export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEd
     ...(edit.taxRatePpm !== undefined && now && edit.taxRatePpm !== poTaxPpm(now) ? [t("po.rej.tax", { v: ppmToPctText(edit.taxRatePpm) })] : []),
   ];
 }
-type OrderRejectedSay = (k: "po.rej.line" | "po.rej.lineOut" | "po.rej.note" | "po.rej.date" | "po.rej.supplier" | "po.rej.fulfillment" | "po.rej.deliverTo" | "po.rej.tax" | "po.noSupplier" | "po.fulfillment.delivery" | "po.fulfillment.pickup", p: Record<string, string>) => string;
+/** #5318: …and what he did after that and is not done: the cancel, the material that came — until the order says it is */
+export function orderUndoneLines(now: PurchaseOrder | undefined, undone: OrderUndone, t: OrderRejectedSay): string[] {
+  const left = (undone.received ?? []).filter((l) => !(Number(now?.lines.find((x) => x.id === l.id)?.receivedQty ?? 0) >= Number(l.qty)));
+  return [
+    ...(undone.cancel && now?.status !== "cancelled" ? [t("po.rej.undoneCancel", {})] : []),
+    ...(left.length ? [t("po.rej.undoneReceive", {}), ...left.map((l) => t("po.rej.line", { name: l.name, qty: l.qty, unit: l.unit }))] : []),
+  ];
+}
+type OrderRejectedSay = (k: "po.rej.undoneCancel" | "po.rej.undoneReceive" | "po.rej.line" | "po.rej.lineOut" | "po.rej.note" | "po.rej.date" | "po.rej.supplier" | "po.rej.fulfillment" | "po.rej.deliverTo" | "po.rej.tax" | "po.noSupplier" | "po.fulfillment.delivery" | "po.fulfillment.pickup", p: Record<string, string>) => string;
 
 /** the moves the office may make by hand (po_receive makes the receiving ones) */
 export const PO_MOVES: Record<PoStatus, PoStatus[]> = {

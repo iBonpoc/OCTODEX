@@ -164,7 +164,9 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     const order = { id: "po1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", note: "Gate", lines: [{ id: "l", position: 0, name: "Box", qty: "7", unit: "ea", receivedQty: "0", checkPack: false, costCents: 77 }] };
     const op = { k: "po.save", order, removedLineIds: [], send: true } as unknown as Op;
     expect(isOrderSaveRefused(op, "po_sent_twice")).toBe(true);
-    expect(isOrderSaveRefused(op, "po_receiving")).toBe(false);
+    // being received there: the same every time too, and what he did after it does not go alone
+    expect(isOrderSaveRefused(op, "po_receiving")).toBe(true);
+    expect(isOrderSaveRefused(op, "po_not_open")).toBe(false);
     const r = rejectedOf({ ...send, op } as OwnedItem, SERVER_TEXT, NOW, me, "po_sent_twice")!;
     expect(r).toMatchObject({ href: "/purchase-order/po1", labelKey: "po.rej.sendTitle", reason: "po_sent_twice", orderEdit: { note: "Gate", fulfillment: "pickup", lines: [{ name: "Box", qty: "7" }] } });
     expect(JSON.stringify(r)).not.toMatch(/77|cost/);

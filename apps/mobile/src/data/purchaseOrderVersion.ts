@@ -8,7 +8,7 @@
  * Pure: test/opsPurchaseOrderRepeat.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import type { PurchaseOrder, PurchaseOrderLine } from "./types";
+import type { DB, PurchaseOrder, PurchaseOrderLine } from "./types";
 import { PO_LINE_SNAPSHOT, poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable } from "@/features/purchaseOrders";
 
@@ -25,6 +25,16 @@ export function laterOrderOps(op: Op, behind: readonly Op[]): PoOp[] {
   const id = orderIdOf(op);
   return behind.filter((x): x is PoOp => isPoOp(x) && orderIdOf(x) === id);
 }
+
+/**
+ * #5318: the server refused this person's save or sending of the order (the store took it and what was built on it out of the queue): the phone
+ * still shows his version, the server has another one. Until it is read nothing made from it is written — the version says so (as
+ * estimateClient STALE_ROW); a read puts the server's.
+ */
+const UNREAD_ROW = -1;
+export const isUnreadOrder = (o: Pick<PurchaseOrder, "rowVersion"> | undefined): boolean => o?.rowVersion === UNREAD_ROW;
+export const withUnreadOrder = (d: DB, id: string): DB =>
+  d.purchaseOrders?.some((o) => o.id === id) ? { ...d, purchaseOrders: d.purchaseOrders.map((o) => (o.id === id ? { ...o, rowVersion: UNREAD_ROW } : o)) } : d;
 
 /** the version the order has right after the op (undefined — the phone did not know the version) */
 const versionAfter = (op: PoOp): number | undefined =>
