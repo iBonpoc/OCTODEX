@@ -109,7 +109,7 @@ exports.run = async (h) => {
   h.expect((await tid("quick-length-doubt").count()) === 0, "nothing is said while the number is typed");
   await tid("quick-length-apply").click();
   await tid("quick-length-doubt").waitFor({ timeout: 5000 });
-  h.expect(/^Линейка 1′: фото шириной 1′ \d+″\. Верно\?$/.test((await tid("quick-length-doubt").innerText()).trim().replace(/\u00a0/g, " ")), "what the photo would be: " + (await tid("quick-length-doubt").innerText()));
+  h.expect(/^Линейка 1′: фото шириной 1′ \d+″\. Верно\?\s*Исправить$/.test((await tid("quick-length-doubt").innerText()).trim().replace(/\u00a0/g, " ")), "what the photo would be: " + (await tid("quick-length-doubt").innerText()));
   h.expect((await row())?.underlay?.scale === null, "not taken yet");
   await h.shot("4c-doubt");
   await enter("60");

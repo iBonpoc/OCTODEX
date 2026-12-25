@@ -41,6 +41,8 @@ exports.photoKit = (h, SHOT = ROOF) => {
       const b = await tid(`photo-crop-${part}`).boundingBox();
       await finger([b.x + b.width / 2, b.y + b.height / 2], [b.x + b.width / 2 + dx, b.y + b.height / 2 + dy]);
     }
+    // the last step of the pull is drawn a frame later: read the frame once it has stood still for a few
+    await p.waitForFunction(() => { const b = document.querySelector('[data-testid="photo-crop-frame"]').getBoundingClientRect(), k = [b.x, b.y, b.width, b.height].join(); const w = (window.__crop = window.__crop?.k === k ? { k, n: window.__crop.n + 1 } : { k, n: 0 }); return w.n >= 6; }, null, { timeout: 5000 });
     const f = await tid("photo-crop-frame").boundingBox();
     const [W, H] = SHOT.px ?? [240, 520];
     pic = { x: ((f.x - whole.x) / whole.width) * W, y: ((f.y - whole.y) / whole.height) * H, w: (f.width / whole.width) * W, h: (f.height / whole.height) * H };

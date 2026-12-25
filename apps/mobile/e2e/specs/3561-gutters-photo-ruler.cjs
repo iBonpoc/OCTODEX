@@ -136,7 +136,7 @@ exports.run = async (h) => {
   // «Другое фото»
   const id0 = (await row(two)).underlay.photoId;
   h.expect((await tid("draw-plan-other").count()) === 0, "«Другое фото» is not in «Слои»: one place");
-  await pressEscUntilClosed(p, p.getByRole("menu").first());
+  await pressEscUntilClosed(p);
   await sheetGone(p);
   await otherPhoto();
   await waitFor(async () => { const u = (await row(two))?.underlay; return !!u && u.photoId !== id0 && u.scale === null; }, "the new picture, its ruler to be drawn");
