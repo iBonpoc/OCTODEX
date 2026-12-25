@@ -41,6 +41,17 @@ export type DocPrim =
   /** a text */
   | { t: "x"; x: number; y: number; s: string; fs: number; anchor?: DocAnchor };
 
+/**
+ * #5173: shapes of the company's OWN sheet (the crew's), never of a client's page: a box with a rounded corner («D1») and a bold word that
+ * may stand on it. `docPrim` — the filter of everything a client sees, the same on the server — does not know them: they drop there.
+ */
+export type OwnPrim =
+  | DocPrim
+  /** a box round its centre: filled with ink, or paper with an ink edge */
+  | { t: "b"; cx: number; cy: number; w: number; h: number; r: number; sw: number; fill: DocFill }
+  /** a bold word; `on` — what it stands on (on ink it is paper) */
+  | { t: "s"; x: number; y: number; s: string; fs: number; anchor?: DocAnchor; on?: DocFill };
+
 export interface DocAttachPage {
   /** the author's own key, unique in the document (a module: «<module>:<its id>») */
   id: string;
@@ -239,7 +250,7 @@ const n = (x: number) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : 0);
 /** the diamond's path: a square standing on its corner */
 export const diamondPath = (cx: number, cy: number, r: number) => `M${n(cx)} ${n(cy - r)}L${n(cx + r)} ${n(cy)}L${n(cx)} ${n(cy + r)}L${n(cx - r)} ${n(cy)}Z`;
 
-function primSvg(p: DocPrim): string {
+function primSvg(p: OwnPrim): string {
   switch (p.t) {
     case "l":
       return `<line x1="${n(p.x1)}" y1="${n(p.y1)}" x2="${n(p.x2)}" y2="${n(p.y2)}" stroke="${inkOf(p.ink)}" stroke-width="${n(p.sw)}" stroke-linecap="round"${
@@ -253,7 +264,16 @@ function primSvg(p: DocPrim): string {
       return `<rect x="${n(p.x)}" y="${n(p.y)}" width="${n(p.w)}" height="${n(p.h)}" fill="${P.paper}"/>`;
     case "x":
       return `<text x="${n(p.x)}" y="${n(p.y)}" font-size="${n(p.fs)}" text-anchor="${p.anchor ?? "middle"}" fill="${P.ink}">${esc(p.s)}</text>`;
+    case "b":
+      return `<rect x="${n(p.cx - p.w / 2)}" y="${n(p.cy - p.h / 2)}" width="${n(p.w)}" height="${n(p.h)}" rx="${n(p.r)}" fill="${fillOf(p.fill)}" stroke="${P.ink}" stroke-width="${n(p.sw)}"/>`;
+    case "s":
+      return `<text x="${n(p.x)}" y="${n(p.y)}" font-size="${n(p.fs)}" font-weight="700" text-anchor="${p.anchor ?? "middle"}" fill="${fillOf(p.on === "ink" ? "paper" : "ink")}">${esc(p.s)}</text>`;
   }
+}
+
+/** #5173: the company's own sheet (made by the app from its own drawing, never a client's page) as an SVG element */
+export function ownSheetSvg(sheet: { w: number; h: number; items: readonly OwnPrim[] }): string {
+  return `<svg viewBox="0 0 ${n(sheet.w)} ${n(sheet.h)}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">${sheet.items.map(primSvg).join("")}</svg>`;
 }
 
 /** the pages for the PDF: each from a new sheet — the title, the drawing, the note, the table; nothing when there are none */

@@ -354,7 +354,7 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
   it("#3247 a job: its measurement for the crew (the crew's papers at once); none and no estimate — a new one at the job's address; none but an estimate — nothing", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const data = { gutters: g([{ propertyId: "p1" }]) };
-    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m0&crew=1" })]);
+    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "crew", labelKey: "mod.gutters.crew.title", href: "/module/gutters/crew?job=j1" }), expect.objectContaining({ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m0&crew=1" })]);
     expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2" }, undefined, data)).toEqual([expect.objectContaining({ href: "/module/gutters/draw?property=p2" })]);
     expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2", estimateId: "e1" }, undefined, data)).toEqual([]);
   });

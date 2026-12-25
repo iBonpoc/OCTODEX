@@ -397,7 +397,7 @@ export default function JobScreen() {
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
   // DS §12.13.0 part 3 (#4015 PR 6): «Фото» and an add-on module's action (#3247) are made from the job — «＋», not the
   // head's row; the photo is taken on the visit (the next open one), with no visit — the job's photos
-  const modules = placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData);
+  const modules = placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId, estimate: db.estimates.find((e) => e.id === j.estimateId) } : {}), leadIds: db.leads.filter((l) => l.propertyId === j.propertyId).map((l) => l.id) }, undefined, store.db.moduleData);
   const createItems = [
     ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
     // #4140 (design-review): the camera step says what it takes — «Фото до» / «Фото после», as the visit's own button; else «Добавить фото»

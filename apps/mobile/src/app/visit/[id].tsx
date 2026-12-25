@@ -737,7 +737,7 @@ export default function VisitScreen() {
         {office ? <OfficeLocation v={v} geo={property?.geo} /> : null}
         <TechLocation v={v} geo={property?.geo} />
         {/* add-on modules' place (spec 33 П24 А7): nothing unless a module is switched on */}
-        <ModulePlaces place="visit" ctx={{ visitId: v.id, leadId: v.leadId, customerId: servable ? customer?.id : undefined, propertyId: property?.id }} />
+        <ModulePlaces place="visit" ctx={{ visitId: v.id, leadId: v.leadId, customerId: servable ? customer?.id : undefined, propertyId: property?.id, ...(job ? { jobId: job.id, ...(job.estimateId ? { estimateId: job.estimateId, estimate: db.estimates.find((e) => e.id === job.estimateId) } : {}) } : {}) }} />
         {job ? <NotesBlock subjectType="job" subjectId={job.id} /> : v.leadId ? <NotesBlock subjectType="lead" subjectId={v.leadId} /> : null}
         {/* #4259: «Связано» is in «⌄» */}
       </ObjectScreen>

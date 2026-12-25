@@ -8,14 +8,19 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { font, print as P, radius, space } from "@octo/design-tokens";
-import { clientPages, diamondPath, fillOf, inkOf, type DocPrim } from "./docPages";
+import { clientPages, diamondPath, fillOf, inkOf, type DocFill, type DocInk, type OwnPrim } from "./docPages";
+import { useTheme } from "@/theme/ThemeProvider";
 import { T } from "@/ui/primitives";
 import { Card } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useNestedRadius, useOuterNest } from "@/ui/nestedRadius";
 import { Collapsible } from "@/ui/collapsible";
 
-function Prim({ p }: { p: DocPrim }) {
+/** what the shapes are painted with: the white paper of a document, or the card of the screen (#5173) */
+interface Paint { ink: (k: DocInk) => string; fill: (k: DocFill) => string }
+const PAPER: Paint = { ink: inkOf, fill: fillOf };
+
+function Prim({ p, paint = PAPER }: { p: OwnPrim; paint?: Paint }) {
   switch (p.t) {
     case "l":
       return (
@@ -24,25 +29,48 @@ function Prim({ p }: { p: DocPrim }) {
           y1={p.y1}
           x2={p.x2}
           y2={p.y2}
-          stroke={inkOf(p.ink)}
+          stroke={paint.ink(p.ink)}
           strokeWidth={p.sw}
           strokeLinecap="round"
           {...(p.dash ? { strokeDasharray: [p.dash, p.dash] } : {})}
         />
       );
     case "c":
-      return <Circle cx={p.cx} cy={p.cy} r={p.r} fill={fillOf(p.fill)} stroke={P.ink} strokeWidth={p.sw} />;
+      return <Circle cx={p.cx} cy={p.cy} r={p.r} fill={paint.fill(p.fill)} stroke={paint.ink("ink")} strokeWidth={p.sw} />;
     case "d":
-      return <Path d={diamondPath(p.cx, p.cy, p.r)} fill={fillOf(p.fill)} stroke={P.ink} strokeWidth={p.sw} />;
+      return <Path d={diamondPath(p.cx, p.cy, p.r)} fill={paint.fill(p.fill)} stroke={paint.ink("ink")} strokeWidth={p.sw} />;
     case "r":
-      return <Rect x={p.x} y={p.y} width={p.w} height={p.h} fill={P.paper} />;
+      return <Rect x={p.x} y={p.y} width={p.w} height={p.h} fill={paint.fill("paper")} />;
     case "x":
       return (
-<SvgText x={p.x} y={p.y} fontSize={p.fs} fontFamily={font.families.regular} textAnchor={p.anchor ?? "middle"} fill={P.ink}>
+<SvgText x={p.x} y={p.y} fontSize={p.fs} fontFamily={font.families.regular} textAnchor={p.anchor ?? "middle"} fill={paint.ink("ink")}>
+          {p.s}
+        </SvgText>
+      );
+    case "b":
+      return <Rect x={p.cx - p.w / 2} y={p.cy - p.h / 2} width={p.w} height={p.h} rx={p.r} fill={paint.fill(p.fill)} stroke={paint.ink("ink")} strokeWidth={p.sw} />;
+    case "s":
+      return (
+        <SvgText x={p.x} y={p.y} fontSize={p.fs} fontFamily={font.families.bold} textAnchor={p.anchor ?? "middle"} fill={paint.fill(p.on === "ink" ? "paper" : "ink")}>
           {p.s}
         </SvgText>
       );
   }
+}
+
+/** #5173: the company's own sheet in the screen's colours (the ink on the card, both themes) — the crew's plan; as wide as its place */
+export function OwnSheet({ sheet, label, testID }: { sheet: { w: number; h: number; items: readonly OwnPrim[] }; label: string; testID?: string }) {
+  const { c } = useTheme();
+  const paint: Paint = { ink: (k) => (k === "mut" ? c.mut : c.ink), fill: (k) => (k === "ink" ? c.ink : c.surf) };
+  return (
+    <View testID={testID} accessible accessibilityRole="image" accessibilityLabel={label}>
+      <Svg viewBox={`0 0 ${sheet.w} ${sheet.h}`} width="100%" style={{ aspectRatio: sheet.w / sheet.h }}>
+        {sheet.items.map((p, i) => (
+          <Prim key={i} p={p} paint={paint} />
+        ))}
+      </Svg>
+    </View>
+  );
 }
 
 /** one sheet of shapes on white paper in both themes (a page's drawing; a module's own screen shows it too) — only what
