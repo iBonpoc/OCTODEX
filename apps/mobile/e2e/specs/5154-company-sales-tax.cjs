@@ -7,6 +7,7 @@
  * С4 КОГДА выключено ТОГДА ставка помнится, новая смета без строки, а сохранённая с налогом та же до цента и строку показывает.
  */
 const DB = "octo.db.v5";
+const { useFontScale } = require("../fontScale.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
@@ -86,6 +87,15 @@ exports.run = async (h) => {
   await newEstimate("Taxed work", 200);
   h.expect((await totals.sumIs(h, "est-tax-row", "$17.75")) === "$17.75", "С2: $200.00 × 8.875 % = $17.75");
   h.expect((await tid("est-tax-rate").locator("input").inputValue()) === "8.875", "С2: the company's rate in the field");
+  // the rate is seen whole (was «8.87»), a longer one too
+  const inp = tid("est-tax-rate").locator("input");
+  const cut = (el, k) => { el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * k}px`; const r = [el.scrollWidth, el.clientWidth]; el.style.fontSize = ""; return r; };
+  const whole = async (at, k, what) => { const [need, has] = await at.evaluate(cut, k); h.expect(need <= has, `С2: ${what} is seen whole (${need} of ${has})`); };
+  await whole(inp, 1, "8.875");
+  await inp.fill("10.875");
+  await whole(inp, 1, "10.875");
+  await inp.fill("8.875");
+  await inp.blur();
   await line.wholeBar(h);
   await h.expectText(/\$217\.75/, "С2: the total $217.75");
   await h.shot("estimate-on");
@@ -137,4 +147,15 @@ exports.run = async (h) => {
   await tid("co-sales-tax").click();
   await rate().waitFor({ timeout: 3000 });
   h.expect((await rate().inputValue()) === "8.875", "on again: the same rate");
+
+  // the phone's bigger text (1.25): the field grows with it (`ModeRow`), «10.875» is whole; the input's own text is not grown by
+  // fontScale.cjs, so it is grown here
+  await useFontScale(p, 1.25);
+  await h.go(`/estimate/new?id=${mine.id}`);
+  await tid("est-tax-row").waitFor({ timeout: 8000 });
+  const big = tid("est-tax-rate").locator("input");
+  await big.fill("10.875");
+  await whole(big, 1.25, "10.875 in the bigger text");
+  await big.scrollIntoViewIfNeeded();
+  await h.shot("big-text");
 };
