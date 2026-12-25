@@ -17,6 +17,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { CatalogPicker } from "@/features/estimatePickers";
 import { SupplierPicker } from "@/features/SupplierParts";
+import { isUnreadOrder } from "@/data/purchaseOrderVersion";
 import { canEditOrders, canReceive, fillCostsFromCatalog, isoDate, lineOfItem, linesEditable, linesWithoutCost, packCost, variantAsk, type VariantAsk, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
 import { poHtml } from "@/features/poPdf";
 import { poTaxPpm } from "@/features/purchaseOrderRows";
@@ -190,6 +191,10 @@ export default function PurchaseOrderScreen() {
   // edits and a draft behind: the edits are saved first, then it is counted again
   const saveAndRecount = () => {
     if (stopTyped("save")) return;
+    if (refused) {
+      keptInCard(refused);
+      return;
+    }
     store.savePurchaseOrder(o, basket);
     setTouched(false);
     setBasket([]);
@@ -279,15 +284,25 @@ export default function PurchaseOrderScreen() {
   // what was typed in its card and changes nothing — said so, and the screen shows the order as it is
   const gone = !!o && o.status === "draft" && found.status !== "draft";
   const goneWords = t(found.status === "sent" ? "stock90.goneSent" : found.status === "cancelled" ? "stock90.goneCancelled" : "stock90.goneReceiving");
-  const openAsItIs = () => {
+  const openAsItIs = () => keptInCard(goneWords);
+  // …the server refused this person's last change and its order is not read yet (isUnreadOrder), or the form was opened on one sending and
+  // another phone's is here now: nothing is done with it — said, with why; the store keeps what was wanted in its card
+  const unread = isUnreadOrder(found);
+  const otherSending = !!o && o.status === "sent" && found.status === "sent" && !!o.sentAt && !!found.sentAt && Date.parse(o.sentAt) !== Date.parse(found.sentAt);
+  const refused = unread ? t("stock90.unread") : otherSending ? t("stock90.otherSent") : undefined;
+  const keptInCard = (words: string) => {
     store.savePurchaseOrder(o, basket);
     setTouched(false);
     setBasket([]);
-    toast.show(goneWords);
+    toast.show(words);
   };
   const save = () => {
     if (gone) {
       openAsItIs();
+      return;
+    }
+    if (refused) {
+      keptInCard(refused);
       return;
     }
     // a sent order's edits, and it is being received or cancelled meanwhile: nothing is written — never «Заказ сохранён»
@@ -309,6 +324,13 @@ export default function PurchaseOrderScreen() {
   const send = () => {
     if (gone) {
       openAsItIs();
+      return;
+    }
+    if (refused) {
+      if (dirty) keptInCard(refused);
+      else toast.show(refused);
+      // the card says the sending is not done either
+      if (unread) store.sendPurchaseOrder(o.id);
       return;
     }
     // one tap is one send (review SUP2-б №2)
@@ -349,6 +371,11 @@ export default function PurchaseOrderScreen() {
   const cancel = () => {
     store.cancelPurchaseOrder(o.id);
     setAskCancel(false);
+    // not read yet: the cancel went to the card — the order stays on the screen
+    if (unread) {
+      toast.show(t("stock90.unread"));
+      return;
+    }
     toast.show(t("po.cancelled"));
     done();
   };
@@ -356,6 +383,10 @@ export default function PurchaseOrderScreen() {
     if (!receiving) return;
     const undo = store.receivePurchaseOrder(o.id, Object.entries(receiving).map(([lid, received]) => ({ id: lid, received: received || "0" })));
     setReceiving(null);
+    if (unread) {
+      toast.show(t("stock90.unread"));
+      return;
+    }
     toast.show(store.online ? t("po.receivedToast") : t("offline.queued"), undo);
   };
   const canRecv = canReceive(role) && ["sent", "partially_received", "received"].includes(found.status);
@@ -416,6 +447,8 @@ export default function PurchaseOrderScreen() {
       </Card>
 
       {gone ? <Banner tone="warn" testID="po-gone" title={goneWords} hint={t("stock90.goneHint")} action={{ label: t("stock90.openOrder"), onPress: openAsItIs }} /> : null}
+
+      {unread ? <Banner tone="warn" testID="po-unread" title={t("stock90.unreadTitle")} hint={t("stock90.unreadHint")} action={{ label: t("stock90.openCards"), onPress: () => router.push("/triage") }} /> : null}
 
       <Card>
         <T v="heading">{t("po.lines")}</T>

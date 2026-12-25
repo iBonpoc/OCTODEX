@@ -280,4 +280,53 @@ exports.run = async (h) => {
   await p.getByTestId("unsaved-save").locator("visible=true").click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => /не сохранены/.test(e.innerText)), null, { timeout: 5000 }).catch(() => h.expect(false, "said: not saved"));
   h.expect(!/Заказ сохранён/.test(await p.locator("body").innerText()), "never «Заказ сохранён» over an order that did not take it");
+
+  // 10. the server refused the last change and the order is not read yet (rowVersion -1, isUnreadOrder): nothing says «сохранён» or «отменён»
+  const set = async (patch) => {
+    const box = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    box.db.purchaseOrders = box.db.purchaseOrders.map((o) => (o.id === sentOrder.id ? { ...o, ...patch } : o));
+    await h.seed("octo.db.v5", box);
+  };
+  const said = (re, what) => p.waitForFunction((r) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => new RegExp(r).test(e.innerText)), re.source, { timeout: 5000 }).catch(() => h.expect(false, what));
+  const never = async (what) => h.expect(!/Заказ сохранён|Заказ отменён/.test(await p.locator("body").innerText()), what);
+  const now = async () => (await store()).purchaseOrders.find((o) => o.id === sentOrder.id);
+  await set({ status: "draft", rowVersion: -1 });
+  await h.go(`/purchase-order/${sentOrder.id}`);
+  await tid("po-unread").waitFor({ timeout: 5000 });
+  await h.shot("09-unread");
+  await p.getByPlaceholder("Примечание для поставщика").last().fill("к воротам");
+  await press("po-save");
+  await said(/Не сделано/, "«Сохранить»: not done, said");
+  await never("never «Заказ сохранён» while the order is not read");
+  await press("po-send");
+  await said(/Не сделано/, "«Отправить»: not done, said");
+  h.expect((await now()).status === "draft", "not sent");
+  await tap("po-more");
+  await p.getByTestId("po-cancel").locator("visible=true").first().click();
+  await tap("po-cancel-yes", h.sheet());
+  await said(/Не сделано/, "«Отменить заказ»: not done, said");
+  await never("never «Заказ отменён» while the order is not read");
+  h.expect((await now()).status === "draft", "not cancelled");
+
+  // 11. the form was opened on one sending, another phone's sending is here now: «Сохранить» is not «сохранён»
+  await set({ status: "sent", rowVersion: 3, sentAt: "2026-12-25T08:00:00.000Z" });
+  await h.go(`/purchase-order/${sentOrder.id}`);
+  await p.getByPlaceholder("Примечание для поставщика").last().fill("к гаражу");
+  const box11 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  box11.db.purchaseOrders = box11.db.purchaseOrders.map((o) => (o.id === sentOrder.id ? { ...o, sentAt: "2026-12-25T11:00:00.000Z" } : o));
+  await h.seedFromOtherWindow("octo.db.v5", box11);
+  await press("po-save");
+  await said(/отправили с другого телефона/, "said: sent from another phone");
+  await never("never «Заказ сохранён» over another phone's sending");
+
+  // 12. «Отметить получение» while not read: the sheet's save is not «отмечено» and not «в очереди»
+  await set({ status: "sent", rowVersion: -1 });
+  await h.go(`/purchase-order/${sentOrder.id}`);
+  await tid("po-unread").waitFor({ timeout: 5000 });
+  await press("po-receive");
+  await press("po-recv-all");
+  await press("po-recv-save");
+  await said(/Не сделано/, "«Получение»: not done, said");
+  h.expect(!/Получение отмечено|в очереди/i.test(await p.locator("body").innerText()), "never «отмечено» or «в очереди»");
+  h.expect((await now()).status === "sent", "nothing is marked");
 };
