@@ -2,6 +2,7 @@
  * Client card logic (docs/specs/04-clients-and-properties.md §4, §7): status label, tags, money, search, history,
  * who sees what. Pure — tested in test/clients.test.ts.
  */
+import { estimateCents } from "./estimate/sumText";
 import { isClientSigned } from "@/features/estimateStatus";
 import { joinAddress } from "@/features/addressLine";
 import type { StatusName } from "@octo/design-tokens";
@@ -191,8 +192,8 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
     out.push({ id: `lead-${l.id}`, at: l.receivedAt, kind: "talk", icon: "inbox", title: "client.h.lead", detail: l.service ?? l.number, href: `/lead/${l.id}` });
   }
   for (const e of db.estimates.filter((x) => x.customerId === customerId)) {
-    if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? e.totalCents : undefined });
-    if (e.approvedAt) out.push({ id: `est-ok-${e.id}`, at: e.approvedAt, kind: "docs", icon: "signature", title: isClientSigned(e) ? "client.h.estimateSigned" : "c5332.hApproved", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? e.totalCents : undefined });
+    if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? estimateCents(e) : undefined });
+    if (e.approvedAt) out.push({ id: `est-ok-${e.id}`, at: e.approvedAt, kind: "docs", icon: "signature", title: isClientSigned(e) ? "client.h.estimateSigned" : "c5332.hApproved", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? estimateCents(e) : undefined });
   }
   const propIds = new Set(db.properties.filter((p) => p.customerId === customerId).map((p) => p.id));
   for (const v of db.visits.filter((x) => propIds.has(visitPropertyId(db, x) ?? ""))) {

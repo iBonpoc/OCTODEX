@@ -16,6 +16,7 @@ import { activeLines } from "@octo/estimating-engine";
 import { estimateTitle, exemptDoc, mainOption, optionTotals } from "@/features/estimateDoc";
 import { isBlank } from "@/features/estimateRows";
 import { isSignedEstimate } from "./notesTerms";
+import { openIds } from "./noPrice";
 import { docProblems } from "./lineProblems";
 import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import { T } from "@/ui/primitives";
@@ -59,6 +60,8 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
   const e = shown();
   // the lines the editor marks «Нет цены» (the same rule): the client's view says «No price», never «$0.00»
   const noPriceMarks = e.doc && !isSignedEstimate(e) ? new Set(docProblems(e.doc, { costsVisible: false }).noPrice.map((x) => x.lineId)) : undefined;
+  // #5314: not chosen — «Not chosen» and no sum, as on the estimate's own screen; `clientDoc` drops the marks, so they come from here
+  const openMarks = e.doc && !isSignedEstimate(e) ? openIds(e.doc) : undefined;
   // the lead's client to be is not in the store yet: the name and the address of the screen
   const data: PortalData = {
     ...portalFromEstimate(store.db, e, store.companyName ?? APP_NAME),
@@ -68,14 +71,14 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
   return (
     <ViewScreen visible={visible} testID="est-client-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t(`est.sheet.lang.${data.lang}` as DictKey) })} onClose={onClose}>
       <I18nOverride lang={data.lang}>
-        <ClientPage data={data} noPriceMarks={noPriceMarks} />
+        <ClientPage data={data} noPriceMarks={noPriceMarks} openMarks={openMarks} />
       </I18nOverride>
     </ViewScreen>
   );
 }
 
 /** inside the client's language: the company and the number (the header of `/p/`), then the page's body */
-function ClientPage({ data, noPriceMarks }: { data: PortalData; noPriceMarks?: ReadonlySet<string> }) {
+function ClientPage({ data, noPriceMarks, openMarks }: { data: PortalData; noPriceMarks?: ReadonlySet<string>; openMarks?: ReadonlySet<string> }) {
   const { t, day } = useI18n();
   return (
     <>
@@ -85,7 +88,7 @@ function ClientPage({ data, noPriceMarks }: { data: PortalData; noPriceMarks?: R
           {portalSubtitle(data, t, day)}
         </T>
       </View>
-      <PortalBody data={data} doc={data.doc!} token="" setRemote={() => {}} view noPriceMarks={noPriceMarks} />
+      <PortalBody data={data} doc={data.doc!} token="" setRemote={() => {}} view noPriceMarks={noPriceMarks} openMarks={openMarks} />
     </>
   );
 }

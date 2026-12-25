@@ -20,7 +20,10 @@ function Tile({
   testID,
   disabled,
   dense,
+  low,
 }: {
+  /** #5314: the low row under the tiles (44): the icon beside the word — an answer that is not one of the kinds («Решим позже») */
+  low?: boolean;
   /** a row of four or more: the smaller word (#3051) */
   dense?: boolean;
   label: string;
@@ -40,7 +43,7 @@ function Tile({
       testID={testID}
       onPress={onPress}
       disabled={disabled}
-      visibleHeight={component.optionTile.h}
+      visibleHeight={low ? size.hitMin : component.optionTile.h}
       containerStyle={{ flexGrow: 1 }}
       accessibilityRole={action ? "button" : "radio"}
       accessibilityState={action ? { disabled: !!disabled } : { selected: on, disabled: !!disabled }}
@@ -49,13 +52,14 @@ function Tile({
       style={{
         // fills its cell: every tile of a row is as tall as the tallest (a name on two lines, a larger text size) — #3051
         flexGrow: 1,
-        minHeight: component.optionTile.h,
+        minHeight: low ? size.hitMin : component.optionTile.h,
         borderRadius: nestInner,
         borderWidth: component.hairline,
         borderColor: c.bdField,
         alignItems: "center",
         justifyContent: "center",
-        gap: space[1],
+        gap: low ? space[2] : space[1],
+        ...(low ? { flexDirection: "row" as const } : null),
         // 4 at the sides: a row of four on 390 reads «Corrugated» whole (#3051)
         // the chosen frame is wider than the hairline (#4890): the padding gives the difference back, so every tile of a row stays as tall as before
         paddingHorizontal: on ? space[1] - (component.selectedBorder - component.hairline) : space[1],
@@ -86,8 +90,11 @@ export function OptionTiles<K extends string>({
   action,
   more,
   moreLabel,
+  low,
   testID,
 }: {
+  /** #5314: an answer that is not one of the kinds («Решим позже») — a low row the whole width under the tiles, the same `radiogroup` */
+  low?: { key: K; label: string; icon: IconKey };
   /** what the group is a choice of — read with it («Угол») */
   label: string;
   items: { key: K; label: string; icon: IconKey }[];
@@ -106,7 +113,7 @@ export function OptionTiles<K extends string>({
   const { c } = useTheme();
   const ro = useReadOnly();
   const n = items.length;
-  const all = more?.length ? [...items, ...more] : items;
+  const all = [...items, ...(more ?? []), ...(low ? [low] : [])];
   const maxW = component.optionTile.maxW;
   const web = Platform.OS === "web";
   // every tile the same width: the choice gets n shares plus its own gaps, the action one share (gap 12 between them); each
@@ -139,6 +146,7 @@ export function OptionTiles<K extends string>({
           </View>
           </View>
         ) : null}
+        {low ? <Tile low testID={testID ? `${testID}-${low.key}` : undefined} label={low.label} icon={low.icon} selected={low.key === value} disabled={ro} onPress={() => onChange(low.key)} /> : null}
       </View>
       {action ? (
         <>

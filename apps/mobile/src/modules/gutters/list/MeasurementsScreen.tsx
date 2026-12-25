@@ -119,8 +119,8 @@ export default function MeasurementsScreen() {
         // the state is the icon in line 1 (its word is the screen reader's, #3033): line 3 is what is measured, never cut to «2 do…»
         extra={t("mod.gutters.list.what2", { ft: Math.round(m.lengthIn / 12), ds: m.downspouts })}
         lead={m.forName ? { initials: initialsOf(m.forName) } : { icon: "measure" }}
-        value={sum ? (sum.kind === "noPrice" ? t("mod.gutters.view.totalNoPrice") : moneyWhole(sum.cents)) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
-        valueMark={!sum || sum.kind === "noPrice"}
+        value={sum ? (sum.kind === "unsummed" ? t("est.open.short") : sum.kind === "noPrice" ? t("mod.gutters.view.totalNoPrice") : moneyWhole(sum.cents)) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
+        valueMark={!sum || sum.kind !== "sum"}
         valueTop
         wrap
         status={sign ? { status: sign.tone, label: sign.label, iconOnly: true } : { status: st.tone, label: st.label, draft: st.draft, iconOnly: true }}

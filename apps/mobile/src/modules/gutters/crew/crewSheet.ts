@@ -29,7 +29,8 @@ import { partNos, type PartNos } from "../canvas/partNo";
 import { linesVersion } from "../estimateVersion";
 import { findCorners, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun } from "../geometry";
 import { matchKey, partView } from "../prices";
-import { jobMeasurements } from "../purchase";
+import { anyOpen, openOf as openInDrawing } from "../canvas/undecided";
+import { chosenEstimate, jobMeasurements } from "../purchase";
 import { readRules, rulesOfVersion, toRulesOverride } from "../settings";
 import { sizeText } from "../sizeText";
 import { wholeFt } from "./crewPlan";
@@ -289,8 +290,34 @@ const ofGutters = (l: CustomLine, id?: string) => {
   return s?.module === "gutters" && (id === undefined || s.measurementId === id);
 };
 
+/**
+ * #5333: a colour or a size chosen after the signature is the sold one — the supplier's order reads the estimate so (`chosenEstimate`), and so
+ * does the sheet; undefined — nothing waited, or something waits still. The words stay the estimate's own.
+ */
+function chosenOf(db: DB, job: Job, est: Estimate, ids: readonly string[]): Estimate | undefined {
+  const g = gutterData(db);
+  if (!isSigned(est) || ids.some((id) => anyOpen(openInDrawing(fromElements(measurementOf(g, id)!.elements))))) return undefined;
+  const now = chosenEstimate(job, db, est);
+  if (now === est || !now.doc) return undefined;
+  const was = new Map((est.doc?.options ?? []).flatMap((o) => o.lines.map((l) => [l.id, l.name] as const)));
+  const named = now.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => {
+    if (l.name) return l;
+    const name = was.get(l.id) ?? "";
+    return { ...l, name, ...(l.source ? { source: { ...l.source, name } } : {}) };
+  }) }));
+  // a line nobody can name is no line of a sheet
+  return named.some((o) => o.lines.some((l) => !l.name)) ? undefined : { ...now, doc: { ...now.doc, options: named } };
+}
+
 /** the sheet as this person may see it; null — the job is not his (or gone) */
 export function crewSheet(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID; visitId?: ID }, t: Tr, now = Date.now()): CrewSheet | null {
+  const job = findJob(db, jobId), est = db.estimates.find((e) => e.id === job?.estimateId);
+  const chosen = job && est ? chosenOf(db, job, est, crewMeasurements(db, job)) : undefined;
+  const s = chosen ? sheetOf({ ...db, estimates: db.estimates.map((e) => (e === est ? chosen : e)) }, jobId, who, t, now) : null;
+  // with the choice in it the two still differ — the estimate's lines as they were signed
+  return s && !s.byEstimate ? s : sheetOf(db, jobId, who, t, now);
+}
+function sheetOf(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID; visitId?: ID }, t: Tr, now: number): CrewSheet | null {
   const w = workOrderData(db, jobId, who, now);
   const job = findJob(db, jobId);
   if (!w || !job) return null;

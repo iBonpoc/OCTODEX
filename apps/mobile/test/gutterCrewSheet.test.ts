@@ -371,6 +371,20 @@ describe("the crew does what is sold (review of #5434)", () => {
     expect(titles.filter((x) => /цвет не выбран/.test(x)).length).toBeGreaterThan(3);
     expect(new Set(titles).size).toBe(titles.length);
   });
+  it("a colour chosen after the signature (#5333) is the sold one, as in the supplier's order; still not chosen — by the estimate's words, no two things in one row", () => {
+    const open = (tbd: string) => { const d = simple(); d.runs = d.runs.map((x) => ({ ...x, attrs: { ...x.attrs, tbd } })) as Drawing["runs"]; d.downspouts = d.downspouts.map((x) => ({ ...x, tbd })) as Drawing["downspouts"]; return d; };
+    const bronze = simple();
+    bronze.runs = bronze.runs.map((x) => ({ ...x, attrs: { ...x.attrs, color: "bronze" } })) as Drawing["runs"];
+    bronze.downspouts = bronze.downspouts.map((x) => ({ ...x, color: "bronze" }));
+    const s = see(withEstimate(withDrawing(base(open("color")), bronze, "p1"), open("color")));
+    expect(s.byEstimate).toBeUndefined();
+    expect(short(s.houses[0]!.put)[0]).toBe("№ 1–4 | Gutter 5″ K-Style, Aluminum, Bronze | ≈140′");
+    expect(s.take[0]!.rows[0]).toMatchObject({ title: "Coil 5″ K-Style, Bronze", value: "145′" });
+    // the size chosen after: its fittings are not in the estimate yet — the banner, every line with its own words
+    const size = see(withEstimate(withDrawing(base(open("size")), simple(), "p1"), open("size")));
+    expect(size.byEstimate!.every((x) => !!x.mark)).toBe(true);
+    expect(size.take[0]!.rows.map((x) => x.value)).toEqual(expect.arrayContaining(["140′", "40′"]));
+  });
   it("two houses: each with its name and its own numbers, one list to take", () => {
     const a = simple(), b = simple();
     let db = base(a);
