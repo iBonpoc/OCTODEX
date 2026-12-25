@@ -850,7 +850,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
       // #5146: spent asks — the counter stays, so the next one is a new number
-      menuAsked: () => setMenuAsk((m) => ({ id: "", n: m.n })),
       revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
       action: (id, a) => latest.current.rowAction(id, a),
       bad: (id, field, bad) => {
@@ -974,8 +973,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2387 С2 — the lead's call (22.11: «А, капсула», as the founder chose in q72; #5146 А3): scrolled down, «Итого» folds, the buttons stay;
   // at the page's end the whole card «Итого · Готово» again (foldStep with `max`) — the folded bar's «＋» never lies over the totals at rest
   const [fold, setFold] = useState<FoldState>(foldStart);
-  /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
-  const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
   // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
   // first such line at the field to fix, the next press the next one (round), in whichever option it stands
   const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
@@ -1769,8 +1766,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               // the open row folds first (the whole list folds): a wrong one stays, says why (the errors, the scroll) and the drag does
               // not start — never silently (code review of «б»)
               beforeBegin={() => leaveRow(false)}
-              // #2363 (founder 21.11: «не вижу, как перетаскивать»; DS §8.3): every folded line shows its «≡»; a hold still drags too
-              onHoldStill={(k) => setMenuAsk((m) => ({ id: k.replace(/^l:/, ""), n: m.n + 1 }))}
+              // #2363 (founder 21.11: «не вижу, как перетаскивать»; DS §8.3): every folded line shows its «≡» — the only way to drag (#5381)
               renderRow={(r, i) =>
 
               r.type === "section" ? (
@@ -1818,7 +1814,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     swipeHint={!hintDone && !signed && !lifted && !!swipeHint.state && swipeHintDue(swipeHint.state, reduceMotion) && r.line.id === firstLineId}
                     onSwipeHintPlayed={onHintPlayed}
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
-                    menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}

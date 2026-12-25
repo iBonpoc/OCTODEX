@@ -1,27 +1,27 @@
 /**
- * #2375 (founder 22.11 after TestFlight: «перетаскивание срабатывает моментально… случайно провожу по экрану — хватаю позицию»;
- * 21.11 q3: «зажал ~0,5 с и тянешь»): an estimate line is taken by a FINGER only after a hold of `gesture.sortHoldMs` 500 — by its
- * body AND by its «⠿» (the handles stand at the right edge, where the thumb scrolls); a mouse still starts by a move of `dragStart`.
- * The dispatch board (dnd.tsx) keeps `dragHoldMs` 230.
+ * #5381 (founder 25.12, instead of the 0.5 s hold of #2375): a list row is dragged ONLY by its «≡», at once by a move — a finger and
+ * a mouse alike. Nothing else of the row drags, so a finger on it (held or not) scrolls the page. The dispatch board (dnd.tsx) has
+ * cards without a handle and keeps its hold.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 import { gesture } from "@octo/design-tokens";
-import { holdConfig, sortHandleConfig, sortHoldConfig } from "../src/ui/pointer";
+import { holdConfig, sortHandleConfig } from "../src/ui/pointer";
 
-describe("unit:sortHold (#2375)", () => {
-  it("the estimate's hold is 0.5 s; the board keeps its own", () => {
-    expect(gesture.sortHoldMs).toBe(500);
+describe("unit:sortHold (#5381)", () => {
+  it("the «≡» is taken at once by a move — no hold", () => {
+    expect(sortHandleConfig()).toEqual({ minDistance: gesture.dragStart });
+  });
+  it("the list has one drag gesture, the handle's: none on a row's body, none that waits for a hold", () => {
+    const src = readFileSync(join(__dirname, "../src/features/SortableList.tsx"), "utf8");
+    expect(src.match(/usePanGesture\(/g)).toHaveLength(1);
+    expect(src).not.toMatch(/activateAfterLongPress/);
+  });
+  it("the board keeps its own", () => {
     expect(gesture.dragHoldMs).toBe(230);
     expect(holdConfig(false)).toEqual({ activateAfterLongPress: gesture.dragHoldMs });
-  });
-  it("a finger: the row's body and its handle both wait for the hold — a swipe never takes a line", () => {
-    expect(sortHoldConfig(false)).toEqual({ activateAfterLongPress: 500 });
-    expect(sortHandleConfig(false)).toEqual({ activateAfterLongPress: 500 });
-  });
-  it("a mouse or a pen: a move of dragStart, as before", () => {
-    expect(sortHoldConfig(true)).toEqual({ minDistance: gesture.dragStart });
-    expect(sortHandleConfig(true)).toEqual({ minDistance: gesture.dragStart });
   });
 });
