@@ -163,7 +163,8 @@ export type Op =
       id: string;
       versionId: string;
       /** #795: the server's version this edit was made from (Estimate.serverVersion); an older one there → refused
-       *  (40001 row_version_conflict), never written over. Absent: a new estimate, or an older build's op (no check) */
+       *  (40001 row_version_conflict), never written over. Absent: a new estimate, or an older build's op — only over
+       *  what this person wrote last (#5249) */
       base?: EstimateBase;
       customerId: string;
       propertyId: string;
@@ -258,7 +259,8 @@ export type Op =
       language?: DocLang;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
-  | { k: "lead.update"; id: string; cols: Record<string, unknown> }
+  /** #5387 `was`: the same columns before the edit — only for the card of a refusal (data/rejectedForm.ts), never sent */
+  | { k: "lead.update"; id: string; cols: Record<string, unknown>; was?: Record<string, unknown> }
   // wave 6-2: a call carries its outcome, and may carry the person, minutes and a note (the app never sends a call without an outcome)
   | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
@@ -432,7 +434,9 @@ export type Op =
   /** #2009: a corrected expense — only the fields that change (`set`) and what each held when the screen opened (`was`): a field
    *  another phone changed meanwhile → refused (row_version_conflict), never written over (as job.update, #795) */
   | { k: "expense.update"; id: string; set: ExpenseEdit; was: ExpenseEdit }
-  | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string };
+  | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string;
+      /** #5387: the receipt's original while the phone has not prepared it (#1558) — named for the card of a refusal, never sent */
+      receiptRaw?: string };
 
 export interface OutboxItem {
   id: string;
@@ -1912,7 +1916,7 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // saved again over the version it made (code-reviewer №3)
   // (a changed client: all of it is the server's one transaction, which knows this very save by its own id — nothing is written before it)
   const base = op.base && newClient ? op.base : op.base ? await baseToSend(op, est.current_version_id as string | null, userId) : undefined;
-  if (base === null) throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
+  if (base === null || (!op.base && !newClient && !(await wroteLast(op.id, est.current_version_id as string | null, userId)))) throw new PermanentError("the estimate was changed on another phone", 409, "40001", "row_version_conflict");
   if (!newClient && est.status === "awaiting_countersign") {
     await reopenSigned(op.id, null, op.signedOptionId);
     est.status = "draft";
@@ -2037,6 +2041,17 @@ async function baseToSend(op: Extract<Op, { k: "estimate.save" }>, currentVersio
   const savedAt = (op.doc as { savedAt?: unknown }).savedAt;
   const mine = data.updated_by === userId && (currentVersionId === op.versionId || (typeof savedAt === "string" && data.saved_at === savedAt));
   return mine ? now : null;
+}
+
+/**
+ * #5249: a save that names no version (an old draft, the editor of a new estimate opened before the first sync) has nothing to be compared with:
+ * it goes only over what this person wrote last — a repeat of his own save too — or over no version at all. Another's edit, or a write of the
+ * server's own (updated_by null): a conflict. The server checks it again under its lock (20261226430000).
+ */
+async function wroteLast(estimateId: string, currentVersionId: string | null, userId: string): Promise<boolean> {
+  if (!currentVersionId) return true;
+  const { data } = await read(supabase.from("estimate_versions").select("updated_by").eq("id", currentVersionId).eq("estimate_id", estimateId).maybeSingle());
+  return !!data && data.updated_by === userId;
 }
 
 /** #795: the estimate's current version and its row_version now (before this person's op on it): who wrote it does not matter */

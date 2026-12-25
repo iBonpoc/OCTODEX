@@ -50,7 +50,7 @@ exports.run = async (h) => {
   h.expect((await p.evaluate(() => new Set([...document.querySelectorAll('[id^="three-gutter:"]')].map((e) => e.id)).size)) === 1, "3D: the one gutter with nothing chosen is drawn");
   const at3 = await p.evaluate(() => { const r = [...document.querySelectorAll('[id^="three-gutter:"]')].pop().getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   await p.mouse.click(at3.x, at3.y);
-  await p.waitForFunction(() => (document.getElementById("three-word")?.textContent ?? "").length > 0, null, { timeout: 3000 }).catch(() => {});
+  await p.waitForFunction(() => (document.getElementById("three-word")?.textContent ?? "").length > 0, null, { timeout: 3000 });
   const word3 = await p.evaluate(() => document.getElementById("three-word")?.textContent ?? "");
   const feet3 = await p.evaluate(([k, m]) => { const g = JSON.parse(localStorage.getItem(k)).db.moduleData.gutters; const e = g.elements.find((x) => x.measurementId === m && x.kind === "run"); return Math.hypot(e.geom.b[0] - e.geom.a[0], e.geom.b[1] - e.geom.a[1]) / 12; }, [KEY, mid]);
   const m3 = /^№\s*1\D+(\d+)′(?:\s*(\d+)″)?$/.exec(word3.trim());

@@ -13,7 +13,7 @@ import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import type { ConsentShown } from "@/data/esign";
-import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { acceptPortal, asSigned, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
@@ -279,8 +279,11 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   };
   // the real Payment Element: the company's Stripe takes charges, in the client's browser; the simulation only otherwise
   const canOnline = data.onlinePay && data.source !== "local" && Platform.OS === "web";
-  const pdf = () =>
-    saveEstimatePdf(estimateHtml(data, { lang: data.lang, choice: { optionId: base.id, addonIds: addons }, signUrl: token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined }), estimateFileName(data)).catch((e) => toast.show(portalFail(t, e)));
+  const pdf = () => {
+    const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
+    const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
+    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper)).catch((e) => toast.show(portalFail(t, e)));
+  };
 
   return (
     <>

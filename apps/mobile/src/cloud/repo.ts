@@ -18,12 +18,13 @@ import { TECH_PRICES } from "@/data/techCache";
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
 import { legacyForEstimate } from "./legacyTotals";
+import { signedHeadFrom } from "./signedHead";
 import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { PO_LINE_SNAPSHOT, posFromRows } from "@/features/purchaseOrderRows";
 import { JOB_MATERIAL_COLS, jobMaterialFromRow } from "@/features/jobMaterialRecord";
-import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
+import type { SignedHead, ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
 import { noticeRead } from "./noticeRead";
@@ -199,14 +200,30 @@ export const creditApplicationFromRow = (r: Row): CreditApplication => ({
   ...(r.created_by ? { createdBy: s(r.created_by) } : {}),
 });
 /** #3828: the signatures on change orders — `change_order_approvals` rows (decision approved, signature_svg not null) read as
- *  change_order_id + channel only (never the signature, the name or the IP); RLS shows them to the office only. A salesman
+ *  change_order_id + channel (never the signature or the IP; the head of the paper — coHeadsOf); RLS shows them to the office only. A salesman
  *  has a reader of his own for his deals (#5354, sales_change_order_signatures), a technician — tech_change_orders */
 export type CoSignatures = Map<string, "on_site" | "portal">;
 /** a signature row's channel → where the client signed (a «manual» row carries none); `signed` without it reads as on_site */
 export const coSignaturesOf = (rows: Row[]): CoSignatures =>
   new Map(rows.filter((a) => a.channel === "on_site" || a.channel === "portal").map((a) => [s(a.change_order_id), a.channel as "on_site" | "portal"]));
+/** a column (or a part of it) the server does not have yet */
+const isMissingColumn = (e: unknown): boolean => ["42703", "PGRST204"].includes((e as { code?: string } | null)?.code ?? "");
+const signedHeadOf = (x: unknown): { signedHead?: SignedHead } => {
+  const signedHead = signedHeadFrom(x);
+  return signedHead ? { signedHead } : {};
+};
+/** #5384: change order → the head of its paper as it was signed. The office's rows — the parts of `signed_copy` and the name the client
+ *  signed with; a salesman's — `paper` of his reader, without a name (his «Bill to» stays of today) */
+export const coHeadsOf = (rows: Row[]): Map<string, SignedHead> => {
+  const out = new Map<string, SignedHead>();
+  for (const a of rows) {
+    const h = signedHeadFrom({ ...a, ...(a.paper as Row | null | undefined), customer_name: a.signer_name });
+    if (h && !out.has(s(a.change_order_id))) out.set(s(a.change_order_id), h);
+  }
+  return out;
+};
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs); `sigs` — #3828 */
-export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map()): ChangeOrder {
+export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map(), heads: Map<string, SignedHead> = new Map()): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
   const doc = (r.doc ?? {}) as { lines?: unknown };
   const lines = Array.isArray(doc.lines) ? (doc.lines as Row[]) : [];
@@ -226,6 +243,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
     ...(method === "manual" || method === "on_site" || method === "portal" ? { approvalMethod: method } : {}),
     // #3828: signed after the office's «yes» — the method stays «manual» (as the server keeps it), the signature its own mark
     ...(s(r.status) === "approved" && sigs.has(s(r.id)) ? { signed: true, signedVia: sigs.get(s(r.id))! } : {}),
+    ...(s(r.status) === "approved" && heads.has(s(r.id)) ? { signedHead: heads.get(s(r.id))! } : {}),
     ...(r.approved_at ? { approvedAt: s(r.approved_at) } : {}), ...(r.billed_invoice_id ? { billedInvoiceId: s(r.billed_invoice_id) } : {}),
     ...(r.declined_at ? { declinedAt: s(r.declined_at) } : {}), ...(r.declined_reason ? { declinedReason: s(r.declined_reason) } : {}),
     ...(typeof r.row_version === "number" ? { rowVersion: r.row_version } : {}),
@@ -294,7 +312,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       live<Row>("estimate_versions", "id, estimate_id, totals, sent_at, locked_at, calc_inputs, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, template_id, row_version"),
       live<Row>("estimate_options", "id, version_id, name, position, created_at, discount_mode, discount_value"),
       live<Row>("estimate_line_items", "id, option_id, name, quantity, line_total_cents, is_optional, client_visible, position, taxable"),
-      every<Row>("estimate_approvals", "id, estimate_id, option_id, signer_name, channel, selection, signature_svg, signed_at, party, signer_user_id, signer_title, signer_his, method, decision, version_id"),
+      // #5384: signed_copy is new — a server before the migration is read without it (any other failure fails the load)
+      every<Row>("estimate_approvals", "id, estimate_id, option_id, signer_name, channel, selection, signature_svg, signed_at, party, signer_user_id, signer_title, signer_his, method, decision, version_id, signed_copy")
+        .catch((e: unknown) => {
+          if (!isMissingColumn(e)) throw e;
+          return every<Row>("estimate_approvals", "id, estimate_id, option_id, signer_name, channel, selection, signature_svg, signed_at, party, signer_user_id, signer_title, signer_his, method, decision, version_id");
+        }),
       live<Row>("invoices"),
       live<Row>("payments"),
       // wave П-1: customer_id is new — on a database without the migration read the old columns (preview of a PR)
@@ -508,25 +531,33 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const coCosts = coRows.length && !techOrders
     ? await every<Row>("change_order_line_costs", "change_order_id, line_id, unit_cost_cents", key("change_order_id", "line_id")).catch(orNoTable)
     : [];
-  // #3828: which approved change orders carry the client's signature — the row's id, change order and channel only (never
-  // the signature, the name or the IP). RLS shows them to the office only; a salesman's come from his reader (#5354), a server
+  // #3828: which approved change orders carry the client's signature — the change order and the channel, #5384: and the head of the paper
+  // as it was signed with the name on it (never the signature or the IP). RLS shows them to the office only; a salesman's come from his reader (#5354), a server
   // before the migration (PGRST202) — none, as before
+  const coApprovals = (cols: string) =>
+    pages<Row>(
+      () => supabase.from("change_order_approvals").select(cols).eq("company_id", companyId)
+        .eq("decision", "approved").not("signature_svg", "is", null),
+      byId,
+    );
   const coSigned = !techOrders && coRows.some((r) => r.status === "approved");
   const coSigRows = coSigned && salesman
     ? await pages<Row>(() => supabase.rpc("sales_change_order_signatures", { p_company_id: companyId }), key("id"))
-        .then((rows) => rows.map((r) => ({ change_order_id: r.id, channel: r.channel })))
+        .then((rows) => rows.map((r) => ({ change_order_id: r.id, channel: r.channel, paper: r.paper })))
         .catch((e: unknown) => {
           if ((e as { code?: string } | null)?.code === "PGRST202") return [] as Row[];
           throw e;
         })
     : coSigned
-    ? await pages<Row>(
-        () => supabase.from("change_order_approvals").select("id, change_order_id, channel").eq("company_id", companyId)
-          .eq("decision", "approved").not("signature_svg", "is", null),
-        byId,
-      ).catch(orNoTable)
+    ? await coApprovals("id, change_order_id, channel, signer_name, company:signed_copy->company, property:signed_copy->property, job_title:signed_copy->job_title, doc_language:signed_copy->doc_language")
+        .catch((e: unknown) => {
+          if (!isMissingColumn(e)) throw e;
+          return coApprovals("id, change_order_id, channel");
+        })
+        .catch(orNoTable)
     : [];
   const coSigs = coSignaturesOf(coSigRows);
+  const coHeads = coHeadsOf(coSigRows);
   const supplierRows = await live<Row>("suppliers", "id, name, contact_name, phone, email, account_number, address, payment_terms, terms_note, purchase_tax_bps, notes, is_active")
     .then((r) => r as Row[] | null, (e) => {
       if (isMissingTable(e)) return null;
@@ -811,6 +842,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
               optionId: s(appr.option_id), addonIds: sel?.addon_ids ?? [], signerName: s(appr.signer_name), signature: s(appr.signature_svg),
               at: s(appr.signed_at), channel: appr.channel === "portal" ? "portal" : "on_site", totalCents: n(sel?.total ?? totals.total), depositCents: n(sel?.deposit ?? totals.deposit),
               ...(typeof sel?.tax === "number" ? { taxCents: n(sel.tax) } : {}),
+              ...signedHeadOf(appr.signed_copy),
             }
           : undefined,
       depositPaidAt: depInv && (techInvoices ? depInv.payment_status !== "unpaid" : n(depInv.paid_cents) > 0) ? s(depInv.updated_at) : undefined,
@@ -1134,7 +1166,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     moduleData,
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
-    changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
+    changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs, coHeads)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
     creditNotes: withRefundParts(cnRows.map(creditNoteFromRow), cnPartRows),
     creditRefunds: creditRefundsFromRows(refundRows, payments),
     creditApplications: caRows.map(creditApplicationFromRow),

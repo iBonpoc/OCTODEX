@@ -27,7 +27,7 @@ import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
+import { asSigned, companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { identicalPair, ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent, useConsentShown } from "@/features/SignBlock";
@@ -176,7 +176,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     if (checked && pdfIssues && !mayForce(pdfIssues)) return;
     if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.some((n) => !n.hold))) return setPdfOpen(true);
     setPdfOpen(false);
-    const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
+    const p = asSigned(portalFromEstimate(db, e, store.companyName ?? APP_NAME));   // #5384: signed — as it was signed
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
     const signUrl = e.token && !e.linkRevokedAt && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
     saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
