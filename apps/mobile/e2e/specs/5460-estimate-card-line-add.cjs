@@ -1,6 +1,7 @@
 /**
  * e2e 5460 — #5381 PR 3 (orchestrator 25.12). Every view; finds by testID.
- * А a press on a line of an estimate's card opens the editor on it; a signed one's line only opens in place.
+ * А a press on a line of an estimate's card opens the editor on it; on a signed one and on the client's sheet (with the
+ * signature pad) the line only opens in place.
  * Б the sent estimate's step is «Отправить снова»; «＋ Добавить» holds the four ways to add.
  * В one group — nothing under the list; a drawing's section of two kinds reads «Материалы $…» / «Работа $…», the data untouched.
  */
@@ -27,6 +28,18 @@ exports.run = async (h) => {
   await h.seed(KEY, s);
   await h.go("/estimate/e4");
   await tid("est-client-line-g2").waitFor({ timeout: 8000 });
+  // the sheet that can be signed is the client's (before the consent too): the line opens in place, never the editor with costs
+  await tid("sign-client-doc").waitFor({ timeout: 8000 });
+  await tid("est-client-line-g2").getByRole("button").first().click();
+  await tid("est-client-line-g2-open").waitFor({ timeout: 3000 });
+  h.expect(!/\/estimate\/new/.test(p.url()), "the client's sheet: a press on a line does not open the editor");
+
+  // no signature pad (a declined estimate) — the press opens the editor on the line
+  const d = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  d.db.estimates.find((x) => x.id === "e4").status = "declined";
+  await h.seed(KEY, d);
+  await h.go("/estimate/e4");
+  await tid("est-client-line-g2").waitFor({ timeout: 8000 });
   await tid("est-client-line-g2").getByRole("button").first().click();
   await tid("est-name-g2").waitFor({ timeout: 8000 });
   h.expect(/line=g2/.test(p.url()), `the editor on the pressed line: ${p.url()}`);
@@ -40,7 +53,10 @@ exports.run = async (h) => {
   h.expect(stored.join() === "g1,g2,g3", `the data keeps its order: ${stored.join()}`);
   h.expect((await count('[data-testid^="est-add-row-"]')) === 0, "one group: nothing under the list");
 
-  // Б
+  // Б the sent one again
+  await h.seed(KEY, s);
+  await h.go("/estimate/new?id=e4&line=g2");
+  await tid("est-name-g2").waitFor({ timeout: 8000 });
   if (h.layout.width < 600) h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", "«Отправить снова»");
   await tid("est-add").click();
   for (const k of ["new", "catalog", "section", "template"]) await tid(`est-add-menu-${k}`).waitFor({ timeout: 3000 });

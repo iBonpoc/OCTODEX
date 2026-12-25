@@ -6709,7 +6709,6 @@ export const es: Dict = {
   "e5381.add": "Añadir",
   "e5381.addA11y": "Añadir al presupuesto",
   "e5381.open": "Abre esta partida en el editor",
-  "e5381.into": "Añadir a «{name}»",
   "px3.est.addFrom": "Más formas de añadir",
   "k1.cancel": "Descartar",
   "k1.cancelQ": "¿Descartar los cambios?",

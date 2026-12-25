@@ -1521,9 +1521,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
   const addBtn = signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
-  const addItems: MenuItem<"new" | "catalog" | "section" | "template">[] = [
-    { key: "new", label: t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
-    { key: "catalog", label: t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
+  const addItems = (into?: string): MenuItem<"new" | "catalog" | "section" | "template">[] => [
+    { key: "new", label: into ? t("e4590.newIn", { name: into }) : t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
+    { key: "catalog", label: into ? t("e4590.catalogIn", { name: into }) : t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
     { key: "section", label: t("est2.add.section"), icon: "sections", testID: "est-add-menu-section" },
     { key: "template", label: t("px3.est.template"), icon: "template", testID: "est-add-menu-template" },
   ];
@@ -1533,11 +1533,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     else if (k === "catalog") catalogHere(addTarget(view, workSec.current));
     else onAdd(k);
   };
-  // where a line and a thing of the price list will go — said over the menu when there is a choice of groups
+  // where a line and a thing of the price list will go — named in those two items when there is a choice of groups (never over
+  // «Раздел» and «Шаблон»: they go nowhere)
   const addInto = () => {
     const id = addTarget(view, workSec.current);
     const sec = id ? layoutOpt.sections?.find((x) => x.id === id) : undefined;
-    return t("e5381.into", { name: sec ? secTitle(sec) : t("est.sec.loose") });
+    return sec ? secTitle(sec) : t("est.sec.loose");
   };
   const stepRow = tplEdit ? null : <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} above={barShown ? problemRow : null} />;
   function onAdd(k: string) {
@@ -1655,7 +1656,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" />}
       footer={barShown && stepRow ? stepRow : undefined}
     >
-      <Menu visible={!!addAt} anchor={addAt} title={addAt && choosesGroup ? addInto() : undefined} items={addItems} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
+      <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
       <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
       <ClientView visible={clientScreen} estimateId={estimateId} existing={existing} doc={doc} title={title} customer={customer} property={property} leadId={leadOf} onClose={() => setClientScreen(false)} />
       {/* #2363 F33: no line over the estimate that pushes everything down — the header line says «изменена после отправки» */}

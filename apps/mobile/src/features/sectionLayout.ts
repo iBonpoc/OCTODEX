@@ -312,7 +312,7 @@ export type MoveFail = "module" | "moduleLine" | "missing" | "self";
  * it. A module's section takes nobody in by hand; a module's line (#4839) is moved by hand only INSIDE its own section — its place among
  * the section's lines is the person's (the drawing's «Обновить» keeps it), another section is the drawing's.
  */
-export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: string; beforeId?: string }): { ok: true; option: T } | { ok: false; reason: MoveFail } {
+export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: string; beforeId?: string; /** #5381: right after that line (the end of a kind's group) */ afterId?: string }): { ok: true; option: T } | { ok: false; reason: MoveFail } {
   const line = o.lines.find((l) => l.id === lineId);
   if (!line) return { ok: false, reason: "missing" };
   // a module's line stays in its own section (the same place in the list — none to none); no other
@@ -327,6 +327,10 @@ export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: 
   const moved: CustomLine = to.sectionId ? { ...rest, sectionId: to.sectionId } : rest;
   const others = o.lines.filter((l) => l.id !== lineId);
   let at = to.beforeId ? others.findIndex((l) => l.id === to.beforeId) : -1;
+  if (at < 0 && to.afterId) {
+    const k = others.findIndex((l) => l.id === to.afterId);
+    if (k >= 0) at = k + 1;
+  }
   if (at < 0) {
     // the end of that section: right after its last line; an empty section — the end of the list
     let last = -1;
@@ -338,13 +342,15 @@ export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: 
   return { ok: true, option: { ...o, lines: [...others.slice(0, at), moved, ...others.slice(at)] } };
 }
 
-/** «Переместить выше / ниже»: swap with the neighbour in the same section (none at the edge → same option) */
+/** «Переместить выше / ниже»: swap with the neighbour in the same section (none at the edge → same option). #5381: a module's
+ *  section is shown kind by kind — the neighbour is of the line's own kind, else the client's order changes and the screen does not */
 export function shiftLine<T extends Opt>(o: T, lineId: string, dir: -1 | 1): T {
   const i = o.lines.findIndex((l) => l.id === lineId);
   if (i < 0) return o;
-  const sec = o.lines[i]!.sectionId;
+  const { sectionId: sec, group } = o.lines[i]!;
+  const byKind = (o.sections ?? []).some((s) => s.id === sec && isModule(s));
   let j = i + dir;
-  while (j >= 0 && j < o.lines.length && o.lines[j]!.sectionId !== sec) j += dir;
+  while (j >= 0 && j < o.lines.length && (o.lines[j]!.sectionId !== sec || (byKind && o.lines[j]!.group !== group))) j += dir;
   // #4839: a module's line swaps with a neighbour of its own section too (the order among them is the person's)
   if (j < 0 || j >= o.lines.length) return o;
   const lines = [...o.lines];

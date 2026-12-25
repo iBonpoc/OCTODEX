@@ -6709,7 +6709,6 @@ export const en: Dict = {
   "e5381.add": "Add",
   "e5381.addA11y": "Add to the estimate",
   "e5381.open": "Opens this line in the editor",
-  "e5381.into": "Add to “{name}”",
   "px3.est.addFrom": "More ways to add",
   "k1.cancel": "Discard",
   "k1.cancelQ": "Discard changes?",

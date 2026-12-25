@@ -75,7 +75,12 @@ exports.run = async (h) => {
   await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().click({ position: { x: 40, y: 20 } });
   await at("fold", line.fold(h));
   await tid("est-add").click();
-  await at("menu title", p.getByText("Добавить в «Крыша»").locator("visible=true").first().waitFor({ timeout: 3000 }));
+  // the group is named in the two items that add into it, not over «Раздел» and «Шаблон»
+  const item = async (k) => (await tid(`est-add-menu-${k}`).innerText()).trim();
+  await tid("est-add-menu-new").waitFor({ timeout: 3000 });
+  const said = [await item("new"), await item("catalog"), await item("section"), await item("template")];
+  h.expect(/«Крыша»/.test(said[0]) && /«Крыша»/.test(said[1]) && !/Крыша/.test(said[2] + said[3]), `С4 the menu says where: ${said.join(" | ")}`);
+  h.expect((await p.getByText("Добавить в «Крыша»").locator("visible=true").count()) === 0, "С4 no heading over the whole menu");
   await tid("est-add-menu-new").click();
   const d = await openId();
   h.expect((await groupOf(d)) === sid, `С4 «＋ Добавить» adds into the group worked in last («Крыша»): ${(await keys()).join(" ")}`);

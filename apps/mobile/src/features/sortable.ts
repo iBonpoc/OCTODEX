@@ -37,7 +37,7 @@ export function withoutBlock(rows: ViewRow[], key: string): { rest: ViewRow[]; b
 }
 
 export type Drop =
-  | { kind: "line"; id: string; to: { sectionId?: string; beforeId?: string } }
+  | { kind: "line"; id: string; to: { sectionId?: string; beforeId?: string; afterId?: string } }
   | { kind: "section"; id: string; to: { parentId?: string; beforeId?: string } };
 
 /** the section each row stands in (a heading — itself; «без раздела» and what follows it — none) */
@@ -61,6 +61,8 @@ function owners(rows: ViewRow[]): (string | undefined)[] {
  * A line: before the line that follows if there is one, else at the end of the section above (into a heading above — into
  * that section, a folded one too: at its end; above the first heading — «без раздела»). A section: before the next top section;
  * a subsection: before the next subsection of the same section, else at the end of it.
+ * #5381: inside a section shown kind by kind a line moves within its own visible group — a place above the group is its top, a
+ * place below it (among the other kind's rows) its end; where it already stands — null.
  */
 export function resolveDrop(rows: ViewRow[], key: string, p: number): Drop | null {
   const { rest, block } = withoutBlock(rows, key);
@@ -71,6 +73,16 @@ export function resolveDrop(rows: ViewRow[], key: string, p: number): Drop | nul
   const after = rest[at];
   const before = rest[at - 1];
   if (held.type === "line") {
+    const group = rows.find((r): r is Extract<ViewRow, { type: "kind" }> => r.type === "kind" && r.sectionId === held.line.sectionId && r.group === held.line.group);
+    // the section the place is in (before a line or right under a heading — that one's)
+    const into = after?.type === "line" ? own[at] : before && before.type !== "unsectioned" ? own[at - 1] : undefined;
+    if (group && into === group.sectionId) {
+      const others = group.lines.filter((l) => l.id !== held.line.id).map((l) => l.id);
+      const k = rest.slice(0, at).filter((r) => r.type === "line" && others.includes(r.line.id)).length;
+      if (!others.length || k === group.lines.findIndex((l) => l.id === held.line.id)) return null;
+      const place = k < others.length ? { beforeId: others[k] } : { afterId: others[k - 1] };
+      return { kind: "line", id: held.line.id, to: { sectionId: into, ...place } };
+    }
     if (after && after.type === "line") return { kind: "line", id: held.line.id, to: { sectionId: own[at], beforeId: after.line.id } };
     if (!before) return { kind: "line", id: held.line.id, to: {} };
     if (before.type === "unsectioned") return { kind: "line", id: held.line.id, to: {} };
