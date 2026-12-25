@@ -13,7 +13,7 @@ import { liveView } from "./grid";
 import { calibrate, straighten, type Underlay } from "./underlay";
 import { boxCorners, matrix4, photoToScreen, underlayOpacityOf, UNDERLAY_BOX } from "./underlayPlace";
 
-export function UnderlayLayer({ live, size, pad = 0, uri, underlay, testID }: { live: Live; size: { w: number; h: number }; pad?: number; uri: string; underlay: Underlay; testID?: string }) {
+export function UnderlayLayer({ live, size, pad = 0, uri, onSeen, underlay, testID }: { live: Live; size: { w: number; h: number }; pad?: number; uri: string; /** the picture is on the screen (one from the cloud comes later) */ onSeen?: (uri: string) => void; underlay: Underlay; testID?: string }) {
   const { name } = useTheme();
   const { tx, ty, s, fx, fy, vk, vox, voy } = live;
   const sheet = useMemo(() => straighten(boxCorners(underlay.corners), underlay.paper, underlay.landscape), [underlay.corners, underlay.paper, underlay.landscape]);
@@ -30,7 +30,7 @@ export function UnderlayLayer({ live, size, pad = 0, uri, underlay, testID }: { 
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: -pad, top: -pad, width: size.w + 2 * pad, height: size.h + 2 * pad, overflow: "hidden" }} testID={testID}>
       <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: UNDERLAY_BOX, height: UNDERLAY_BOX, transformOrigin: "0px 0px" }, style]}>
-        <Image source={{ uri }} style={{ width: UNDERLAY_BOX, height: UNDERLAY_BOX }} resizeMode="stretch" accessibilityIgnoresInvertColors />
+        <Image source={{ uri }} onLoad={onSeen ? () => onSeen(uri) : undefined} style={{ width: UNDERLAY_BOX, height: UNDERLAY_BOX }} resizeMode="stretch" accessibilityIgnoresInvertColors />
       </Animated.View>
     </View>
   );

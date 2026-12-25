@@ -8,7 +8,7 @@ import type { PartQty } from "@octo/estimating-engine";
 import { partName } from "../../prices";
 import { extInOf } from "../spec";
 import { B, R, TBT, header, sheetFrame } from "./frame";
-import { SW, attrWord, hangerStepText, dsSizeText, lenText, sw, type ShopCtx, type Tr } from "./job";
+import { SW, attrWord, hangerStepText, dsSizeText, lenText, segLen, sw, type ShopCtx, type Tr } from "./job";
 import { miterCutDeg, type ShopDs, type ShopEnd, type ShopModel, type ShopSeg } from "./model";
 import { LW, TH, ngon, textW, wrap, type Part, type Sheet } from "./sheet";
 
@@ -140,7 +140,7 @@ export function schedulesSheets(x: ShopCtx, m: ShopModel, first: number, of: num
   const cont = SW(t, "cont");
   const rows: Row[] = [];
   for (const c of m.chains) {
-    c.segs.forEach((sg, i) => rows.push({ cells: [sg.tag, segWord(t, sg), lenText(sg.lengthIn, fmt)], ruleAbove: i === 0 && c.n > 1 }));
+    c.segs.forEach((sg, i) => rows.push({ cells: [sg.tag, segWord(t, sg), segLen(sg, fmt)], ruleAbove: i === 0 && c.n > 1 }));
     rows.push({ cells: [SW(t, "run", { n: c.n }), sw(t, "subtotal"), lenText(c.totalIn, fmt)], bold: true });
   }
   rows.push({ cells: [SW(t, "totalRow"), "", lenText(m.chains.reduce((n, c) => n + c.totalIn, 0), fmt)], bold: true, ruleAbove: true });

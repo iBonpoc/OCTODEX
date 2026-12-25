@@ -22,7 +22,7 @@ import { inputRoom, keyboardEvents } from "./inputRoom";
  * next sheet opens THEN, never while this one leaves (#743: on iPhone a sheet opened under a leaving Modal never shows, its invisible
  * layer takes every touch).
  */
-export function InputWindow({ visible, onClose, onExited, children, scroll = true, testID = "input-window", over, onBottom }: { visible: boolean; onClose: () => void; onExited?: () => void; children: ReactNode; scroll?: boolean; testID?: string; /** #3557: it asks about what lies under it — at the top on every width, nothing dimmed (`Scrim clear`) */ over?: boolean; /** where it ends on the screen, px */ onBottom?: (y: number) => void }) {
+export function InputWindow({ visible, onClose, onExited, children, scroll = true, testID = "input-window", over, under, onBottom }: { visible: boolean; onClose: () => void; onExited?: () => void; children: ReactNode; scroll?: boolean; testID?: string; /** #3557: it asks about what lies under it — at the top on every width, nothing dimmed (`Scrim clear`) */ over?: boolean; /** #3557: what of it can be touched — over the scrim, under the window, in the screen's own points */ under?: ReactNode; /** where it ends on the screen, px */ onBottom?: (y: number) => void }) {
   const { wide } = useDevice();
   const reduce = useReducedMotion();
   const fadeIn = useReducedFadeIn(visible);
@@ -68,6 +68,7 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
           <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={[StyleSheet.absoluteFill, fadeIn]}>
             <Scrim onPress={onClose} clear={over} />
           </Animated.View>
+          {under ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{under}</View> : null}
           <Animated.View
             entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
             exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}

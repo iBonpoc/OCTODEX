@@ -2,7 +2,7 @@
 import { sizeText } from "../../sizeText";
 import type { GutterRulesOverride, PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
-import { fmtLen, type LenFormat } from "../../canvas/format";
+import { ABOUT, fmtLen, type LenFormat } from "../../canvas/format";
 import { fi } from "./model";
 
 export type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -60,6 +60,8 @@ export const attrWord = (t: Tr, group: "p" | "m" | "c" | "sh", v: string) => {
 };
 /** a length on the sheet: feet-inches as a drawing writes them (44'-6"), or the company's metric format */
 export const lenText = (inches: number, fmt: LenFormat) => (fmt === "ftin" ? fi(inches) : fmtLen(inches, fmt));
+/** #3557: a segment's length, «≈» when it was read off a photo */
+export const segLen = (sg: { lengthIn: number; run: { byPhoto?: true } }, fmt: LenFormat) => `${sg.run.byPhoto ? ABOUT : ""}${lenText(sg.lengthIn, fmt)}`;
 /** the cross-section — one format everywhere (#1916): «2×3», a round «3″» */
 export const dsSizeText = sizeText;
 

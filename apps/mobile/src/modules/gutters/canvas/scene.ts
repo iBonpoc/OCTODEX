@@ -3,7 +3,7 @@
  * The painter (SvgPainter today; Skia only if the device check fails — rule 17) draws exactly this, nothing else,
  * so swapping it changes one file. Plan coordinates are integer inches, x east, y north (geometry.ts).
  */
-import { drawing as DT, font } from "@octo/design-tokens";
+import { drawing as DT, font, size as sizes, space } from "@octo/design-tokens";
 import { dsCode, type ElbowRules } from "./attrs";
 import { dsMarkKind, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type P } from "../geometry";
@@ -134,7 +134,9 @@ export interface SceneDs {
   /** picked up by a hold or being dragged (#1272) */
   lifted?: boolean;
 }
-export interface SceneLabel extends PlacedLabel { text: string; kind: "len" | "ds" | "story" | "corner" | "ruler" }
+/** the pencil of a label and the gap before it */
+export const LABEL_ICON = sizes.iconXs + space[1];
+export interface SceneLabel extends PlacedLabel { text: string; kind: "len" | "ds" | "story" | "corner" | "ruler"; /** a pencil after the words: a press changes it (#3557) */ edit?: true }
 export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corners: SceneCorner[]; labels: SceneLabel[] }
 /** the grid is not part of the scene (#1434): it is a screen-sized layer of its own that follows the live view — canvas/grid.ts, GridLayer */
 
@@ -170,8 +172,8 @@ export interface SceneOpts {
   /** the company's format of lengths (#1092): every label is in it */
   fmt?: LenFormat;
   /** the picture's ruler (#3557): its length in words, placed as any label; none — no ruler, or the plan is hidden */
-  ruler?: { a: P; b: P; text: string };
-  /** «≈» before a length read off the photo (`run.byPhoto`): the canvas only — a document's lengths are as the contractor lets them go */
+  ruler?: { a: P; b: P; text: string; edit?: boolean };
+  /** «≈» before a length read off the photo (`run.byPhoto`): a document writes it too, with one line in its own language */
   approx?: boolean;
   /** how far the face line stands off the run, px */
   faceOff?: number;
@@ -298,7 +300,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   }
   const h = Math.ceil(o.fontSize * 1.4);
   const manyStories = new Set(runs.map((r) => r.story)).size > 1;
-  const texts = new Map<string, { text: string; kind: SceneLabel["kind"] }>();
+  const texts = new Map<string, { text: string; kind: SceneLabel["kind"]; edit?: true }>();
   const want: LabelWant[] = [];
   // #4246: the layout is in the SCREEN's frame — the layer turned by θ about the canvas's centre shows the screen rectangle (not the
   // layer's own), and a word is drawn level on the screen: points go out by `toOuter`, directions by R(θ), placed centres come back by `toInner`
@@ -308,12 +310,13 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const outV = (v: [number, number]): [number, number] => (isTurned ? [tc * v[0] - tn * v[1], tn * v[0] + tc * v[1]] : v);
   const add = (id: string, a0: [number, number], b0: [number, number], text: string, kind: SceneLabel["kind"], priority: number, pad?: number, must?: boolean, side0?: [number, number], first?: (w: number) => [number, number][], sidePad?: number) => {
     const a = outP(a0), b = a0 === b0 ? a : outP(b0), side = side0 && outV(side0);
-    texts.set(id, { text, kind });
+    const edit = kind === "ruler" && !!o.ruler?.edit;
+    texts.set(id, { text, kind, ...(edit ? { edit: true as const } : {}) });
     // a corner's degrees are written small (`font.size.micro`, SvgPainter): its box is as small as its text (#1352 review)
     const small = kind === "corner";
-    const w = labelWidth(text, small ? font.size.micro : o.fontSize, o.padX);
+    const w = labelWidth(text, small ? font.size.micro : o.fontSize, o.padX) + (edit ? LABEL_ICON : 0);
     const hh = small ? Math.ceil(font.size.micro * 1.4) : h;
-    want.push({ id, a, b, w, h: hh, priority, pad, kind, ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}) });
+    want.push({ id, a, b, w, h: hh, priority, pad, kind, ...(kind === "ruler" ? { clear: true } : {}), ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}) });
   };
   // #4159: the gutters whose label carries the number — and their length alone, if the numbers crowd another gutter's length off
   const numbered = new Map<string, string>();
@@ -381,7 +384,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       return out;
     });
   }
-  if (o.ruler) { const a = toScreen(o.view, o.ruler.a), b = toScreen(o.view, o.ruler.b); add("ruler", a, b, o.ruler.text, "ruler", 2e6, undefined, true); }
+  if (o.ruler) { const a = toScreen(o.view, o.ruler.a), b = toScreen(o.view, o.ruler.b); add("ruler", a, b, o.ruler.text, "ruler", -3); }
   for (const x of o.extra ?? []) {
     const p = toScreen(o.view, x.at);
     add(`x:${x.id}`, p, p, x.text, x.kind, -2);

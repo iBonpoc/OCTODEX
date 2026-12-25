@@ -44,7 +44,7 @@ import { offersEstimateCopy } from "@/features/signedCopyRule";
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
-import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
+import { estimateNotes, placeActions, softNotes, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { estimateLanguage, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
@@ -1178,6 +1178,12 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
             <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
           </View>
         ) : null}
+        {/* a module's word that holds nothing (#3557 «Длины по фото, примерно»): one line and its way out */}
+        {softNotes(store.db, e).map((n) => (
+          <StatusNote key={`${n.module}-${n.id}`} testID={`send-note-${n.id}`} tone="warn" action={n.action ? { label: t(n.action.labelKey), testID: `send-note-${n.id}-go`, onPress: () => { close(); router.push(n.action!.href as never); } } : undefined}>
+            {t(n.labelKey)}
+          </StatusNote>
+        ))}
         {issues ? (
           <SendCheck
             id="send-check"

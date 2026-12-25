@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await tid("draw-who").getByRole("button").click();
   await p.getByRole("menuitem", { name: "Слои…", exact: true }).click();
   await tid("draw-plan-edit").waitFor({ timeout: 5000 });
-  await tid("draw-plan-edit").getByRole("button").first().click();
+  await tid("draw-plan-edit").click();
   await tid("plan-straighten").waitFor({ timeout: 10000 });
   h.expect(/\/module\/gutters\/plan/.test(p.url()), "С1: «Выпрямить лист» is its own screen");
   await tid("plan-corner-tl").waitFor({ timeout: 8000 });

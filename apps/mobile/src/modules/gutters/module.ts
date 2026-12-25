@@ -12,6 +12,7 @@ import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { demoCatalog } from "./demoCatalog";
+import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { gutterPurchaseLines } from "./purchase";
 import { appendixDropped, gutterDocPages } from "./docAppendix";
 
@@ -207,7 +208,7 @@ const gutters: ModuleDef = {
     const m = staleMeasurements(db, e)[0];
     // the drawing's change says it first: not two buttons that do the same
     const eng = engineStaleMeasurements(db, e).find((x) => x.id !== m?.id);
-    const notes = [];
+    const notes: ReturnType<NonNullable<ModuleDef["estimateNotes"]>> = [];
     if (m) notes.push({ id: "stale", labelKey: "mod.gutters.est.stale" as const, hintKey: "mod.gutters.est.staleHint" as const, action: { id: "stale-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` } });
     // #1165: the engine's rule changed since the estimate was computed → «Обновить» (a signed estimate is not offered notes at all)
     if (eng) notes.push({ id: "engine", labelKey: "mod.gutters.est.engine" as const, hintKey: "mod.gutters.est.engineHint" as const, action: { id: "engine-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(eng.id)}&estimate=1` } });
@@ -218,6 +219,9 @@ const gutters: ModuleDef = {
     // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
     const dropped = appendixDropped(e, db);
     if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
+    // #3557: the lengths go to the client «≈» — said at the send, with the way to check them; what is sent already stays as it went
+    const about = e.status === "draft" ? measurementsOfEstimate(db.moduleData?.gutters, e).find((x) => drawingOf(rowsIn(db.moduleData?.gutters), x.id).runs.some((r) => r.byPhoto)) : undefined;
+    if (about) notes.push({ id: "by-photo", soft: true as const, labelKey: "mod.gutters.plan.ruler.about" as const, hintKey: "mod.gutters.pdf.byPhoto" as const, action: { id: "by-photo-check", labelKey: "mod.gutters.plan.check" as const, icon: "ruler" as const, href: `${draw}?m=${encodeURIComponent(about.id)}` } });
     return notes;
   },
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),

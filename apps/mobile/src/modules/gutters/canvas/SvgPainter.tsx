@@ -7,10 +7,10 @@
  */
 import { memo } from "react";
 import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
-import { drawing, font, radius, size as sizes } from "@octo/design-tokens";
+import { drawing, font, iconMeta, icons, radius, size as sizes, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { dsMarkPath, OUTLET } from "./dsMark";
-import { capLabelAt, capZoneHalf, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
+import { capLabelAt, capZoneHalf, LABEL_ICON, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
 
 const FS = font.size.caption;
 const NO_DASH: number[] = [];
@@ -115,9 +115,10 @@ const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: s
     <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
       {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275) */}
-      <SvgText x={l.x} y={l.y + (l.kind === "corner" ? font.size.micro : FS) * 0.35} fontSize={l.kind === "corner" ? font.size.micro : FS} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
+      <SvgText x={l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + (l.kind === "corner" ? font.size.micro : FS) * 0.35} fontSize={l.kind === "corner" ? font.size.micro : FS} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
         {l.text}
       </SvgText>
+      {l.edit ? <G transform={`translate(${l.x + l.w / 2 - space[1] - sizes.iconXs} ${l.y - sizes.iconXs / 2}) scale(${sizes.iconXs / 24})`}><Path d={icons.pencil} fill="none" stroke={ink} strokeWidth={iconMeta.stroke} /></G> : null}
     </G>
   );
 });

@@ -560,10 +560,6 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {!drawing.runs.length ? (
           <View testID="view-empty"><T tone="mut">{t("mod.gutters.view.empty")}</T></View>
         ) : null}
-        {/* #3557: a length read off a photo is not a measured one — said before the estimate; gone once every one is entered by hand */}
-        {drawing.runs.some((r) => r.byPhoto) ? (
-          <View testID="view-by-photo"><T v="caption" tone="mut">{t("mod.gutters.plan.ruler.about")}</T></View>
-        ) : null}
 
         {/* the main action by the state (#699) and «Править чертёж» — one main and one secondary in a row; where to go next — rows «›»
             (#3065, founder #3064: «никаких столбиков кнопок») */}
@@ -659,12 +655,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
             whole, to look at only: no gestures, nothing to tap. #4925 (review): above «Что на доме» — the drawing first, then what is on it (DS §8.14) */}
         {drawing.runs.length ? (
-          <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
-            {/* the sheet is built for the width it gets (measured once open) */}
-            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
-            </View>
-          </Collapsible>
+          <View style={{ gap: space[1] }}>
+            <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
+              {/* the sheet is built for the width it gets (measured once open) */}
+              <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+                {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
+              </View>
+            </Collapsible>
+            {/* #3557: a length read off a photo is not a measured one — said at the drawing; gone once every one is entered by hand */}
+            {drawing.runs.some((r) => r.byPhoto) ? <View testID="view-by-photo"><T v="caption" tone="mut">{t("mod.gutters.plan.ruler.about")}</T></View> : null}
+          </View>
         ) : null}
 
         {/* #4331 (founder 13.12, #4308: «Подробно — не понимаю», «по лицевой / по стене не нужны»): what is on the house — a few rows,

@@ -27,6 +27,8 @@ export interface SpecRun {
   profile: string;
   size: string;
   color?: string;
+  /** #3557: read off a photo — written with «≈» */
+  byPhoto?: true;
 }
 export interface SpecCorner {
   id: string;
@@ -119,6 +121,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       profile: String(r.attrs.profile),
       size: String(r.attrs.size),
       ...(r.attrs.color ? { color: String(r.attrs.color) } : {}),
+      ...(r.byPhoto ? { byPhoto: true as const } : {}),
     };
   });
   const corners = all.map((c): SpecCorner => {

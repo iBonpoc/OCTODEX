@@ -2,70 +2,19 @@
  * e2e 3560 — a new drawing begins with a picture of the roof (#3557, founder 24.12, 25.12: «просто… загрузить картинку»; DS §19а «Снимок сразу на
  * холсте»). Every view. One way: drew a line, entered its length, «Готово» — then the house.
  * - an empty canvas: «Обвести по фото» stands beside «Как рисовать», clear of the header and the toolbar (also a phone on its side); 6″ is picked for new;
- * - no network: a picture picked → it is under the SAME canvas, no step between; one hint, one button at the bottom — «Убрать картинку» → «Вернуть»; a reload keeps it;
- * - the first line → «Какая длина этой линии?»; «Отмена» → nothing is left; again, 60′ → the ruler with its length, no gutter, no downspout, no estimate, nothing moved;
+ * - no network: a picture picked → it is under the SAME canvas, no step between; one hint, nothing else on the canvas; «⋯ → Убрать фото» → «Вернуть»; a reload keeps it;
+ * - the first line → «Линейка: какая длина этой линии?»; «Отмена» → nothing is left; again, 60′ → the ruler with its length, no gutter, no downspout, no estimate, nothing moved;
  * - the walls traced → each has its feet at once, «≈», no window; the review and the estimate count the walls alone;
  * - the ruler pressed: 30′ → every wall is half; «Вернуть» → as it was; a reload keeps it.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { enableGutters, pressUndo, sheetGone, canvasAt, openView, setPick } = require("../gutters.cjs");
-const { settle } = require("../settle.cjs");
-const { roofPng } = require("../roofPng.cjs");
-const KEY = "octo.db.v5";
-const SHOT = { name: "roof.png", mimeType: "image/png", buffer: roofPng() }; // the house: (50, 90)–(190, 200)
+const { enableGutters, pressUndo, sheetGone, openView } = require("../gutters.cjs");
+const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
 
 exports.run = async (h) => {
-  const p = h.page;
-  const tid = (id) => p.getByTestId(id).locator("visible=true");
-  const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db, KEY);
-  const g = async () => (await db())?.moduleData?.gutters ?? { measurements: [], elements: [] };
-  const els = async () => (await g()).elements.filter((e) => !e.deletedAt);
-  const runs = async (mid) => (await els()).filter((e) => e.kind === "run" && (!mid || e.measurementId === mid));
-  const len = (e) => e.geom.lengthIn ?? Math.hypot(e.geom.b[0] - e.geom.a[0], e.geom.b[1] - e.geom.a[1]);
-  const waitFor = async (ok, what, tries = 60) => {
-    let v = await ok();
-    for (let i = 0; i < tries && !v; i++) { await settle(p, { quietMs: 100, maxMs: 400 }); v = await ok(); }
-    h.expect(!!v, what);
-  };
-  const newCanvas = async () => {
-    await tid("draw-ask").waitFor({ timeout: 8000 });
-    await setPick(p, "draw-ask-size-pick", "6");
-    await tid("draw-ask-start").getByRole("button").click();
-    await sheetGone(p);
-    await tid("draw-plan-start").waitFor({ timeout: 8000 });
-  };
-  const pickShot = async () => {
-    const [chooser] = await Promise.all([p.waitForEvent("filechooser"), tid("draw-plan-start").getByRole("button").click()]);
-    await chooser.setFiles(SHOT);
-    await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the picture is on the canvas at once");
-  };
-  /** a point of the picture (its own pixels, 240×520) on the screen */
-  const where = (x, y) => p.getByTestId("draw-plan").locator("img").first().evaluate((i, q) => {
-    const el = i.parentElement.parentElement, box = el.parentElement.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(el).transform);
-    const w = m.m14 * q[0] + m.m24 * q[1] + m.m44;
-    return [box.x + (m.m11 * q[0] + m.m21 * q[1] + m.m41) / w, box.y + (m.m12 * q[0] + m.m22 * q[1] + m.m42) / w];
-  }, [(x / 240) * 1000, (y / 520) * 1000]);
-  const stands = async (what = "the view stands") => { let was = null; await waitFor(async () => { const w = (await where(50, 90)).join(); const ok = w === was; was = w; return ok; }, what); };
-  const stroke = async (s, e) => {
-    await canvasAt(p, ...s);
-    await p.mouse.move(...s);
-    await p.mouse.down();
-    for (let i = 1; i <= 12; i++) await p.mouse.move(s[0] + ((e[0] - s[0]) * i) / 12, s[1] + ((e[1] - s[1]) * i) / 12);
-    await p.mouse.up();
-  };
-  const trace = async (a, b) => stroke(await where(...a), await where(...b));
-  const win = () => tid("quick-length").waitFor({ timeout: 8000 });
-  /** the window has come in (its fade over) */
-  const stillWin = () => p.waitForFunction(() => { for (let e = document.querySelector('[data-testid="quick-length"]'); e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return false; return true; }, null, { timeout: 5000 });
-  const winGone = () => tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
-  const enter = async (ft) => { await win(); await tid("quick-length-ft").locator("input").fill(ft); await tid("quick-length-apply").click(); await winGone(); };
-  const labels = () => p.getByTestId("draw-surface").evaluate((el) => el.textContent || "");
-  /** the middle of a label of the canvas */
-  const label = (re) => p.getByTestId("draw-surface").evaluate((el, src) => { const n = [...el.querySelectorAll("text")].filter((x) => new RegExp(src).test(x.textContent || "")).pop(); const b = n && n.getBoundingClientRect(); return b ? [b.x + b.width / 2, b.y + b.height / 2] : null; }, re.source);
-  const pressRuler = async () => { const at = await label(/Линейка/); h.expect(!!at, "the ruler says its length"); await p.mouse.click(...at); await win(); };
-  const layers = async () => { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name: "Обвести по фото", exact: true }).click(); await tid("draw-plan-remove").waitFor({ timeout: 5000 }); };
+  const { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, pickShot, where, stands, stroke, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers } = photoKit(h);
   const clear = (a, b) => !a || !b || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
   const startClear = async () => {
     const box = await tid("draw-plan-start").getByRole("button").boundingBox();
@@ -101,9 +50,9 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0, "no gutter of its own");
   await waitFor(async () => (await row())?.newDefaults?.run?.size === "6", "the size picked before is the measurement's");
   h.expect((await tid("draw-empty").count()) === 0, "nothing lies over the plan");
-  h.expect((await tid("draw-hint").innerText()).trim() === "Проведите линию по тому, длину чего знаете", "the one thing to do is said");
-  h.expect((await tid("draw-toolbar").count()) === 0 && (await tid("draw-plan-off").count()) === 1, "one button at the bottom");
-  h.expect((await tid("draw-panel-empty").count()) === 0, "820/1280: no steps about tools that are not here yet");
+  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Проведите линию там, где знаете длину|Например, ворота гаража или шкала карты", "the one thing to do is said");
+  for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-photos-open", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
+  h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-who").count()) === 1, "back and «⋯» are");
   await h.shot("2-picture");
   await p.context().setOffline(false);
 
@@ -113,10 +62,11 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0 && (await row())?.underlay?.scale === null, "after a reload: the measurement and its picture, no line, no scale");
   h.expect((await tid("draw-ask").count()) === 0, "after a reload nothing is asked anew");
 
-  await tid("draw-plan-off").getByRole("button").click();
-  await waitFor(async () => !(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 0, "«Убрать картинку»: gone");
+  await tid("draw-who").getByRole("button").click();
+  await p.getByRole("menuitem", { name: "Убрать фото", exact: true }).click();
+  await waitFor(async () => !(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 0, "«Убрать фото»: gone");
   await tid("draw-plan-start").waitFor({ timeout: 5000 });
-  await pressUndo(p, "Картинка убрана");
+  await pressUndo(p, "Фото убрано");
   await waitFor(async () => !!(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 1, "«Вернуть»: the picture is back");
   await sheetGone(p);
   await stands();
@@ -124,19 +74,44 @@ exports.run = async (h) => {
   // the ruler: drew, entered, «Готово»
   await trace([50, 90], [190, 90]);
   await win();
-  h.expect((await tid("quick-length").innerText()).includes("Какая длина этой линии?"), "the line is asked its length");
-  h.expect(await tid("quick-length-apply").getByRole("button").first().isDisabled(), "nothing typed: nothing to apply");
+  h.expect((await tid("quick-length").innerText()).includes("Линейка: какая длина этой линии?"), "the line is asked its length");
   h.expect((await tid("quick-length-bad").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Проверьте длины на месте", "one note under the fields");
   h.expect((await tid("quick-length-apply").innerText()).trim() === "Готово" && (await tid("quick-length-cancel").innerText()).trim() === "Отмена", "«Готово» and «Отмена»");
   h.expect((await p.getByTestId("draw-ruler").count()) === 1, "the line is seen while the window is open");
   await stillWin();
+  h.expect(await tid("quick-length-ft").locator("input").evaluate((e) => e === document.activeElement), "the number can be typed at once");
   await h.shot("3-ask");
+  await tid("quick-length-in").locator("input").focus();
+  await tid("quick-length-apply").click();
+  await tid("quick-length-need").waitFor({ timeout: 5000 });
+  h.expect((await tid("quick-length-need").innerText()).trim() === "Введите длину" && (await tid("quick-length-ft").locator("input").evaluate((e) => e === document.activeElement)), "«Готово» with no number: what is missing, and the field");
   await tid("quick-length-cancel").click();
   await winGone();
   await waitFor(async () => (await p.getByTestId("draw-ruler").count()) === 0 && (await els()).length === 0 && (await row())?.underlay?.scale === null, "«Отмена»: nothing is left");
   await stands();
   const before = await where(190, 200);
-  await trace([50, 90], [190, 90]);
+  // a line too short: its end is moved to the corner of the roof in the window
+  await trace([50, 90], [150, 90]);
+  await win();
+  await stillWin();
+  const ends = async () => [await tid("plan-ruler-end-a").boundingBox(), await tid("plan-ruler-end-b").boundingBox()].map((q) => [q.x + q.width / 2, q.y + q.height / 2]);
+  const goal = await where(190, 90);
+  const [, e0] = await ends();
+  await p.mouse.move(...e0);
+  await p.mouse.down();
+  for (let i = 1; i <= 6; i++) await p.mouse.move(e0[0] + ((goal[0] - e0[0]) * i) / 6, e0[1] + ((goal[1] - e0[1]) * i) / 6);
+  await p.mouse.up();
+  await waitFor(async () => { const [, e] = await ends(); return Math.hypot(e[0] - goal[0], e[1] - goal[1]) < 3; }, "the end stands at the corner");
+  await waitFor(() => tid("quick-length-ft").locator("input").evaluate((e) => e === document.activeElement), "and the number is asked again");
+  await h.shot("4-end-moved");
+  // a slip: 1′ for the whole roof — asked once more in the same window; the number mended — taken at once
+  await tid("quick-length-ft").locator("input").fill("1");
+  h.expect((await tid("quick-length-doubt").count()) === 0, "nothing is said while the number is typed");
+  await tid("quick-length-apply").click();
+  await tid("quick-length-doubt").waitFor({ timeout: 5000 });
+  h.expect(/^Линейка 1′: фото шириной 1′ \d+″\. Верно\?$/.test((await tid("quick-length-doubt").innerText()).trim().replace(/\u00a0/g, " ")), "what the photo would be: " + (await tid("quick-length-doubt").innerText()));
+  h.expect((await row())?.underlay?.scale === null, "not taken yet");
+  await h.shot("4c-doubt");
   await enter("60");
   await waitFor(async () => (await row())?.underlay?.scale?.lengthIn === 720, "the picture has its scale");
   await waitFor(async () => /Линейка 60′/.test(await labels()), "the ruler says its length");
@@ -145,8 +120,8 @@ exports.run = async (h) => {
   h.expect(Math.hypot(after[0] - before[0], after[1] - before[1]) <= 2, `nothing moved on the screen: ${before} → ${after}`);
   h.expect((await els()).length === 0, "the ruler is no gutter, no downspout");
   h.expect((await tid("draw-estimate-make").count()) === 0 && (await tid("draw-toolbar").count()) === 1, "no estimate of a ruler; the tools are back");
-  h.expect((await tid("draw-hint").innerText()).trim() === "Теперь обведите дом", "what is next is said");
-  await h.shot("4-ruler");
+  h.expect((await tid("draw-hint").innerText()).trim() === "Ведите по краю крыши, где будет gutter", "what is next is said");
+  await h.shot("4b-ruler");
 
   // the house: a length at once, no window between
   const RATIO = 110 / 140;
@@ -187,9 +162,14 @@ exports.run = async (h) => {
   await waitFor(async () => (await runs()).length === 4, "the wall under the ruler");
   h.expect(((await labels()).match(/≈/g) || []).length === 4 && /Линейка 60′/.test(await labels()), "all five lengths are said: " + (await labels()));
   await stands();
+  const boxes = await p.getByTestId("draw-surface").evaluate((el) => [...el.querySelectorAll('[id^="lbl-"]')].map((g) => { const b = g.querySelector("rect").getBoundingClientRect(); return { id: g.id, x: b.x, y: b.y, r: b.right, b: b.bottom }; }));
+  const rl = boxes.find((q) => q.id === "lbl-ruler");
+  h.expect(!!rl && boxes.every((q) => q === rl || q.r <= rl.x || q.x >= rl.r || q.b <= rl.y || q.y >= rl.b), "the ruler's words lie on no other: " + JSON.stringify(boxes));
+  const walls = await Promise.all([[50, 90], [190, 90], [190, 200], [50, 200]].map((q) => where(...q)));
+  h.expect(walls.every((q, i) => { const n = walls[(i + 1) % 4], [x0, x1, y0, y1] = [Math.min(q[0], n[0]), Math.max(q[0], n[0]), Math.min(q[1], n[1]), Math.max(q[1], n[1])]; return x1 <= rl.x || x0 >= rl.r || y1 <= rl.y || y0 >= rl.b; }), "nor on a wall or a corner: " + JSON.stringify([rl, walls]));
   await h.shot("8-whole-house");
   await pressRuler();
-  h.expect((await tid("quick-length").innerText()).includes("Какая длина этой линии?") && (await tid("quick-length-ft").locator("input").inputValue()) === "60", "the label of the ruler opens the ruler, not the gutter under it");
+  h.expect((await tid("quick-length").innerText()).includes("Линейка: какая длина этой линии?") && (await tid("quick-length-ft").locator("input").inputValue()) === "60", "the label of the ruler opens the ruler, not the gutter under it");
   await tid("quick-length-cancel").click();
   await winGone();
 

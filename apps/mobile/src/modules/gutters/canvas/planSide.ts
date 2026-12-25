@@ -97,10 +97,30 @@ export function setRuler(u: Underlay | null | undefined, lengthIn: number, line?
   const l = traced(u) ? lie(u) : null;
   if (!u || !l || !(lengthIn > 0) || !Number.isFinite(lengthIn)) return null;
   const [a, b] = line ? [fine(sheetAt(l, line.a)), fine(sheetAt(l, line.b))] : [u.scale?.a, u.scale?.b];
-  const per = a && b && calibrate(a, b, lengthIn);
-  if (!a || !b || !per) return null;
-  return { underlay: withAt({ ...u, scale: { a, b, lengthIn } }, placeAt(u, l.size, per)), k: ownOf(u) ? 1 : per / l.per, at: l.at };
+  return a && b ? putScale(u, { a, b, lengthIn }) : null;
 }
+/** the plan with this very scale — «Вернуть» of a correction: its ends on the sheet and its length as they were */
+export function putScale(u: Underlay | null | undefined, scale: NonNullable<Underlay["scale"]>): { underlay: Underlay; k: number; at: Pt } | null {
+  const l = traced(u) ? lie(u) : null;
+  const per = l && calibrate(scale.a, scale.b, scale.lengthIn);
+  if (!u || !l || !per) return null;
+  return { underlay: withAt({ ...u, scale }, placeAt(u, l.size, per)), k: ownOf(u) ? 1 : per / l.per, at: l.at };
+}
+
+/** a picture of a house is not narrower than this, nor wider: a ruler that makes it so is asked about once more (a slip: 6 for 60, inches for feet) */
+export const PHOTO_MIN_W_IN = 20 * 12;
+export const PHOTO_MAX_W_IN = 3000 * 12;
+/** how wide the whole photo is with this ruler, when that is not believable; null — it is (or there is nothing to say) */
+export function oddWidth(u: Underlay | null | undefined, lengthIn: number, line?: { a: P; b: P }): number | null {
+  const r = setRuler(u, lengthIn, line);
+  const l = r && lie(r.underlay);
+  if (!r || !l) return null;
+  const w = planArea(r.underlay, l.size).w * l.per;
+  return w < PHOTO_MIN_W_IN || w > PHOTO_MAX_W_IN ? w : null;
+}
+
+/** the gutters traced over this very photo */
+export const tracedOver = (d: Pick<Drawing, "runs">, u: Underlay | null | undefined): string[] => (u ? d.runs.filter((r) => onPhoto(r, u)).map((r) => r.id) : []);
 
 const whole = (p: P): P => [Math.round(p[0]), Math.round(p[1])];
 const eq = (p: P, q: P) => p[0] === q[0] && p[1] === q[1];

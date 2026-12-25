@@ -10,7 +10,7 @@ import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { drawSnap, moveEnd, setLength, SNAP_PHOTO_DEG, swingEnd } from "../src/modules/gutters/canvas/edit";
 import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { anchor, follow, mapHistory, nearLine, planPer, planWaits, PROVISIONAL_IN, rescale, rulerOf, setRuler, settle, shownPlan, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { anchor, follow, mapHistory, nearLine, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, setRuler, settle, shownPlan, waitingPlan } from "../src/modules/gutters/canvas/planSide";
 import { drawingOf, drawnNow } from "../src/modules/gutters/canvas/readDrawing";
 import { buildScene } from "../src/modules/gutters/canvas/scene";
 import { underlayFits, underlayFromJson, type Pt, type Underlay } from "../src/modules/gutters/canvas/underlay";
@@ -87,6 +87,18 @@ describe("the ruler corrected", () => {
     expect(ends(many.h.past[0]!)).toEqual(ends(once.h.past[0]!));
     // and back where it began
     expect(ends(go(24, 240).d)).toEqual(ends(d));
+  });
+  it("its end moved in the window, the length with it — and «Вернуть»: ends, length and every wall exactly as they were", () => {
+    const u = ruled(240);
+    const d = add(EMPTY, u, TOP, RIGHT, BOT);
+    const r = rulerOf(u)!;
+    // the end twice as far, the same 20 ft: everything is half
+    const v = setRuler(u, 240, { a: r.a, b: [r.b[0] * 2 - r.a[0], r.b[1]] })!.underlay;
+    const half = rescale(d, u, v);
+    expect(Math.abs(len(half, "top") - len(d, "top") / 2)).toBeLessThanOrEqual(1);
+    const back = putScale(v, u.scale!)!.underlay;
+    expect(back.scale).toEqual(u.scale);
+    expect(ends(rescale(half, v, back))).toEqual(ends(d));
   });
   it("ten times too small, then right: the corners still meet", () => {
     const u = ruled(24);

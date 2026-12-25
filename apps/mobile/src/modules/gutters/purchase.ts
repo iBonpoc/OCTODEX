@@ -14,7 +14,7 @@ import { computeGutterParts, type MeasurementInput, type PartQty } from "@octo/e
 import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
-import { fmtLen } from "./canvas/format";
+import { ABOUT, fmtLen } from "./canvas/format";
 import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { toMeasurement } from "./geometry";
 import { findPriced, partView } from "./prices";
@@ -46,7 +46,7 @@ const sameStock = (r: MeasurementInput["runs"][number], a: Record<string, string
  * The lines of one measurement's parts. `m` — the measurement as the engine reads it (its runs give the note's lengths); `catalog` —
  * the company's price list.
  */
-export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0): ModulePurchaseLine[] {
+export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0, /** #3557: the gutters read off a photo — «≈» and one line: what is ordered is not measured yet */ byPhoto: ReadonlySet<string> = new Set()): ModulePurchaseLine[] {
   const out: ModulePurchaseLine[] = [];
   for (const p of parts) {
     // #4305: a splash guard made of the coil is bought as coil — its estimate line goes from the order (0 replaces it; the core leaves a
@@ -65,7 +65,8 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
       // the estimate's gutter item: the stock's properties without the buying ones
       const { buy: _b, lengthIn: secIn, ...attrs } = p.attrs;
       lookup = { ...p, key: `gutter.${p.key.slice(head.length + 1)}`, unit: "ft", attrs };
-      const runs = m.runs.filter((r) => sameStock(r, p.attrs)).map((r) => len(r.lengthIn));
+      const mine = m.runs.filter((r) => sameStock(r, p.attrs));
+      const runs = mine.map((r) => `${byPhoto.has(r.id) ? ABOUT : ""}${len(r.lengthIn)}`);
       const b = p.coilBreakdown;
       const bits = [
         head === "coil" ? partView(en, p).title : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
@@ -73,6 +74,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
         b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",
         b && b.cornersIn > 0 ? en("mod.gutters.po.corner", { len: len(b.cornersIn) }) : "",
         b?.splashIn && splashEachIn > 0 ? en("mod.gutters.po.splash", { n: Math.round(b.splashIn / splashEachIn), len: len(splashEachIn) }) : "",
+        mine.some((r) => byPhoto.has(r.id)) ? en("mod.gutters.pdf.byPhoto") : "",
       ].filter(Boolean);
       note = bits.join(" · ");
       if (head === "section") qty *= (Number(secIn) || 120) / 12;
@@ -105,6 +107,6 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     if (!d.runs.length) return [];
     const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
-    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0);
+    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0, new Set(d.runs.filter((r) => r.byPhoto).map((r) => r.id)));
   });
 }
