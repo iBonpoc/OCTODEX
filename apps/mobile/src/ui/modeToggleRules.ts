@@ -1,4 +1,4 @@
-import { component, size } from "@octo/design-tokens";
+import { component, nestedRadius, radius, size } from "@octo/design-tokens";
 
 /**
  * #4416 (founder 15.12, iPhone: «Все тогл переключатели сделай что бы они были один сплошной хит бокс а не только сама точка что
@@ -9,6 +9,12 @@ import { component, size } from "@octo/design-tokens";
  * and `hitMin` high, the track centred in it; the positions split the box with no gap and nothing outside it.
  */
 export const toggleBox = (n: number): { w: number; h: number } => ({ w: component.modeToggle.cell * n, h: size.hitMin });
+
+const { h, knob } = component.modeToggle;
+
+/** #5349 (founder 25.12: «Давай делать квадратные»): the toggle's corners — the track as a segment (§2.2а), the knob concentric in it
+ *  (the track's radius minus the gap between their edges). The plain switch `Toggle` stays round. */
+export const toggleShape = { track: radius.segment, knob: nestedRadius(radius.segment, (h - knob) / 2) };
 
 /** the position under a point of the box (x from the box's left edge): left / middle / right part; a point past an end is that end */
 export function positionAt(x: number, n: number): number {

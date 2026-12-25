@@ -5,7 +5,7 @@ import { component, motion, radius } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
-import { flipsAnywhere, toggleBox } from "./modeToggleRules";
+import { flipsAnywhere, toggleBox, toggleShape } from "./modeToggleRules";
 
 /**
  * The switch of a totals row (DS §8.7а, #2954 — founder 26.11: «маленький переключатель… такой же должен быть, как тоггловый
@@ -59,7 +59,7 @@ export function ModeToggle<K extends string>({
   const content = (
     <>
       {/* the track, centred in the box (drawn only: the presses are the zones over the whole box, below) */}
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, top, width: box.w, height: h, borderRadius: radius.round.switch, borderWidth: 1, borderColor: c.bd, backgroundColor: on ? c.acc : c.track, justifyContent: "center" }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, top, width: box.w, height: h, borderRadius: toggleShape.track, borderWidth: 1, borderColor: c.bd, backgroundColor: on ? c.acc : c.track, justifyContent: "center" }}>
       {/* the signs of the positions, written on the track (the chosen one is under the knob, which carries it) */}
       <View pointerEvents="none" style={{ position: "absolute", left: -1, top: 0, bottom: 0, flexDirection: "row" }}>
         {items.map((i) => (
@@ -79,7 +79,7 @@ export function ModeToggle<K extends string>({
           </View>
         ))}
       </View>
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: inset - 1, width: knob, height: knob, borderRadius: radius.round.switch, backgroundColor: on ? c.onAcc : c.mut, alignItems: "center", justifyContent: "center" }, a]}>
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: inset - 1, width: knob, height: knob, borderRadius: toggleShape.knob, backgroundColor: on ? c.onAcc : c.mut, alignItems: "center", justifyContent: "center" }, a]}>
         {on && sign ? (
           <T v="body" w="semibold" style={{ color: c.acc }}>
             {sign}

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { component, size } from "@octo/design-tokens";
-import { flipsAnywhere, positionAt, toggleBox } from "../src/ui/modeToggleRules";
+import { component, radius, size } from "@octo/design-tokens";
+import { flipsAnywhere, positionAt, toggleBox, toggleShape } from "../src/ui/modeToggleRules";
 import { modeRowShape } from "../src/ui/modeRowLayout";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 // #4416 (founder 15.12: «один сплошной хит бокс, а не только сама точка»): the whole toggle answers a press — no dead place
 describe("ModeToggle press zone (DS §8.7а, #4416)", () => {
@@ -39,5 +41,19 @@ describe("ModeToggle press zone (DS §8.7а, #4416)", () => {
   it("the totals row stays one line: the box is no wider than the track (the 820 column is 320 wide, 390 — 326)", () => {
     expect(modeRowShape(320, toggleBox(3).w)).toBe("line");
     expect(modeRowShape(326, toggleBox(3).w)).toBe("line");
+  });
+});
+
+describe("ModeToggle is a rounded square (#5349, founder 25.12)", () => {
+  const { h, knob } = component.modeToggle;
+  it("the track has the segment's corner, the knob's is concentric with it", () => {
+    expect(toggleShape.track).toBe(radius.segment);
+    expect(toggleShape.knob).toBe(radius.segment - (h - knob) / 2);
+  });
+  it("neither is drawn as a circle", () => {
+    const src = readFileSync(join(__dirname, "..", "src", "ui", "modeToggle.tsx"), "utf8");
+    expect(src).not.toContain("radius.round.switch");
+    expect(src).toContain("borderRadius: toggleShape.track");
+    expect(src).toContain("borderRadius: toggleShape.knob");
   });
 });
