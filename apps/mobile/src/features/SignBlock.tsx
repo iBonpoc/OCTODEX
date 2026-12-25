@@ -24,7 +24,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive, noHint }: 
   }, [consent]);
   useEffect(() => () => active.current?.(false), []);
   return (
-    <SignConsent value={consent} busy={busy} onChange={setConsent}>
+    <SignConsent value={consent} busy={busy} onChange={setConsent} noHint={noHint}>
       <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" required />
       {/* stays while the form is open: the field does not jump under the finger as the name is typed */}
       <Next text={t("portal.needName")} />
@@ -38,7 +38,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive, noHint }: 
  * The client's E-SIGN consent and, only once it is on, what they sign with (#5146, founder 23.12) — the estimate and the change order
  * (#5161). The consent taken back takes the form away with its stroke.
  */
-export function SignConsent({ value, onChange, busy, testID = "sign-consent", children }: { value: boolean; onChange: (on: boolean) => void; busy?: boolean; testID?: string; children: ReactNode }) {
+export function SignConsent({ value, onChange, busy, testID = "sign-consent", noHint, children }: { value: boolean; onChange: (on: boolean) => void; busy?: boolean; testID?: string; noHint?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
     // polite: the screen reader says the form that comes with the consent
