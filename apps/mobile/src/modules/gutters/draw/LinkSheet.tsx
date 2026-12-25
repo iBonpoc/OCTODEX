@@ -11,7 +11,8 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { phoneKey } from "@/features/leads";
+import { reachState } from "@/features/reach";
+import { oneOfHint } from "@/ui/requiredForm";
 import { propertyHead, propertyTitle } from "@/features/properties";
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
@@ -43,6 +44,9 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
   const [q, setQ] = useState("");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  /** the fields the person has left: a wrong value is said then, not while it is typed (DS §11 п.1) */
+  const [left, setLeft] = useState({ phone: false, email: false });
   const [client, setClient] = useState<{ c: Customer; places: Property[] } | null>(null);
   const { leads, clients, leadsN, clientsN } = linkChoices(store.db, q);
   // #4428: «Нет адреса · Добавить адрес» — this sheet goes away, the address form comes once it is gone (one sheet at a time); saved —
@@ -62,6 +66,8 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     setQ("");
     setPhone("");
     setName("");
+    setEmail("");
+    setLeft({ phone: false, email: false });
   };
   const done = (undo: GuardedUndo | null, who: string) => {
     reset();
@@ -102,6 +108,13 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     const c = store.db.customers.find((x) => x.id === made.customerId);
     const p = store.db.properties.find((x) => x.id === made.propertyId);
     if (c && p) toPlace(c, p);
+    // #5331: made without an address — «Новый объект» at once (this sheet is closed already, so the form opens straight away)
+    else if (c && !made.propertyId) {
+      placeSaved.current = false;
+      setAddFor(c);
+      setAway(true);
+      setNewPlace(newProperty(c.id));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, measurementId]);
   /** «＋ Новый клиент» (#4364, as in the estimate's client sheet #2887): the form over this screen with what was typed in the search */
@@ -114,12 +127,13 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
   // #4503 в (founder 16.12): the tech too adds a client and an address right here (the base takes them: add_customer / add_property, #4511)
   const onClientRow = (x: { c: Customer; places: Property[] }) =>
     x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : () => addPlace(x.c);
-  // a new lead by its phone (founder: «создать новый лид — можно ввести телефон»); the name is the phone if none
-  const phoneOk = phoneKey(phone).length === 10;
+  // a new lead by its phone (founder: «создать новый лид — можно ввести телефон») or its email (#5331); the name is what there is if none
+  const reach = reachState([phone], [email]);
+  const canAdd = !reach.none && !reach.phoneBad && !reach.emailBad;
   const newLead = () => {
     const source = store.db.sources.find((s) => s.active)?.id ?? "";
-    const who = name.trim() || phone.trim();
-    const r = store.addLead({ name: who, phone: phone.trim(), city: "", sourceId: source, message: "", service: undefined });
+    const who = name.trim() || phone.trim() || email.trim();
+    const r = store.addLead({ name: who, phone: phone.trim(), email: email.trim() || undefined, city: "", sourceId: source, message: "", service: undefined });
     const linked = relink(store, measurementId, { leadId: r.id });
     // the lead and the measurement's link to it: both or neither (#1244, DS §15.2)
     done(undoAll(store, [r.undo, linked]), who);
@@ -167,9 +181,10 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
               <>
                 <View testID="link-new" style={{ gap: space[2] }}>
                   <T v="caption" tone="mut">{t("mod.gutters.link.new")}</T>
-                  <View testID="link-new-phone"><TextField type="phone" required value={phone} onChangeText={setPhone} label={t("mod.gutters.link.newPhone")} placeholder="(555) 555-0100" action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "link-phone-paste" }} /></View>
+                  <View testID="link-new-phone"><TextField type="phone" value={phone} onChangeText={setPhone} label={t("mod.gutters.link.newPhone")} placeholder="(555) 555-0100" hint={oneOfHint(t("form.oneOf.reach"), phone, email)} onBlurText={() => setLeft((x) => ({ ...x, phone: true }))} error={left.phone && reach.phoneBad ? t("form.req.phone") : undefined} action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "link-phone-paste" }} /></View>
+                  <View testID="link-new-email"><TextField type="email" value={email} onChangeText={setEmail} label={t("co.email")} placeholder="client@example.com" onBlurText={() => setLeft((x) => ({ ...x, email: true }))} error={left.email && reach.emailBad ? t("sup.emailBad") : undefined} /></View>
                   <View testID="link-new-name"><TextField type="name" value={name} onChangeText={setName} label={t("mod.gutters.link.newName")} placeholder={t("mod.gutters.link.newName")} /></View>
-                  <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} disabled={!phoneOk} onPress={newLead} /></View>
+                  <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} disabled={!canAdd} onPress={newLead} /></View>
                 </View>
                 {leads.map((l) => (
                   <View key={l.id} testID={`link-lead-${l.id}`}>

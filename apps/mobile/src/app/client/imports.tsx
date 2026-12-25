@@ -13,6 +13,7 @@ import { useStore } from "@/data/store";
 import { demoImports, demoUndo } from "@/features/client/importDemo";
 import { canImportClients, importActions, type ImportJobRow } from "@/features/client/importRun";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { Button, StatusChip } from "@/ui/controls";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -24,6 +25,7 @@ export default function Imports() {
   const auth = useAuth();
   const { t, day } = useI18n();
   const toast = useToast();
+  const help = useHelp("clientImports");
   const cloud = store.mode === "cloud";
   const companyId = auth.company?.companyId ?? "";
   const [jobs, setJobs] = useState<ImportJobRow[] | null>(null);
@@ -71,7 +73,7 @@ export default function Imports() {
 
   const now = Date.now();
   return (
-    <Screen title={t("client.imports.title")} back={back}>
+    <Screen title={t("client.imports.title")} help={help} back={back}>
       <T v="body" tone="mut">
         {t("client.imports.hint")}
       </T>

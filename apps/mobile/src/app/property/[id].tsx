@@ -6,6 +6,7 @@
  * the gate code (a tech sees it only on the visit day and the day before). Below — rows with counters, each opens its
  * list at /property/<id>?s=<row>: people of the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history.
  */
+import { hasAddress } from "@/features/addressLine";
 import { cashOr, isForeign } from "@/features/foreignDeal";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
@@ -79,6 +80,8 @@ export default function PropertyScreen() {
     );
   const c = db.customers.find((x) => x.id === p.customerId);
   const office = role !== "tech";
+  // #5331: no address — adding it is the card's step (rule 34: one place; no «Изменить» beside it, no visit to nowhere)
+  const noAddress = !hasAddress({ address: p.address, city: p.place ? p.place.city : p.city, zip: p.place?.zip });
   // «не обслуживаем»: nothing new for this property — no «＋», no inspection (S4 / S5 / S17, Customer §5)
   const servable = canServe(db, p.customerId);
   const rows = propertyRowsFor(role);
@@ -231,7 +234,7 @@ export default function PropertyScreen() {
   // its own rows in the body (an address has no «＋», п.10); «Код доступа» — rare, in «⋯»
   const actions: IconRowItem[] | undefined = office
     ? [
-        { icon: "pencil", a11y: t("prop.card"), label: t("common.edit"), testID: "prop-edit", onPress: () => open("edit") },
+        ...(noAddress ? [] : [{ icon: "pencil" as const, a11y: t("prop.card"), label: t("common.edit"), testID: "prop-edit", onPress: () => open("edit") }]),
         { icon: "wrench", a11y: t(propertyRowLabel("jobs")), label: t(propertyRowLabel("jobs")), testID: "prop-jobs", onPress: () => router.push(`/property/${p.id}?s=jobs`) },
         { icon: "invoice", a11y: t(propertyRowLabel("estimates")), label: t(propertyRowLabel("estimates")), testID: "prop-estimates", onPress: () => router.push(`/property/${p.id}?s=estimates`) },
       ]
@@ -263,7 +266,13 @@ export default function PropertyScreen() {
       actions={actions}
       contact={contact}
       // the card's step: an inspection without a lead (docs/specs/03 §5.1); the office only, never for «не обслуживаем» (#1474)
-      main={office && servable ? { label: t("lead.next.book"), icon: "calendar", onPress: () => setInspect(true), testID: "prop-main" } : undefined}
+      main={
+        office && noAddress
+          ? { label: t("card.bar.addAddress"), icon: "plusCircle", onPress: () => open("edit"), testID: "prop-add-address" }
+          : office && servable
+            ? { label: t("lead.next.book"), icon: "calendar", onPress: () => setInspect(true), testID: "prop-main" }
+            : undefined
+      }
       sections={[]}
       section=""
       onSection={() => {}}

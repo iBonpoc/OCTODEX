@@ -18,6 +18,7 @@ const run = (d: DB, x: Partial<TypedLead>, role: "director" | "tech" = "director
 describe("the form finds by every sign", () => {
   it("nothing typed — nothing found", () => expect(run(db({ customers: [c("a", "")], leads: [other({ phone: "" })] }), {})).toEqual({ linked: undefined, asks: false, clients: [], leads: [] }));
   it("the email alone (it was not looked at)", () => expect(run(db({ customers: [c("a", "Bob Stone", { email: "m@example.com" })] }), { email: " M@example.com" })).toMatchObject({ linked: "a", clients: [["a", "email"]] }));
+  it("#5331: a lead with an email only finds another lead by it", () => expect(run(db({ leads: [other({ phone: "", email: "ann@example.com" })] }), { name: "Zed", email: "Ann@example.com " }).leads).toEqual(["l9"]));
   it("the phone and the name: the lead goes to him by itself", () => expect(run(db({ customers: [c("a", "Maria Lopez", { phone: "6265550101" })] }), { phone: "(626) 555-0101", name: "Maria" })).toMatchObject({ linked: "a", asks: false }));
   it("the phone under another name: asked later", () => expect(run(db({ customers: [c("a", "Bob Stone", { phone: "6265550101" })] }), { phone: "(626) 555-0101", name: "Maria" })).toMatchObject({ linked: undefined, asks: true, clients: [["a", "phone"]] }));
   it("the address alone and the name alone are hints", () => {

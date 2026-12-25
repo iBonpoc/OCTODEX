@@ -7,10 +7,25 @@
  * - agreed by the client's word (the office's «Клиент согласился»): «Acordada», not «signed», and the client may still sign
  *   (spec 82 §4.3, signature_added) → signed (the method stays «manual», `signed` + `signedVia: "portal"`, #3828);
  * - a draft's link (not sent) leads nowhere: «no longer valid» in the client's language;
- * - the tech (sees no sums) has no «Скопировать ссылку»: the page shows the sums (#3793 M6).
+ * - the tech (sees no sums) has no «Скопировать ссылку»: the page shows the sums (#3793 M6);
+ * - #5330, the server's page (page.route: rpc portal_change_order, portal_estimate; no network): signed with `signature` — the day of
+ *   the signature on the company's clock (New York) and «Скачать подписанный PDF»; it opens the document (the drawing, the name, the
+ *   job's address) in the client's language (es); no `signature` (agreed by word, or an older server) — no button.
  */
 const { objMore, objMoreHas } = require("../objectScreen.cjs");
 const { waited } = require("../sheet.cjs");
+const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
+
+// #5330: the server's answer for a signed change order; 04:30 UTC of the 10th is still the 9th in New York
+const signature = { signer_name: "Ann Client", signed_at: "2026-12-10T04:30:00Z", signature_svg: "M10 20 L60 90 L120 40", esign_consent: true };
+const signedAnswer = {
+  status: "approved", number: "CO-0002", reason: "Rotten fascia", signed: true, approval_method: "portal",
+  lines: [{ id: "l", name: "Fascia board", description: "Primed pine", quantity: "3", unit: "ea", unitPriceCents: 4500 }],
+  amount_cents: 14850, tax_cents: 1350, estimate_number: "EST-0012", job_title: "Gutters", doc_language: "es", approved_at: "2026-12-05T20:00:00Z",
+  company: { name: "Acme Gutters", phone: "5550100000", timezone: "America/New_York" },
+  property: { address: "12 Oak St", city: "Troy", state: "NY", zip: "12180" },
+  signature,
+};
 
 exports.run = async (h) => {
   const p = h.page;
@@ -124,4 +139,42 @@ exports.run = async (h) => {
   h.expect(await objMoreHas(p, "co-screen", "co-act-agree"), "the tech: «⋯» has «Клиент согласился»");
   h.expect(!(await objMoreHas(p, "co-screen", "co-act-link")), "the tech: no «Скопировать ссылку»");
   await h.seed("octo.role.v1", "director");
+
+  // #5330: the server's page — the signed copy. No network: the browser puts in the server's answers
+  let answer = signedAnswer;
+  const rpc = { "**/rest/v1/rpc/portal_change_order*": () => answer, "**/rest/v1/rpc/portal_estimate*": () => null };
+  for (const [url, body] of Object.entries(rpc)) await p.route(url, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) }));
+  const pdfButtons = () => p.getByTestId("cop-pdf").locator("visible=true").count();
+
+  await h.go("/p/tok_e2e3199_signed_0123456789");
+  await tid("cop-pdf").waitFor({ timeout: 10000 });
+  const card = await tid("cop-signed").innerText();
+  h.expect(/12\/09\/2026/.test(card) && !/12\/10\/2026|12\/05\/2026/.test(card), `the card: the day of the signature in New York (${card})`);
+  await tid("cop-pdf").scrollIntoViewIfNeeded();
+  await h.shot("signed-copy");
+  await watchPrint(p);
+  await tid("cop-pdf").getByRole("button").click();
+  const doc = await openedDoc(p, "<svg");
+  h.expect(/<html[^>]* lang="es"/.test(doc), "the document is in the client's language (es)");
+  h.expect(/<svg viewBox="0 0 400 160"/.test(doc), "the document has the client's drawing");
+  h.expect(doc.includes("Ann Client"), "the document has the signer's name");
+  h.expect(doc.includes("12 Oak St") && doc.includes("Troy"), "the document has the job's address");
+  h.expect(doc.includes("12/09/2026") && !doc.includes("12/10/2026"), "the document: the same day of the signature");
+  h.expect((await printCount(p)) === 0, "nothing prints by itself");
+  await h.shot("signed-copy-doc");
+  await closeDoc(p);
+
+  // an older server: signed, but no `signature` — the card stands, no button
+  answer = { ...signedAnswer, signature: undefined };
+  await h.go("/p/tok_e2e3199_nosignature_0123456");
+  await tid("cop-signed").waitFor({ timeout: 10000 });
+  h.expect((await pdfButtons()) === 0, "no `signature`: no button");
+
+  // agreed by the client's word: nothing was signed, no button
+  answer = { ...signedAnswer, signature: undefined, signed: false, approval_method: "manual" };
+  await h.go("/p/tok_e2e3199_byword_01234567890");
+  await tid("cop-agreed").waitFor({ timeout: 10000 });
+  h.expect((await pdfButtons()) === 0, "agreed by word: no button");
+
+  for (const url of Object.keys(rpc)) await p.unroute(url);
 };

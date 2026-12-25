@@ -76,7 +76,8 @@ export function sameClientPlan(db: DB, role: Role, who: TypedClient, customerId:
   // address of a client, and cannot take a second one back)
   const quiet = !goes && (!canServe(db, c.id) || !!leadOfProspect(db, c) || role === "tech");
   // his card only opens: a city alone is no address to keep, and one of several units needs no other
-  const add = own || quiet || (!goes && (!typed.address || many)) ? undefined : typed;
+  // #5331: nothing typed — no empty property is written: he is taken as he is, and the form that waits asks for the address itself
+  const add = own || quiet || (!typed.address && !typed.city) || (!goes && (!typed.address || many)) ? undefined : typed;
   if (!own && !many && !add && (typed.address || typed.city)) left.push(shortPlace(typed));
   return { propertyId: own?.id, add, activate: c.status === "archived" && role !== "tech", left };
 }

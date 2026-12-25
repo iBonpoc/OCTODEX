@@ -43,7 +43,7 @@ exports.run = async (h) => {
   const before = new Set(((await h.db()).customers ?? []).map((c) => c.id));
   await input("field-clientName").fill("Ivan Cole");
   await p.getByTestId("client-phones-row-0-value").locator("visible=true").first().locator("input").fill("(555) 204-4368");
-  await input("field-address").fill("5 Pine St");
+  await vis("client-form").getByPlaceholder("Улица, дом, офис", { exact: true }).fill("5 Pine St");
   await vis("client-save").click();
   await fromDb((ids) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.some((c) => !ids.includes(c.id)), [...before]);
   const client = ((await h.db()).customers ?? []).find((c) => !before.has(c.id));

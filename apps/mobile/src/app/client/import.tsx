@@ -21,6 +21,7 @@ import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { clientStatusChip } from "@/features/clients";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { SourceField } from "@/features/lead/SourcePicker";
 import { guessMapping, IMPORT_FIELDS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, parseCsv, planImport, rowsOf, type ImportField, type ImportMapping, type ImportRow, type SkipReason } from "@/features/client/csvImport";
 import { Button, ProgressBar, StatusChip } from "@/ui/controls";
@@ -92,6 +93,7 @@ export default function ImportClients() {
   const auth = useAuth();
   const { t, day } = useI18n();
   const toast = useToast();
+  const help = useHelp("clientImport");
   const [fileName, setFileName] = useState<string | null>(null);
   const [table, setTable] = useState<string[][] | null>(null);
   const [mapping, setMapping] = useState<ImportMapping>({});
@@ -247,7 +249,7 @@ export default function ImportClients() {
       : [t(SKIP_LABEL[a.reason ?? "noName"], { who: a.who ?? "", max: IMPORT_MAX_ROWS }), a.who_status ? t(clientStatusChip[a.who_status].l) : null].filter(Boolean).join(" · ");
 
   return (
-    <Screen form title={t("client.import.title")} back={back}>
+    <Screen form title={t("client.import.title")} help={help} back={back}>
       <T v="body" tone="mut">
         {t("client.import.hint", { max: IMPORT_MAX_ROWS })}
       </T>

@@ -18,26 +18,33 @@ export function StatusNote({ tone, children, facts, ids, v = "caption", action, 
   facts?: string[];
   ids?: string[];
   v?: "caption" | "body" | "heading";
-  /** #4344 (DS §13.2): the one way out, a word button at the right of the line («Счёт … просрочен 9 дн · Открыть»); the words semibold */
+  /** #4344 (DS §13.2): the one way out, a word button under the words («Счёт … просрочен 9 дн · Открыть»); the words semibold */
   action?: { label: string; onPress: () => void; testID?: string };
   testID?: string;
 }) {
   const { c } = useTheme();
   return (
-    <View testID={testID} style={{ flexDirection: "row", alignItems: action ? "center" : "flex-start", gap: space[action ? 2 : 1] }}>
-      <View testID={testID ? `${testID}-icon` : undefined} style={{ paddingTop: v === "caption" ? 0 : spaceHalf.hair }}>
-        <Icon name={statusIcon[tone]} s={size.iconSm} color={c.status[tone].text} />
-      </View>
-      {facts ? (
-        <View style={{ flex: 1 }}>
-          <FactLine facts={facts} ids={ids} v={v} tone={tone} tabular />
+    <View testID={testID}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[1] }}>
+        <View testID={testID ? `${testID}-icon` : undefined} style={{ paddingTop: v === "caption" ? 0 : spaceHalf.hair }}>
+          <Icon name={statusIcon[tone]} s={size.iconSm} color={c.status[tone].text} />
         </View>
-      ) : (
-        <T v={v} w={action ? "semibold" : undefined} tone={tone} style={{ flex: 1 }}>
-          {children}
-        </T>
-      )}
-      {action ? <Button testID={action.testID} label={action.label} size="sm" variant="ghost" tone="acc" onPress={action.onPress} /> : null}
+        {facts ? (
+          <View style={{ flex: 1 }}>
+            <FactLine facts={facts} ids={ids} v={v} tone={tone} tabular />
+          </View>
+        ) : (
+          <T v={v} w={action ? "semibold" : undefined} tone={tone} style={{ flex: 1 }}>
+            {children}
+          </T>
+        )}
+      </View>
+      {/* under the words, not in a narrow column beside them (#5331): the words keep the whole width */}
+      {action ? (
+        <View style={{ alignSelf: "flex-start", paddingLeft: size.iconSm + space[1] }}>
+          <Button testID={action.testID} label={action.label} size="sm" variant="ghost" tone="acc" onPress={action.onPress} />
+        </View>
+      ) : null}
     </View>
   );
 }

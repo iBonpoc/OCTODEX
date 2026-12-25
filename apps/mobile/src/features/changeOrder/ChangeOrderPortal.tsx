@@ -12,6 +12,8 @@ import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
+import { docDay, signedChangeOrderHtml } from "@/features/docPdf";
+import { estimateFileName, saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
@@ -90,6 +92,18 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     });
   };
 
+  // #5330: the signed copy the consent promises — only when the server gives the signature
+  const copy = data.signedCopy;
+  const pdf = async () => {
+    if (!copy) return;
+    // the paper is built inside the try: a bad answer of the server says so too, never a press without an answer
+    try {
+      await saveEstimatePdf(signedChangeOrderHtml(data, copy, jobTotal, { lang: data.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }));
+    } catch {
+      toast.show(t("err.pdfSave"));
+    }
+  };
+
   // #5161: the card does not repeat the refunds the table above shows; with nothing to say it is not drawn
   const memo = approved ? data.creditNote : undefined;
   const memoRefunds = memo && !(jobTotal && showsPay(jobTotal) && jobTotal.pay.back) ? backRows(noteBack(memo), "client") : [];
@@ -161,11 +175,17 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       </View>
 
       {approved && data.signed ? (
-        <View testID="cop-signed">
+        <View testID="cop-signed" style={{ gap: space[3] }}>
           <Card status="ok">
             <StatusChip status="ok" label={t("chg.p.signedTitle")} />
-            {data.approvedAt ? <T v="body">{t("chg.p.signedOn", { date: day(data.approvedAt) })}</T> : null}
+            {/* #5330: the day of the signature itself, on the company's clock; an older server tells only when it was agreed */}
+            {copy ? <T v="body">{t("chg.p.signedOn", { date: docDay(copy.signedAt, copy.company.timezone) })}</T> : data.approvedAt ? <T v="body">{t("chg.p.signedOn", { date: day(data.approvedAt) })}</T> : null}
           </Card>
+          {copy ? (
+            <View testID="cop-pdf">
+              <Button label={t("est.portal.downloadSigned")} icon="invoice" variant="secondary" full onPress={() => void pdf()} />
+            </View>
+          ) : null}
         </View>
       ) : approved ? (
         <View testID="cop-agreed">
