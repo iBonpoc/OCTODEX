@@ -10,11 +10,11 @@ import { SignConsent } from "@/features/SignBlock";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { T } from "@/ui/primitives";
 
-export function ChangeOrderSign({ testID, busy, onSign }: { testID: string; busy?: boolean; onSign: (svg: string) => void }) {
+export function ChangeOrderSign({ company, testID, busy, onSign }: { company: string | null | undefined; testID: string; busy?: boolean; onSign: (svg: string) => void }) {
   const { t } = useI18n();
   const [consent, setConsent] = useState(false);
   return (
-    <SignConsent testID={testID} value={consent} busy={busy} onChange={setConsent}>
+    <SignConsent company={company} testID={testID} value={consent} busy={busy} onChange={setConsent}>
       <T v="caption" tone="mut">
         {t("chg.signConsent")}
       </T>

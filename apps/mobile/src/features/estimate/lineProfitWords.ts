@@ -6,7 +6,7 @@ import { docMoney } from "./rowLine";
 /** The words of a line's profit (#5146); the figures are the engine's (`rowFigures` → `lineFigures`). Pure: test/lineProfit.test.ts. */
 
 /** «30.0» → «30», «-23.1» → «−23.1» */
-const pct = (x: string): string => x.replace(/\.0$/, "").replace(/^-/, "−");
+export const pct = (x: string): string => x.replace(/\.0$/, "").replace(/^-/, "−");
 
 /** null — no figures. The markup of a $0 cost and the margin of a $0 price have no number — left out, never «0 %». */
 export function profitFacts(

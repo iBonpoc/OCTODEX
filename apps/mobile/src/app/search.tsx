@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-ro
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
 import { SEARCH_GROUPS, hitCount, searchAll, type Hit, type SearchGroup, type Why } from "@/features/search";
+import { useHelp } from "@/features/help/useHelp";
 import { cleanPhone } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { Button } from "@/ui/controls";
@@ -39,6 +40,7 @@ export default function Search() {
   const { t } = useI18n();
   const { db, role, mode } = useStore();
   const dial = useDialThenAsk();
+  const help = useHelp("search");
   const params = useLocalSearchParams<{ q?: string }>();
   const [q, setQ] = useState(params.q ?? "");
   const [scope, setScope] = useState<Scope>("all");
@@ -93,6 +95,7 @@ export default function Search() {
   return (
     <ListScreen<Hit>
       testID="search"
+      help={help}
       title={t("nav.searchTab")}
       search={{ placeholder: t("nav.search.placeholder"), value: q, onChange: setQ, open: true }}
       chips={
