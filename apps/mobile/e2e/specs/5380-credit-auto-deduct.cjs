@@ -53,6 +53,7 @@ exports.run = async (h) => {
   const id = (await h.db()).invoices.find((i) => i.jobId === "j1" && i.creditedCents === 50000).id;
   const row = await flat(`statement-invoice-${id}`);
   h.expect(/вычли возврат \$500\.00/.test(row) && !/оплачено \$/.test(row), `the job's row: a refund, not a payment (${row})`);
+  h.expect(!/частично/i.test(row), `the job's row: not «paid in part», no money came in (${row})`);
   let note = (await h.db()).creditNotes.find((n) => n.id === "cn-t");
   h.expect(note.appliedCents === 50000 && note.status === "closed", `the note took part whole: ${JSON.stringify(note)}`);
   await h.go(`/invoice/${id}`);
@@ -60,6 +61,7 @@ exports.run = async (h) => {
   const sum = await flat("invoice-balance");
   h.expect(/300\.00/.test(sum) && /Оплачено \$0/.test(sum) && !/Оплачено \$500/.test(sum), `$300.00 due, nothing paid in money (${sum})`);
   h.expect(/Вычли возврат.*−\$500\.00/.test(await flat("invoice-deducted")), "the refund is its own row");
+  h.expect(!/частично/i.test(await p.locator("body").innerText()), "nobody paid: the invoice is not «in part»");
   await h.shot("invoice");
   await tid("invoice-deducted-cn-t").click();
   await tid("cn-screen").waitFor({ timeout: 8000 });
