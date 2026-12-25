@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/catalog");
   await openHelp();
-  await h.sheet().getByText(/Услуги, работа, материалы и комплекты/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/список услуг, работ и материалов/i).waitFor({ timeout: 5000 });
   h.expect((await h.sheet().getByText("Открыть наценку на материалы", { exact: true }).count()) === 0, "tech: no way to the company's settings from the catalog");
   await h.shot("help-links");
 };
