@@ -13,6 +13,7 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { SignaturePad } from "@/features/SignaturePad";
+import { SignConsent } from "@/features/SignBlock";
 import { shownLineQty } from "@/features/jobLines";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { Button, StatusChip } from "@/ui/controls";
@@ -22,7 +23,6 @@ import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditThen, creditThenKey, payRows, payWayText, showsPay } from "./jobTotal";
 import { backRows, noteBack } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
-import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
 
@@ -294,14 +294,15 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       {data.status === "sent" || canSignAfter ? (
         <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
           <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>
-          {/* E-SIGN consent: off by default, the full text as its label (as the estimate's page, spec 56 §3 row 1) */}
-          <ToggleRow testID="cop-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
-          <T v="caption" tone="mut">
-            {t("chg.signConsent")}
-          </T>
-          {/* #2329: a finger drawing near the left edge must not swipe the page back */}
-          <StackBackGestureOff />
-          <SignaturePad consent={null} label={t("visit.signHere")} confirmLabel={t("chg.signBtn")} disabled={!consent || busy} onConfirm={sign} />
+          {/* E-SIGN consent first; the field and the button only after it (the estimate's page, #5146) */}
+          <SignConsent testID="cop-consent" value={consent} busy={busy} onChange={setConsent}>
+            <T v="caption" tone="mut">
+              {t("chg.signConsent")}
+            </T>
+            {/* #2329: a finger drawing near the left edge must not swipe the page back */}
+            <StackBackGestureOff />
+            <SignaturePad consent={null} label={t("visit.signHere")} confirmLabel={t("chg.signBtn")} disabled={busy} onConfirm={sign} />
+          </SignConsent>
           {data.status === "sent" ? (
             <View testID="cop-decline">
               <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />

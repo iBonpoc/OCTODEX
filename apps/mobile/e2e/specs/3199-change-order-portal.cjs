@@ -51,7 +51,21 @@ exports.run = async (h) => {
   h.expect(/Fascia board/.test(lines) && /\+\$90\.00/.test(lines), `the lines and «+$90.00» (${lines})`);
   h.expect(/Orden de cambio/.test(await p.locator("body").innerText()) && !/Изменение заказа/.test(await tid("cop-sign").innerText()), "the page is in the client's language (es)");
   await h.shot("page");
-  // E-SIGN consent first, then the signature
+  // #5161: E-SIGN consent first — before it no field and no button, only what to do (as the estimate's page, #5146); «Rechazar» needs none
+  const seen = (id) => p.getByTestId(id).locator("visible=true").count();
+  await tid("cop-decline").scrollIntoViewIfNeeded();
+  await h.shot("before-consent");
+  h.expect((await seen("signature-pad")) === 0 && (await seen("signature-confirm")) === 0, "before the consent: no signature field, no button");
+  h.expect((await seen("sign-next")) === 1 && /Active el consentimiento/.test(await tid("sign-next").innerText()), "before the consent: the line says to turn it on, in the client's language (es)");
+  h.expect((await seen("cop-decline")) === 1, "before the consent: «Rechazar» is there");
+  await tid("cop-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
+  await tid("signature-confirm").scrollIntoViewIfNeeded();
+  await h.shot("after-consent");
+  // the consent taken back: nothing to sign with
+  await tid("cop-consent").click();
+  await p.getByTestId("signature-pad").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 });
+  h.expect((await seen("signature-confirm")) === 0, "the consent off: no field, no button");
   await tid("cop-consent").click();
   const pad = p.getByLabel(/firma aquí|signs here|расписывается/i).last();
   await pad.scrollIntoViewIfNeeded();
