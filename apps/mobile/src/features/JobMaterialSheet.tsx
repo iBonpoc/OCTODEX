@@ -18,7 +18,8 @@ import { ChoiceList } from "@/ui/choiceList";
 import { Button } from "@/ui/controls";
 import { FieldError, useRequiredForm } from "@/ui/requiredForm";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { Sheet, useToast } from "@/ui/overlays";
+import { Sheet } from "@/ui/overlays";
+import { useDraftToast } from "@/features/useDraftToast";
 import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Divider, RowView } from "@/ui/surfaces";
@@ -36,7 +37,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
   const store = useStore();
   const { db } = store;
   const { t } = useI18n();
-  const toast = useToast();
+  const toast = useDraftToast();
   const savedChoice = rowChoice(row);
   const savedOwn = row.decision?.ownQty && Number(row.decision.ownQty) > 0 ? row.decision.ownQty : "";
   const [choice, setChoice] = useState<RowChoice>(savedChoice);
@@ -69,7 +70,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
   const over = choice === "own" && Number(own) > Number(row.need);
   const dirty = visible && !readOnly && (choice !== savedChoice || (choice === "own" && own !== savedOwn));
   const refused = (reason: string) =>
-    toast.show(t(reason === "too_many" ? "stock90.tooMany" : reason === "bad_quantity" ? "stock90.onlyNeed" : reason === "not_needed" ? "stock90.notNeeded" : "stock90.cannot", { n: row.need, unit }));
+    toast.show(t(reason === "too_many" ? "stock90.tooMany" : reason === "bad_quantity" ? "stock90.onlyNeed" : reason === "not_needed" ? "stock90.notNeeded" : "stock90.cannot", { n: row.need, unit }), undefined, "keep");
   const save = () => {
     const problems = wrong.wrong.own ? [{ id: "own", text: t("num.bad.qty") }] : over ? [{ id: "own", text: t("stock90.onlyNeed", { n: row.need, unit }) }] : [];
     form.submit(problems, () => {

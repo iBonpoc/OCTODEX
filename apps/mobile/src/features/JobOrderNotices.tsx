@@ -9,13 +9,13 @@ import { useI18n } from "@/i18n";
 import type { JobOrderPlan } from "@/features/jobOrderPlan";
 import { rowNoColor, type MaterialsBlock } from "@/features/jobMaterialsView";
 import { Banner } from "@/ui/banner";
-import { useToast } from "@/ui/overlays";
+import { useDraftToast } from "@/features/useDraftToast";
 
 export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: JobOrderPlan; block: MaterialsBlock | null; onRow: (key: string) => void }) {
   const store = useStore();
   const { db } = store;
   const { t } = useI18n();
-  const toast = useToast();
+  const toast = useDraftToast();
   const openOrder = (id: string) => router.push(`/purchase-order/${id}`);
   const toEstimate = job.estimateId
     ? { label: t("stock90.openEstimate"), onPress: () => router.push(`/estimate/${job.estimateId}`) }
@@ -28,7 +28,7 @@ export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: J
   const move = (orderId: string, lineId: string) => {
     const r = store.settleDraftLine(orderId, lineId, "move");
     if (r.ok) toast.show(t("stock90.moved"), r.undo);
-    else toast.show(t("stock90.cannotMove"));
+    else toast.show(t("stock90.cannotMove"), undefined, "keep");
   };
   return (
     <>

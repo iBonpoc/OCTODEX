@@ -6,12 +6,12 @@ import { useCallback, useRef } from "react";
 import { useFocusEffect } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { useToast } from "@/ui/overlays";
+import { useDraftToast } from "@/features/useDraftToast";
 
 export function useSyncDrafts(jobId: string | undefined, on: boolean) {
   const store = useStore();
   const { t } = useI18n();
-  const toast = useToast();
+  const toast = useDraftToast();
   const latest = useRef({ store, t, toast, on });
   latest.current = { store, t, toast, on };
   useFocusEffect(

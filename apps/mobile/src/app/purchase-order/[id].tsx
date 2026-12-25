@@ -29,7 +29,8 @@ import { saveEstimatePdf } from "@/features/estimatePdf";
 import { companyForPortal } from "@/cloud/portal";
 import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { Press, T } from "@/ui/primitives";
-import { Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
+import { Menu, Sheet, type MenuItem } from "@/ui/overlays";
+import { useDraftToast } from "@/features/useDraftToast";
 import { Card, Divider, Empty, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { useLeaveGuard } from "@/ui/templates";
 import { NotFound } from "@/ui/emptyStates";
@@ -52,7 +53,7 @@ export default function PurchaseOrderScreen() {
   const store = useStore();
   const { db, role } = store;
   const { t, money } = useI18n();
-  const toast = useToast();
+  const toast = useDraftToast();
   // «new» — an order for stock made on the first «Сохранить» / «Отправить» (not on opening: no empty numbered orders —
   // review SUP2-б №4)
   const isNew = id === "new";
@@ -196,19 +197,19 @@ export default function PurchaseOrderScreen() {
   };
   const openMaterial = (key: string) => {
     if (dirty) {
-      toast.show(t("stock90.saveFirst"));
+      toast.show(t("stock90.saveFirst"), undefined, "keep");
       return;
     }
     setMaterial(key);
   };
   const settle = (lineId: ID, how: "update" | "keep" | "move") => {
     if (dirty) {
-      toast.show(t("stock90.saveFirst"));
+      toast.show(t("stock90.saveFirst"), undefined, "keep");
       return;
     }
     const r = store.settleDraftLine(o.id, lineId, how);
     if (r.ok) toast.show(t(how === "move" ? "stock90.moved" : how === "keep" ? "stock90.kept" : "stock90.synced"), r.undo);
-    else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"));
+    else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"), undefined, "keep");
   };
   const attrName = (attr: string) => variantWordOf(db, attr, (k) => t(k as DictKey));
   /** «Добавить позицию»: an item with several colours is asked about first */
@@ -290,14 +291,14 @@ export default function PurchaseOrderScreen() {
     // a question of colour open — the order is closed, as in the list (spec 90 §3.10)
     const colorless = draftOfJob ? o.lines.find((l) => needNoColor(l) || needsColor(l)) : undefined;
     if (colorless) {
-      toast.show(t("stock90.draftNoColor", { name: colorless.name }));
+      toast.show(t("stock90.draftNoColor", { name: colorless.name }), undefined, "keep");
       return;
     }
     // #5318: a draft behind the job is brought to it first — the person looks and sends again (spec 90 §3.9)
     if (stale) {
       // never over what the job needs now: with edits — save and recount first; without — recounted here, the person looks again
       if (dirty) {
-        toast.show(t("stock90.saveRecount"));
+        toast.show(t("stock90.saveRecount"), undefined, "keep");
         return;
       }
       if (recount()) return;

@@ -6,7 +6,9 @@
 import { useCallback, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
-import { useI18n } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
+import { useDayWord } from "@/features/useDayWord";
+import type { PurchaseOrder } from "@/data/types";
 import { useHelp } from "@/features/help/useHelp";
 import { JobMaterialSheet } from "@/features/JobMaterialSheet";
 import { JobOrderNotices } from "@/features/JobOrderNotices";
@@ -16,7 +18,7 @@ import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useSyncDrafts } from "@/features/useSyncDrafts";
 import { EditorScreen } from "@/ui/templates";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { useToast } from "@/ui/overlays";
+import { useDraftToast } from "@/features/useDraftToast";
 import { Empty, Screen } from "@/ui/surfaces";
 import { Banner } from "@/ui/banner";
 
@@ -24,9 +26,10 @@ export default function JobMaterials() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
   const store = useStore();
   const { db, role } = store;
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const help = useHelp("jobMaterials");
-  const toast = useToast();
+  const toast = useDraftToast();
+  const dayWord = useDayWord();
   const [open, setOpen] = useState<string | null>(null);
   const job = db.jobs.find((j) => j.id === jobId);
   const back = () => (router.canGoBack() ? router.back() : router.replace(job ? `/job/${job.id}` : "/jobs"));
@@ -92,12 +95,17 @@ export default function JobMaterials() {
   const own = rest.filter((r) => !ordered.includes(r));
   const skipped = rows.filter((r) => r.skipped);
   const suppliers = [...new Set(toOrder.map((r) => rowSupplierId(r) ?? ""))];
+  /** a row of an order: how much is in it and where it stands («3 позиции · черновик», «3 позиции · отправлен сегодня») */
+  const orderState = (o: PurchaseOrder) => [
+    tn("c5105.posN" as never, o.lines.length, { n: o.lines.length }),
+    [t(`po.status.${o.status}` as DictKey).toLowerCase(), o.status === "sent" && o.sentAt ? dayWord(o.sentAt, true).toLowerCase() : ""].filter(Boolean).join(" "),
+  ].join(" · ");
   const supName = (id: string) => (db.suppliers ?? []).find((s) => s.id === id)?.name ?? t("po.noSupplier");
 
   const putBack = (r: JobMaterialRow) => {
     const res = store.setJobMaterial(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, { skipped: false });
     if (res.ok) toast.show(t("stock90.returned", { name: rowName(r) }), res.undo);
-    else toast.show(t("stock90.cannot"));
+    else toast.show(t("stock90.cannot"), undefined, "keep");
   };
   // everything is sent: said, with the way to every order
   const allOrdered = !block && !!sent.length && rows.length > 0 && !toOrder.length && ordered.length > 0;
@@ -109,7 +117,7 @@ export default function JobMaterials() {
     sending.current = true;
     const { made, updated, undo, reason } = store.makeJobOrders(job.id);
     sending.current = false;
-    if (reason || (!made && !updated)) toast.show(t("stock90.cannot"));
+    if (reason || (!made && !updated)) toast.show(t("stock90.cannot"), undefined, "keep");
     else toast.show(made ? t("po.made", { n: made }) : t("stock90.synced"), undo);
   };
   // the one main step: the colour first, then the drafts, then the way into the only one
@@ -138,7 +146,7 @@ export default function JobMaterials() {
             <Banner tone="info" testID="mat-all-ordered" title={t("stock90.allOrdered")} hint={t("stock90.allOrderedHint")} />
             <ListGroup separate testID="mat-sent">
               {sent.map((o, i) => (
-                <GroupRow key={o.id} testID={`mat-sent-${i}`} title={o.number ?? t("po.order")} subtitle={supName(o.supplierId ?? "")} chevron onPress={() => openOrder(o.id)} />
+                <GroupRow key={o.id} testID={`mat-sent-${i}`} title={[o.number, supName(o.supplierId ?? "")].filter(Boolean).join(" · ")} subtitle={orderState(o)} chevron onPress={() => openOrder(o.id)} />
               ))}
             </ListGroup>
           </>
@@ -146,7 +154,7 @@ export default function JobMaterials() {
         {drafts.length > 1 && !pending && !noColor.length ? (
           <ListGroup title={t("stock90.drafts")} count={drafts.length} separate testID="mat-drafts">
             {drafts.map((o) => (
-              <GroupRow key={o.id} testID={`mat-draft-${o.supplierId ?? "none"}`} title={supName(o.supplierId ?? "")} chevron onPress={() => openOrder(o.id)} />
+              <GroupRow key={o.id} testID={`mat-draft-${o.supplierId ?? "none"}`} title={supName(o.supplierId ?? "")} subtitle={orderState(o)} chevron onPress={() => openOrder(o.id)} />
             ))}
           </ListGroup>
         ) : null}

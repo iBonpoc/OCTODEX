@@ -90,6 +90,7 @@ exports.run = async (h) => {
   h.expect(drafts === 2, "two suppliers — two drafts");
   // the screen stays: the way to each draft by its supplier, no button to choose between two
   await tid("mat-drafts").waitFor({ timeout: 5000 });
+  await textHas("mat-drafts", /\d+ позици[яий] · черновик/, "a draft's row says how much is in it and where it stands");
   h.expect(!(await p.getByTestId("mat-make").count()) && !(await p.getByTestId("mat-open-draft").count()), "two drafts: the block, no main button");
   h.expect(await p.locator('[data-testid^="mat-group-draft-"]').count() === 2, "«Черновик ›» at each supplier's group");
   await h.shot("02-after-make");
@@ -117,6 +118,7 @@ exports.run = async (h) => {
   await dbWhen((d) => !linesOf(d, ds.id).length, "its line left the draft");
   await textHas("mat-group-skip", /Не заказываем/, "the group of what is not ordered");
   await h.shot("05-list-skip");
+  h.expect(await p.getByTestId("toast").count() === 1, "one toast on the screen: the new one takes the place of the last");
   await tap(`mat-back-${ds.id}`);
   db = await dbWhen((d) => qtyOf(d, ds.id) === dsNeed, "back in the order, the whole quantity");
   await tid("mat-group-skip").waitFor({ state: "hidden", timeout: 5000 });
@@ -177,6 +179,7 @@ exports.run = async (h) => {
   await textHas("po-recount", /Черновик отстаёт от работы/, "changed elsewhere: said on the open draft");
   h.expect(qtyOf(await store(), gutter.id) === need + 5, "nothing is changed by itself");
   await h.shot("06c-behind");
+  h.expect(await p.getByTestId("toast").count() <= 1, "never a pile of toasts over the draft");
   await press("po-send");
   await dbWhen((d) => qtyOf(d, gutter.id) === need, "«Отправить» counts the draft again first");
   h.expect((await draftNow()).status === "draft", "…and does not send yet");
@@ -209,6 +212,7 @@ exports.run = async (h) => {
   await textHas("mat-all-ordered", /Всё уже заказано/, "said once on top");
   h.expect(await p.locator('[data-testid^="mat-sent-"]').locator("visible=true").count() >= count, "a row for every sent order");
   h.expect(!(await p.getByTestId("mat-make").count()), "nothing to make: no button");
+  await textHas("mat-sent", /\d+ позици[яий] · отправлен/, "a sent order's row: how much, and when");
   await h.shot("08-ordered");
   await toJob();
   await press("job-orders-make");
