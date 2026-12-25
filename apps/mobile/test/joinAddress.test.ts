@@ -88,3 +88,18 @@ describe("each kind of address the screens show (#4879)", () => {
     expect(co({ line1: "" })).toBeUndefined();
   });
 });
+
+describe("#5381: an address typed in one line, without the comma before the state", () => {
+  const street = "12 Demo St, Woodland Hills CA 91367";
+  it("the «ST ZIP» and the town the street ends with are not said again", () => {
+    expect(joinAddress(street, "CA 91367")).toBe(street);
+    expect(joinAddress(street, "Woodland Hills, CA 91367")).toBe(street);
+    expect(joinAddress("12 Demo St Woodland Hills CA 91367", "Woodland Hills", "CA 91367")).toBe("12 Demo St Woodland Hills CA 91367");
+  });
+  it("what the street does not end with stays", () => {
+    expect(joinAddress("12 Demo St", "CA 91367")).toBe("12 Demo St, CA 91367");
+    expect(joinAddress("5 Santa Monica", "CA")).toBe("5 Santa Monica, CA");
+    expect(joinAddress("9 Oak Ave CA 91367", "Oak", "CA 91367")).toBe("9 Oak Ave CA 91367, Oak");
+    expect(joinAddress("12 Demo St CA 91367", "Reseda, CA 91335")).toBe("12 Demo St CA 91367, Reseda, CA 91335");
+  });
+});

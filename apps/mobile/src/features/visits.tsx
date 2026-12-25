@@ -1,4 +1,5 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { joinAddress } from "@/features/addressLine";
 import { StatusPill } from "@/ui/statusPill";
 import { visitDueCents } from "@/features/visitDue";
 import { View } from "react-native";
@@ -53,7 +54,7 @@ export function VisitCard({ v, showTech }: { v: Visit; showTech?: boolean }) {
       <RowView gap={space[1]}>
         <Icon name="pin" s={size.iconSm} color={c.mut} />
         <T v="body" tone="mut" numberOfLines={1} style={{ flex: 1 }}>
-          {[property?.address, property?.city.split(",")[0]].filter(Boolean).join(", ")}
+          {joinAddress(property?.address, property?.city.split(",")[0])}
         </T>
       </RowView>
       <RowView style={{ justifyContent: "space-between" }}>
