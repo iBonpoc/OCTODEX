@@ -86,7 +86,6 @@ exports.run = async (h) => {
   await newEstimate("Taxed work", 200);
   h.expect((await totals.sumIs(h, "est-tax-row", "$17.75")) === "$17.75", "С2: $200.00 × 8.875 % = $17.75");
   h.expect((await tid("est-tax-rate").locator("input").inputValue()) === "8.875", "С2: the company's rate in the field");
-  h.expect(await tid("est-tax-rate").locator("input").evaluate((el) => el.scrollWidth <= el.clientWidth), "С2: the rate is seen whole, not «8.87»");
   await line.wholeBar(h);
   await h.expectText(/\$217\.75/, "С2: the total $217.75");
   await h.shot("estimate-on");

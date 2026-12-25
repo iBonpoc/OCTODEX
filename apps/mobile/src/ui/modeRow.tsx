@@ -44,7 +44,6 @@ export function ModeRow<K extends string>({
   const [w, setW] = useState(0);
   const [tw, setTw] = useState(0);
   const shape = modeRowShape(w, tw);
-  const spare = modeToggleW(3) - modeToggleW(modes.length);
   const withField = !!field && mode !== off;
   const items = modes.map((m) => ({ ...m, sign: m.key !== off && m.label.length <= 2 ? m.label : undefined }));
   const word = (
@@ -53,9 +52,9 @@ export function ModeRow<K extends string>({
     </T>
   );
   const sw = (
-    // the toggle stands in the block of the widest one (3 positions); the place a 2-position toggle (tax) leaves goes to its field: a
-    // rate has up to four decimals (#5154: «8.875» was cut to «8.87»). The fields end in one column, the block is as wide in every row
-    <View onLayout={(e) => setTw(e.nativeEvent.layout.width + spare)} style={{ width: modeToggleW(3) - spare }}>
+    // the toggle stands in a slot of the widest one (3 positions): a 2-position toggle (tax) starts there too and its field starts
+    // where the deposit's does — the fields stand in one column (design review of #2954)
+    <View onLayout={(e) => setTw(e.nativeEvent.layout.width)} style={{ width: modeToggleW(3) }}>
       <ReadOnly value={!!locked}>
         {/* a press on the chosen position changes nothing (it never resets a value or asks a question again — code review of #2454) */}
         <ModeToggle items={items} value={mode} off={off} onChange={onMode} label={title} testID={testID ? `${testID}-mode` : undefined} />
@@ -64,7 +63,7 @@ export function ModeRow<K extends string>({
   );
   const fieldBox = withField ? (
     <ReadOnly value={!!locked}>
-      <View testID={testID ? `${testID}-field` : undefined} style={{ width: spare + (shape === "wide" ? component.modeRow.fieldW : component.modeToggle.fieldNarrowW) }}>{field}</View>
+      <View testID={testID ? `${testID}-field` : undefined} style={{ width: shape === "wide" ? component.modeRow.fieldW : component.modeToggle.fieldNarrowW }}>{field}</View>
     </ReadOnly>
   ) : null;
   const total = (
