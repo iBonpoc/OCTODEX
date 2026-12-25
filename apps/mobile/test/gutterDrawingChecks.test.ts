@@ -101,6 +101,25 @@ describe("unit:gutterDrawingChecks — near_corner (С4)", () => {
     expect(codes(pair(12))).toEqual(["near_corner"]);
     expect(codes(pair(13))).toEqual([]);
   });
+  it("two parallel gutters one beside the other are two edges of the roof, no forgotten corner (founder 25.12: № 4 and № 5, 26″ apart)", () => {
+    // № 4 — 12′ 10″, a degree off the level as traced on a photo; № 5 — 10′, starts under its end, 26″ lower
+    const step = (off: number, turn = 0) => {
+      const a = (turn * Math.PI) / 180, B: [number, number] = [150, -off];
+      return d([run("r1", [0, -3], [154, 0]), run("r2", B, [B[0] + 120 * Math.cos(a), B[1] + 120 * Math.sin(a)])], [ds("d1", "r1", 154), ds("d2", "r2", 120)]);
+    };
+    expect(codes(step(26))).toEqual([]);
+    expect(codes(step(26, 10))).toEqual([]); // drawn by hand: a few degrees off are parallel still
+    // the lines turn: a corner that was not closed
+    expect(codes(step(26, -90))).toEqual(["near_corner"]);
+    expect(codes(step(26, 30))).toEqual(["near_corner"]);
+    // drawn the other way round — the same two edges
+    const back = d([run("r1", [154, 0], [0, -3]), run("r2", [150, -26], [270, -26])], [ds("d1", "r1", 0), ds("d2", "r2", 120)]);
+    expect(codes(back)).toEqual([]);
+  });
+  it("one straight line with a gap in it is said still, a little crooked too", () => {
+    const line = (y: number) => d([run("r1", [0, 0], [154, 0]), run("r2", [180, y], [300, y])], [ds("d1", "r1", 0), ds("d2", "r2", 120)]);
+    expect([codes(line(0)), codes(line(4))]).toEqual([["near_corner"], ["near_corner"]]);
+  });
   it("joined ends (a corner) are no hint", () => {
     expect(codes(pair(0))).toEqual([]);
   });

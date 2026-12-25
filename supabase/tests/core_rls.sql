@@ -30828,4 +30828,78 @@ select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(publi
 rollback;
 \echo 'T810 the day of each refund on the client''s page ok'
 
+-- T813 (#5182, no migration): a group whose colours had different costs, made one price first, then given a supplier with a tax — both keep the
+-- client's price; and the next group write must name the price counted from the new cost, not the one before it
+begin;
+:as_super
+create function tst.t813(p_k text) returns uuid language sql immutable as $$ select md5('t813.' || p_k)::uuid $$;
+grant execute on function tst.t813(text) to authenticated;
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values (tst.t813('S'), 'ca000000-0000-0000-0000-000000000000', 'T813', 1025);
+set local session_replication_role = replica;  -- as written before the database kept a group one
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  (tst.t813('w'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 white', 'ft', 10000, '{"priceGroup":"t813"}'),
+  (tst.t813('b'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 brown', 'ft', 12000, '{"priceGroup":"t813"}'),
+  (tst.t813('p'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 penny', 'ft', 288, '{"priceGroup":"t813.p"}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, unit_cost_millicents, vendor_tax_bps, markup_bps) values
+  (tst.t813('w'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0), (tst.t813('b'), 'ca000000-0000-0000-0000-000000000000', 12000, 12000000, 0, 0),
+  (tst.t813('p'), 'ca000000-0000-0000-0000-000000000000', 144, 144000, 0, 10000);
+set local session_replication_role = origin;
+create function tst.t813_is(variadic p_k text[]) returns text language sql security definer as $$
+  select string_agg(i.unit_price_cents || '/' || c.unit_cost_cents || '/' || c.vendor_tax_bps, ' ' order by i.name) from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+   where i.id in (select tst.t813(k) from unnest(p_k) k) $$;
+grant execute on function tst.t813_is(text[]) to authenticated;
+:as_office_a
+select public.catalog_set_group_price(tst.t813('b'), 12000, false, 12000, 0, 0, 12000, 12000, 0, 0);
+select tst.ok(tst.t813_is('w', 'b') = '12000/12000/0 12000/12000/0', 'T813 one price for both colours: ' || tst.t813_is('w', 'b'));
+-- the phone's two saves, one after the other (the row, then its cost over what the phone saw)
+update public.catalog_items set supplier_id = tst.t813('S') where id = tst.t813('w');
+select public.catalog_set_item_costs(tst.t813('w'), '{"unit_cost_cents": 10884, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 12000, "vendor_tax_bps": 0}');
+update public.catalog_items set supplier_id = tst.t813('S') where id = tst.t813('b');
+select public.catalog_set_item_costs(tst.t813('b'), '{"unit_cost_cents": 10884, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 12000, "vendor_tax_bps": 0}');
+select tst.ok(tst.t813_is('w', 'b') = '12000/10884/1025 12000/10884/1025', 'T813 С2 the supplier on both, the client''s price as it was: ' || tst.t813_is('w', 'b'));
+-- С3: $1.44 × 2 = $2.88; with the tax $1.31 — $2.89
+update public.catalog_items set supplier_id = tst.t813('S') where id = tst.t813('p');
+select public.catalog_set_item_costs(tst.t813('p'), '{"unit_cost_cents": 131, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 144, "vendor_tax_bps": 0}');
+select tst.ok(tst.t813_is('p') = '289/131/1025', 'T813 С3 the price is counted from the new cost: ' || tst.t813_is('p'));
+select tst.fails_like($q$select public.catalog_set_group_price(tst.t813('p'), 442, false, 200, 1025, 10000, 288, 131, 1025, 10000)$q$, '%changed meanwhile%', 'T813 С3 the price before the supplier: refused');
+select public.catalog_set_group_price(tst.t813('p'), 442, false, 200, 1025, 10000, 289, 131, 1025, 10000);
+select tst.ok(tst.t813_is('p') = '441/200/1025', 'T813 С3 the price counted from it: written — ' || tst.t813_is('p'));
+-- the review of #5421: one price for a group is written as the phone writes it now (prices/groups.ts `optionOf`: a cost, a tax, a markup — all named)
+:as_super
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values (tst.t813('S0'), 'ca000000-0000-0000-0000-000000000000', 'T813 zero', 0);
+set local session_replication_role = replica;
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes, supplier_id) values
+  (tst.t813('nw'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 n1', 'ft', 10000, '{"priceGroup":"t813.n"}', null),
+  (tst.t813('nb'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 n2', 'ft', 12000, '{"priceGroup":"t813.n"}', null),
+  (tst.t813('ow'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 o1', 'ft', 10000, '{"priceGroup":"t813.o"}', null),
+  (tst.t813('ob'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 o2', 'ft', 12000, '{"priceGroup":"t813.o"}', tst.t813('S')),
+  (tst.t813('cw'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 c1', 'ft', 10000, '{"priceGroup":"t813.c"}', null),
+  (tst.t813('cb'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 c2', 'ft', 9000, '{"priceGroup":"t813.c"}', null);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, unit_cost_millicents, vendor_tax_bps, markup_bps) values
+  (tst.t813('nw'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, null, null), (tst.t813('nb'), 'ca000000-0000-0000-0000-000000000000', 12000, 12000000, null, null),
+  (tst.t813('ow'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0), (tst.t813('ob'), 'ca000000-0000-0000-0000-000000000000', 10884, 10884000, 1025, 0),
+  (tst.t813('cw'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0);
+set local session_replication_role = origin;
+:as_office_a
+-- the tax not set: why the phone holds them — the supplier's 0 % alone takes white's cost to brown
+savepoint unset;
+update public.catalog_items set supplier_id = tst.t813('S0') where id = tst.t813('nw');
+select tst.ok(tst.t813_is('nw', 'nb') = '10000/10000/0 10000/10000/0', 'T813 a tax not set → 0 %: the server writes white''s cost over brown''s: ' || tst.t813_is('nw', 'nb'));
+rollback to savepoint unset;
+select public.catalog_set_group_price(tst.t813('nw'), 12000, false, 12000, 0, 0, 10000, 10000, null, null);
+update public.catalog_items set supplier_id = tst.t813('S0') where id in (tst.t813('nw'), tst.t813('nb'));
+select tst.ok(tst.t813_is('nw', 'nb') = '12000/12000/0 12000/12000/0', 'T813 one price first, then the supplier: $120.00 both: ' || tst.t813_is('nw', 'nb'));
+-- brown has its own supplier with a tax: $100.00 is chosen — through white, then (a savepoint back) through brown
+savepoint own;
+select public.catalog_set_group_price(tst.t813('ow'), 10000, false, 9070, 1025, 0, 10000, 10000, 0, 0);
+select tst.ok(tst.t813_is('ow', 'ob') = '10000/9070/1025 10000/9070/1025', 'T813 $100.00 is what both cost the client (via white): ' || tst.t813_is('ow', 'ob'));
+rollback to savepoint own;
+select public.catalog_set_group_price(tst.t813('ob'), 10000, false, 9070, 1025, 0, 12000, 10884, 1025, 0);
+select tst.ok(tst.t813_is('ow', 'ob') = '10000/9070/1025 10000/9070/1025', 'T813 …and via brown: ' || tst.t813_is('ow', 'ob'));
+-- brown has no cost: $100.00 with its cost is written to both, also through brown
+select public.catalog_set_group_price(tst.t813('cb'), 10000, false, 10000, 0, 0, 9000, null, null, null);
+select tst.ok(tst.t813_is('cw', 'cb') = '10000/10000/0 10000/10000/0', 'T813 a colour with no cost takes the chosen one: ' || tst.t813_is('cw', 'cb'));
+rollback;
+\echo 'T813 a supplier for a price group ok'
+
 \echo 'ALL TESTS PASSED'

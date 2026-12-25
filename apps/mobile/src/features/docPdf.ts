@@ -6,6 +6,7 @@
  * client's language (`lang`), never the app's translator — passing `t` is a type error (test/estimatePdf.test.ts).
  * Money in $, dates US numeric (11/05/2026) in every language. Colours and sizes only from the `print` tokens.
  */
+import { joinAddress } from "@/features/addressLine";
 import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import type { DueNotSure } from "@/features/payments/creditNote";
@@ -122,7 +123,7 @@ function partiesOf(db: DB, customerId: string | undefined, jobId: string | undef
   const prop = db.properties.find((p) => p.id === job?.propertyId);
   const contact = [telLink(cust?.phone), mailLink(cust?.email)].filter(Boolean).join(" &nbsp;·&nbsp; ");
   const client = [cust?.name ? esc(cust.name) : "", contact].filter(Boolean).join("<br>");
-  const place = [job ? `${esc(job.title)}${job.number ? ` <span class="s">${esc(job.number)}</span>` : ""}` : "", mapLink([prop?.address, prop?.city])].filter(Boolean).join("<br>");
+  const place = [job ? `${esc(job.title)}${job.number ? ` <span class="s">${esc(job.number)}</span>` : ""}` : "", mapLink([joinAddress(prop?.address, prop?.city)])].filter(Boolean).join("<br>");
   return parties([[clientTitle, client], ...(place ? ([[t("doc.job"), place]] as [string, string][]) : [])]);
 }
 
@@ -445,7 +446,7 @@ export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrde
   const t = tFor(opts.lang);
   const tz = copy.company.timezone;
   const day = docDay(copy.signedAt, tz);
-  const place = [d.jobTitle ? esc(d.jobTitle) : "", mapLink([copy.property.address, copy.property.city])].filter(Boolean).join("<br>");
+  const place = [d.jobTitle ? esc(d.jobTitle) : "", mapLink([joinAddress(copy.property.address, copy.property.city)])].filter(Boolean).join("<br>");
   const drawn = signatureSvg(fitSignature(copy.signature), P.ink, SIG_BOX, { w: 200, h: 80 });
   // where it was signed — only when the approval itself was that signature (a signature added after a «yes» by word: not told)
   const how = `${t("est.pdf.eSignature")}${d.approvalMethod === "on_site" ? ` · ${t("est.pdf.onSite")}` : ""}`;

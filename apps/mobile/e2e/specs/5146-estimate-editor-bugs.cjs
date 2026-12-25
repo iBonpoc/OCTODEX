@@ -27,11 +27,6 @@ exports.run = async (h) => {
     await fold();
     return id;
   };
-  // a finger, not a mouse: the hold on a line is then the drag's, and let go in place — the menu (rowGesture holdStill)
-  await p.addInitScript(() => {
-    const real = window.matchMedia.bind(window);
-    window.matchMedia = (q) => (q === "(hover: hover) and (pointer: fine)" ? { ...real(q), matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : real(q));
-  });
   const start = async () => {
     // the new estimate is kept as a draft on the device: each part starts from an empty one
     if (p.url().startsWith("http")) await p.evaluate(() => localStorage.clear());
@@ -59,9 +54,9 @@ exports.run = async (h) => {
   const menu = vis('[data-testid="menu-items"]');
   await p.mouse.move(b.x + b.width / 3, b.y + b.height / 2);
   await p.mouse.down();
-  await p.getByTestId("sort-folded").first().waitFor({ state: "attached", timeout: 3000 });
-  await p.mouse.up();
+  // the long press of a mouse (#5381: nothing is lifted by a row's body; a finger's hold — 53581)
   await menu.first().waitFor({ timeout: 3000 });
+  await p.mouse.up();
   await pressEscUntilClosed(p, menu.first());
   await secHead.click();
   await line.waitFor({ state: "detached", timeout: 3000 });
