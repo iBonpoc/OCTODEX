@@ -1,7 +1,7 @@
 /** #5314: «Не выбрано: профиль, цвет» in words. Pure (`t` — the reader's language). */
 import type { Choices } from "./settings";
 import type { DictKey } from "@/i18n";
-import { openInSize, type OpenChoices } from "./canvas/undecided";
+import { anyOpen, openInSize, type OpenChoices } from "./canvas/undecided";
 import { sizeText } from "./sizeText";
 
 type Tr = (key: DictKey, p?: Record<string, string | number>) => string;
@@ -9,6 +9,13 @@ const word = (t: Tr, s: string) => t(`mod.gutters.open.w.${s}` as DictKey);
 /** whose and what: «gutter — профиль, цвет · downspout — вид»; the same on both is said once: «цвет» */
 export const openList = (t: Tr, o: OpenChoices): string =>
   o.run.join() === o.ds.join() ? o.run.map((x) => word(t, x)).join(", ") : [o.run.length ? `gutter — ${o.run.map((x) => word(t, x)).join(", ")}` : "", o.ds.length ? `downspout — ${o.ds.map((x) => word(t, x)).join(", ")}` : ""].filter(Boolean).join(" · ");
+/** after «Сохранить»: the truth in one line — everything chosen (null: the caller's own word), or what is chosen and what is left */
+export function chosenText(t: Tr, x: { chosen: OpenChoices; left: OpenChoices }): string | null {
+  if (!anyOpen(x.left)) return null;
+  const words = [...new Set([...x.chosen.run, ...x.chosen.ds])];
+  const what = openList(t, words.length === 1 ? { run: x.chosen.run.length ? x.chosen.run : x.chosen.ds as never, ds: x.chosen.ds.length ? x.chosen.ds : x.chosen.run as never } : x.chosen);
+  return t(words.length === 1 ? "mod.gutters.open.left1" : "mod.gutters.open.leftN", { what: what.charAt(0).toLocaleUpperCase() + what.slice(1), left: openList(t, x.left) });
+}
 /** one line over the canvas, whole on 390 beside «Выбрать»: the one word, else how many questions */
 export function openShort(t: Tr, o: OpenChoices): string {
   const words = [...new Set([...o.run, ...o.ds].map((x) => word(t, x)))];

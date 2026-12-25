@@ -2,10 +2,12 @@
  * e2e 5314 — the gutter is not chosen yet (docs/specs/89-gutters-undecided.md §3, §5). Every view.
  * A lead → «Замер» → «Решить всё позже» → a run → «Готово»: the estimate is made, says «Сумма не посчитана», and is not sent — the main
  * action is «Выбрать …»; a price typed by hand on every line does not open the sending; the list of estimates has the words, no sum;
- * chosen in «Не выбрано» → the estimate is counted again: a sum, «Отправить», no mark on any line.
+ * the check of the send leads to the choice; «Как у gutter» alone is not an answer; the colour alone — the toast says what is left, «Вернуть»
+ * gives the measurement's state back; chosen in «Не выбрано» → the estimate is counted again: a sum, «Отправить», no mark on any line.
+ * A sent estimate whose colour is chosen later stays sent.
  * Finds things by testID / stored data; waits on what it checks.
  */
-const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickAttr } = require("../gutters.cjs");
+const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickAttr, pressUndo } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.askNew = true; // the question is this spec's own (the runner switches it off for the others)
@@ -57,25 +59,61 @@ exports.run = async (h) => {
   await tid("est-choose").first().waitFor({ timeout: 8000 });
   h.expect((await tid("est-send").count()) === 0 && (await tid("sign-check-force").count()) === 0, "a price by hand opens neither the sending nor the signature");
   await h.go("/estimates");
-  await p.getByText("Сумма не посчитана").locator("visible=true").first().waitFor({ timeout: 8000 });
-  await h.shot("estimates-list");
+  await p.getByText("Без суммы", { exact: true }).locator("visible=true").first().waitFor({ timeout: 8000 });
+  // a phone: the line of sums is whole, the client's name too — on 390 and on the narrow 375
+  const size = p.viewportSize();
+  if (size.width < 700) {
+    for (const width of [375, 390]) {
+      await p.setViewportSize({ ...size, width });
+      const whole = await p.waitForFunction(() => {
+        const seen = (x) => x.getClientRects().length > 0 && getComputedStyle(x).visibility !== "hidden";
+        const line = [...document.querySelectorAll('[data-testid="money-tiles"]')].find(seen);
+        // every item is there: what does not fit is dropped from the end of the line
+        if (!line || !["money-tile-estimates", "money-tile-noSum", "money-tile-waitReply"].every((id) => line.querySelector(`[data-testid="${id}"]`))) return false;
+        const word = [...document.querySelectorAll("div,span")].find((x) => seen(x) && x.childElementCount === 0 && x.textContent === "Без суммы");
+        const card = word?.closest('[data-testid^="est-row-"]');
+        // the client's name and the word: neither is cut
+        return !!card && [...card.querySelectorAll("div,span")].filter((x) => x.childElementCount === 0 && (x === word || x.getBoundingClientRect().top <= word.getBoundingClientRect().bottom) && x.textContent).every((x) => x.scrollWidth <= x.clientWidth + 1);
+      }, null, { timeout: 8000 }).then(() => true, () => false);
+      h.expect(whole, `${width}: the sums' line and the row are whole`);
+      await h.shot(`estimates-list-${width}`);
+    }
+    await p.setViewportSize(size);
+  } else await h.shot("estimates-list");
 
   // the editor has no total either
   await h.go(`/estimate/new?id=${eid}`);
   await p.getByText("Сумма не посчитана").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await tid("est-open").first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByText(/\$0\.00/).locator("visible=true").count()) === 0, "no «$0.00» of what is not chosen");
   await h.shot("editor");
   // «Отправить» there: refused, «Всё равно» is not offered — the estimate stays a draft
   await tid("est-bar-send").first().click();
   await tid("send-check").first().waitFor({ timeout: 8000 });
   h.expect((await tid("send-check-force").count()) === 0, "the check offers no «Всё равно»");
   h.expect((await db()).estimates.find((e) => e.id === eid).status === "draft", "the estimate is not sent");
+  await tid("send-check-choose").first().waitFor({ timeout: 5000 });
+  await tid("send-check-choose").first().getByRole("button").click({ trial: true }); // the sheet stands still
   await h.shot("send-refused");
 
   // chosen: counted again
   await h.go(`/estimate/${eid}`);
+  const status = async () => (await db()).moduleData.gutters.measurements.find((m) => m.id === mid).status;
+  h.expect((await status()) === "ready", "the measurement is in step with its estimate");
   await tid("est-choose").first().click();
   await tid("open-sheet").waitFor({ timeout: 8000 });
   await h.shot("choose");
+  // the colour alone: saved, the toast says the truth; «Вернуть» gives the choice and the measurement's state back
+  await pickAttr(p, "open-color", "brown");
+  await tid("open-save").getByRole("button").click();
+  await p.getByText(/^Цвет выбран, осталось: /).locator("visible=true").first().waitFor({ timeout: 8000 });
+  await h.shot("colour-chosen");
+  await waitDb((db, id) => db.moduleData.gutters.elements.every((x) => x.measurementId !== id || !/color/.test(x.attrs.tbd || "")), mid, "the colour is in the drawing");
+  await pressUndo(p, "Цвет выбран");
+  await waitDb((db, id) => db.moduleData.gutters.measurements.find((m) => m.id === id).status === "ready" && db.moduleData.gutters.elements.some((x) => x.measurementId === id && /color/.test(x.attrs.tbd || "")), mid, "«Вернуть»: open again, the measurement as it was");
+  await h.go(`/estimate/${eid}`);
+  await tid("est-choose").first().click();
+  await tid("open-sheet").waitFor({ timeout: 8000 });
   await pickAttr(p, "open-profile", "k");
   await pickAttr(p, "open-size", "5");
   await pickAttr(p, "open-color", "white");
@@ -89,5 +127,29 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await tid("est-send").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText("Сумма не посчитана", { exact: true }).locator("visible=true").count()) === 0, "the sum is counted");
+  h.expect((await lines(eid)).every((l) => !l.source?.gone), "nothing is «нет в замере»");
   await h.shot("estimate-chosen");
+
+  // sent with the colour open: the client chooses it — the drawing takes it, what the client has in hand stays sent
+  const s2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  Object.assign(s2.db.estimates.find((x) => x.id === eid), { status: "sent", sentAt: new Date().toISOString() });
+  // …and a downspout with its colour open too
+  const run = s2.db.moduleData.gutters.elements.find((x) => x.measurementId === mid && x.kind === "run");
+  s2.db.moduleData.gutters.elements.push({ id: "5314d5d5-0000-4000-8000-000000000001", measurementId: mid, kind: "downspout", geom: { runId: run.id, atIn: 40 }, attrs: { shape: "rect", dsStyle: "plain", size: "2x3", material: "aluminum", finish: "painted", color: "white", heightIn: 120 }, confidence: "drawn" });
+  for (const x of s2.db.moduleData.gutters.elements) if (x.measurementId === mid && x.attrs.color) Object.assign(x.attrs, { tbd: "color", tbdWork: `color=${x.attrs.color}`, color: "TBD" });
+  await h.seed(KEY, s2);
+  await h.go(`/estimate/${eid}`);
+  await tid("module-gutters-open").getByRole("button").first().click();
+  await tid("open-sheet").waitFor({ timeout: 8000 });
+  // «Как у gutter» while the gutter's colour is open chooses nothing: the window stays and says what is missing
+  await pickAttr(p, "open-ds-color", "@run");
+  await tid("open-save").getByRole("button").click();
+  await p.getByText("Сначала выберите цвет gutter").locator("visible=true").first().waitFor({ timeout: 5000 });
+  await h.shot("choose-missing");
+  await pickAttr(p, "open-color", "brown");
+  await tid("open-save").getByRole("button").click();
+  await waitDb((db, id) => db.moduleData.gutters.elements.some((x) => x.measurementId === id && x.attrs.color === "brown"), mid, "the drawing has the colour");
+  await tid("module-gutters-stale").first().waitFor({ timeout: 8000 });
+  h.expect((await db()).estimates.find((e) => e.id === eid).status === "sent", "the sent estimate is not made a draft");
+  await h.shot("sent-colour-chosen");
 };

@@ -4,7 +4,7 @@
  */
 import type { DB, Estimate, Job } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { lineOpen, shownQtyUnit } from "@/features/estimateDoc";
+import { lineOpen, shownQtyUnit, unsummed } from "@/features/estimateDoc";
 import type { ModuleHold, ModuleNote } from "../registry";
 import { fromElements } from "./canvas/model";
 import { anyOpen, openOf, pricedOpen, type OpenChoices } from "./canvas/undecided";
@@ -30,7 +30,9 @@ function openFeet(e: Estimate): string {
   const lines = (e.doc?.options ?? []).slice(0, 1).flatMap((o) => o.lines);
   return lines.filter((l) => lineOpen(l) && /part=(gutter|downspout)\b/.test(String((l.source as { key?: string }).key))).map((l) => `${String((l.source as { key?: string }).key).includes("part=downspout") ? "downspout" : "gutter"} ${shownQtyUnit(l.quantity, l.unit)}`).join(" · ");
 }
-export function openNote(x: OpenMeasurement, e: Estimate): ModuleNote {
+export function openNote(x: OpenMeasurement, e: Estimate): ModuleNote | null {
+  // what the client has in hand is priced as it went: a drawing opened again after it says «Замер изменился» — never «нет суммы» here
+  if (e.status === "sent" && anyOpen(pricedOpen(x.open)) && !unsummed(e)) return null;
   // a company that prices each colour apart has no price until the colour is chosen either (spec 89 §3 п.4): its lines say so
   const byColour = (e.doc?.options ?? []).some((o) => o.lines.some((l) => lineOpen(l) && ((l.source as { open?: string[] }).open ?? []).includes("color")));
   const priced = byColour ? x.open : pricedOpen(x.open);

@@ -84,8 +84,9 @@ export function EstimateView({
     const { title } = lineTitleParts(l.name);
     const details = lineDetails(l.name, l.description);
     // a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733)
-    const qty = np || noMoney ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
-    const sum = openMarks?.has(l.id) ? t("est.open.line") : np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
+    const wait = !!openMarks?.has(l.id); // #5314: the length alone — no «× $0.00/ft», and no price to unfold
+    const qty = np || wait || noMoney ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+    const sum = wait ? t("est.open.line") : np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
     const open = openId === l.id;
     const aside = l.optional ? (
       readOnly || !onAddons ? (
@@ -113,7 +114,7 @@ export function EstimateView({
       >
         {details ? <FoldFact label={t("estc.details")} value={details} testID={`est-client-line-${l.id}-details`} /> : null}
         <FoldFact numeric label={t("estc.qty")} value={shownQtyUnit(l.quantity, l.unit)} />
-        {np || noMoney ? null : <FoldFact numeric label={t("estc.price")} value={`${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`} />}
+        {np || wait || noMoney ? null : <FoldFact numeric label={t("estc.price")} value={`${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`} />}
       </FoldRow>
     );
   };
@@ -149,7 +150,7 @@ export function EstimateView({
           <GroupHead title={r.title} />
         </View>,
       );
-    } else if (r.type === "subtotal" && once.subtotals && !noMoney) {
+    } else if (r.type === "subtotal" && once.subtotals && !noMoney && !openMarks?.size) {
       blocks.push(
         <DocBlock key={`t${k}`} flush={inBlock}>
           <View testID={`est-client-subtotal-${r.id}`}>

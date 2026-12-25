@@ -10,21 +10,31 @@ import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
-import type { OpenChoices } from "../canvas/undecided";
+import { anyOpen, dsOpen, pricedOpen, runOpen } from "../canvas/undecided";
+import type { Drawing } from "../geometry";
 import type { Choices } from "../settings";
 import { AttrBody } from "./AttrPanel";
-import { anyAnswer, missing, NO_ANSWERS, type MaterialAnswers } from "./materialAnswers";
+import { anyAnswer, askedNow, missing, NO_ANSWERS, type MaterialAnswers } from "./materialAnswers";
 import { MaterialQuestions } from "./MaterialQuestions";
 
-export function OpenChoicesSheet({ visible, open, ch, dsNow, onPick, onClose }: { visible: boolean; open: OpenChoices; ch: Choices; dsNow: { shape: string; dsStyle?: string }; onPick: (a: MaterialAnswers) => void; onClose: () => void }) {
+export function OpenChoicesSheet({ visible, drawing, ch, onPick, onClose }: { visible: boolean; drawing: Drawing; ch: Choices; /** false — the answers choose nothing yet: the window stays and says what is missing */ onPick: (a: MaterialAnswers) => boolean; onClose: () => void }) {
   const { t } = useI18n();
   const [a, setA] = useState<MaterialAnswers>(NO_ANSWERS);
   const form = useRequiredForm();
   useEffect(() => { if (visible) { setA(NO_ANSWERS); form.clearAll(); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   // always on, as «Начать»: with nothing answered it shows what to choose (DS §11 п.3); one answer is enough — the rest stays for later
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
-  const save = () =>
-    form.submit(anyAnswer(a) ? [] : missing(a, open).map((id) => ({ id, text: t("mod.gutters.open.pick") })), () => onPick(a), (id) => setJump((x) => ({ id, n: (x?.n ?? 0) + 1 })));
+  const asked = askedNow(drawing, a, ch);
+  const run = drawing.runs.find((r) => runOpen(r.attrs).length) ?? drawing.runs[0];
+  const ds = drawing.downspouts.find((x) => !x.chain && dsOpen(x).length) ?? drawing.downspouts[0];
+  const save = () => {
+    if (anyAnswer(a) && onPick(a)) return;
+    // red — only what stands in the way: «Как у gutter» waits for the gutter's colour; nothing answered — what the price waits for (the
+    // colour alone when nothing else is open)
+    const priced = pricedOpen(asked);
+    const need = anyAnswer(a) ? ["run.color"] : missing(a, anyOpen(priced) ? priced : asked);
+    form.submit(need.map((id) => ({ id, text: t(anyAnswer(a) ? "mod.gutters.open.runColor" : "mod.gutters.open.pick") })), () => undefined, (id) => setJump((x) => ({ id, n: (x?.n ?? 0) + 1 })));
+  };
   return (
     <Sheet
       title={t("mod.gutters.open.sheetTitle")}
@@ -38,7 +48,7 @@ export function OpenChoicesSheet({ visible, open, ch, dsNow, onPick, onClose }: 
       <AttrBody inSheet>
         <View testID="open-sheet" style={{ gap: space[4] }}>
           <T v="caption" tone="mut">{t("mod.gutters.open.sheetHint")}</T>
-          <MaterialQuestions later={false} asked={open} a={a} onAnswer={(x) => { form.clearAll(); setA(x); }} ch={ch} dsNow={dsNow} form={form} jump={jump} />
+          <MaterialQuestions later={false} asked={asked} a={a} onAnswer={(x) => { form.clearAll(); setA(x); }} ch={ch} runNow={run?.attrs} dsNow={ds ?? ch.ds} form={form} jump={jump} />
         </View>
       </AttrBody>
     </Sheet>

@@ -11,12 +11,17 @@ import { addDownspout } from "@/modules/gutters/canvas/edit";
 import { changeDs, changeRun } from "@/modules/gutters/canvas/attrs";
 import { newDefaultsFromJson, patchDs, runFor, dsFor, storedDefaults, workingDefaults } from "@/modules/gutters/canvas/toolDefaults";
 import { dsOpen, openForCount, openOf, runOpen } from "@/modules/gutters/canvas/undecided";
-import { ALL_LATER, answersToDefaults, askedOf, chooseOpen, laterRest, missing, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
-import { materialText } from "@/modules/gutters/openText";
+import { ALL_LATER, answer, answersToDefaults, askedNow, askedOf, chosenOf, chooseOpen, laterRest, missing, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
+import { chosenText, materialText } from "@/modules/gutters/openText";
 import { drawingChecks } from "@/modules/gutters/canvas/checks";
 import { fromElements, toElements } from "@/modules/gutters/canvas/model";
 import { beforeSend } from "@/features/sendEstimate";
-import { estimateListAmount } from "@/features/estimateDoc";
+import { readFileSync } from "node:fs";
+import { estimateListAmount, lineOpen, mayForce, sendIssues } from "@/features/estimateDoc";
+import { lineProblems } from "@/features/estimate/lineProblems";
+import { bottomFacts } from "@/features/estimate/lineProfitWords";
+import { detachDoc, repricedDoc } from "@/modules/gutters/estimateLink";
+import { tFor } from "@/i18n/translate";
 import { estimateSum } from "@/features/estimate/sumText";
 import { linesFromParts, resyncLines, type ModuleLine } from "@/modules/gutters/estimate";
 import { missingItems } from "@/modules/gutters/prices";
@@ -191,7 +196,7 @@ describe("#5314 the estimate", () => {
   it("its sum is not counted: in no total, and the lists say so in words; chosen or signed — the sum as it was", () => {
     expect(estimateListAmount(est(open))).toEqual({ cents: 0, from: false, unsummed: true });
     const say = (e: ReturnType<typeof est>) => estimateSum(e, (c) => String(c), (k) => k);
-    expect(say(est(open))).toBe("est.open.sum");
+    expect(say(est(open))).toBe("est.open.short");
     expect(say(est(lines(drawing(CHOSEN))))).toBe(String(seeded.totalCents));
     expect(say(est(open, "approved"))).toBe(String(seeded.totalCents));
   });
@@ -208,13 +213,98 @@ describe("#5314 the estimate", () => {
     expect(now.some((l) => l.source!.gone || l.source!.key.includes("TBD"))).toBe(false);
     expect(now.find((l) => l.source!.key.includes("part=gutter"))!.unitPriceCents).toBe(1234);
   });
-  it("the profile chosen later: a line priced by hand while it was open is kept for the person to look at, and waits for nothing", () => {
-    const was = lines(drawing({ ...CHOSEN, run: { ...CHOSEN.run, profile: "@later" } })).map((l) => (l.source!.open ? { ...l, unitPriceCents: 1234 } : l));
-    const now = resyncLines(was, lines(drawing(CHOSEN)), undefined, catalog);
-    const kept = now.filter((l) => l.unitPriceCents === 1234);
-    expect(kept.length).toBeGreaterThan(0);
-    expect(kept.every((l) => l.source!.gone && !l.source!.open)).toBe(true);
-    expect(now.some((l) => l.source!.open)).toBe(false);
+  const at = (a: Partial<MaterialAnswers["run"]>, ds: Partial<MaterialAnswers["ds"]> = {}) => drawing({ run: { ...CHOSEN.run, ...a }, ds: { ...CHOSEN.ds, ...ds } });
+  const isGutter = (l: ModuleLine) => l.source!.key.includes("part=gutter|");
+  const hand = (ls: ModuleLine[], cents = 1234) => ls.map((l) => (isGutter(l) || l.source!.key.includes("part=downspout") ? { ...l, id: `hand-${isGutter(l) ? "g" : "d"}`, unitPriceCents: cents, name: `${l.name} by hand` } : l));
+  const later = "@later";
+  it("п.2: ANY answer is the same line — its hand price, name and place go with it; nothing is «gone», nothing is billed twice", () => {
+    for (const [was, now] of [
+      [at({ profile: later, size: later, color: later }), at({ profile: "half_round", size: "6", color: "brown" })],
+      [at({ size: later }), at({ size: "6" })],
+      [at({ color: later }), at({ color: "brown" })],
+      [at({}, { kind: later, size: later }), at({}, { kind: "roundPlain", size: "4" })],
+      // a part of the answers: still open, still the same line
+      [at({ profile: later, size: later, color: later }), at({ profile: later, size: later, color: "brown" })],
+    ] as const) {
+      const old = hand(lines(was));
+      const fresh = lines(now);
+      const out = resyncLines(old, fresh, undefined, catalog);
+      expect(out.filter((l) => l.source!.gone)).toEqual([]);
+      expect(out.map((l) => l.source!.key).sort()).toEqual(fresh.map((l) => l.source!.key).sort());
+      expect(out.filter(isGutter).map((l) => [l.id, l.unitPriceCents, l.quantity])).toEqual([["hand-g", 1234, "40"]]);
+      expect(out.filter((l) => l.source!.key.includes("part=downspout")).map((l) => [l.id, l.unitPriceCents])).toEqual([["hand-d", 1234]]);
+    }
+  });
+  it("п.2: one open line answered in two ways — both take its price; answered as a line already there — one line, its feet once", () => {
+    const run = (d: Drawing, id: string, y: number) => ({ ...d.runs[0]!, id, a: [0, y] as [number, number], b: [480, y] as [number, number] });
+    const two = (a: Drawing, b: Drawing): Drawing => ({ ...a, runs: [run(a, "r1", 0), run(b, "r2", 300)] });
+    const open = at({ size: later });
+    const split = resyncLines(hand(lines(two(open, open))), lines(two(at({ size: "5" }), at({ size: "6" }))), undefined, catalog);
+    expect(split.filter(isGutter).map((l) => [l.unitPriceCents, l.quantity, l.source!.gone])).toEqual([[1234, "40", undefined], [1234, "40", undefined]]);
+    const was = lines(two(at({ size: "5" }), open)).map((l) => (l.source!.open ? { ...l, unitPriceCents: 1234 } : l));
+    const one = resyncLines(was, lines(two(at({ size: "5" }), at({ size: "5" }))), undefined, catalog);
+    expect(one.filter(isGutter).map((l) => [l.quantity, l.unitPriceCents, l.source!.gone])).toEqual([["80", 1234, undefined]]);
+  });
+  it("п.2: «gone» only when the part is really taken off the drawing", () => {
+    const was = hand(lines(at({ size: later })));
+    const d = at({});
+    const noDs = resyncLines(was, lines({ ...d, downspouts: [] }), undefined, catalog);
+    expect(noDs.filter((l) => l.source!.gone).map((l) => l.id)).toEqual(["hand-d"]);
+    const g = resyncLines(was, lines(d).filter((l) => !isGutter(l)), undefined, catalog);
+    expect(g.filter((l) => l.source!.gone).map((l) => [l.id, l.source!.open])).toEqual([["hand-g", undefined]]);
+  });
+  it("п.5: «Обновить цены» — the mark and the price always say the same", () => {
+    const d = at({ color: later });
+    const white = catalog.map((c) => (c.attributes?.part === "gutter" ? { ...c, attributes: { ...c.attributes, color: "white" }, variants: undefined } : c)) as typeof catalog;
+    const parts = computeGutterParts(toMeasurement(d)).parts;
+    const mk = (cat: typeof catalog) => linesFromParts(parts, cat, (p) => p.key, () => "id", undefined, "m-5");
+    const m = { id: "m-5", label: null, status: "ready", propertyId: seeded.propertyId, leadId: null };
+    const db5 = (cat: typeof catalog, ls: ModuleLine[]) => ({ ...db, catalog: cat, estimates: [est(ls)], moduleData: { gutters: { measurements: [m], elements: toElements(d, "m-5"), revisions: [] } } }) as never;
+    const gutterOf = (cat: typeof catalog, ls: ModuleLine[]) => repricedDoc(db5(cat, ls), est(ls))!.options[0]!.lines.find((l) => isGutter(l as never)) as ModuleLine;
+    // one price for every colour yesterday, a price for each today: no price until it is chosen, and the line says so
+    const a = gutterOf(white, mk(catalog));
+    expect([a.unitPriceCents, a.source!.open, lineOpen(a)]).toEqual([0, ["color"], true]);
+    // the other way: priced now — waits for nothing
+    const b = gutterOf(catalog, mk(white));
+    expect([b.unitPriceCents > 0, b.source!.open, lineOpen(b)]).toEqual([true, undefined, false]);
+  });
+  it("п.7: a size the picked profile is not made in is asked again — in the window, and in the drawing when it was chosen before", () => {
+    const only = { ...ch, offer: { ...ch.offer, sizes: { ...ch.offer.sizes, k: ["5", "6"], half_round: ["6"] } } } as typeof ch;
+    const a = answer({ run: { profile: "k", size: "5", color: "white" }, ds: {} }, "run", "profile", "half_round", only);
+    expect(a.run).toEqual({ profile: "half_round", color: "white" });
+    expect(answer({ run: { size: "6" }, ds: {} }, "run", "profile", "half_round", only).run.size).toBe("6");
+    const d = at({ profile: later, size: "5" });
+    expect(askedNow(d, { run: { profile: "half_round" }, ds: {} }, only).run).toEqual(["profile", "size"]);
+    const next = chooseOpen(d, { run: { profile: "half_round" }, ds: {} }, only);
+    expect(openOf(next).run).toEqual(["size"]);
+    expect(openOf(chooseOpen(d, { run: { profile: "half_round", size: "6" }, ds: {} }, only)).run).toEqual([]);
+  });
+  it("п.8: the measurement deleted — a line nobody has priced still stops the send as «нет цены»; a price typed opens it", () => {
+    const ls = lines(at({ size: later })).map((l) => ({ ...l, source: { ...l.source!, measurementId: "m-8" } }));
+    const doc = detachDoc(est(ls).doc!, "m-8");
+    const e = { ...est([]), doc };
+    expect(beforeSend(db, e, { force: true })).toMatchObject({ ok: false, reason: "lines", canForce: false });
+    expect(sendIssues(doc).noPrice.length).toBe(1);
+    const priced = { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.unitPriceCents ? l : { ...l, unitPriceCents: 900 })) })) };
+    expect(sendIssues(priced).noPrice).toEqual([]);
+  });
+  it("п.1: «Всё равно» of the PDF is the send's own rule", () => {
+    const i = sendIssues(est(open.map((l) => (l.source!.open ? { ...l, unitPriceCents: 1200 } : l))).doc!);
+    expect([i.noPrice.length, i.open.length, mayForce(i)]).toEqual([0, 1, false]);
+    expect(readFileSync("src/features/EstimateCard.tsx", "utf8")).not.toMatch(/canForce=\{pdfIssues\.noPrice/);
+  });
+  it("п.9, п.10: «Как у gutter» alone chooses nothing; a part of the answers says what is left", () => {
+    const d = drawing(ALL_LATER);
+    expect(chooseOpen(d, { run: {}, ds: { color: "@run" } }, ch)).toBe(d);
+    const t = tFor("ru") as never;
+    expect(chosenText(t, chosenOf(d, chooseOpen(d, { run: { color: "white" }, ds: {} }, ch)))).toBe("Цвет выбран, осталось: gutter — профиль, размер · downspout — вид, размер");
+    const all = chooseOpen(d, { run: { profile: "k", size: "5", color: "white" }, ds: { kind: "rectPlain", size: "2x3" } }, ch);
+    expect(chosenText(t, chosenOf(d, all))).toBeNull();
+  });
+  it("п.12, п.11: a line that waits has no price to read and no profit; its problem is the choice, not «нет цены»", () => {
+    const l = open.find((x) => x.source!.open)!;
+    expect(lineProblems(l as never, { costsVisible: true })).toEqual([]);
+    expect(bottomFacts({ ...l, unitPriceCents: 1200 } as never, { costsVisible: true }, (k) => k)).toBeNull();
   });
   it("the price list: nothing is made of a part not chosen", () => {
     const parts = computeGutterParts(toMeasurement(drawing(ALL_LATER))).parts.map((part) => ({ key: part.key, part }));

@@ -59,7 +59,7 @@ import { statusAfterManualWin } from "@/features/clientRows";
 import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
-import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
+import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize, unsummed } from "@/features/estimateDoc";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -103,7 +103,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseWaits, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -111,7 +111,7 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { canEditOrders, canMove, canReceive, draftsForJob, withoutModuleLines, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, draftsForJob, withoutWaitingLines, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -1733,7 +1733,8 @@ export function StoreProvider({
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
     (id: ID, seen: ID): Promise<PublishLink> =>
-      publishFlow({
+      // #5314: no live link to an estimate whose price waits for a choice (the sheet shows why, in place of the ways to send)
+      dbRef.current.estimates.some((e) => e.id === id && unsummed(e)) ? Promise.resolve({ ok: false, reason: "server" }) : publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
         localToken: () => {
@@ -3485,6 +3486,8 @@ export function StoreProvider({
         const cur = dbRef.current.estimates.find((e) => e.id === id);
         // #5243: the message went to `seen`; the estimate is another client's by now
         if (seen && cur && !sameClient(dbRef.current, seen, cur.customerId)) return NO_UNDO;
+        // #5314: a price that waits for the client's choice — never sent, sent again or queued, whoever asks (the buttons say why)
+        if (cur && unsummed(cur)) return NO_UNDO;
         const customerId = seen ?? cur?.customerId;
         // a revoked token never comes back (the server refuses it too and makes its own)
         const token = (cur?.linkRevokedAt ? undefined : cur?.token) ?? tk ?? newToken();
@@ -3607,6 +3610,7 @@ export function StoreProvider({
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
+        if (unsummed(e)) return NO_UNDO; // #5314: nothing to sign until the client has chosen
         // on site the client signs on an employee's device: only someone who may sign contracts (server: the same)
         if (a.channel === "on_site" && !canCountersign(dbRef.current, dbRef.current.me)) return NO_UNDO;
         if (a.channel === "on_site") a = { ...a, deviceUserId: dbRef.current.me };
@@ -4027,9 +4031,8 @@ export function StoreProvider({
       makeJobOrders: (jobId) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, undo: noop };
-        // #5314: a choice of the drawing is open — its material waits, the rest of the job is ordered
-        const held = modulePurchaseHold(d0, jobId);
-        const dn = held ? withoutModuleLines(d0, jobId, held.module) : d0;
+        // #5314: only the lines that wait for a choice stay out (the block says which); everything chosen is ordered
+        const dn = withoutWaitingLines(d0, jobId, modulePurchaseWaits(d0));
         // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
         const en = tFor("en");
         const words = {
@@ -4296,6 +4299,8 @@ export function StoreProvider({
       signEstimate: (id, path, seen) =>
         // #5243: another client's by now — the one who signed is not under it
         (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
+        // #5314: nothing to sign until the client has chosen
+        dbRef.current.estimates.some((x) => x.id === id && unsummed(x)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",

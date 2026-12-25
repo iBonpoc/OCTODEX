@@ -16,7 +16,7 @@ import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLin
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
-import { countable, OPEN_COLOR, openInPart } from "./canvas/undecided";
+import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
@@ -163,6 +163,72 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
 }
 const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
 
+/* ---------- #5314: the answer to an open question is the SAME line ---------- */
+const keyParts = (key: string) => {
+  const [unit, ...ps] = key.split("|");
+  const at: Record<string, string> = {};
+  for (const p of ps) at[p.slice(0, p.indexOf("="))] = p.slice(p.indexOf("=") + 1);
+  return { unit, at };
+};
+/** the properties of a line's key that an answer may change; none — nothing was open in it */
+function freeOf(at: Readonly<Record<string, string>>): Set<string> {
+  const open = [...openInSize(at.size), ...openInSize(at.gutterSize)];
+  const free = new Set<string>();
+  if (open.length) for (const k of ["size", "gutterSize", "gauge"]) free.add(k);
+  if (open.includes("profile")) free.add("profile");
+  if (open.includes("kind")) for (const k of ["shape", "dsStyle"]) free.add(k);
+  if (at.color === OPEN_COLOR) for (const k of ["color", "finish"]) free.add(k);
+  return free;
+}
+export const openKey = (key: string) => freeOf(keyParts(key).at).size > 0;
+/** an estimate line of this module written while its choice was open */
+export const waitedForChoice = (l: { source?: unknown }): boolean => {
+  const s = l.source as Partial<LineSource> | undefined;
+  return s?.module === "gutters" && typeof s.key === "string" && openKey(s.key);
+};
+const more = (a: string, b: string) => {
+  try {
+    return dec(a).gt(dec(b));
+  } catch {
+    return false;
+  }
+};
+type Ours = ModuleLine & { source: LineSource };
+/**
+ * Where the lines that waited for a choice went (spec 89 §6): the old key → the keys it is counted under now. The same part with the same
+ * chosen properties (else — of the same part, when more than the answer changed); a line the estimate has already only when it grew by it.
+ * `price` — the hand price those lines take. Nothing found — the part is really gone from the drawing.
+ */
+function answersOf(old: readonly Ours[], nextByKey: ReadonlyMap<string, Ours>): { to: Map<string, string[]>; price: Map<string, number> } {
+  const to = new Map<string, string[]>();
+  const price = new Map<string, number>();
+  const had = new Map<string, Ours>();
+  for (const l of old) if (!l.source.gone && !had.has(l.source.key)) had.set(l.source.key, l);
+  for (const l of had.values()) {
+    const a = keyParts(l.source.key);
+    const free = freeOf(a.at);
+    if (!free.size) continue;
+    const stays = nextByKey.get(l.source.key);
+    // still open in full: nothing was answered in it
+    if (stays && !more(l.source.qty, stays.source.qty)) continue;
+    const kin = [...nextByKey.values()].filter((n) => {
+      const b = keyParts(n.source.key);
+      return n !== stays && b.unit === a.unit && b.at.part === a.at.part && b.at.work === a.at.work;
+    });
+    const same = kin.filter((n) => {
+      const b = keyParts(n.source.key).at;
+      return [...new Set([...Object.keys(a.at), ...Object.keys(b)])].every((k) => free.has(k) || a.at[k] === b[k]);
+    });
+    const fresh = (xs: readonly Ours[]) => xs.filter((n) => !had.has(n.source.key));
+    const grown = same.filter((n) => had.has(n.source.key) && more(n.source.qty, had.get(n.source.key)!.source.qty));
+    const hits = fresh(same).length ? [...fresh(same), ...grown] : grown.length ? grown : stays ? [] : fresh(kin);
+    if (!hits.length) continue;
+    if (!stays) to.set(l.source.key, hits.map((n) => n.source.key));
+    if (handChanges(l).price) for (const n of hits) if (!price.has(n.source.key)) price.set(n.source.key, l.unitPriceCents);
+  }
+  return { to, price };
+}
+
 /**
  * «Обновить смету» (П23.1): the option's lines with the measurement's new ones.
  * - a person's own line (no source): as it is, where it is;
@@ -170,6 +236,8 @@ const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handCh
  *   place and everything else (optional, description) stay;
  * - a module line gone from the measurement: removed if nobody changed it, else kept and marked `gone`;
  * - a second module line of one part (a copy): the person's, as it is;
+ * - #5314: a line that waited for a choice is the SAME line once it is made (`answersOf`): its hand price goes with it, never «gone» while its
+ *   part is in the drawing, never billed twice;
  * - a new part: before the first module line of a later section (else after the module's last line, else at the end) —
  *   unless an own line already uses its price-list item.
  * `other` — lines that belong to something else (another measurement's, M8b): left as they are, where they are, and
@@ -216,17 +284,17 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       const ps = n.source.key.split("|");
       return ps.filter((s) => s.startsWith("color=")).length === 1 && ps.filter((s) => !s.startsWith("color=")).join("|") === key;
     });
-  // #5314: the open colour is chosen — the same part: a price, a name or a quantity set by hand carries over (as below, one colour only)
-  const chosenColourOf = (l: ModuleLine & { source: LineSource }) => {
-    const none = `color=${OPEN_COLOR}`;
-    const ps = l.source.key.split("|");
-    if (l.source.gone || !ps.includes(none) || nextByKey.has(l.source.key)) return undefined;
-    const hits = colouredOfBase(ps.filter((s) => s !== none).join("|"));
-    return hits.length === 1 && !oldKeys.has(hits[0]!.source.key) && !seen.has(hits[0]!.source.key) ? hits[0] : undefined;
+  // #5314: the open question is answered — the same line, with what a person wrote in it
+  const answered = answersOf(old.filter(mine), nextByKey);
+  /** the old lines that became one line now: a quantity or a name set by hand is carried only from the one of them */
+  const sharedBy = (key: string) => [...answered.to.values()].filter((ks) => ks.includes(key)).length + (oldKeys.has(key) ? 1 : 0);
+  const answeredLine = (l: ModuleLine & { source: LineSource }) => {
+    const ks = l.source.gone ? [] : answered.to.get(l.source.key) ?? [];
+    const k = ks.find((x) => !seen.has(x) && !oldKeys.has(x));
+    return { merged: ks.length > 0 && !k, n: k ? nextByKey.get(k) : undefined, sole: ks.length === 1 && !!k && sharedBy(k) === 1 };
   };
+  const answerOfCopy = new Map<string, ModuleLine & { source: LineSource }>();
   const colouredOf = (l: ModuleLine & { source: LineSource }): (ModuleLine & { source: LineSource }) | undefined => {
-    const now = chosenColourOf(l);
-    if (now) return now;
     const key = extBase(l.source.key);
     // a line already «gone» is the person's to look at: it is never given a colour later (review №1)
     if (!key || l.source.gone || nextByKey.has(key)) return undefined;
@@ -246,6 +314,13 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     // a second line of the same part (copied to split the work): the person's — as it is, never removed (review M8a №4)
     // (its version stamp is renewed with the rest: the update looked at the part, the note must go — #1165)
     if (seen.has(l.source.key)) {
+      // #5314: a copy of a line that waited for the choice waits no more either: its quantity is the person's, its part — the chosen one
+      const a = answerOfCopy.get(l.source.key);
+      if (a) {
+        const byHand = handChanges(l).price;
+        out.push({ ...l, unitPriceCents: byHand ? l.unitPriceCents : a.unitPriceCents, ...(l.name === l.source.name ? { name: a.name } : {}), ...(a.unitCostCents !== undefined ? { unitCostCents: a.unitCostCents } : {}), ...(a.catalogItemId ? { catalogItemId: a.catalogItemId } : {}), source: a.source });
+        continue;
+      }
       out.push(engineNow ? { ...l, source: { ...l.source, engineVersion: engineNow } } : l);
       continue;
     }
@@ -256,10 +331,19 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     }
     const exact = nextByKey.get(l.source.key);
     const split = !!exact && splitByColour(l) && handChanges(l).qty;
-    const n = split ? undefined : exact ?? colouredOf(l);
+    const ans = exact ? undefined : answeredLine(l);
+    // its feet are in a line the estimate has already (or in one an earlier open line became): no line of its own, nothing billed twice
+    if (ans?.merged) {
+      seen.add(l.source.key);
+      const into = nextByKey.get(answered.to.get(l.source.key)![0]!);
+      if (into) answerOfCopy.set(l.source.key, into);
+      continue;
+    }
+    const n = split ? undefined : exact ?? ans?.n ?? colouredOf(l);
     if (n) seen.add(n.source!.key);
+    if (ans?.n) answerOfCopy.set(l.source.key, ans.n);
     if (!n) {
-      // #5314: a line that waited for a choice waits no more once it is made — changed by hand, it is the person's to look at («gone»)
+      // #5314: a line that waited for a choice waits for nothing once its part is gone from the drawing
       // a split line keeps its old version: at the next update it is still not the mill line's (it counted the coloured ones too)
       if (split) out.push({ ...l, source: { ...l.source, gone: true } });
       else if (touched(l)) out.push({ ...l, source: { ...(({ open: _o, ...was }) => was)(l.source), gone: true, ...(engineNow ? { engineVersion: engineNow } : {}) } });
@@ -267,7 +351,10 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     }
     // the old key too (#4164): a copy of this line after it is the person's, as above
     seen.add(l.source.key);
-    const ch = handChanges(l);
+    const mineCh = handChanges(l);
+    // #5314: a line that took several places of the drawing, or shares its place, keeps its price only
+    const ch = ans?.n && !ans.sole ? { ...mineCh, qty: false, name: false } : mineCh;
+    const carried = ch.price ? undefined : answered.price.get(n.source!.key);
     const { gone: _g, keepName: _k, ...src } = n.source!;
     // review #2249 №2: a line of an old per-colour item keeps its name at this and every later update, and its source says that
     // name — the line is not «changed by hand» for it (else a part gone from the measurement would stay as «gone»)
@@ -276,7 +363,7 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       ...l,
       quantity: ch.qty ? l.quantity : n.quantity,
       name: ch.name || keep ? l.name : n.name,
-      unitPriceCents: ch.price ? l.unitPriceCents : n.unitPriceCents,
+      unitPriceCents: ch.price ? l.unitPriceCents : carried ?? n.unitPriceCents,
       // what the module computed now: the base for the next update
       source: (keep ? { ...src, name: l.name, keepName: true } : src) as LineSource,
     };
@@ -296,6 +383,10 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       else if ((l.catalogItemId && n.catalogItemId !== l.catalogItemId) || madeUpCost(catalog, l)) delete merged.unitCostCents;
       if (n.catalogItemId) merged.catalogItemId = n.catalogItemId;
       else delete merged.catalogItemId;
+    } else if (ans?.n) {
+      // #5314: the open line stood on no item: the chosen part's item (the supplier order) and its cost come with the answer
+      if (n.unitCostCents !== undefined && merged.unitCostCents === undefined) merged.unitCostCents = n.unitCostCents;
+      if (n.catalogItemId && !merged.catalogItemId) merged.catalogItemId = n.catalogItemId;
     }
     out.push(merged);
   }
@@ -307,7 +398,8 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
     // measurement goes to the END of its estimate section — after the module's last line (the first lines of an estimate come sorted by the groups)
     let pos = out.length;
     for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
-    out.splice(pos, 0, n);
+    const carried = answered.price.get(n.source.key);
+    out.splice(pos, 0, carried === undefined ? n : { ...n, unitPriceCents: carried });
   }
   return out;
 }

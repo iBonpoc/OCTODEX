@@ -264,8 +264,8 @@ export function Anchored({ field, children, label, frame = true }: { field: Fiel
         </T>
       ) : null}
       {/* the frame of a wrong field is `status.bad.text` (Р10 п.2; ≥ 3:1, #3760), as on a text field */}
-      {/* #5314: it never touches what it frames (tiles have borders of their own): a gap inside, taken out of the sides — nothing in it moves or narrows */}
-      <View style={{ borderRadius: radius.field, borderColor: c.status.bad.text, ...(field.error && frame ? { borderWidth: component.hairline, padding: space[2], marginHorizontal: -(space[2] + component.hairline) } : null) }}>
+      {/* #5314: its outer edge is the column's, as every field's (approved para-1); a hair of a gap inside — it never touches the tiles' own borders */}
+      <View style={{ borderRadius: radius.field, borderColor: c.status.bad.text, ...(field.error && frame ? { borderWidth: component.hairline, padding: space[1] } : null) }}>
         <RequiredCtx.Provider value={!!field.required}>{children}</RequiredCtx.Provider>
       </View>
       <FieldError text={field.error} testID={`${field.testID}-error`} />

@@ -33,7 +33,7 @@ import { SignBlock } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
-import { clientDoc, issueCount, isUniversal, mainOption, marginView, unsummed, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
+import { clientDoc, issueCount, isUniversal, mainOption, mayForce, marginView, unsummed, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
 import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, templateOfEstimate } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
@@ -165,6 +165,8 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
     if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"));
+    // #5314: «Всё равно» never makes a document of a price that waits for a choice
+    if (checked && pdfIssues && !mayForce(pdfIssues)) return;
     if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.some((n) => !n.hold))) return setPdfOpen(true);
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
@@ -208,7 +210,8 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
           <SendCheck
             id="pdf-check"
             issues={pdfIssues}
-            canForce={pdfIssues.noPrice.length === 0}
+            canForce={mayForce(pdfIssues)}
+            onChoose={chooseOf(notes, () => setPdfOpen(false))}
             optionName={optionNameOf(e.doc)}
             onEdit={() => {
               setPdfOpen(false);
@@ -512,8 +515,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // there) is the card's one step — never two
   const openJobStep: MainAction | undefined =
     job && job.status !== "done" && canOpen(store.role, `/job/${job.id}`) ? { label: t("card.main.open_job"), reason: planned, onPress: () => router.push(`/job/${job.id}`), testID: "est-open-job-main" } : undefined;
-  const choose = canSend && canEdit && !hidden && (e.status === "draft" || e.status === "sent") ? notes.find((n) => n.hold?.stops)?.hold : undefined; // #5314
-  const chooseStep: MainAction | undefined = choose ? { label: choose.step(t), onPress: () => router.push(choose.href as never), reason: sendStep?.reason, testID: "est-choose" } : undefined;
+  const choose = canSend && canEdit && !hidden && e.status === "draft" ? notes.find((n) => n.hold?.stops)?.hold : undefined; // #5314
+  const chooseStep: MainAction | undefined = choose ? { label: device === "phone" ? t("est.open.choose") : choose.step(t), a11y: choose.step(t), onPress: () => router.push(choose.href as never), reason: sendStep?.reason, testID: "est-choose" } : undefined;
   const step: MainAction | undefined = openSign ? openSign : chooseStep ? chooseStep :
     rule?.key === "send" || rule?.key === "remind" ? sendStep : rule?.key === "sign" ? signStep : rule?.key === "schedule_job" ? scheduleStep : rule?.key === "open_job" ? openJobStep : undefined;
   // what next, when there is no button for it (the client signed, the pad is at the end): the hint still says it
@@ -1192,6 +1195,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
         {issues ? (
           <SendCheck
             id="send-check"
+            onChoose={chooseOf(estimateNotes(store.db, e), close)}
             issues={issues.issues}
             notes={notes}
             canForce={issues.canForce}
@@ -1279,8 +1283,16 @@ const optionNameOf = (doc: Estimate["doc"]) => (id: string) => {
   return opts[i]?.name.trim() || `#${i + 1}`;
 };
 
-function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
+/** #5314: the way to what is not chosen, straight from the check: the module's own window */
+const chooseOf = (notes: readonly ModuleNote[], close?: () => void) => {
+  const h = notes.find((n) => n.hold)?.hold;
+  return h ? () => { close?.(); router.push(h.href as never); } : undefined;
+};
+function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
   const { t } = useI18n();
+  // #5314: only a choice is missing — the choice is the way out, not a price typed into the estimate
+  const pick = issues.open.length > 0 && onChoose;
+  const onlyOpen = !!pick && issueCount(issues) === issues.open.length;
   return (
     <View testID={id} style={{ gap: space[2] }}>
       <View testID={`${id}-${canForce ? "review" : "blocked"}`}>
@@ -1307,12 +1319,12 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
         </View>
       ))}
       <T v="caption" tone="mut">
-        {t(!canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
+        {t(onlyOpen ? "est.open.send" : !canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
       </T>
       <RowView style={{ flexWrap: "wrap" }}>
-        {onEdit ? (
-          <View testID={`${id}-edit`}>
-            <Button label={t("ue.check.edit")} icon="pencil" variant="secondary" onPress={onEdit} />
+        {pick || onEdit ? (
+          <View testID={`${id}-${pick ? "choose" : "edit"}`}>
+            <Button label={t(pick ? "est.open.chooseAll" : "ue.check.edit")} icon={pick ? undefined : "pencil"} variant="secondary" onPress={pick || onEdit!} />
           </View>
         ) : null}
         {canForce ? (

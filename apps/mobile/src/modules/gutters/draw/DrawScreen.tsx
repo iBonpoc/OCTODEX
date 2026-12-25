@@ -52,9 +52,9 @@ import { blinkPlan, dimAt } from "../canvas/dsBlink";
 import { deleteTarget, hasCap, type PickedEnd } from "../canvas/endPick";
 import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
-import { chooseInDefaults, chooseOpen } from "./materialAnswers";
+import { chooseInDefaults, chooseOpen, chosenOf } from "./materialAnswers";
 import { anyOpen, dsOpen, openOf, runOpen } from "../canvas/undecided";
-import { openList, openShort } from "../openText";
+import { chosenText, openList, openShort } from "../openText";
 import { outletOf } from "./outletPick"; // #535: the outlet the engine counts (the chosen one, else the pipe's)
 import { asksNew } from "./newAsk";
 import { adoptKept, dsFor, hasAny, likeElement, newDefaultsFromJson, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, storedDefaults, workingDefaults, type NewDefaults } from "../canvas/toolDefaults";
@@ -87,7 +87,7 @@ import { MeasurePhotos } from "./Photos";
 import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
-import { makeModuleStore } from "../canvas/moduleStore";
+import { makeModuleStore, restoreStatus } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, setNewDefaults } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds } from "../canvas/underlayPlace";
@@ -114,7 +114,7 @@ import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
 import { partName } from "../prices";
-import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, leadToAsk, makeEstimate, removeMeasurementDetached } from "../estimateLink";
+import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, leadToAsk, makeEstimate, recountsNow, removeMeasurementDetached } from "../estimateLink";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
@@ -1845,9 +1845,9 @@ function DrawCanvas() {
   // changed by itself — its step «Обновить смету» stands in «Сейчас» of the lead and of the measurement's card (view/exitStep.ts; the
   // director's call 16.12 on the reviews: no question on the way out, DS Б3, §12.2а п.1). The web's browser «назад» is not held: holding it there asks «leave the page?» on
   // every reload of a drawing.
-  const [exiting, setExiting] = useState<{ go: () => void; estimate?: true; chosen?: { before: Drawing; nd: NewDefaults } } | null>(null);
+  const [exiting, setExiting] = useState<{ go: () => void; estimate?: true; chosen?: { before: Drawing; nd: NewDefaults; status: MeasurementRow["status"]; said: string | null } } | null>(null);
   const leaving = useRef(false);
-  const leaveBy = async (go: () => void, estimate?: true, chosen?: { before: Drawing; nd: NewDefaults }) => {
+  const leaveBy = async (go: () => void, estimate?: true, chosen?: { before: Drawing; nd: NewDefaults; status: MeasurementRow["status"]; said: string | null }) => {
     if (leaving.current) return;
     leaving.current = true;
     if (timer.current) clearTimeout(timer.current);
@@ -1901,14 +1901,17 @@ function DrawCanvas() {
     }
     // #5314 (founder's order by the coordinator 24.12): chosen from the estimate — its draft is counted again at once; «Вернуть» takes both back
     if (exiting.chosen) {
-      const { before, nd } = exiting.chosen;
+      const { before, nd, status, said } = exiting.chosen;
       const mm = m!;
       const has = row ? estimateAction(store.db, row.m, true) : null;
-      const r = row && has && (has.kind === "update" || (has.kind === "open" && !has.signed)) ? estimateFromDrawing(store, row.m, row.elements) : null;
-      toast.show(t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), localUndo(() => {
+      const ready = !!row && !!has && (has.kind === "update" || (has.kind === "open" && !has.signed));
+      // a sent estimate is what the client has: not touched here, its own «Обновить» asks (recountsNow)
+      const r = row && ready && recountsNow(store.db, row.m.id) ? estimateFromDrawing(store, row.m, row.elements) : null;
+      const sent = ready && !r;
+      toast.show([said ?? t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), sent ? t("mod.gutters.open.sentKept") : ""].filter(Boolean).join(". "), localUndo(() => {
         if (r?.ok) r.undo?.();
         setNewDefaults(storeRef.current, mm.id, nd);
-        void saver.flush(mm, toElements(before, mm.id));
+        void saver.flush(mm, toElements(before, mm.id)).then(() => restoreStatus(storeRef.current, mm.id, status));
       }));
       return go();
     }
@@ -2573,22 +2576,24 @@ function DrawCanvas() {
       />
       <OpenChoicesSheet
         visible={openSheet && canSave && anyOpen(open)}
-        open={open}
+        drawing={drawing}
         ch={ch}
-        dsNow={drawing.downspouts[0] ?? ch.ds}
         onClose={() => { setOpenSheet(false); if (fromDoc) back(); }}
         onPick={(a) => {
-          setOpenSheet(false);
           const before = cur.current.drawing;
           const ndBefore = cur.current.newDef;
           const next = chooseOpen(before, a, ch);
-          if (next === before) return;
+          if (next === before) return false;
+          setOpenSheet(false);
+          const said = chosenText(t, chosenOf(before, next));
+          const status = (m && measurementOf(gutterData(storeRef.current.db), m.id)?.m.status) || "draft";
           commit(next);
           // the next ones drawn take the choice too
           setNewDef((x) => chooseInDefaults(x, a, ch));
           // opened from the estimate or the order: back there, the draft counted again at once (no «Обновить смету»)
-          if (fromDoc) return void leaveBy(() => { lift(); if (router.canGoBack()) router.back(); else router.replace("/estimates" as Href); }, undefined, { before, nd: ndBefore });
-          toast.show(t("mod.gutters.open.done"), localUndo(() => { commit(before, cur.current.drawing, true); setNewDef(ndBefore); }));
+          if (fromDoc) { void leaveBy(() => { lift(); if (router.canGoBack()) router.back(); else router.replace("/estimates" as Href); }, undefined, { before, nd: ndBefore, status, said }); return true; }
+          toast.show(said ?? t("mod.gutters.open.done"), localUndo(() => { commit(before, cur.current.drawing, true); setNewDef(ndBefore); }));
+          return true;
         }}
       />
       {match.sheet}

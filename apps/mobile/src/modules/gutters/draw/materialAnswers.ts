@@ -2,12 +2,13 @@
  * #5314 (founder 24.12: «Все вопросы… обязательными к выбору и не должно быть предварительно заполнено ничего. Но… можно не выбирать
  * сразу»): the answers of «Новый чертёж» and of «Не выбрано» — a value or «Решим позже» (`LATER`); not answered — no key. Pure.
  */
-import { DS_KINDS, dsKindOf, MILL_ONLY, type DsAttrs, type DsKind, type RunAttrs } from "../canvas/attrs";
+import { DS_KINDS, DS_SIZES, dsKindOf, MILL_ONLY, SIZES_BY_PROFILE, type DsAttrs, type DsKind, type RunAttrs } from "../canvas/attrs";
 import { setDsAttrs, setRunAttrs } from "../canvas/edit";
 import { dsFor, patchDs, patchRun, runFor, type NewDefaults } from "../canvas/toolDefaults";
-import { DS_OPEN, dsOpen, openWord, RUN_OPEN, runOpen, type DsOpen, type OpenChoices, type RunOpen } from "../canvas/undecided";
+import { DS_OPEN, dsOpen, openOf, openWord, RUN_OPEN, runOpen, type DsOpen, type OpenChoices, type RunOpen } from "../canvas/undecided";
 import type { Drawing } from "../geometry";
 import type { Choices } from "../settings";
+import { askSizes } from "./newAsk";
 
 export const LATER = "@later";
 /** the colour field's own words (draw/colorChoices.ts) */
@@ -33,9 +34,17 @@ export const laterRest = (a: MaterialAnswers, asked: OpenChoices): MaterialAnswe
 export const anyAnswer = (a: MaterialAnswers) => Object.keys(a.run).length + Object.keys(a.ds).length > 0;
 export const kindOfAnswer = (v: string | undefined): DsKind | undefined => DS_KINDS.find((x) => x.key === v);
 
-/** an answer changed; the kind of a downspout takes its size with it (the sizes are the kind's): not known — the size is not either */
-export function answer(a: MaterialAnswers, part: "run" | "ds", key: string, v: string): MaterialAnswers {
+/** the sizes offered for a profile */
+export const profileSizes = (ch: Choices, profile: string): string[] => askSizes(ch.offer.sizes[profile as RunAttrs["profile"]], SIZES_BY_PROFILE[profile as RunAttrs["profile"]] ?? []);
+
+/** an answer changed; the kind of a downspout takes its size with it (the sizes are the kind's): not known — the size is not either. A size
+ *  the picked profile is not made in is no answer any more: it is asked again */
+export function answer(a: MaterialAnswers, part: "run" | "ds", key: string, v: string, ch: Choices): MaterialAnswers {
   const next: MaterialAnswers = { ...a, [part]: { ...a[part], [key]: v } };
+  if (part === "run" && key === "profile" && v !== LATER && real(a.run.size) && !profileSizes(ch, v).includes(a.run.size!)) {
+    const { size: _s, ...run } = next.run;
+    return { ...next, run };
+  }
   if (part !== "ds" || key !== "kind") return next;
   if (v === LATER) return { ...next, ds: { ...next.ds, size: LATER } };
   const was = kindOfAnswer(a.ds.kind), now = kindOfAnswer(v);
@@ -69,22 +78,47 @@ function withMark<A extends { tbd?: string }>(a: A, tbd: string | undefined): A 
   return (tbd ? { ...rest, tbd } : rest) as A;
 }
 
+/**
+ * What «Не выбрано» asks for these answers: the open questions, and the size again when the picked profile / kind is not made in the size
+ * chosen before (a gutter 7″, now K-Style).
+ */
+export function askedNow(d: Drawing, a: MaterialAnswers, ch: Choices): OpenChoices {
+  const o = openOf(d);
+  const p = real(a.run.profile);
+  const k = kindOfAnswer(a.ds.kind);
+  const run = !!p && d.runs.some((r) => runOpen(r.attrs).includes("profile") && !runOpen(r.attrs).includes("size") && !profileSizes(ch, p).includes(r.attrs.size));
+  const ds = !!k && d.downspouts.some((x) => !x.chain && dsOpen(x).includes("kind") && !dsOpen(x).includes("size") && !DS_SIZES[k.shape].includes(x.size));
+  return { run: RUN_OPEN.filter((x) => o.run.includes(x) || (run && x === "size")), ds: DS_OPEN.filter((x) => o.ds.includes(x) || (ds && x === "size")) };
+}
+
+/** what the answers chose and what is still open — for the word after «Сохранить» */
+export function chosenOf(before: Drawing, after: Drawing): { chosen: OpenChoices; left: OpenChoices } {
+  const was = openOf(before), left = openOf(after);
+  return { chosen: { run: was.run.filter((k) => !left.run.includes(k)), ds: was.ds.filter((k) => !left.ds.includes(k)) }, left };
+}
+
 /** «Выбрать» for the whole drawing: every gutter and downspout where it was open takes the answer; what is set by hand is not touched */
 export function chooseOpen(d: Drawing, a: MaterialAnswers, ch: Choices): Drawing {
   let next = d;
   for (const r of d.runs) {
     const open = runOpen(r.attrs);
-    const mine = Object.fromEntries(open.filter((k) => real(a.run[k])).map((k) => [k, a.run[k]]));
-    if (Object.keys(mine).length) next = setRunAttrs(next, r.id, runPatch(mine), ch);
+    const misfit = open.includes("profile") && !open.includes("size") && !!real(a.run.profile) && !profileSizes(ch, a.run.profile!).includes(r.attrs.size);
+    const mine = Object.fromEntries((misfit ? [...open, "size" as const] : open).filter((k) => real(a.run[k])).map((k) => [k, a.run[k]]));
+    if (!Object.keys(mine).length) continue;
+    next = setRunAttrs(next, r.id, runPatch(mine), ch);
+    if (misfit && !mine.size) next = { ...next, runs: next.runs.map((x) => (x.id === r.id ? { ...x, attrs: withMark(x.attrs, openWord([...runOpen(x.attrs), "size"])) } : x)) };
   }
   // what was open BEFORE its gutter took the answer: a downspout «as the gutter» has followed it by now, its own answer still wins
   for (const was of d.downspouts.filter((x) => !x.chain)) {
     const x = next.downspouts.find((y) => y.id === was.id)!;
     const run = next.runs.find((r) => r.id === x.runId)?.attrs;
-    const mine = Object.fromEntries(dsOpen(was).filter((k) => real(a.ds[k]) && !(a.ds[k] === AS_RUN && (!run || runOpen(run).includes("color")))).map((k) => [k, a.ds[k]]));
+    const kind = kindOfAnswer(a.ds.kind);
+    const misfit = !!kind && dsOpen(was).includes("kind") && !dsOpen(was).includes("size") && !DS_SIZES[kind.shape].includes(was.size);
+    const mine = Object.fromEntries((misfit ? [...dsOpen(was), "size" as const] : dsOpen(was)).filter((k) => real(a.ds[k]) && !(a.ds[k] === AS_RUN && (!run || runOpen(run).includes("color")))).map((k) => [k, a.ds[k]]));
     if (!Object.keys(mine).length) continue;
     const { chosen: _c, ...patch } = dsPatch(mine, run);
     next = setDsAttrs(next, x.id, patch, ch);
+    if (misfit && !mine.size) next = { ...next, downspouts: next.downspouts.map((y) => (y.id === x.id ? withMark(y, openWord([...dsOpen(y), "size"])) : y)) };
     if (x.auto) next = { ...next, downspouts: next.downspouts.map((y) => (y.id === x.id ? { ...y, auto: x.auto } : y)) };
   }
   return next;
@@ -94,10 +128,16 @@ export const shapeAsked = (a: MaterialAnswers, cur: { shape: string; dsStyle?: s
 /** the same for this drawing's «Для новых» */
 export function chooseInDefaults(nd: NewDefaults, a: MaterialAnswers, ch: Choices): NewDefaults {
   const own = <K extends string>(open: readonly K[], x: Partial<Record<K, string>>) => Object.fromEntries(open.filter((k) => real(x[k])).map((k) => [k, x[k]]));
+  // the size of «Для новых» the picked profile / kind is not made in: the one answered with it, else asked again (as in the drawing)
+  const rMis = !!nd.run && runOpen(nd.run).includes("profile") && !runOpen(nd.run).includes("size") && !!real(a.run.profile) && !profileSizes(ch, a.run.profile!).includes(nd.run.size);
+  const kind = kindOfAnswer(a.ds.kind);
+  const dMis = !!nd.ds && !!kind && dsOpen(nd.ds).includes("kind") && !dsOpen(nd.ds).includes("size") && !DS_SIZES[kind.shape].includes(nd.ds.size);
   let out = nd;
-  const run = nd.run ? own(runOpen(nd.run), a.run) : {};
+  const run = nd.run ? own(rMis ? [...runOpen(nd.run), "size"] : runOpen(nd.run), a.run) : {};
   if (Object.keys(run).length) out = patchRun(ch, out, runPatch(run));
-  const ds = nd.ds ? own(dsOpen(nd.ds), a.ds) : {};
+  if (rMis && !run.size && out.run) out = { ...out, run: withMark(out.run, openWord([...runOpen(out.run), "size"])) };
+  const ds = nd.ds ? own(dMis ? [...dsOpen(nd.ds), "size"] : dsOpen(nd.ds), a.ds) : {};
   if (Object.keys(ds).length) out = patchDs(ch, out, dsPatch(ds, out.run));
+  if (dMis && !ds.size && out.ds) out = { ...out, ds: withMark(out.ds, openWord([...dsOpen(out.ds), "size"])) };
   return out;
 }

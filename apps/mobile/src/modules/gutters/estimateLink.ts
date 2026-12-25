@@ -208,15 +208,22 @@ const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; catal
  *  measurement (not «gone»), a price now that is another */
 function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>): EstimateDoc["options"][number]["lines"][number] | null {
   const s = sourceOf(l);
-  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || l.unitPriceCents !== s.priceCents) return null;
+  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string") return null;
   const n = now.get(s.key);
-  if (!n || n.unitPriceCents === l.unitPriceCents) return null;
-  const { noPrice: _np, testPrice: _tp, variant: _v, ...src } = s as LineSource;
+  if (!n) return null;
+  // #5314: what the price waits for is the list's too (a colour priced apart yesterday, one price for every colour today): the mark and the
+  // price always say the same — an open line has no price of the list, a priced one waits for nothing
+  const { noPrice: _np, testPrice: _tp, variant: _v, open: was, ...src } = s as LineSource;
+  const waits = n.source.open?.length ? { open: n.source.open } : {};
+  const moved = (was ?? []).join() !== (n.source.open ?? []).join();
+  // a price typed by hand stays; only what it waits for is said anew
+  if (l.unitPriceCents !== s.priceCents) return moved ? ({ ...l, source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } as typeof l) : null;
+  if (n.unitPriceCents === l.unitPriceCents && !moved) return null;
   // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
   const out = {
     ...l,
     unitPriceCents: n.unitPriceCents,
-    source: { ...src, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
+    source: { ...src, ...waits, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
   } as typeof l;
   // the cost the list gives now; none given (who does not see costs gets the list without them — review №3) — the line keeps its own
   if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
@@ -315,6 +322,14 @@ export type EstimateAction =
   | { kind: "make" }
   | { kind: "update"; estimateId: string }
   | { kind: "open"; estimateId: string; signed?: true };
+
+/**
+ * #5314: a choice made from the estimate («Выбрать») counts a DRAFT again at once. A sent one is what the client has in hand: it is never turned
+ * into a draft by itself — its own way («Замер изменился» → «Обновить», asked) makes the new version; a signed one is never changed.
+ */
+export function recountsNow(db: Pick<DB, "estimates">, measurementId: string): boolean {
+  return estimateOfMeasurement(db, measurementId)?.status === "draft";
+}
 
 /** what the estimate button does for a measurement now */
 export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): EstimateAction {
@@ -576,7 +591,7 @@ export function estimatesOn(db: Pick<DB, "estimates">, measurementId: string): {
 
 /**
  * The estimate's lines of this measurement become ordinary lines (#2013, director's option Б): the same name, quantity, price, cost —
- * only the module's mark goes (no «Из замера», no «Обновить из замера» to a measurement that is gone). The drawing's page in the
+ * only the module's mark goes («нет цены» stays, as the core's own; no «Из замера», no «Обновить из замера» to a measurement that is gone). The drawing's page in the
  * document is a picture of what was counted (withMeasurementPage): it stays. The same document back when nothing is of it.
  */
 export function detachDoc(doc: EstimateDoc, measurementId: string): EstimateDoc {
@@ -586,8 +601,9 @@ export function detachDoc(doc: EstimateDoc, measurementId: string): EstimateDoc 
     lines: o.lines.map((l) => {
       if (!ofMeasurement(l, measurementId)) return l;
       changed = true;
-      const { source: _s, ...rest } = l as typeof l & { source?: unknown };
-      return rest as typeof l;
+      const { source, ...rest } = l as typeof l & { source?: Partial<LineSource> };
+      // #5314: a line nobody has priced stays «нет цены» (the core's own mark, no module): the client never gets it as $0
+      return (l.unitPriceCents === 0 && (source?.noPrice || source?.open?.length) ? { ...rest, source: { detached: true, noPrice: true } } : rest) as typeof l;
     }),
   }));
   return changed ? { ...doc, options } : doc;

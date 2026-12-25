@@ -259,9 +259,10 @@ export const PO_TONE: Record<PoStatus, "neutral" | "info" | "warn" | "ok"> = {
   draft: "neutral", sent: "info", partially_received: "warn", received: "ok", cancelled: "neutral",
 };
 
-/** #5314: the job's estimate without the lines a module wrote from its measurement (they wait for a choice) */
-export function withoutModuleLines(db: DB, jobId: ID, module: string): DB {
+/** #5314: the job's estimate without the lines that were written while a choice was open (`waits`, the modules' word): only they stay out of
+ *  the order — everything chosen is ordered. Once chosen, the module gives those parts itself (`purchaseLines`) */
+export function withoutWaitingLines(db: DB, jobId: ID, waits: (l: { source?: unknown }) => boolean): DB {
   const id = db.jobs.find((j) => j.id === jobId)?.estimateId;
-  const own = (l: { source?: unknown }) => (l.source as { module?: string } | undefined)?.module !== module;
+  const own = (l: { source?: unknown }) => !waits(l);
   return { ...db, estimates: db.estimates.map((e) => (e.id === id && e.doc ? { ...e, doc: { ...e.doc, options: e.doc.options.map((o) => ({ ...o, lines: o.lines.filter(own) })) } } : e)) };
 }

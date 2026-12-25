@@ -15,10 +15,11 @@ import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
-import { anyOpen, openOf } from "./canvas/undecided";
+import { countable } from "./canvas/undecided";
+import { openKey, waitedForChoice } from "./estimate";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
-import { findPriced, partView } from "./prices";
+import { findPriced, matchKey, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
 import { readRules, rulesOfVersion } from "./settings";
 
@@ -37,6 +38,13 @@ export function jobMeasurements(db: Pick<DB, "estimates">, job: Pick<Job, "estim
     if (s?.module === "gutters" && typeof s.measurementId === "string") ids.add(s.measurementId);
   }
   return [...ids];
+}
+
+/** #5314: the keys the job's estimate has of this measurement, when some of them were written while a choice was open; none — empty */
+function writtenOpen(db: Pick<DB, "estimates">, job: Pick<Job, "estimateId">, measurementId: string): Set<string> {
+  const lines = (db.estimates.find((e) => e.id === job.estimateId)?.doc?.options ?? []).flatMap((o) => o.lines);
+  const own = lines.filter((l) => (l.source as { measurementId?: string } | undefined)?.measurementId === measurementId);
+  return own.some(waitedForChoice) ? new Set(own.map((l) => String((l.source as { key?: string }).key))) : new Set();
 }
 
 /** the stock a run is made of — the engine's own grouping of a coil or section line */
@@ -105,9 +113,17 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   return ids.flatMap((id) => {
     const d = fromElements(g.elements.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
-    if (anyOpen(openOf(d))) return []; // #5314: not ordered until chosen
     const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
-    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0);
+    // #5314: what waits for a choice is not ordered (nor what is counted by it); the rest of the drawing is
+    const parts = countable(computeGutterParts(m, over).parts).filter((p) => !openKey(matchKey(p)));
+    // the client pays for these, but the estimate wrote them while the choice was open (its lines are not ordered, `purchaseWaits`): they
+    // come from the drawing, chosen now
+    const waited = writtenOpen(db, job, id);
+    const chosen = waited.size ? parts.filter((p) => p.use === "both" && p.kind !== "labor" && !waited.has(matchKey(p))) : [];
+    return [...purchaseLinesOf(parts, m, db.catalog, over.splashCoilIn ?? 0), ...chosen.flatMap((p) => {
+      const { it, variant } = findPriced(db.catalog, p);
+      return it && Number(p.qty) > 0 ? [{ catalogItemId: it.id, qty: q4(Number(p.qty)), ...(variant ? { variant } : {}) }] : [];
+    })];
   });
 }

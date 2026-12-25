@@ -313,8 +313,10 @@ export interface ModuleDef {
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
    * Pure; `data` — DB.moduleData[key]. The core makes the order; the module never knows the supplier.
    */
-  /** #5314: a choice still open — no supplier order is made until it is */
+  /** #5314: a choice still open — what waits for it is not ordered until it is made, and the order says so */
   purchaseHold?: (job: import("@/data/types").Job, db: import("@/data/types").DB) => ModuleHold | null;
+  /** #5314: an estimate line written while its choice was open: the order never takes it (the module gives the chosen part instead) */
+  purchaseWaits?: (l: { source?: unknown }) => boolean;
   purchaseLines?: (job: import("@/data/types").Job, db: import("@/data/types").DB, data: unknown) => import("@/features/purchaseOrders").ModulePurchaseLine[];
   /**
    * #4471 (#4461 А, решение руководителя смены 41): the lead's one step in «Сейчас» that comes from the module's thing — «Сделать смету» /
@@ -533,6 +535,12 @@ export function modulePurchaseLines(db: import("@/data/types").DB, jobId: string
     }
   });
 }
+
+/** #5314: is this estimate line one that waited for a choice when it was written — any active module's word */
+export const modulePurchaseWaits = (db: import("@/data/types").DB, now = Date.now()) => {
+  const ds = activeModules(db.company, now).filter((d) => d.purchaseWaits);
+  return (l: { source?: unknown }): boolean => ds.some((d) => d.purchaseWaits!(l));
+};
 
 /** #5314: what holds a job's supplier order — the first active module that says it (one that fails says nothing) */
 export function modulePurchaseHold(db: import("@/data/types").DB, jobId: string, now = Date.now()): (ModuleHold & { module: string }) | null {

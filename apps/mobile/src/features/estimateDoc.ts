@@ -406,7 +406,8 @@ export const unsummed = (e: Pick<Estimate, "status" | "doc">): boolean =>
 export type LineMark = "module" | "open" | "noPrice" | "testPrice" | "gone";
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;
-  if (!isSource(s)) return [];
+  // #5314: a line let go of its measurement with no price (`detachDoc`) — no module's any more, still never sent as $0
+  if (!isSource(s)) return (s as { detached?: unknown } | undefined)?.detached === true && l.unitPriceCents === 0 ? ["noPrice"] : [];
   const out: LineMark[] = ["module"];
   if (s.gone) out.push("gone");
   // #5314: not chosen says why there is no price — never both
@@ -439,6 +440,8 @@ export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean } = {})
     }
   return out;
 }
+/** «Всё равно» (the send, the signing on site, the PDF): never past a price nobody has set or one that waits for a choice (#5314) */
+export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.open.length === 0;
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**

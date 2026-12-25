@@ -34,12 +34,16 @@ export function JobOrdersBlock({ job }: { job: Job }) {
     const { ids, made, undo } = store.makeJobOrders(job.id);
     if (!ids.length) {
       // #5314: the drawing's material waits for a choice — something else is ordered by hand, for this job
+      if (hold) toast.show(t("po.heldOut", { what: hold.what(t) }));
       if (hold) return router.push(`/purchase-order/new?job=${job.id}` as Href);
       toast.show(t("po.jobNone"));
       return;
     }
     // only what was made now (an open draft is opened, not counted — review SUP2-б №5)
-    if (made) toast.show(t("po.made", { n: made }), undo);
+    // #5314: what did not go in is said, never left out in silence
+    const out = hold ? t("po.heldOut", { what: hold.what(t) }) : "";
+    if (made) toast.show([t("po.made", { n: made }), out].filter(Boolean).join(". "), undo);
+    else if (out) toast.show(out);
     if (ids.length === 1) router.push(`/purchase-order/${ids[0]}`);
   };
   return (

@@ -14,24 +14,26 @@ import type { PickerItem } from "@/ui/pickerSheet";
 import { T, type IconKey } from "@/ui/primitives";
 import { Anchored, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
-import { DS_KINDS, DS_SIZES, PROFILE_ICON, SIZES_BY_PROFILE } from "../canvas/attrs";
+import { DS_KINDS, DS_SIZES, PROFILE_ICON } from "../canvas/attrs";
 import type { OpenChoices } from "../canvas/undecided";
 import { colorHex } from "../colorHex";
 import type { Choices } from "../settings";
 import { sizeText } from "../sizeText";
 import { useColorLabel } from "./AttrPanel";
-import { answer, AS_RUN, LATER, MILL, picked, shapeAsked, type MaterialAnswers } from "./materialAnswers";
+import { answer, AS_RUN, LATER, MILL, picked, profileSizes, shapeAsked, type MaterialAnswers } from "./materialAnswers";
 import { askSizes } from "./newAsk";
 
 const k = (s: string) => `mod.gutters.attr.${s}` as DictKey;
 
-export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, jump }: {
+export function MaterialQuestions({ asked, a, onAnswer, ch, later, runNow, dsNow, form, jump }: {
   asked: OpenChoices;
   a: MaterialAnswers;
   onAnswer: (a: MaterialAnswers) => void;
   ch: Choices;
   /** each question may be left for later */
   later: boolean;
+  /** the drawing's own gutter: the sizes offered are its profile's while the profile is not asked; none — the company's */
+  runNow?: { profile: string };
   /** the working downspout: its sizes are offered while the kind is not asked */
   dsNow: { shape: string; dsStyle?: string };
   form: RequiredForm;
@@ -53,7 +55,7 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, 
   const set = (part: "run" | "ds", key: string) => (v: string) => {
     form.field(`${part}.${key}`).clear();
     if (part === "ds" && key === "kind") form.field("ds.size").clear();
-    onAnswer(answer(a, part, key, v));
+    onAnswer(answer(a, part, key, v, ch));
   };
   const laterItem: PickerItem<string>[] = later ? [{ key: LATER, label: word, top: true, leading: { mark: "clock" } }] : [];
   const pick = t("mod.gutters.open.pick");
@@ -84,7 +86,7 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, 
     </View>
   );
   const asRun = t("mod.gutters.open.asRun");
-  const profile = (picked(a.run.profile) ?? ch.run.profile) as keyof typeof SIZES_BY_PROFILE;
+  const profile = picked(a.run.profile) ?? runNow?.profile ?? ch.run.profile;
   const shape = shapeAsked(a, dsNow);
   const noKind = asked.ds.includes("kind") && !a.ds.kind;
   const kindLater = a.ds.kind === LATER;
@@ -95,7 +97,7 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, dsNow, form, 
         <View testID="open-run" style={{ gap: space[3] }}>
           <T v="heading" w="semibold">{t("mod.gutters.draw.ask.run")}</T>
           {asked.run.includes("profile") ? tiles("run.profile", t(k("profile")), "open-profile", ch.offer.profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] })), a.run.profile, set("run", "profile")) : null}
-          {asked.run.includes("size") ? select("run.size", t(k("size")), "open-size", [...laterItem, ...askSizes(ch.offer.sizes[profile], SIZES_BY_PROFILE[profile]).map((x) => ({ key: x, label: `${x}″` }))], a.run.size, set("run", "size")) : null}
+          {asked.run.includes("size") ? select("run.size", t(k("size")), "open-size", [...laterItem, ...profileSizes(ch, profile).map((x) => ({ key: x, label: `${x}″` }))], a.run.size, set("run", "size")) : null}
           {asked.run.includes("color") ? colour("run.color", "open-color", [], a.run.color, set("run", "color")) : null}
         </View>
       ) : null}
