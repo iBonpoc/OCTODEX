@@ -1235,7 +1235,7 @@ export function StoreProvider({
   useEffect(() => onSharedForget(dropPersonOps), []);
   // #5152: a sign-out that erases — the refused changes the person was asked about, the queue stays. Kept for the run: «Вернуть» of a card
   // or a list still loading never brings them back
-  const erasedRejected = useRef<{ userId: string; until: number }[]>([]);
+  const erasedRejected = useRef<{ userId: string; until: number; companies?: ReadonlySet<string> }[]>([]);
   /** #5387: cards still in the queue that are done with (taken away, erased, on the list) */
   const dropWaitingCards = (gone: (c: RejectedOp) => boolean) => {
     const left = withoutCards(outboxRef.current, gone);
@@ -1245,15 +1245,15 @@ export function StoreProvider({
   };
   const dropErased = () => {
     setRejected((prev) => {
-      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until), prev);
+      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until, e.companies), prev);
       return kept.length === prev.length ? prev : kept;
     });
-    dropWaitingCards((c) => erasedRejected.current.some((e) => !rejectedAfterErase([c], e.userId, e.until).length));
+    dropWaitingCards((c) => erasedRejected.current.some((e) => !rejectedAfterErase([c], e.userId, e.until, e.companies).length));
   };
   useEffect(
     () =>
-      onForgetRejected((userId, until) => {
-        erasedRejected.current.push({ userId, until });
+      onForgetRejected((userId, until, companies) => {
+        erasedRejected.current.push({ userId, until, companies });
         dropErased();
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

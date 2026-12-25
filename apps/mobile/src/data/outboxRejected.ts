@@ -366,8 +366,9 @@ export const rejectedOthers = (list: readonly RejectedOp[], userId: string | nul
 
 /** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
  *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
-export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
-  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
+export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number, companies?: ReadonlySet<string>): RejectedOp[] =>
+  // #5387: `companies` — only of these; one without an owner stays (whose company it is, is not known)
+  list.filter((r) => (!!companies && !(r.owner && companies.has(r.owner.companyId))) || (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {

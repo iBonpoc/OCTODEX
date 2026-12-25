@@ -6,6 +6,8 @@
  * person said so: «Выйти и стереть» in the sign-out window (countUnsentDrafts — its «Не отправлено: N») sets the mark
  * SIGNOUT_DRAFTS_KEY. Any other sign-out (another device, an expired session, a removal from the company) asks nothing,
  * so the drafts stay (the director's review of #1689).
+ * Of a company the server says the person is no longer in, the drafts and the refused changes go too (#5387, wipeLeftCompanies): they are
+ * the company's.
  * The person's refused changes (#5152, outboxRejected.ts) go by the same choice and only by it — the ones the window counted: a change
  * refused after the question stays. Other people's stay.
  * The list of the person's companies kept for a start without the network (#5370, savedCompanies.ts) goes too.
@@ -170,17 +172,19 @@ async function pass(s: WipeStore, me: string, companies?: (companyId: string) =>
  *  many were found on the device */
 async function dropRejected(s: WipeStore, me: string): Promise<number> {
   const until = Number(await s.getItem(SIGNOUT_CARDS_KEY));
-  if (!(until > 0)) return 0;
-  forgetRejected(me, until);
+  return until > 0 ? eraseRejected(s, me, until) : 0;
+}
+async function eraseRejected(s: WipeStore, me: string, until: number, companies?: ReadonlySet<string>): Promise<number> {
+  forgetRejected(me, until, companies);
   // #5387: the ones still in the queue first; the changes that wait there stay, and an untouched queue is not written
   const queue = parseOutbox(await s.getItem(OUTBOX_KEY));
-  const left = withoutCards(queue, (c) => !rejectedAfterErase([c], me, until).length);
+  const left = withoutCards(queue, (c) => !rejectedAfterErase([c], me, until, companies).length);
   const waited = cardsWaiting(queue).length - cardsWaiting(left).length;
   if (waited) await (left.length ? s.setItem(OUTBOX_KEY, JSON.stringify(left)) : s.removeItem(OUTBOX_KEY));
   const list = parseRejected(await s.getItem(REJECTED_KEY));
-  const kept = rejectedAfterErase(list, me, until);
+  const kept = rejectedAfterErase(list, me, until, companies);
   if (kept.length !== list.length) await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));
-  if (waited || kept.length !== list.length) forgetRejected(me, until); // a store that mounted meanwhile read the list from before
+  if (waited || kept.length !== list.length) forgetRejected(me, until, companies); // a store that mounted meanwhile read the list from before
   return waited + list.length - kept.length;
 }
 
@@ -260,8 +264,34 @@ export interface LeftOpts {
   signedIn: () => string | null;
   /** the companies `me` is in now (the newest confirmed answer): never wiped — read on every pass (back in meanwhile) */
   active: () => ReadonlySet<string>;
+  /** #5387: of these companies, the ones the server SAYS the person is not in (his own row there, switched off or deleted). An empty list
+   *  of memberships is not that: it may be a request sent without the sign-in. Throws or says nothing — nothing more is erased */
+  left?: (companyIds: string[]) => Promise<ReadonlySet<string>>;
   s?: WipeStore;
   pauseMs?: number;
+}
+
+/** #5387: `me`'s drafts (and their kept copies) by company */
+async function draftKeys(s: WipeStore, me: string): Promise<{ key: string; company: string }[]> {
+  return (await s.getAllKeys()).flatMap((key) => {
+    const src = key.startsWith(BROKEN_PREFIX) ? key.slice(BROKEN_PREFIX.length, key.lastIndexOf(".")) : key;
+    const company = src.startsWith(DRAFTS_PREFIX) ? draftsCompany(src, me) : null;
+    return company === null ? [] : [{ key, company }];
+  });
+}
+/** #5387: the companies `me` is not in by the last answer that still have his drafts or refused changes here. Only the phone has these, so the
+ *  server is asked about each before they go */
+async function onlyHere(s: WipeStore, me: string, gone: (companyId: string) => boolean): Promise<string[]> {
+  const cards = [...parseRejected(await s.getItem(REJECTED_KEY)), ...cardsWaiting(parseOutbox(await s.getItem(OUTBOX_KEY)))];
+  const ids = [...(await draftKeys(s, me)).map((x) => x.company), ...cards.flatMap((r) => (r.owner?.userId === me ? [r.owner.companyId] : []))];
+  return [...new Set(ids)].filter(gone);
+}
+async function dropLeft(s: WipeStore, me: string, companies: ReadonlySet<string>): Promise<number> {
+  if (!companies.size) return 0;
+  const keys = (await draftKeys(s, me)).filter((x) => companies.has(x.company)).map((x) => x.key);
+  forgetPendingWrites((k) => keys.includes(k));
+  if (keys.length) await s.multiRemove(keys);
+  return keys.length + (await eraseRejected(s, me, Date.now(), companies));
 }
 /**
  * #1633 A2: a confirmed answer of the memberships — `me`'s caches (and their copies, the person-less one whose «me» is
@@ -270,6 +300,7 @@ export interface LeftOpts {
  * The company the person just left may still be written once by the store switching away (persist.ts keyChanged): passes
  * repeat until one finds nothing (≤ 4). The open company is always active, so its cache is never touched. Never throws:
  * anything left goes with the next confirmed answer.
+ * #5387: the drafts and the refused changes of such a company go too, but only the phone has them: only after `left` says so.
  */
 export async function wipeLeftCompanies(me: string, o: LeftOpts): Promise<void> {
   const s = o.s ?? deviceStore;
@@ -277,9 +308,12 @@ export async function wipeLeftCompanies(me: string, o: LeftOpts): Promise<void> 
   const gone = (c: string) => !o.active().has(c);
   let total = 0;
   try {
+    const ask = o.left && o.signedIn() === me ? await onlyHere(s, me, gone) : [];
+    const said = ask.length ? await o.left!(ask).catch(() => new Set<string>()) : new Set<string>();
     for (let i = 0; i < 4; i++) {
       if (o.signedIn() !== me) return;
-      const found = await pass(s, me, gone);
+      // back in the company meanwhile: read on every pass, as `gone`
+      const found = (await pass(s, me, gone)) + (await dropLeft(s, me, new Set(ask.filter((c) => said.has(c) && gone(c)))));
       // the second pass at least: the store's last write of a company just left lands after the first
       total += found;
       // #1659: caches went — the photo files only they named go with the next sweep

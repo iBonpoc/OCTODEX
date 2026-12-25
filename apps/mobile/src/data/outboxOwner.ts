@@ -117,7 +117,8 @@ export function forgetSharedOps(userId: string | null): void {
 
 /** #5152: a sign-out that erases («Выйти и стереть»): the open store drops that person's refused changes made up to `until` (the moment
  *  they were counted for the question) — only them, the queue stays. Told before the device is filtered: not written back */
-type RejectedForget = (userId: string, until: number) => void;
+/* #5387: `companies` — only of these (the person is no longer in them) */
+type RejectedForget = (userId: string, until: number, companies?: ReadonlySet<string>) => void;
 const rejectedListeners = new Set<RejectedForget>();
 export function onForgetRejected(cb: RejectedForget): () => void {
   rejectedListeners.add(cb);
@@ -125,8 +126,8 @@ export function onForgetRejected(cb: RejectedForget): () => void {
     rejectedListeners.delete(cb);
   };
 }
-export function forgetRejected(userId: string, until: number): void {
-  for (const cb of [...rejectedListeners]) cb(userId, until);
+export function forgetRejected(userId: string, until: number, companies?: ReadonlySet<string>): void {
+  for (const cb of [...rejectedListeners]) cb(userId, until, companies);
 }
 
 /** the keys the account deletion resets in memory: the device keys except the outbox, which is filtered (othersOf) */

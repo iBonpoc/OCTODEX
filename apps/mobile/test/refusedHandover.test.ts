@@ -51,7 +51,7 @@ import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import { countRejected, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, wipeAfterSignOut } from "../src/cloud/signOutWipe";
 import { cardsWaiting, isRefused, refusedItem } from "../src/data/refusedHandover";
-import { mineOf, unsentKept, unsentOf, type OwnedItem } from "../src/data/outboxOwner";
+import { forgetRejected, mineOf, unsentKept, unsentOf, type OwnedItem } from "../src/data/outboxOwner";
 import { sendableOf } from "../src/data/outboxParked";
 import { nextToSend } from "../src/data/outboxDeps";
 import type { RejectedOp } from "../src/data/outboxRejected";
@@ -235,6 +235,20 @@ describe("unit:refusedHandover — the card and the queue", () => {
     await tick();
     expect(cardsOnDisk()).toHaveLength(1);
     expect(JSON.stringify(cardsOnDisk())).toContain("r1.jpg");
+  });
+});
+
+describe("unit:refusedHandover — a company the person is no longer in", () => {
+  it("the open app drops its cards and does not write them back; the open company's stay", { timeout: 20_000 }, async () => {
+    const c2 = { userId: "u1", companyId: "c2" };
+    storage.set(REJ, JSON.stringify([card("here"), card("gone", { owner: c2 })]));
+    put(refusedItem("w", [card("gone-too", { owner: c2 })]));
+    const r = await open();
+    forgetRejected("u1", Date.now() + 1000, new Set(["c2"]));
+    await tick();
+    expect(valueOf(r).rejectedOps.map((x) => x.id)).toEqual(["here"]);
+    expect(cardsOnDisk().map((x) => x.id)).toEqual(["here"]);
+    expect(queueOnDisk()).toEqual([]);
   });
 });
 
