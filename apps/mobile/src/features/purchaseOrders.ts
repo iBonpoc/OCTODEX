@@ -136,7 +136,7 @@ export function unreadableNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
   }
   const { changes, unclear } = approvedChanges(db, jobId);
   for (const [key, name] of unclear) out.set(key, name);
-  // less of an item with several colours, and the change order names none: it cannot be taken from any of them
+  // less of an item with several variants, and the change order names none: it cannot be taken from any of them
   for (const c of changes) if (!c.variant && c.qty.lt(0) && needs.filter((n) => n.item.id === c.item.id && n.variant).length > 1) out.set(c.item.id, c.item.name);
   return out;
 }
@@ -226,9 +226,9 @@ function addChanges(db: DB, jobId: ID, needs: Map<string, Need>, grown: Readonly
   for (const [k, c] of by) {
     const had = needs.get(k);
     if (!known(k) || c.qty.isZero()) continue;
-    // several colours and the change names none: drawn already — in any of them
-    const colours = had ? [] : [...needs].filter(([, n]) => n.item.id === c.item.id).map(([key]) => key);
-    const g = colours.length ? colours.map(grew).reduce((a, x) => (a && x ? a.plus(x) : undefined)) : grew(k);
+    // several variants and the change names none: drawn already — in any of them
+    const variants = had ? [] : [...needs].filter(([, n]) => n.item.id === c.item.id).map(([key]) => key);
+    const g = variants.length ? variants.map(grew).reduce((a, x) => (a && x ? a.plus(x) : undefined)) : grew(k);
     const counted = had ? needUnits(had) : "0";
     const { qty, two } = withChange(dec(counted), g, c.qty);
     const p = decisions.get(k)?.pick;

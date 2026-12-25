@@ -51,7 +51,7 @@ function company(signed: Draw = START, over: { drawn?: Draw; lines?: Line[]; ele
   const lines = over.lines ?? lineOf(signed);
   return {
     ...db, catalog, purchaseOrders: [], jobMaterials: [], changeOrders: [],
-    company: { ...db.company, modules: { ...db.company.modules, gutters: { ...db.company.modules?.gutters, settings: {} } } },
+    company: { ...db.company!, modules: { ...db.company!.modules, gutters: { ...db.company!.modules?.gutters, settings: {} } } },
     estimates: [{ ...(db.estimates[0] as Estimate), id: "eM", status: "approved", doc: { settings: {} as never, options: [{ id: "o", name: "O", lines }] }, approval: { optionId: "o", addonIds: over.addonIds ?? [] } } as unknown as Estimate],
     jobs: [{ ...(db.jobs[0] as Job), id: "jM", estimateId: "eM" }],
     moduleData: { ...db.moduleData, gutters: { elements: over.elements ?? elementsOf(over.drawn ?? signed) } },
