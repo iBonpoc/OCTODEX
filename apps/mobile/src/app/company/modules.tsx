@@ -6,6 +6,7 @@
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { allModules, type ModuleDef } from "@/modules/registry";
 import { moduleView } from "@/modules/moduleView";
 import { StatusChip } from "@/ui/controls";
@@ -16,6 +17,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 export default function CompanyModules() {
   const store = useStore();
   const { t } = useI18n();
+  const help = useHelp("modules");
   const c = store.db.company;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company"));
   const ro = store.role !== "director";
@@ -49,7 +51,7 @@ export default function CompanyModules() {
   };
 
   return (
-    <Screen title={t("mod.title")} back={back} subtitle={t("schs.who")} form>
+    <Screen title={t("mod.title")} help={help} back={back} subtitle={t("schs.who")} form>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       <T v="caption" tone="mut">{t("mod.intro")}</T>
       <ListGroup testID="modules-list">{allModules().map(row)}</ListGroup>

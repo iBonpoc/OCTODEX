@@ -11,6 +11,7 @@ import { useStore } from "@/data/store";
 import type { ID, Member } from "@/data/types";
 import { roleLabelKey } from "@/features/team";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { companyOwner, leadAssigneeChoices } from "@/features/leadAssignee";
 import { INSPECTION_NO_ESTIMATE_RANGE, leadSettingsOf } from "@/features/leadSettings";
 import { Avatar, Button, ReadOnly, StatusChip, Stepper } from "@/ui/controls";
@@ -22,6 +23,7 @@ export default function CompanyLeads() {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
+  const help = useHelp("leadsWho");
   const [open, setOpen] = useState(false);
   const c = store.db.company;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company"));
@@ -54,7 +56,7 @@ export default function CompanyLeads() {
   };
 
   return (
-    <Screen title={t("co.leads.title")} back={back} subtitle={t("schs.who")}>
+    <Screen title={t("co.leads.title")} help={help} back={back} subtitle={t("schs.who")}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       <Card>
         <T v="heading">{t("co.leads.assignee")}</T>
