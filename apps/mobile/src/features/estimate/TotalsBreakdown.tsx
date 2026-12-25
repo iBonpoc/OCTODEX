@@ -5,6 +5,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, T } from "@/ui/primitives";
 import { Divider, RowView } from "@/ui/surfaces";
+import { HelpButton } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
 import { Collapsible } from "@/ui/collapsible";
 import { FactLine } from "@/ui/factLine";
@@ -59,6 +60,7 @@ function Own({ own }: { own: OwnProfit | null }) {
         <T v="caption" tone="mut">
           {t("est.tot.own")}
         </T>
+        <HelpButton title={t("est.tot.own")} text={t("c5280.ownProfit")} testID="est-own-help" />
       </RowView>
       <Collapsible testID="est-own" title={head.words} tone={head.loss ? "bad" : undefined}>
         <View style={{ gap: space[1] }}>
