@@ -173,7 +173,7 @@ export function RefundSheet({
           {max < refundable(payment) ? (
             <View testID="refund-why">
               <T v="caption" tone="mut">
-                {t("mny.refund.err.refund_credited_elsewhere")}
+                {t(payment.disputed ? "mny.refund.err.refund_disputed" : "mny.refund.err.refund_credited_elsewhere")}
               </T>
             </View>
           ) : null}

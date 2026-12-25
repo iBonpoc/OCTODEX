@@ -31,7 +31,7 @@ exports.run = async (h) => {
   await tid("cn-form").waitFor({ timeout: 5000 });
   const form = await flat("cn-form");
   h.expect(/Можно зачесть \$300\.00/.test(form) && /Сумма \(до \$300\.00\)/.test(form), `no more than the job's money (${form})`);
-  h.expect(/свободно \$300\.00/.test(await flat("cn-free")), "the sheet says why");
+  h.expect(/Не больше \$300\.00/.test(await flat("cn-free")), "the sheet says why");
   await shot("limit");
   await input("cn-amount").fill("300.01");
   await tid("cn-next").getByRole("button").click();
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await tid("cn-main").click();
   await tid("cn-form").waitFor({ timeout: 5000 });
   const none = await flat("cn-form");
-  h.expect(!/INV-5480/.test(none) && /свободных денег по этой работе нет/.test(await flat("cn-free")), `not offered, said why (${none})`);
+  h.expect(!/INV-5480/.test(none) && /Свободных денег по этой работе нет/.test(await flat("cn-free")), `not offered, said why (${none})`);
   await shot("none");
   await pressEscUntilClosed(p);
   await h.go("/receipt/pay5");

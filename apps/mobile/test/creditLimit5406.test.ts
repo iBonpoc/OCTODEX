@@ -110,6 +110,9 @@ describe("unit:creditLimit5406 — what the job's money is", () => {
     expect(creditChoiceOf(db, n, { canCredit: true, canRefund: true })).toMatchObject({ main: null, why: "c5406.noRefund" });
     expect(applyCreditRefund(db, "n", "p", 1, director)).toEqual({ ok: false, error: "refund_credited_elsewhere" });
     expect(creditRefundBlocked(base({ payments: [] }), n)).toBe(false);
+    // the only payment is in dispute, or the bank took it back
+    const why = (disputed: "open" | "lost") => creditChoiceOf(base({ jobs: [job("j31", 0)], payments: [pay("p", "b1", 90000, { disputed })], creditNotes: [n] }), n, { canCredit: true, canRefund: true }).why;
+    expect([why("open"), why("lost")]).toEqual(["cn.err.refund_disputed", "c5406.lost"]);
   });
   it("an advance has no job: whole", () => {
     expect(refundLimit(base(), { ...pay("a", "b1", 7000), invoiceId: null })).toBe(7000);

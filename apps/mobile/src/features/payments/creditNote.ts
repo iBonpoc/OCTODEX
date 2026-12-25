@@ -96,7 +96,7 @@ export function creditChoiceOf(
   const chooses = credit || refund;
   const invoice = targets[0]?.invoice.number;
   if (n.payBack)
-    return { chooses, main: refund ? "refund" : null, ...(refund ? {} : { why: !who.canRefund ? "cn.refundWho" : creditRefundBlocked(db, n) ? "c5406.noRefund" : "c5161.noSource" }), ...(credit ? { menu: invoice ?? "next" } : {}) };
+    return { chooses, main: refund ? "refund" : null, ...(refund ? {} : { why: !who.canRefund ? "cn.refundWho" : creditRefundBlocked(db, n) ? "c5406.noRefund" : disputedWhy(db, n) ?? "c5161.noSource" }), ...(credit ? { menu: invoice ?? "next" } : {}) };
   return { chooses, main: invoice ? invoice : refund ? "refund" : credit ? "next" : null };
 }
 
@@ -154,6 +154,13 @@ export const creditRefundSources = (db: RefundDb, n: CreditNote): RefundSource[]
 export const creditRefundBlocked = (db: RefundDb, n: CreditNote): boolean => {
   const all = refundLimits(db, n);
   return all.length > 0 && all.every((x) => x.maxCents <= 0);
+};
+
+/** #5406: there is a payment, but it is in dispute or the bank took it back — said so */
+const disputedWhy = (db: RefundDb, n: CreditNote): DictKey | undefined => {
+  const own = new Set(db.invoices.filter((i) => i.jobId === n.jobId).map((i) => i.id));
+  const p = db.payments.filter((x) => own.has(x.invoiceId) && x.disputed);
+  return !p.length ? undefined : p.some((x) => x.disputed === "open") ? "cn.err.refund_disputed" : "c5406.lost";
 };
 
 type RefundSource = { payment: Payment; maxCents: number; byJobMoney?: true };
