@@ -410,7 +410,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                 ) : null}
                 {/* the office's preview: the block as the client will see it, nothing in it answers */}
                 <ReadOnly value={!!data.preview}>
-                  <SignBlock onSign={sign} busy={busy} noHint={view} />
+                  <SignBlock company={data.company.name} onSign={sign} busy={busy} noHint={view} />
                 </ReadOnly>
               </Card>
             </>

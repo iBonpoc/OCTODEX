@@ -2,6 +2,7 @@ import { estimateListAmount } from "@/features/estimateDoc";
 import { useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { figureItems, FIGURES, type Figure, type Period } from "@/features/metrics";
 import { invoiceList } from "@/features/moneyLists";
 import { EST_COLUMNS, EstimateListCard, INV_COLUMNS, InvoiceListCard, LEAD_COLUMNS, LeadListCard, PAY_COLUMNS, PaymentListCard } from "@/features/listCards";
@@ -27,6 +28,7 @@ export default function FigureScreen() {
   const { db } = useStore();
   const { t, money } = useI18n();
   const { device } = useDevice();
+  const help = useHelp("figures");
   const density = device === "desktop" ? "row" : "rich";
   const f: Figure = (FIGURES as string[]).includes(metric) ? (metric as Figure) : "leads";
   const p: Period = period === "week" || period === "month" ? period : "today";
@@ -39,7 +41,7 @@ export default function FigureScreen() {
     : null;
   const columns = items.leads.length ? LEAD_COLUMNS : items.estimates.length ? EST_COLUMNS : items.payments.length ? PAY_COLUMNS : INV_COLUMNS;
   return (
-    <Screen title={t(TITLE[f])} subtitle={[f === "awaiting" ? t("today.allTime") : t(PERIOD[p]), String(count), total].filter(Boolean).join(" · ")}>
+    <Screen help={help} title={t(TITLE[f])} subtitle={[f === "awaiting" ? t("today.allTime") : t(PERIOD[p]), String(count), total].filter(Boolean).join(" · ")}>
       {count === 0 ? <Empty icon="check" title={t("figures.empty")} /> : null}
       {/* the same card as the main list of that object (features/listCards.tsx): same facts, same amount (spec 06, PR10b) */}
       {device === "desktop" && count > 0 ? <ListCardHeader title={t("card.fact.client")} columns={columns} /> : null}
