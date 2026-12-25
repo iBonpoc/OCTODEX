@@ -38,8 +38,10 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     route: "/lead/new",
     status: "done",
     fields: [
-      { id: "phone", errorKey: "form.req.phone" },
+      // #5331: a phone or an email — the words go under the phone (the first of the two)
+      { id: "phone", errorKey: "proto.client.form.reach", kind: "oneOf" },
       { id: "name", errorKey: "form.req.name" },
+      { id: "email", errorKey: "sup.emailBad", kind: "format" },
     ],
     e2e: "278-required-fields.cjs",
   },
@@ -64,7 +66,7 @@ export const REQUIRED_FORMS: RequiredForm[] = [
     fields: [
       { id: "clientName", errorKey: "client.f.nameNeeded", kind: "oneOf" },
       { id: "reach", errorKey: "proto.client.form.reach", kind: "oneOf" },
-      { id: "address", errorKey: "proto.client.form.address", kind: "oneOf" },
+      { id: "email", errorKey: "sup.emailBad", kind: "format" },
       { id: "billing", errorKey: "proto.client.form.billing" },
     ],
     e2e: "278-required-fields.cjs",

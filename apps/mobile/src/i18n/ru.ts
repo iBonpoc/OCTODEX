@@ -6312,7 +6312,6 @@ export const ru = {
   "proto.client.docLang": "док. {lang}",
   "proto.client.expand": "Раскрыть",
   "proto.client.facts": "Сведения",
-  "proto.client.form.address": "Нужен адрес первого объекта",
   "proto.client.form.addressTitle": "Адрес",
   "proto.client.form.billing": "Заполните адрес для счетов",
   "proto.client.form.more": "Ещё",
@@ -7583,7 +7582,9 @@ export const ru = {
   "ds.fields.requiredHint": "* — без этого поля не сохранить. У остальных пометки нет.",
   "form.oneOf.name": "Нужно одно из двух: имя или компания",
   "form.oneOf.reach": "Нужно одно из двух: телефон или email",
-  "form.oneOf.address": "Нужно одно из двух: улица или город",
+  // #5331 (forms): the tech and a client without an address
+  "w5331.callOffice": "Позвонить в офис",
+  "w5331.techNoAddress": "У клиента нет адреса. Попросите офис добавить адрес и выезд",
 } as const;
 
 export type DictKey = keyof typeof ru;

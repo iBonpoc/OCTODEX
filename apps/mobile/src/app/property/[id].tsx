@@ -6,6 +6,7 @@
  * the gate code (a tech sees it only on the visit day and the day before). Below — rows with counters, each opens its
  * list at /property/<id>?s=<row>: people of the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history.
  */
+import { hasAddress } from "@/features/addressLine";
 import { cashOr, isForeign } from "@/features/foreignDeal";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
@@ -115,6 +116,13 @@ export default function PropertyScreen() {
             return visitId;
           }}
         />
+      ) : null}
+
+      {/* #5331, rule 33: an address card with no address says so and has the button right here (the office) */}
+      {office && !hasAddress({ address: p.address, city: p.place ? p.place.city : p.city, zip: p.place?.zip }) ? (
+        <Card>
+          <ActionRow testID="prop-add-address" icon="plusCircle" label={t("card.bar.addAddress")} hint={t("lead.noAddress")} onPress={() => open("edit")} />
+        </Card>
       ) : null}
 
       <SectionTitle title={t("prop.now")} />

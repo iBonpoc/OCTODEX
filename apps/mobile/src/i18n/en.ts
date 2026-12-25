@@ -6312,7 +6312,6 @@ export const en: Dict = {
   "proto.client.docLang": "docs {lang}",
   "proto.client.expand": "Expand",
   "proto.client.facts": "Details",
-  "proto.client.form.address": "Add the first property's address",
   "proto.client.form.addressTitle": "Address",
   "proto.client.form.billing": "Fill in the billing address",
   "proto.client.form.more": "More",
@@ -7582,5 +7581,7 @@ export const en: Dict = {
   "ds.fields.requiredHint": "* — nothing is saved without this field. Other fields have no mark.",
   "form.oneOf.name": "One of the two is needed: a name or a company",
   "form.oneOf.reach": "One of the two is needed: a phone or an email",
-  "form.oneOf.address": "One of the two is needed: a street or a city",
+  // #5331 (forms): the tech and a client without an address
+  "w5331.callOffice": "Call the office",
+  "w5331.techNoAddress": "This client has no address. Ask the office to add the address and a visit",
 };

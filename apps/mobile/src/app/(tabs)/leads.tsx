@@ -11,7 +11,7 @@ import type { Lead } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { canSeeLead, canSeeLeadCost, filterLeads, isClosedLead, isOpenLead, leadStatusView, leadTurn, sourceName } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { cleanPhone, smsHref } from "@/features/contactLinks";
+import { cleanPhone, smsHref, mailtoHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { CloseSheet } from "@/features/lead/LeadParts";
 import { CallResultSheet } from "@/features/lead/LeadSheets";
@@ -127,7 +127,13 @@ function LeadsList() {
     const place = leadWaitPlace(turn);
     const tel = cleanPhone(l.phone);
     const bySms = l.preferredContact === "sms";
-    const swipeLeft: SwipeAction[] = tel ? [{ key: "call", label: t("swipe.call"), icon: "phone", onPress: () => call(l), testID: `lead-row-call-${l.id}` }] : [];
+    // #5331: no phone — the way to reach him is a letter (the reply's sheet sends it by email)
+    const byMail = !tel && !!mailtoHref(l.email);
+    const swipeLeft: SwipeAction[] = tel
+      ? [{ key: "call", label: t("swipe.call"), icon: "phone", onPress: () => call(l), testID: `lead-row-call-${l.id}` }]
+      : byMail
+        ? [{ key: "mail", label: t("co.email"), icon: "mail", onPress: () => setReply(l.id), testID: `lead-row-mail-swipe-${l.id}` }]
+        : [];
     const swipeRight: SwipeAction[] = isOpenLead(l)
       ? [{ key: "archive", label: t("swipe.archive"), icon: "box", tone: "bad", onPress: () => setClosing(l), testID: `lead-row-archive-${l.id}` }]
       : isClosedLead(l)
@@ -153,7 +159,9 @@ function LeadsList() {
       // the word with the figure (rule 2, design-review 27.11): «Без ответа 22 мин», not a bare «22 мин»
       status: wait ? { status: turn.status, label: t("lead.waiting", { time: wait }), iconOnly: true } : !isOpenLead(l) ? { status: sv.status, label: t(sv.label), iconOnly: true } : undefined,
       actions:
-        isOpenLead(l) && tel
+        isOpenLead(l) && byMail
+          ? [{ icon: "mail" as const, a11y: `${t("lead.emailTo")} ${l.name}`, onPress: () => setReply(l.id), testID: `lead-row-mail-${l.id}` }]
+          : isOpenLead(l) && tel
           ? [
               bySms
                 ? { icon: "sms" as const, a11y: `${t("cc.sms")} ${l.name}`, onPress: () => sms(l), testID: `lead-row-sms-${l.id}` }

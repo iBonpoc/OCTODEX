@@ -26,6 +26,7 @@ import {
   type NameParts,
   type PhoneLine,
 } from "@/features/clientForm";
+import { reachState } from "@/features/reach";
 import { TextField } from "@/ui/controls";
 import { MultiValueField } from "@/ui/multiValueField";
 import { requiredIds } from "@/features/requiredFields";
@@ -88,7 +89,7 @@ export default function EditClient() {
   const dirty = snap !== first;
   const form = useRequiredForm(requiredIds("client/edit.tsx"), {
     clientName: oneOfHint(t("form.oneOf.name"), name.first, name.last, name.company),
-    ...(creating ? { reach: oneOfHint(t("form.oneOf.reach"), ...phones.map((x) => x.number), ...emails.map((e) => e.address)), address: oneOfHint(t("form.oneOf.address"), address, city) } : null),
+    ...(creating ? { reach: oneOfHint(t("form.oneOf.reach"), ...phones.map((x) => x.number), ...emails.map((e) => e.address)) } : null),
   });
   // #5119: a client who may be there already is asked about before a new one is made; the form is left only after the answer
   const match = useNewClientMatch();
@@ -110,19 +111,24 @@ export default function EditClient() {
   const shown = displayName(name);
   const filled = phones.map((x) => x.number.trim()).filter(Boolean);
   const email = emails.map((e) => e.address.trim()).find(Boolean) ?? "";
-  // a new client: a name and one way to reach them (13 §3.3) plus the address of the first property (addCustomer makes it);
-  // an existing one may have neither phone nor email (a business client). Each problem stands under its field (DS §11 п.3, #3348)
+  // #5331: a new client — a name and ONE way to reach (a phone or an email), no address needed; what is typed must be right. An existing
+  // one may have neither (a business client), and what was saved before is not refused: only a new or changed email is checked
+  const had = c ? mainEmailsOf(c) : [];
+  const state = reachState(filled, emails.map((e) => e.address).filter((x) => !had.includes(x.trim())));
+  const phoneBad = creating ? state.phoneBad : !filled.every(phoneOk);
+  // each problem stands under its field (DS §11 п.3, #3348)
   const missing = [
     ...(nameOk(name) ? [] : [{ id: "clientName", text: t("client.f.nameNeeded") }]),
-    ...(!filled.every(phoneOk)
+    ...(phoneBad
       ? [{ id: "reach", text: t("proto.client.form.phoneBad") }]
-      : creating && !(filled.length > 0 || email.trim().includes("@"))
+      : creating && !filled.length && !email
         ? [{ id: "reach", text: t("proto.client.form.reach") }]
         : []),
-    ...(creating && !(address.trim() || city.trim()) ? [{ id: "address", text: t("proto.client.form.address") }] : []),
+    ...(state.emailBad ? [{ id: "email", text: t("sup.emailBad") }] : []),
     ...(!creating && billingOwn && !billingOk(billing) ? [{ id: "billing", text: t("proto.client.form.billing") }] : []),
   ];
   const reach = form.field("reach");
+  const mail = form.field("email");
 
   /** a new client: the question first; closed — nothing is written and the form stays */
   const create = async () => {
@@ -140,7 +146,7 @@ export default function EditClient() {
     const said = r.said ?? t("leadMatch.client", { name: r.name });
     leave.current?.();
     // the estimate or the measurement holds him at once: no «Вернуть» there, as for a client just made (#2887)
-    if (goes && r.propertyId && offerNewClient(forKey, { customerId: r.customerId, propertyId: r.propertyId })) {
+    if (goes && offerNewClient(forKey, { customerId: r.customerId, propertyId: r.propertyId })) {
       toast.show(said);
       return router.back();
     }
@@ -162,10 +168,10 @@ export default function EditClient() {
       undos.push(store.saveCustomerPeople(r.id, [{ ...main!, language: lang }, ...others], null));
     }
     // all or nothing (DS §15.2): the client and its name parts go back together, or neither
-    // #2887: made from an estimate — back to it (it takes the client and its property). No «Вернуть» there (crm-reviewer №1):
+    // #2887: made from an estimate — back to it (it takes the client and its property; #5331: none without an address). No «Вернуть» there (crm-reviewer №1):
     // the estimate holds the client at once, and an undo would leave it on a client that is gone; a creation is not
     // irreversible (rule 5) — the client is deleted from its card. With no estimate under the form — the client's card.
-    const toEstimate = !!forKey && router.canGoBack() && !!r.propertyId && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
+    const toEstimate = !!forKey && router.canGoBack() && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
     const said = store.online ? t("clients.created", { name: shown }) : t("offline.queued");
     if (toEstimate) {
       toast.show(said);
@@ -232,9 +238,11 @@ export default function EditClient() {
                 <TextField type="phone" value={phones[0]?.number ?? ""} onChangeText={(v) => { reach.clear(); setPhones((xs) => [{ ...(xs[0] ?? line({ number: "", label: "mobile" }, "p0")), number: v }]); }} placeholder="(555) 555-0100" icon="phone" label={t("co.phone")} />
               </View>
             </Anchored>
-            <View testID="client-email-one">
-              <TextField type="email" value={emails[0]?.address ?? ""} onChangeText={(v) => { reach.clear(); setEmails([{ k: "e0", address: v }]); }} placeholder="client@example.com" icon="mail" label={t("co.email")} />
-            </View>
+            <Anchored field={mail} frame={false}>
+              <View testID="client-email-one">
+                <TextField type="email" value={emails[0]?.address ?? ""} onChangeText={(v) => { reach.clear(); mail.clear(); setEmails([{ k: "e0", address: v }]); }} placeholder="client@example.com" icon="mail" label={t("co.email")} invalid={!!mail.error} />
+              </View>
+            </Anchored>
           </>
         ) : (
         <>
@@ -258,9 +266,10 @@ export default function EditClient() {
         />
         </Anchored>
         {/* #3772: «телефон или email» — the wrong frame is on both: the first phone and the first email */}
+        <Anchored field={mail} frame={false}>
         <MultiValueField<string>
           testID="client-emails"
-          invalid={!!reach.error}
+          invalid={!!reach.error || !!mail.error}
           rows={emails.map((x) => ({ id: x.k, label: "", value: x.address }))}
           labels={[]}
           valueType="email"
@@ -270,11 +279,12 @@ export default function EditClient() {
           addLabel={t("cw4.addEmail")}
           removeLabel={t("cw4.removeEmail")}
           menuTitle={t("co.email")}
-          onChange={(id, patch) => { reach.clear(); setEmails((xs) => xs.map((x) => (x.k === id && patch.value !== undefined ? { ...x, address: patch.value } : x))); }}
+          onChange={(id, patch) => { reach.clear(); mail.clear(); setEmails((xs) => xs.map((x) => (x.k === id && patch.value !== undefined ? { ...x, address: patch.value } : x))); }}
           onRemove={(id) => setEmails((xs) => xs.filter((x) => x.k !== id))}
           onAdd={() => setEmails((xs) => [...xs, { k: nextKey("e"), address: "" }])}
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setEmails((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
         />
+        </Anchored>
         </>
         )}
       </FieldGroup>
@@ -282,11 +292,11 @@ export default function EditClient() {
       {p || creating ? (
         <FieldGroup block title={t("proto.client.form.addressTitle")} testID="client-block-address">
           <Labeled label={t("co.street")}>
-            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
+            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
           </Labeled>
           {/* #3772: the example is not shown in a field with a floating label (#3478) — the label says the format */}
           <Labeled label={t("w3772.cityStateZip")}>
-            <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
+            <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
       ) : null}

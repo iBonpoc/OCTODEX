@@ -1,13 +1,14 @@
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
-import { Platform, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
+import { telHref } from "@/features/contactLinks";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
-import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
+import { canCopyRejectedEstimate, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
@@ -267,8 +268,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       pendingAfterNew.current = null;
       return;
     }
-    choose(made.customerId);
-    pickClient(made.customerId, made.propertyId);
+    // #5331: made without an address — as a client without a property picked in the list
+    if (made.propertyId) {
+      choose(made.customerId);
+      pickClient(made.customerId, made.propertyId);
+    } else pickBare(made.customerId);
     const next = pendingAfterNew.current;
     pendingAfterNew.current = null;
     // two frames on, as after the sheet: the focus is back on this screen first
@@ -400,6 +404,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const property = db.properties.find((p) => p.id === propertyId) ?? db.properties.find((p) => p.customerId === customerId) ?? (pendingLead && propertyId === pendingLead.propertyId ? pendingLead.property : undefined);
+  const officeTel = telHref(db.company?.phone);
+  // #5331: a tech and no address — no property, or an empty card where he has no visit: the server would refuse his estimate
+  // (estimates_insert asks for a visit), so no address form for him — only what to do
+  const techNoAddress = store.role === "tech" && !!customer && (!property || (!hasAddress({ address: property.address, city: property.place ? property.place.city : property.city, zip: property.place?.zip }) && !canCopyRejectedEstimate(db, { role: store.role, mode: store.mode, me: db.me }, property.id)));
   const option = doc.options[Math.min(cur, doc.options.length - 1)]!;
   // #4259 (crm review PR1): from the estimate's «Маржа не посчитана ›» — the first line the margin waits for opens, its cost field in view
   const noCostDone = useRef(false);
@@ -1240,6 +1248,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       return;
     }
     // #5331: the client is there, his address is not — asked right here (rule 33); saved, it is the estimate's, and the next press saves it
+    // the tech may not (`techNoAddress`): the words under the client say what to do
+    if (techNoAddress) {
+      setRevealTick((n) => n + 1);
+      haptics.warning();
+      return;
+    }
     if (!property) return askPlace(customer.id);
     // «не обслуживаем» set while the estimate was being made: the server refuses a new one — said now, the draft stays
     if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }));
@@ -1665,6 +1679,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             onPress={clientCard ? () => router.push(`/client/${clientCard}`) : !customer && !clientLocked ? () => setClientPicker(true) : undefined}
           />
           {missing === "client" ? <FieldError text={t("ue.pickClient")} testID="ue-missing-client" /> : null}
+          {/* #5331, rule 33: what to do — ask the office; the button calls it (the company's phone) */}
+          {techNoAddress ? (
+            <StatusNote tone="warn" testID="ue-tech-no-address" action={officeTel ? { label: t("w5331.callOffice"), testID: "ue-tech-call-office", onPress: () => void Linking.openURL(officeTel).catch(() => {}) } : undefined}>
+              {t("w5331.techNoAddress")}
+            </StatusNote>
+          ) : null}
           </View>
           )}
           <View testID="ue-title">

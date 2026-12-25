@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
-import { phoneKey, zipBad } from "@/features/leads";
+import { zipBad } from "@/features/leads";
 import { requiredIds } from "@/features/requiredFields";
 import { statusOf } from "@/features/clients";
 import { companyState } from "@/features/companySetup";
@@ -18,7 +18,8 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { useToast } from "@/ui/overlays";
 import { FieldGroup } from "@/ui/surfaces";
-import { useRequiredForm } from "@/ui/requiredForm";
+import { useRequiredForm, oneOfHint } from "@/ui/requiredForm";
+import { reachState } from "@/features/reach";
 import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
 
@@ -54,11 +55,13 @@ export default function NewLead() {
   const typed = useDeferredValue(now);
   const found = useMemo(() => newLeadFound(db, role, typed), [db, role, typed]);
   const reason = found.asks ? matchReason(found.lead, found.ask) : undefined;
-  const form = useRequiredForm(requiredIds("lead/new.tsx"));
+  // #5331: a name and ONE way to reach — a phone or an email; the address may wait
+  const reach = reachState([phone], [email]);
+  const form = useRequiredForm(requiredIds("lead/new.tsx"), { phone: oneOfHint(t("form.oneOf.reach"), phone, email) });
   const missing = [
-    ...(phoneKey(phone).length === 10 ? [] : [{ id: "phone", text: t("form.req.phone") }]),
+    ...(reach.phoneBad ? [{ id: "phone", text: t("form.req.phone") }] : reach.none ? [{ id: "phone", text: t("proto.client.form.reach") }] : []),
     ...(name.trim().length > 1 ? [] : [{ id: "name", text: t("form.req.name") }]),
-    ...(emailBad(email) ? [{ id: "email", text: t("sup.emailBad") }] : []),
+    ...(reach.emailBad ? [{ id: "email", text: t("sup.emailBad") }] : []),
     ...(zipBad(zip) ? [{ id: "zip", text: t("lead4369.zipBad") }] : []),
   ];
   const submit = () => form.submit(missing, save);
@@ -150,7 +153,8 @@ export default function NewLead() {
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
         </Labeled>
         <Labeled label={t("co.email")}>
-          <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
+          {/* #5331: an email answers «phone or email» too; while neither is there the frame is on both (DS §11 п.4) */}
+          <TextField type="email" value={email} onChangeText={(v) => { setEmail(v); if (form.errors.phone === t("proto.client.form.reach")) form.field("phone").clear(); }} placeholder="client@example.com" icon="mail" invalid={form.errors.phone === t("proto.client.form.reach")} field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         </Labeled>
       </FieldGroup>
 
