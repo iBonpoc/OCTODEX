@@ -124,7 +124,8 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         testID={inSheet ? "remind-no-how" : "invoice-no-how"}
         tone="warn"
         title={t("c5305.noHowTitle")}
-        hint={t("c5305.noHowHint")}
+        // rule 33: no button for the others — the words say what to do
+        hint={t(store.role === "director" ? "c5305.noHowHint" : "c5305.noHowAskHint")}
         action={store.role === "director" ? { label: t("invMsg.fill"), onPress: () => { if (inSheet) setRemindOpen(false); router.push("/company/documents"); } } : undefined}
       />
     ) : null;

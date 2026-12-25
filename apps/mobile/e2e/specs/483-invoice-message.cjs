@@ -2,7 +2,7 @@
  * e2e 483 (#2017) — the message to the client about an invoice (story map S9 «Счёт», S20 «Напоминание»). Six views (h.layout).
  * С1 ДАНО the demo company has no payment method, КОГДА the director opens an unpaid invoice and «Напомнить», ТОГДА the card
  *    and the sheet say the methods are missing (the common banner, over «Напомнить», #5305), the text has no «Как оплатить: —», and «Заполнить способы оплаты» closes the
- *    sheet and opens the company's payment settings; a dispatcher (read-only settings) sees the note without the button.
+ *    sheet and opens the company's payment settings; a dispatcher (read-only settings) sees, on the card and in the sheet, no button but what to do — ask the director (#5305, rule 33).
  * С2 ДАНО the invoice's job comes from the client's signed estimate with a link, ТОГДА the text carries the link /p/<token>.
  * С3 ДАНО the client speaks es, ТОГДА the text and its link line are in Spanish.
  * The demo's own data, changed in the local base from a page without the app (h.seed).
@@ -84,4 +84,12 @@ exports.run = async (h) => {
   await h.go(`/invoice/${inv.id}`);
   await p.getByTestId("invoice-no-how").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("invoice-no-how-action").count()) === 0, `С1 dispatcher ${JSON.stringify(h.layout)}: no «Заполнить способы оплаты»`);
+  // #5305 (rule 33): no button — the words say what to do, on the card and in the sheet
+  const ask = /Попросите директора заполнить их/;
+  const note = await p.getByTestId("invoice-no-how").locator("visible=true").first().innerText();
+  h.expect(ask.test(note), `the dispatcher's card says to ask the director (${note})`);
+  await invRemind(p);
+  await h.sheet().getByTestId("remind-no-how").waitFor({ timeout: 5000 });
+  const inSheet = await h.sheet().getByTestId("remind-no-how").innerText();
+  h.expect(ask.test(inSheet) && (await p.getByTestId("remind-no-how-action").count()) === 0, `the dispatcher's sheet says to ask the director, no button (${inSheet})`);
 };

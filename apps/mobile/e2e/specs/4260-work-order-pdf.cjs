@@ -5,7 +5,7 @@
  * - pressed (web: the document view, #4821): the paper says «Наряд JOB-0001», the address, «Без цен — для бригады», and no $ at all;
  * - the technician on the job: the same circle, the same paper without a $.
  * - #4295, #5305: the visit's button `visit-work-order` — the same word and icon as the job's, not in «⋯» — makes THAT visit's
- *   paper: V7 (tomorrow) shows its own checklist item, not V1's; no $.
+ *   paper: V7 (tomorrow) shows its own checklist item, not V1's; no $. A cancelled visit has no «Наряд» — no button, no «⋯».
  * - #4901 (rule 7): the visit's crew is Dmitry, whose app is in Spanish (the demo's m-dima) — the paper is in Spanish
  *   («Orden de trabajo JOB-0001»), though the one who prints it works in Russian.
  * Finds things by testID; waits on what it checks (the document view's text).
@@ -67,6 +67,16 @@ exports.run = async (h) => {
   await h.go("/visit/v7");
   const esPaper = await paper(() => tid("visit-work-order").click());
   h.expect(/Orden de trabajo JOB-0001/.test(esPaper) && !/Наряд JOB-0001/.test(esPaper), `#4901: the Spanish crew's paper is in Spanish (${esPaper.slice(0, 120)})`);
+
+  // #5305: a cancelled visit — no paper: it leaves `visits` (as store.cancelVisit and the cloud read do), no button and no «⋯»
+  const raw3 = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));
+  const gone = raw3.db.visits.find((v) => v.id === "v7");
+  raw3.db.visits = raw3.db.visits.filter((v) => v.id !== "v7");
+  raw3.db.cancelledVisits = [...(raw3.db.cancelledVisits ?? []), { ...gone, cancelReason: "client_cancelled", cancelledAt: new Date().toISOString() }];
+  await h.seed("octo.db.v5", raw3);
+  await h.go("/visit/v7");
+  await p.getByText("Ничего не найдено").or(p.getByTestId("visit-screen")).first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("visit-work-order").count()) === 0 && (await p.getByTestId("visit-screen-more").count()) === 0, "a cancelled visit: no «Наряд», no «⋯»");
 
   // the technician on the job (the demo's me, on V1 today)
   await h.seed("octo.role.v1", "tech");
