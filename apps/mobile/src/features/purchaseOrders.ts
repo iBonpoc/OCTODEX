@@ -5,6 +5,7 @@
 import { orderCostCents, orderNeed, packCostCents, packsToUnits, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
+import { soldLines } from "./soldLines";
 import { decisionsOf, needKey, normVariant } from "./jobMaterialRecord";
 
 /** a line a trade module adds to the order of a job (registry slot S11g, spec 37 §3) */
@@ -54,10 +55,8 @@ export function jobMaterialNeeds(db: DB, jobId: ID): { catalogItemId: ID; varian
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const raw: { catalogItemId?: ID; variant?: { attr: string; value: string }; qty: string }[] = [];
   if (est?.doc) {
-    const opt = est.doc.options.find((o) => o.id === est.approval?.optionId) ?? (est.doc.options.length === 1 ? est.doc.options[0] : undefined);
-    for (const l of opt?.lines ?? []) {
+    for (const l of soldLines(est)) {
       if (l.group !== "material") continue;
-      if (l.optional && !(est.approval?.addonIds ?? []).includes(l.id)) continue;
       raw.push({ catalogItemId: l.catalogItemId, variant: normVariant(l.source?.variant), qty: String(l.quantity) });
     }
   } else {

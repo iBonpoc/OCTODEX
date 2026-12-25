@@ -1,20 +1,40 @@
 /**
  * e2e 5490 — «Лист для бригады» (#5173, docs/specs/91). Every view; testID and the store.
- * С1 ДАНО работа, у адреса есть чертёж; КОГДА «＋ → Лист для бригады»; ТОГДА адрес, доступ, чертёж, «Снять», «Поставить», «Взять с собой», ни одной суммы.
- * С2 КОГДА «Чертёж во весь экран»; ТОГДА чертёж с длинами; «Закрыть» возвращает.
- * С3 КОГДА отметить кружком и обновить страницу; ТОГДА отметка на месте.
+ * С1 ДАНО работа, её подписанная смета сделана по чертежу; КОГДА «Лист для бригады» рядом с «Наряд»; ТОГДА адрес, доступ, чертёж, «Снять», «Поставить», «Взять с собой», ни одной суммы; второго «Чертёж» у работы нет.
+ * С2 КОГДА нажать на чертёж; ТОГДА чертёж во весь экран с длинами, легенда внизу; «Закрыть» возвращает.
+ * С3 КОГДА нажать на строку «Взять с собой» и обновить страницу; ТОГДА отметка на месте.
  * С4 КОГДА значок документа; ТОГДА бумага: чертёж, без кода ворот и без «$»; в печати 1 страница (Letter и A4), сложный дом — не больше 2.
  * С5 ДАНО мастер этой работы; КОГДА открывает лист с выезда; ТОГДА тот же список материалов, что у офиса.
- * С6 ДАНО работа без чертежа; КОГДА лист открыт по ссылке; ТОГДА сказано, что делать, и кнопка замера.
+ * С6 ДАНО работа без сметы по чертежу; КОГДА лист открыт по ссылке; ТОГДА листа нет, сказано почему, и кнопка «Открыть работу»; у самой работы кнопки листа нет.
+ * С7 ДАНО в подписанной смете половина gutter, есть согласованное изменение заказа; КОГДА открыть лист; ТОГДА плашка «делайте по смете», строки сметы вместо «Поставить», «Изменения заказа» без сумм.
  */
 const { enableGutters, stands } = require("../gutters.cjs");
-const { objCreate } = require("../objectScreen.cjs");
 const { openedDoc, closeDoc, watchPrint } = require("../docView.cjs");
 const KEY = "octo.db.v5";
 const ft = (v) => v * 12;
 const A = { profile: "k", size: "5", material: "aluminum", gauge: ".027", color: "white", hanger: "hidden", mount: "fascia", story: 1, tearOff: true };
 const HARD = [[0, 0], [30, 0], [30, 8], [52, 8], [52, 0], [86, 0], [86, 10], [104, 10], [104, 44], [92, 44], [92, 58], [70, 58], [70, 48], [50, 48], [50, 58], [26, 58], [26, 46], [0, 46]];
 const PLAIN = [[0, 0], [40, 0], [40, 30], [0, 30]];
+
+/** the signed estimate of the drawing, as the module writes its lines (matchKey of `prices.ts`); its prices are there to be hidden */
+/** [group, quantity, unit, key] — `x` counts of one house */
+const linesOf = (mid, x) => [
+  ["material", x.ft, "ft", "color=white|gauge=.027|material=aluminum|part=gutter|profile=k|size=5", "5″ K-Style Gutter, White"],
+  ["material", x.ds * 10, "ft", "color=white|material=aluminum|part=downspout|shape=rect|size=2x3", "2×3 Downspout, White"],
+  ["material", x.ds * 2, "ea", "metal=aluminum|part=ds_strap|shape=rect|size=2x3", "Downspout Band 2×3"],
+  ["material", x.ds * 3, "ea", "color=white|material=aluminum|part=elbow|shape=rect|size=2x3|style=A", "Elbow A 2×3, White"],
+  ["material", x.ds, "ea", "color=white|gauge=.027|gutterSize=5|material=aluminum|part=outlet|profile=k|shape=rect|size=2x3", "Outlet 2×3"],
+  ["material", x.hang, "ea", "hanger=hidden|metal=aluminum|part=hanger|profile=k|size=5", "5″ Hidden Hanger"],
+  ["material", x.block, "ea", "part=splash_block|shape=rect|size=2x3", "Splash Block"],
+  ...(x.ext ? [["material", x.ext, "ea", "color=white|part=extension|shape=rect|size=2x3", "Downspout Extension"]] : []),
+  ...(x.drain ? [["material", x.drain, "ea", "part=drain_adapter|shape=rect|size=2x3", "Drain Adapter"]] : []),
+  ...(x.guard ? [["material", x.guard, "ea", "part=splash_guard|profile=k|size=5", "Splash Guard"]] : []),
+  ["material", 1, "ea", "part=sealant", "Gutter Sealant"],
+  ["labor", x.ft, "ft", "story=1|work=install", "Install gutters"],
+  ["labor", x.ds, "ea", "story=1|work=downspout", "Install downspouts"],
+  ["labor", x.ft, "ft", "story=1|work=tearoff", "Remove old gutters"],
+  ["labor", x.ds * 10, "ft", "story=1|work=tearoff_ds", "Remove old downspouts"],
+].map(([group, q, unit, key, name], i) => ({ id: `l5490-${i}`, group, name, quantity: String(q), unit, unitPriceCents: 98765, unitCostCents: 54321, source: { module: "gutters", measurementId: mid, key: `${unit}|${key}`, qty: String(q), unit, engineVersion: "16" } }));
 
 /** the drawing's rows as the module stores them, made from its own demo rows' shape */
 function rows(mid, pts, ds) {
@@ -33,20 +53,33 @@ exports.run = async (h) => {
   const visit = db.visits.find((v) => v.jobId && !v.closed && db.jobs.some((j) => j.id === v.jobId && !j.estimateId && j.propertyId)) ?? db.visits.find((v) => v.jobId && !v.closed);
   const job = db.jobs.find((j) => j.id === visit.jobId);
   const bare = db.jobs.find((j) => j.propertyId && j.propertyId !== job.propertyId);
-  delete job.estimateId;
+  // the job's own lines are the estimate's: nothing of the demo's first example in it
+  db.jobLines = (db.jobLines ?? []).filter((l) => l.jobId !== job.id);
+  job.title = "New gutters";
   visit.techId = db.me;
   visit.assigneeIds = [db.me];
   db.properties = db.properties.map((x) => (x.id === job.propertyId ? { ...x, gateCode: "7319", accessNotes: "Side gate, dog in the yard" } : x));
   db.leads = db.leads.map((l) => (l.propertyId === job.propertyId || l.propertyId === bare.propertyId ? { ...l, propertyId: undefined } : l));
-  const put = async (pts, ds) => {
+  // the signed estimate of the drawing: the job's own
+  const seeded = db.estimates.find((e) => e.status === "approved" && e.doc);
+  const put = async (pts, ds, x, edit = (l) => l) => {
+    const est = { ...seeded, id: "e-5490", number: "EST-5490", title: job.title, customerId: job.customerId, propertyId: job.propertyId, approval: { ...seeded.approval, optionId: "o-5490", addonIds: [] }, doc: { ...seeded.doc, options: [{ id: "o-5490", name: "Standard", recommended: true, lines: linesOf("gm-5490", x).map(edit) }] } };
+    raw.db.estimates = [...raw.db.estimates.filter((e) => e.id !== est.id), est];
+    raw.db.jobs.find((j) => j.id === job.id).estimateId = est.id;
     raw.db.moduleData = { ...raw.db.moduleData, gutters: { measurements: [{ id: "gm-5490", label: null, status: "ready", propertyId: job.propertyId, leadId: null, accuracy: "tape", updatedAt: "2026-12-20T10:00:00.000Z" }], elements: rows("gm-5490", pts, ds) } };
     await h.seed(KEY, raw);
   };
-  await put(PLAIN, [[0, 2, { kind: "splash_block" }], [0, 38, { kind: "splash_block" }], [2, 2, { kind: "extension", lengthIn: 48 }], [2, 38, { kind: "extension", lengthIn: 48 }]]);
+  const house = [[0, 2, { kind: "splash_block" }], [0, 38, { kind: "splash_block" }], [2, 2, { kind: "extension", lengthIn: 48 }], [2, 38, { kind: "extension", lengthIn: 48 }]];
+  const plain = { ft: 140, ds: 4, hang: 74, block: 2, ext: 2 };
+  await put(PLAIN, house, plain);
 
   // С1
   await h.go(`/job/${job.id}`);
-  await objCreate(p, "job-screen", "module-gutters-crew");
+  await tid("job-pdf").waitFor({ timeout: 8000 });
+  await stands(tid("module-gutters-crew"));
+  h.expect((await tid("module-gutters-measure").count()) === 0, "С1 no second «Чертёж» on a job with the sheet");
+  await h.shot("job");
+  await tid("module-gutters-crew").click();
   await p.waitForURL(/\/module\/gutters\/crew\?job=/, { timeout: 8000 });
   await tid("crew-plan-lengths").waitFor({ timeout: 8000 });
   h.expect(/Side gate/.test(await tid("crew-access").innerText()), "С1 the access note");
@@ -58,8 +91,8 @@ exports.run = async (h) => {
   await h.shot("sheet");
 
   // С2
-  await stands(tid("crew-plan-full"));
-  await tid("crew-plan-full").click();
+  await stands(tid("crew-plan"));
+  await tid("crew-plan").click();
   await tid("crew-plan-view").waitFor({ timeout: 5000 });
   await p.getByText("≈40′").locator("visible=true").first().waitFor({ timeout: 5000 });
   // the view fades in: the picture is taken once it stands whole
@@ -67,17 +100,19 @@ exports.run = async (h) => {
     for (let e = document.querySelector('[data-testid="crew-plan-view"]'); e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return false;
     return true;
   }, null, { timeout: 5000 });
+  h.expect(/downspout/.test(await tid("crew-plan-legend").innerText()), "С2 the legend stands under the plan");
   await h.shot("full");
   await stands(tid("crew-plan-close"));
   await tid("crew-plan-close").click();
   await p.getByTestId("crew-plan-view").waitFor({ state: "detached", timeout: 5000 });
 
   // С3
-  await stands(tid("crew-done-leave-photo"));
-  await tid("crew-done-leave-photo").click();
-  await p.waitForFunction(() => /leave-photo/.test(localStorage.getItem("octo.mod.gutters.crewMarks.v1") ?? ""), null, { timeout: 5000 });
+  const first = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="crew-check-"]')].find((e) => e.getClientRects().length).getAttribute("data-testid").slice("crew-check-".length));
+  await stands(tid(`crew-check-${first}`));
+  await tid(`crew-check-${first}`).click();
+  await p.waitForFunction((id) => (localStorage.getItem("octo.mod.gutters.crewMarks.v1") ?? "").includes(id), first, { timeout: 5000 });
   await p.reload();
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="crew-done-leave-photo"], [data-testid="crew-done-leave-photo"] *')].some((e) => e.getAttribute("aria-checked") === "true"), null, { timeout: 8000 });
+  await p.waitForFunction((id) => [...document.querySelectorAll("[data-testid]")].filter((e) => e.getAttribute("data-testid") === `crew-done-${id}`).some((e) => [e, ...e.querySelectorAll("*")].some((x) => x.getAttribute("aria-checked") === "true")), first, { timeout: 8000 });
 
   // С4
   const pages = async (what, most) => {
@@ -103,6 +138,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go(`/visit/${visit.id}`);
   await stands(tid("module-gutters-crew"));
+  await h.shot("visit");
   await tid("module-gutters-crew").click();
   await p.waitForURL(/\/module\/gutters\/crew\?job=.*visit=/, { timeout: 8000 });
   await tid("crew-take-own").waitFor({ timeout: 8000 });
@@ -111,7 +147,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "director");
 
   // a hard house: turned on the phone, its numbers in the card; the paper — two pages at most
-  await put(HARD, [[0, 2], [2, 11], [4, 32], [6, 16], [7, 32], [10, 11], [14, 12], [16, 24], [17, 23]].map(([r, a], i) => [r, a, { kind: i < 4 ? "drain" : "splash_block" }]));
+  await put(HARD, [[0, 2], [2, 11], [4, 32], [6, 16], [7, 32], [10, 11], [14, 12], [16, 24], [17, 23]].map(([r, a], i) => [r, a, { kind: i < 4 ? "drain" : "splash_block" }]), { ft: 360, ds: 9, hang: 200, block: 5, drain: 4, guard: 7 });
   await h.go(`/module/gutters/crew?job=${job.id}`);
   await tid("crew-plan").waitFor({ timeout: 8000 });
   await p.getByText("D9").locator("visible=true").first().waitFor({ timeout: 5000 });
@@ -119,9 +155,23 @@ exports.run = async (h) => {
   await h.shot("hard");
   await pages("a hard house", 2);
 
+  // С7: half of the gutter is sold, a change order is approved
+  raw.db.changeOrders = [...(raw.db.changeOrders ?? []), { id: "co-5490", jobId: job.id, seq: 9, number: "CO-0009", status: "approved", approvalMethod: "manual", amountCents: 77700, taxCents: 0, lines: [{ id: "co-5490-1", name: "Extra downspout at the garage", quantity: "1", unitPriceCents: 77700 }] }];
+  await put(PLAIN, house, plain, (l) => (/part=gutter/.test(l.source.key) ? { ...l, quantity: "70" } : l));
+  await h.go(`/module/gutters/crew?job=${job.id}`);
+  await tid("crew-differs").waitFor({ timeout: 8000 });
+  h.expect(/70′/.test(await tid("crew-by-estimate").innerText()) && (await tid("crew-put").count()) === 0, "С7 the estimate's own lines instead of the drawing's");
+  h.expect(/Extra downspout/.test(await tid("crew-changes").innerText()), "С7 the approved change order");
+  h.expect(!/\$|777/.test(await tid("crew-sheet").innerText()), "С7 no money");
+  await h.shot("differs");
+  await pages("by the estimate", 2);
+
   // С6
   await h.go(`/module/gutters/crew?job=${bare.id}`);
   await tid("crew-no-plan").waitFor({ timeout: 8000 });
-  await tid("crew-measure").waitFor({ timeout: 5000 });
-  await h.shot("no-plan");
+  await h.shot("no-sheet");
+  await stands(tid("crew-none-act"));
+  await tid("crew-none-act").click();
+  await tid("job-pdf").waitFor({ timeout: 8000 });
+  h.expect((await tid("module-gutters-crew").count()) === 0, "С6 no button of the sheet on such a job");
 };

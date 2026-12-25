@@ -6,6 +6,8 @@ export type CrewMarks = { job: string; done: string[] }[];
 export const CREW_MARKS_KEY = "octo.mod.gutters.crewMarks.v1";
 /** jobs whose ticks are kept: a sheet of a month ago needs none */
 const KEEP = 20;
+/** the tick stands on the thing AND its quantity: the estimate asks for more — it is not loaded yet, the tick is gone */
+export const markKey = (r: { id: string; value: string }): string => `${r.id}|${r.value}`;
 
 export const marksOf = (m: CrewMarks, job: string): ReadonlySet<string> => new Set(m.find((x) => x.job === job)?.done ?? []);
 export function withMark(m: CrewMarks, job: string, id: string, done: boolean): CrewMarks {

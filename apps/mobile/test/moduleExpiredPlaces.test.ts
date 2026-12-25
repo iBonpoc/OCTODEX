@@ -53,7 +53,7 @@ describe("#4442: the trial over — what opens stays, what makes goes", () => {
     expect(ids(OFF, "estimate", { estimateId: "e1", estimate: est })).toEqual([]);
   });
   it("С6: a job's drawing for the crew stays; an address's too", () => {
-    expect(ids(EXPIRED, "job", { jobId: "j1", propertyId: "p1" })).toEqual(["crew", "measure"]);
+    expect(ids(EXPIRED, "job", { jobId: "j1", propertyId: "p1" })).toEqual(["measure"]);
     expect(ids(EXPIRED, "property", { propertyId: "p1" })).toEqual(["measure"]);
   });
 });

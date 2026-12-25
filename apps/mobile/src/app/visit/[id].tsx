@@ -1,7 +1,7 @@
 import { sumCents } from "@octo/estimating-engine";
 import { cashOr, foreignJob } from "@/features/foreignDeal";
 import { handOffNote } from "@/features/visitHandOff";
-import { ModulePlaces } from "@/modules/ModulePlaces";
+import { ModuleAsides, ModulePlaces } from "@/modules/ModulePlaces";
 import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/addressLine";
@@ -545,6 +545,8 @@ export default function VisitScreen() {
   </View>
   );
 
+  // the add-on modules' view of this visit: its rows below and the papers beside «Наряд» (#5173)
+  const placeCtx = { visitId: v.id, leadId: v.leadId, customerId: servable ? customer?.id : undefined, propertyId: property?.id, leadIds: property ? db.leads.filter((l) => l.propertyId === property.id).map((l) => l.id) : undefined, ...(job ? { jobId: job.id, ...(job.estimateId ? { estimateId: job.estimateId, estimate: db.estimates.find((e) => e.id === job.estimateId) } : {}) } : {}) };
   return (
     <>
       <ObjectScreen
@@ -556,7 +558,7 @@ export default function VisitScreen() {
         statusLine
         factsPlain
         // #4295, #5305: «Наряд» of THIS visit — its window, crew and checklist; the job's button, word and icon (no money, the gate code by role)
-        subtitleAside={v.jobId ? <Button testID="visit-work-order" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void makeWorkOrder(v.jobId!, v.id)} /> : undefined}
+        subtitleAside={v.jobId ? <ModuleAsides place="visit" ctx={placeCtx}><Button testID="visit-work-order" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void makeWorkOrder(v.jobId!, v.id)} /></ModuleAsides> : undefined}
         lead={lead}
         contact={footerOn ? undefined : contact}
         main={step ?? undefined}
@@ -737,7 +739,7 @@ export default function VisitScreen() {
         {office ? <OfficeLocation v={v} geo={property?.geo} /> : null}
         <TechLocation v={v} geo={property?.geo} />
         {/* add-on modules' place (spec 33 П24 А7): nothing unless a module is switched on */}
-        <ModulePlaces place="visit" ctx={{ visitId: v.id, leadId: v.leadId, customerId: servable ? customer?.id : undefined, propertyId: property?.id, ...(job ? { jobId: job.id, ...(job.estimateId ? { estimateId: job.estimateId, estimate: db.estimates.find((e) => e.id === job.estimateId) } : {}) } : {}) }} />
+        <ModulePlaces place="visit" ctx={placeCtx} />
         {job ? <NotesBlock subjectType="job" subjectId={job.id} /> : v.leadId ? <NotesBlock subjectType="lead" subjectId={v.leadId} /> : null}
         {/* #4259: «Связано» is in «⌄» */}
       </ObjectScreen>

@@ -11,7 +11,7 @@ import { drawingPrint as DP } from "@octo/design-tokens";
 import type { OwnPrim } from "@/features/docPages";
 import { findCorners, houseSides, pointOn, runEnds, runLengthIn, splashOff, type Drawing, type DrawnRun, type P } from "../geometry";
 import { crosses, segmentHitsBox, textWidth } from "../canvas/labels";
-import { partNos } from "../canvas/partNo";
+import { partNos, type PartNos } from "../canvas/partNo";
 
 export interface CrewPlan {
   w: number;
@@ -30,6 +30,27 @@ const feet = (r: DrawnRun) => `≈${Math.max(1, wholeFt(runLengthIn(r)))}′`;
 const storyOfRun = (r: DrawnRun) => Number(r.attrs.story) || 1;
 /** a house wider than this many times its depth is turned on a tall screen */
 const TURN_FROM = 1.5;
+/** the plan's own proportions, in parts of `drawingPrint` (docs: design/gorix-ds/gutters.md §19а) */
+const K = {
+  /** a gutter is the thickest line of the sheet */
+  run: DP.runW * 1.4,
+  /** the dashed line and the two lines of an upper storey: between thin and thick */
+  mid: DP.thinW * 1.5,
+  /** the diamond round «G»: its letter is as big as every other sign's */
+  gem: DP.numR * 1.05,
+  /** an end cap's half-length across its gutter, and how far its «E» stands from the end */
+  cap: DP.endCapLen * 0.8,
+  capOff: DP.numR + DP.removeGap,
+  /** half a letter's box */
+  letter: DP.fontSm * 0.55,
+  /** the corner of the box «D1» */
+  boxR: DP.removeGap,
+  /** the baseline under the middle of a word, in parts of its size */
+  base: 0.36,
+} as const;
+/** how much wider than its place the sheet may be laid out (its words get smaller by as much): `fontSm` × the scale never under 11 on a
+ *  screen, 9 pt on paper — `most` is the caller's, by its own scale */
+const WIDER = [1, 1.15, 1.3, 1.5] as const;
 type Box = [number, number, number, number];
 const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 const at = (b: Box) => ({ x0: b[0], y0: b[1], x1: b[2], y1: b[3] });
@@ -42,9 +63,14 @@ export interface PlanOpts {
   lengths: boolean;
   /** a tall screen: a wide house is turned, the length stands under its number */
   tall?: boolean;
+  /** the widest layout of `WIDER` this place allows */
+  most?: number;
 }
+/** what of the drawing is worked on (crewSheet.ts `CrewHouse`); none — all of it */
+export interface PlanOf { nos?: PartNos; idle?: ReadonlySet<string>; splash?: boolean; caps?: boolean }
 
-function layout(d: Drawing, o: PlanOpts): CrewPlan {
+function layout(d: Drawing, o: PlanOpts, of: PlanOf): CrewPlan {
+  const idle = of.idle ?? new Set<string>(), busyRuns = d.runs.filter((r) => !idle.has(r.id));
   const pts: P[] = d.runs.flatMap((r) => [r.a, r.b]);
   const raw = (i: 0 | 1) => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))] as const;
   const turned = !!o.tall && raw(0)[1] - raw(0)[0] > TURN_FROM * (raw(1)[1] - raw(1)[0]);
@@ -55,7 +81,7 @@ function layout(d: Drawing, o: PlanOpts): CrewPlan {
   const y0 = Math.min(...q.map((p) => p[1])), y1 = Math.max(...q.map((p) => p[1]));
   const stacked = turned && o.lengths;
   const R = DP.numR, F = DP.fontSm, D = 2 * R;
-  const words = new Map(d.runs.map((r) => [r.id, o.lengths ? feet(r) : ""]));
+  const words = new Map(busyRuns.map((r) => [r.id, o.lengths ? feet(r) : ""]));
   const wide = (s: string) => (s ? textWidth(s, DP.font, 1) : 0);
   const size = (s: string): [number, number] => (stacked ? [Math.max(D, wide(s)), D + DP.font + 2] : [D + (s ? wide(s) + DP.extGap : 0), D]);
   const widest = Math.max(D, ...[...words.values()].map((s) => size(s)[0]));
@@ -69,10 +95,10 @@ function layout(d: Drawing, o: PlanOpts): CrewPlan {
   const back: OwnPrim[] = [], top: OwnPrim[] = [];
   const line = (a: readonly number[], b: readonly number[], sw: number, dash?: number): OwnPrim => ({ t: "l", x1: a[0]!, y1: a[1]!, x2: b[0]!, y2: b[1]!, sw, ink: "ink", ...(dash ? { dash } : {}) });
   /** the baseline that puts a word's middle at y */
-  const mid = (y: number, fs: number) => y + fs * 0.36;
+  const mid = (y: number, fs: number) => y + fs * K.base;
   const side = houseSides(d);
-  const nos = partNos(d);
-  const RUN = DP.runW * 1.4;
+  const nos = of.nos ?? partNos(d);
+  const RUN = K.run;
   const storeys = new Set(d.runs.map(storyOfRun)).size > 1;
   const lines = d.runs.map((r) => {
     const a = s(r.a), b = s(r.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -86,31 +112,36 @@ function layout(d: Drawing, o: PlanOpts): CrewPlan {
 
   for (const { r, a, b } of lines) {
     const off = r.attrs.install === false;
-    if (off) back.push(line(a, b, DP.thinW * 1.5, DP.removeDash));
+    // nobody works on it: the outline of the house, quiet
+    if (idle.has(r.id)) back.push({ ...line(a, b, DP.thinW), ink: "mut" } as OwnPrim);
+    else if (off) back.push(line(a, b, K.mid, DP.removeDash));
     else if (storeys && storyOfRun(r) > 1) {
       const n = lines.find((l) => l.r.id === r.id)!.out, g = RUN / 2 + DP.thinW / 2;
-      for (const z of [g, -g]) back.push(line([a[0] + n[0] * z, a[1] + n[1] * z], [b[0] + n[0] * z, b[1] + n[1] * z], DP.thinW * 1.5));
+      for (const z of [g, -g]) back.push(line([a[0] + n[0] * z, a[1] + n[1] * z], [b[0] + n[0] * z, b[1] + n[1] * z], K.mid));
     } else back.push(line(a, b, RUN));
   }
 
   // the marks stand exactly where the thing is
   const corners = findCorners(d);
-  for (const f of corners) {
+  for (const f of of.splash === false ? [] : idle.size ? findCorners({ ...d, runs: busyRuns }) : corners) {
     if (!(d.corners?.[f.id]?.splashGuard ?? (f.kind === "in" && !splashOff(d, f)))) continue;
-    const [x, y] = s(f.at), g = R * 0.9;
-    top.push({ t: "d", cx: x, cy: y, r: g, sw: DP.endCapW, fill: "paper" }, { t: "s", x, y: mid(y, F * 0.85), s: "G", fs: F * 0.85 });
+    const [x, y] = s(f.at), g = K.gem;
+    top.push({ t: "d", cx: x, cy: y, r: g, sw: DP.endCapW, fill: "paper" }, { t: "s", x, y: mid(y, F), s: "G", fs: F });
     busy.push([x - g - 1, y - g - 1, x + g + 1, y + g + 1]);
   }
   const caps = runEnds(d, corners);
   for (const { r, a, b, L } of lines) {
-    if (r.attrs.install === false) continue;
+    if (r.attrs.install === false || of.caps === false || idle.has(r.id)) continue;
     for (const e of [0, 1] as const) {
       if (caps[r.id]?.[e]?.kind !== "cap") continue;
-      const p = e ? b : a, u: P = e ? [(b[0] - a[0]) / L, (b[1] - a[1]) / L] : [(a[0] - b[0]) / L, (a[1] - b[1]) / L], h = DP.endCapLen * 0.8;
+      const p = e ? b : a, u: P = e ? [(b[0] - a[0]) / L, (b[1] - a[1]) / L] : [(a[0] - b[0]) / L, (a[1] - b[1]) / L], h = K.cap;
       top.push(line([p[0] - u[1] * h, p[1] + u[0] * h], [p[0] + u[1] * h, p[1] - u[0] * h], RUN));
-      const c: P = [p[0] + u[0] * (R + 3), p[1] + u[1] * (R + 3)];
+      const at0: P = [p[0] + u[0] * K.capOff, p[1] + u[1] * K.capOff], q = K.letter;
+      const near = (c: P): Box => [c[0] - q, c[1] - q, c[0] + q, c[1] + q];
+      // two open ends at one point: the second letter steps aside, both are read
+      const c = [0, 1, -1, 2, -2].map((n): P => [at0[0] - u[1] * n * 2 * q, at0[1] + u[0] * n * 2 * q]).find((z) => !busy.some((x) => hit(near(z), x))) ?? at0;
       top.push({ t: "s", x: c[0], y: mid(c[1], F), s: "E", fs: F });
-      busy.push([c[0] - 6, c[1] - 6, c[0] + 6, c[1] + 6]);
+      busy.push(near(c));
     }
   }
   for (const x of d.downspouts) {
@@ -127,14 +158,14 @@ function layout(d: Drawing, o: PlanOpts): CrewPlan {
     }
     if (c !== p) { back.push(line(p, c, DP.thinW)); leads.push([p, c]); }
     const old = x.install === false || l.r.attrs.install === false || x.outletOnly;
-    top.push({ t: "b", cx: c[0], cy: c[1], w, h, r: 3, sw: DP.thinW, fill: old ? "paper" : "ink" }, { t: "s", x: c[0], y: mid(c[1], F), s: word, fs: F, on: old ? "paper" : "ink" });
+    top.push({ t: "b", cx: c[0], cy: c[1], w, h, r: K.boxR, sw: DP.thinW, fill: old ? "paper" : "ink" }, { t: "s", x: c[0], y: mid(c[1], F), s: word, fs: F, on: old ? "paper" : "ink" });
     busy.push(box(c));
   }
 
   // a number stands beside the middle of its own gutter, outside first; no room — farther off with a thin line to it; none — on its line
   const noRoom: CrewPlan["noRoom"] = [];
   let leaders = false;
-  const order = [...lines.keys()].sort((i, j) => lines[i]!.L - lines[j]!.L);
+  const order = [...lines.keys()].filter((i) => !idle.has(lines[i]!.r.id)).sort((i, j) => lines[i]!.L - lines[j]!.L);
   for (const i of order) {
     const { r, a, b, out } = lines[i]!, text = words.get(r.id)!, [w, h] = size(text), n = nos.run.get(r.id)!;
     const reach = Math.abs(out[0]) * (w / 2) + Math.abs(out[1]) * (h / 2) + DP.tick;
@@ -184,12 +215,12 @@ function layout(d: Drawing, o: PlanOpts): CrewPlan {
 
 const round = (p: OwnPrim): OwnPrim => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 10) / 10 : v])) as OwnPrim;
 
-/** the plan; a crowded one is laid out on a wider sheet (its words get smaller, at most by a third) before a length goes under the plan */
-export function crewPlan(d: Drawing, o: PlanOpts): CrewPlan | null {
+/** the plan; a crowded one is laid out on a wider sheet (its words get smaller, by `most` at the most) before a length goes under the plan */
+export function crewPlan(d: Drawing, o: PlanOpts, of: PlanOf = {}): CrewPlan | null {
   if (!d.runs.length) return null;
   let best: CrewPlan | undefined;
-  for (const z of o.lengths ? [1, 1.15, 1.3, 1.5] : [1]) {
-    const p = layout(d, { ...o, w: o.w * z, ...(o.maxH ? { maxH: o.maxH * z } : {}) });
+  for (const z of o.lengths ? WIDER.filter((k) => k <= (o.most ?? 1)) : [1]) {
+    const p = layout(d, { ...o, w: o.w * z, ...(o.maxH ? { maxH: o.maxH * z } : {}) }, of);
     if (!best || p.noRoom.length < best.noRoom.length) best = p;
     if (!best.noRoom.length) break;
   }
@@ -197,9 +228,9 @@ export function crewPlan(d: Drawing, o: PlanOpts): CrewPlan | null {
 }
 
 /** the plan in the card: with the lengths when each stands by its gutter, else the numbers only (the lengths — «во весь экран») */
-export function crewCardPlan(d: Drawing, w: number, maxH: number, tall = true): { plan: CrewPlan; lengths: boolean } | null {
-  const full = d.runs.length ? layout(d, { w, maxH, lengths: true, tall }) : null;
+export function crewCardPlan(d: Drawing, w: number, maxH: number, tall = true, of: PlanOf = {}): { plan: CrewPlan; lengths: boolean } | null {
+  const full = d.runs.length ? layout(d, { w, maxH, lengths: true, tall }, of) : null;
   if (!full) return null;
   if (!full.noRoom.length && (!tall || (!full.leaders && !full.turned))) return { plan: { ...full, items: full.items.map(round) }, lengths: true };
-  return { plan: crewPlan(d, { w, ...(tall ? {} : { maxH }), lengths: false, tall })!, lengths: false };
+  return { plan: crewPlan(d, { w, ...(tall ? {} : { maxH }), lengths: false, tall }, of)!, lengths: false };
 }

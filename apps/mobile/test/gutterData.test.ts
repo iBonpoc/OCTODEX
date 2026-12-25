@@ -351,10 +351,14 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
     expect(placeActions("more", on, { role: "tech" })).toEqual([expect.objectContaining({ id: "list", href: "/module/gutters/list" })]);
     expect(placeActions("home", { modules: {} }, { role: "tech" })).toEqual([]);
   });
-  it("#3247 a job: its measurement for the crew (the crew's papers at once); none and no estimate — a new one at the job's address; none but an estimate — nothing", async () => {
+  it("#3247 a job: the address's drawing; #5173 — a job whose estimate is made of a drawing: the crew's sheet alone, beside «Наряд»; none and no estimate — a new one at the job's address; none but an estimate — nothing", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const data = { gutters: g([{ propertyId: "p1" }]) };
-    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "crew", labelKey: "mod.gutters.crew.title", href: "/module/gutters/crew?job=j1" }), expect.objectContaining({ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m0&crew=1" })]);
+    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m0" })]);
+    const estimate = { id: "e7", status: "approved" as const, doc: { options: [{ id: "o", lines: [{ id: "l", source: { module: "gutters", measurementId: "m0", key: "ft|part=gutter" } }] }] } } as never;
+    const drawn = { gutters: { ...data.gutters, elements: [{ id: "x", measurementId: "m0", kind: "run" }] } };
+    for (const place of ["job", "visit"] as const)
+      expect(placeActions(place, on, { role: "tech", jobId: "j1", propertyId: "p1", estimateId: "e7", estimate }, undefined, drawn)).toEqual([expect.objectContaining({ id: "crew", labelKey: "mod.gutters.crew.title", aside: true, href: "/module/gutters/crew?job=j1" })]);
     expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2" }, undefined, data)).toEqual([expect.objectContaining({ href: "/module/gutters/draw?property=p2" })]);
     expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2", estimateId: "e1" }, undefined, data)).toEqual([]);
   });

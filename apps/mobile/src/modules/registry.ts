@@ -48,7 +48,7 @@ export interface PlaceCtx {
   jobId?: string;
   estimateId?: string;
   /** #4435: an estimate's screen — the estimate itself (its lines tell a module what it was made of: «Чертёж», DS §12.2а) */
-  estimate?: Pick<import("@/data/types").Estimate, "id" | "doc">;
+  estimate?: Pick<import("@/data/types").Estimate, "id" | "doc"> & Partial<Pick<import("@/data/types").Estimate, "status" | "approval">>;
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];
@@ -86,6 +86,9 @@ export interface ModuleAction {
   /** #4442 (founder 18.11 «не пропадать молча», О2): the action opens what is already there (a drawing) — it stays after the
    *  trial is over, the thing opens for reading; one that makes or changes something has no flag and goes with the trial */
   opens?: true;
+  /** #5173 (DS §12.2а), places `job` and `visit`: a paper of the job — its button stands in the line under the title beside «Наряд», not in
+   *  «＋» (it creates nothing) nor among the place's rows */
+  aside?: true;
   /** #3247, place `page`: the group of the module's page this row stands in («Работа», «Настройки»); a line under its title */
   groupKey?: DictKey;
   subtitleKey?: DictKey;
@@ -280,7 +283,12 @@ export interface ModuleDef {
    * `catalog` (#4533): the module's items in the demo's price list, as a new company makes them (with the example, after it;
    * an item already there by id stays as it is).
    */
-  demo?: { example?: (db: import("@/data/types").DB) => unknown; catalog?: (db: import("@/data/types").DB) => import("@/data/types").CatalogItem[] };
+  demo?: {
+    example?: (db: import("@/data/types").DB) => unknown;
+    catalog?: (db: import("@/data/types").DB) => import("@/data/types").CatalogItem[];
+    /** #5173: the example's own records (an estimate made of it, its job and visit) — added after the two above; one already there by id stays */
+    records?: (db: import("@/data/types").DB) => Pick<import("@/data/types").DB, "estimates" | "jobs" | "visits">;
+  };
   /**
    * reads the module's own tables into DB.moduleData[key] (spec 33 П21.2 №4). Called when the company has the module's
    * row (switched on once — after the trial drafts still open, founder О2). A failed read keeps what the phone had.
@@ -596,6 +604,11 @@ export function withModuleDemos(db: import("@/data/types").DB, mark: string | nu
       const have = new Set(out.catalog.map((it) => it.id));
       const add = def.demo.catalog(out).filter((it) => !have.has(it.id));
       if (add.length) out = { ...out, catalog: [...out.catalog, ...add] };
+    }
+    if (examples && def.demo.records) {
+      const r = def.demo.records(out);
+      const plus = <T extends { id: string }>(old: T[], more: T[]) => [...old, ...more.filter((x) => !old.some((o) => o.id === x.id))];
+      out = { ...out, estimates: plus(out.estimates, r.estimates), jobs: plus(out.jobs, r.jobs), visits: plus(out.visits, r.visits) };
     }
   }
   return out;

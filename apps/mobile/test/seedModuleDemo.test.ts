@@ -10,7 +10,9 @@ import gutters from "../src/modules/gutters/module";
 import { makeSeed } from "../src/data/seed";
 import { MODULE_DEMO_KEY, moduleActive, moduleDef, registerModule, withModuleDemos } from "../src/modules/registry";
 import { gutterData } from "../src/modules/gutters/data";
-import { DEMO_MEASUREMENT_ID } from "../src/modules/gutters/demo";
+import { tFor } from "../src/i18n/translate";
+import { crewSheet } from "../src/modules/gutters/crew/crewSheet";
+import { DEMO_JOB_ID, DEMO_MEASUREMENT_ID } from "../src/modules/gutters/demo";
 import { fromElements } from "../src/modules/gutters/canvas/model";
 import { findCorners } from "../src/modules/gutters/geometry";
 
@@ -37,6 +39,20 @@ describe("unit:seedModuleDemo — the demo with Gutters on (#3615)", () => {
     expect(d.runs.map((r) => r.lengthIn)).toEqual([408, 264]);
     expect(d.downspouts).toHaveLength(1);
     expect(findCorners(d)).toHaveLength(1);
+  });
+  it("#5173: the example's own gutters job, with a signed estimate made of the drawing — the crew's sheet opens there, never on the bathroom job of the same house", () => {
+    const db = makeSeed(), who = { role: "director" as const, mode: "demo" as const, me: db.me }, t = tFor("en");
+    const job = db.jobs.find((j) => j.id === DEMO_JOB_ID)!;
+    const s = crewSheet(db, job.id, who, t)!;
+    expect(s).toMatchObject({ unsigned: false, houses: [{ put: expect.arrayContaining([expect.objectContaining({ value: "≈56′" })]) }] });
+    expect(s.byEstimate).toBeUndefined();
+    expect(job.amountCents).toBe(db.estimates.find((e) => e.id === job.estimateId)!.totalCents);
+    expect(job.amountCents).toBeGreaterThan(0);
+    expect(crewSheet(db, "j1", who, t)).toMatchObject({ none: "drawing", houses: [] });
+    // the numbers are nobody else's; the runner's marks add no record
+    for (const l of [db.jobs, db.estimates]) expect(new Set(l.map((x) => x.number)).size).toBe(l.length);
+    store.set(MODULE_DEMO_KEY, "example-off");
+    expect(makeSeed().jobs.some((j) => j.id === DEMO_JOB_ID)).toBe(false);
   });
   it("the same every day (the demo is reseeded): the same ids, never a second copy", () => {
     const a = gutterData(makeSeed()), b = gutterData(makeSeed());
