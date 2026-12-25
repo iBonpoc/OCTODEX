@@ -13,6 +13,7 @@ import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, t
 import { CROWD, sameAddress } from "./clientDuplicates";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
+import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
 import { tFor } from "@/i18n/translate";
 import { sentOnceAt } from "@/features/estimateStatus";
@@ -546,6 +547,13 @@ export function leadRemindDraft(db: DB, leadId: string, title: string): string {
   const name = db.leads.find((l) => l.id === leadId)?.name ?? "";
   return tFor(docLanguageFor(db, { leadId }))("lead.remindText", { name: name.split(" ")[0] ?? name, title });
 }
+
+/** #5331: how a lead is reached — the phone, else the email */
+export const leadContact = (l: Pick<Lead, "phone" | "email">): "phone" | "mail" | null => (cleanPhone(l.phone) ? "phone" : mailtoHref(l.email) ? "mail" : null);
+/** the subject of the letter to a lead — in the client's language (rule 7) */
+export const leadLetterSubject = (db: DB, leadId: string): string => tFor(docLanguageFor(db, { leadId }))("w5331.replySubject");
+/** the source's name, or nothing: a line of words never says a bare «—» */
+export const leadSourceWord = (db: DB, id: string | undefined): string | undefined => sourceOf(db, id)?.name;
 
 /** #4369: a ZIP is optional; typed — 5 digits (ZIP+4 «91103-1234» too) */
 export const zipBad = (v: string | undefined) => !!v?.trim() && !/^\d{5}(-\d{4})?$/.test(v.trim());
