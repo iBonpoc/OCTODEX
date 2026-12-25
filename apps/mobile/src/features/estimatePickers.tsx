@@ -75,10 +75,12 @@ export function CatalogPicker({ visible, onClose, onPick, exclude }: { visible: 
  * «Новый лид», «Без клиента — черновик» — each only when the caller takes it; then «Недавние» (today's visit's client first), then
  * «Все»; a row says «Клиент» / «Лид» and «недавний». The search reads the name, the address, the phone (from 3 digits), the company.
  */
-export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title, onPickLead, onNewLead, onDraft }: {
+export function ClientPicker({ visible, onClose, onPick, onPickBare, onNew, onExited, title, onPickLead, onNewLead, onDraft }: {
   visible: boolean;
   onClose: () => void;
   onPick: (customerId: string, propertyId: string) => void;
+  /** #5331: a client without a property — listed only where the owner asks for the address itself */
+  onPickBare?: (customerId: string) => void;
   onNew?: (typed: string) => void;
   onExited?: () => void;
   title?: string;
@@ -90,9 +92,10 @@ export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title,
 }) {
   const { db } = useStore();
   const { t } = useI18n();
+  const bare = !!onPickBare;
   const rows = useMemo(
-    () => (visible ? pickRows(db, { leads: !!onPickLead, now: Date.now(), words: { client: t("pick.client"), lead: t("pick.lead"), recent: t("pick.recent") } }) : []),
-    [db, visible, onPickLead, t],
+    () => (visible ? pickRows(db, { leads: !!onPickLead, now: Date.now(), words: { client: t("pick.client"), lead: t("pick.lead"), recent: t("pick.recent"), ...(bare ? { noAddress: t("lead.noAddress") } : {}) } }) : []),
+    [db, visible, onPickLead, bare, t],
   );
   const actions: PickerAction[] = [
     ...(onNew ? [{ key: "new", label: t("clients.new"), queryLabel: (q: string) => t("pick.newClientQ", { q }), icon: "users" as const, testID: "est-client-new" }] : []),
@@ -112,6 +115,7 @@ export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title,
         const r = rows.find((x) => x.key === k);
         if (r?.kind === "lead" && r.leadId) onPickLead?.(r.leadId);
         else if (r?.customerId && r.propertyId) onPick(r.customerId, r.propertyId);
+        else if (r?.customerId) onPickBare?.(r.customerId);
       }}
       onClose={onClose}
       onExited={onExited}

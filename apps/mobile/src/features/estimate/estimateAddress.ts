@@ -14,5 +14,7 @@ export function estimateAddress(
   more: (n: number) => string,
 ): string | undefined {
   if (property?.address || property?.city) return shortAddress(property.address, property.city);
+  // #5331: its property is there but has no address yet — none, never the way to another house of the client
+  if (property) return undefined;
   return clientListAddress(billing, props, more);
 }
