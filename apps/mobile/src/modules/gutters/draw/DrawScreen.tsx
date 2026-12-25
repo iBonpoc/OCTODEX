@@ -63,7 +63,7 @@ import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs"
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
 import { leftCapAt, sideGuessed, sideUnsaid, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
-import { dsKindOf, dsKindOfDs, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { dsKindOf, dsKindOfDs, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
 import { runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
@@ -1249,7 +1249,7 @@ function DrawCanvas() {
     if (alsoNew && run) setNewDef((x) => likeElement(cur.current.ch, x, { kind: "run", attrs: run.attrs }));
     else if (alsoNew && ds) {
       const { id: _i, runId: _r, atIn: _a, ...attrs } = ds;
-      setNewDef((x) => likeElement(cur.current.ch, x, { kind: "ds", attrs }));
+      setNewDef((x) => likeElement(cur.current.ch, x, { kind: "ds", attrs, run: d.runs.find((r) => r.id === ds.runId)?.attrs }));
     }
     setAlsoNew(false);
     saveWin();
@@ -1521,7 +1521,7 @@ function DrawCanvas() {
       {newSheet === "line" ? (
         <RunAttrsView forNew run={{ id: "new-run", a: [0, 0], b: [0, 0], attrs: runFor(ch, story, nd) }} onAttrs={(p) => setNewDraft((x) => patchRun(ch, x ?? newDef, p))} onLength={() => {}} ch={ch} />
       ) : (
-        <DsAttrsView forNew ds={{ ...dsFor(ch, nd), id: "new-ds", runId: "", atIn: 0 }} onAttrs={(p) => setNewDraft((x) => patchDs(ch, x ?? newDef, p))} ch={ch} run={runFor(ch, story, nd)} />
+        <DsAttrsView forNew ds={{ ...dsOnGutter(dsFor(ch, nd), runFor(ch, story, nd), ch), chosen: dsFor(ch, nd).chosen, id: "new-ds", runId: "", atIn: 0 }} onAttrs={(p) => setNewDraft((x) => patchDs(ch, x ?? newDef, p))} ch={ch} run={runFor(ch, story, nd)} />
       )}
       {newOwn ? (
         <View testID="draw-new-defaults-reset" style={{ alignItems: "flex-start" }}>

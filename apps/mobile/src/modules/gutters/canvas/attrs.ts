@@ -14,7 +14,10 @@ import { DENOM, MM_OF, MM_PER_IN, type LenUnit } from "./format";
 import { isOwnDsSize, isOwnRunSize } from "./ownSize";
 
 export type RunAttrs = DrawnRun["attrs"];
-export type DsAttrs = Omit<DrawnDownspout, "id" | "runId" | "atIn">;
+export type DsAttrs = Omit<DrawnDownspout, "id" | "runId" | "atIn"> & {
+  /** #5314: only in a drawing's «для новых» — what the person picked there («size color»); the gutter does not change it (`dsOnGutter`) */
+  chosen?: string;
+};
 
 export const PROFILES: readonly GutterProfile[] = ["k", "half_round", "fascia", "box", "euro"];
 /** the profile as an icon (a cross-section; `extraIcons`): the canvas toolbar's «Желоб» shows the chosen one (#1274) */
@@ -189,6 +192,20 @@ function firstOf(offered: readonly string[] | undefined, known: readonly string[
 const defaultColor = (ch?: Choices) => ch?.run.color ?? ch?.palette[0] ?? COLORS[0];
 
 /** a downspout's attributes after one change (see changeRun) */
+/** what the person picked for new downspouts, of the two things a gutter gives by itself */
+export const dsChosen = (a: Pick<DsAttrs, "chosen">, key: "size" | "color"): boolean => !!a.chosen?.split(" ").includes(key);
+/**
+ * A new downspout as it is on ITS gutter — the one rule of the canvas (`addDownspout`) and of the windows that show it. What the person
+ * picked stays (#5314); the rest by the gutter: 3×4 on a 6″ one (founder 11.11, #767: the default 2×3 only — a size the company set itself,
+ * even 2×3, stays; 5″ is the company's size), the gutter's colour (founder 09.11) unless one of them is copper or zinc.
+ */
+export function dsOnGutter(a: DsAttrs, run: Pick<RunAttrs, "size" | "material" | "finish" | "color">, ch?: Choices): DsAttrs {
+  const { chosen: _c, ...n } = a;
+  if (!dsChosen(a, "size") && run.size === "6" && n.shape === "rect" && n.size === "2x3" && (!ch || (!ch.dsSizeSet && ch.offer.dsSizes.rect.includes("3x4")))) n.size = "3x4";
+  if (dsChosen(a, "color") || MILL_ONLY.has(n.material) || MILL_ONLY.has(run.material)) return n;
+  return { ...n, finish: run.finish ?? (run.color ? "painted" : "mill"), ...(run.color ? { color: run.color } : {}) };
+}
+
 export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsAttrs {
   let n: DsAttrs = { ...a, ...patch };
   const shape = pick(DS_SHAPES, n.shape)!;

@@ -59,7 +59,7 @@ exports.run = async (h, { seed }) => {
   h.expect(typeof token === "string" && token.length > 20, "an invitation link");
 
   await signIn(h, { ...a1, email, userId: pat.id });
-  // one company: the switcher is not there, but «Профиль и аккаунт» leads to a second company (founder's check 18.11)
+  // one company: the switcher is not there, but «Профиль и настройки» leads to a second company (founder's check 18.11)
   await h.go("/settings/profile");
   const another = p.getByTestId("account-create-company").locator("visible=true").first();
   await another.waitFor({ timeout: 15000 });

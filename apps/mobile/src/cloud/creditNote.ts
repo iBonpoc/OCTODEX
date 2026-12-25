@@ -2,7 +2,7 @@
  * The credit note's doors on the server (spec 82 §15, #3867; migration 20261118020000). Online only — the server decides
  * (PRD 16 §105), never queued offline. «Вернуть»: a record (cash, check, Zelle, …) → public.credit_note_refund; a Stripe
  * payment → the edge function stripe-refund with `creditNoteId`. «Зачесть» → public.credit_note_apply; «Зачесть в следующий»
- * → public.credit_note_auto. The same key on a retry of a refund: never a second one. Our words only — never the server's text.
+ * → public.credit_note_auto; «Вернём деньгами» → public.credit_note_pay_back. The same key on a retry of a refund: never a second one. Our words only — never the server's text.
  */
 import { creditNoteError, type CreditNoteError } from "@/features/payments/creditNote";
 import { refundStripe } from "./refund";
@@ -53,6 +53,18 @@ export async function creditNoteApply(a: { creditNoteId: string; invoiceId: stri
   if (!a.online) return OFFLINE;
   try {
     const { data, error } = await supabase.rpc("credit_note_apply", { p_credit_note_id: a.creditNoteId, p_invoice_id: a.invoiceId, p_amount_cents: a.amountCents });
+    if (error) return fail(error);
+    return fromNote((data as Record<string, unknown> | null)?.credit_note);
+  } catch {
+    return { ok: false, error: "retry_later" };
+  }
+}
+
+/** #5161: «give it back as money» — a mark only, no money moves */
+export async function creditNotePayBack(a: { creditNoteId: string; on: boolean; online: boolean }): Promise<CreditNoteAnswer> {
+  if (!a.online) return OFFLINE;
+  try {
+    const { data, error } = await supabase.rpc("credit_note_pay_back", { p_credit_note_id: a.creditNoteId, p_on: a.on });
     if (error) return fail(error);
     return fromNote((data as Record<string, unknown> | null)?.credit_note);
   } catch {

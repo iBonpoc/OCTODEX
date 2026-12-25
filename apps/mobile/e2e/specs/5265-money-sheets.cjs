@@ -35,7 +35,7 @@ exports.run = async (h) => {
     d.jobLines = [...(d.jobLines ?? []).filter((l) => l.jobId !== "j3"), { id: "e2e-5065", jobId: "j3", position: 0, name: "Labor", quantity: "1", unitPriceCents: 300000, taxable: false, totalCents: 300000 }];
     d.jobs = d.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 300000, taxEnabled: false, taxRateBps: 0, estimateId: undefined } : j.id === "j1" ? { ...j, amountCents: 32000 } : j));
     d.invoices = d.invoices.filter((i) => i.jobId !== "j3");
-    d.creditNotes = [...(d.creditNotes ?? []), { id: "cn-5065", number: "CN-5065", customerId: "c1", jobId: "j1", changeOrderId: "co-5065", amountCents: 2200, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: new Date().toISOString() }];
+    d.creditNotes = [...(d.creditNotes ?? []), { id: "cn-5065", number: "CN-5065", customerId: "c1", jobId: "j1", changeOrderId: "co-5065", amountCents: 2200, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: new Date().toISOString() }]; // i18n-old: ok
   });
   const bills = async () => (await db()).invoices.filter((i) => i.jobId === "j3");
   const noBill = async (what) => h.expect((await bills()).length === 0, `${what}: nothing is billed`);

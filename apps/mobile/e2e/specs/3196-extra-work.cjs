@@ -1,6 +1,6 @@
 /**
- * e2e 3196 — «Доп. работы» of a job (#3131 В3а; spec 82 §7, spec 75 §5), every view, by testID:
- * - С1: the director on a job: «＋ → Доп. работы» opens the sheet; «Из каталога» is a page of the sheet; a catalog row adds its
+ * e2e 3196 — «Изменение заказа» of a job (#3131 В3а; spec 82 §7, spec 75 §5), every view, by testID:
+ * - С1: the director on a job: «＋ → Изменить заказ» opens the sheet; «Из каталога» is a page of the sheet; a catalog row adds its
  *   line; the main step reads «Добавить · +$X»; «Клиент согласился» is chosen by default and names the client (text, no field);
  *   «Добавить» approves it — the job's sum grows by the change order's amount, a toast with «Вернуть»;
  * - DS §11 п.3: «Добавить» is never pale — pressed with no line, the error under «Из каталога» (useRequiredForm);
@@ -9,10 +9,10 @@
  *   at «Подпись клиента» the client's «Итого +$X» over the pad, in the client's language (#3744, founder: «Да показывать сумму»);
  * - rule 5: «Вернуть» takes back the approval and the change order together;
  * - #3853 (spec 82 §14.2 Р3): the third way «Отправить ссылку клиенту» — the step reads «Отправить клиенту · +$X», the change
- *   order goes «Отправлены» (not into the job's sum), its card opens (its «⋯ → Скопировать ссылку» — 3197); «Вернуть» takes back the
+ *   order goes «Отправлено» (not into the job's sum), its card opens (its «⋯ → Скопировать ссылку» — 3197); «Вернуть» takes back the
  *   send and the change order together; the tech has no such way (the client's page shows the sums).
- * - С18 (#3868, spec 82 §14.2 Р4, Р6; решение #3860): a completed job takes change orders («＋ → Доп. работы» is there); «Да,
- *   выполнена» on a job with a draft change order asks «Завершить работу без доп. работ?» (not agreed: 1) — «Открыть» opens the draft, «Завершить
+ * - С18 (#3868, spec 82 §14.2 Р4, Р6; решение #3860): a completed job takes change orders («＋ → Изменить заказ» is there); «Да,
+ *   выполнена» on a job with a draft change order asks «Завершить, не согласовав изменения заказа?» (not agreed: 1) — «Открыть» opens the draft, «Завершить
  *   всё равно» completes the job, the draft stays a draft.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
@@ -32,7 +32,7 @@ exports.run = async (h) => {
   await tid("job-screen-create").waitFor({ timeout: 8000 });
   const before = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
   await openPlus();
-  h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "«＋» → «Доп. работы»");
+  h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "«＋» → «Изменить заказ»");
   await h.shot("plus");
   await tid("job-create-changeOrder").click();
   await tid("chg-sheet").waitFor({ timeout: 4000 });
@@ -70,13 +70,13 @@ exports.run = async (h) => {
   const co = ((await h.db()).changeOrders ?? []).find((c) => c.jobId === "j1");
   h.expect(co && co.status === "approved" && co.approvalMethod === "manual", "the change order is approved, «Клиент согласился»");
   h.expect(after === before + co.amountCents, `the job's sum grew by the change order (${before} → ${after})`);
-  // «Сейчас»: «Смета + доп. работы»; «Сметы»: the row «Доп. работы №1 · +$X · Одобрена» under the estimate
-  h.expect(await waited(p.getByTestId("job-now").locator("visible=true").first().getByText(/^Смета \+ доп\. \$/).first().waitFor({ timeout: 3000 })), "«Сейчас» says «Смета + доп.» (the trio's short «Смета + доп. работы»)");
+  // «Сейчас»: «Новая цена»; «Сметы»: the row «Изменение заказа №1 · +$X · Одобрена» under the estimate
+  h.expect(await waited(p.getByTestId("job-now").locator("visible=true").first().getByText(/^Новая цена \$/).first().waitFor({ timeout: 3000 })), "«Сейчас» says «Новая цена» (the trio's short «Новая цена»)");
   await objSection(p, "job-screen", "money");
   const row = tid(`job-co-${co.id}`);
   h.expect(await waited(row.waitFor({ timeout: 3000 })), "the row of the change order is in «Сметы»");
-  h.expect(/Доп\. работы №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Доп. работы №N … +$X»");
-  h.expect((await row.innerText()).includes("Одобрены"), "the status in the plural: «Одобрены» (design review)");
+  h.expect(/Изменение заказа №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Изменение заказа №N … +$X»");
+  h.expect((await row.innerText()).includes("Одобрено"), "the status: «Одобрено» (design review)");
   await h.shot("row");
 
   // #3853 — «Отправить ссылку клиенту»: the draft is sent, the client answers by the link; the job's sum does not grow
@@ -98,7 +98,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   h.expect(await waited(tid("co-screen").waitFor({ timeout: 6000 })), "the link way: the card of the sent change order opens");
   const sentOne = () => p.waitForFunction(([ids]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => c.jobId === "j1" && c.status === "sent" && !ids.includes(c.id)), [ids0], { timeout: 4000 });
-  h.expect(await waited(sentOne()), "the link way: the change order is «Отправлены» (sent), not approved");
+  h.expect(await waited(sentOne()), "the link way: the change order is «Отправлено» (sent), not approved");
   h.expect((await h.db()).jobs.find((j) => j.id === "j1").amountCents === sum0, "the link way: the job's sum does not grow until the client says yes");
   // the toast lasts 5 s: «Вернуть» first, the card's «⋯ → Скопировать ссылку» of a sent one is 3197's
   await pressUndo(p, "Отправлено");
@@ -116,18 +116,18 @@ exports.run = async (h) => {
   await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
   await tid("chg-add").click();
   await sheetGone(p);
-  await pressUndo(p, "Доп. работы добавлены");
+  await pressUndo(p, "Изменение заказа добавлено");
   const back = () => p.waitForFunction(([n]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).length === n, [n1], { timeout: 4000 });
   h.expect(await waited(back()), "«Вернуть»: no change order is left, not even a draft");
   h.expect((await h.db()).jobs.find((j) => j.id === "j1").amountCents === sum1, "«Вернуть»: the job's sum is back");
 
-  // the approved estimate's «⋯ → Доп. работы» opens its job with the sheet
+  // the approved estimate's «⋯ → Изменить заказ» opens its job with the sheet
   const db1 = await h.db();
   const withEst = db1.jobs.find((j) => j.estimateId && db1.estimates.find((e) => e.id === j.estimateId)?.status === "approved" && j.status !== "done" && !j.cancelledAt);
   h.expect(withEst, "demo has an open job of an approved estimate");
   await h.go(`/estimate/${withEst.estimateId}`);
   await objMore(p, "estimate-screen", "est-act-change-order", { confirm: false });
-  h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 6000 })), "«⋯ → Доп. работы» of the estimate opens the sheet");
+  h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 6000 })), "«⋯ → Изменить заказ» of the estimate opens the sheet");
   h.expect(p.url().includes(`/job/${withEst.id}`), "on the estimate's job");
 
   // С5 — the tech: no sums
@@ -160,7 +160,7 @@ exports.run = async (h) => {
   await h.go("/job/j4");
   await tid("job-screen-create").waitFor({ timeout: 8000 });
   await openPlus();
-  h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "С18: a completed job — «＋ → Доп. работы» is there");
+  h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "С18: a completed job — «＋ → Изменить заказ» is there");
 
   // С18 — «Да, выполнена» with a draft change order: one warning (j2 going, its only visit paid — as spec 65)
   await p.evaluate(() => {
@@ -175,7 +175,7 @@ exports.run = async (h) => {
   await tid("job-next-close").waitFor({ timeout: 8000 });
   await tid("job-next-close").click();
   await tid("job-done-co-ask").waitFor({ timeout: 4000 });
-  h.expect(/Завершить работу без доп\. работ\?[\s\S]*Не согласованы доп\. работы: 1/.test(await tid("job-done-co-ask").innerText()), "С18: «Завершить работу без доп. работ?» · «Не согласованы доп. работы: 1»");
+  h.expect(/Завершить, не согласовав изменения заказа\?[\s\S]*Не согласованы изменения заказа: 1/.test(await tid("job-done-co-ask").innerText()), "С18: «Завершить, не согласовав изменения заказа?» · «Не согласованы изменения заказа: 1»");
   await h.shot("done-unagreed");
   await tid("job-done-co-open").click();
   h.expect(await waited(p.waitForURL(/\/change-order\/co-e2e3196/, { timeout: 5000 })), "С18: «Открыть» opens the draft");

@@ -4,7 +4,7 @@
  * - /p/<link>: in the CLIENT's language (rule 7; the client speaks es) — the lines, «+$X» total, the E-SIGN consent and the pad;
  *   signed → approved «by the link» (approvalMethod portal), the page says it is signed;
  * - another one: «Rechazar» with a line of why → declined with that reason, the page says so;
- * - agreed by the client's word (the office's «Клиент согласился»): «Acordado», not «signed», and the client may still sign
+ * - agreed by the client's word (the office's «Клиент согласился»): «Acordada», not «signed», and the client may still sign
  *   (spec 82 §4.3, signature_added) → signed (the method stays «manual», `signed` + `signedVia: "portal"`, #3828);
  * - a draft's link (not sent) leads nowhere: «no longer valid» in the client's language;
  * - the tech (sees no sums) has no «Скопировать ссылку»: the page shows the sums (#3793 M6).
@@ -49,9 +49,23 @@ exports.run = async (h) => {
   await tid("cop-lines").waitFor({ timeout: 6000 });
   const lines = await tid("cop-lines").innerText();
   h.expect(/Fascia board/.test(lines) && /\+\$90\.00/.test(lines), `the lines and «+$90.00» (${lines})`);
-  h.expect(/Trabajo adicional/.test(await p.locator("body").innerText()) && !/Доп\. работы/.test(await tid("cop-sign").innerText()), "the page is in the client's language (es)");
+  h.expect(/Orden de cambio/.test(await p.locator("body").innerText()) && !/Изменение заказа/.test(await tid("cop-sign").innerText()), "the page is in the client's language (es)");
   await h.shot("page");
-  // E-SIGN consent first, then the signature
+  // #5161: E-SIGN consent first — before it no field and no button, only what to do (as the estimate's page, #5146); «Rechazar» needs none
+  const seen = (id) => p.getByTestId(id).locator("visible=true").count();
+  await tid("cop-decline").scrollIntoViewIfNeeded();
+  await h.shot("before-consent");
+  h.expect((await seen("signature-pad")) === 0 && (await seen("signature-confirm")) === 0, "before the consent: no signature field, no button");
+  h.expect((await seen("sign-next")) === 1 && /Active el consentimiento/.test(await tid("sign-next").innerText()), "before the consent: the line says to turn it on, in the client's language (es)");
+  h.expect((await seen("cop-decline")) === 1, "before the consent: «Rechazar» is there");
+  await tid("cop-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
+  await tid("signature-confirm").scrollIntoViewIfNeeded();
+  await h.shot("after-consent");
+  // the consent taken back: nothing to sign with
+  await tid("cop-consent").click();
+  await p.getByTestId("signature-pad").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 });
+  h.expect((await seen("signature-confirm")) === 0, "the consent off: no field, no button");
   await tid("cop-consent").click();
   const pad = p.getByLabel(/firma aquí|signs here|расписывается/i).last();
   await pad.scrollIntoViewIfNeeded();
@@ -75,7 +89,7 @@ exports.run = async (h) => {
   h.expect(await waited(until("cop-b", (c) => c.status === "declined" && c.declinedReason === "Too pricey")), "declined with the reason");
   h.expect(await waited(tid("cop-declined").waitFor({ timeout: 4000 })), "the page says it is declined");
 
-  // agreed by the client's word: «Acordado», not «Firmado»; the client may still sign → signed (the pad and consent as above)
+  // agreed by the client's word: «Acordada», not «Firmada»; the client may still sign → signed (the pad and consent as above)
   await h.go("/p/demo-cop-e");
   await tid("cop-agreed").waitFor({ timeout: 6000 });
   h.expect((await p.getByTestId("cop-signed").locator("visible=true").count()) === 0, "agreed by word: not «signed»");
@@ -91,7 +105,7 @@ exports.run = async (h) => {
     await p.mouse.up();
   }
   await tid("signature-confirm").click();
-  h.expect(await waited(tid("cop-signed").waitFor({ timeout: 4000 })), "agreed, then signed: «Firmado»");
+  h.expect(await waited(tid("cop-signed").waitFor({ timeout: 4000 })), "agreed, then signed: «Firmada»");
   h.expect(await waited(until("cop-e", (c) => c.status === "approved" && c.approvalMethod === "manual" && c.signed === true && c.signedVia === "portal")), "the signature is kept on it (still approved, the method stays «manual» as on the server — #3828), signed by the link (#3820)");
 
   // a draft's link (never sent): leads nowhere, in the client's language

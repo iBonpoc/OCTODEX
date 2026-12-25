@@ -11,14 +11,15 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb } from "@/features/contractKind";
+import { isAssigned, isOpenVisit } from "@/features/schedule";
+import { backRows, contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 import { creditLeft } from "@/features/payments/creditNote";
 
 export type NextStep =
   | { kind: "pay"; invoice: Invoice; owesCents: number; href: string }
-  | { kind: "bill"; estimate: Estimate; job: Job; toInvoiceCents: number; href: string }
+  | { kind: "bill"; estimate: Estimate; job: Job; toInvoiceCents: number; /** #5305: `contractStarted` */ invoiced: boolean; href: string }
   | { kind: "send"; estimate: Estimate; href: string }
   | { kind: "estimate"; href: string };
 
@@ -30,6 +31,8 @@ export interface NextStepInput {
   /** #5074: the credit notes bill a job back — what is left to bill counts them (the jobs' own are picked by the rule) */
   creditNotes: CreditNote[] | undefined;
   role: Role;
+  /** #5303: the technician has a visit he may take this invoice's payment on (visitDue.ts techPayVisit) */
+  onVisit?: (i: Invoice) => boolean;
   /** «Новая смета» of this client's «＋» (role, «do not service»): its address, or none */
   newEstimateHref?: string;
   /** #4846: whose draft this role may send (sales — only the estimate of their own deal); none given — every one */
@@ -58,9 +61,9 @@ export function jobStatement(job: Pick<Job, "id" | "amountCents">, invoices: Inv
 /** the newest first: what the person touched last is what he is on */
 const newest = (a: Estimate, b: Estimate) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? "");
 
-export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, newEstimateHref, maySend }: NextStepInput): NextStep | null {
+export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, onVisit, newEstimateHref, maySend }: NextStepInput): NextStep | null {
   // 1) money waits: the invoice due first (the overdue ones are the earliest) that this role can take a payment of
-  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId }) !== "none");
+  const unpaid = unpaidInvoices(invoices).filter((x) => paymentRight(role, x.invoice, { fromEstimate: !!jobs.find((j) => j.id === x.invoice.jobId)?.estimateId, onVisit: onVisit?.(x.invoice) }) !== "none");
   if (unpaid[0]) return { kind: "pay", ...unpaid[0], href: `/invoice/${unpaid[0].invoice.id}` };
 
   // 2) a signed contract with something left to bill: the job's statement has «Выставить остаток» (ContractStatement)
@@ -69,7 +72,7 @@ export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, n
       const job = jobs.find((j) => j.estimateId === estimate.id && !j.cancelledAt);
       if (!job || job.amountCents <= 0) continue;
       const toInvoiceCents = jobStatement(job, invoices, creditNotes).toInvoice;
-      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, href: `/job/${job.id}` };
+      if (toInvoiceCents > 0) return { kind: "bill", estimate, job, toInvoiceCents, invoiced: contractStarted({ invoices }, job.id), href: `/job/${job.id}?tab=money` };
     }
   }
 
@@ -165,17 +168,25 @@ export function owedByJob(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): 
  * The figures as an overview shows them — whole dollars (#3029), adding up (#3631): each rounded half up by the engine (rule 8),
  * «Остаток» the difference of the shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar left keeps its
  * own cents (never «$0» while something is owed). With a credit (#5093) the rounding of three sums may eat the rest or the credit
- * itself: then `exact` — all four to the cent. Only the showing: the statement itself stays in exact cents.
+ * itself: then `exact` — all four to the cent. `back` (#5161) — the credit is shown by what became of it: its parts must add up in whole
+ * dollars too («$151 · $250» of $400 would not), else the cents. Only the showing: the statement itself stays in exact cents.
  */
-export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
+export function wholeFigures(f: { contract: number; paid: number; remaining: number; credit?: number }, back?: MoneyBack | null): { contract: number; paid: number; credit: number; remaining: number; exact: boolean } {
   const round = (c: number) => dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber();
   const credit = f.credit ?? 0;
+  // #5161: «отдали» and «отправили» are two lines — each rounded by itself
+  const given = back ? (back.sentCents === undefined ? round(back.returnedCents) : sumCents([round(sumCents([back.returnedCents, -back.sentCents])), round(back.sentCents)])) : 0;
+  const parts = back ? sumCents([given, round(back.outCents), -round(back.inCents), round(back.openCents)]) : -round(credit);
+  const cents = { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
+  // #5161: a part that is there and would read «$0» — all to the cent
+  if (back && [...backRows(back, "office").map((x) => x.cents), back.openCents].some((c) => c > 0 && round(c) === 0)) return cents;
   if (credit !== 0) {
     const w = { contract: round(f.contract), paid: round(f.paid), credit: round(credit) };
     const remaining = sumCents([w.contract, -w.paid, -w.credit]);
-    const kept = w.credit !== 0 && (w.paid === 0) === (f.paid === 0) && (f.remaining === 0 ? remaining === 0 : f.remaining >= 100 && remaining > 0);
-    return kept ? { ...w, remaining, exact: false } : { contract: f.contract, paid: f.paid, credit, remaining: f.remaining, exact: true };
+    const kept = w.credit !== 0 && parts === -w.credit && (w.paid === 0) === (f.paid === 0) && (f.remaining === 0 ? remaining === 0 : f.remaining >= 100 && remaining > 0);
+    return kept ? { ...w, remaining, exact: false } : cents;
   }
+  if (parts !== 0) return cents;
   const whole = (c: number) => (Math.abs(c) < 100 ? c : round(c));
   const contract = whole(f.contract);
   const paid = whole(f.paid);
@@ -328,10 +339,11 @@ export function clientTileKeys(role: Role, state: ClientState, toBillCents: numb
  */
 export type ClientMainStep = NextStep | { kind: "restore" } | { kind: "trip"; visitId: string; /** «Выезжаю» (today, not started) or «Открыть выезд» (tomorrow / already on the way) */ go: boolean } | { kind: "tellTime"; visit: NowVisit; job: Job } | { kind: "remind"; estimate: Estimate };
 
-export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean }): ClientMainStep | null {
+export function clientMainStep(o: { role: Role; state: ClientState; step: NextStep | null; now: ClientNow; techVisitId?: string; techVisitGo?: boolean; /** #5305: this person's visit of today on the job to bill, not done — it stands first, as on the job's card */ billTrip?: { visitId: string; go: boolean } }): ClientMainStep | null {
   if (o.state === "archived") return o.role === "tech" ? null : { kind: "restore" };
   if (o.state === "noService") return null;
   if (o.role === "tech") return o.techVisitId ? { kind: "trip", visitId: o.techVisitId, go: o.techVisitGo ?? true } : null;
+  if (o.step?.kind === "bill" && o.billTrip) return { kind: "trip", ...o.billTrip };
   if (o.step && o.step.kind !== "estimate") return o.step;
   if (o.now?.kind === "scheduled" && !o.now.visit.customerNotifiedAt && o.role !== "sales") return { kind: "tellTime", visit: o.now.visit, job: o.now.job };
   // an estimate is with the client and nothing else moves: remind him (BUILD-SPEC §2.4 «смета ждёт → Напомнить про смету»)
@@ -368,6 +380,13 @@ export function jobChain(job: Job, estimate: Estimate | undefined, invoices: Inv
 
 /** «Выезжаю» on the client card only for a visit of TODAY not started; tomorrow's, or one already on the way, is «Открыть выезд» (#4863 crm Б1) */
 export const tripGo = (v: { step: string }, dayOffset: number): boolean => dayOffset === 0 && v.step === "scheduled";
+
+/** #5305 №4: the billed job's visit of today, this person on it, not done — the job's card says «Выезжаю» then; `daysAhead` — the visit's day from today */
+export function billTripOf<V extends { id: string; jobId?: string; start: string; step: string; closed?: boolean; techId: string | null; assigneeIds?: string[] }>(visits: V[], step: NextStep | null, me: string | null | undefined, daysAhead: (v: V) => number): { visitId: string; go: boolean } | undefined {
+  if (step?.kind !== "bill") return undefined;
+  const v = visits.find((x) => x.jobId === step.job.id && isAssigned(x, me) && isOpenVisit(x as never) && daysAhead(x) === 0);
+  return v ? { visitId: v.id, go: tripGo(v, 0) } : undefined;
+}
 
 /** the debt hint over the bar (#4863 design): the news is the sign («Просрочен N дн») in its tone, the last reminder the quiet rest */
 export function payHintOf(sign: { key: string; params?: Record<string, string | number>; tone: string } | undefined, reminderDaysAgo: number | undefined) {

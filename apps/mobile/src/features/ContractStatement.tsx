@@ -9,7 +9,7 @@ import { isOverdue, useStore } from "@/data/store";
 import { daysOverdue } from "@/data/selectors";
 import type { Invoice } from "@/data/types";
 import { canBill } from "@/features/billRights";
-import { contractInvoices, creditText, creditWord } from "@/features/contractKind";
+import { backRows, contractInvoices, creditText, creditWord, moneyBack } from "@/features/contractKind";
 import { jobFigures, jobStatement, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { useI18n, type DictKey } from "@/i18n";
 import { MoneyField, PctField, usePercentWords } from "./fields";
@@ -102,6 +102,8 @@ export function ContractStatement({
   // final with no kind counts as one
   const st = jobStatement(job, invoices, db.creditNotes, db);
   const owed = owedByJob(db, job);
+  // #5161: what became of the credit — «вернули», «зачли в другой счёт»; not known — the neutral line
+  const back = moneyBack(db, job);
   const parts = contractParts(db, jobId);
   const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
@@ -149,7 +151,7 @@ export function ContractStatement({
   const buttonSays = !!split && canBill(store.role) && !hasFinal && st.toInvoice > 0 && st.toInvoice === st.remaining;
   // #5208: the sum's card says what is left in whole dollars — where that is not the exact sum, the row says it to the cent
   const head = jobFigures(job, { ...db, invoices });
-  const shown = head ? wholeFigures(head) : null;
+  const shown = head ? wholeFigures(head, back) : null;
   const headRest = shown ? (shown.exact || shown.remaining < 100 ? shown.remaining : Math.round(shown.remaining / 100) * 100) : st.remaining;
   // #5208: not while the list is still moving under the finger
   const openInvoice = (id: string) => {
@@ -196,7 +198,7 @@ export function ContractStatement({
             ))
           : null}
         {/* #5093: with a credit the rows must add up here, so the sum stands first even where the head says it */}
-        {hideContract ? (st.credit !== 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
+        {hideContract ? (st.credit !== 0 || (back && backRows(back, "office").length > 0) || owed.cents > 0 ? row(t("inv.contract"), st.contract, false, "statement-sum") : null) : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
         {split ? (
           <View testID="statement-paid">{row(t("c5105.invPaid"), `${money(st.invoiced)} · ${money(st.paid)}`, false, "statement-invoiced")}</View>
         ) : (
@@ -206,7 +208,7 @@ export function ContractStatement({
           </>
         )}
         {/* #5093: «Оплачено» is money only; the credit is its own line, so the sum − paid − credit = left */}
-        {st.credit !== 0 ? row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit") : null}
+        {back ? backRows(back, "office").map((x) => <View key={x.word}>{row(t(x.word), x.cents, false, "statement-credit")}</View>) : st.credit === 0 ? null : row(t(creditWord(st.credit, "office")), creditText(st.credit, money), false, "statement-credit")}
         {split ? (st.toInvoice > 0 ? row(t("c5105.notBilled"), st.toInvoice, false, "statement-to-invoice") : null) : null}
         {split || buttonSays ? null : <Divider />}
         {/* #5105: the job card's sum says what is left in whole dollars — the row stands only for cents it cannot say */}

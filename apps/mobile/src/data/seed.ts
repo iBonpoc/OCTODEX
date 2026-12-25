@@ -412,8 +412,9 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
     // #3867: one closed credit note the layouts run opens (08-layouts) — of a client no spec reads (c6) and of no live job, so no
     // job's sum, «осталось выставить» or «Требует внимания» moves
     creditNotes: [
-      { id: "cn-demo-1", number: "CN-0001", customerId: "c6", jobId: "j-demo-cn", changeOrderId: "co-demo-cn", amountCents: 12000, taxCents: 0, refundedCents: 12000, appliedCents: 0, autoCredit: false, status: "closed", createdAt: daysAgo(6) },
+      { id: "cn-demo-1", number: "CN-0001", customerId: "c6", jobId: "j-demo-cn", changeOrderId: "co-demo-cn", amountCents: 12000, taxCents: 0, refundedCents: 12000, refundSentCents: 0, payBack: false, appliedCents: 0, autoCredit: false, status: "closed", createdAt: daysAgo(6) },
     ],
+    creditRefunds: [{ id: "cr-demo-1", creditNoteId: "cn-demo-1", amountCents: 12000, method: "cash", sent: false, at: daysAgo(5), createdBy: "m-alex" }],
     creditApplications: [],
     purchaseOrders: [
       {

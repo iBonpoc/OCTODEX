@@ -187,7 +187,7 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(fresh).toMatchObject({ jobId: job.id, kind: "progress", totalCents: 45000, paidCents: 0 });
     expect(fresh.sentAt).toBeTruthy();
     // the client's language (the demo's client — the company's en): «Extra work #N», never «CO-0001»; no estimate — no «to estimate»
-    expect(fresh.title).toMatch(/^Extra work #\d+$/);
+    expect(fresh.title).toMatch(/^Change order #\d+$/);
   });
   it("С16 (#3865). ДАНО итоговый не оплачен, но просрочен. КОГДА +$450.00. ТОГДА итоговый не растёт (не «вырос и сразу просрочен»), новый счёт", async () => {
     const r = await open((d) => {

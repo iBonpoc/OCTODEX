@@ -74,7 +74,7 @@ export function SideNav() {
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingHorizontal: space[2], gap: space[1], alignItems: open ? "stretch" : "center" }}>
         {/* GoRix on top (DS §18.2): the mark, no word; it opens «О приложении». The menu's «＋» is yellow — the dot is ink */}
-        <Press onPress={() => router.push("/settings")} visibleHeight={size.iconLg} accessibilityRole="button" accessibilityLabel={t("brand.side.about")} testID="side-brand">
+        <Press onPress={() => router.push("/settings/profile")} visibleHeight={size.iconLg} accessibilityRole="button" accessibilityLabel={t("brand.side.about")} testID="side-brand">
           <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[2] }}>
             <BrandMark size={size.iconLg} screenHasPrimary />
           </View>
@@ -117,7 +117,7 @@ export function SideNav() {
           <Item icon="home2" label={companyName ?? t("people.switch.title")} open={open} onPress={openCompanies} hideLabel={!open} testID="side-company-switch" />
         </View>
       ) : null}
-      {/* profile → «Профиль и аккаунт» (spec 26) */}
+      {/* profile → «Профиль и настройки» (spec 87) */}
       <Press
         testID="side-profile"
         onPress={() => jumpToSection("/settings/profile")}

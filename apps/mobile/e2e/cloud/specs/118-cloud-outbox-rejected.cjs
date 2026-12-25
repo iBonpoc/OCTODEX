@@ -2,7 +2,7 @@
  * e2e 118 — a money change the server refused does not vanish silently, against a real Supabase (docs/specs/23 §3,
  * decision of the director 07.11; rule 6). The server's answer is replaced in the browser (page.route), the rest is the
  * real stack: an expense queued with four refusals already gets its fifth (403 / 42501) → it leaves the outbox, and
- * - «Профиль и аккаунт» shows the card «Расход не записан на сервере» (our own words, not the server's English text);
+ * - «Профиль и настройки» shows the card «Расход не записан на сервере» (our own words, not the server's English text);
  * - «Требует действия» has it first in «Разобрать» (by testID) and on «Главная»; «Открыть» opens the record;
  * - «Понятно» in «Разобрать» takes it away from both.
  */
@@ -32,7 +32,7 @@ exports.run = async (h, { seed }) => {
 
   // the card itself, not the section title (CHECKS §9 №3)
   for (let i = 0; i < 40 && (await p.getByTestId("rejected-q-rej").count()) === 0; i++) await p.waitForTimeout(500);
-  h.expect((await p.getByTestId("rejected-q-rej").count()) > 0, "the refused expense is a card in «Профиль и аккаунт»");
+  h.expect((await p.getByTestId("rejected-q-rej").count()) > 0, "the refused expense is a card in «Профиль и настройки»");
   const card = await p.getByTestId("rejected-q-rej").last().innerText();
   h.expect(/Расход не записан на сервере/.test(card) && /\$43\.21/.test(card), `what it was and its amount (${card})`);
   h.expect(!/row-level|violates/.test(card), "our own words, not the server's English text");

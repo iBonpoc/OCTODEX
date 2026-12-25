@@ -10,8 +10,8 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, creditWord, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
+import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
@@ -73,7 +73,6 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
   // and an older final with no kind lists its «less» lines as a final
   const jobInvoices = inv.jobId ? contractInvoices(db, inv.jobId) : [];
   const st = job ? contractStatement(job.amountCents, jobInvoices, jobCreditCents(db, job.id)) : null;
-  const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
   // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one line
   const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
@@ -87,14 +86,15 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
       );
     rows.push({ kind: "tot", cells: [esc(`${t("inv.parts.total")}: ${job!.title}`), money(st.contract)] });
   } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [esc(`${t("inv.contract")}: ${job.title}`), money(st.contract)] });
-  if (inv.kind === "final" || inv.kind === undefined) {
+  if (job) {
+    // #5140: the invoices before it and the credit — without the credit's line the rows do not add up to the total (finalLess, the screen the
+    // same). The word and the sign as everywhere (#5093)
+    // #5161: with the parts above and rows that do not give this invoice (a change order's own invoice was voided) — the parts alone, as the
+    // screen: never an arithmetic that comes to another sum
+    const less = finalLess(db, inv, job);
+    const { prior, creditCents: credit } = less.adds || !hasChangeOrderParts(parts) ? less : { ...less, prior: [], creditCents: 0 };
     for (const i of prior) rows.push({ kind: "out", cells: [esc(`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim()), `−${money(i.totalCents)}`] });
-    // #5140: the credit notes bill the job back (contractStatement), so that much was billed again — without the line the rows do not
-    // add up to the total. The word and the sign as everywhere (#5093). Never more than what the rows lack: a note may answer an
-    // invoice sent after this final, which is not among its rows
-    const lacks = st ? sumCents([inv.totalCents, -st.contract, ...prior.map((i) => i.totalCents)]) : 0;
-    const credit = job ? Math.min(jobCreditCents(db, job.id), lacks) : 0;
-    if (credit > 0) rows.push({ cells: [esc(t(creditWord(-credit, "client"))), creditText(-credit, money)] });
+    if (credit > 0) rows.push({ cells: [esc(t(less.word)), creditText(-credit, money)] });
   }
   if (!rows.length) rows.push({ cells: [esc(inv.title || t(kindKey(inv))), money(inv.totalCents)] });
   return rows;
@@ -306,12 +306,9 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
   const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
   const pay = v.pay
     ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
-      // #5093: the credit is its own line, so the lines add up: the new total − paid − credit = left
-      creditRows(v, "client").map((x) => `<div>${esc(`${t(x.word)} ${creditText(x.cents, money)}`)}</div>`).join("") +
-      // waiting: what is left counts this change order too — «if you approve», as the total above it (crm review #4918 PR Б)
-      `<div class="b">${esc(t(v.pending ? "doc.co.leftIf" : "doc.co.left", { amount: money(v.pay.leftCents) }))}</div>` +
-      (v.pay.creditDueCents > 0 ? `<div class="b">${esc(v.pay.earlierCredit || v.pay.next ? `${t(creditDueKey({ pending: v.pending, pay: v.pay }, "client"))} ${money(v.pay.creditDueCents)}` : t(v.pending ? "doc.co.creditDueIf" : "doc.co.creditDue", { amount: money(v.pay.creditDueCents) }))}</div>` : "") +
-      (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
+      // #5093, #5161: what became of the credit, then what is left (waiting — «if you approve», as the total above it): the card's lines
+      payRows(v, "client", money).map((x) => `<div${x.key === "credit" ? "" : ' class="b"'}>${esc(`${t(x.word)} ${x.text}`)}</div>`).join("") +
+      (creditThen(v) ? `<div class="s">${esc(t(creditThenKey(v, "client")))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
   const NUM = "\u0000";
@@ -430,16 +427,18 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
       [
         // the sum starts from the credit: credit − refunded − applied = remaining, read down the column
         { label: t("cn.doc.amount"), value: docMoney(n.amountCents) },
-        ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
+        // #5161: handed over and sent apart, when known
+        ...backRows(noteBack(n), "client").map((x) => ({ label: t(x.word), value: docMoney(x.cents) })),
         ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
-        { label: t("doc.cn.left"), value: docMoney(left), grand: true },
+        // #5161: «to the next invoice» is not money to give back
+        { label: t(n.autoCredit ? "c5161.doc.remaining" : "doc.cn.left"), value: docMoney(left), grand: true },
       ],
-      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"))}</div>` : "",
+      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : n.payBack ? t("c5161.doc.payBack") : t("cn.doc.owed"))}</div>` : "",
     ),
   );
   return sheetPage({
     lang: opts.lang,
-    kind: t("cn.title"),
+    kind: t("cn.doc.title"),
     number: n.number,
     dateLine: t("doc.cn.issuedOn", { date: docDay(n.createdAt) }),
     company,
@@ -452,15 +451,16 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
 export function creditNoteMessage(n: CreditNote, company: PortalData["company"], lang: DocLang): { text: string; subject: string } {
   const t = tFor(lang);
   const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
+  // #5161: each part its own sentence; nothing credited is not said; «to the next invoice» — said
+  const parts = [
+    t("cn.sendText", { company: company.name, number: n.number, amount: docMoney(n.amountCents) }),
+    ...backRows(noteBack(n), "client").map((x) => `${t(x.word)} ${docMoney(x.cents)}.`),
+    ...(n.appliedCents ? [`${t("c5161.msg.applied", { amount: docMoney(n.appliedCents) })}.`] : []),
+    ...(left ? [`${t(n.autoCredit ? "c5161.msg.remaining" : "c5161.msg.left", { amount: docMoney(left) })}.`] : []),
+    ...(left && n.autoCredit ? [`${t("cn.doc.next")}.`] : left && n.payBack ? [`${t("c5161.doc.payBack")}.`] : []),
+  ];
   return {
-    text: t("cn.sendText", {
-      company: company.name,
-      number: n.number,
-      amount: docMoney(n.amountCents),
-      refunded: docMoney(n.refundedCents),
-      applied: docMoney(n.appliedCents),
-      left: docMoney(left),
-    }),
-    subject: `${t("cn.title")} ${n.number}`.trim(),
+    text: parts.join(" "),
+    subject: `${t("cn.doc.title")} ${n.number}`.trim(),
   };
 }

@@ -22,8 +22,7 @@ import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
-import { creditText } from "@/features/contractKind";
-import { changeOrderJobTotal, creditDueKey, creditRows, creditThen, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -38,6 +37,9 @@ import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
+
+/** #5161: the lines under «Оплачено» — what became of the credit, what is left to pay, what is left to give back */
+const PAY_ROW = { credit: { id: "co-job-credited", icon: "receipt" }, left: { id: "co-job-left", icon: "wallet" }, due: { id: "co-job-credit", icon: "clients" } } as const;
 
 export default function ChangeOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -260,15 +262,15 @@ export default function ChangeOrderScreen() {
             {showsPay(jobTotal) ? (
               <>
                 <GroupRow compact testID="co-job-paid" lead={{ icon: "payment" }} title={t("chg.tot.paid")} value={money(jobTotal.pay.paidCents)} />
-                {creditRows(jobTotal, "office").map((x) => <GroupRow key={x.word} compact wrap testID="co-job-credited" lead={{ icon: "receipt" }} title={t(x.word)} value={creditText(x.cents, money)} />)}
-                <GroupRow compact wrap testID="co-job-left" lead={{ icon: "wallet" }} title={t(jobTotal.pending ? "chg.tot.leftIf" : "chg.tot.left")} value={money(jobTotal.pay.leftCents)} />
-                {jobTotal.pay.creditDueCents > 0 ? <GroupRow compact wrap testID="co-job-credit" lead={{ icon: "clients" }} title={t(creditDueKey(jobTotal, "office"))} value={money(jobTotal.pay.creditDueCents)} /> : null}
+                {payRows(jobTotal, "office", money).map((x) => (
+                  <GroupRow key={x.word} compact wrap testID={PAY_ROW[x.key].id} lead={{ icon: PAY_ROW[x.key].icon }} title={t(x.word)} value={x.text} />
+                ))}
               </>
             ) : null}
           </ListGroup>
           {creditThen(jobTotal) ? (
             <View testID="co-job-credit-then">
-              <T v="caption" tone="mut">{t("c5093.then.office")}</T>
+              <T v="caption" tone="mut">{t(creditThenKey(jobTotal, "office"))}</T>
             </View>
           ) : null}
           {/* the document's number never breaks at its hyphen («INV-» / «0102»): a word joiner after it, as the PDF's .nw */}
