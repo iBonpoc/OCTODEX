@@ -90,6 +90,18 @@ SQL
     insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
       (tst.co_id('999', 'b2'), tst.co_id('999', '01'), 'T799-STAGE', tst.co_id('999', '21'), tst.co_id('999', '31'), 'progress', 'sent', 100000, 100000, now());
     set session_replication_role = origin;"
+  # T800 (#5161): a job's money is one for its notes and its refunds. $3,000.00 paid, a note of $500.00, +$800.00 not billed; an open invoice of another job
+  for k in 800 801; do
+    echo "select tst.t800_fix('$k'); reset request.jwt.claim.sub; select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000);"
+  done
+  # …two notes: with $600.00 left; as they are
+  echo "select tst.t800_two('804'); select tst.cn_approve('804', 'a4', 80000); select tst.t800_refund('804', 240000, 'r804'); select tst.t800_two('805'); reset request.jwt.claim.sub;"
+  for k in 804 805; do echo "select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000), tst.t800_inv('$k', 'b4', '33', 'standalone', 50000);"; done
+  # …a stage paid by another job's note, and a note of its own
+  for k in 806 807; do
+    echo "select tst.t800_fix('$k'); select tst.t800_inv('$k', 'b5', '32', 'progress', 50000), tst.t800_inv('$k', 'b6', '33', 'progress', 40000);
+      select tst.t800_apply('$k', 'b5', 50000); select tst.t800_note('$k', '9', '32', 40000); reset request.jwt.claim.sub;"
+  done
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
   for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
@@ -243,8 +255,29 @@ race credit-then-visit "select 1 from public.invoices where id = tst.co_id('999'
   "(select applied_cents = 50000 from public.credit_notes where job_id = tst.co_id('999', '31')) and (select (paid_cents, credited_cents) = (31000::bigint, 1000::bigint) from public.invoices where id = tst.co_id('999', 'b2'))" & pids+=($!)
 race invoice-then-refund "$(send 899) $(hold invoice-then-refund)" "$(give 899)" ok credit_note \
   "(select (refunded_cents, applied_cents, status) = (0::bigint, 50000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('899', '31')) and (select credited_cents = 50000 from public.invoices where id = tst.co_id('899', 'b2'))" & pids+=($!)
+# T800 (#5161): the refund first — the credit sees no money; the credit first — the refund is no more than what is left
+own() { echo "select tst.co_as('$1', '11'); set role authenticated; $2 reset role;"; }
+back() { own "$1" "select public.refund_record(tst.t800_pay('$1'), 300000, 'other', 'x', 'key-t800-r$1');"; }
+credit() { own "$1" "select public.credit_note_apply($2, tst.co_id('$1', '$3'), $4);"; }
+void() { own "$1" "update public.invoices set status = 'void', void_reason = 'x' where id = tst.co_id('$1', '$2');"; }
+race refund-then-credit "$(back 800) $(hold refund-then-credit)" "$(credit 800 "(tst.cn_of('800')).id" b3 50000)" ok credit_note_above_job_money \
+  "tst.t800m('800') = 0 and tst.t799n('800') = '(0,50000,open)'" & pids+=($!)
+race credit-then-refund "$(credit 801 "(tst.cn_of('801')).id" b3 50000) $(hold credit-then-refund)" "$(back 801)" ok refund_credited_elsewhere \
+  "tst.t800m('801') = 250000 and tst.t799n('801') = '(50000,0,closed)'" & pids+=($!)
+# two notes of one job into two invoices: together no more than its money
+race two-notes "$(credit 804 "(tst.cn_of('804')).id" b3 50000) $(hold two-notes)" "$(credit 804 "tst.t800_second('804')" b4 50000)" ok credit_note_above_job_money \
+  "tst.t800m('804') = 10000" & pids+=($!)
+# one note is credited while the other is given back: one order of locks, both go through
+race credit-and-give-back "$(credit 805 "(tst.cn_of('805')).id" b3 50000) $(hold credit-and-give-back)" \
+  "$(own 805 "select public.credit_note_refund(tst.t800_second('805'), tst.t800_pay('805'), 50000, 'x', 'key-t800-r805');")" ok ok \
+  "tst.t800m('805') = 200000 and (select bool_and(status = 'closed') from public.credit_notes where job_id = tst.co_id('805', '31'))" & pids+=($!)
+# the invoice that brought the credit is voided while the job's own note goes on, and the other way round
+race void-then-credit "$(void 806 b5) $(hold void-then-credit)" "$(credit 806 "tst.co_id('806', 'c9')" b6 40000)" ok credit_note_above_job_money \
+  "tst.t800m('806', '32') = 0 and tst.t800m('806') = 300000" & pids+=($!)
+race credit-then-void "$(credit 807 "tst.co_id('807', 'c9')" b6 40000) $(hold credit-then-void)" "$(void 807 b5)" ok 'already credited elsewhere' \
+  "tst.t800m('807', '32') = 10000" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118, T789, T790, T791, T798, T799 the races of a lead, its client, its visits and of a credit note: no deadlock ok'
+echo 'T4841, T5118, T789, T790, T791, T798, T799, T800 the races of a lead, its client, its visits and of a credit note: no deadlock ok'
