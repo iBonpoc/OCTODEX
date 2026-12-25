@@ -7,10 +7,11 @@
 import { contractStatement, invoiceOwes, sumCents, visitParts } from "@octo/estimating-engine";
 import { findJob } from "@/data/jobs";
 import type { DB, Invoice, Job, Visit } from "@/data/types";
-import { contractInvoices, jobCreditCents } from "@/features/contractKind";
+import { contractInvoices, jobCreditCents, type CreditsDb } from "@/features/contractKind";
+import { nextInvoiceCredit } from "@/features/payments/creditNote";
 import { isAssigned } from "@/features/schedule";
 
-type D = Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments">;
+type D = Pick<DB, "jobs" | "invoices"> & Pick<Partial<DB>, "pendingPayments" | "properties"> & CreditsDb;
 
 /** a part of «К оплате»: an invoice issued, or (none) the rest of the job that a new final bills */
 export interface VisitDuePart {
@@ -18,6 +19,8 @@ export interface VisitDuePart {
   rest: boolean;
   invoice?: Invoice;
   amountCents: number;
+  /** #5161 part 4: the refund the new final takes off itself — its total is `amountCents` + this */
+  creditCents?: number;
 }
 
 export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
@@ -27,9 +30,16 @@ export function visitDueParts(db: D, v: Pick<Visit, "jobId">): VisitDuePart[] {
   const invoices = db.invoices.filter((i) => i.jobId === job.id);
   const pendingOf = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
   const parts = visitParts(sumCents([job.amountCents, -(job.overbilledCents ?? 0)]), invoices.map((i) => ({ ...i, void: i.status === "void", pendingCents: pendingOf(i.id) })), (job.billedBackCents ?? 0) + jobCreditCents(db, job.id));
+  // #5161 part 4: the final this payment makes takes the refund not given back yet (a tech has no notes here: his sum comes ready, visit_dues)
+  const customerId = job.customerId ?? db.properties?.find((p) => p.id === job.propertyId)?.customerId;
+  const part = (p: (typeof parts)[number]): VisitDuePart => {
+    const credit = p.into === "new" && customerId ? nextInvoiceCredit(db, { customerId, jobId: job.id }, p.amountCents).cents : 0;
+    return { rest: p.into !== "invoice", ...(p.index === undefined ? {} : { invoice: invoices[p.index]! }), amountCents: sumCents([p.amountCents, -credit]), ...(credit > 0 ? { creditCents: credit } : {}) };
+  };
   // the deposit is read first, whatever order the invoices came in
   return parts
-    .map((p): VisitDuePart => ({ rest: p.into !== "invoice", ...(p.index === undefined ? {} : { invoice: invoices[p.index]! }), amountCents: p.amountCents }))
+    .map(part)
+    .filter((p) => p.amountCents > 0)
     .sort((a, b) => Number(b.invoice?.kind === "deposit") - Number(a.invoice?.kind === "deposit"));
 }
 
@@ -68,6 +78,7 @@ export function withVisitDues<T extends D & Pick<Partial<DB>, "cancelledJobs">>(
   const db = withHiddenSums(read, rows ?? []);
   if (!rows?.length) return db;
   const back = new Map<string, number>();
+  const over = new Map<string, number>();
   const pending: NonNullable<DB["pendingPayments"]> = [];
   for (const r of rows) {
     if (r.invoice_id === null) {
@@ -76,14 +87,18 @@ export function withVisitDues<T extends D & Pick<Partial<DB>, "cancelledJobs">>(
       // not by `toInvoice`: it stops at 0, and after a credit note the job may be below what is billed
       const more = r.amount_cents - (job.amountCents - contractStatement(job.amountCents, contractInvoices(db, job.id)).invoiced);
       if (more > 0) back.set(job.id, more);
+      // #5161 part 4: less than is not billed — a refund (of another job too) comes off the final he makes
+      else if (more < 0) over.set(job.id, -more);
     } else {
       const inv = db.invoices.find((i) => i.id === r.invoice_id && !i.amountHidden);
       const onWay = inv ? invoiceOwes(inv) - r.amount_cents : 0;
       if (inv && onWay > 0) pending.push({ id: `visit-due-${inv.id}`, invoiceId: inv.id, amountCents: onWay, method: "ach", at: "" });
     }
   }
-  if (!back.size && !pending.length) return db;
-  const jobs = back.size ? db.jobs.map((j): Job => (back.has(j.id) ? { ...j, billedBackCents: back.get(j.id)! } : j)) : db.jobs;
+  if (!back.size && !over.size && !pending.length) return db;
+  const jobs = back.size || over.size
+    ? db.jobs.map((j): Job => (back.has(j.id) ? { ...j, billedBackCents: back.get(j.id)! } : over.has(j.id) ? { ...j, overbilledCents: over.get(j.id)! } : j))
+    : db.jobs;
   // the tech's own rows of the same invoices are inside the server's sum already
   const of = new Set(pending.map((p) => p.invoiceId));
   return { ...db, jobs, pendingPayments: [...(db.pendingPayments ?? []).filter((p) => !of.has(p.invoiceId)), ...pending] };

@@ -100,11 +100,11 @@ function withoutSums(d: DB): DB {
     const own = d.invoices.filter((i) => i.jobId === j.id);
     for (const p of visitDueParts({ ...d, jobs: [j] }, { jobId: j.id })) rows.push({ job_id: j.id, invoice_id: p.invoice?.id ?? null, amount_cents: p.amountCents });
     // billed above its sum: an extra signed later covers that first
-    const over = sumCents([contractStatement(j.amountCents, contractInvoices(d, j.id)).invoiced, -(j.billedBackCents ?? 0), -jobCreditCents(d, j.id), -j.amountCents]);
+    const over = sumCents([contractStatement(j.amountCents, contractInvoices(d, j.id)).invoiced, -(j.billedBackCents ?? 0), -jobCreditCents(d, j.id), -j.amountCents, j.overbilledCents ?? 0]);
     if (over > 0 && !own.some((i) => i.kind === "final")) rows.push({ job_id: j.id, invoice_id: null, amount_cents: -over });
   }
   const job = ({ billedBackCents: _b, contractTaxCents: _t, ...j }: Job): Job => ({ ...j, amountCents: 0, amountHidden: true });
-  const invoice = ({ creditedCents: _c, subtotalCents: _s, taxCents: _t, taxMode: _m, paidAt: _p, voidReason: _v, ...i }: Invoice): Invoice => ({
+  const invoice = ({ creditedCents: _c, creditHereCents: _h, subtotalCents: _s, taxCents: _t, taxMode: _m, paidAt: _p, voidReason: _v, ...i }: Invoice): Invoice => ({
     ...i, totalCents: 0, paidCents: 0, amountHidden: true, ...((d.pendingPayments ?? []).some((p) => p.invoiceId === i.id) ? { onItsWay: true as const } : {}), payState: invoiceState({ totalCents: i.totalCents, paidCents: i.paidCents }),
   });
   const hidden: DB = {

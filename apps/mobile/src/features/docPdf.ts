@@ -378,9 +378,14 @@ export function invoicePageToken(db: Pick<DB, "jobs" | "estimates">, inv: Pick<I
   return e.token && !e.linkRevokedAt ? e.token : undefined;
 }
 
-/** SMS / email text for an invoice — in the CLIENT's language (rule 7); `link` — the client page of the invoice (#2017). */
-export function invoiceMessage(db: DB, inv: Invoice, company: PortalData["company"], lang: DocLang, link?: string): { text: string; subject: string } {
+/** SMS / email text for an invoice — in the CLIENT's language (rule 7); `link` — the client page of the invoice (#2017). `notSure` — the server
+ *  has not said yet what is due of it (creditNote.ts dueNotSure, #5161): no sum in the text. */
+export function invoiceMessage(db: DB, inv: Invoice, company: PortalData["company"], lang: DocLang, link?: string, notSure = false): { text: string; subject: string } {
   const t = tFor(lang);
+  if (notSure) {
+    const text = t("c5161.next.msg", { company: company.name, date: docDay(inv.dueDate) });
+    return { text: link ? `${text} ${t("invMsg.payLink", { link })}` : text, subject: t("inv.title") };
+  }
   const how = paymentHow(db, t);
   const balance = invoiceOwes(inv);
   const params = { company: company.name, number: inv.number ?? "", amount: docMoney(balance), date: docDay(inv.dueDate), how };

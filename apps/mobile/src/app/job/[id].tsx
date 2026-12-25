@@ -18,6 +18,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { expenseTitle } from "@/features/expenseAmount";
 import { ContractStatement } from "@/features/ContractStatement";
+import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { AccessNote } from "@/ui/accessNote";
 import { PeopleSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { useDayWord } from "@/features/useDayWord";
@@ -871,6 +872,9 @@ export default function JobScreen() {
   const current: JobSectionKey = keys.includes(asked) ? asked : "overview";
   const body = current === "visits" ? visitsSection : current === "money" ? moneySection : current === "files" ? photosSection : current === "history" ? historySection : overview;
 
+  // #5161: «Счёт на остаток» is on this screen (the step or «⋯») — what comes off it; on «Деньги» the statement says it already
+  const restCredit = restShown && !foreign && (look === "line" || current !== "money") ? <NextInvoiceCredit jobId={j.id} amountCents={rest} /> : null;
+
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
   const cardBar = footerOn ? (
     <CardBar
@@ -928,7 +932,14 @@ export default function JobScreen() {
         subtitle={fact}
         statusLine
         subtitleAside={<Button testID="job-pdf" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void workOrder()} />}
-        now={lateCard}
+        now={
+          lateCard || restCredit ? (
+            <>
+              {lateCard}
+              {restCredit}
+            </>
+          ) : null
+        }
         contact={look === "line" || footerOn ? undefined : contact}
         cardBar={cardBar}
         summary={look === "line" ? undefined : summary}

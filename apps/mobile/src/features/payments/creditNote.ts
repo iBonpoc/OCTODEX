@@ -5,10 +5,10 @@
  * queued); the demo's own notes follow the same rules here (the engine's creditRefundLimit / creditApplyLimit).
  */
 import { paidAtIn } from "@/features/invoicePaidAt";
-import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, sumCents } from "@octo/estimating-engine";
+import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, nextInvoiceDeduct, sumCents } from "@octo/estimating-engine";
 import type { CreditApplication, CreditNote, CreditRefund, Invoice, Payment, PaymentMethod } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import { backRows, noteBack } from "@/features/contractKind";
+import { backRows, creditsAhead, noteBack, type CreditsDb } from "@/features/contractKind";
 import { mayRefund, refundable, viaStripe } from "./refund";
 
 export type CreditNoteError =
@@ -233,12 +233,63 @@ export function applyCreditToInvoice(
   if (n.status !== "open") return { ok: false, error: "credit_note_closed" };
   const max = creditApplyLimit(creditLeft(n), invoiceOwes(inv));
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > max) return { ok: false, error: "credit_note_above_remaining" };
+  return { ok: true, ...putCredit(db, n, inv, amountCents, id, at) };
+}
+
+type CreditDb = { invoices: Invoice[]; payments?: Payment[]; creditNotes?: CreditNote[]; creditApplications?: CreditApplication[] };
+
+/** the credit itself, checked by the caller: a row of it, the note less by it, the invoice paid by it */
+function putCredit(db: CreditDb, n: CreditNote, inv: Invoice, amountCents: number, id: string, at: string): { invoices: Invoice[]; creditNotes: CreditNote[]; creditApplications: CreditApplication[] } {
   const creditApplications = [...(db.creditApplications ?? []), { id, creditNoteId: n.id, invoiceId: inv.id, amountCents, createdAt: at }];
   const next = { ...inv, paidCents: sumCents([inv.paidCents, amountCents]), creditedCents: sumCents([inv.creditedCents ?? 0, amountCents]) };
   return {
-    ok: true,
     invoices: db.invoices.map((i) => (i.id === inv.id ? { ...next, paidAt: paidAtIn({ payments: db.payments ?? [], creditApplications }, next) } : i)),
     creditNotes: (db.creditNotes ?? []).map((x) => (x.id === n.id ? sync(x, x.refundedCents, sumCents([x.appliedCents, amountCents])) : x)),
     creditApplications,
   };
 }
+
+/** #5161 part 4: what an invoice of `amountCents` on this job takes by itself when it is issued (spec 82 §15.9а; the engine's nextInvoiceDeduct) —
+ *  what the office sees before it, the demo does and the visit counts by */
+export function nextInvoiceCredit(
+  db: CreditsDb,
+  of: { customerId: string; jobId: string },
+  amountCents: number,
+): { parts: { creditNoteId: string; amountCents: number }[]; cents: number } {
+  const notes = creditsAhead(db).creditNotes.filter((n) => n.customerId === of.customerId);
+  const parts = nextInvoiceDeduct(notes, of.jobId, amountCents).map((x) => ({ creditNoteId: x.id, amountCents: x.cents }));
+  return { parts, cents: sumCents(parts.map((p) => p.amountCents)) };
+}
+
+/** the invoice just issued takes its credit. The demo — the notes and the rows with it (the rule, not a person's act: no role asked); the
+ *  cloud — only the invoice shows what will be due: its notes and rows come from the server */
+export function withNextCredit<T extends CreditDb & CreditsDb>(db: T, invoiceId: string, demo: boolean, newId: () => string, at: string): T {
+  const inv = db.invoices.find((i) => i.id === invoiceId);
+  if (!inv) return db;
+  const plan = nextInvoiceCredit(db, inv, invoiceOwes(inv));
+  if (plan.cents <= 0) return db;
+  if (!demo) {
+    const next = { ...inv, paidCents: sumCents([inv.paidCents, plan.cents]), creditedCents: sumCents([inv.creditedCents ?? 0, plan.cents]), creditHereCents: plan.cents };
+    return { ...db, invoices: db.invoices.map((i) => (i.id === inv.id ? next : i)) };
+  }
+  let cur = db;
+  for (const p of plan.parts) cur = { ...cur, ...putCredit(cur, cur.creditNotes!.find((n) => n.id === p.creditNoteId)!, cur.invoices.find((i) => i.id === inv.id)!, p.amountCents, newId(), at) };
+  return cur;
+}
+
+/** the demo's void: the invoice's credits go back to their notes — open again, the office's choices as they were (the server's t43) */
+export function withCreditsBack<T extends CreditDb>(db: T, invoiceId: string): T {
+  const gone = (db.creditApplications ?? []).filter((a) => a.invoiceId === invoiceId);
+  if (!gone.length) return db;
+  const back = (n: CreditNote) => sumCents(gone.filter((a) => a.creditNoteId === n.id).map((a) => a.amountCents));
+  return {
+    ...db,
+    creditNotes: (db.creditNotes ?? []).map((n) => (back(n) > 0 ? sync(n, n.refundedCents, sumCents([n.appliedCents, -back(n)])) : n)),
+    creditApplications: (db.creditApplications ?? []).filter((a) => a.invoiceId !== invoiceId),
+  };
+}
+
+/** #5161 part 4: an invoice the server has not answered (no number yet) that a refund is taken off: what is due is this phone's count — the
+ *  client is told no sum till the server's. The demo has no server: always sure */
+export const dueNotSure = (db: CreditsDb, inv: Invoice, mode: "cloud" | "demo"): boolean =>
+  mode === "cloud" && !inv.number && ((inv.creditHereCents ?? 0) > 0 || nextInvoiceCredit(db, inv, invoiceOwes(inv)).cents > 0);

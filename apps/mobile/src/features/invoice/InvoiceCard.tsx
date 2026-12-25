@@ -26,6 +26,7 @@ import { propertyTitle } from "@/features/properties";
 import { useVoidInvoice } from "@/features/invoice/VoidInvoice";
 import { initialsOf, invoiceStep } from "@/features/invoice/moneySummary";
 import { useInvoiceRemind } from "@/features/invoice/useRemind";
+import { dueNotSure } from "@/features/payments/creditNote";
 import { PaySheet } from "@/features/payments/PaySheet";
 import { Button } from "@/ui/controls";
 import { GroupRow, GroupedList, ListGroup } from "@/ui/groupedList";
@@ -110,7 +111,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // #5062: the invoice (its PDF and the message that brings it) keeps the language it went in; a reminder is a new message
   const lang = invoiceLanguage(db, inv);
   const remindLang = invoiceRemindLanguage(db, inv);
-  const msg = () => invoiceMessage(db, inv, company, lang, link);
+  // #5161: a refund comes off it and the server has not answered yet — the client is told no sum, the card says it is not final
+  const notSure = dueNotSure(db, inv, store.mode);
+  const msg = () => invoiceMessage(db, inv, company, lang, link, notSure);
   // #1883 C-18: a window that did not open says so (it was silent)
   const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
   const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
@@ -163,9 +166,10 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
     const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
     const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
-    const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
+    const again = invoiceMessage(db, inv, company, remindLang, link, notSure);
+    const full = notSure ? again.text : link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
     // #1883 C-18: logged only once the window opened; no «Вернуть»: the message has left by the phone's own app (rule 5)
-    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, invoiceMessage(db, inv, company, remindLang, link).subject, full),
+    void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, again.subject, full),
       () => {
         store.remindInvoice(inv.id, ch);
         toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
@@ -281,6 +285,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
           paid && inv.paidAt ? t("c5105.paidOn", { when: day(inv.paidAt) }) : undefined,
           // no step (sales with no way to write) — no bar and no line under a step: the due day stands here
           !paid && !main ? t("card.hint.due", { date: due }) : undefined,
+          notSure && !noPrice ? t("c5161.next.unsure") : undefined,
           !paid && !noPrice && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
         ]
           .filter(Boolean)

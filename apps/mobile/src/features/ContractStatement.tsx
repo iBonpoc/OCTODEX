@@ -24,6 +24,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { invoiceState } from "@/features/invoiceStatus";
 import { invoiceTitle } from "@/features/invoiceTitle";
+import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
@@ -246,6 +247,8 @@ export function ContractStatement({
         </ListGroup>
       ) : null}
       <VoidInvoiceCards list={(db.voidInvoices ?? []).filter((i) => i.jobId === jobId)} testPrefix="statement" />
+      {/* #5161: what comes off the rest by itself once it is billed — over the button that bills it */}
+      {billable ? <NextInvoiceCredit jobId={jobId} amountCents={st.toInvoice} /> : null}
       {split && billable && !hasFinal ? (
         <ListGroup>
           <ActionRow
@@ -314,6 +317,7 @@ export function ContractStatement({
               </T>
             </View>
           </RowView>
+          <NextInvoiceCredit jobId={jobId} amountCents={progress} inForm testID="next-credit-stage" />
           <Button
             label={t("inv.issue")}
             testID="statement-progress-issue"

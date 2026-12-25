@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
 import { invoicePageToken } from "@/features/docPdf";
 import { reminderMessage } from "@/features/invoiceRemind";
+import { dueNotSure } from "@/features/payments/creditNote";
 import { clientLink, openEmail, openSms } from "@/features/sendEstimate";
 import { useToast } from "@/ui/overlays";
 
@@ -29,7 +30,7 @@ export function useInvoiceRemind() {
   const text = (inv: Invoice) => {
     const company = companyForPortal(db, store.companyName ?? APP_NAME);
     const token = invoicePageToken(db, inv);
-    return reminderMessage(db, inv, company.name, invoiceRemindLanguage(db, inv), Date.now(), token ? clientLink(token) : undefined);
+    return reminderMessage(db, inv, company.name, invoiceRemindLanguage(db, inv), Date.now(), token ? clientLink(token) : undefined, dueNotSure(db, inv, store.mode));
   };
   const one = (inv: Invoice, channel?: "sms" | "email") => {
     const c = customer(inv);

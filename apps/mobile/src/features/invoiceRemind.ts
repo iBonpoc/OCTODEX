@@ -16,8 +16,14 @@ export function reminderMessage(
   lang: DocLang,
   now: number = Date.now(),
   link?: string,
+  /** #5161: what is due is not known yet (creditNote.ts dueNotSure) — no sum in the text */
+  notSure = false,
 ): { text: string; subject: string } {
   const t = tFor(lang);
+  if (notSure) {
+    const text = t("c5161.next.remind", { company: companyName, date: docDay(inv.dueDate) });
+    return { text: link ? `${text} ${t("invMsg.payLink", { link })}` : text, subject: t("mny.msg.subject", { number: "" }).trim() };
+  }
   // #2017: no «How to pay: —» — without Zelle or «checks payable to» the line is left out
   const how = paymentHow(db, t);
   const late = daysOverdue(inv, now);
