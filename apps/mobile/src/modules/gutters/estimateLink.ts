@@ -12,7 +12,7 @@ import { computeGutterParts, ENGINE_VERSION, GUTTER_PARTS_VERSION, type PartQty 
 import type { DocAttachPage } from "@/features/docPages";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
-import { estimateTitle, newDoc, uid } from "@/features/estimateDoc";
+import { estimateTitle, newDoc, titleToSave, uid } from "@/features/estimateDoc";
 import { SECTIONS_MAX, SECTION_TITLE_MAX } from "@octo/estimating-engine";
 import { moduleActive, type ModuleEstimateStore } from "../registry";
 import { leadEstimatePropertyId } from "@/features/access";
@@ -551,7 +551,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
     customerId: t.customerId,
     propertyId: t.propertyId,
     // #4495: an estimate named by its lines before (the title `estimateTitle` made of them, no one typed it) takes the module's title
-    title: e?.title && !(x.title && e.doc && e.title === estimateTitle(e.doc, x.fallbackTitle)) ? e.title : x.title ?? estimateTitle(doc, x.fallbackTitle),
+    title: e?.title && !(x.title && e.doc && e.title === estimateTitle(e.doc, x.fallbackTitle)) ? titleToSave(e.title, doc, x.fallbackTitle, e.doc) : x.title ?? estimateTitle(doc, x.fallbackTitle),
     doc,
     ...(t.leadId ? { leadId: t.leadId } : {}),
   });

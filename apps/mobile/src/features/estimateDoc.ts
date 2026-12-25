@@ -503,11 +503,26 @@ export function newToken(): string {
   return uid().replace(/-/g, "") + uid().replace(/-/g, "").slice(0, 8);
 }
 
-export function estimateTitle(doc: EstimateDoc, fallback: string): string {
-  const names = mainOption(doc).lines.filter((l) => l.name.trim() && !l.optional).map((l) => l.name.trim());
+const titleLines = (doc: EstimateDoc) => mainOption(doc).lines.filter((l) => l.name.trim() && !l.optional);
+const nameOf = (names: string[], fallback: string): string => {
   if (!names.length) return fallback;
   const s = names.slice(0, 3).join(", ");
   return names.length > 3 ? `${s} +${names.length - 3}` : s;
+};
+
+/** The client reads the title (/p/, PDF, the job and the invoice after it): a line hidden from the client never names it. */
+export const estimateTitle = (doc: EstimateDoc, fallback: string): string => nameOf(titleLines(doc).filter((l) => !markedHidden(l)).map((l) => l.name.trim()), fallback);
+
+/**
+ * The title to save: typed words stay. A name the app made of the lines (of this document or of the saved one, `before`) is made
+ * anew when a line is hidden — else the hidden line's name stayed in it.
+ */
+export function titleToSave(title: string, doc: EstimateDoc, fallback: string, before?: EstimateDoc): string {
+  const t = title.trim();
+  if (!t) return estimateTitle(doc, fallback);
+  if (!titleLines(doc).some(markedHidden)) return t;
+  const made = [doc, before].some((d) => d && (t === estimateTitle(d, "") || t === nameOf(titleLines(d).map((l) => l.name.trim()), "")));
+  return made ? estimateTitle(doc, fallback) : t;
 }
 
 export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } => !!e.doc?.options?.length;
