@@ -90,7 +90,9 @@ export interface PortalInvoiceMoney {
   /** given back through a credit note: the invoice stays closed by it, though the payment's row is net */
   refundedNoteCents: number;
   /** the money that came, the oldest first; amountCents — net of refundedCents (0 — all of it given back) */
-  payments: { at: string; method: PaymentMethod; methodLabel?: string; receiptNumber?: string; amountCents: number; refundedCents: number }[];
+  payments: { at: string; method: PaymentMethod; methodLabel?: string; receiptNumber?: string; amountCents: number; refundedCents: number;
+    /** of refundedCents — Stripe took it, the bank has not settled it yet */ refundOnWayCents: number;
+    /** the simulated card of a demo company: no money moved (#885) */ demo: boolean }[];
   credits: { at: string; amountCents: number }[];
 }
 
@@ -125,16 +127,17 @@ export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: st
   const day = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
   const pays = i.payments as Record<string, unknown>[];
   const credits = i.credits as Record<string, unknown>[];
-  if (!cents(i.credited) || !pays.every((p) => p && day(p.at) && cents(p.cents) && cents(p.refunded) && cents(p.refunded_note)) || !credits.every((c) => c && day(c.at) && cents(c.cents))) return undefined;
+  if (!cents(i.credited) || !pays.every((p) => p && day(p.at) && cents(p.cents) && cents(p.refunded) && cents(p.refunded_note) && cents(p.refund_on_way) && typeof p.demo === "boolean") || !credits.every((c) => c && day(c.at) && cents(c.cents))) return undefined;
   const text = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : undefined);
   return {
-    sentAt: i.sent_at ?? undefined,
-    closedAt: i.closed_at ?? undefined,
+    sentAt: day(i.sent_at) ? i.sent_at! : undefined,
+    closedAt: day(i.closed_at) ? i.closed_at! : undefined,
     creditedCents: i.credited!,
     refundedNoteCents: sumCents(pays.map((p) => p.refunded_note as number)),
     payments: pays.map((p) => ({
       at: p.at as string, method: paymentMethodFromDb(String(p.method ?? "")), methodLabel: text(p.method_label), receiptNumber: text(p.receipt_number),
       amountCents: p.cents as number, refundedCents: p.refunded as number,
+      refundOnWayCents: p.refund_on_way as number, demo: p.demo as boolean,
     })),
     credits: credits.map((c) => ({ at: c.at as string, amountCents: c.cents as number })),
   };
@@ -148,10 +151,10 @@ function invoiceMoneyLocal(db: DB, inv: Invoice): PortalInvoiceMoney {
   const beyond = inv.paidCents - credited - sumCents(pays.map((p) => p.amountCents));
   return {
     sentAt: inv.sentAt,
-    closedAt: inv.paidCents >= inv.totalCents ? (inv.paidAt ?? paidAtIn(db, inv)) : undefined,
+    closedAt: inv.totalCents > 0 && inv.paidCents >= inv.totalCents && beyond <= sumCents(pays.map((p) => p.refundedCents ?? 0)) ? (inv.paidAt ?? paidAtIn(db, inv)) : undefined,
     creditedCents: credited,
     refundedNoteCents: Math.max(0, Math.min(beyond, sumCents(pays.map((p) => p.refundedCents ?? 0)))),
-    payments: pays.map((p) => ({ at: p.at, method: p.method, methodLabel: p.methodLabel, receiptNumber: p.receiptNumber, amountCents: p.amountCents, refundedCents: p.refundedCents ?? 0 })),
+    payments: pays.map((p) => ({ at: p.at, method: p.method, methodLabel: p.methodLabel, receiptNumber: p.receiptNumber, amountCents: p.amountCents, refundedCents: p.refundedCents ?? 0, refundOnWayCents: 0, demo: p.reference === "stripe-simulated" })),
     credits: (db.creditApplications ?? []).filter((a) => a.invoiceId === inv.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((a) => ({ at: a.createdAt, amountCents: a.amountCents })),
   };
 }
@@ -227,7 +230,7 @@ export function fromRaw(r: Raw): PortalData {
       pendingCents: Number(r.pending?.[i.id] ?? 0) || 0,
       money: invoiceMoneyFromRaw(i),
     })),
-    companyToday: r.company_today ?? undefined,
+    companyToday: /^\d{4}-\d{2}-\d{2}$/.test(String(r.company_today)) ? r.company_today! : undefined,
   };
 }
 

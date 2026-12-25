@@ -1,10 +1,10 @@
 -- #5205: the client's page says what came of each invoice. It knew the total, «paid» and the due date only: a refund taken off an
 -- invoice read as money paid, and the invoice's PDF with its payments could not be made for the client.
 -- * app.client_invoice_money(invoice) — new, nobody's: `sent_at`; `credited` — how much of `paid` is a refund credited, not money;
---   `closed_at` — the day the last cent closed it (the same rule as `paid_at` of portal_change_order and features/invoicePaidAt.ts);
+--   `closed_at` — the day the last cent closed it, null when a part of `paid` has no record (as cloud/repo.ts and features/invoicePaidAt.ts);
 --   `payments` — the money that came: the day, the way, the name of an «Other» way, the receipt's number, `cents` (net of what was
 --   given back), `refunded`, and `refunded_note` — of it, given back through a credit note: the invoice stays closed by it
---   (app.recalc_invoice_payment). So paid = Σ cents + Σ refunded_note + credited. `credits` — each standing credit, its day and sum.
+--   (app.recalc_invoice_payment); `refund_on_way` — of it, taken by Stripe and not settled by the bank; `demo` — the simulated card. So paid = Σ cents + Σ refunded_note + credited. `credits` — each standing credit, its day and sum.
 --   Not money — not there: on its way (portal_estimate.pending has it), failed, returned by the bank, voided.
 --   Never: who took it, the fee, the reference (a check's number), an id of a payment or of Stripe, a dispute, a mark for the office,
 --   the reason, a credit note's number or id.
@@ -19,6 +19,12 @@ create function app.client_invoice_money(i public.invoices)
 returns jsonb language sql stable security definer set search_path = '' as $$
   with pay as (
     select p.received_at, p.method, p.method_label, p.receipt_number, p.amount_cents, p.refunded_cents, p.id,
+           -- the simulated card of a demo company (portal_pay): no money moved — the paper must say so, as the office's (#885)
+           coalesce(p.reference = 'stripe-simulated', false) as demo,
+           -- of what is given back — Stripe took it, the bank has not answered: it may still come back
+           least(p.refunded_cents, coalesce((select sum(r.amount_cents) from public.refunds r
+                                              where r.payment_id = p.id and r.company_id = p.company_id
+                                                and r.status = 'pending' and r.stripe_refund_id is not null), 0)) as on_way,
            -- what the recalc counts as still closing the invoice (the same sum as there)
            least(p.refunded_cents, coalesce((select sum(r.amount_cents) from public.refunds r
                                               where r.payment_id = p.id and r.company_id = p.company_id and r.credit_note_id is not null
@@ -33,11 +39,14 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'sent_at', i.sent_at,
     'credited', i.credited_cents,
+    -- the parts give all of «paid»; an old invoice marked paid by hand has a part nobody dated — no day rather than a wrong one
     'closed_at', case when i.paid_cents >= i.total_cents and i.total_cents > 0
+                           and coalesce((select sum(amount_cents) from pay), 0) + coalesce((select sum(amount_cents) from cr), 0) >= i.paid_cents
                       then greatest((select max(received_at) from pay), (select max(created_at) from cr)) end,
     'payments', coalesce((select jsonb_agg(jsonb_build_object('at', received_at, 'method', method, 'method_label', method_label,
                                                                'receipt_number', receipt_number, 'cents', amount_cents - refunded_cents,
-                                                               'refunded', refunded_cents, 'refunded_note', by_note)
+                                                               'refunded', refunded_cents, 'refunded_note', by_note,
+                                                               'refund_on_way', on_way, 'demo', demo)
                                             order by received_at, id) from pay), '[]'::jsonb),
     'credits', coalesce((select jsonb_agg(jsonb_build_object('at', created_at, 'cents', amount_cents) order by created_at, id) from cr), '[]'::jsonb));
 $$;
