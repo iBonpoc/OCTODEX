@@ -16,6 +16,22 @@ let held = false;
 let claim: ((dx: number, dy: number) => boolean) | null = null;
 let from: [number, number] | null = null;
 
+/** a long press has taken the finger that is down: its release is not a tap */
+let spent = false;
+
+/**
+ * #5381: a hold has done its work (a menu opened) — the release must not reach the page as a tap. The browser makes a tap of it
+ * after `touchend`: `mousedown`, `mouseup`, `click` at the finger's point, where the menu now stands, so the line under the finger
+ * was «Удалить» or the menu shut at once. `preventDefault()` on `touchend` is the standard's way to have none of them (Touch Events,
+ * MDN «Using touch events»). A handler of the `touchend` itself gives its event; a hold that acts with the finger still down
+ * (`Press onLongPress`) says it without one. The web only.
+ */
+export function spendRelease(end?: { preventDefault: () => void }): void {
+  if (Platform.OS !== "web") return;
+  if (end) end.preventDefault();
+  else spent = true;
+}
+
 /** `true` — a row is lifted: the finger's movement does not scroll the page; `false` — let go */
 export function holdTouchScroll(on: boolean): void {
   held = on;
@@ -51,7 +67,10 @@ if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.addE
       const on = e.target;
       if (!on) return;
       const first = (e as TouchEvent).touches;
-      if (first.length === 1) from = [first[0]!.clientX, first[0]!.clientY];
+      if (first.length === 1) {
+        from = [first[0]!.clientX, first[0]!.clientY];
+        spent = false;
+      }
       const done = (end: Event) => {
         on.removeEventListener("touchmove", stop);
         on.removeEventListener("touchend", done);
@@ -67,5 +86,14 @@ if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.addE
       on.addEventListener("touchcancel", done);
     },
     { capture: true, passive: true },
+  );
+  // on the window, not on the touched element: a menu may take that element off the page under the finger
+  window.addEventListener(
+    "touchend",
+    (e) => {
+      if (spent && e.cancelable) e.preventDefault();
+      if (!e.touches.length) spent = false;
+    },
+    { capture: true, passive: false },
   );
 }

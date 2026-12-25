@@ -5,7 +5,7 @@
  * still waiting for that company: the server refuses them now (42501), they are offered to be removed (rule 5).
  * Pure (no React): test/closedCompany.test.ts.
  */
-import type { OwnedItem } from "@/data/outboxOwner";
+import { isRefused, type OwnedItem } from "@/data/outboxOwner";
 
 export interface ClosedCompany {
   companyId: string;
@@ -44,7 +44,7 @@ export const unseenClosed = (list: readonly ClosedCompany[], seen: readonly stri
 
 /** the signed-in person's changes still waiting for that company (an op without an owner is not counted: whose is unknown) */
 export const unsentIn = (items: readonly OwnedItem[], userId: string | null, companyId: string): OwnedItem[] =>
-  userId ? items.filter((o) => o.owner?.userId === userId && o.owner.companyId === companyId) : [];
+  userId ? items.filter((o) => !isRefused(o) && o.owner?.userId === userId && o.owner.companyId === companyId) : [];
 
 /**
  * #1669: the companies the server CONFIRMED the person is no longer in (they were removed) that still have the person's changes
@@ -61,7 +61,7 @@ export function removedUnsent(items: readonly OwnedItem[], userId: string | null
   const count = new Map<string, number>();
   for (const o of items) {
     const c = o.owner;
-    if (!c || c.userId !== userId || activeIds.has(c.companyId) || skip.has(c.companyId)) continue;
+    if (isRefused(o) || !c || c.userId !== userId || activeIds.has(c.companyId) || skip.has(c.companyId)) continue;
     count.set(c.companyId, (count.get(c.companyId) ?? 0) + 1);
   }
   return [...count].map(([companyId, n]) => ({ companyId, n })).sort((a, b) => a.companyId.localeCompare(b.companyId));
@@ -69,7 +69,7 @@ export function removedUnsent(items: readonly OwnedItem[], userId: string | null
 
 /** the outbox without them: other people's and other companies' ops stay (rule 6) */
 export const withoutUnsentIn = (items: readonly OwnedItem[], userId: string | null, companyId: string): OwnedItem[] =>
-  userId ? items.filter((o) => !(o.owner?.userId === userId && o.owner.companyId === companyId)) : [...items];
+  userId ? items.filter((o) => isRefused(o) || !(o.owner?.userId === userId && o.owner.companyId === companyId)) : [...items];
 
 /** when it was closed, in the US format (rule 7): «Nov 5, 2026» */
 const US_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
