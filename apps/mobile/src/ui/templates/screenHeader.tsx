@@ -288,6 +288,7 @@ export function HeaderBar({
   titleRef,
   help,
   testID = "screen-head",
+  onHeight,
 }: {
   kind: HeaderKind;
   lead?: ReactNode;
@@ -295,6 +296,8 @@ export function HeaderBar({
   parent?: { label: string; onPress: () => void };
   /** the small title (17/700) */
   mini: string;
+  /** an editor's row grows with a state of two lines (#5381): what it stands, for the page under it */
+  onHeight?: (h: number) => void;
   /** the editor's state line 12/600 («Демо» joins it as a word); up to two lines (#5381) */
   state?: string;
   /** #4589: the status the state line starts with — its icon in the tone before the line */
@@ -332,9 +335,9 @@ export function HeaderBar({
     stateLine
   );
   return (
-    <View testID={testID} style={{ height: H.bar, flexDirection: "row", alignItems: "center", gap: space[2] }}>
+    <View testID={testID} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined} style={{ ...(editor ? { minHeight: H.bar } : { height: H.bar }), flexDirection: "row", alignItems: "center", gap: space[2] }}>
       {lead}
-      <View style={{ flex: 1, minWidth: 0, height: H.bar, justifyContent: "center" }}>
+      <View style={{ flex: 1, minWidth: 0, ...(editor ? { minHeight: H.bar } : { height: H.bar }), justifyContent: "center" }}>
         {editor ? (
           <View style={{ alignItems: "center" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], maxWidth: "100%" }}>

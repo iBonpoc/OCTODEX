@@ -908,6 +908,8 @@ export function Screen({
   const kind: HeaderKind = head?.kind ?? (hasUp || backMore ? "object" : "root");
   /** the row stands pinned over the page and folds as the page goes up; 820/1280 with a parent keep the pinned address bar */
   const overlay = scroll && !pinned;
+  /** an editor's header row as it stands: 52, more with a state of two lines (#5381) — the page starts under it */
+  const [editorBar, setEditorBar] = useState<number>(component.header.bar);
   const backLabel = upLabel ? t("nav.backTo", { to: upLabel }) : t("common.back");
   const me = store.db.members.find((m) => m.id === store.db.me);
   // the root's avatar (→ «Ещё», v2 «Корень вкладки»): a phone only (820/1280 have the profile in the side menu), not on «Ещё» itself
@@ -975,6 +977,7 @@ export function Screen({
       right={rightRow}
       help={kind === "editor" ? helpMark : undefined}
       titleRef={kind === "editor" && !pinned ? titleRef : undefined}
+      onHeight={kind === "editor" ? setEditorBar : undefined}
     />
   );
   // the big block 64 (root, object; an editor on 820/1280 with the pinned bar has its title here too)
@@ -1198,7 +1201,7 @@ export function Screen({
   }, [tabKey, !!tabs]);
   const column = { width: "100%" as const, maxWidth: layout.contentMax, alignSelf: "center" as const };
   // the page starts under the pinned row 48 (the big block's first 4 pt lie under the folded row's 52)
-  const top = pinned ? space[3] : overlay ? navInsets.safeTop + (kind === "editor" ? component.header.bar + space[2] : component.header.row) : navInsets.top;
+  const top = pinned ? space[3] : overlay ? navInsets.safeTop + (kind === "editor" ? editorBar + space[2] : component.header.row) : navInsets.top;
   coveredTop.current = pinned ? 0 : overlay ? stickOff : navInsets.top;
   coveredBottom.current = coveredBottomOf({ keyboard: !!kb, keyboardMargin: space[6], navBottom: navInsets.bottom, fab: 0, footer: footerOn ? footH : 0 });
   useEffect(() => {
