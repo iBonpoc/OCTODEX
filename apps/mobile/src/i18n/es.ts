@@ -89,6 +89,8 @@ export const es: Dict = {
   "nav.calls.noAnswer": "No contestó",
   "nav.calls.voicemail": "Buzón de voz",
   "nav.messages.hint": "SMS y correos enviados desde la app.",
+  "more.msg.threads": "Conversaciones",
+  "more.msg.row": "Mensajes y llamadas",
   "nav.messages.empty": "Aún no hay mensajes",
   "nav.messages.emptyHint": "Los SMS y correos desde la ficha de un prospecto o cliente aparecerán aquí.",
   "nav.comms.call": "Llamada",
@@ -7427,7 +7429,7 @@ export const es: Dict = {
   "helpscr.to.markup": "Abrir el margen de materiales",
   "mod.gutters.help.toSettings": "Abrir ajustes de Gutters",
   "mod.gutters.help.toPrices": "Abrir Precios y lista de precios",
-  "helpscr.to.messages": "Abrir Mensajes",
+  "helpscr.to.messages": "Abrir conversaciones",
   "helpscr.to.calls": "Abrir Llamadas",
   // #5105: client card
   "c5105.jobsN.one": "{n} trabajo",
