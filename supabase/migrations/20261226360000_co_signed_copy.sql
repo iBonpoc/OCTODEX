@@ -1,17 +1,69 @@
--- #5330: the client's page of a change order (/p/) — the words of the E-SIGN consent as they were kept, and only the client's lines.
--- * `signature.consent_text`: the text T804 (20261226330000) keeps with the signature, so the signed copy prints what the client was
---   shown. A signature made before it, or by an app that does not name the version — no such key, as now. Never the version or the
---   language of the record.
--- * `lines`: the rule of the app's own copy (coShownLines) — no hidden line, an optional one only when it was chosen. The sums do not
---   move: a hidden line has no price and an optional one not chosen is not counted (app.change_order_count).
--- Rule 16: one body replaced — that of 20261226320000 plus these two; no table, policy or sum is changed; older builds read it as before.
--- Rule 18: the grants stand, repeated here. Test: core_rls.sql T807.
+-- #5330: the signed copy of a change order says what was signed. «Download signed PDF» took the company's letterhead, the address and
+-- the title of the job from today's cards: a new license or a new name changed a copy signed long ago, and the old one was nowhere
+-- (these tables have no «was → now» journal). And the words of the E-SIGN consent, kept since 20261226330000, were not on the page.
+-- * change_order_approvals.signed_copy — what the paper prints, written by the server in the moment of the client's signature: the
+--   number, the reason, the client's lines, the sums, the estimate's number, the job's title, the letterhead, the place. Set by the
+--   trigger only; what an insert says is replaced. By word, a refusal — empty. Signatures made before — empty, never guessed.
+--   Not kept: the logo (heavy, not of the contract — today's is given) and the job's invoices and payments (the paper prints them
+--   «as of today»; the signature itself changes them in the same transaction).
+-- * public.portal_change_order: + `signed_copy` (with today's logo) and `signature.consent_text` — only once signed, by a live link; no
+--   kept value — no key. The rest of the page is of today (the phone to call is the one that answers).
+-- * app.change_order_client_lines(doc) — new: the page's list of a line's printed keys, moved word for word, and now by the rule of the
+--   app's own copy (coShownLines): no hidden line, an optional one only when chosen. The sums do not move: a hidden line has no price,
+--   an optional one not chosen is not counted (app.change_order_count).
+-- Rule 16: one empty column, a trigger, two functions; one body replaced — that of 20261226320000 plus the above. No sum, policy or
+-- function that signs is changed. The table stays the office's: neither a technician nor a salesman reads the copy.
+-- Rule 18: the helper and the trigger — nobody's; the page's grants stand, repeated here. Test: core_rls.sql T807; upgrade/20261226360000.
+
+set lock_timeout = '5s';   -- a live table: rather fail and be run again than hold every signature behind a long read
+
+alter table public.change_order_approvals add column signed_copy jsonb;
+
+-- only what the client's paper prints, by a list (never a cost, a markup or a note of the office, whatever the phone wrote)
+create function app.change_order_client_lines(p_doc jsonb)
+returns jsonb language sql stable set search_path = '' as $$
+  select coalesce((select jsonb_agg((select coalesce(jsonb_object_agg(e.key, case
+                                            -- #3785: a row saved before the checks (20261117950000, 960000) is printed clean
+                                            when jsonb_typeof(e.value) = 'string' and e.key in ('name', 'unit')
+                                              then to_jsonb(btrim(app.co_text_clean(e.value #>> '{}', false)))
+                                            when jsonb_typeof(e.value) = 'string' and e.key = 'description'
+                                              then to_jsonb(app.co_text_clean(e.value #>> '{}', true))
+                                            else e.value end), '{}'::jsonb) from jsonb_each(l) e
+                                          where e.key in ('id', 'name', 'description', 'quantity', 'unit', 'unitPriceCents', 'taxable'))
+                                        order by n)
+                         from jsonb_array_elements(case when jsonb_typeof(p_doc -> 'lines') = 'array' then p_doc -> 'lines' else '[]'::jsonb end)
+                              with ordinality x(l, n)
+                        -- the lines a client's copy prints (coShownLines in the app): not a hidden one, and an optional one only when chosen —
+                        -- the very lines the total counts (app.change_order_count)
+                        where l -> 'clientVisible' is distinct from 'false'::jsonb
+                          and (l -> 'isOptional' is distinct from 'true'::jsonb or l -> 'selected' is not distinct from 'true'::jsonb)), '[]'::jsonb);
+$$;
+revoke all on function app.change_order_client_lines(jsonb) from public, anon, authenticated;
+
+create function app.tg_signed_copy()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.signed_copy := null;
+  if new.decision <> 'approved' or new.esign_consent is not true or new.signature_svg is null then return new; end if;
+  select jsonb_build_object(
+      'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
+      'lines', app.change_order_client_lines(co.doc), 'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents,
+      'estimate_number', (select e.number from public.estimates e where e.id = j.estimate_id), 'job_title', j.title,
+      'company', app.client_letterhead(co.company_id) - 'logo', 'property', app.client_job_place(j.property_id))
+    into new.signed_copy
+    from public.change_orders co join public.jobs j on j.id = co.job_id and j.company_id = co.company_id
+   where co.id = new.change_order_id and co.company_id = new.company_id;
+  return new;
+end;
+$$;
+revoke all on function app.tg_signed_copy() from public, anon, authenticated;
+create trigger t06_signed_copy before insert on public.change_order_approvals for each row execute function app.tg_signed_copy();
 
 create or replace function public.portal_change_order(p_token text)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare t record; co public.change_orders; j public.jobs; c public.companies; v_lang text; v_est text; inv public.invoices; v_inv jsonb;
         v_note public.credit_notes; v_cn jsonb;
-        v_job jsonb; v_was jsonb; v_sig jsonb;
+        v_job jsonb; v_was jsonb; v_sig jsonb; v_copy jsonb;
 begin
   if p_token is null or char_length(p_token) not between 20 and 128 then return null; end if;
   select * into t from app.change_order_of_token(p_token);
@@ -129,8 +181,10 @@ begin
   -- (the approval takes no second one); were there two rows, the first — it is the one that made the document signed
   if co.status = 'approved' then
     select jsonb_build_object('signer_name', a.signer_name, 'signed_at', a.signed_at, 'signature_svg', a.signature_svg, 'esign_consent', a.esign_consent)
-           || case when a.consent_text is null then '{}'::jsonb else jsonb_build_object('consent_text', a.consent_text) end
-      into v_sig
+           || case when a.consent_text is null then '{}'::jsonb else jsonb_build_object('consent_text', a.consent_text) end,
+           -- the logo is of today: it is not kept
+           case when a.signed_copy is not null then jsonb_set(a.signed_copy, '{company,logo}', coalesce(to_jsonb(c.brand ->> 'logo'), 'null'::jsonb)) end
+      into v_sig, v_copy
       from public.change_order_approvals a
      where a.change_order_id = co.id and a.company_id = co.company_id and a.decision = 'approved' and a.signature_svg is not null
      order by a.signed_at, a.id limit 1;
@@ -138,22 +192,7 @@ begin
   return jsonb_build_object(
     'credit_note', v_cn,
     'status', co.status, 'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
-    -- only what the page prints, by a list (never a cost, a markup or a note of the office, whatever the phone wrote)
-    'lines', coalesce((select jsonb_agg((select coalesce(jsonb_object_agg(e.key, case
-                                            -- #3785: a row saved before the checks (20261117950000, 960000) is printed clean
-                                            when jsonb_typeof(e.value) = 'string' and e.key in ('name', 'unit')
-                                              then to_jsonb(btrim(app.co_text_clean(e.value #>> '{}', false)))
-                                            when jsonb_typeof(e.value) = 'string' and e.key = 'description'
-                                              then to_jsonb(app.co_text_clean(e.value #>> '{}', true))
-                                            else e.value end), '{}'::jsonb) from jsonb_each(l) e
-                                          where e.key in ('id', 'name', 'description', 'quantity', 'unit', 'unitPriceCents', 'taxable'))
-                                        order by n)
-                         from jsonb_array_elements(case when jsonb_typeof(co.doc -> 'lines') = 'array' then co.doc -> 'lines' else '[]'::jsonb end)
-                              with ordinality x(l, n)
-                        -- the lines a client's copy prints (coShownLines in the app): not a hidden one, and an optional one only when chosen —
-                        -- the very lines the total counts (app.change_order_count)
-                        where l -> 'clientVisible' is distinct from 'false'::jsonb
-                          and (l -> 'isOptional' is distinct from 'true'::jsonb or l -> 'selected' is not distinct from 'true'::jsonb)), '[]'::jsonb),
+    'lines', app.change_order_client_lines(co.doc),
     'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents,
     'estimate_number', v_est, 'job_title', j.title, 'doc_language', v_lang,
     'approved_at', co.approved_at, 'declined_at', co.declined_at,
@@ -167,7 +206,9 @@ begin
     -- #5330: what the signed copy prints more — only once signed (else no such keys): the signature, the company's letterhead and
     -- where the work is, as on an estimate's page
     || case when v_sig is null then '{}'::jsonb
-            else jsonb_build_object('signature', v_sig, 'company', app.client_letterhead(c.id), 'property', app.client_job_place(j.property_id)) end;
+            else jsonb_build_object('signature', v_sig, 'company', app.client_letterhead(c.id), 'property', app.client_job_place(j.property_id)) end
+    -- the document as it was signed; none — a signature made before it was kept
+    || case when v_copy is null then '{}'::jsonb else jsonb_build_object('signed_copy', v_copy) end;
 end;
 $$;
 revoke all on function public.portal_change_order(text) from public, anon, authenticated;

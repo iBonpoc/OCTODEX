@@ -30095,7 +30095,7 @@ values (tst.co_id('804', '01'), 'cslb', 'L804-SHOWN', '{C-43}', true), (tst.co_i
 update public.properties set access_notes = 'T804 gate 4321', label = 'T804 label' where id = (select property_id from public.jobs where id = tst.co_id('804', '31'));
 -- the page of a change order the client has not signed: the company's name and phone, none of the new keys
 create function tst.plain803(p_tok text) returns boolean language sql as $$
-  select not r ?| array['signature', 'property'] and (select array_agg(k order by k) from jsonb_object_keys(r -> 'company') k) <@ array['name', 'phone']
+  select not r ?| array['signature', 'property', 'signed_copy'] and (select array_agg(k order by k) from jsonb_object_keys(r -> 'company') k) <@ array['name', 'phone']
     from public.portal_change_order(p_tok) r $$;
 create function tst.sig803(p_tok text) returns jsonb language sql as $$ select public.portal_change_order(p_tok) -> 'signature' $$;
 -- the whole answer without what the page may say — for the search of what it must not
@@ -30120,7 +30120,7 @@ select tst.ok(not tst.leak803(:'t803_1'), 'T803 never the IP, the device, the ha
 select public.portal_change_order(:'t803_1') as t803_r \gset
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb) k)
               = array['amount_cents', 'approval_method', 'approved_at', 'company', 'credit_note', 'declined_at', 'doc_language', 'estimate_number', 'invoice', 'job_title',
-                      'job_total', 'lines', 'number', 'property', 'reason', 'signature', 'signed', 'status', 'tax_cents'], 'T803 the keys of a signed page: this list, no more');
+                      'job_total', 'lines', 'number', 'property', 'reason', 'signature', 'signed', 'signed_copy', 'status', 'tax_cents'], 'T803 the keys of a signed page: this list, no more');
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb -> 'company') k)
               = array['address', 'color', 'contacts', 'email', 'legal_name', 'license', 'licenses', 'logo', 'name', 'phone', 'timezone', 'website']
               and (select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb -> 'property') k) = array['address', 'city', 'state', 'zip'],
@@ -30385,11 +30385,12 @@ rollback;
 \echo 'T806 the salesman of the deal sees that the client signed a change order ok'
 
 -- ======================================================================================================================
--- T807 (#5330, migration 20261226360000): the client's page of a change order gives the words of the consent as they were kept with
--- the signature, and only the lines the client's copy prints (coShownLines): no hidden one, an optional one only when chosen.
+-- T807 (#5330, migration 20261226360000): the signed copy of a change order says what was signed, whatever the cards say today; the page
+-- gives it with the words of the consent, and only the lines the client's copy prints (coShownLines).
 begin;
 select tst.co_fix('808', true, 120000);
-update public.companies set name = 'T807 Before', dba = null where id = tst.co_id('808', '01');
+update public.companies set name = 'T807 Before', dba = null, license_number = 'LIC-BEFORE', phone = '5550000001', brand = '{"logo": "logo-before", "color": "#111111"}' where id = tst.co_id('808', '01');
+create function tst.copy807(p_tok text) returns jsonb language sql as $$ select public.portal_change_order(p_tok) -> 'signed_copy' $$;
 create function tst.co807(p_x text, p_cents bigint, variadic p_lines jsonb[]) returns text language plpgsql as $$
 begin
   perform public.change_order_save(tst.co_id('808', p_x), tst.co_id('808', '31'), tst.co_doc(variadic p_lines), null, p_cents);
@@ -30415,7 +30416,24 @@ select tst.ok((select sum((l ->> 'quantity')::numeric * (l ->> 'unitPriceCents')
 select tst.ok(public.portal_change_order(:'t807_4') -> 'lines' = '[]'::jsonb, 'T807 С3 nothing for the client: an empty list, not a null');
 -- signed: the same lines, the words kept; the company renamed after it — the words stand
 select public.portal_accept_change_order(:'t807_1', 'M1 1 L9 9', true, 145, '2026-12-25', 'en');
-reset role; update public.companies set name = 'T807 After' where id = tst.co_id('808', '01'); set role anon;
+select public.portal_change_order(:'t807_1') as t807_r \gset
+select tst.ok(tst.copy807(:'t807_1') = jsonb_build_object('number', :'t807_r'::jsonb -> 'number', 'reason', :'t807_r'::jsonb -> 'reason', 'lines', :'t807_r'::jsonb -> 'lines',
+                'amount_cents', 145, 'tax_cents', 0, 'estimate_number', :'t807_r'::jsonb -> 'estimate_number', 'job_title', :'t807_r'::jsonb -> 'job_title',
+                'company', :'t807_r'::jsonb -> 'company', 'property', :'t807_r'::jsonb -> 'property')
+              and :'t807_r'::jsonb -> 'company' ->> 'logo' = 'logo-before' and :'t807_r'::jsonb ->> 'job_title' <> '' and :'t807_r'::jsonb -> 'property' ->> 'address' <> '',
+              'T807 the moment it is signed the copy is what the page says — these nine keys, no more');
+reset role;
+select tst.ok((select signed_copy::text !~ 'logo|T807 secret|clientVisible|isOptional|Cost' and signed_copy -> 'company' ->> 'license' = 'LIC-BEFORE' from public.change_order_approvals where change_order_id = tst.co_id('808', 'a1')),
+              'T807 the record: no logo, no hidden line, no cost');
+-- С1: every card behind the paper changes after the signature
+update public.companies set name = 'T807 After', license_number = 'LIC-AFTER', phone = '5550000002', brand = '{"logo": "logo-after"}' where id = tst.co_id('808', '01');
+set session_replication_role = replica;
+update public.jobs set title = 'T807 other title' where id = tst.co_id('808', '31');
+update public.properties set address_line1 = 'T807 other street' where id = (select property_id from public.jobs where id = tst.co_id('808', '31'));
+set session_replication_role = origin; set role anon;
+select tst.ok(tst.copy807(:'t807_1') = jsonb_set(:'t807_r'::jsonb -> 'signed_copy', '{company,logo}', '"logo-after"'), 'T807 С1 the copy stands, only the logo is of today');
+select tst.ok((select r -> 'company' ->> 'phone' = '5550000002' and r ->> 'job_title' = 'T807 other title' and r -> 'property' ->> 'address' = 'T807 other street' from public.portal_change_order(:'t807_1') r),
+              'T807 С1 the page itself is of today');
 select tst.ok(tst.ids807(:'t807_1') = 'shown,yes,plain' and public.portal_change_order(:'t807_1')::text !~ 'T807 secret|consent_version|consent_lang', 'T807 С3 signed: the same lines');
 select tst.ok(tst.text807(:'t807_1') = 'I agree to sign electronically and receive my copy electronically (E-SIGN)' || E'\n'
               || 'This consent is for this document only. You can sign on paper instead or ask T807 Before for a paper copy.'
@@ -30427,20 +30445,46 @@ select tst.ok(public.portal_change_order(:'t807_2') -> 'signature' ->> 'signatur
 reset role; select tst.co_as('808', '12'); set role authenticated;
 select public.change_order_approve(tst.co_id('808', 'a3'), 'manual', null, false, 300);
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok(public.portal_change_order(:'t807_3') ->> 'status' = 'approved' and public.portal_change_order(:'t807_3')::text !~ 'consent_text', 'T807 С5 agreed by word: none');
+select tst.ok(public.portal_change_order(:'t807_3') ->> 'status' = 'approved' and public.portal_change_order(:'t807_3')::text !~ 'consent_text|signed_copy', 'T807 С5 agreed by word: none');
 reset role; select tst.co_as('808', '13'); set role authenticated;
 select public.change_order_approve(tst.co_id('808', 'a3'), 'on_site', 'M3 3 L9 9', true, 300, null, '2026-12-25', 'es');
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok(tst.text807(:'t807_3') like 'Acepto firmar%pedir a T807 After una copia en papel.', 'T807 С5 signed at the job after it: the words shown there');
+select tst.ok(tst.text807(:'t807_3') like 'Acepto firmar%pedir a T807 After una copia en papel.', 'T807 С2 signed at the job after it: the words shown there');
+select tst.ok(tst.copy807(:'t807_3') -> 'company' ->> 'license' = 'LIC-AFTER' and tst.copy807(:'t807_3') ->> 'job_title' = 'T807 other title' and tst.copy807(:'t807_3') ->> 'amount_cents' = '300',
+              'T807 С2 …and the copy of that moment, not of the «yes» by word');
 -- an ended link: nothing of it
 reset role; select tst.co_as('808', '12'); set role authenticated;
 select public.revoke_change_order_link(tst.co_id('808', 'a1'));
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok(public.portal_change_order(:'t807_1') ->> 'status' = 'revoked' and public.portal_change_order(:'t807_1')::text !~ 'consent_text|"lines"', 'T807 С5 an ended link: none');
+select tst.ok(public.portal_change_order(:'t807_1') ->> 'status' = 'revoked' and public.portal_change_order(:'t807_1')::text !~ 'consent_text|signed_copy|"lines"', 'T807 С5 an ended link: none');
+select public.portal_decline_change_order(:'t807_4', 'no');
+select tst.ok(public.portal_change_order(:'t807_4') ->> 'status' = 'declined' and public.portal_change_order(:'t807_4')::text !~ 'signed_copy', 'T807 С5 declined: none');
 reset role;
+-- a signature made before the migration: no copy, no key, the page as it was
+alter table public.change_order_approvals disable trigger t01_append_only;
+update public.change_order_approvals set signed_copy = null where change_order_id = tst.co_id('808', 'a2');
+alter table public.change_order_approvals enable trigger t01_append_only;
+select tst.ok(not public.portal_change_order(:'t807_2') ? 'signed_copy' and tst.ids807(:'t807_2') = 'a' and public.portal_change_order(:'t807_2') -> 'signature' ->> 'signature_svg' = 'M2 2 L9 9', 'T807 С4 an old signature: no copy, the page as before');
+-- С6: what an insert says is replaced; the refusal has none; the technician and the salesman do not read the record
+insert into public.change_order_approvals (company_id, change_order_id, channel, signature_svg, esign_consent, amount_cents, signed_copy)
+values (tst.co_id('808', '01'), tst.co_id('808', 'a4'), 'portal', 'M4 4 L9 9', true, 0, '{"number": "forged"}');
+insert into public.change_order_approvals (company_id, change_order_id, channel, amount_cents, signed_copy) values (tst.co_id('808', '01'), tst.co_id('808', 'a4'), 'manual', 0, '{"number": "forged"}');
+select tst.ok((select count(*) = 3 and count(signed_copy) = 1 and bool_and(signed_copy is null or (signed_copy ->> 'number' <> 'forged' and signed_copy -> 'lines' = '[]'::jsonb))
+                 from public.change_order_approvals where change_order_id = tst.co_id('808', 'a4')), 'T807 С6 the copy is the trigger''s; by word and a refusal — empty');
+select tst.co_as('808', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0, 'T807 С6 the technician does not read the record (the salesman — T806)');
+reset role;
+-- the three marks as something else than true / false: the lines shown are the lines counted
+select tst.ok((select string_agg(l ->> 'id', ',') from jsonb_array_elements(app.change_order_client_lines(d)) l) = 'cn,cs,on,os'
+              and (select c.amount from app.change_order_count(d, false, 0) c) = 1111, 'T807 С3 odd marks: shown as they are counted')
+  from (select tst.co_doc(tst.co_line('cn', '1', 1) || '{"clientVisible": null}', tst.co_line('cs', '1', 10) || '{"clientVisible": "false"}', tst.co_line('on', '1', 100) || '{"isOptional": null}',
+                          tst.co_line('os', '1', 1000) || '{"isOptional": "true"}', tst.co_line('sn', '1', 10000) || '{"isOptional": true, "selected": null}',
+                          tst.co_line('ss', '1', 100000) || '{"isOptional": true, "selected": "true"}') d) x;
+select tst.ok(not has_function_privilege('anon', 'app.change_order_client_lines(jsonb)', 'execute') and not has_function_privilege('authenticated', 'app.change_order_client_lines(jsonb)', 'execute')
+              and not has_function_privilege('anon', 'app.tg_signed_copy()', 'execute') and not has_function_privilege('authenticated', 'app.tg_signed_copy()', 'execute'), 'T807 the new functions are nobody''s');
 select tst.ok(not has_function_privilege('public', 'public.portal_change_order(text)', 'execute') and has_function_privilege('anon', 'public.portal_change_order(text)', 'execute')
               and has_function_privilege('authenticated', 'public.portal_change_order(text)', 'execute'), 'T807 the grants stand (rule 18)');
 rollback;
-\echo 'T807 the consent''s words and only the client''s lines on the page of a change order ok'
+\echo 'T807 the signed copy of a change order says what was signed ok'
 
 \echo 'ALL TESTS PASSED'
