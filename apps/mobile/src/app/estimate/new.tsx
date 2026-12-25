@@ -15,7 +15,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
-import { hasAddress } from "@/features/addressLine";
+import { hasAddress, joinAddress } from "@/features/addressLine";
 import { cityLine } from "@/features/properties";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -1695,7 +1695,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <FigureRow
             testID="est-client-card"
             title={customer?.name ?? t("ue.pickClient")}
-            line={customer ? [property?.address, property?.city.split(",")[0]].filter(Boolean).join(", ") || t("lead.noAddress") : undefined}
+            line={customer ? joinAddress(property?.address, property?.city.split(",")[0]) || t("lead.noAddress") : undefined}
             avatar={customer ? { initials: initials(customer.name), name: customer.name } : undefined}
             icon={customer ? undefined : "user"}
             tone={missing === "client" ? "warn" : undefined}

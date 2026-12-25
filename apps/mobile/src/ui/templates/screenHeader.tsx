@@ -295,7 +295,7 @@ export function HeaderBar({
   parent?: { label: string; onPress: () => void };
   /** the small title (17/700) */
   mini: string;
-  /** the editor's state line 12/600 («Демо» joins it as a word) */
+  /** the editor's state line 12/600 («Демо» joins it as a word); up to two lines (#5381) */
   state?: string;
   /** #4589: the status the state line starts with — its icon in the tone before the line */
   stateStatus?: StateStatus;
@@ -348,16 +348,17 @@ export function HeaderBar({
             {stateLine ? (
               demo.shown ? (
                 // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
                   {stateIcon}
-                  <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
+                  {/* #5381 (founder 25.12: «нельзя дочитать до конца»): a long state takes two lines, never «…» */}
+                  <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
                     {stateText}
                   </T>
                 </Press>
               ) : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
                   {stateIcon}
-                  <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
                     {stateText}
                   </T>
                 </View>
