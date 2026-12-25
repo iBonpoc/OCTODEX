@@ -8,6 +8,7 @@
  *
  * Every proportion is of the mark's radius (`drawing.dsR + drawing.nodeR`), no size of its own (rule 1).
  */
+import { drawing } from "@octo/design-tokens";
 import { dsKindOfDs, type DsKindKey } from "./attrs";
 
 export type DsMarkKind = DsKindKey;
@@ -81,14 +82,29 @@ export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, 
   const rib = kind === "rectRibbed";
   const d = R * NOTCH_DEPTH;
   const h = R * NOTCH_HALF;
+  // the notch stays on the mark when it stands aside of its point (a corner is there)
+  const nx = Math.min(Math.max(cx, x0 + q + h), x1 - q - h);
   // clockwise from the top-left: top (→), right (↓), bottom (←), left (↑); a notch in the middle of a side goes inwards
-  const top = rib && alongX ? `H${n(cx - h)}v${n(d)}h${n(2 * h)}v${n(-d)}` : "";
+  const top = rib && alongX ? `H${n(nx - h)}v${n(d)}h${n(2 * h)}v${n(-d)}` : "";
   const right = rib && !alongX ? `V${n(cy - h)}h${n(-d)}v${n(2 * h)}h${n(d)}` : "";
-  const bottom = rib && alongX ? `H${n(cx + h)}v${n(-d)}h${n(-2 * h)}v${n(d)}` : "";
+  const bottom = rib && alongX ? `H${n(nx + h)}v${n(-d)}h${n(-2 * h)}v${n(d)}` : "";
   const left = rib && !alongX ? `V${n(cy + h)}h${n(d)}v${n(-2 * h)}h${n(-d)}` : "";
   return (
     `M${n(x0 + q)} ${n(y0)}${top}H${n(x1 - q)}Q${n(x1)} ${n(y0)} ${n(x1)} ${n(y0 + q)}${right}V${n(y1 - q)}` +
     `Q${n(x1)} ${n(y1)} ${n(x1 - q)} ${n(y1)}${bottom}H${n(x0 + q)}Q${n(x0)} ${n(y1)} ${n(x0)} ${n(y1 - q)}${left}V${n(y0 + q)}` +
     `Q${n(x0)} ${n(y0)} ${n(x0 + q)} ${n(y0)}Z`
   );
+}
+
+/** the ticks of a gutter guard across a line on the screen, `share` of it from its start (DS §19а, `drawing.guardTick*`) */
+export function guardTicks(a: readonly [number, number], b: readonly [number, number], share = 1): string {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+  if (!(share > 0) || !(L > 0)) return "";
+  const ux = dx / L, uy = dy / L, h = drawing.guardTickLen / 2;
+  let d = "";
+  for (let s = drawing.guardTickStep / 2; s < L * share; s += drawing.guardTickStep) {
+    const x = a[0] + ux * s, y = a[1] + uy * s;
+    d += `M${(x - uy * h).toFixed(1)} ${(y + ux * h).toFixed(1)}L${(x + uy * h).toFixed(1)} ${(y - ux * h).toFixed(1)}`;
+  }
+  return d;
 }

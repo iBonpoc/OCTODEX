@@ -36,7 +36,7 @@ exports.run = async (h) => {
   })));
   // a mark with its length in it: «ds:<id>» as the words of the lines are «len:<id>»; its text is inside it
   const pills = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"]')].filter((e) => e.getClientRects().length && / · /.test(e.textContent)).map((e) => {
-    const m = e.querySelector("path").getBoundingClientRect(), t = e.querySelector("text").getBoundingClientRect();
+    const m = e.querySelector('[id^="mark-"]').getBoundingClientRect(), t = e.querySelector("text").getBoundingClientRect();
     return { id: `ds:${e.id.slice(3)}`, text: e.textContent.replace(/\u00a0/g, " "), fits: t.left >= m.left && t.right <= m.right };
   }));
   const said = async () => [...(await labels()).filter((l) => l.id.startsWith("len:")), ...(await pills())];
@@ -55,6 +55,16 @@ exports.run = async (h) => {
   const mute = walls.filter((w) => !open0.some((l) => l.id === w));
   h.expect(mute.length === 0, `every wall says its length as the house opens (${mute})`);
   h.expect(stray(open0).length === 0, `no downspout's length by a wall that hides its own (${stray(open0)})`);
+  // the colour says the part (the founder 24.12): a gutter — its storey's, every downspout — one green, from the 2nd storey up with two stripes of its storey's
+  const col = await p.evaluate((m) => {
+    const at = (i) => [...document.querySelectorAll(`[id="${i}"]`)].find((e) => e.closest('[data-testid="draw-svg"]'));
+    const line = (s) => at(`face-${m}-${s}-0`).getAttribute("stroke"), fill = (i) => at(`mark-${m}-d${i}`).getAttribute("fill"), stripes = (i) => [-1, 1].map((k) => at(`stripe-${m}-d${i}-${k}`)?.getAttribute("stroke") ?? null);
+    return { one: line(0), two: line(1), ds1: fill(0), ds2: fill(8), stripes1: stripes(0), stripes2: stripes(8) };
+  }, M);
+  h.expect(col.one !== col.two && col.ds1 === col.ds2 && ![col.one, col.two].includes(col.ds1), `a storey has its own colour, a downspout one of its own (${JSON.stringify(col)})`);
+  h.expect(col.stripes1.every((x) => x === null) && col.stripes2.every((x) => x === col.two), `two stripes of the 2nd storey's colour by its downspout, none by the 1st's (${JSON.stringify(col)})`);
+  const legend = (await tid("draw-legend").innerText()).replace(/\s+/g, " ");
+  h.expect(/эт 1 \d+′.*эт 2 \d+′.*downspout \d+′/.test(legend), `the plate names the colours (${legend})`);
   await h.shot("two-storeys");
   // a small iPhone: the header's word is whole, the storey is on one line, every wall still says its length (the designer's review of #5234)
   if (p.viewportSize().width === 390) {

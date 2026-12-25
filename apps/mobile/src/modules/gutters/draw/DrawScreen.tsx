@@ -41,7 +41,8 @@ import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { Toolbar, ToolButton } from "@/ui/toolbar";
-import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
+import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
+import { DrawLegend } from "./DrawLegend";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { fitTurned, hitsBox, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
 import { fitLabels } from "../canvas/fitLabels";
@@ -554,26 +555,57 @@ function DrawCanvas() {
     // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
     const v0 = fitView(pts, s, freeInsets());
     const sc = d.runs.length ? fitSceneRef.current?.(d, v0, s) : undefined;
-    const ls = sc ? fitLabels(sc, d, v0, { th, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+    const long = new Map(d.runs.map((r) => [`len:${r.id}`, { w: textWidth(fmtLen(runLengthIn(r), ch.lenFormat), LABEL_FONT, space[1]), up: (Number(r.attrs.story) || 1) > 1 }]));
+    // #5149: a wall that runs up the screen counts its length alone — the number gives way to a bigger house; the wide marks («D5 · 10′») and the
+    // caps' letters are counted too, so all of it stands `space[3]` off the edge
+    const c0 = Math.cos(th), s0 = Math.sin(th), upright = (r: Drawing["runs"][number]) => { const x = r.b[0] - r.a[0], y = r.a[1] - r.b[1]; return Math.abs(s0 * x + c0 * y) > Math.abs(c0 * x - s0 * y); };
+    const alone = new Set(d.runs.filter(upright).map((r) => `len:${r.id}`));
+    const words: FitLabel[] = sc ? [
+      ...fitLabels({ ...sc, labels: sc.labels.map((l) => (alone.has(l.id) && !long.get(l.id)!.up ? { ...l, w: Math.min(l.w, long.get(l.id)!.w) } : l)) }, d, v0, { th, gap: dt.labelGap, dsPad: DS_MARK_R }),
+      ...sc.caps.map((x): FitLabel => ({ at: toPlan(v0, x.at), off: [x.dir[0] * LABEL_FONT, x.dir[1] * LABEL_FONT], w: LABEL_FONT, h: LABEL_FONT })),
+    ] : [];
+    const marks: FitLabel[] = sc ? [
+      // a mark as wide as its words, with its knee; by a corner of a wall up the screen it stands outside, beside the corner's sign
+      ...sc.ds.flatMap((x): FitLabel[] => {
+        const own = d.downspouts.find((q) => q.id === x.id), run = own && d.runs.find((r) => r.id === own.runId), len = run && dsLenText(own, run.attrs);
+        if (!len || x.outlet) return [];
+        const w = textWidth(`${x.text} · ${len}`, LABEL_FONT, dt.labelGap), knee = x.elbows + x.offsets ? DS_MARK_R + space[2] : 0, up = upright(run);
+        const byCorner = up && sc.corners.some((k) => Math.hypot(k.at[0] - x.at[0], k.at[1] - x.at[1]) < 2 * DS_MARK_R), out = byCorner ? (w + knee) / 2 + dt.dsR : 0;
+        return [{ at: toPlan(v0, x.at), off: [x.out[0] * out, x.out[1] * out], w: byCorner || !up ? w + (up ? knee : 0) : w + 2 * knee, h: 2 * DS_MARK_R + (up ? 0 : 2 * knee) }];
+      }),
+    ] : [];
     // #5149: a wall by the edge whose length has no room there («40′» left of the house at 390): its length alone is counted too, and the
     // margin (`space[8]`, the room of words nobody counted) gives way to it: the biggest house with the most lengths
-    const made = (more: number, add: readonly FitLabel[] = []) => clearOfCompass((m0) => { const m = { ...m0, l: m0.l + more, r: m0.r + more }, all = [...ls, ...add]; return all.length ? fitTurned(pts, s, m, th, all) : fitView(pts, s, m); }, pts, th, s);
-    const said = (v: PlanView) => new Set(fitSceneRef.current?.(d, v, s, th).labels.filter((l) => l.id.startsWith("len:")).map((l) => l.id));
-    let best = made(0), have = said(best);
-    if (have.size < d.runs.length && fitSceneRef.current) {
+    const made = (more: number, ls: readonly FitLabel[], add: readonly FitLabel[] = []) => clearOfCompass((m0) => { const m = { ...m0, l: m0.l + more, r: m0.r + more }, all = [...ls, ...add]; return all.length ? fitTurned(pts, s, m, th, all) : fitView(pts, s, m); }, pts, th, s);
+    // a view is judged by what it says: the walls' lengths, then what stands closer than `space[3]` to the edge, then the downspouts' lengths, then the bigger house
+    const judge = (v: PlanView) => {
+      const x = fitSceneRef.current?.(d, v, s, th), off = space[3] - 1;
+      const have = new Set(x?.labels.filter((l) => l.id.startsWith("len:")).map((l) => l.id));
+      const xOf = (q: readonly [number, number]) => (th ? toOuter(th, s.w / 2, s.h / 2, q[0], q[1]).x : q[0]);
+      const inside = (at: number, l: number, r: number) => at - l >= off && at + r <= s.w - off;
+      const marked = x?.ds.filter((q) => q.pill && inside(xOf(q.at), DS_MARK_R + q.pill.more[0], DS_MARK_R + q.pill.more[1])).length ?? 0;
+      const kneeAt = (q: NonNullable<typeof x>["ds"][number], way: 1 | -1) => (q.elbows + q.offsets && Math.round(th ? toOuter(th, 0, 0, q.out[0], q.out[1]).x : q.out[0]) === way ? DS_MARK_R + dt.runW : 0);
+      const close = (x?.labels.filter((l) => !inside(xOf([l.x, l.y]), l.w / 2, l.w / 2)).length ?? 0) + (x?.ds.filter((q) => !inside(xOf(q.at), DS_MARK_R + (q.pill?.more[0] ?? 0) + kneeAt(q, -1), DS_MARK_R + (q.pill?.more[1] ?? 0) + kneeAt(q, 1))).length ?? 0);
+      return { v, have, marked, close };
+    };
+    const better = (a: ReturnType<typeof judge>, b: ReturnType<typeof judge>) => a.have.size - b.have.size || b.close - a.close || a.marked - b.marked || a.v.k - b.v.k * 1.001;
+    const tight = space[3] - space[8]; // the margin of words nobody counted: every word is counted now
+    let best = judge(made(tight, words));
+    const take = (v: PlanView) => { const x = judge(v); if (better(x, best) > 0) best = x; };
+    if (marks.length && fitSceneRef.current) take(made(tight, [...words, ...marks]));
+    // a mark still too near the edge: a little smaller, while every length said is still said
+    if (fitSceneRef.current) for (let step = tight + space[1]; step <= 0 && best.close; step += space[1]) take(made(step, words));
+    // the words are counted at one scale, and a crowded house (one storey inside the other, 14 marks) moves them far off its walls there: the plain margins are tried too
+    if (best.have.size < d.runs.length && fitSceneRef.current) for (let step = tight; step <= space[8] && best.have.size < d.runs.length; step += space[2]) take(made(step, []));
+    if (best.have.size < d.runs.length && fitSceneRef.current) {
       // the same view on a sheet wider than the screen: what the edge hid stands there
-      const P = s.w, wide = { ...best, ox: best.ox + P, oy: best.oy + P };
-      const hid = fitSceneRef.current(d, wide, { w: s.w + 2 * P, h: s.h + 2 * P });
-      const len = new Map(d.runs.map((r) => [`len:${r.id}`, textWidth(fmtLen(runLengthIn(r), ch.lenFormat), LABEL_FONT, space[1])]));
-      const add = fitLabels({ ...hid, labels: hid.labels.filter((l) => len.has(l.id) && !have.has(l.id)).map((l) => ({ ...l, w: Math.min(l.w, len.get(l.id)!) })) }, d, wide, { th, gap: dt.labelGap, dsPad: DS_MARK_R });
-      for (const step of [-space[6], -space[4], -space[2], 0]) {
-        if (have.size >= d.runs.length) break;
-        const v = made(step, add), k = said(v);
-        if (k.size > have.size) [best, have] = [v, k];
-      }
+      const P = s.w, wide = { ...best.v, ox: best.v.ox + P, oy: best.v.oy + P };
+      const hid = fitSceneRef.current(d, wide, { w: s.w + 2 * P, h: s.h + 2 * P }), have = best.have;
+      const add = fitLabels({ ...hid, labels: hid.labels.filter((l) => long.has(l.id) && !have.has(l.id)).map((l) => ({ ...l, w: Math.min(l.w, long.get(l.id)!.w) })) }, d, wide, { th, gap: dt.labelGap, dsPad: DS_MARK_R });
+      for (const step of [tight, tight / 2, 0]) if (best.have.size < d.runs.length) take(made(step, words, add));
     }
-    return best;
-  }, [clearOfCompass, freeInsets, ch.lenFormat]);
+    return best.v;
+  }, [clearOfCompass, freeInsets, ch.lenFormat, dsLenText]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -2462,14 +2494,8 @@ function DrawCanvas() {
                     {summary.dsIcon ? <View testID="draw-selected-kind"><Icon name={summary.dsIcon} s={sizes.iconSm} color={c.ink} /></View> : null}
                     <T v="caption" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{(!wide && showChecks && selShort) || summary.text}</T>
                   </View>
-                ) : summary.kind === "nextDs" ? (
-                  <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
                 ) : (
-                  <>
-                    <PlateStat icon={lineIcon} text={`${summary.gutterFt}′`} />
-                    <PlateSep />
-                    <PlateStat icon={dsIcon} text={`${summary.pipeFt}′`} />
-                  </>
+                  <DrawLegend runs={drawing.runs} gutterFt={summary.gutterFt} pipeFt={summary.kind === "total" ? summary.pipeFt : undefined} lineIcon={lineIcon} dsIcon={dsIcon} />
                 )
               ) : null}
             </SummaryPlate>
