@@ -29,7 +29,7 @@ export default function StartScreen() {
     if (to.kind === "go") router.replace(to.href as Href);
   }, [to.kind, to.kind === "go" ? to.href : ""]);
   return (
-    <Screen title={t("mod.gutters.measure")} subtitle={c?.name} back={back}>
+    <Screen title={t("mod.gutters.measure")} help={{ body: t("mod.gutters.help.start"), to: { href: moduleHref("gutters", "list") as Href, label: t("mod.gutters.view.toList") } }} subtitle={c?.name} back={back}>
       {to.kind === "pick" ? (
         <>
           <T v="body" tone="mut">{t("mod.gutters.start.pick")}</T>

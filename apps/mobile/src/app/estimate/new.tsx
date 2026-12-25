@@ -566,7 +566,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // the shown layout: a list laid out by kinds (`autoGroups`) gives its lines the group's id there
     workSec.current = layoutOpt.lines.find((x) => x.id === id)?.sectionId;
   };
-  /** #4590: the group the person works in — the last line opened or added there; the capsule's «＋» adds to it */
+  /** #4590: the group the person works in — the last line opened or added there; the folded bar's «＋» adds to it */
   const workSec = useRef<string | undefined>(undefined);
   const addNew = (sectionId?: string, group: LineGroup = "service") => {
     if (!leaveRow()) return;
@@ -715,7 +715,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const own = !!id && (option.sections ?? []).some((x) => x.id === id);
     setPicker(own ? { addTo: id } : "add");
   };
-  /** the capsule's «＋»: the group worked in last, while it shows its «＋» row; else the last group of the list (`addTarget`) */
+  /** the folded bar's «＋»: the group worked in last, while it shows its «＋» row; else the last group of the list (`addTarget`) */
   const addWhereWorking = () => addHere(addTarget(view, workSec.current));
   const sectionAction = (id: string, a: SectionAction) => {
     const option = layoutOpt; // the shown layout: a move makes the auto groups the option's own
@@ -955,8 +955,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** «Как увидит клиент» is open (#5146: the client's page full screen, features/estimate/ClientView); under it nothing of ours is drawn */
   const [clientScreen, setClientScreen] = useState(false);
   /** «Итого ˅» of the phone's panel: open or folded (the screen's own state, not remembered) */
-  // #2387 С2 — the lead's call (22.11: «А, капсула», as the founder chose in q72): scrolled down, «Итого» folds into the capsule;
-  // at the page's end the whole card «Итого · Готово» again (foldStep with `max`) — the capsule never lies over the totals at rest
+  // #2387 С2 — the lead's call (22.11: «А, капсула», as the founder chose in q72; #5146 А3): scrolled down, «Итого» folds, the buttons stay;
+  // at the page's end the whole card «Итого · Готово» again (foldStep with `max`) — the folded bar's «＋» never lies over the totals at rest
   const [fold, setFold] = useState<FoldState>(foldStart);
   /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
   const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
@@ -1478,7 +1478,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
-  // #2363 q72 (founder 21.11, вариант А): scrolled down, the «Итого» card folds into the capsule on the right; up 8 pt, the top, or a
+  // #2363 q72 (founder 21.11, вариант А): scrolled down, the bar's total folds into one line (#5146 А3); up 8 pt, the top, or a
   // tap opens it (ui/totalFold.ts). An open total panel («Итого ˅») never folds under the finger
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;

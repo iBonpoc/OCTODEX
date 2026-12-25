@@ -119,6 +119,6 @@ describe("radius roles: round is only what is named round (#4694)", () => {
     };
     visit(radius, "");
     expect(circles.filter((k) => !k.startsWith("round.") && k !== "pill" && k !== "chip")).toEqual([]);
-    expect(Object.keys(radius.round).sort()).toEqual(["avatar", "count", "done", "dot", "radio", "switch"]);
+    expect(Object.keys(radius.round).sort()).toEqual(["avatar", "count", "done", "dot", "radio"]);
   });
 });

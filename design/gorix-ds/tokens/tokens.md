@@ -168,7 +168,6 @@
 | `radius.round.count` | 999 |
 | `radius.round.radio` | 999 |
 | `radius.round.done` | 999 |
-| `radius.round.switch` | 999 |
 | `radius.pill` | 999 |
 | `radius.chip` | 999 |
 | `radius.nestMin` | 4 |
@@ -246,8 +245,6 @@
 | `motion.liftTilt` | -2 |
 | `motion.menuScale` | 0.96 |
 | `motion.alertScale` | 1.06 |
-| `motion.foldShift` | 12 |
-| `motion.foldScale` | 0.92 |
 | `motion.skeletonCycle` | 1800 |
 | `motion.skeletonMinMs` | 500 |
 | `motion.spring.damping` | 16 |

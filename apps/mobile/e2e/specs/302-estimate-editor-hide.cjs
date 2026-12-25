@@ -81,8 +81,8 @@ exports.run = async (h) => {
   await tid(`est-act-catalog-${id}`).click();
   const estBefore = ((await h.db()).estimates ?? []).length;
   await tid("est-add-new").scrollIntoViewIfNeeded();
-  // #4892: the add row is one line at the end now — scrolled to it mid-list, «Итого» folds into its capsule (#2363 q72); a tap
-  // on the capsule opens the bar with «Готово» again (the user's own way)
+  // #4892: the add row is one line at the end now — scrolled to it mid-list, «Итого» folds into one line (#2363 q72); a tap
+  // on that line opens the bar with «Готово» again (the user's own way)
   // CHECKS §9 №11: press only what stands still (two equal boxes in a row) — the fold animates
   const settled = (id) =>
     p
@@ -100,12 +100,12 @@ exports.run = async (h) => {
         { polling: 100, timeout: 4000 },
       )
       .then(() => true, () => false);
-  // a wide view has no capsule (the bar does not fold there); a tap while it is still folding may be lost — tap again (≤ 5)
+  // a wide view has no folded total (the bar does not fold there); a tap while it is still folding may be lost — tap again (≤ 5)
   let open = false;
   for (let i = 0; i < 5 && !open; i++) {
-    if ((await p.getByTestId("ue-save-capsule").locator("visible=true").count()) > 0) {
-      await settled("ue-save-capsule");
-      await tid("ue-save-capsule").click();
+    if ((await p.getByTestId("ue-save-total-folded").locator("visible=true").count()) > 0) {
+      await settled("ue-save-total-folded");
+      await tid("ue-save-total-folded").click();
     }
     open = (await p.getByTestId("ue-save").locator("visible=true").count()) > 0 && (await settled("ue-save"));
   }

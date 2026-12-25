@@ -7,11 +7,11 @@
  */
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
-import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
+import { moduleDef, moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { Banner } from "@/ui/banner";
 import { Button, ReadOnly, StatusChip, Stepper } from "@/ui/controls";
 import { OptionRows } from "@/ui/optionRow";
@@ -262,8 +262,13 @@ export function SettingsBody({ s, testID, children }: { s: GutterSettings; testI
 /** one page behind a root row: «‹ Настройки Gutters», its title, a form of card groups (DS §12.3) */
 export function SettingsPage({ s, title, part, children }: { s: GutterSettings; title: string; part: string; children: ReactNode }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace(moduleHref("gutters", "settings") as never));
+  // «?» (#5280, DS Б7) — «Связано» as on the root: the prices for whoever the module lets there, else the settings root
+  const prices = moduleDef("gutters")?.places?.settings?.({ role: s.store.role }, s.store.db.moduleData?.gutters).find((x) => x.id === "prices");
+  const link = prices
+    ? { href: prices.href as Href, label: s.t("mod.gutters.help.toPrices") }
+    : { href: moduleHref("gutters", "settings") as Href, label: s.t("mod.gutters.help.toSettings") };
   return (
-    <Screen title={title} back={back} subtitle={s.t(k("title"))} form>
+    <Screen title={title} help={{ body: s.t("mod.gutters.help.settingsPage"), to: link }} back={back} subtitle={s.t(k("title"))} form>
       <SettingsBody s={s} testID={`gset-page-${part}`}>
         {children}
       </SettingsBody>
