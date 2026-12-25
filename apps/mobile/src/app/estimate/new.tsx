@@ -78,7 +78,7 @@ import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
-import { clientHolds, savedOnPhone } from "@/features/estimate/unsentEdits";
+import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 

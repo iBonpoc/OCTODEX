@@ -1,4 +1,4 @@
-/** #5381: «Есть неотправленные правки · Продолжить» on the estimate's and the lead's card (the rule — unsentEdits.ts) */
+/** #5381: «Есть неотправленные правки · Продолжить» on the estimate's and the lead's card (the rule — unsentRule.ts) */
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { useAuth } from "@/cloud/auth";
@@ -11,7 +11,7 @@ import { companyToday } from "@/features/zone";
 import { useI18n } from "@/i18n";
 import { Banner } from "@/ui/banner";
 import { StatusNote } from "@/ui/statusNote";
-import { UNSENT_HINT, unsentEdits } from "./unsentEdits";
+import { UNSENT_HINT, unsentEdits } from "./unsentRule";
 
 const NONE: EstimateDraft[] = [];
 

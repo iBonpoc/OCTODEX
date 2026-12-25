@@ -16,7 +16,7 @@ import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
 import { ru } from "../src/i18n/ru";
 import { newDoc } from "../src/features/estimateDoc";
-import { clientHolds, savedOnPhone, unsentEdits } from "../src/features/estimate/unsentEdits";
+import { clientHolds, savedOnPhone, unsentEdits } from "../src/features/estimate/unsentRule";
 import { portalHasPdf } from "../src/features/estimatePdf";
 
 const NOW = Date.parse("2026-12-25T20:00:00Z");
