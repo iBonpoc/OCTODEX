@@ -47,10 +47,10 @@ exports.run = async (h) => {
   const [a, b] = [await tid(`${bar}-action`).boundingBox(), await tid(`${bar}-dismiss`).boundingBox()];
   h.expect(Math.abs(a.y - b.y) < 2 && b.x > a.x, "two buttons in a row");
   await shot("5454-01-two");
-  await tid("mat-make").locator('[role="button"]').first().click().catch(async () => tid("mat-make").click());
+  await tid("mat-make").click();
   const bom = () => store().then((s) => s.db.purchaseOrders.filter((o) => o.jobId === job).flatMap((o) => o.lines).filter((l) => l.catalogItemId === gutter.id).reduce((n, l) => n + Number(l.bomQty ?? l.qty), 0));
   const ordered = async (n, what) => {
-    await p.waitForFunction(([j, i, v]) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.filter((o) => o.jobId === j).flatMap((o) => o.lines).filter((l) => l.catalogItemId === i).reduce((s, l) => s + Number(l.bomQty ?? l.qty), 0) === v, [job, gutter.id, n], { timeout: 5000 }).catch(() => {}); // the number is checked below
+    await p.waitForFunction(([j, i, v]) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.filter((o) => o.jobId === j).flatMap((o) => o.lines).filter((l) => l.catalogItemId === i).reduce((s, l) => s + Number(l.bomQty ?? l.qty), 0) === v, [job, gutter.id, n], { timeout: 5000 });
     h.expect((await bom()) === n, `${what} (${await bom()})`);
   };
   await ordered(order, "until chosen the larger one is ordered");
