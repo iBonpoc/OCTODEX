@@ -1212,6 +1212,11 @@ export const en: Dict = {
   // #4740 company.*: the deposit field and the terms field — their labels inside the frame
   "company.terms": "Terms",
   "company.depositPct": "Deposit",
+  "co.salesTax": "Charge clients sales tax",
+  "co.salesTaxHint": "For new estimates, on the whole amount. Rules depend on the state — check with your accountant.",
+  "co.salesTaxRate": "Sales tax rate",
+  "co.salesTaxNeed": "Enter the sales tax rate or turn it off",
+  "co.salesTaxBad": "From 0 to 100%, up to four decimals",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "New estimates",
   "co.payment": "Payments from clients",
@@ -3598,7 +3603,7 @@ export const en: Dict = {
   "ds.rows.dragBorder": "A section border",
   "ds.rows.dragNone": "Deleting a row and opening the swipe buttons — no vibration.",
   "ds.rows.tax": "Tax in the estimate",
-  "ds.rows.taxHint": "A totals row «% · Off», the rate by hand up to four decimals (type «abc» — a hint under the row, leaving the field brings back the saved rate), «%» puts 10.25 % at once (seen and editable); below — a tax-exempt client: read only, and why (DS §8.7а).",
+  "ds.rows.taxHint": "A totals row «% · Off», the rate by hand up to four decimals (type «abc» — a hint under the row, leaving the field brings back the saved rate), «%» puts the company's rate at once (seen and editable); below — a tax-exempt client: read only, and why (DS §8.7а).",
   "ds.rows.taxSum": "tax amount",
   "ds.rows.photoTile": "“Add photo” tile",
   "ds.rows.photoTileHint": "Thumbnail-sized, a one-line “Photo” caption, icon and caption in one tone, hairline dashed frame (§8.6). Large system font: the tile grows, the icon is not squeezed.",

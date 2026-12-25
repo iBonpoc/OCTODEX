@@ -1212,6 +1212,11 @@ export const es: Dict = {
   // #4740 company.*: the deposit field and the terms field — their labels inside the frame
   "company.terms": "Términos",
   "company.depositPct": "Anticipo",
+  "co.salesTax": "Cobrar sales tax a los clientes",
+  "co.salesTaxHint": "Para presupuestos nuevos, sobre el importe total. Las reglas dependen del estado: consulte a su contador.",
+  "co.salesTaxRate": "Tasa de sales tax",
+  "co.salesTaxNeed": "Escriba la tasa de sales tax o desactívelo",
+  "co.salesTaxBad": "De 0 a 100 %, máximo cuatro decimales",
   // #4358 (формы в блоках): заголовок блока «срок + депозит» в «Сметы и оплата»
   "co.blk.newEstimates": "Presupuestos nuevos",
   "co.payment": "Pagos de clientes",
@@ -3598,7 +3603,7 @@ export const es: Dict = {
   "ds.rows.dragBorder": "Borde de una sección",
   "ds.rows.dragNone": "Borrar una fila y abrir los botones al deslizar — sin vibración.",
   "ds.rows.tax": "Impuesto en el presupuesto",
-  "ds.rows.taxHint": "Una fila de totales «% · No», la tasa a mano hasta cuatro decimales (escriba «abc» — una pista bajo la fila; al salir vuelve la guardada), «%» pone enseguida 10.25 % (visible y editable); abajo — cliente exento: solo lectura y por qué (DS §8.7а).",
+  "ds.rows.taxHint": "Una fila de totales «% · No», la tasa a mano hasta cuatro decimales (escriba «abc» — una pista bajo la fila; al salir vuelve la guardada), «%» pone enseguida la tasa de la empresa (visible y editable); abajo — cliente exento: solo lectura y por qué (DS §8.7а).",
   "ds.rows.taxSum": "monto del impuesto",
   "ds.rows.photoTile": "Mosaico «Añadir foto»",
   "ds.rows.photoTileHint": "Del tamaño de la miniatura, pie «Foto» en una línea, icono y pie del mismo tono, marco discontinuo fino (§8.6). Fuente grande del sistema: el mosaico crece, el icono no se comprime.",

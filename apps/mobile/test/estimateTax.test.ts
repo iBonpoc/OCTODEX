@@ -1,11 +1,11 @@
 /**
  * unit:estimateTax — the tax in the editor (Р6, #1097): a new estimate has none; on — on the whole amount; an old «by kind»
- * estimate asks «was / will be» before it changes; «%» puts the standard 10.25 % (#5147). The money is the engine's.
+ * estimate asks «was / will be» before it changes; «%» puts the company's rate (#5154). The money is the engine's.
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, taxRatePpm, type CustomLine, type CustomOption } from "@octo/estimating-engine";
 import { newDoc, optionTotals } from "../src/features/estimateDoc";
-import { estimateSavedAt, isPartialTax, prefillTaxRatePpm, taxChange, taxOff, taxRowShown, wholeTax } from "../src/features/estimateTax";
+import { estimateSavedAt, isPartialTax, prefillTaxRatePpm, salesTaxSwitched, taxChange, taxOff, taxRowShown, wholeTax } from "../src/features/estimateTax";
 import type { EstimateDoc } from "../src/data/types";
 
 const L = (id: string, group: CustomLine["group"], cents: number): CustomLine => ({ id, name: id, group, quantity: "1", unit: "ea", unitPriceCents: cents });
@@ -134,5 +134,29 @@ describe("unit:estimateTax — taxRowShown (#5154, founder 24.12.2026: no tax li
     expect(taxRowShown(CO_OFF, own)).toBe(true);
     expect(taxRowShown(undefined, { ...own, enabled: false })).toBe(true);
     expect(taxRowShown(undefined, { enabled: false, rateBps: 950 })).toBe(true); // an older phone's: basis points only
+  });
+});
+
+/** #5154: the switch of the company's setting on the settings screen («Компания → Документы → Новые сметы») */
+describe("salesTaxSwitched", () => {
+  const plain = { validDays: 15 } as { validDays: number; salesTax?: { enabled: boolean; ratePpm: number } };
+
+  it("on without a rate before — no rate of ours (0: to be typed)", () => {
+    expect(salesTaxSwitched(plain, undefined, true).salesTax).toEqual({ enabled: true, ratePpm: 0 });
+  });
+  it("on and off without typing — the draft is as if untouched (no object made)", () => {
+    const off = salesTaxSwitched(salesTaxSwitched(plain, undefined, true), undefined, false);
+    expect(off).toEqual(plain);
+    expect("salesTax" in off).toBe(false);
+  });
+  it("off keeps the rate; on again brings it back", () => {
+    const on = { ...plain, salesTax: { enabled: true, ratePpm: 88750 } };
+    const off = salesTaxSwitched(on, on.salesTax, false);
+    expect(off.salesTax).toEqual({ enabled: false, ratePpm: 88750 });
+    expect(salesTaxSwitched(off, on.salesTax, true).salesTax).toEqual({ enabled: true, ratePpm: 88750 });
+  });
+  it("the field emptied, then off — the saved rate stays", () => {
+    const emptied = { ...plain, salesTax: { enabled: true, ratePpm: 0 } };
+    expect(salesTaxSwitched(emptied, { enabled: true, ratePpm: 88750 }, false).salesTax).toEqual({ enabled: false, ratePpm: 88750 });
   });
 });

@@ -10,7 +10,8 @@ import { useStore } from "@/data/store";
 import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
-import { Labeled, usePercentWords, useWrongNumbers, WholeField } from "@/features/fields";
+import { salesTaxInDraft, salesTaxSwitched } from "@/features/estimateTax";
+import { Labeled, RatePctField, usePercentWords, useWrongNumbers, WholeField } from "@/features/fields";
 import { SETUP_STEPS, stepHint, stepTitle, wizardSteps, type SetupStep } from "@/features/companySetup";
 import { tzLabel } from "@/features/scheduleSettings";
 import { logoFit } from "@/features/logoFit";
@@ -20,6 +21,7 @@ import { Button, ChoiceChips, IconButton, ReadOnly, StatusChip, TextField, Toggl
 import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
+import { ToggleRow } from "@/ui/toggleRow";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { namedError } from "@/ui/floatLabelRule";
@@ -74,7 +76,7 @@ export default function CompanySection() {
   const [mk, setMk] = useState<number | null>(c?.materialMarkupBps ?? null);
   // #5065: a text that is not the number («150» of a deposit) does not change it — «Сохранить» leads to the field (DS §11 п.3)
   const form = useRequiredForm();
-  const nums = useWrongNumbers<"days" | "deposit" | "markup">();
+  const nums = useWrongNumbers<"days" | "deposit" | "markup" | "salesTax">();
   const percentWords = usePercentWords();
   // #4987: the «?» of the blocks «Новые сметы» and «Оплата от клиентов» — entries of the registry (#890); `useHelp` is the SCREEN's «?»
   // (its guard), the blocks' step is #890 PR-3 — until then the entry is read with `resolveHelp`
@@ -94,14 +96,23 @@ export default function CompanySection() {
   const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c?.materialMarkupBps ?? null);
   // #5065: the company's own markup erased: it cannot be taken away (0 is an answer), so «Сохранено» with the old number kept was not true
   const markupErased = markupDirty && mk === null;
+  // #5154: sales tax on with no rate is not a setting — asked at its field (we never put a rate of our own: states differ)
+  const salesTax = draft?.estimate.salesTax;
+  const salesTaxWrong = (): Problem[] => {
+    const label = t("co.salesTaxRate");
+    if (nums.wrong.salesTax) return [{ id: "salesTax", text: namedError(label, t("co.salesTaxBad")) }];
+    return step === "documents" && salesTax?.enabled && !salesTax.ratePpm ? [{ id: "salesTax", text: t("co.salesTaxNeed") }] : [];
+  };
   /** what is wrong in the row of «Новые сметы», in its order; the fields are narrow, the words under the row name theirs */
-  const wrongNumbers = (): Problem[] =>
+  const wrongInRow = (): Problem[] =>
     (["days", "deposit", "markup"] as const).flatMap((k) => {
       const bad = nums.wrong[k];
       if (!bad) return k === "markup" && markupErased ? [{ id: k, text: t("cmk.need") }] : [];
       const label = t(k === "days" ? "co.validDays" : k === "deposit" ? "company.depositPct" : "cmk.label");
       return [{ id: k, text: namedError(label, k === "days" ? t("num.bad.wholeIn", { min: VALID_DAYS.min, max: VALID_DAYS.max }) : percentWords(bad === "over", k === "deposit" ? 10000 : CATALOG_MARKUP_MAX_BPS)) }];
     });
+  /** every field of the step that stops «Сохранить», in the order on the screen */
+  const wrongNumbers = (): Problem[] => [...wrongInRow(), ...salesTaxWrong()];
   // #4661 PR-3: the question's «Сохранить» — the step's own save (no name or a wrong number — the step stays, its button says why).
   // In the wizard the person asked to go BACK: «Сохранить» keeps what is typed and goes to the step before (`goPrev`), never on to
   // the next step (`save` → `goNext`; found in #4691 п.2); step 1 has no step before — the question has no «Сохранить» there
@@ -343,7 +354,7 @@ export default function CompanySection() {
               ) : null}
             </RowView>
             {/* #5065: the three fields are narrow — what is wrong is said under the row */}
-            {wrongNumbers().filter((x) => x.id in nums.wrong || form.errors[x.id]).map((x) => <FieldError key={x.id} testID={`co-${x.id}-bad`} text={x.text} />)}
+            {wrongInRow().filter((x) => x.id in nums.wrong || form.errors[x.id]).map((x) => <FieldError key={x.id} testID={`co-${x.id}-bad`} text={x.text} />)}
             {markupUnset && !nums.wrong.markup ? <FieldError testID="co-markup-error" text={t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) })} /> : null}
             {/* the founder 13.12: materials with markup 0 get the company's number only by this button — asked, with «Вернуть» */}
             {seesCosts && !ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && !nums.wrong.markup && candidates > 0 ? (
@@ -356,6 +367,29 @@ export default function CompanySection() {
                 />
               </View>
             ) : null}
+            {/* #5154 (founder 24.12): the company charges sales tax or not, and at what rate — one setting; off, no tax row anywhere */}
+            <ToggleRow
+              testID="co-sales-tax"
+              label={t("co.salesTax")}
+              caption={t("co.salesTaxHint")}
+              value={!!salesTax?.enabled}
+              onChange={(on) => set({ estimate: salesTaxSwitched(draft.estimate, c.estimate.salesTax, on) })}
+            >
+              <View style={{ gap: space[2] }}>
+                <RatePctField
+                  testID="co-sales-tax-rate"
+                  label={t("co.salesTaxRate")}
+                  unit
+                  required
+                  ppm={salesTax?.ratePpm ?? 0}
+                  onChange={(ratePpm) => set({ estimate: salesTaxInDraft(draft.estimate, { enabled: true, ratePpm }) })}
+                  onBad={nums.on("salesTax")}
+                  place={form.field("salesTax")}
+                  invalid={!!form.errors.salesTax}
+                />
+                {salesTaxWrong().filter((x) => nums.wrong.salesTax || form.errors[x.id]).map((x) => <FieldError key={x.id} testID="co-sales-tax-bad" text={x.text} />)}
+              </View>
+            </ToggleRow>
           </FieldGroup>
           <FieldGroup block title={t("co.tl.title")} testID="co-group-terms">
             <CompanyTerms noTitle noHint oneLang est={draft.estimate} onChange={(estimate) => set({ estimate })} />

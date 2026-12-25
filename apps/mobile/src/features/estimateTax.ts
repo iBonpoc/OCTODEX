@@ -15,6 +15,19 @@ export function salesTaxOf(v: unknown): SalesTaxSetting | undefined {
   return { enabled: s.enabled === true, ratePpm: s.ratePpm! };
 }
 
+/** #5154: the company screen's draft with the setting put in */
+export const salesTaxInDraft = <E extends { salesTax?: SalesTaxSetting }>(estimate: E, salesTax: SalesTaxSetting): E => ({ ...estimate, salesTax });
+
+/** #5154: the switch of the company's setting in the screen's draft. On — with the rate typed before, none of our own (0: to be
+ *  typed). Off — the rate is kept (the saved one, if the field was emptied); never a rate at all — the draft is as if untouched */
+export function salesTaxSwitched<E extends { salesTax?: SalesTaxSetting }>(estimate: E, saved: SalesTaxSetting | undefined, on: boolean): E {
+  if (on) return salesTaxInDraft(estimate, { enabled: true, ratePpm: estimate.salesTax?.ratePpm || saved?.ratePpm || 0 });
+  const ratePpm = estimate.salesTax?.ratePpm || saved?.ratePpm;
+  if (ratePpm) return salesTaxInDraft(estimate, { enabled: false, ratePpm });
+  const { salesTax: _none, ...rest } = estimate;
+  return rest as E;
+}
+
 /** the setting was changed by this save (company.save sends it only then) */
 export const salesTaxDiffers = (was: SalesTaxSetting | undefined, now: SalesTaxSetting | undefined): boolean =>
   was?.enabled !== now?.enabled || was?.ratePpm !== now?.ratePpm;
