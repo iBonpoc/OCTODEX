@@ -43,12 +43,14 @@ export default function AuthCallback() {
 
   // signed in: never «agree» here (security-check #1822 №1) — the session's own check took the tick of the sign-in screen
   // only if it was made for THIS way in and before this sign-in (cloud/auth.tsx checkLegal); without it LegalGate asks
+  // #5370: a company opened from this phone while the server is silent — on without waiting for the check (LegalGate asks once it answers)
+  const inside = auth.legalChecked || auth.companyState === "company";
   useEffect(() => {
-    if (!auth.session || !auth.legalChecked || started.current) return;
+    if (!auth.session || !inside || started.current) return;
     started.current = true;
     setErr(null);
     router.replace("/auth/company");
-  }, [auth.session, auth.legalChecked]);
+  }, [auth.session, inside]);
 
   useEffect(() => {
     if (auth.session) return;

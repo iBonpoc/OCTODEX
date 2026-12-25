@@ -52,6 +52,17 @@ export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
 export const mineOf = (items: readonly OwnedItem[], who: Owner | null): OwnedItem[] =>
   who ? items.filter((o) => !o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId)) : [];
 
+/** #5370: how many changes of `me` wait on this phone (every company; an old one without an owner too), from the stored text — for a screen
+ *  without the store. Not a list — 0: nothing true can be said */
+export function unsentKept(raw: string | null, me: string | null): number {
+  try {
+    const v = JSON.parse(raw ?? "[]") as OwnedItem[];
+    return Array.isArray(v) ? v.filter((o) => !o?.owner || o.owner.userId === me).length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export const sameOwner = (a: Owner | null, b: Owner | null) => !!a && !!b && a.userId === b.userId && a.companyId === b.companyId;
 
 /**
