@@ -674,7 +674,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
         <Menu
           visible={!!menu}
           anchor={menu}
-          items={more.map((a) => ({ key: a.key, label: a.label, icon: a.icon, destructive: a.tone === "bad", testID: a.testID ? `${a.testID}-menu` : undefined }))}
+          items={more.map((a) => ({ key: a.key, label: a.label, icon: a.icon, destructive: a.tone === "bad", undoable: true, dim: a.dim, testID: a.testID ? `${a.testID}-menu` : undefined }))}
           onSelect={(k) => more.find((a) => a.key === k)?.onPress()}
           onClose={() => setMenu(null)}
         />

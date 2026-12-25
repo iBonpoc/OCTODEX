@@ -115,7 +115,6 @@ export const en: Dict = {
   "nav.search.empty": "Nothing found for “{q}”",
   "nav.search.emptyHint": "Check the spelling or type part of a phone number — 3 digits or more.",
   "nav.search.showAll": "Show all · {n}",
-  "nav.search.closed": "Closed · archived",
   "nav.search.slash": "press /",
   "nav.search.g.clients": "Clients",
   "nav.search.g.leads": "Leads",

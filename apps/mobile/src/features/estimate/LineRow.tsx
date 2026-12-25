@@ -205,7 +205,7 @@ function LineRowView(p: LineRowProps) {
   // more items (7 rows — «Удалить» out of the list's 6½, #2448) and «Переместить» opens the sheet that has both (#2450)
   const shifts: ("up" | "down")[] = acts.menu.includes("move") && p.api.shift ? ["up", "down"] : [];
   const items: MenuItem<RowAction>[] = [
-    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
+    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
   ];
   const pick = (a: RowAction) => p.api.action(l.id, a);
   const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), testID: `est-swipe-${k}-${l.id}` });

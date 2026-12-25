@@ -82,6 +82,13 @@ export function invoiceList(db: Pick<DB, "invoices">, f: InvoiceFilter, opts: { 
   return { counts, owedCents, groups };
 }
 
+/**
+ * #5432: «Аннулированные» of «Счета» — the voided invoices (DB.voidInvoices), newest first. They are apart from `invoiceList`:
+ * in no count, no sum and never «ждёт оплату».
+ */
+export const voidedInvoices = (db: Pick<DB, "voidInvoices">, customerId?: string): Invoice[] =>
+  (db.voidInvoices ?? []).filter((i) => !customerId || i.customerId === customerId).sort((a, b) => (b.voidedAt ?? b.dueDate).localeCompare(a.voidedAt ?? a.dueDate));
+
 /** «Оплаты»: periods as on Today, plus «all» */
 export type PaymentPeriod = Period | "all";
 export const PAYMENT_PERIODS: readonly PaymentPeriod[] = ["today", "week", "month", "all"];

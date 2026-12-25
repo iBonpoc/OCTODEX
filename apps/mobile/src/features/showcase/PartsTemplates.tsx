@@ -59,7 +59,7 @@ export function PartsTemplates() {
   const bellN = { ...bell, a11y: t("ds.proto.bellN", { n: 3 }), badge: { n: 3, dot: true }, testID: "tpl-demo-bell-n" };
   const more = [
     { key: "archive", label: t("ds.tpl.archive"), icon: "inbox" as const },
-    { key: "delete", label: t("ds.tpl.delete"), icon: "trash" as const, destructive: true },
+    { key: "delete", label: t("ds.tpl.delete"), icon: "trash" as const, destructive: true, final: true },
   ];
   const found = DEMO.filter((d) => d.name.toLowerCase().includes(query.toLowerCase()));
   const row = (d: (typeof DEMO)[number]) => ({ key: d.id, title: d.name, subtitle: d.line, lead: { initials: d.initials }, value: d.sum, onPress: said(d.name), testID: `tpl-demo-row-${d.id}` });
