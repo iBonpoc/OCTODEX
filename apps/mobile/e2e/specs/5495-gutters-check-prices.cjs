@@ -7,7 +7,7 @@
  * С5 КОГДА «‹» с правкой ТОГДА «Сохранить изменения?».
  * С6 ДАНО позиция без цены КОГДА «Сохранить» с пустым полем ТОГДА ошибка у поля, поле первое и не $0.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pressUndo } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -92,7 +92,7 @@ exports.run = async (h) => {
   await h.shot("toast");
   const now = await total();
   h.expect(Number(now.replace(/\D/g, "")) > Number(was.replace(/\D/g, "")), `С4: the total grew (${was} → ${now})`);
-  await p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first().click();
+  await pressUndo(p); // by testID: «Вернуть» by name also hits «Развернуть меню» of the tablet rail
   await tid("view-samples").waitFor({ timeout: 8000 });
   h.expect((await total()) === was, `С4: «Вернуть» gives back the total (${await total()} = ${was})`);
 
