@@ -10,7 +10,7 @@ import { useStore } from "@/data/store";
 import type { Address, Company, CompanyContact, CompanyLicense, EntityType, LicenseKind } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
-import { salesTaxInDraft, salesTaxSwitched } from "@/features/estimateTax";
+import { salesTaxForSave, salesTaxInDraft, salesTaxSwitched } from "@/features/estimateTax";
 import { Labeled, RatePctField, usePercentWords, useWrongNumbers, WholeField } from "@/features/fields";
 import { SETUP_STEPS, stepHint, stepTitle, wizardSteps, type SetupStep } from "@/features/companySetup";
 import { tzLabel } from "@/features/scheduleSettings";
@@ -154,11 +154,15 @@ export default function CompanySection() {
     else if (isWizard) router.replace("/today");
     else back();
   };
-  const save = () => {
+  const patchOf = (): Partial<Company> => {
     // the time zone and the schedule are saved by «Расписание» (П4a), the lead assignee by «Продажи»: a section opened
-    // before must not roll them back
+    // before must not roll them back; the sales tax (#5154) — only when it was changed on this screen
     const { licenses: _l, contacts: _c, id: _i, timezone: _tz, scheduleSettings: _s, businessHours: _h, leadDefaultAssigneeId: _a, materialMarkupBps: _m, ...patch } = draft;
-    const undo0 = store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
+    const was = opened.current ? (JSON.parse(opened.current) as Company).estimate.salesTax : undefined;
+    return { ...patch, estimate: salesTaxForSave(draft.estimate, was, c.estimate.salesTax), skipped: draft.skipped.filter((s) => s !== step) };
+  };
+  const save = () => {
+    const undo0 = store.saveCompany(patchOf());
     const undo1 = markupUndo();
     const undo = undo1 ? store.undoTogether([undo0, undo1]) : undo0;
     toast.show(store.online ? t("co.saved") : t("offline.queued"), undo);
@@ -177,8 +181,7 @@ export default function CompanySection() {
     // the name is on step 1 only: an empty name (step 1 skipped) does not stop what is typed on this step from being kept
     const changed = !listSection && JSON.stringify(draft) !== opened.current;
     if (changed && !ro) {
-      const { licenses: _l, contacts: _c, id: _i, timezone: _tz, scheduleSettings: _s, businessHours: _h, leadDefaultAssigneeId: _a, materialMarkupBps: _m, ...patch } = draft;
-      store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
+      store.saveCompany(patchOf());
     }
     if (!ro) markupUndo();
     guard.lift();

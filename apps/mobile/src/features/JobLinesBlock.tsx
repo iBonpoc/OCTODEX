@@ -125,7 +125,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
             <View key={l.id} testID={`job-line-${l.id}`}>
               <ListRow
                 title={l.name}
-                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable || (noPrice && !foreign) ? "" : ` · ${t("job5.lines.noTax")}`}`}
+                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable || !taxRow || (noPrice && !foreign) ? "" : ` · ${t("job5.lines.noTax")}`}`}
                 right={noPrice ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
                 minHeight={component.rowCompact}
@@ -192,7 +192,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
                 <TextField type="money" value={draft.price} onChangeText={(price) => setDraft({ ...draft, price })} placeholder={t("job5.lines.price")} icon="dollar" />
               </View>
             </RowView>
-            <ToggleRow testID="job-line-taxable" label={t("job5.lines.taxable")} value={draft.taxable} onChange={(taxable) => setDraft({ ...draft, taxable })} />
+            {taxRow ? <ToggleRow testID="job-line-taxable" label={t("job5.lines.taxable")} value={draft.taxable} onChange={(taxable) => setDraft({ ...draft, taxable })} /> : null}
             <ButtonPair
               main={{ label: t("ue.save"), icon: "check", disabled: !ready, onPress: save }}
               second={!draft.isNew ? { label: t("job5.lines.remove"), icon: "trash", variant: "ghost", onPress: remove } : null}

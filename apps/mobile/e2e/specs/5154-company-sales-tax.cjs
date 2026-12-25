@@ -49,6 +49,9 @@ exports.run = async (h) => {
   await h.shot("estimate-off");
   await jobWithLine();
   h.expect((await count("job-tax-toggle")) === 0 && (await count("job-tax-line")) === 0, "С1: the job has no tax row");
+  await tid("job-line-e2e-5154").click();
+  await p.getByLabel("Название").or(p.getByPlaceholder("Название")).locator("visible=true").first().waitFor({ timeout: 4000 });
+  h.expect((await count("job-line-taxable")) === 0, "С1: nor a «taxable» switch in its line");
 
   // С3: on with no rate — «Сохранить» leads to the field, nothing is saved; no rate of our own stands there
   await settings();
@@ -58,7 +61,7 @@ exports.run = async (h) => {
   await rate().waitFor({ timeout: 3000 });
   h.expect((await rate().inputValue()) === "", "С3: the field is empty — no rate of ours");
   await tid("co-save").getByRole("button").click();
-  await tid("co-sales-tax-bad").getByText("Впишите ставку sales tax или выключите его").waitFor({ timeout: 3000 });
+  await tid("co-sales-tax-bad").getByText("Впишите ставку налога или выключите его").waitFor({ timeout: 3000 });
   await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="co-sales-tax-rate"]'), null, { timeout: 4000 });
   h.expect(/\/company\/documents/.test(p.url()) && (await salesTax()) === undefined, "С3: the screen stays, nothing is saved");
   await h.shot("company-no-rate");
@@ -83,6 +86,7 @@ exports.run = async (h) => {
   await newEstimate("Taxed work", 200);
   h.expect((await totals.sumIs(h, "est-tax-row", "$17.75")) === "$17.75", "С2: $200.00 × 8.875 % = $17.75");
   h.expect((await tid("est-tax-rate").locator("input").inputValue()) === "8.875", "С2: the company's rate in the field");
+  h.expect(await tid("est-tax-rate").locator("input").evaluate((el) => el.scrollWidth <= el.clientWidth), "С2: the rate is seen whole, not «8.87»");
   await line.wholeBar(h);
   await h.expectText(/\$217\.75/, "С2: the total $217.75");
   await h.shot("estimate-on");
@@ -91,6 +95,21 @@ exports.run = async (h) => {
   await p.waitForFunction(([k, f]) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates ?? []).some(new Function(`return ${f}`)()), [DB, isMine.toString()], { timeout: 8000 });
   const mine = (await h.db()).estimates.find(isMine);
   h.expect(mine.totalCents === 21775, `С2: saved with $217.75 (${mine.totalCents})`);
+  // …and so does one made from a template, whatever the template kept ($400.00 × 8.875 % = $35.50)
+  const TPL = "00000000-0000-4000-8000-000000005154";
+  await h.go("/");
+  const all = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB);
+  all.db.estimateTemplates = [{ id: TPL, name: "Guards (тестовые)", doc: { options: [{ id: "00000000-0000-4000-8000-0000000054a1", name: "Good", lines: [{ id: "00000000-0000-4000-8000-0000000054b1", name: "Guards", group: "service", quantity: "1", unit: "ea", unitPriceCents: 40000 }] }], settings: { discount: null, tax: { enabled: true, rateBps: 500, groups: { service: true, labor: true, material: true } }, deposit: { kind: "none" }, caHic: true } } }];
+  await h.seed(DB, all);
+  await h.seed("octo.drafts.v1.demo", []);
+  await h.go(`/estimate/new?customerId=c2&propertyId=p2&template=${TPL}`);
+  await tid("est-tax-row").waitFor({ timeout: 8000 });
+  h.expect((await totals.sumIs(h, "est-tax-row", "$35.50")) === "$35.50", "С2: from a template — the company's rate, not the template's 5 %");
+  // the template goes: with one a new estimate opens «С чего начать?» over the editor
+  await h.go("/");
+  const less = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB);
+  less.db.estimateTemplates = [];
+  await h.seed(DB, less);
   await jobWithLine();
   h.expect((await count("job-tax-toggle")) === 1, "С2: the job has its tax switch");
 

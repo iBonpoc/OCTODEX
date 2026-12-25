@@ -32,6 +32,14 @@ export function salesTaxSwitched<E extends { salesTax?: SalesTaxSetting }>(estim
 export const salesTaxDiffers = (was: SalesTaxSetting | undefined, now: SalesTaxSetting | undefined): boolean =>
   was?.enabled !== now?.enabled || was?.ratePpm !== now?.ratePpm;
 
+/** #5154: what a company screen saves of the setting: the screen's own only when it was changed THERE (against the screen as it opened),
+ *  else the company's as it is now — a screen opened before another director's «off» must not turn the tax on again */
+export function salesTaxForSave<E extends { salesTax?: SalesTaxSetting }>(draft: E, opened: SalesTaxSetting | undefined, current: SalesTaxSetting | undefined): E {
+  if (salesTaxDiffers(opened, draft.salesTax)) return draft;
+  const { salesTax: _stale, ...rest } = draft;
+  return (current ? { ...rest, salesTax: current } : rest) as E;
+}
+
 /** #5154: the tax a NEW estimate starts with — the company's setting, on the whole amount; not set or off — no tax */
 export function companyTax(company: { estimate?: Pick<Company["estimate"], "salesTax"> } | null | undefined): TaxSettings {
   const s = salesTaxOf(company?.estimate?.salesTax);

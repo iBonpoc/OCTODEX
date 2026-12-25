@@ -1833,7 +1833,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               sum={!s.discount ? DASH : totals.discount ? `−${docMoney(totals.discount)}` : docMoney(0)}
               locked={signed}
               testID="est-discount-row"
-              note={<>{totalNote("discount")}{typedNote("discount")}{signed && !taxRow ? <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.taxSigned")}</T></View> : null}</>}
+              note={<>{totalNote("discount")}{typedNote("discount")}{signed && !taxRow ? <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.totalsSigned")}</T></View> : null}</>}
             />
             {/* #5154 (founder 24.12): no tax row while the company does not charge it; an estimate that has a tax keeps its row */}
             {taxRow ? (
