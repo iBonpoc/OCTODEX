@@ -29854,8 +29854,7 @@ select public.portal_accept_change_order(:'t804_1', 'M1 1 L9 9', true, 100, '202
 select tst.ok(tst.shown804('a1') = 'portal|2026-12-25|es|Acepto firmar electrónicamente y recibir mi copia en formato electrónico (E-SIGN)' || E'\n'
               || 'Este consentimiento es solo para este documento. También puede firmar en papel o pedir a T804 Gutters & Co una copia en papel.',
               'T804 С1 signed on the page in Spanish: the version, the language, the text with the company''s name');
--- С3: a version, a language the server does not know, a text in place of them: signed, nothing kept. One transaction holds the whole
--- block: the right one before it does not leak into the next signature
+-- С3: a version, a language the server does not know, a text in place of them: signed, nothing kept
 select public.portal_accept_change_order(:'t804_2', 'M2 2 L9 9', true, 200, repeat('T804 forged ', 5000), 'es');
 select tst.ok(tst.shown804('a2') = 'portal|-|-|-' and public.portal_change_order(:'t804_2') ->> 'status' = 'approved', 'T804 С3 a text in place of the version: signed, «not given»');
 select public.portal_accept_change_order(:'t804_3', 'M3 3 L9 9', true, 300, '2026-12-25', 'fr');
@@ -29883,7 +29882,7 @@ values (tst.co_id('805', '01'), tst.co_id('805', 'a6'), 'portal', 'M6 6 L9 9', t
 select tst.ok(tst.shown804('a6') like '%// portal|2026-12-25|en|%paper copy.' and tst.shown804('a6') like '%or ask us for a paper copy.' and tst.shown804('a6') !~ 'forged|\{company\}',
               'T804 a company without a name; the columns are the trigger''s, whatever the insert says');
 -- the estimate by its three doors: the client's page, at the job, an older estimate at the job; then the company's own signature
-update public.companies set name = 'T804 Legal' where id = tst.co_id('805', '01');
+update public.companies set name = E' T804\n Legal ' where id = tst.co_id('805', '01');
 create function tst.est804(p_x text) returns void language plpgsql security definer set search_path = '' as $$
 declare co uuid := tst.co_id('805', '01'); e uuid := tst.co_id('805', p_x || '0'); v uuid := tst.co_id('805', p_x || '1'); o uuid := tst.co_id('805', p_x || '2');
 begin
@@ -29897,10 +29896,12 @@ end $$;
 create function tst.eshown804(p_x text) returns text language sql security definer set search_path = '' as $$
   select string_agg(concat_ws('|', a.party, a.channel, coalesce(a.consent_version, '-'), coalesce(a.consent_lang, '-'), coalesce(right(a.consent_text, 40), '-')), ' // ' order by a.party desc)
     from public.estimate_approvals a where a.estimate_id = tst.co_id('805', p_x || '0') $$;
-select tst.est804('b'), tst.est804('c'), tst.est804('d'), tst.est804('e');
+select tst.est804('b'), tst.est804('c'), tst.est804('d'), tst.est804('e'), tst.est804('f');
 select tst.co_as('805', '11'); set role authenticated;
-select public.send_estimate(tst.co_id('805', x || '0'), repeat(x, 44) || '0804') from unnest(array['b', 'c', 'd', 'e']) x;
-reset role; reset request.jwt.claim.sub; set role anon;
+select public.send_estimate(tst.co_id('805', x || '0'), repeat(x, 44) || '0804') from unnest(array['b', 'c', 'd', 'e', 'f']) x;
+-- С2: the words changed (a later version) before the signatures below were sent: each keeps the version that was on its screen
+reset role; insert into app.esign_consents (version, lang, body, note, note_us) select '2027-01-01', lang, 'T804 newer words', '{company}', 'us' from app.esign_consents where version = '2026-12-25';
+reset request.jwt.claim.sub; set role anon;
 select public.portal_accept(repeat('b', 44) || '0804', tst.co_id('805', 'b2'), '{}', 'T804 C', 'M1 1 L2 2', true, p_consent_version => '2026-12-25', p_consent_lang => 'en');
 select tst.ok(tst.eshown804('b') like 'customer|portal|2026-12-25|en|%ask T804 Legal for a paper copy.', 'T804 С1 an estimate signed on the page');
 select tst.ok(public.portal_estimate(repeat('b', 44) || '0804')::text !~ 'consent_', 'T804 the estimate''s page has none of the three');
@@ -29913,6 +29914,9 @@ select public.sign_estimate_on_site_as(tst.co_id('805', 'd0'), tst.co_id('805', 
 select public.countersign_estimate_as(tst.co_id('805', 'c0'), tst.co_id('805', '21'), gen_random_uuid(), 'M1 1 L7 7');
 select tst.ok(tst.eshown804('c') like 'customer|on_site|2026-12-25|ru|%T804 Legal бумажную копию. // contractor|%|-|-|-', 'T804 С2 signed at the job: what was shown; the company''s own signature — empty');
 select tst.ok(tst.eshown804('d') like 'customer|on_site|2026-12-25|es|%T804 Legal una copia en papel.%', 'T804 С2 an older estimate signed at the job: the same');
+-- said for one signature: a door of an older build after it, in the same transaction, does not take it over
+select public.accept_on_site(tst.co_id('805', 'f0'), tst.co_id('805', 'f2'), '{}', 'T804 C', 'M1 1 L2 2', true, null, null, 40000);
+select tst.ok(tst.eshown804('f') = 'customer|on_site|-|-|-', 'T804 the consent named for one signature is not the next one''s');
 reset role;
 -- the list: nobody's, never changed
 select tst.ok(not has_table_privilege('anon', 'app.esign_consents', 'select') and not has_table_privilege('authenticated', 'app.esign_consents', 'select')

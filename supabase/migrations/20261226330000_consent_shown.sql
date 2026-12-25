@@ -3,7 +3,8 @@
 -- Rule 16: only additions — a list, three empty columns, a trigger, two optional parameters on the five doors the app signs by.
 -- * app.esign_consents — the words by version and language. Never changed: other words are a new version, a new row. Nobody's.
 -- * The phone names the version and the language it SHOWED (a signature waits in the queue: the words may have changed since). The
---   server writes the text from its own list with the company's name of that moment. A text from the phone or from /p/ is never
+--   server writes the text from its own list with the company's name as it is when the signature is written (renamed while a
+--   signature waited in the queue — the new name). A text from the phone or from /p/ is never
 --   taken: a version or a language not in the list — all three stay empty («not given»), the signature is taken as before.
 -- * consent_version, consent_lang, consent_text of estimate_approvals and change_order_approvals: set by the trigger only, for the
 --   client's signature with the consent. By word, a refusal, the company's own signature — empty. Signatures made before — empty.
@@ -11,6 +12,8 @@
 --   count the money are not touched. The doors are dropped and made anew: a second overload would leave the call of an older build
 --   without one answer (PostgREST). Their bodies are the last ones plus the first line.
 -- Rule 18: revoke, then the grants each door had. Test: core_rls.sql T804.
+
+set lock_timeout = '5s';   -- two live tables: rather fail and be run again than hold every signature behind a long read
 
 create table app.esign_consents (
   version text not null check (version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
@@ -52,6 +55,7 @@ create function app.tg_consent_shown()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare v_shown text := coalesce(current_setting('app.consent_shown', true), ''); c app.esign_consents; v_name text;
 begin
+  perform set_config('app.consent_shown', '', true);   -- said for one signature: the next one says its own
   new.consent_version := null; new.consent_lang := null; new.consent_text := null;
   if v_shown = '' or new.decision <> 'approved' or new.esign_consent is not true or new.signature_svg is null
      or to_jsonb(new) ->> 'party' = 'contractor' then
@@ -59,7 +63,8 @@ begin
   end if;
   select * into c from app.esign_consents x where x.version = split_part(v_shown, ' ', 1) and x.lang = split_part(v_shown, ' ', 2);
   if c.version is null then return new; end if;
-  select btrim(coalesce(nullif(co.dba, ''), co.name)) into v_name from public.companies co where co.id = new.company_id;
+  -- one line, as the screen shows it
+  select btrim(regexp_replace(coalesce(nullif(co.dba, ''), co.name), '\s+', ' ', 'g')) into v_name from public.companies co where co.id = new.company_id;
   new.consent_version := c.version;
   new.consent_lang := c.lang;
   new.consent_text := c.body || E'\n' || case when coalesce(v_name, '') = '' then c.note_us else replace(c.note, '{company}', v_name) end;
@@ -71,7 +76,8 @@ create trigger t05_consent_shown before insert on public.estimate_approvals for 
 create trigger t05_consent_shown before insert on public.change_order_approvals for each row execute function app.tg_consent_shown();
 
 -- the reader of another's deals gives every column but a list: the consent is of the signature's record — not a salesman's of another deal
--- (as the signature itself, T4986); the technician's reader names its columns and does not give it either
+-- (as the signature itself, T4986). The technician's reader names its columns and does not give it; the row itself he reads only where he
+-- reads the signature
 create or replace function public.sales_foreign_estimate_approvals(p_company_id uuid)
 returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
   select a.id::text, to_jsonb(a) - array['selection', 'signature_svg', 'document_hash', 'consent_version', 'consent_lang', 'consent_text']
