@@ -3,10 +3,11 @@
  * the moves of an order; who may do what. Pure (no React). Quantities only through the engine (purchasePacks, sumQty).
  */
 import type { OrderEdit, OrderUndone } from "@/data/outboxRejected";
-import { orderCostCents, orderNeed, packCostCents, packsToUnits, ppmToPctText, purchasePacks, sumQty } from "@octo/estimating-engine";
+import { dec, orderCostCents, orderNeed, packCostCents, packsToUnits, ppmToPctText, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
 import { decisionsOf, needKey, normVariant } from "./jobMaterialRecord";
+import { approvedChanges, withChange, type Dec, type NeedTwo } from "./jobNeedChanges";
 import { poTaxPpm } from "./purchaseOrderRows";
 
 /** a line a trade module adds to the order of a job (registry slot S11g, spec 37 §3) */
@@ -15,7 +16,15 @@ export interface ModulePurchaseLine {
   /** in the item's own unit; with `packed` — already in packs of the purchase unit */
   qty: string;
   packed?: boolean;
+  /** what the supplier reads about the whole of `qty` (the runs, the waste, how many pieces): written only when all of it is ordered */
   note?: string;
+  /** …and what of it is true for any quantity («Coil 5″ K-Style») */
+  noteAny?: string;
+  /** #5318: how much more of it the module counts now than when the estimate was signed (the drawing changed), less than nothing — less; none —
+   *  the module cannot tell */
+  grown?: string;
+  /** #5318: `qty` is only that difference (may be less than nothing): the core's own lines of the item stay, it goes on top of them */
+  adds?: true;
   /** #2227: the item's variant (a module's colour): summed by item + variant, the variant's sku */
   variant?: { attr: string; value: string };
 }
@@ -38,6 +47,9 @@ export interface Need {
   qty: string;
   packed?: string;
   note?: string;
+  noteAny?: string;
+  /** #5318: an approved change order and the drawing say two numbers; nobody said which — the larger one is `qty` */
+  two?: NeedTwo;
 }
 
 /** owner, admin, office: make, edit, send, cancel (sales — no: spec 36 В3) */
@@ -116,12 +128,16 @@ export function unreadableNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
   }
   for (const m of moduleLines) {
     const found = db.catalog.find((c) => c.id === m.catalogItemId);
-    if (!found || /^\d+(\.\d+)?$/.test(String(m.qty).trim())) continue;
+    if (!found || m.adds || /^\d+(\.\d+)?$/.test(String(m.qty).trim())) continue;
     const r = resolveMerged(db.catalog, found);
     const v = normVariant(m.variant) ?? r.variant;
     const key = needKey(r.item.id, v);
     if (!known.has(key)) out.set(key, nameOf(r.item, v));
   }
+  const { changes, unclear } = approvedChanges(db, jobId);
+  for (const [key, name] of unclear) out.set(key, name);
+  // less of an item with several colours, and the change order names none: it cannot be taken from any of them
+  for (const c of changes) if (!c.variant && c.qty.lt(0) && needs.filter((n) => n.item.id === c.item.id && n.variant).length > 1) out.set(c.item.id, c.item.name);
   return out;
 }
 
@@ -133,7 +149,7 @@ export interface DraftGroup {
 
 /**
  * What a job needs, before our own and packs (spec 37 §3): the core's material needs, a module's lines replacing the core's for the
- * same item (the module knows better); by name, then variant.
+ * same item (the module knows better) or going on top of them (`adds`), then the approved change orders (jobNeedChanges); by name, then variant.
  */
 export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]): Need[] {
   const needs = new Map<string, Need>();
@@ -143,7 +159,10 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
   }
   // a module's lines replace the core's for an item + variant; several lines of the module for one are summed (review SUP2-а №4)
   const fromModule = new Set<string>();
+  /** how much each need grew since the signing; undefined — the module does not say */
+  const grown = new Map<string, Dec | undefined>();
   for (const m of moduleLines) {
+    if (m.adds) continue;
     const found = db.catalog.find((c) => c.id === m.catalogItemId);
     // a module's bad quantity never replaces the core's line
     if (!found || !/^\d+(\.\d+)?$/.test(String(m.qty).trim())) continue;
@@ -157,13 +176,71 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
     try {
       const qty = had ? sumQty([had.packed ?? had.qty, m.qty]) : sumQty([m.qty]);
       const note = [had?.note, m.note].filter(Boolean).join(", ");
-      needs.set(k, { item: r.item, ...(variant ? { variant } : {}), qty, ...(m.packed ? { packed: qty } : {}), ...(note ? { note } : {}) });
+      const noteAny = [had?.noteAny, had?.noteAny === m.noteAny ? "" : m.noteAny].filter(Boolean).join(", ");
+      const was = had ? grown.get(k) : dec(0);
+      grown.set(k, was && m.grown !== undefined ? was.plus(dec(m.grown)) : undefined);
+      needs.set(k, { item: r.item, ...(variant ? { variant } : {}), qty, ...(m.packed ? { packed: qty } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
       fromModule.add(k);
     } catch {
       // a bad quantity of a module: the line is left out, the rest of the order is made
     }
   }
+  // a quantity of the estimate that cannot be read is «not known» (unreadableNeeds): nothing on top of it makes it known
+  const known = (k: string) => {
+    const n = needs.get(k);
+    return n ? Number(n.qty) >= 0 : !core.some((l) => needKey(l.item.id, l.variant) === k);
+  };
+  const core = materialLines(db, jobId);
+  const adds = new Map<string, { item: CatalogItem; variant?: { attr: string; value: string }; qty: Dec }>();
+  for (const m of moduleLines) {
+    const found = m.adds ? db.catalog.find((c) => c.id === m.catalogItemId) : undefined;
+    if (!found || !/^-?\d+(\.\d+)?$/.test(String(m.qty).trim())) continue;
+    const r = resolveMerged(db.catalog, found);
+    const variant = normVariant(m.variant) ?? r.variant;
+    const k = needKey(r.item.id, variant);
+    if (r.item.kind !== "material" || fromModule.has(k) || !known(k)) continue;
+    // the whole difference first, then «not less than nothing»: two drawings of one item may go opposite ways
+    adds.set(k, { item: r.item, ...(variant ? { variant } : {}), qty: (adds.get(k)?.qty ?? dec(0)).plus(dec(m.qty)) });
+  }
+  for (const [k, { qty, ...of }] of adds) {
+    const all = dec(needs.get(k)?.qty ?? 0).plus(qty);
+    grown.set(k, qty);
+    needs.set(k, { ...of, qty: all.lt(0) ? "0" : all.toString() });
+  }
+  addChanges(db, jobId, needs, grown, known);
   return [...needs.values()].sort((a, b) => a.item.name.localeCompare(b.item.name) || (a.variant?.value ?? "").localeCompare(b.variant?.value ?? ""));
+}
+/** #5318: the approved change orders go into the needs: added, drawn already, or two numbers to choose from (jobNeedChanges) */
+function addChanges(db: DB, jobId: ID, needs: Map<string, Need>, grown: ReadonlyMap<string, Dec | undefined>, known: (k: string) => boolean): void {
+  const by = new Map<string, { item: CatalogItem; variant?: { attr: string; value: string }; qty: Dec }>();
+  for (const c of approvedChanges(db, jobId).changes) {
+    // a change order names no colour: the job has one colour of the item — that one
+    const own = c.variant ? [] : [...needs.values()].filter((n) => n.item.id === c.item.id);
+    const variant = c.variant ?? (own.length === 1 ? own[0]!.variant : undefined);
+    const k = needKey(c.item.id, variant);
+    by.set(k, { item: c.item, ...(variant ? { variant } : {}), qty: (by.get(k)?.qty ?? dec(0)).plus(c.qty) });
+  }
+  if (!by.size) return;
+  const decisions = decisionsOf(db, jobId);
+  const grew = (k: string) => (grown.has(k) ? grown.get(k) : dec(0));
+  for (const [k, c] of by) {
+    const had = needs.get(k);
+    if (!known(k) || c.qty.isZero()) continue;
+    // several colours and the change names none: drawn already — in any of them
+    const colours = had ? [] : [...needs].filter(([, n]) => n.item.id === c.item.id).map(([key]) => key);
+    const g = colours.length ? colours.map(grew).reduce((a, x) => (a && x ? a.plus(x) : undefined)) : grew(k);
+    const counted = had ? needUnits(had) : "0";
+    const { qty, two } = withChange(dec(counted), g, c.qty);
+    const p = decisions.get(k)?.pick;
+    const said = two && p && Number(p.order) === Number(two.order) && Number(p.measured) === Number(two.measured) ? p.by : undefined;
+    const now = two && said ? two[said] : qty;
+    const same = Number(now) === Number(counted);
+    if (same && !two) continue;
+    const { packed: _p, note, ...rest } = had ?? { item: c.item, ...(c.variant ? { variant: c.variant } : {}), qty: "0", packed: undefined, note: undefined };
+    // the runs and the pieces are the drawing's: true for its number only
+    const says = same ? note : had?.noteAny;
+    needs.set(k, { ...rest, qty: now, ...(says ? { note: says } : {}), ...(two ? { two: { ...two, ...(said ? { by: said } : {}) } } : {}) });
+  }
 }
 /** the variant's own data in the price list */
 const variantDataOf = (n: Need) => n.variant && n.item.variants?.[n.variant.attr]?.[n.variant.value];
@@ -218,6 +295,34 @@ export function lineOfItem(item: CatalogItem, withCosts: boolean, variant?: { at
 export const needUnits = (n: Need): string =>
   n.packed === undefined ? sumQty([n.qty]) : Number(n.packed) < 0.001 ? "0" : packsToUnits(purchasePacks(n.packed, "1").packs, needPackSize(n));
 
+/** what the supplier reads in the line: the module's words about the whole need — only when all of it is in this line; then what is not set */
+function lineNote(n: Need, whole: boolean, words: OrderWords): string {
+  const vAttr = Object.keys(n.item.variants ?? {})[0];
+  return [
+    whole ? n.note : n.noteAny,
+    vAttr && !n.variant ? words.variantNotSet(words.attrWord?.(vAttr) ?? vAttr) : undefined,
+    n.variant && !variantDataOf(n)?.sku ? words.variantSkuNotSet(words.attrWord?.(n.variant.attr) ?? n.variant.attr) : undefined,
+  ].filter(Boolean).join(", ");
+}
+/** #5318: the lines a person made smaller than the app counted: the runs and the pieces of the whole need are not true for them. A line's note
+ *  is the app's own (no field edits it). The same array when nothing changes */
+export function honestNotes(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], lines: PurchaseOrderLine[], words: OrderWords = PLAIN_WORDS): PurchaseOrderLine[] {
+  const needs = new Map(needsOfJob(db, jobId, moduleLines).filter((n) => n.note && n.note !== n.noteAny).map((n) => [needKey(n.item.id, n.variant), n]));
+  let changed = false;
+  const out = lines.map((l) => {
+    const found = l.note && l.bomQty !== undefined ? db.catalog.find((c) => c.id === l.catalogItemId) : undefined;
+    const r = found && resolveMerged(db.catalog, found);
+    const n = r && needs.get(needKey(r.item.id, normVariant(l.variant) ?? r.variant));
+    if (!n || !(Number(l.qty) >= 0) || Number(packsToUnits(l.qty, l.packSize ?? needPackSize(n))) >= Number(l.bomQty)) return l;
+    const note = lineNote(n, false, words);
+    if (note === l.note) return l;
+    changed = true;
+    const { note: _n, ...rest } = l;
+    return { ...rest, ...(note ? { note } : {}) };
+  });
+  return changed ? out : lines;
+}
+
 /**
  * The drafts of a job (spec 37 §3): the core's material needs, a module's lines replacing the core's for the same item
  * (the module knows better), packs of the purchase unit, grouped by the item's supplier. `withCosts` — the expected
@@ -260,11 +365,8 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
     // the item's own code only for an item without variants; a variant's code only its own (never another colour's)
     // review #2241 №2: a line with a variant takes ONLY the variant's code, also on an item that has no variants at all
     const sku = n.variant ? vd?.sku : vAttr ? undefined : n.item.supplierSku;
-    const marks = [
-      vAttr && !n.variant ? words.variantNotSet(words.attrWord?.(vAttr) ?? vAttr) : undefined,
-      n.variant && !vd?.sku ? words.variantSkuNotSet(words.attrWord?.(n.variant.attr) ?? n.variant.attr) : undefined,
-    ].filter(Boolean);
-    const note = [n.note, ...marks].filter(Boolean).join(", ");
+    // our own, or a part ordered already: this line is not the whole of it
+    const note = lineNote(n, Number(units) >= Number(needUnits(n)), words);
     g.lines.push({
       catalogItemId: n.item.id,
       name: n.variant ? `${n.item.name} · ${n.variant.value}` : n.item.name,
