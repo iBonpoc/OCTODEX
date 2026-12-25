@@ -2,11 +2,13 @@
  * e2e 5149 (10 ft of downspout a storey, the founder 23.12: «В смете считай 10 фит даунспота на этаж»). Every view.
  * A house 40 × 30 of one storey with 4 downspouts bent on site: the plate says 40′ (it was 50); the window — «В смету: 10 ft», a typed
  * 14 ft — 20; the review — 40′ on the right, 10′ each; a typed
- * 14 ft — «20′ · длина 14′». From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
+ * 14 ft — «20′ · длина 14′». On the canvas each downspout says its length inside its mark, «D1 · 10′», no «90°» (the founder 24.12: «не был бы захламлён»); the picked one — its fittings beside it, a picked gutter — its angles. From the 1st storey «Onto lower roof» is not offered; one drawn so is said in «Проверка чертежа», its row opens the downspout.
  * The same drawing with a SIGNED estimate of version 15: all as it was then — the card's bigger sum, 46′ in the review, 50′ on the canvas's
  * plate, no «В смету» in the window.
  */
-const { attrKeys, enableGutters, showSection } = require("../gutters.cjs");
+const { attrKeys, enableGutters, pastDoubleTap, showSection } = require("../gutters.cjs");
+const { settle } = require("../settle.cjs");
+const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e5149ft";
 /** the demo's price list — the card says a sum */
@@ -35,6 +37,10 @@ exports.run = async (h) => {
     const ok = await p.waitForFunction(([i, s]) => [...document.querySelectorAll(`[data-testid="${i}"]`)].some((e) => e.getClientRects().length && new RegExp(s).test((e.textContent || "").replace(/\u00a0/g, " "))), [id, re], { timeout: 6000 }).then(() => true, () => false);
     h.expect(ok, `${what} (${JSON.stringify(await tid(id).allInnerTexts())})`);
   };
+
+  /** what is written in the marks */
+  const inMarks = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"] text')].filter((e) => e.getClientRects().length).map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()));
+  const dsWords = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => e.getClientRects().length).map((g) => [...g.querySelectorAll("text")].map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()).join(" · ")));
 
   // the review: what is ordered on the right, each one's length with the bends in its row
   await h.go(`/module/gutters/view?m=${M}`);
@@ -71,16 +77,25 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await says("draw-summary", "140′.*50′", "the plate of a signed older estimate: 50′, as then");
+  h.expect(![...(await dsWords()), ...(await inMarks())].some((w) => /\d′/.test(w)), "…and no length at its downspouts: its feet were counted by another rule");
   await signed(null);
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await says("draw-summary", "140′.*40′", "the plate: 40′ of downspout");
+  // the founder 23.12: «даунспоты должны быть туда подписаны длиной» — each says its own feet; together they are the plate's 40′
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"] text')].filter((e) => /10′/.test(e.textContent || "")).length >= 4, null, { timeout: 6000 });
+  h.expect((await inMarks()).join() === "D1 · 10′,D2 · 10′,D3 · 10′,D4 · 10′" && (await dsWords()).length === 0, `every downspout says its length in its mark, no figure of it beside a line (${await inMarks()} / ${await dsWords()})`);
+  const degrees = () => p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"] text').allTextContents();
+  h.expect((await degrees()).length === 0, `no «90°» while nothing is picked (${await degrees()})`);
+  await h.shot("canvas-lengths");
 
   const mark = await p.getByTestId("draw-svg").first().locator(`[id="mark-${M}-d0"]`).first().boundingBox();
   await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
   if (!(await tid("attr-panel").count())) { await tid("draw-selected").waitFor({ timeout: 5000 }); if (!(await tid("attr-panel").count())) await tid("draw-selected").click(); }
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
+  h.expect((await dsWords()).join() === "3 elbow A" && (await inMarks()).includes("D1 · 10′"), `the picked one alone says its fittings, in words (${await dsWords()} / ${await inMarks()})`);
+  await h.shot("canvas-picked");
   await says("attr-ds-order", "В смету: 10 ft", "the window: 10 ft in the estimate");
   await tid("attr-ds-order").first().scrollIntoViewIfNeeded();
   await h.shot("window");
@@ -91,6 +106,50 @@ exports.run = async (h) => {
   // from the 1st storey there is no lower roof to pick
   const options = await attrKeys(p, "attr-bottom");
   h.expect(options.includes("extension") && !options.includes("lower_roof"), `«Onto lower roof» is not offered from the 1st storey (${options})`);
+
+  // the quick taps on the words of what is picked: «3 elbow A» — the downspout's window, «90°» — the corner's
+  const fresh = async () => { await h.go(`/module/gutters/draw?m=${M}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.locator(`[id="mark-${M}-d0"]:visible`).first().waitFor({ timeout: 6000 }); };
+  const tapOn = async (sel) => { const b = await p.locator(`[data-testid="draw-svg"]:visible ${sel}`).first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  await fresh();
+  await tapOn(`[id="mark-${M}-d0"]`);
+  await p.locator(`[id="lbl-ds:${M}-d0"]:visible`).first().waitFor({ timeout: 5000 });
+  await pastDoubleTap(p); // (this tap is one on the words)
+  await tapOn(`[id="lbl-ds:${M}-d0"]`);
+  h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's «3 elbow A» opens its window");
+  await fresh();
+  const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="face-${M}-w0"]`).first().boundingBox();
+  await p.mouse.click(w0.x + w0.width * 0.7, w0.y + w0.height / 2);
+  await p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"]').first().waitFor({ timeout: 5000 });
+  await pastDoubleTap(p);
+  await tapOn('[id^="lbl-corner:"]');
+  h.expect(await tid("corner-sheet").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on «90°» of the picked gutter opens the corner's window");
+
+  // the compass round and back: the whole drawing stands as it opened (the review 25.12)
+  await fresh();
+  await settle(p);
+  const where = () => p.evaluate((m) => [0, 1, 2, 3].flatMap((i) => { const r = [...document.querySelectorAll(`[id="mark-${m}-d${i}"]`)].find((e) => e.getClientRects().length).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }), M);
+  const at0 = await where();
+  for (const side of ["восток", "юг", "запад", "север"]) {
+    await tid("draw-north").getByRole("button").click();
+    await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].some((e) => e.getClientRects().length && (e.getAttribute("aria-valuetext") || "").includes(w)), side, { timeout: 5000 });
+    await settle(p);
+  }
+  const at1 = await where();
+  h.expect(at0.every((x, i) => Math.abs(x - at1[i]) <= 1), `a full round of the compass: the same view (${at0} / ${at1})`);
+
+  // a mark taken by its figures: the downspout slides, no gutter is drawn or moved
+  await fresh();
+  await settle(p);
+  const kept = () => p.evaluate(([k, m]) => { const e = JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && !x.deletedAt); return { runs: JSON.stringify(e.filter((x) => x.kind === "run").map((x) => x.geom)), n: e.filter((x) => x.kind === "run").length, at: e.find((x) => x.id === `${m}-d0`).geom.atIn }; }, [KEY, M]);
+  const was = await kept(), wideMark = await p.locator(`[data-testid="draw-svg"]:visible [id="mark-${M}-d0"]`).first().boundingBox();
+  const from = [wideMark.x + wideMark.width - 4, wideMark.y + wideMark.height / 2];
+  await p.mouse.move(...from);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(from[0] + i * 5, from[1]);
+  await p.mouse.up();
+  await waited(p.waitForFunction(([k, m, at]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === `${m}-d0`).geom.atIn > at + 12, [KEY, M, was.at], { timeout: 5000 }));
+  const now = await kept();
+  h.expect(now.n === 4 && now.runs === was.runs && now.at > was.at + 12, `dragged by «D1 · 10′» the downspout slides, the gutters stay (${was.at} → ${now.at}, ${now.n} gutters)`);
 
   // drawn so before: the check says it and leads to the downspout; a typed length is said in the review
   const M2 = "e2e5149rf";

@@ -2,6 +2,7 @@
  * Purchase orders (docs/specs/37, SUP2): what a job needs to buy, grouped by supplier, in packs of the purchase unit;
  * the moves of an order; who may do what. Pure (no React). Quantities only through the engine (purchasePacks, sumQty).
  */
+import type { OrderEdit } from "@/data/outboxRejected";
 import { orderCostCents, orderNeed, packCostCents, packsToUnits, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
@@ -316,6 +317,16 @@ export function fillCostsFromCatalog<L extends Pick<PurchaseOrderLine, "costCent
     return { ...l, costCents: cost };
   });
   return changed ? out : lines;
+}
+
+/** #5318: a refused save of a draft (outboxRejected orderEdit): what the form had that the order does not */
+export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEdit, t: (k: "po.rej.line" | "po.rej.lineOut" | "po.rej.note" | "po.rej.date", p: Record<string, string>) => string, day: (iso: string) => string): string[] {
+  return [
+    ...edit.lines.filter((l) => !now?.lines.some((x) => x.id === l.id && x.name === l.name && x.unit === l.unit && Number(x.qty) === Number(l.qty))).map((l) => t("po.rej.line", { name: l.name, qty: l.qty, unit: l.unit })),
+    ...(now?.lines ?? []).filter((x) => !edit.lines.some((l) => l.id === x.id)).map((x) => t("po.rej.lineOut", { name: x.name })),
+    ...(edit.note && edit.note !== now?.note ? [t("po.rej.note", { v: edit.note })] : []),
+    ...(edit.neededOn && edit.neededOn !== now?.neededOn ? [t("po.rej.date", { v: day(edit.neededOn) })] : []),
+  ];
 }
 
 /** the moves the office may make by hand (po_receive makes the receiving ones) */

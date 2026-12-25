@@ -22,11 +22,12 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 const auth = { ready: true, session: null as object | null, company: null as object | null, userId: null as string | null };
 vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
-type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void };
+type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void };
 const deferred = <T,>(): Deferred<T> => {
   let resolve!: (v: T) => void;
-  const promise = new Promise<T>((a) => (resolve = a));
-  return { promise, resolve };
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)));
+  return { promise, resolve, reject };
 };
 const server = { loads: [] as Deferred<unknown>[], sends: [] as { op: { k: string } & Record<string, unknown>; d: Deferred<unknown> }[] };
 vi.mock("@/cloud/repo", async (orig) => ({
@@ -54,12 +55,16 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 import { render, settle, type Root } from "./support/miniReact";
 import { DEFAULT_PO_TAX_PPM } from "@octo/estimating-engine";
 import { poToRow } from "../src/features/purchaseOrderRows";
+import { PermanentError } from "../src/cloud/ops";
+import type { RejectedOp } from "../src/data/outboxRejected";
+import { orderRejectedLines } from "../src/features/purchaseOrders";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate, Job, PurchaseOrder } from "../src/data/types";
 
 type Value = {
   db: DB;
+  rejectedOps: RejectedOp[];
   mode: string;
   refresh: () => Promise<void>;
   setOnline: (on: boolean) => void;
@@ -419,6 +424,48 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     expect(qtyOf(r)).toEqual([["draft", "2"]]);
   });
+  it("№1: the form was opened on a draft, the order is sent now: not a line of it is written or sent; a card says so and keeps what was typed; «send» of that form sends nothing", async () => {
+    const r = await signedIn();
+    const { ids } = valueOf(r).makeJobOrders(JOB);
+    await settle();
+    const form = structuredClone(orders(r)[0]!);
+    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(true);
+    await settle();
+    const was = structuredClone(orders(r)[0]!);
+    await drain();
+    server.sends.length = 0;
+    valueOf(r).savePurchaseOrder({ ...form, note: "Gate 12", lines: form.lines.map((l) => ({ ...l, qty: "9" })) });
+    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(false);
+    await settle();
+    expect(orders(r)[0]).toMatchObject({ status: "sent", revision: was.revision, lines: [{ qty: was.lines[0]!.qty }] });
+    expect(orders(r)[0]!.note).toBeUndefined();
+    await tick();
+    expect(server.sends).toHaveLength(0);
+    const card = valueOf(r).rejectedOps.find((r) => r.href === `/purchase-order/${ids[0]}`)!;
+    expect(card).toMatchObject({ reason: "po_sent", labelKey: "po.rej.title", orderEdit: { note: "Gate 12", lines: [{ qty: "9" }] } });
+    expect(orderRejectedLines(orders(r)[0], card.orderEdit!, (k, p) => `${k} ${Object.values(p).join(" ")}`, (d) => d)).toEqual(["po.rej.line Hanger (test) 9 box", "po.rej.note Gate 12"]);
+    // the order itself is not locked by it
+    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(true);
+  }, 60000);
+  it("№1: the server refuses the save of a draft that was sent: the card at once, no second try, the order is read again", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await settle();
+    await drain();
+    server.sends.length = 0;
+    const o = orders(r)[0]!;
+    valueOf(r).savePurchaseOrder({ ...o, lines: o.lines.map((l) => ({ ...l, qty: "9" })) });
+    await settle();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    const loads = server.loads.length;
+    server.sends[0]!.d.reject(new PermanentError("sent", 400, "P0001", "po_sent"));
+    await tick();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    expect(server.loads.length).toBeGreaterThan(loads);
+    expect(valueOf(r).rejectedOps).toMatchObject([{ reason: "po_sent", orderEdit: { lines: [{ qty: "9" }] } }]);
+  }, 60000);
   it("PR 90-3: a line that came while the form was open is not the basket: kept, nothing is decided", async () => {
     const r = await signedIn();
     valueOf(r).makeJobOrders(JOB);

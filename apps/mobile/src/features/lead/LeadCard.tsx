@@ -68,6 +68,7 @@ import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { CloseSheet, LeadEditSheets, LeadFacts, LeadHistory, LeadRequestCard, type LeadEdit } from "./LeadParts";
 import { matchReason, reasonText } from "./matchReason";
+import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
@@ -316,7 +317,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, testID: "lead-next-reply", label, onPress: () => setSheet("reply") };
       case "call_back":
         // the call, then its outcome (CallResultSheet); «SMS» stays beside it
-        return { ...base, testID: "lead-next-callback", label, onPress: call };
+        // #5331: no phone to call — the letter
+        return { ...base, testID: "lead-next-callback", label: tel ? label : t("inbox.reply"), onPress: tel ? call : () => setSheet("reply") };
       case "open_client":
         return { ...base, testID: "lead-next-client", label, onPress: () => (hiddenClient ? setSheet("next") : router.push(`/client/${l.customerId}`)) };
       case "next":
@@ -438,6 +440,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       <View style={{ gap: rhythm.blockGap }}>
         {/* the list's panel at 1280 has no head: the request stands first in its body */}
         {frame ? <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} /> : null}
+        {/* #5381: this lead's estimate edited after the send and left without «Готово» — the client may sign the old price */}
+        <UnsentEdits list={estimates.filter((e) => e.leadId === l.id)} named />
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
@@ -764,7 +768,7 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
             title={e.title || e.number || t("est.detail")}
             subtitle={[e.title ? e.number : undefined, e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined, e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : undefined].filter(Boolean).join(" · ") || undefined}
             value={canSeeClientMoney(role) ? cashOr(isForeign(e), e.totalCents, money) : undefined}
-            status={canSeeClientMoney(role) ? undefined : { status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
+            status={canSeeClientMoney(role) ? undefined : { status: estView(e).s, label: t(estView(e).l), draft: estView(e).d }}
             onPress={() => router.push(`/estimate/${e.id}`)}
           />
         ))}

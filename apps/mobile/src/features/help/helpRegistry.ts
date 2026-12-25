@@ -33,6 +33,7 @@ export const HELP = {
   company: { body: "co.help", to: { href: "/company/profile", label: "helpscr.to.companyProfile" } },
   companyPayments: { body: "opay.help", to: { href: "/payments", label: "helpscr.to.payments" } },
   estimateSignature: { body: "est.sig.help" },
+  companyDocuments: { body: "c5280.companyDocuments", to: { href: "/catalog", label: "cmk.help.toCatalog" } },
   profileSettings: { body: "c5230.profile.help", to: { href: "/help", label: "support.title" } },
   triage: { body: "help.triage", to: { href: "/plan", label: "helpscr.to.plan" } },
   calls: { body: "help.calls", to: { href: "/messages?view=threads&from=more", label: "helpscr.to.messages" } },
@@ -49,7 +50,7 @@ export const HELP = {
   // objects (#890 wave B): one «?» for the whole card, on its main view
   lead: { body: "helpscr.lead", to: { href: "/company/leads", label: "helpscr.to.leadsWho" } },
   client: { body: "helpscr.client", tech: "c5280.tech.client", to: { href: "/jobs", label: "helpscr.to.jobs" } },
-  invoice: { body: "helpscr.invoice", tech: "c5280.tech.invoice", to: { href: "/money", label: "helpscr.to.money" } },
+  invoice: { body: "helpscr.invoice", tech: "c5280.tech.invoice", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   property: { body: "helpscr.property", tech: "c5280.tech.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   // groups inside a screen (#890 wave 1b: «?» right after the title of a group — `ListGroup help`)
   leadsAction: { body: "helpscr.leadsAction" },
@@ -194,7 +195,8 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "(tabs)/today.tsx": { ids: ["home", "homeAttention", "homeCrews"] },
   "(tabs)/messages.tsx": { ids: ["messages", "calls"], at: ["src/features/comms/MessagesScreen.tsx", "src/features/comms/CommsScreen.tsx"] },
   "module/[key]/[screen].tsx": { notNeeded: "дверь в экраны модулей: «?» каждого экрана ставит сам модуль (ядро о модулях не знает, правило «ничего нишевого в ядре»)" },
-  "company/[section].tsx": { legacy: "шаг мастера «Документы» со ссылкой на каталог — help= вручную (#4358)" },
+  // «?» только у шага «Сметы и оплата» (#4358): остальные шаги объясняют себя строкой над полями
+  "company/[section].tsx": { ids: ["companyDocuments"] },
   "(tabs)/inbox.tsx": { notNeeded: "только перенаправляет на «Лиды», «Сметы» или «Счета», своего экрана нет" },
   "(tabs)/index.tsx": { notNeeded: "только перенаправляет на домашнюю вкладку роли" },
   "calls.tsx": { notNeeded: "только открывает «Звонки» в «Сообщениях», своего экрана нет" },
@@ -203,9 +205,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
 };
 
 /** Файлы вне src/app со «?» вручную (`help={…}` не из реестра). Только сокращается: перевёл на `useHelp` — строку убрать. */
-export const HELP_LEGACY: readonly string[] = [
-  "src/app/company/[section].tsx",
-];
+export const HELP_LEGACY: readonly string[] = [];
 
 /**
  * Экраны БЕЗ «?» сейчас (20.12.2026: 59 из 78). Список только сокращается (как LISTCARD_LEFT): появился «?» — переведи экран в SCREEN_HELP и

@@ -199,8 +199,8 @@ export const creditApplicationFromRow = (r: Row): CreditApplication => ({
   ...(r.created_by ? { createdBy: s(r.created_by) } : {}),
 });
 /** #3828: the signatures on change orders — `change_order_approvals` rows (decision approved, signature_svg not null) read as
- *  change_order_id + channel only (never the signature, the name or the IP); RLS shows them to the office only — for other
- *  roles the read is empty (not an error, nothing queued) */
+ *  change_order_id + channel only (never the signature, the name or the IP); RLS shows them to the office only. A salesman
+ *  has a reader of his own for his deals (#5354, sales_change_order_signatures), a technician — tech_change_orders */
 export type CoSignatures = Map<string, "on_site" | "portal">;
 /** a signature row's channel → where the client signed (a «manual» row carries none); `signed` without it reads as on_site */
 export const coSignaturesOf = (rows: Row[]): CoSignatures =>
@@ -515,8 +515,17 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     ? await every<Row>("change_order_line_costs", "change_order_id, line_id, unit_cost_cents", key("change_order_id", "line_id")).catch(orNoTable)
     : [];
   // #3828: which approved change orders carry the client's signature — the row's id, change order and channel only (never
-  // the signature, the name or the IP). RLS shows them to the office only: for others the answer is empty, not an error
-  const coSigRows = !techOrders && coRows.some((r) => r.status === "approved")
+  // the signature, the name or the IP). RLS shows them to the office only; a salesman's come from his reader (#5354), a server
+  // before the migration (PGRST202) — none, as before
+  const coSigned = !techOrders && coRows.some((r) => r.status === "approved");
+  const coSigRows = coSigned && salesman
+    ? await pages<Row>(() => supabase.rpc("sales_change_order_signatures", { p_company_id: companyId }), key("id"))
+        .then((rows) => rows.map((r) => ({ change_order_id: r.id, channel: r.channel })))
+        .catch((e: unknown) => {
+          if ((e as { code?: string } | null)?.code === "PGRST202") return [] as Row[];
+          throw e;
+        })
+    : coSigned
     ? await pages<Row>(
         () => supabase.from("change_order_approvals").select("id, change_order_id, channel").eq("company_id", companyId)
           .eq("decision", "approved").not("signature_svg", "is", null),

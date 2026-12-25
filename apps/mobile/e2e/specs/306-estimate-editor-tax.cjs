@@ -1,8 +1,8 @@
 /**
  * e2e 306 — налог в смете (РС-7a, спека Р6, #1097 #1229), every view; by testID (rule 19):
- * - a new estimate: the tax is off, there are no switches «by kind»; on — one rate typed by hand (8.875 %, three decimals),
- *   the tax on the whole amount ($100.00 × 8.875 % = $8.88, once);
- * - #5147: «%» puts the standard 10.25 % at once, whatever the last estimate had; the tax is never on by itself;
+ * - #5154: the company charges 10.25 % (seeded) — a new estimate starts with it, there are no switches «by kind»; one rate typed
+ *   by hand (8.875 %, three decimals), the tax on the whole amount ($100.00 × 8.875 % = $8.88, once);
+ * - #5154: the next estimate takes the company's rate, not the last estimate's; «%» of an estimate with no rate puts the company's;
  * - an old estimate with the tax only on some kinds says so; «Считать на всю сумму…» asks «Было … станет …»:
  *   «Не менять» keeps it, «Пересчитать» makes it the whole amount;
  * - a text that is not a rate («abc») changes nothing and says what to write; leaving the field shows the saved rate;
@@ -18,19 +18,19 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const totals = require("../estimateTotals.cjs");
   const chosen = async (k) => (await tid(`est-tax-row-mode-${k}`).getAttribute("aria-checked")) === "true";
+  await totals.companyCharges(h, 102500);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
   await line.addCustom(h, "Taxed work", 100);
 
-  // a new estimate: off, no «by kind» switches
-  h.expect(await chosen("off"), "the tax is off in a new estimate");
+  // a new estimate: the company's tax, no «by kind» switches
+  h.expect(await chosen("pct"), "#5154: the company charges — the tax is on in a new estimate");
   h.expect((await p.getByRole("switch", { name: /^Налог с продаж: / }).count()) === 0, "no switches by kind");
   h.expect((await p.getByTestId("est-tax-row-mode-fixed").count()) === 0, "no tax as a sum yet (#2404)");
-  await totals.mode(h, "est-tax-row", "pct");
   const rate = tid("est-tax-rate").locator("input");
   await rate.waitFor({ timeout: 3000 });
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
-  h.expect((await totals.sumIs(h, "est-tax-row", "$10.25")) === "$10.25", "«%» puts the standard rate: $100.00 × 10.25 % = $10.25");
+  h.expect((await totals.sumIs(h, "est-tax-row", "$10.25")) === "$10.25", "the company's rate: $100.00 × 10.25 % = $10.25");
   await rate.fill("8.875");
   h.expect((await rate.inputValue()) === "8.875", "the rate keeps three decimals (8.875)");
   // not a rate: nothing changes, the field says what to write; leaving it shows the rate that is saved
@@ -64,9 +64,8 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
   await line.addCustom(h, "Second", 50);
-  h.expect(await chosen("off"), "off again in the next estimate: the tax is not on by itself");
-  await totals.mode(h, "est-tax-row", "pct");
-  // #2456, #5147: «%» puts the standard 10.25 % at once (seen, editable), not the 8.875 % of the last estimate
+  // #5154: the company's 10.25 % (seen, editable), not the 8.875 % of the last estimate
+  h.expect(await chosen("pct"), "the tax is on in the next estimate too");
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
   // a rate of this estimate stays through «Выкл.» and «%»
   await rate.fill("9.5");
@@ -76,6 +75,22 @@ exports.run = async (h) => {
   h.expect(true, "the rate typed in this estimate stays after «Выкл.» and «%»");
   await h.shot("tax-prefilled");
   h.expect((await p.getByTestId("est-tax-last").count()) === 0, "no «Как в прошлой смете» button");
+
+  // #2456, #5154: an estimate saved without a tax (no rate): «%» puts the company's rate at once
+  await h.go("/");
+  const raw0 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  raw0.db.estimates.find((x) => x.id === saved.id).doc.settings.tax = { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } };
+  await h.seed(DB_KEY, raw0);
+  await h.go(`/estimate/new?id=${saved.id}`);
+  await tid("est-add-new").waitFor({ timeout: 8000 });
+  h.expect(await chosen("off"), "a saved estimate without a tax stays without it");
+  await totals.mode(h, "est-tax-row", "pct");
+  await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
+  h.expect(true, "«%» puts the company's rate");
+  // drop that unfinished edit: it would come back over the setting seeded next
+  await h.go("/");
+  await h.seed("octo.drafts.v1.demo", []);
+  await h.go(`/estimate/new?id=${saved.id}`);
 
   // an old estimate: the tax only on materials (written by an older phone)
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);

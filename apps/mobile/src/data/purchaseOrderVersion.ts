@@ -56,10 +56,11 @@ export const poLineIsThere = (l: PurchaseOrderLine, theirs: Record<string, unkno
 export const poLinesAreThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean =>
   now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && poLineIsThere(l, x, o.id, companyId)));
 
+export const poHeaderIsThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean => sameRow(poToRow(o, companyId), now.row);
 /** the header and the lines on the server are the ones this save writes (the lines — only when it writes them) */
 export function poContentIsThere(op: Extract<PoOp, { k: "po.save" }>, now: PoOnServer, companyId: string): boolean {
   const o = op.order;
-  return sameRow(poToRow(o, companyId), now.row) && (!linesEditable(o) || poLinesAreThere(o, now, companyId));
+  return poHeaderIsThere(o, now, companyId) && (!linesEditable(o) || poLinesAreThere(o, now, companyId));
 }
 
 /**

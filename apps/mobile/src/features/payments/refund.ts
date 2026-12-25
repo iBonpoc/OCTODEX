@@ -15,8 +15,11 @@ export type RefundError =
   | "refund_through_stripe" | "stripe_refused" | "retry_later" | "not_allowed" | "company_closed" | "not_configured" | "live_refused"
   | "offline" | "failed"
   /** #3867: the job has an open credit note — the money goes back through it (never twice; app.refund_guard) */
-  | "refund_credit_note_open";
+  | "refund_credit_note_open"
+  /** #5161: the job's credit already paid another invoice with this money (the server: «refund_credited_elsewhere (refund_above_available)») */
+  | "refund_credited_elsewhere";
 const KNOWN: RefundError[] = [
+  "refund_credited_elsewhere", // before the word it carries in brackets
   "refund_above_available", "refund_disputed", "refund_in_progress", "refund_not_refundable", "refund_not_stripe",
   "refund_through_stripe", "stripe_refused", "retry_later", "not_allowed", "company_closed", "not_configured", "live_refused", "offline",
   "refund_credit_note_open",
@@ -25,7 +28,7 @@ const KNOWN: RefundError[] = [
  *  else (no answer, «later», an unknown error) may have been kept: the next try sends the SAME key — never twice. */
 export const FINAL_REFUSALS: RefundError[] = [
   "refund_above_available", "refund_disputed", "refund_not_refundable", "refund_through_stripe", "refund_not_stripe",
-  "stripe_refused", "not_allowed", "company_closed", "not_configured", "live_refused", "refund_credit_note_open",
+  "stripe_refused", "not_allowed", "company_closed", "not_configured", "live_refused", "refund_credit_note_open", "refund_credited_elsewhere",
 ];
 export const refundError = (word: unknown): RefundError =>
   typeof word === "string" ? (KNOWN.find((k) => word.includes(k)) ?? "failed") : "failed";

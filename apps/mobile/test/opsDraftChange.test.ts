@@ -17,6 +17,7 @@ let between: { at: number; run: () => void } | null = null;
 let cutAt = 0;
 /** another phone's whole op in the gap before the N-th request */
 let gap: { at: number; run: () => Promise<unknown> } | null = null;
+const MOVES: Record<string, string[]> = { draft: ["sent", "cancelled"], sent: ["cancelled"], partially_received: ["cancelled"] };
 const from = (table: string) => {
   let kind = "select";
   let body: Row | Row[] = {};
@@ -39,11 +40,27 @@ const from = (table: string) => {
     const bump = (r: Row, x: Row) => Object.assign(r, x, { row_version: Number(r.row_version) + 1, updated_by: who.getStore() ?? caller });
     if (kind === "select") return { data: all().filter(match).map((r) => ({ ...r })), error: null, status: 200 };
     db.log.push(`${kind} ${table}`);
+    // t25_po_line_lock: no line of an order being received or closed
+    const lock = (r: Row) => {
+      const st = table === "purchase_order_lines" ? db.orders.find((o) => o.id === r.po_id)?.status : undefined;
+      const hint = st === "cancelled" ? "po_cancelled" : st === "partially_received" || st === "received" ? "po_receiving" : null;
+      return hint && { data: null, error: { message: `purchase order is ${st}`, code: "23514", hint }, status: 400 };
+    };
     if (kind === "update") {
       const hit = all().filter(match);
-      hit.forEach((r) => bump(r, body as Row));
+      const no = hit.map(lock).find(Boolean);
+      if (no) return no;
+      hit.forEach((r) => {
+        // t26_po_guard: a closed order stays; a move the server does not allow keeps the stored status and takes the rest
+        if (table === "purchase_orders" && ["received", "cancelled"].includes(String(r.status))) return;
+        const b = { ...(body as Row) };
+        if (table === "purchase_orders" && !(MOVES[String(r.status)] ?? []).includes(String(b.status ?? r.status))) b.status = r.status;
+        bump(r, b);
+      });
       return { data: hit.map((r) => ({ ...r })), error: null, status: 200 };
     }
+    const no = [body].flat().map(lock).find(Boolean);
+    if (no) return no;
     for (const r of [body].flat()) {
       const cur = all().find((x) => (table === "purchase_order_line_costs" ? x.line_id === r.line_id : x.id === r.id));
       if (!cur) all().push({ deleted_at: null, received_qty: 0, ...r, ...(table === "purchase_orders" ? { status: "draft", created_at: `t${db.orders.length}` } : {}), row_version: 1, updated_by: caller });
@@ -68,6 +85,7 @@ import { applyOp, type Op } from "../src/cloud/ops";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate, Job, JobMaterial, PurchaseOrder } from "../src/data/types";
 import { draftChangeOf, planJobOrders } from "../src/features/jobOrderPlan";
+import { lineIsCounted } from "../src/features/purchaseOrders";
 import { posFromRows } from "../src/features/purchaseOrderRows";
 
 const mat = (id: string): CatalogItem => ({ id, kind: "material", name: id, unit: "ea", priceCents: 0, costCents: 10, supplierId: "s1", packSize: "1" });
@@ -80,8 +98,8 @@ const company = (needs: [string, string][], own: [string, string][] = []): DB =>
 /** what a phone has after a read */
 const read = (d: DB): DB => ({ ...d, purchaseOrders: posFromRows(db.orders.filter((o) => !o.deleted_at), db.lines.filter((l) => !l.deleted_at), db.costs).map((o) => structuredClone(o)) });
 /** the ops the store puts in the queue for a plan (putOrder) */
-const opsOf = (d: DB): Op[] => {
-  const p = planJobOrders(d, "jM", [], { withCosts: true, newId: () => `n${++id}` });
+const opsOf = (d: DB, withCosts = true): Op[] => {
+  const p = planJobOrders(d, "jM", [], { withCosts, newId: () => `n${++id}` });
   return [
     ...p.make.map((g): Op => ({ k: "po.save", removedLineIds: [], order: { id: `po${++id}`, jobId: "jM", status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: "t", rowVersion: 2, ...(g.supplierId ? { supplierId: g.supplierId } : {}), lines: g.lines.map((l, i) => ({ ...l, id: `n${++id}`, position: i })) } })),
     ...p.change.map((c): Op => {
@@ -297,6 +315,236 @@ describe("unit:opsDraftChange", () => {
       }
     });
   });
+  describe("a person's save of a draft (№1)", () => {
+    const saveOp = (d: DB, set: Partial<Record<string, string>>, more: Partial<PurchaseOrder> = {}): Op => {
+      const o = d.purchaseOrders![0]!;
+      return { k: "po.save", removedLineIds: [], order: { ...o, ...more, rowVersion: o.rowVersion! + 1, lines: o.lines.map((l) => ({ ...l, qty: set[l.name] ?? l.qty })) } };
+    };
+    const fresh = async () => { Object.assign(db, { orders: [], lines: [], costs: [] }); [n, cutAt, wait, gap] = [0, 0, null, null]; await made(); };
+    const refusedAs = (hint: string) => expect.objectContaining({ name: "PermanentError", hint });
+    it("the order was sent (cancelled, being received) meanwhile: not a line, not the header, and it is said which", async () => {
+      for (const [status, hint] of [["sent", "po_sent"], ["cancelled", "po_cancelled"], ["partially_received", "po_receiving"], ["received", "po_receiving"]] as const) {
+        await fresh();
+        const old = read(company(TWO));
+        const sent = sendOp(read(company(TWO)));
+        await send([sent]);
+        db.orders[0]!.status = status;
+        const was = structuredClone([db.orders, db.lines]);
+        await expect(send([saveOp(old, { hanger: "3" }, { note: "Gate" })], "u-b"), status).rejects.toEqual(refusedAs(hint));
+        // …also by a form that has the fresh version (it was open while the order was read again)
+        const now = read(company(TWO)).purchaseOrders![0]!;
+        await expect(send([saveOp({ ...old, purchaseOrders: [{ ...old.purchaseOrders![0]!, rowVersion: now.rowVersion }] }, { hanger: "3" })], "u-b"), status).rejects.toEqual(refusedAs(hint));
+        expect([db.orders, db.lines], status).toEqual(was);
+      }
+    });
+    it("in every gap of the save the sending, in every gap of the sending the save: exactly the PDF, and the person is told", async () => {
+      for (const inside of ["save", "sending"]) for (let at = 1; at <= 20; at++) {
+        await fresh();
+        const save = saveOp({ ...read(company(TWO)) }, { hanger: "3", box: "7" });
+        // …with a line of his own
+        (save as Extract<Op, { k: "po.save" }>).order.lines.push({ id: `own${at}`, position: 5, name: "Own", qty: "1", unit: "ea", receivedQty: "0", checkPack: false });
+        const sent = sendOp(read(company(TWO)));
+        let ran = false;
+        let told: unknown;
+        const saving = () => send([save], "u-b").catch((e: unknown) => { told = e; });
+        gap = { at, run: async () => { ran = true; await (inside === "save" ? send([sent]) : saving()); } };
+        n = 0;
+        await (inside === "save" ? saving() : send([sent]));
+        gap = null;
+        if (!ran) continue;
+        expect([db.orders[0]!.status, there()], `${inside} ${at}`).toEqual(["sent", pdf(sent)]);
+        // told, unless the whole save was there before the sending began
+        if (inside === "save" && at < 7) expect(told, `${inside} ${at}`).toEqual(refusedAs("po_sent"));
+      }
+    });
+    it("the two mixed at random: exactly the PDF", async () => {
+      let seed = 5;
+      const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
+      for (let i = 0; i < 300; i++) {
+        await fresh();
+        const save = saveOp(read(company(TWO)), { hanger: "3", box: "7" });
+        const sent = sendOp(read(company(TWO)));
+        wait = async () => { for (let k = rnd(4); k > 0; k--) await new Promise((ok) => setImmediate(ok)); };
+        const as = (u: string, op: Op) => who.run(u, () => applyOp(op, "c", u, []));
+        await Promise.all([as("u-b", save).catch(() => 0), as(i % 2 ? "u-b" : "u-a", sent)]);
+        wait = null;
+        expect([db.orders[0]!.status, there()], `round ${i}`).toEqual(["sent", pdf(sent)]);
+      }
+    }, 60000);
+    it("the save cut off at any request, sent again with the sending in any gap of it: exactly the PDF", async () => {
+      for (let cut = 4; cut <= 9; cut++) for (let at = 1; at <= 12; at++) for (const inside of ["save", "sending"]) {
+        await fresh();
+        const save = saveOp(read(company(TWO)), { hanger: "3", box: "7" });
+        const old = read(company(TWO));
+        n = 0;
+        cutAt = cut;
+        await send([save], "u-b").catch(() => 0);
+        [n, cutAt] = [0, 0];
+        const sent = sendOp(old);
+        let ran = false;
+        gap = { at, run: async () => { ran = true; await send([inside === "save" ? sent : save], inside === "save" ? "u-a" : "u-b").catch(() => 0); } };
+        await send([inside === "save" ? save : sent], inside === "save" ? "u-b" : "u-a").catch(() => 0);
+        gap = null;
+        if (ran) expect([db.orders[0]!.status, there()], `${inside} cut ${cut} gap ${at}`).toEqual(["sent", pdf(sent)]);
+      }
+    });
+    it("between two drafts the last save wins; cut off at any request and sent again — the same, the version moves once", async () => {
+      for (let at = 1; at <= 9; at++) {
+        await fresh();
+        const mine = saveOp(read(company(TWO)), { hanger: "3", box: "7" }, { note: "Gate" });
+        const v = Number(db.orders[0]!.row_version);
+        n = 0;
+        cutAt = at;
+        await send([mine], "u-b").catch(() => 0);
+        cutAt = 0;
+        await send([mine], "u-b");
+        expect([there(), db.orders[0]!.note, Number(db.orders[0]!.row_version) - v], `cut at ${at}`).toEqual([[["box", 7], ["hanger", 3]], "Gate", 1]);
+      }
+      await fresh();
+      const old = saveOp(read(company(TWO)), { hanger: "3" });
+      byHand("hanger", 15, "u-a");
+      await send([old], "u-b");
+      expect(there()).toEqual([["box", 20], ["hanger", 3]]);
+    });
+    it("saved and sent in one go by the same person: the save behind which the sending waits says nothing", async () => {
+      await fresh();
+      const save = saveOp(read(company(TWO)), { hanger: "3" });
+      const sent = sendOp(read(company(TWO)));
+      await send([sent]);
+      caller = "u-b";
+      const again = { ...(sent as Extract<Op, { k: "po.save" }>) };
+      expect(await applyOp(save, "c", "u-b", [again])).toBeUndefined();
+      expect(there()).toEqual(pdf(sent));
+    });
+  });
+  it("№5: receiving began (or the order was closed) between the app's own requests: no error of the person's, counted again", async () => {
+    for (const status of ["partially_received", "received", "cancelled"]) for (let at = 1; at <= 7; at++) {
+      Object.assign(db, { orders: [], lines: [], costs: [] });
+      [n, between] = [0, null];
+      await made();
+      const ops = opsOf(read(company([["box", "35"], ["paint", "3"]])));
+      n = 0;
+      between = { at, run: () => { db.orders[0]!.status = status; } };
+      const [r] = await send(ops);
+      if (at < 7) expect(r, `${status} ${at}`).toEqual({ recount: { jobId: "jM" } });
+    }
+  });
+  it("№4: one person's two devices put the same new material in, in any gap: counted again, one line in the end", async () => {
+    const P: [string, string][] = [...TWO, ["paint", "10"]];
+    for (let at = 1; at <= 9; at++) {
+      Object.assign(db, { orders: [], lines: [], costs: [] });
+      await made();
+      const [x, y] = [opsOf(read(company(P))), opsOf(read(company(P)))];
+      let other: unknown[] = [];
+      gap = { at, run: async () => { other = await send(y); } };
+      const mine = await send(x);
+      gap = null;
+      if (there().filter(([i]) => i === "paint").length > 1) expect([...mine, ...other], `${at}`).toContainEqual({ recount: { jobId: "jM" } });
+      for (let k = 0; k < 3; k++) await send(opsOf(read(company(P))));
+      expect(there(), `${at}`).toEqual([["box", 20], ["hanger", 10], ["paint", 10]]);
+    }
+  });
+  it("№2: the pack changed and the office that counts sees no prices: «no price» on the server, the right one after who sees them", async () => {
+    await made();
+    const pack = (d: DB): DB => ({ ...d, catalog: d.catalog.map((c) => (c.id === "hanger" ? { ...c, packSize: "10" } : c)) });
+    const blind = (d: DB): DB => ({ ...d, purchaseOrders: d.purchaseOrders!.map((o) => ({ ...o, lines: o.lines.map(({ costCents: _c, ...l }) => l) })), catalog: d.catalog.map(({ costCents: _c, ...c }) => c) as CatalogItem[] });
+    const hanger = () => read(company(TWO)).purchaseOrders![0]!.lines.find((l) => l.name === "hanger")!;
+    expect(hanger().costCents).toBe(10);
+    await send(opsOf(blind(pack(read(company(TWO)))), false), "u-b");
+    expect([hanger().qty, hanger().packSize, hanger().costCents]).toEqual(["1", "10", undefined]);
+    expect(opsOf(blind(pack(read(company(TWO)))), false)).toEqual([]);
+    await send(opsOf(pack(read(company(TWO)))));
+    expect(hanger().costCents).toBe(100);
+    expect(opsOf(pack(read(company(TWO))))).toEqual([]);
+  });
+  it("chains at random — need, our own, a number by hand, the colour, the pack, sent, received in part, cancelled, a stale phone, a cut: nothing twice, nothing short", async () => {
+    let seed = 11;
+    const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
+    const items = ["hanger", "box", "paint", "coil"];
+    const packs = ["1", "3", "2.5", "50"];
+    for (let round = 0; round < 60; round++) {
+      Object.assign(db, { orders: [], lines: [], costs: [], log: [] });
+      [cutAt, gap, between, wait] = [0, null, null, null];
+      const need: Record<string, string> = {};
+      const own: Record<string, string> = {};
+      const pk: Record<string, string> = {};
+      let colour = "white";
+      const hist: string[] = [];
+      items.forEach((i) => { need[i] = String(rnd(400) / 4); pk[i] = packs[rnd(4)]!; });
+      const world = (): DB => {
+        const d = company(items.filter((i) => Number(need[i]) > 0).map((i) => [i, need[i]!]), Object.entries(own) as [string, string][]);
+        const coil = { ...mat("coil"), variants: { color: { white: {}, bronze: {} } } } as unknown as CatalogItem;
+        const est = structuredClone(d.estimates[0]!) as unknown as { doc: { options: { lines: Record<string, unknown>[] }[] } };
+        est.doc.options[0]!.lines.forEach((l) => { if (l.catalogItemId === "coil") l.source = { module: "m", key: "k", variant: { attr: "color", value: colour } }; });
+        return { ...d, estimates: [est as unknown as Estimate], catalog: [...d.catalog, coil].map((c) => ({ ...c, packSize: pk[c.id] ?? "1" })) };
+      };
+      const plan = (d: DB) => planJobOrders(d, "jM", [], { withCosts: true, newId: () => `n${++id}` });
+      let stale = read(world());
+      const pick = (status: string[]) => db.orders.find((x) => status.includes(String(x.status)) && db.lines.some((l) => l.po_id === x.id && !l.deleted_at));
+      for (let s = 0; s < 12; s++) {
+        const i = items[rnd(4)]!;
+        const what = ["need", "own", "send", "cancel", "stale", "read", "pack", "cut", "hand", "colour", "receive", "late", "order"][rnd(13)]!;
+        hist.push(`${what} ${i}`);
+        if (what === "need") need[i] = String(rnd(400) / 4);
+        else if (what === "own" && i !== "coil") own[i] = String(rnd(100) / 4);
+        else if (what === "pack") pk[i] = packs[rnd(4)]!;
+        else if (what === "colour") colour = colour === "white" ? "bronze" : "white";
+        else if (what === "read") stale = read(world());
+        else if (what === "stale") await send(opsOf(stale), "u-b");
+        else if (what === "send") {
+          const o = pick(["draft"]);
+          const d = read(world());
+          if (o) {
+            const op = sendOp({ ...d, purchaseOrders: d.purchaseOrders!.filter((x) => x.id === o.id) });
+            await send([op]);
+            expect(db.lines.filter((l) => l.po_id === o.id && !l.deleted_at).map((l) => [l.name, Number(l.qty)]).sort(), hist.join("; ")).toEqual(pdf(op));
+          }
+        } else if (what === "cancel" || what === "receive") {
+          const o = pick(what === "cancel" ? ["sent", "partially_received"] : ["sent"]);
+          if (o) {
+            Object.assign(o, { status: what === "cancel" ? "cancelled" : "partially_received", row_version: Number(o.row_version) + 1 });
+            if (what === "receive") { const l = db.lines.find((x) => x.po_id === o.id && !x.deleted_at)!; l.received_qty = 1; }
+          }
+        } else if (what === "hand") {
+          const o = pick(["draft"]);
+          const l = o && db.lines.find((x) => x.po_id === o.id && !x.deleted_at);
+          if (l) byHand(String(l.name), Number(l.qty) + 1 + rnd(5));
+        } else if (what === "late" && stale.purchaseOrders![0]) {
+          // a form of a stale draft saved late: never over what was sent
+          const was = structuredClone(db.lines);
+          const o = db.orders.find((x) => x.id === stale.purchaseOrders![0]!.id)!;
+          const form = stale.purchaseOrders![0]!;
+          if (form.status === "draft" && o.status !== "draft") {
+            await send([{ k: "po.save", removedLineIds: [], order: { ...form, rowVersion: form.rowVersion! + 1, lines: form.lines.map((l) => ({ ...l, qty: "99" })) } }], "u-b").catch(() => 0);
+            expect(db.lines, hist.join("; ")).toEqual(was);
+          }
+        } else if (what === "cut") {
+          const ops = opsOf(read(world()));
+          n = 0;
+          cutAt = 1 + rnd(8);
+          await send(ops).catch(() => 0);
+          cutAt = 0;
+          if (rnd(2)) await send(ops).catch(() => 0);
+        }
+        for (let k = 0; k < 5; k++) await send(opsOf(read(world())));
+        const at = `round ${round}: ${hist.join("; ")}`;
+        expect(opsOf(read(world())), at).toEqual([]);
+        const d = read(world());
+        const p = plan(d);
+        for (const r of p.rows) {
+          if (!r.ready) continue;
+          const mine = (o: PurchaseOrder) => o.lines.filter((l) => l.catalogItemId === r.item.id && (!r.variant || l.variant?.value === r.variant.value));
+          const ls = d.purchaseOrders!.filter((o) => o.status === "draft").flatMap(mine);
+          const has = ls.reduce((a, l) => a + Number(l.qty) * Number(l.packSize ?? 1), 0);
+          // a person's number is his: more or less than needed it stays, and is said when the need is another now
+          if (ls.some((l) => !lineIsCounted(l, pk[r.item.id] ?? null)) || p.elsewhere.length) continue;
+          expect(ls.length, `${at} — ${r.key}`).toBeLessThanOrEqual(1);
+          expect(has, `${at} — ${r.key} short`).toBeGreaterThanOrEqual(Number(r.order) - 1e-6);
+          expect(has - Number(r.order), `${at} — ${r.key} too much`).toBeLessThan(Number(pk[r.item.id] ?? 1) + 1e-6);
+        }
+      }
+    }
+  }, 120000);
   it("one person, two devices (the phone and the web): the second does not take the first's change for its own", async () => {
     await made();
     const PAINT: [string, string][] = [...TWO, ["paint", "10"]];

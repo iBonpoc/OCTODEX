@@ -8,6 +8,7 @@
  */
 import type { PartQty } from "@octo/estimating-engine";
 import type { IconKey } from "@/ui/primitives";
+import { runWork } from "../canvas/partKind";
 import { runLengthIn, type Drawing } from "../geometry";
 
 export type Summary =
@@ -25,10 +26,12 @@ export function pipeFeet(parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[
   return parts.filter((p) => p.key.startsWith("ds.")).reduce((s, p) => s + Number(p.qty), 0);
 }
 
+/** what goes up: the plate's figure says it alone, what only comes off is named apart (#5149) */
+const newFeet = (d: Drawing) => gutterFeet({ runs: d.runs.filter((r) => runWork(r) !== "remove") });
 /** `hideNext`: the downspout tool is on (or a line is being drawn): the hint «Дальше: водостоки» is not said — the user is doing it */
 export function summaryOf(d: Drawing, parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[], picked: { text: string; dsIcon: IconKey | null } | null, hideNext = false, sticks = false): Summary | null {
   if (picked) return { kind: "selected", text: picked.text, dsIcon: picked.dsIcon };
   if (!d.runs.length) return null;
-  if (!d.downspouts.length) return hideNext ? null : { kind: "nextDs", gutterFt: gutterFeet(d) };
-  return { kind: "total", gutterFt: gutterFeet(d), dsCount: d.downspouts.filter((x) => !x.outletOnly).length /* #4160: an outlet only has no pipe */, pipeFt: Math.round(pipeFeet(parts, sticks)) };
+  if (!d.downspouts.length) return hideNext ? null : { kind: "nextDs", gutterFt: newFeet(d) };
+  return { kind: "total", gutterFt: newFeet(d), dsCount: d.downspouts.filter((x) => !x.outletOnly).length /* #4160: an outlet only has no pipe */, pipeFt: Math.round(pipeFeet(parts, sticks)) };
 }

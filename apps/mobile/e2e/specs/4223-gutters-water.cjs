@@ -1,9 +1,9 @@
 /**
  * e2e 4223 — an outlet with nowhere for its water (#4197 PR-2a, spec 79 §5.7, С25, С27).
- * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey with its pipe and Outlet № 1 over Gutter № 2 (1st storey) —
- * the water falls into Gutter № 2, no hint; Gutter № 3 on the 1st storey with its pipe and Outlet № 2 — nothing under it.
- * - «Проверка чертежа»: «Под outlet нет gutter — воде некуда уйти» · «Outlet № 2 · Gutter № 3», only for Outlet № 2;
- * - a press: the sheet closes, Outlet № 2 is picked and its window says «Ниже нет gutter — воде некуда уйти» (not «вода уходит в нижний
+ * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey with its pipe and Outlet O1 over Gutter № 2 (1st storey) —
+ * the water falls into Gutter № 2, no hint; Gutter № 3 on the 1st storey with its pipe and Outlet O2 — nothing under it.
+ * - «Проверка чертежа»: «Под outlet нет gutter — воде некуда уйти» · «Outlet O2 · Gutter № 3», only for Outlet O2;
+ * - a press: the sheet closes, Outlet O2 is picked and its window says «Ниже нет gutter — воде некуда уйти» (not «вода уходит в нижний
  *   gutter»);
  * - «Оставить так»: the hint leaves the list («Проверить» one less), the key is kept on the outlet in the store.
  * Every view. Finds things by testID; waits on what it checks.
@@ -58,7 +58,7 @@ exports.run = async (h) => {
   await row.waitFor({ timeout: 5000 });
   const said = (await row.innerText()).replace(/ /g, " ");
   h.expect(/Под outlet нет gutter — воде некуда уйти/.test(said), `С25: the finding (${said})`);
-  h.expect(/Outlet № 2 · Gutter № 3/.test(said), `С25: the outlet and its gutter (${said})`);
+  h.expect(/Outlet O2 · Gutter № 3/.test(said), `С25: the outlet and its gutter (${said})`);
   h.expect((await p.locator(`[data-testid^="draw-check-outlet_nowhere:${O1}:"]`).count()) === 0, "С25: the outlet over Gutter № 2 has no hint");
   await h.shot("sheet");
 

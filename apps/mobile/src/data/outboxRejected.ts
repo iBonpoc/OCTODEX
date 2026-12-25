@@ -13,7 +13,7 @@ import { isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
-import type { ExpenseEdit } from "./types";
+import type { ExpenseEdit, PurchaseOrder } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
 
 export { REJECTED_KEY };
@@ -79,6 +79,8 @@ export const REJECT_REASONS = {
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",
+  // #5318: a draft's form saved after the order went to the supplier (cloud/ops.ts saveDraft, store savePurchaseOrder): the order stays as sent
+  po_sent: "po.rej.sent",
   po_stale: "po.rej.stale",
   po_received_office: "po.rej.officeOnly",
   po_not_open: "po.rej.notOpen",
@@ -86,6 +88,9 @@ export const REJECT_REASONS = {
   invoice_over_contract: "inv.rej.overContract",
   // В1-5 (#1107): a void the server refused — a payment came in meanwhile, or the person may not void
   invoice_has_payments: "inv.void.rej.paid",
+  // #5161 (migration 20261226310000, t43): paid by another job's refund, and this job's own refund already paid another invoice with that
+  // money. Our own name: the server sends the hint above, for the released phones, and says the case in its message
+  invoice_paid_by_credit: "inv.void.rej.credit",
   invoice_void_forbidden: "inv.void.rej.role",
   // a payment into an invoice voided meanwhile (migration 20261112090000, t06_payment_not_void)
   invoice_void: "inv.void.rej.payment",
@@ -111,6 +116,8 @@ export const REJECT_REASONS = {
   tariff: "plan.rej.notPaid",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
+/** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
+export const PAID_BY_CREDIT = "was paid by another job's credit";
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
@@ -144,9 +151,16 @@ export interface RejectedOp {
   estimateEdit?: RejectedEstimateEdit;
   /** #4601: a client's edit refused because another phone changed the client first — kept for «Сохранить мои» (rejectedClientEdit) */
   clientEdit?: RejectedClientEdit;
+  /** #5318: the order as the person had it in the form (no prices: the card may outlive the right to see them) — the card says what was not saved */
+  orderEdit?: OrderEdit;
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
 }
+
+export type OrderEdit = Pick<PurchaseOrder, "note" | "neededOn"> & { lines: Pick<PurchaseOrder["lines"][number], "id" | "name" | "qty" | "unit">[] };
+/** #5318: a person's save of a draft that is not one any more: one card per order, with what he had */
+const isDraftRefusal = (reason?: RejectReason) => reason === "po_sent" || reason === "po_cancelled" || reason === "po_receiving";
+export const isDraftSaveRefused = (op: Op, hint: unknown) => op.k === "po.save" && !op.auto && op.order.status === "draft" && isDraftRefusal(rejectReasonOf(hint));
 
 /** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
 const CO_REJ_TITLE = {
@@ -163,13 +177,20 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   const owner = item.owner ?? who ?? undefined;
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
-  const reason = rejectReasonOf(hint);
+  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)
   // estimate.approve (the client signs on site / by link) sends first too (review #415 №3)
   if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_lines_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
+  if (op.k === "po.save" && isDraftSaveRefused(op, hint)) {
+    const { note, neededOn, lines } = op.order;
+    return {
+      ...base, id: `po-${owner?.userId ?? "x"}-${op.order.id}`, what: "change", href: `/purchase-order/${op.order.id}`, labelKey: "po.rej.title", reason,
+      orderEdit: { ...(note ? { note } : {}), ...(neededOn ? { neededOn } : {}), lines: lines.map(({ id, name, qty, unit }) => ({ id, name, qty, unit })) },
+    };
+  }
   // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
   if (reason === "estimate_client_changed" && op.k !== "estimate.save") {
     if (op.k === "estimate.deposit") return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents, reason };

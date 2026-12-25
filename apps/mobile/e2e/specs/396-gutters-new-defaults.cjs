@@ -46,7 +46,7 @@ exports.run = async (h) => {
     await sheetGone(p);
   };
   /** #4793 (director 20.12, review п.(а)): on the phone the plate of the picked one is a button that opens ITS window — the way a screen reader
-   *  reaches it («Свойства» left «⋯»): the window names the same part («Gutter № N» / «Downspout № N») as the plate. On 820/1280 the column
+   *  reaches it («Свойства» left «⋯»): the window names the same part («Gutter № N» / «Downspout D2») as the plate. On 820/1280 the column
    *  beside the canvas is that window: the plate is no button there (design-review: «Gutter № 1 ›» never leads to the review) */
   const plateOpens = async (part) => {
     if (wide) {
@@ -56,7 +56,7 @@ exports.run = async (h) => {
     }
     await tid("draw-selected").waitFor({ timeout: 5000 });
     const said = (await tid("draw-selected").first().innerText()).replace(/\s+/g, " ").trim();
-    const no = (said.match(new RegExp(`${part} № ?\\d+`)) || [])[0];
+    const no = (said.match(part === "Downspout" ? /D\d+/ : new RegExp(`${part} № ?\\d+`)) || [])[0]; // one word everywhere: «D2» (#5234)
     h.expect(!!no, `the plate names the picked ${part} (${said})`);
     const plate = tid("draw-summary").first();
     await sheetGone(p);

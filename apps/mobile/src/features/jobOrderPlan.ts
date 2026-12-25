@@ -101,16 +101,20 @@ const sameNum = (a: string | undefined, b: string | undefined) => (a === undefin
 /** `b` — the line counted now. A variant the server does not take (poLineToRow leaves it out) is never a difference: it would be written for ever */
 const same = (a: PurchaseOrderLine, b: PurchaseOrderLine) =>
   (["catalogItemId", "name", "unit", "checkPack", "note", "supplierSku"] as const).every((k) => a[k] === b[k]) &&
-  sameNum(a.qty, b.qty) && sameNum(a.bomQty, b.bomQty) && sameNum(a.packSize, b.packSize) &&
+  (b.costCents === undefined || a.costCents === b.costCents) && sameNum(a.qty, b.qty) && sameNum(a.bomQty, b.bomQty) && sameNum(a.packSize, b.packSize) &&
   (!a.itemUnit || !b.itemUnit || a.itemUnit.trim().toLowerCase() === b.itemUnit.trim().toLowerCase()) &&
   (!b.variant || !variantFits(b.variant) || (a.variant?.attr === b.variant.attr && a.variant.value === b.variant.value));
 
 const samePack = (a: Pick<PurchaseOrderLine, "packSize" | "unit">, b: Pick<PurchaseOrderLine, "packSize" | "unit">) => a.unit === b.unit && Number(a.packSize ?? "1") === Number(b.packSize ?? "1");
 /** the line as it is counted now, in the place of the old one. The price of the same pack stays (a person may have typed it): another
- *  quantity is not another price */
-const recounted = (l: PurchaseOrderLine, t: Target): PurchaseOrderLine => {
-  const costCents = samePack(l, t.line) ? l.costCents ?? t.line.costCents : t.line.costCents ?? l.costCents;
-  return { ...t.line, id: l.id, position: l.position, receivedQty: l.receivedQty, ...(costCents !== undefined ? { costCents } : {}) };
+ *  quantity is not another price. Another pack with no price to be told here (no right to see them, the item has none) — another line: the
+ *  server's price of the old pack would stay with this one. It reads «no price» until someone who sees prices counts it */
+const recounted = (l: PurchaseOrderLine, t: Target, newId: () => ID): PurchaseOrderLine => {
+  const pack = samePack(l, t.line);
+  const costCents = pack ? l.costCents ?? t.line.costCents : t.line.costCents;
+  // the item has no pack size any more: a save never clears the one the server keeps — another line too
+  const other = (!pack && costCents === undefined) || (l.packSize !== undefined && t.line.packSize === undefined);
+  return { ...t.line, id: other ? newId() : l.id, position: l.position, receivedQty: l.receivedQty, ...(costCents !== undefined ? { costCents } : {}) };
 };
 
 export interface PlanOptions {
@@ -187,8 +191,8 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     // an earlier order is not answered about, or the need cannot be read: what is in the draft stays
     if (row ? !row.ready : unreadable.has(key)) continue;
     const t = targets.get(key);
-    // «do not order» said about it — his own number goes too; what he adds by hand after that stays
-    const changed = all.filter((h) => h.kind === "changed" && !(row?.skipped && (drop(h), true)));
+    // a person's number stays also when nothing is to be ordered («do not order», all of it is our own): it is said — «0 now»
+    const changed = all.filter((h) => h.kind === "changed");
     const counted = all.filter((h) => h.kind === "counted");
     // a person's number stands for the material; else the first counted line does. The other counted ones are the same need twice
     const keep = changed.length ? undefined : counted[0];
@@ -197,14 +201,11 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
       drop(keep);
       if (!row) gone.push(keep.line.name);
     } else if (keep && t && !moved(keep, t)) {
-      const next = recounted(keep.line, t);
+      const next = recounted(keep.line, t, o.newId);
       if (same(keep.line, next)) continue;
-      // the item has no pack size any more: a save never clears the one the server keeps, so another line takes the place
-      if (keep.line.packSize !== undefined && next.packSize === undefined) {
-        const at = lines.get(keep.order.id)!.map((l) => (l.id === keep.line.id ? { ...next, id: o.newId() } : l));
-        drop(keep);
-        lines.set(keep.order.id, at);
-      } else lines.set(keep.order.id, lines.get(keep.order.id)!.map((l) => (l.id === keep.line.id ? next : l)));
+      const at = lines.get(keep.order.id)!.map((l) => (l.id === keep.line.id ? next : l));
+      if (next.id !== keep.line.id) drop(keep);
+      lines.set(keep.order.id, at);
     }
     changed.forEach((h, i) => {
       if (i > 0) tell(h, key);
@@ -212,7 +213,8 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
       else if (Number(h.line.bomQty) !== Number(t?.line.bomQty ?? "0")) tell(h, key, t);
     });
     const added = all.filter((h) => h.kind === "added");
-    if (t && added.length && !changed.length && !counted.length && added.reduce((a, h) => a + Number(h.line.qty), 0) !== Number(t.line.qty)) tell(added[0]!, key, t);
+    // …and what he added himself (a material the job does not need at all is his business)
+    if ((t || row) && added.length && !changed.length && !counted.length && added.reduce((a, h) => a + Number(h.line.qty), 0) !== Number(t?.line.qty ?? "0")) tell(added[0]!, key, t);
   }
   // what is in no draft
   for (const [key, t] of targets) if (!held.has(key)) put(t.supplierId, t.line, !o.noNew);
@@ -275,8 +277,8 @@ export function settledLine(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]
   if (!order || !line || !b) return null;
   const t = b.now === "0" ? undefined : targetsOf(db, jobId, moduleLines, plan.rows, o).get(b.key);
   if (how === "update" && !t) return { order: { ...order, lines: order.lines.filter((l) => l.id !== lineId) }, removed: [lineId] };
-  const next = how === "update" ? recounted(line, t!) : { ...line, bomQty: t?.line.bomQty ?? "0" };
-  return { order: { ...order, lines: order.lines.map((l) => (l.id === lineId ? next : l)) }, removed: [] };
+  const next = how === "update" ? recounted(line, t!, o.newId) : { ...line, bomQty: t?.line.bomQty ?? "0" };
+  return { order: { ...order, lines: order.lines.map((l) => (l.id === lineId ? next : l)) }, removed: next.id === lineId ? [] : [lineId] };
 }
 
 /** the materials a person took out of a draft («basket» = «do not order», §3.1): their lines are gone from every draft of the job, the job
