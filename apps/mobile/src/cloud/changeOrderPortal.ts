@@ -193,11 +193,18 @@ function signedCopyFrom(r: Record<string, unknown>): Pick<ChangeOrderPortalData,
   };
 }
 
+/** a kept line that can be printed: a bad one never takes the page down, nor the press of «Download» */
+const wholeLine = (x: unknown): boolean => {
+  if (!x || typeof x !== "object") return false;
+  const { quantity: q, unitPriceCents } = x as Record<string, unknown>;
+  return (typeof q === "string" || typeof q === "number") && /^-?\d+(\.\d+)?$/.test(String(q).trim()) && Number.isSafeInteger(unitPriceCents);
+};
+
 /** #5330: the server's `signed_copy` → the document as it was signed; not whole (no lines, no sum, no company) — none, never half of it */
 function keptFrom(x: unknown, langNow: unknown): { raw: { company: unknown; property: unknown }; paper: ChangeOrderPaperKept } | undefined {
   if (!x || typeof x !== "object") return undefined;
   const r = x as Record<string, unknown>;
-  if (!Array.isArray(r.lines) || !Number.isSafeInteger(r.amount_cents) || !r.company || typeof r.company !== "object" || !r.property || typeof r.property !== "object") return undefined;
+  if (!Array.isArray(r.lines) || !r.lines.every(wholeLine) || !Number.isSafeInteger(r.amount_cents) || !Number.isSafeInteger(r.tax_cents) || !r.company || typeof r.company !== "object" || !r.property || typeof r.property !== "object") return undefined;
   const { jobTotal } = jobTotalFrom(r.job_total);
   return {
     raw: { company: r.company, property: r.property },

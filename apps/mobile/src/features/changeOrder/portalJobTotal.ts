@@ -101,7 +101,8 @@ export function portalJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
 /**
  * #5330: the same for the signed PDF — the job's price as it was signed. The payments are today's and stand only beside today's price:
  * a change order approved since under a smaller number moves the price of today, so «left to pay» would be counted from another sum —
- * then the price kept, and no payments. No kept price — as the page.
+ * then the price kept, and no payments. How the difference is paid is today's too: counted from the old price beside today's invoices it
+ * would promise a refund nobody owes. No kept price — as the page.
  */
 export function signedJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | null {
   const paper = signedPaper(d);
@@ -111,5 +112,5 @@ export function signedJobTotal(d: ChangeOrderPortalData, t: Tr): JobTotalView | 
   const then = portalJobTotal({ ...paper, jobTotal: { ...d.jobTotal, ...price } }, t);
   if (!then || JSON.stringify(then.rows) === JSON.stringify(now?.rows)) return now;
   const { pay: _pay, ...rest } = then;
-  return rest;
+  return { ...rest, way: now?.way ?? null };
 }

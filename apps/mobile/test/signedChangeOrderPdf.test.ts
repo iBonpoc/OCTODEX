@@ -53,7 +53,7 @@ describe("unit:signedChangeOrderPdf", () => {
     expect(pdf({ signed_copy: { ...kept, reason: null } })).not.toContain("Rotten fascia");
   });
   it("С4 копии нет или она не целая — как раньше, никогда половина", () => {
-    for (const bad of [undefined, null, "x", {}, { ...kept, lines: null }, { ...kept, amount_cents: "14850" }, { ...kept, company: null }, { ...kept, property: undefined }]) expect(pdf({ signed_copy: bad }), JSON.stringify(bad)).toBe(pdf());
+    for (const bad of [undefined, null, "x", {}, { ...kept, lines: null }, { ...kept, lines: [null] }, { ...kept, lines: [{ ...kept.lines[0]!, quantity: { toString: 1 } }] }, { ...kept, lines: [{ ...kept.lines[0]!, quantity: "abc" }] }, { ...kept, lines: [{ ...kept.lines[0]!, unitPriceCents: "1" }] }, { ...kept, amount_cents: "14850" }, { ...kept, tax_cents: null }, { ...kept, company: null }, { ...kept, property: undefined }]) expect(pdf({ signed_copy: bad }), JSON.stringify(bad)).toBe(pdf());
   });
   it("цена работы: та же — с нынешними оплатами; с тех пор одобрили изменение с меньшим номером — цена подписанная, оплат рядом нет", () => {
     expect(pdf({ signed_copy: kept })).toContain("Payments as of 12/20/2026");
@@ -68,6 +68,23 @@ describe("unit:signedChangeOrderPdf", () => {
     const later = { ...now, contract_total_cents: 114950, change_orders: [...now.change_orders, { seq: 3, number: "CO-0003", cents: 100, approved_at: "2026-12-15T20:00:00Z" }] };
     expect(pdf({ job_total: later, signed_copy: kept })).toContain("$1,148.50");
     expect(pdf({ job_total: later, signed_copy: kept })).not.toContain("Payments as of");
+  });
+  it("минус подписан, потом одобрили плюс с меньшим номером, финал оплачен — о возврате, которого нет, лист не говорит", () => {
+    const co2 = { seq: 2, number: "CO-0002", cents: -10000, approved_at: "2026-12-05T20:00:00Z" };
+    const minus = { amount_cents: -10000, tax_cents: 0, lines: [{ id: "m", name: "Board off", quantity: "1", unit: "ea", unitPriceCents: -10000 }] };
+    const now = {
+      contract_total_cents: 140000, this_seq: 2, company_today: "2026-12-20", credit_notes_cents: 0, billed_separately: false,
+      change_orders: [{ seq: 1, number: "CO-0001", cents: 50000, approved_at: "2026-12-15T20:00:00Z" }, co2],
+      invoices: [{ number: "INV-1", kind: "final", total_cents: 140000, paid_cents: 140000, credited_cents: 0, pending_cents: 0, sent: true, paid_at: "2026-12-18T20:00:00Z" }],
+    };
+    const signed = { ...kept, ...minus, job_total: { contract_total_cents: 90000, this_seq: 2, change_orders: [co2] } };
+    const way = (h: string) => /[^<>]*taken off[^<>]*/.exec(h)?.[0];
+    const today = pdf({ ...minus, job_total: now });
+    const h = pdf({ ...minus, job_total: now, signed_copy: signed });
+    expect(way(today)).toContain("taken off the final invoice");
+    expect(way(h)).toBe(way(today));
+    expect(h).not.toContain("refunded to you");
+    expect(h).toContain("$900.00");
   });
   it("подпись, имя, день и час подписи по часам компании (не день устного «да» и не часы клиента)", () => {
     const h = pdf();
