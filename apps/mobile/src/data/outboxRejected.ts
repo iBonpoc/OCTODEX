@@ -143,8 +143,6 @@ export interface RejectedOp {
   /** the server's text, kept for support; never shown (our own words on the card, review #259) */
   error: string;
   at: string;
-  /** #5387: made again after a restart, `at` is not when it was refused: an erasing sign-out judges by this — when the change was made */
-  madeAt?: string;
   /** what = price (#1913): the group whose price someone changed first, the item it was written through, the price the
    *  person meant (the screen offers «Поставить $X» — a new write against the price the server has now) */
   groupPrice?: { group: string; itemId: string; mineCents: number; placeholder: boolean };
@@ -360,9 +358,7 @@ export const freshRejected = (list: readonly RejectedOp[], now: number): Rejecte
 /** a card in the place of an earlier one of the same record: what was typed and refused before is still not saved (#2009, #5387) */
 export function overCard(was: RejectedOp | undefined, rej: RejectedOp): RejectedOp {
   const form = mergeForm(was?.form, rej.form);
-  // two in one are judged by the later of them (rejectedAfterErase): nothing refused after the question goes unseen
-  const made = was && (was.madeAt || rej.madeAt) ? { madeAt: [was.madeAt ?? was.at, rej.madeAt ?? rej.at].sort()[1]! } : {};
-  return { ...rej, ...made, ...(was?.expenseEdit && rej.expenseEdit ? { expenseEdit: { ...was.expenseEdit, ...rej.expenseEdit } } : {}), ...(form ? { form } : {}), ...(was?.form && !rej.form ? { formAt: was.formAt ?? was.at } : {}) };
+  return { ...rej, ...(was?.expenseEdit && rej.expenseEdit ? { expenseEdit: { ...was.expenseEdit, ...rej.expenseEdit } } : {}), ...(form ? { form } : {}), ...(was?.form && !rej.form ? { formAt: was.formAt ?? was.at } : {}) };
 }
 /** a refused change kept: one card per id, the newest */
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
@@ -382,7 +378,7 @@ export const rejectedOthers = (list: readonly RejectedOp[], userId: string | nul
  *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
 export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number, companies?: ReadonlySet<string>): RejectedOp[] =>
   // #5387: `companies` — only of these; one without an owner stays (whose company it is, is not known)
-  list.filter((r) => (!!companies && !(r.owner && companies.has(r.owner.companyId))) || (!!r.owner && r.owner.userId !== userId) || Date.parse(r.madeAt ?? r.at) > until || waitsInQueue(r));
+  list.filter((r) => (!!companies && !(r.owner && companies.has(r.owner.companyId))) || (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {

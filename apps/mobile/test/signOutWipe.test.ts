@@ -7,10 +7,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 
 import { countRejected, countUnsentDrafts, holdsLocalOnly, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, SIGNOUT_WIPE_KEY, signOutAndMark, signOutKeys, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending, forgetSignOutMark, type WipeStore } from "../src/cloud/signOutWipe";
-import { onForgetRejected } from "../src/data/outboxOwner";
+import { onForgetRejected, type OwnedItem } from "../src/data/outboxOwner";
 import { moduleRejected, rejectedAfterErase, tariffRejected, type RejectedOp } from "../src/data/outboxRejected";
 import { saidLeft } from "../src/cloud/membershipSync";
-import { cardsWaiting, refusedItem, withWaiting } from "../src/data/refusedHandover";
+import { cardsWaiting, heldBack, refusedItem, withWaiting } from "../src/data/refusedHandover";
 import { createWriter, liveWriters, type Writer } from "../src/data/persist";
 
 const me = "u1";
@@ -532,7 +532,7 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
     await wipeAfterSignOut(me, { ...nobody, s });
     expect([...m.keys()]).toEqual([shared]);
   });
-  it("#5387: a copy cut in the middle of an owner, or not readable, stays; one that names nobody goes; the wipe still ends", async () => {
+  it("#5387: a copy cut in the middle of an owner, not readable, or one that names nobody (whose it is, is not known) stays; the wipe still ends", async () => {
     const now = Date.now();
     const copy = (n: number) => `octo.broken.${REJ}.${now - n}`;
     const { m, s } = mem({ [copy(1)]: `[${JSON.stringify(card("a", me))},{"owner":{"userId":"u2`, [copy(2)]: "x", [copy(3)]: "{", [SIGNOUT_WIPE_KEY]: me, ...chosen });
@@ -541,9 +541,9 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
       return s.getItem(k);
     };
     await wipeSignOutIfPending(null, { ...s, getItem });
-    expect([...m.keys()].sort()).toEqual([copy(1), copy(2)].sort());
+    expect([...m.keys()].sort()).toEqual([copy(1), copy(2), copy(3)].sort());
   });
-  it("#5387: a change held back and made a card again after a restart is judged by when it was made, in the queue and on the list", async () => {
+  it("#5387: a change held back and made a card again after a restart is judged by when it was refused, in the queue and on the list", async () => {
     const held = (id: string, at: string, lead: string) => ({ id, op: { k: "Lead.add", id: lead, name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at, tries: 4, owner: { userId: me, companyId: "c1" } });
     const before = held("h1", "2026-12-20T10:00:00Z", "l1");
     const after = held("h2", "2026-12-22T10:00:05Z", "l2");
@@ -555,6 +555,27 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
     await wipeAfterSignOut(me, { ...nobody, s: onList.s });
     expect(JSON.parse(onList.m.get(REJ)!)).toHaveLength(1);
     expect(onList.m.get(REJ)).toContain("l2");
+  });
+  it("#5387: waiting when the person was asked, refused after it on a full device, a restart: stays; also one let out of its «Отменить» window (dated 1970)", async () => {
+    const at = new Date(ASKED + 5000).toISOString();
+    const late = { ...card("c", me), at } as never;
+    for (const made of ["2026-12-20T10:00:00.000Z", new Date(0).toISOString()]) {
+      const op = { id: `w-${made}`, op: { k: "lead.add", id: "l1", name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at: made, tries: 4, owner: { userId: me, companyId: "c1" } } as never as OwnedItem;
+      const onDisk = JSON.stringify([heldBack(op, [late])]);
+      expect(onDisk).toHaveLength(JSON.stringify([op]).length);
+      // another id: as after a restart, nothing is remembered of it
+      const { m, s } = mem({ "octo.outbox.v1": onDisk.replace(`w-${made}`, `r-${made}`), ...chosen });
+      await wipeAfterSignOut(me, { ...nobody, s });
+      expect(JSON.parse(m.get("octo.outbox.v1")!)).toHaveLength(1);
+    }
+  });
+  it("#5387: a kept copy is counted in the window; one with a refusal later than the question stays", async () => {
+    const k = `octo.broken.${REJ}.${ASKED}`;
+    const { s } = mem({ [k]: `[${JSON.stringify(card("a", me))},{` });
+    expect(await countRejected(me, s, ASKED)).toBe(1);
+    const { m, s: s2 } = mem({ [k]: `[${JSON.stringify(card("a", me))},${JSON.stringify(card("b", me, "c1", { at: "2026-12-22T10:00:05Z" }))},{`, ...chosen });
+    await wipeAfterSignOut(me, { ...nobody, s: s2 });
+    expect([...m.keys()]).toEqual([k]);
   });
   it("#5387: …and with a card of the same record refused after the question behind it: that one stays", async () => {
     const at = "2026-12-20T10:00:00Z";
