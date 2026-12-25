@@ -60,4 +60,9 @@ describe("the client's E-SIGN consent comes before the field (#5146, #5161; foun
     const uses = files.filter((f) => /t\("portal\.consent(Note|NoteUs)?"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1).split("\\").join("/"));
     expect(uses).toEqual(["features/SignBlock.tsx"]);
   });
+  it("#5330: on the employee's phone the company is named as on /p/ (its dba first), not by the account's name", () => {
+    const signs = files.map((f) => readFileSync(f, "utf8")).flatMap((s) => [...s.matchAll(/<(?:SignBlock|ChangeOrderSign|LegacySign)\b[\s\S]*?\bcompany=\{([^\n]*?)\}(?= |\n)/g)].map((m) => m[1]!));
+    expect(signs.length).toBe(6);
+    for (const s of signs) expect(s).toMatch(/^(data\.company\.name|companyForPortal\(store\.db, store\.companyName \?\? ""\)\.name)$/);
+  });
 });
