@@ -38,7 +38,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive, noHint }: 
  * The client's E-SIGN consent and, only once it is on, what they sign with (#5146, founder 23.12) — the estimate and the change order
  * (#5161). The consent taken back takes the form away with its stroke.
  */
-export function SignConsent({ value, onChange, busy, testID = "sign-consent", noHint, children }: { noHint?: boolean; value: boolean; onChange: (on: boolean) => void; busy?: boolean; testID?: string; children: ReactNode }) {
+export function SignConsent({ value, onChange, busy, testID = "sign-consent", noHint, children }: { value: boolean; onChange: (on: boolean) => void; busy?: boolean; testID?: string; noHint?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
     // polite: the screen reader says the form that comes with the consent
