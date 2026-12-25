@@ -4332,6 +4332,8 @@ export const en: Dict = {
   "mod.gutters.crew.openEst": "Open the estimate",
   "mod.gutters.crew.openJob": "Open the job",
   "mod.gutters.crew.byEst": "Do by the estimate",
+  "mod.gutters.crew.also": "Also in the estimate",
+  "mod.gutters.crew.byName": "in the estimate: {name}",
   "mod.gutters.crew.unsigned": "The estimate is not signed yet",
   "mod.gutters.crew.unsignedHint": "The lists below follow the drawing and may change.",
   "mod.gutters.crew.noEst": "You cannot see the estimate",

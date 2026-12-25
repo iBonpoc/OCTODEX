@@ -18,11 +18,12 @@ import { crewCardPlan, crewPlan } from "../src/modules/gutters/crew/crewPlan";
 import { crewSheet, colorText, spans } from "../src/modules/gutters/crew/crewSheet";
 import { markKey, marksOf, withMark } from "../src/modules/gutters/crew/crewMarks";
 import { crewSheetHtml } from "../src/modules/gutters/crew/crewPdf";
+import { likeGutters, sameItem } from "../src/modules/gutters/crew/sameItem";
 import gutters from "../src/modules/gutters/module";
 import { linesFromParts } from "../src/modules/gutters/estimate";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { gutterPurchaseLines, jobMeasurements } from "../src/modules/gutters/purchase";
-import { matchAttrs, matchKey } from "../src/modules/gutters/prices";
+import { matchAttrs, matchKey, partName } from "../src/modules/gutters/prices";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
 import { complex, simple, withDrawing } from "./gutterCrewSheetFixture";
 
@@ -285,8 +286,8 @@ describe("the crew does what is sold (review of #5434)", () => {
   it("half of the gutter sold (140′ → 70′), work written by hand — by the estimate", () => {
     const d = simple(), half = withEstimate(base(d), d, (ls) => ls.map((l) => (/part=gutter/.test(keyOf(l)) ? { ...l, quantity: "70" } : l)));
     expect(see(half).byEstimate!.find((x) => x.value === "70′")).toBeTruthy();
-    const hand = withEstimate(base(d), d, (ls) => [...ls, own("Fascia board repair", "12", "labor", "ft")]);
-    expect(see(hand).byEstimate!.find((x) => x.mark === "Fascia board repair")).toMatchObject({ value: "12′" });
+    const hand = withEstimate(base(d), d, (ls) => [...ls, own("Gutter repair at the back", "12", "labor", "ft")]);
+    expect(see(hand).byEstimate!.find((x) => x.mark === "Gutter repair at the back")).toMatchObject({ value: "12′" });
     // a small thing's quantity changed — only its row
     expect(see(withEstimate(base(d), d, (ls) => ls.map((l) => (/part=hanger/.test(keyOf(l)) ? { ...l, quantity: "80" } : l)))).byEstimate).toBeUndefined();
   });
@@ -426,9 +427,9 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
     expect(s.byEstimate).toBeDefined();
     expect(s.houses[0]!.strip).toEqual([]);
   });
-  it("1: a work sold with nothing on the drawing to do it on, a thing sold with no work for it", () => {
+  it("1: a work sold with nothing on the drawing to do it on, a declined work of a sold thing", () => {
     expect(by(drop(/work=tearoff/)).byEstimate!.some((x) => /haul/.test(x.mark))).toBe(true);
-    expect(by(drop(/work=install/)).byEstimate).toBeDefined();
+    expect(by((ls) => ls.map((l) => (/work=install/.test(keyOf(l)) ? { ...l, optional: true } : l))).byEstimate).toBeDefined();
     expect(by(drop(/part=gutter\b/)).byEstimate).toBeDefined();
   });
   it("2: the gutter's line lost the module's mark (a copy, the first one deleted) — by the estimate, never «no new one goes up»", () => {
@@ -451,7 +452,7 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
     expect(s.byEstimate).toBeUndefined();
     expect(JSON.stringify(s.houses[0]!.strip)).toContain("новый не ставим");
     // … and with a line of his own it may be that very gutter: nothing is said for him
-    const own1 = by((ls) => [...drop(/part=(gutter|end_cap|splash_guard|downspout|outlet|elbow|splash_block|extension)\b|work=(install|corner_cut|downspout)/)(ls), own("6 inch from the list", "1")]);
+    const own1 = by((ls) => [...drop(/part=(gutter|end_cap|splash_guard|downspout|outlet|elbow|splash_block|extension)\b|work=(install|corner_cut|downspout)/)(ls), own("From the list", "1")]);
     expect(own1.byEstimate).toBeDefined();
     expect(JSON.stringify(own1)).not.toContain("новый не ставим");
   });
@@ -462,6 +463,67 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
     expect(s.byEstimate).toBeUndefined();
     expect(s.take[0]!.rows.find((x) => x.title === "Another item")!.value).toBe("74 шт");
     expect(s.take[0]!.rows.map((x) => x.id).filter((x) => /^both:.*part=hanger/.test(x))).toEqual([]);
+  });
+  /** the lines as a technician's phone gets them: `source` by the server's white list (app.estimate_doc_no_prices), no price, no catalog item */
+  const KEYS = ["module", "key", "measurementId", "revisionId", "at", "engineVersion", "variant", "section", "qty", "unit", "gone", "keepName", "name"];
+  const asTech = (keys = KEYS) => (ls: unknown[]) => (ls as Line[]).map((l) => ({
+    ...Object.fromEntries(Object.entries(l).filter(([k]) => ["id", "name", "description", "group", "quantity", "unit", "optional", "selected", "clientVisible", "sectionId"].includes(k))),
+    unitPriceCents: 0, ...(l.source ? { source: Object.fromEntries(Object.entries(l.source).filter(([k]) => keys.includes(k))) } : {}),
+  }));
+  /** the names as the module really gives them, not the parts' keys */
+  const real = (ls: Line[]) => {
+    const parts = [simple(), complex()].flatMap((d) => computeGutterParts(toMeasurement(d), rulesOfVersion(undefined, "16")).parts);
+    return ls.map((l) => { const x = parts.find((q) => matchKey(q) === keyOf(l)), name = x ? partName(tFor("en"), x) : l.name; return { ...l, name, source: { ...(l.source as object), name } } as Line; });
+  };
+  const rename = (re: RegExp, name: string) => (ls: Line[]) => ls.map((l) => (re.test(keyOf(l)) ? { ...l, name } : l));
+  it("«Заменить» on a technician's phone: copper in the line of a white 5″ gutter — by the estimate, whether the server gives the module's name or not", () => {
+    for (const keys of [KEYS, KEYS.filter((k) => k !== "name")]) {
+      const s = by((ls) => asTech(keys)(rename(/part=gutter\b/, "6″ Half Round Copper Gutter")(real(ls))));
+      expect(s.byEstimate!.some((x) => x.mark === "6″ Half Round Copper Gutter"), keys.join()).toBe(true);
+      expect(JSON.stringify(s.take)).not.toMatch(/Coil 5″/);
+      // the same estimate, nothing replaced: no banner
+      expect(by((ls) => asTech(keys)(real(ls))).byEstimate, keys.join()).toBeUndefined();
+    }
+    const office = by((ls) => rename(/part=gutter\b/, "6″ Half Round Copper Gutter")(real(ls)));
+    expect(by((ls) => asTech()(rename(/part=gutter\b/, "6″ Half Round Copper Gutter")(real(ls))))).toEqual(office);
+  });
+  it("an honest estimate has no banner: a plain and a hard house, a permit, one price for all, a renamed line — for the office and for a technician", () => {
+    const permit = (ls: Line[]) => [...ls, own("City permit", "1", "service"), own("Dumpster 10 yd", "1", "service"), own("Ladder 24′", "1")];
+    const allIn = drop(/work=(install|corner_cut|downspout|haul)/);
+    const honest: [string, (ls: Line[]) => unknown[]][] = [
+      ["as it was made", (l) => l], ["a permit, a dumpster, a ladder", permit], ["one price for all", allIn], ["one price and a permit", (l) => permit(allIn(l))],
+      ["renamed gutter", rename(/part=gutter\b/, "White gutters, front and back 140 ft")], ["renamed in Russian", rename(/part=gutter\b/, "Жёлоб белый 5″ по всему дому")], ["renamed install", rename(/work=install/, "Hang new gutters")],
+      ["renamed tear-off", rename(/work=tearoff(\||$)/, "Remove old gutters")], ["renamed downspout", rename(/part=downspout/, "Downspout 2x3 white, 2nd story")],
+      ["no tear-off, a permit", (l) => permit(drop(/work=(tearoff|tearoff_ds|haul)/)(l))],
+    ];
+    for (const d of [simple(), complex()]) for (const [what, edit] of honest) for (const role of ["office", "tech"]) {
+      const s = by((ls) => { const x = edit(real(ls)); return role === "tech" ? asTech()(x) : x; }, d);
+      expect(s.byEstimate, `${what}, ${role}`).toBeUndefined();
+      expect(s.houses[0]!.put.length, what).toBeGreaterThan(2);
+    }
+    const s = by((ls) => permit(real(ls)));
+    expect(short(s.also)).toEqual(["City permit |  | 1 шт", "Dumpster 10 yd |  | 1 шт"]);
+    expect(s.take[0]!.rows.map((x) => x.title)).toContain("Ladder 24′");
+    const html = crewSheetHtml(s, company, "ru");
+    expect(html).toContain("Также по смете");
+    expect(html).not.toMatch(/\$|5000/);
+    // a renamed line: the estimate's words beside the sheet's
+    expect(short(by((ls) => rename(/part=gutter\b/, "White gutters, front")(real(ls))).houses[0]!.put)[0]).toBe("№ 1–4 | Gutter 5″ K-Style, Aluminum, White · по смете: «White gutters, front» | ≈140′");
+    expect(short(by((ls) => rename(/work=tearoff(\||$)/, "Remove old gutters")(real(ls))).houses[0]!.strip)[0]).toContain("по смете: «Remove old gutters»");
+  });
+  it("not sold and a line of his own that may be it — the banner stays; a work declined by the client is not «one price for all»", () => {
+    const noOff = drop(/work=(tearoff|tearoff_ds|haul)/);
+    for (const name of ["Remove old gutters", "Снять старое", "Front side", "Demo", "Haul away"]) for (const group of ["labor", "service", "material"]) expect(by((ls) => [...noOff(real(ls)), own(name, "1", group)]).byEstimate, `${name} ${group}`).toBeDefined();
+    expect(by((ls) => [...real(ls), own("Install gutters at the garage", "1", "labor")]).byEstimate).toBeDefined();
+    expect(by((ls) => real(ls).map((l) => (/work=install/.test(keyOf(l)) ? { ...l, optional: true } : l))).byEstimate).toBeDefined();
+  });
+  it("another item or only other words (sameItem)", () => {
+    const g = { part: "gutter", profile: "k", size: "5", material: "aluminum", color: "white" }, was = "5″ K-Style Gutter · White";
+    for (const x of ["Gutters, front", "5 inch white gutter", "Canaleta blanca", "Gutter 140 ft"]) expect(sameItem(x, was, g), x).toBe(true);
+    for (const x of ["6″ K-Style Gutter", "Copper gutter", "Half round gutter", "Gutter, Bronze", "Downspout 2×3", "Gutter guard", "Item 7", "", "Желоб медный"]) expect(sameItem(x, was, g), x).toBe(false);
+    expect(sameItem("Remove gutters", "Install gutters", { work: "install", story: "1" })).toBe(false);
+    expect(["City permit", "Gutter permit", "Dumpster", "Ladder", "Разрешение города", "Контейнер"].filter(likeGutters)).toEqual([]);
+    expect(["Tear off", "New downspout", "Leaf guard", "Монтаж желобов"].every(likeGutters)).toBe(true);
   });
   it("2: told by the estimate, the plan is only the place: all of it, nothing on it «not touched»", () => {
     const s = by(unmark(/part=gutter\b|work=install/));
@@ -525,6 +587,10 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
       (ls) => { const l = pick(ls); return ls.map((x) => (x === l ? { ...x, optional: true } : x)); },
       (ls) => { const re = pick(group); return ls.filter((x) => !re.test(keyOf(x))); },
       (ls) => { const l = pick(ls); return ls.map((x) => (x === l ? { ...x, name: `Another ${l.id}` } : x)); },
+      // only other words for the same thing; a permit; one price for all
+      (ls) => { const l = pick(ls); return ls.map((x) => (x === l ? { ...x, name: `${x.name} (front)` } : x)); },
+      (ls) => [...ls, own(`Permit ${"abcdefgh"[Math.floor(rnd() * 8)]}${Math.floor(rnd() * 1e6)}`, "1", pick(["labor", "service"])) as unknown as Any],
+      (ls) => ls.filter((x) => !/work=(install|corner_cut|downspout|haul|guard_install)/.test(keyOf(x))),
     ];
     const num = (v: string) => v.split("/").reduce((n, x) => n + (Number.parseFloat(x.replace(/[^\d.]/g, "")) || 0), 0);
     let plain = 0, banner = 0;
@@ -552,19 +618,27 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
       const same = (a: number, b: number, tol: number, w: string) => expect(Math.abs(a - b), `${w}: the sheet ${a}, the estimate ${b} — ${what}`).toBeLessThanOrEqual(tol);
       const feet = h.d.runs.length / 2 + 1;
       same(told(put, /^gutter-/), says(/part=gutter\b/), feet, "gutter");
-      same(told(put, /^gutter-/), says(/work=install\b/), feet, "install");
+      // a work with no line at all is in the price of its part
+      const listed = (re: RegExp) => lines.some((l) => re.test(keyOf(l)));
+      if (listed(/work=install\b/)) same(told(put, /^gutter-/), says(/work=install\b/), feet, "install");
       same(told(put, /^gutter-/, /Bronze/), sold.filter((l) => /part=gutter\b/.test(keyOf(l)) && /color=bronze/.test(keyOf(l))).reduce((a, l) => a + Number(l.quantity), 0), feet, "bronze gutter");
       same(told(strip, /^off-(\d|only)/), says(/work=tearoff(\||$)/), feet, "tear-off");
       same(told(strip, /^off-ds/) * 10, says(/work=tearoff_ds/), 1, "tear-off of downspouts");
       same(told(put, /^guard-/), says(/part=guard_run/), feet, "guards");
-      same(told(put, /^ds-/), says(/work=downspout\b/), 0, "downspouts");
+      if (listed(/work=downspout\b/)) same(told(put, /^ds-/), says(/work=downspout\b/), 0, "downspouts");
       same(told(put, /^ds-/) * 10, says(/part=downspout\b/), 1, "downspouts by the foot");
       same(told(put, /^ds-/, /splash block/), says(/part=splash_block/), 0, "splash blocks");
       same(told(put, /^ds-/, /extension/), sold.some((l) => /part=extension/.test(keyOf(l))) ? told(put, /^ds-/, /extension/) || -1 : 0, 0, "extensions");
       same(told(put, /^cap$/), says(/part=end_cap/), 0, "end caps");
       same(told(put, /^splash$/), says(/part=splash_guard/), 0, "splash guards");
-      same(told(put, /^miter-/), says(/work=corner_cut/), 0, "corners");
-      expect(strip.length > 0, `haul ${what}`).toBe(says(/work=haul/) > 0);
+      if (listed(/work=corner_cut/)) same(told(put, /^miter-/), says(/work=corner_cut/), 0, "corners");
+      if (listed(/work=haul/)) expect(strip.length > 0, `haul ${what}`).toBe(says(/work=haul/) > 0);
+      // every work of his own is said by his words, and is no work on the gutters; a renamed line's words stand on the sheet
+      for (const l of sold.filter((x) => !x.source && x.group !== "material")) {
+        expect(s.also.filter((x) => x.mark === l.name).reduce((n, x) => n + num(x.value), 0), `${l.name} ${what}`).toBe(sold.filter((x) => x.name === l.name).reduce((n, x) => n + Number(x.quantity), 0));
+        expect(l.name, what).toMatch(/^(Permit|Own|Another) /);
+      }
+      for (const l of sold.filter((x) => x.source && / \(front\)$/.test(x.name) && !/work=(bend|solder|outlet_cut)/.test(keyOf(x)))) if (Number(l.quantity) > 0 && /part=gutter\b|work=/.test(keyOf(l))) expect(JSON.stringify([strip, put]), `${l.name} ${what}`).toContain(l.name);
       // the list to take: the client's pieces in the estimate's quantity, a person's own by his words
       for (const l of sold.filter((x) => x.group === "material" && x.unit !== "ft")) {
         const row = rowsOf.find((x) => x.title === l.name) ?? rowsOf.find((x) => x.id === `both:${keyOf(l)}`) ?? rowsOf.find((x) => sold.some((y) => y.source && y.name === l.name && x.id === `both:${keyOf(y)}`));

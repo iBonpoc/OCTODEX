@@ -117,6 +117,7 @@ export default function CrewScreen() {
       )}
       {x.houses.map((o) => <House key={o.id} o={o} />)}
       {x.byEstimate ? <Rows title={t("mod.gutters.crew.byEst")} rows={x.byEstimate} testID="crew-by-estimate" /> : null}
+      <Rows title={t("mod.gutters.crew.also")} rows={x.also} testID="crew-also" />
       {x.take.map((g) => (
         <ListGroup key={g.key} title={g.title} testID={`crew-take-${g.key}`}>
           {g.rows.map(check)}

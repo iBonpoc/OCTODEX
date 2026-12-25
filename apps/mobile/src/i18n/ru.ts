@@ -4332,6 +4332,8 @@ export const ru = {
   "mod.gutters.crew.openEst": "Открыть смету",
   "mod.gutters.crew.openJob": "Открыть работу",
   "mod.gutters.crew.byEst": "Сделать по смете",
+  "mod.gutters.crew.also": "Также по смете",
+  "mod.gutters.crew.byName": "по смете: {name}",
   "mod.gutters.crew.unsigned": "Смета ещё не подписана",
   "mod.gutters.crew.unsignedHint": "Список ниже — по чертежу и может измениться.",
   "mod.gutters.crew.noEst": "Смета вам не видна",

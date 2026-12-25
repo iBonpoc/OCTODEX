@@ -4332,6 +4332,8 @@ export const es: Dict = {
   "mod.gutters.crew.openEst": "Abrir el presupuesto",
   "mod.gutters.crew.openJob": "Abrir el trabajo",
   "mod.gutters.crew.byEst": "Hacer según el presupuesto",
+  "mod.gutters.crew.also": "También en el presupuesto",
+  "mod.gutters.crew.byName": "en el presupuesto: {name}",
   "mod.gutters.crew.unsigned": "El presupuesto aún no está firmado",
   "mod.gutters.crew.unsignedHint": "Las listas siguen el plano y pueden cambiar.",
   "mod.gutters.crew.noEst": "No puede ver el presupuesto",

@@ -36,7 +36,7 @@ const linesOf = (mid, x) => [
   ["labor", x.ds * 10, "ft", "story=1|work=tearoff_ds", "Remove old downspouts"],
   ["labor", x.miter, "ea", "work=corner_cut", "Miter corners"],
   ["labor", 1, "ea", "work=haul", "Haul away"],
-].map(([group, q, unit, key, name], i) => ({ id: `l5490-${i}`, group, name, quantity: String(q), unit, unitPriceCents: 98765, unitCostCents: 54321, source: { module: "gutters", measurementId: mid, key: `${unit}|${key}`, qty: String(q), unit, engineVersion: "16" } }));
+].map(([group, q, unit, key, name], i) => ({ id: `l5490-${i}`, group, name, quantity: String(q), unit, unitPriceCents: 98765, unitCostCents: 54321, source: { module: "gutters", measurementId: mid, key: `${unit}|${key}`, qty: String(q), unit, name, engineVersion: "16" } }));
 
 /** the drawing's rows as the module stores them, made from its own demo rows' shape */
 function rows(mid, pts, ds) {
@@ -65,13 +65,15 @@ exports.run = async (h) => {
   // the signed estimate of the drawing: the job's own
   const seeded = db.estimates.find((e) => e.status === "approved" && e.doc);
   const put = async (pts, ds, x, edit = (l) => l) => {
-    const est = { ...seeded, id: "e-5490", number: "EST-5490", title: job.title, customerId: job.customerId, propertyId: job.propertyId, approval: { ...seeded.approval, optionId: "o-5490", addonIds: [] }, doc: { ...seeded.doc, options: [{ id: "o-5490", name: "Standard", recommended: true, lines: linesOf("gm-5490", x).map(edit) }] } };
+    const est = { ...seeded, id: "e-5490", number: "EST-5490", title: job.title, customerId: job.customerId, propertyId: job.propertyId, approval: { ...seeded.approval, optionId: "o-5490", addonIds: [] }, doc: { ...seeded.doc, options: [{ id: "o-5490", name: "Standard", recommended: true, lines: [...linesOf("gm-5490", x).map(edit), permit] }] } };
     raw.db.estimates = [...raw.db.estimates.filter((e) => e.id !== est.id), est];
     raw.db.jobs.find((j) => j.id === job.id).estimateId = est.id;
     raw.db.moduleData = { ...raw.db.moduleData, gutters: { measurements: [{ id: "gm-5490", label: null, status: "ready", propertyId: job.propertyId, leadId: null, accuracy: "tape", updatedAt: "2026-12-20T10:00:00.000Z" }], elements: rows("gm-5490", pts, ds) } };
     await h.seed(KEY, raw);
   };
   const house = [[0, 2, { kind: "splash_block" }], [0, 38, { kind: "splash_block" }], [2, 2, { kind: "extension", lengthIn: 48 }], [2, 38, { kind: "extension", lengthIn: 48 }]];
+  // a permit is no work on the gutters: said in «Также по смете», never a banner
+  const permit = { id: "l5490-permit", group: "service", name: "City permit", quantity: "1", unit: "ea", unitPriceCents: 98765 };
   const plain = { ft: 140, ds: 4, hang: 74, block: 2, ext: 2, miter: 4 };
   await put(PLAIN, house, plain);
 
@@ -90,6 +92,7 @@ exports.run = async (h) => {
   h.expect(/K-Style/.test(up) && /splash block/.test(up) && /4 шт/.test(up), `С1 what goes up (${up})`);
   h.expect(/Coil/.test(take) && /145′/.test(take), `С1 what to take (${take})`);
   h.expect(!/\$/.test(await p.evaluate(() => document.querySelector('[data-testid="crew-sheet"]')?.innerText ?? document.body.innerText)), "С1 no money on the sheet");
+  h.expect(/City permit/.test(await tid("crew-also").innerText()) && (await tid("crew-differs").count()) === 0, "С1 a permit stands in «Также по смете», no banner");
   await h.shot("sheet");
 
   // С2

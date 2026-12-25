@@ -52,7 +52,7 @@ export function crewSheetHtml(x: CrewSheet, company: PortalData["company"], lang
   const top = `<div class="two"><div><h2>${esc(t("wo.address"))}</h2><div class="big">${h.address ? mapLink([h.address]) : esc(t("wo.none"))}</div>${phone(h.contact?.name ?? "", h.contact?.phone)}${h.office ? phone(t("wo.office"), h.office) : ""}</div>
 <div><h2>${esc(t("wo.when"))}</h2><div class="big">${esc(when)}</div>${access ? `<section><h2>${esc(t("mod.gutters.crew.access"))}</h2>${access}</section>` : ""}</div></div>`;
   const houses = x.houses.map((o) => {
-    const plan = crewPlan(o.drawing, { w: PLAN_W, maxH: planH(o.strip.length + o.put.length + (x.byEstimate?.length ?? 0) + x.changes.length), lengths: true, most: PLAN_MOST }, o);
+    const plan = crewPlan(o.drawing, { w: PLAN_W, maxH: planH(o.strip.length + o.put.length + (x.byEstimate?.length ?? 0) + x.also.length + x.changes.length), lengths: true, most: PLAN_MOST }, o);
     const lost = plan?.noRoom.length ? `<div class="s">${esc(t("mod.gutters.crew.noRoom", { list: plan.noRoom.map((r) => `№\u00a0${r.n} ≈${r.ft}′`).join(", ") }))}</div>` : "";
     return `${o.label ? `<section><div class="big">${esc(o.label)}</div></section>` : ""}${plan ? `<section>${ownSheetSvg(plan)}<div class="s">${esc(o.legend)}</div>${lost}</section>` : ""}${sec(t("mod.gutters.crew.strip"), table(o.strip))}${sec(t("mod.gutters.crew.put"), table(o.put))}`;
   }).join("");
@@ -74,7 +74,7 @@ export function crewSheetHtml(x: CrewSheet, company: PortalData["company"], lang
     pageLabel: docPageLabel(t),
     family: "work",
     // two pages: the second begins with «Взять с собой», no part is torn in two
-    blocks: [`${CSS}<div class="cw"><div class="keep">${top}${sec(t("mod.gutters.crew.changes"), lines(x.changes) + (x.changesAsk ? `<div class="s">${esc(t("mod.gutters.crew.changesAsk"))}</div>` : ""))}${box}${houses}${sec(t("mod.gutters.crew.byEst"), lines(x.byEstimate ?? []))}${notes}</div><div class="keep">${take}</div></div>`],
+    blocks: [`${CSS}<div class="cw"><div class="keep">${top}${sec(t("mod.gutters.crew.changes"), lines(x.changes) + (x.changesAsk ? `<div class="s">${esc(t("mod.gutters.crew.changesAsk"))}</div>` : ""))}${box}${houses}${sec(t("mod.gutters.crew.byEst"), lines(x.byEstimate ?? []))}${sec(t("mod.gutters.crew.also"), lines(x.also))}${notes}</div><div class="keep">${take}</div></div>`],
   });
 }
 
