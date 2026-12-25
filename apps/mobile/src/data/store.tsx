@@ -109,8 +109,9 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
+import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1765,8 +1766,8 @@ export function StoreProvider({
           if (item.tries + 1 >= MAX_TRIES) {
             // Will never succeed: drop it and reload the truth from the server. A money change is not dropped
             // silently: it stays as «не записано на сервере» until the person says «Понятно» (docs/specs/23 §3)
-            // #2009: an expense the server refused takes its waiting corrections with it — one card, the expense as it was left
-            const all = withExpenseEdits(outboxRef.current, item, w);
+            // #2009, #5387: a new expense, lead or client refused takes its waiting edits with it — one card, the record as it was left
+            const all = withLaterEdits(outboxRef.current, item, w, dbRef.current);
             for (const g of all.gone) {
               opPause.current.delete(g.id);
               deadOps.current.add(g.id);

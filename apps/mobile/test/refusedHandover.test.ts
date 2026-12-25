@@ -380,6 +380,73 @@ describe("unit:refusedHandover — the card and the queue", () => {
   });
 });
 
+/** #5387 PR 2: through the store's own calls, five refusals, a restart */
+describe("unit:refusedHandover — what was typed is on the card", () => {
+  type Calls = {
+    addLead: (x: object) => { id: string }; updateLead: (id: string, x: object) => unknown;
+    addCustomer: (x: object) => { id: string }; updateCustomer: (id: string, x: object, o: null) => unknown; saveCustomerPeople: (id: string, p: object[], o: null) => unknown;
+    addExpense: (x: object, picked?: object) => unknown;
+  };
+  const calls = (r: Root<P>) => valueOf(r) as unknown as Calls;
+  /** until everything queued is refused; then the app is killed and opened again */
+  const refusedThenRestart = async (r: Root<P>) => {
+    for (let i = 0; i < 12 && (valueOf(r).queue.length || !cardsOnDisk().length || queueOnDisk().length); i++) await tick();
+    expect(queueOnDisk()).toEqual([]);
+    kill();
+    const again = await open();
+    await tick();
+    return valueOf(again).rejectedOps;
+  };
+  it("С1: a new lead and its edit — one card with every field, after a restart", { timeout: 40_000 }, async () => {
+    const r = await open();
+    const { id } = calls(r).addLead({ name: "Ann", phone: "(555) 555-0100", city: "Reno", address: "1 A St", state: "NV", zip: "89501", email: "a@x.co", sourceId: "", message: "roof" });
+    calls(r).updateLead(id, { message: "roof and gutters" });
+    const cards = await refusedThenRestart(r);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.form).toMatchObject({ k: "lead.new", id, lead: { name: "Ann", phone: "(555) 555-0100", city: "Reno", address: "1 A St", state: "NV", zip: "89501", email: "a@x.co", message: "roof and gutters" } });
+    expect(sends.filter((x) => x.k === "lead.update")).toEqual([]);
+  });
+  it("С2: a new client with two phones (three changes) — one card", { timeout: 40_000 }, async () => {
+    const r = await open();
+    const { id } = calls(r).addCustomer({ name: "Ann Lee", phone: "5555550100", sourceId: "", address: "1 A St", city: "Reno" });
+    calls(r).updateCustomer(id, { firstName: "Ann", lastName: "Lee" }, null);
+    calls(r).saveCustomerPeople(id, [{ id: L(2), name: "Ann Lee", role: "main", phones: [{ number: "5555550100", label: "mobile", primary: true }, { number: "5555550101", label: "work" }], emails: [] }], null);
+    const cards = await refusedThenRestart(r);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.form).toMatchObject({ k: "client.new", id, client: { firstName: "Ann", lastName: "Lee", address: "1 A St" }, people: [{ phones: [{ number: "5555550100" }, { number: "5555550101" }] }] });
+  });
+  it("С2: a new expense whose receipt is not prepared yet: the card names the original", { timeout: 40_000 }, async () => {
+    const r = await open();
+    calls(r).addExpense({ jobId: null, vendor: "Depot", category: "fuel", amountCents: 4550 }, { preparing: { uri: "file:///keep/orig.heic", way: "manipulator", why: "x" } });
+    const cards = await refusedThenRestart(r);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ receiptUri: "file:///keep/orig.heic", form: { k: "expense.new", expense: { vendor: "Depot", category: "fuel", amountCents: 4550, receiptRaw: true } } });
+  });
+  it("С4: another person on this phone does not see it; the first one back — sees it", { timeout: 40_000 }, async () => {
+    put(last("a", lead(1, "Ann")));
+    await open();
+    await tick();
+    kill();
+    const other = await open({ userId: "u2", companyId: "c1" });
+    await tick();
+    expect(valueOf(other).rejectedOps).toEqual([]);
+    kill();
+    expect(valueOf(await open()).rejectedOps[0]!.form).toMatchObject({ lead: { name: "Ann" } });
+  });
+  it("a full device: the lead held back carries its edits; the card after a restart has them", { timeout: 40_000 }, async () => {
+    put(last("a", lead(1, "Ann")), { ...last("b", { k: "lead.update", id: L(1), cols: { message: "gutters too" } }), tries: 0 });
+    await open();
+    room = used();
+    await tick();
+    kill();
+    expect(storage.get(OUT)).toContain("gutters too");
+    const again = await open();
+    await tick();
+    expect(valueOf(again).rejectedOps.map((c) => c.form)).toMatchObject([{ k: "lead.new", id: L(1), lead: { name: "Ann", message: "gutters too" } }]);
+    expect(sends).toHaveLength(1);
+  });
+});
+
 describe("unit:refusedHandover — a company the person is no longer in", () => {
   it("the open app drops its cards and does not write them back; the open company's stay", { timeout: 20_000 }, async () => {
     const c2 = { userId: "u1", companyId: "c2" };

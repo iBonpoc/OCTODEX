@@ -17,7 +17,7 @@
  */
 import type { Op } from "@/cloud/ops";
 import { isHeldBack, isRefused, REFUSED_MODULE, type OwnedItem } from "./outboxOwner";
-import { rejectedOf, type RejectedOp } from "./outboxRejected";
+import { overCard, rejectedOf, type RejectedOp } from "./outboxRejected";
 
 export { isRefused };
 
@@ -60,7 +60,7 @@ export const cardsWaiting = (items: readonly OwnedItem[]): RejectedOp[] => items
 export const hasCard = (list: readonly RejectedOp[], c: RejectedOp): boolean => list.some((x) => x.id === c.id && x.at >= c.at);
 /** the list with the cards still in the queue; the same list when it has them all */
 export function withWaiting(list: readonly RejectedOp[], cards: readonly RejectedOp[]): RejectedOp[] {
-  return cards.reduce<RejectedOp[]>((l, c) => (hasCard(l, c) ? l : [...l.filter((x) => x.id !== c.id), c]), list as RejectedOp[]);
+  return cards.reduce<RejectedOp[]>((l, c) => (hasCard(l, c) ? l : [...l.filter((x) => x.id !== c.id), overCard(l.find((x) => x.id === c.id), c)]), list as RejectedOp[]);
 }
 
 /** the queue without the cards `gone` says are done with (on the list, taken away, erased); the same queue when there are none */

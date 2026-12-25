@@ -60,3 +60,20 @@ export function leadCols(p: LeadPatch, full?: Pick<Lead, "address" | "city" | "s
   }
   return out;
 }
+
+/** what a person types or picks in a lead; the rest (a snooze, a reminder, who it is given to) is no field of its form */
+type LeadField = Exclude<keyof LeadPatch, "assigneeId" | "snoozedUntil" | "snoozeReason" | "remindedAt" | "askAgainAt">;
+/** null — cleared */
+export type LeadTyped = { [K in LeadField]?: LeadPatch[K] | null };
+const NOT_TYPED: ReadonlySet<string> = new Set<Exclude<keyof LeadPatch, LeadField>>(["assigneeId", "snoozedUntil", "snoozeReason", "remindedAt", "askAgainAt"]);
+
+/** #5387: the columns of a queued op back to the fields they were made from (leadCols the other way) */
+export function leadFields(cols: Record<string, unknown>): LeadTyped {
+  const out: Record<string, unknown> = {};
+  for (const [k, col] of Object.entries(COLS)) {
+    if (!(col in cols) || NOT_TYPED.has(k)) continue;
+    const v = cols[col];
+    out[k] = v === undefined || (k === "budgetCents" && v === 0) ? null : v; // 0 — «no budget» (#4994)
+  }
+  return out as LeadTyped;
+}
