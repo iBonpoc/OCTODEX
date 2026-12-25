@@ -3,7 +3,7 @@
  * - «Настройки компании → Документы»: «Срок оплаты счёта» (#4987, founder 20.12) — «Сразу» by default, «15 дней» chosen and saved;
  * - demo j4 (opened again: «Завершена» is #3868), its final INV-0102 sent, not paid, not due yet (Ф3): the sheet's step says nothing of a new invoice (the
  *   final grows);
- * - the final paid $100.00 (Ф4): over «Добавить · +$X» the note «Новый счёт $X уйдёт клиенту» (rule 5: seen before the tap);
+ * - the final paid $100.00 (Ф4): over «Добавить · +$X» the note «Будет новый счёт на $X — отправить его можно из счёта» (rule 5: seen before the tap);
  *   «Добавить» → the final as it was, a new invoice of the change order — sent, due today + 15 (the company's day), titled
  *   «… #N …» in the client's language, never «CO-0001»;
  * - the client's page of the change order (/p/demo-<id>): the new invoice — its title, sum and «Pay» to the estimate's page.
@@ -48,7 +48,7 @@ exports.run = async (h) => {
   // Ф3: the final grows — no new invoice to tell of
   await openSheet();
   const note0 = (await p.getByTestId("chg-add-reason").locator("visible=true").count()) ? await tid("chg-add-reason").innerText() : "";
-  h.expect(!/Новый счёт/.test(note0), `Ф3: no «Новый счёт» over the step (${note0})`);
+  h.expect(!/новый счёт/i.test(note0), `Ф3: no «новый счёт» over the step (${note0})`);
   await h.shot("f3-no-note");
 
   // Ф4: the final paid $100.00
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   const note = await tid("chg-add-reason").innerText();
   const label = await tid("chg-add").innerText();
   const sum = (label.match(/\+(\$[\d,.]+)/) || [])[1];
-  h.expect(!!sum && note.includes(`Новый счёт ${sum} уйдёт клиенту`), `Ф4: «Новый счёт ${sum} уйдёт клиенту» over «${label}» (${note})`);
+  h.expect(!!sum && note.includes(`Будет новый счёт на ${sum} — отправить его можно из счёта`), `Ф4: «Будет новый счёт на ${sum}…» over «${label}» (${note})`);
   await h.shot("f4-note");
   await tid("chg-add").click();
   await sheetGone(p);

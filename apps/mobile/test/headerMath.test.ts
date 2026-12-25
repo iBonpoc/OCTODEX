@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { component, motion } from "@octo/design-tokens";
-import { foldEnd, foldHalf, foldRoom, foldStage, headerFrame, pauseTarget, ramp, settleTarget, type HeaderKind } from "../src/ui/templates/headerMath";
+import { foldEnd, foldHalf, foldRoom, foldStage, headerFrame, pauseTarget, ramp, settleTarget, widestShare, fitReady, frameNow, reducedFrame, type HeaderKind } from "../src/ui/templates/headerMath";
 
 /** design/gorix-ds/GORIX-DS.md §12.12 «Сворачивающаяся шапка» (rule 27а: the motion's math, the phone is not a browser) */
 const H = component.header;
 const ys = (to: number) => Array.from({ length: to * 2 + 1 }, (_, i) => i / 2);
 const keys = ["kick", "title", "titleScale", "sub", "actions", "actionsY", "mini", "miniY", "plate", "plus", "demoDot", "avatarScale"] as const;
+
+describe("#5280: the empty tail of a wrapped title", () => {
+  it("the widest line's share of the box; nothing measured or wider than the box — the whole box", () => {
+    expect(widestShare([150, 90], 200)).toBe(0.75);
+    expect(widestShare([], 200)).toBe(1);
+    expect(widestShare([150], 0)).toBe(1);
+    expect(widestShare([240], 200)).toBe(1);
+  });
+});
 
 describe("the header's scroll points (DS numbers)", () => {
   it("root folds at 64, object at 112, the editor never; the half is 32 / 56", () => {
@@ -34,12 +43,12 @@ describe("root of a tab (0–64)", () => {
     expect(headerFrame("root", 40).title).toBe(1);
     expect(headerFrame("root", 52).title).toBeCloseTo(0.5);
   });
-  it("the small title comes in 40–64 and slides 8 → 0; the plate 48–64", () => {
+  it("the small title comes in 40–64 and slides 8 → 0; the avatar shrinks on 48–64", () => {
     expect(headerFrame("root", 40).mini).toBe(0);
     expect(headerFrame("root", 40).miniY).toBe(8);
     expect(headerFrame("root", 52).mini).toBeCloseTo(0.5);
-    expect(headerFrame("root", 47).plate).toBe(0);
-    expect(headerFrame("root", 56).plate).toBeCloseTo(0.5);
+    expect(headerFrame("root", 47).avatarScale).toBe(1);
+    expect(headerFrame("root", 56).avatarScale).toBeCloseTo((1 + H.avatarFold) / 2);
   });
   it("folded from 64: the title 30 → 17 (0.57), gone; the row has its plate; the avatar 36; the «Демо» dot on it", () => {
     for (const y of [64, 200]) {
@@ -174,11 +183,45 @@ describe("Reduce Motion's fade mixes only opacities", () => {
     for (const kind of ["root", "object"] as HeaderKind[]) {
       const f = reducedFrame(kind, 0.5);
       expect([f.titleScale, f.avatarScale, f.actionsY, f.miniY]).toEqual([1, 1, 0, 0]);
-      expect([f.title, f.mini, f.plate]).toEqual([0.5, 0.5, 0.5]);
+      expect([f.title, f.sub, f.plate]).toEqual([0.5, 0.5, 0.5]);
       expect(reducedFrame(kind, 0)).toEqual(headerFrame(kind, 0, true));
       expect(reducedFrame(kind, 1)).toEqual(headerFrame(kind, foldEnd(kind), true));
       expect(reducedFrame(kind, 7).title).toBe(0);
     }
+  });
+});
+
+describe("#5372: two words are never read in one place of the row", () => {
+  it("the plate is full a quarter of the row down, on every kind — before the page's words and the small title can meet", () => {
+    for (const kind of ["root", "object", "editor"] as HeaderKind[]) {
+      for (const reduce of [false, true]) {
+        expect(headerFrame(kind, 0, reduce).plate).toBe(0);
+        for (const y of [H.bar / 4, 40, 76, 300]) expect(headerFrame(kind, y, reduce).plate, `${kind} @${y}`).toBe(1);
+      }
+    }
+  });
+  it("Reduce Motion: a jump has the plate before the fade has run; the parent's word is gone before the small title comes", () => {
+    for (const kind of ["root", "object"] as HeaderKind[]) {
+      for (let p = 0; p <= 1; p += 0.05) {
+        const f = frameNow(kind, 300, true, p);
+        expect(f.plate).toBe(1);
+        expect(Math.min(f.kick, f.mini), `${kind} fade ${p}`).toBe(0);
+      }
+      expect([reducedFrame(kind, 0.25).kick, reducedFrame(kind, 0.75).mini]).toEqual([0.5, 0.5]);
+    }
+  });
+  it("the scroll: the parent's word and the small title are never both drawn", () => {
+    for (const kind of ["root", "object"] as HeaderKind[]) for (const y of ys(foldEnd(kind))) expect(Math.min(headerFrame(kind, y).kick, headerFrame(kind, y).mini), `${kind} @${y}`).toBe(0);
+  });
+});
+
+describe("#5377: the title and its marks are shown only when measured", () => {
+  it("no width, no room, or a wrapped name whose widest line is not known — not yet", () => {
+    expect(fitReady(0, 0, false, false)).toBe(false);
+    expect(fitReady(300, 0, false, false)).toBe(false);
+    expect(fitReady(300, 200, true, false)).toBe(false);
+    expect(fitReady(300, 200, true, true)).toBe(true);
+    expect(fitReady(100, 200, false, false)).toBe(true);
   });
 });
 
@@ -392,7 +435,7 @@ describe("frameNow — Reduce Motion (#5029)", () => {
     expect(frameNow("editor", 1, true, 0).plate).toBe(1);
     expect(frameNow("editor", 300, false, 0)).toEqual(headerFrame("editor", 300));
     for (const kind of ["root", "object"] as const) {
-      expect(frameNow(kind, 300, true, 0.5)).toEqual(reducedFrame(kind, 0.5));
+      expect(frameNow(kind, 300, true, 0.5)).toEqual({ ...reducedFrame(kind, 0.5), plate: 1 });
       expect(frameNow(kind, 30, false, 0)).toEqual(headerFrame(kind, 30));
     }
   });
