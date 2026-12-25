@@ -116,6 +116,53 @@ exports.run = async (h) => {
     h.expect(end <= plus.y + 0.5, `${name}: the end of the list is out from under «＋» (ends at ${Math.round(end)}, «＋» from ${Math.round(plus.y)})`);
   };
 
+  // one row, folded: the faded «Итого» is not read out by the screen reader (the press over it says the word and the sum)
+  const captionRead = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="est-bar-total-caption"]')].filter((e) => e.offsetParent).some((e) => !e.closest('[aria-hidden="true"]')));
+  // two lines, folded: the zone of the one line, point by point as a finger finds it — 44 (rule 3)
+  const zone = () =>
+    p.evaluate(() => {
+      const e = [...document.querySelectorAll('[data-testid="ue-save-total-folded"]')].find((x) => x.offsetParent);
+      const r = e.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const mine = (y) => e.contains(document.elementFromPoint(x, y));
+      const mid = r.top + r.height / 2;
+      let up = 0, down = 0;
+      while (up < 60 && mine(mid - up - 1)) up++;
+      while (down < 60 && mine(mid + down + 1)) down++;
+      return up + down + 1;
+    });
+  // the card's shadow comes down with its top: none of it falls below the card's bottom
+  const shadows = () =>
+    p.evaluate(() => {
+      const bar = [...document.querySelectorAll('[data-testid="ue-save-bar"]')].find((x) => x.offsetParent);
+      const bottom = bar.getBoundingClientRect().bottom;
+      return [bar, ...bar.querySelectorAll("*")].filter((e) => getComputedStyle(e).boxShadow !== "none").map((e) => Math.round((e.getBoundingClientRect().bottom - bottom) * 10) / 10);
+    });
+  // «Вернуть» of a deleted line stands over «＋», not on it — else a press on «＋» takes the deletion back
+  const toastClear = async () => {
+    await scrollTo(0);
+    await p.getByTestId("ue-save-total-folded").waitFor({ state: "detached", timeout: 3000 });
+    const id = (await p.locator('[data-testid^="est-line-"]').locator("visible=true").first().getAttribute("data-testid")).replace("est-line-", "");
+    await line.menu(h, id);
+    await p.getByTestId(`est-act-delete-${id}`).locator("visible=true").click();
+    await shown("toast").first().waitFor({ timeout: 3000 });
+    await scrollTo(0.6);
+    await shown("est-fold-add").first().waitFor({ timeout: 3000 });
+    await p.waitForFunction(() => {
+      const a = [...document.querySelectorAll('[data-testid="est-fold-add"]')].find((x) => x.offsetParent);
+      const t = [...document.querySelectorAll('[data-testid="toast"]')].find((x) => x.offsetParent);
+      if (!a || !t) return false;
+      const now = `${Math.round(a.getBoundingClientRect().top)},${Math.round(t.getBoundingClientRect().top)}`;
+      const s = window.__t5385 ?? (window.__t5385 = { v: "", since: 0 });
+      if (now !== s.v) Object.assign(s, { v: now, since: performance.now() });
+      return performance.now() - s.since > 500;
+    }, null, { timeout: 4000 });
+    const [t, a] = [await box("toast"), await box("est-fold-add")];
+    await h.shot("toast-over-plus");
+    const apart = t.y + t.height <= a.y + 0.5 || t.y >= a.y + a.height || t.x + t.width <= a.x || t.x >= a.x + a.width;
+    h.expect(apart, `the toast does not lie on «＋» (toast ${Math.round(t.y)}–${Math.round(t.y + t.height)}, «＋» from ${Math.round(a.y)})`);
+  };
+
   await p.emulateMedia({ reducedMotion: "no-preference" });
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await shown("est-add-new").first().waitFor({ timeout: 8000 });
@@ -128,6 +175,8 @@ exports.run = async (h) => {
   const one = await fold("one-row", "sum");
   h.expect(one.by < -4, `one row: the sum came up to the middle (by ${one.by})`);
   await clears("one-row");
+  h.expect(!(await captionRead()), "one row, folded: the hidden «Итого» is not read out");
+  await toastClear();
 
   await h.go("/estimate/new?id=e6");
   await shown("est-add-new").first().waitFor({ timeout: 8000 });
@@ -135,6 +184,10 @@ exports.run = async (h) => {
   const two = await fold("two-lines", "plate");
   h.expect(two.by >= 8, `two lines: the card got lower (its top came down by ${two.by})`);
   await clears("two-lines");
+  const z = await zone();
+  h.expect(z >= 44, `two lines, folded: the zone of the total's line is 44 (${z})`);
+  const sh = await shadows();
+  h.expect(sh.length > 0 && sh.every((d) => d <= 0.5), `two lines, folded: no shadow below the card (${sh.join(", ")})`);
 
   await p.emulateMedia({ reducedMotion: "reduce" });
   await h.go("/estimate/new?id=e6");

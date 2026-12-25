@@ -9,6 +9,7 @@ import { barReasonShown, loadPhase, mainStepLayout, shrinkFloor, stackedBar, tot
 import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
 import { useFontScale } from "./fontScale";
 import { useKeyboardHeight } from "./keyboard";
+import { setFooterOverhang } from "./footerInset";
 import type { MainAction } from "./templates/types";
 
 /** «Итого ˅ $1,240.00» on the left of the bar: it opens the tax and the deposit (the screen's sheet or its Collapsible) */
@@ -73,7 +74,7 @@ export function MainStep({
    *  `ghost` by its words («Отменить»); the total keeps its place on the left. Only when there is something to take back.
    *  #2935 (founder 27.11, «как у Джобер»): with `outline` it is the second step beside the main one — «Готово» (`secondary`) by «Отправить» */
   aside?: MainAction | null;
-  /** #2935: the bar's own ids (`<base>-bar`, `<base>-capsule`, `<base>-reason`) when the main one changes but the bar stays the
+  /** #2935: the bar's own ids (`<base>-bar`, `<base>-total-folded`, `<base>-reason`) when the main one changes but the bar stays the
    *  same place (the estimate: «Отправить» became the main one, the bar is still `ue-save-bar`); default — `main.testID` */
   testIDBase?: string;
   /** #5146: one line that stands over the step inside the pinned bar («Нет цены: N · поставить») — the bar grows upward, so nothing
@@ -114,6 +115,13 @@ export function MainStep({
   const foldable = placement === "bar" && layout === "total" && !!onUnfold;
   const isFolded = foldable && !!folded;
   const fold = useTotalFold(isFolded);
+  // the «＋» is out of the layout: the toast is told of it (its zone, `hitMin`, over the bar's top)
+  const plus = !!folded && !!total && !!onUnfold && !!foldAdd;
+  useEffect(() => {
+    if (!plus) return;
+    setFooterOverhang(size.hitMin);
+    return () => setFooterOverhang(0);
+  }, [plus]);
   const byWords = (placement === "bar" && !wholeBar) || fit;
   // М1 (round 2): in the two-line bar the main one takes the row's remaining width, «Готово» keeps its words' width
   const stackedMain = stacked;
@@ -192,7 +200,10 @@ export function MainStep({
         {foldable ? (
           // #5146 А3: the card's ground apart from its content — it comes down by the fold, clipped by itself moved back, so its
           // corners stay round and its bottom stays put (transform only)
-          <Animated.View testID={`${base}-plate`} pointerEvents="none" style={[StyleSheet.absoluteFill, shade, { top: -borderTopWidth }, fold.down]}>
+          <Animated.View pointerEvents="none" onLayout={(e) => fold.plate(e.nativeEvent.layout.height)} style={[StyleSheet.absoluteFill, shade, { top: -borderTopWidth, backgroundColor, borderRadius: card.borderRadius, transformOrigin: "bottom" }, fold.shade]} />
+        ) : null}
+        {foldable ? (
+          <Animated.View testID={`${base}-plate`} pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -borderTopWidth }, fold.down]}>
             <View style={{ flex: 1, borderRadius: card.borderRadius, overflow: "hidden", borderTopWidth, borderTopColor }}>
               <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: card.borderRadius, backgroundColor }, fold.up]} />
             </View>
@@ -207,9 +218,9 @@ export function MainStep({
           <View pointerEvents="box-none" style={stacked ? undefined : { flex: 1, minWidth: 0 }}>
             <Animated.View
               pointerEvents={isFolded ? "none" : "auto"}
-              aria-hidden={isFolded && stacked}
-              accessibilityElementsHidden={isFolded && stacked}
-              importantForAccessibility={isFolded && stacked ? "no-hide-descendants" : "auto"}
+              aria-hidden={isFolded}
+              accessibilityElementsHidden={isFolded}
+              importantForAccessibility={isFolded ? "no-hide-descendants" : "auto"}
               onLayout={(e) => fold.measure("open", e.nativeEvent.layout.height)}
               style={[{ alignItems: "flex-start" }, foldable && stacked ? fold.open : null]}
             >
@@ -249,12 +260,13 @@ export function MainStep({
   );
 }
 
-/** #5146 А3: the total folded into one line — the words on the left, the sum on the right; `Press` widens its zone to 44 */
+/** #5146 А3: the total folded into one line 32 — the words on the left, the sum on the right; `Press` widens its zone to 44: 6 up
+ *  and 6 down (a lower line lost its zone's bottom under the buttons, `space[2]` below) */
 function FoldedTotal({ total, onPress, testID, onHeight }: { total: MainStepTotal; onPress: () => void; testID?: string; onHeight: (h: number) => void }) {
   const [line, setLine] = useState(0);
   return (
     <Press testID={testID} onPress={onPress} visibleHeight={line || undefined} accessibilityRole="button" accessibilityLabel={`${total.label} ${total.value}`} accessibilityState={{ expanded: false }} aria-expanded={false}>
-      <View onLayout={(e) => { setLine(e.nativeEvent.layout.height); onHeight(e.nativeEvent.layout.height); }} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: space[2] }}>
+      <View onLayout={(e) => { setLine(e.nativeEvent.layout.height); onHeight(e.nativeEvent.layout.height); }} style={{ minHeight: component.button.sm, flexDirection: "row", flexWrap: "wrap", alignItems: "center", alignContent: "center", justifyContent: "space-between", columnGap: space[2] }}>
         <T v="caption" tone="mut">{total.sub ? `${total.label} · ${total.sub}` : total.label}</T>
         <T v="body" w="semibold" tabular>{total.value}</T>
       </View>
@@ -273,6 +285,7 @@ function useTotalFold(folded: boolean) {
   const p = useSharedValue(0);
   const drop = useSharedValue(0);
   const cap = useSharedValue(0);
+  const tall = useSharedValue(0);
   const h = useRef({ open: 0, folded: 0 });
   const [line, setLine] = useState(false);
   useEffect(() => {
@@ -292,6 +305,10 @@ function useTotalFold(folded: boolean) {
   return {
     line: folded || line,
     measure,
+    plate: (v: number) => {
+      tall.value = v;
+    },
+    shade: useAnimatedStyle(() => ({ transform: [{ scaleY: tall.value > 0 ? 1 - totalFoldFrame(p.value, drop.value).shift / tall.value : 1 }] })),
     captionHeight: (v: number) => {
       cap.value = v;
     },
