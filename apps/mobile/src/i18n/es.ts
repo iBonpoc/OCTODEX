@@ -6223,7 +6223,6 @@ export const es: Dict = {
   "invMsg.dueNoHow": "{company}: le recordamos la factura {number} — saldo {amount}, vence el {date}.",
   "invMsg.overdueNoHow": "{company}: le recordamos que la factura {number} tiene {days} días de atraso. Saldo pendiente {amount} (vencía el {date}).",
   "invMsg.payLink": "Ver y pagar: {link}",
-  "invMsg.noHow": "Aún no hay formas de pago: el mensaje no dirá al cliente cómo pagar",
   "invMsg.fill": "Añadir formas de pago",
   // #2066 «Клиента нет дома»: the visit's own tech at the door; the office plans it again
   "noShow.btn": "El cliente no está",
@@ -7108,7 +7107,6 @@ export const es: Dict = {
   "c4185.snapA11y": "Tomar foto después",
   // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
   "wo.title": "Orden de trabajo",
-  "wo.open": "Orden de trabajo — PDF sin precios",
   "wo.address": "Dirección",
   "wo.access": "Acceso",
   "wo.gate": "Código de la puerta",
@@ -7602,6 +7600,10 @@ export const es: Dict = {
   "w5331.replySubject": "Su solicitud",
   "w5331.callOffice": "Llamar a la oficina",
   "w5331.techNoAddress": "Este cliente no tiene dirección. Pida a la oficina que agregue la dirección y una visita",
+  // #5305: the invoice's warning as the common banner
+  "c5305.noHowTitle": "Aún no hay formas de pago",
+  "c5305.noHowHint": "El mensaje no dirá al cliente cómo pagar",
+  "c5305.noHowAskHint": "El mensaje no dirá al cliente cómo pagar. Pida al dueño que las añada",
   // #5280: «?» для мастера — без того, чего он не видит
   "c5280.tech.jobs": "Aquí están sus trabajos: sin fecha, programados, en curso y terminados. Toque un trabajo para ver el cliente, la dirección y las fotos. Con los iconos de la fila puede llamar al cliente o abrir la ruta en el mapa.",
   "c5280.tech.job": "Aquí está todo sobre un trabajo: adónde ir, qué hacer, fotos y notas. El botón principal muestra el siguiente paso. Lo que hay que cobrar en el sitio está en «Dinero», línea «A pagar».",
