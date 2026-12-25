@@ -413,7 +413,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                     </T>
                   </View>
                 ) : null}
-                <ChosenVariant testID="portal-chosen" doc={doc} optionId={base.id} addonIds={addons} />
+                <ChosenVariant testID="portal-chosen" doc={doc} optionId={base.id} addonIds={addons} noPriceMarks={noPriceMarks} />
                 {/* the office's preview: the block as the client will see it, nothing in it answers */}
                 <ReadOnly value={!!data.preview}>
                   <SignBlock company={data.company.name} onSign={sign} busy={busy} noHint={view} />

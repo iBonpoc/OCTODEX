@@ -88,7 +88,7 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft, creditState, nextCreditOf } from "@/features/payments/creditNote";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { changeOrderView, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
 /** the job's sections, in the strip under the header (#5105: five of the card template; an old address — features/job/sections) */
@@ -556,7 +556,7 @@ export default function JobScreen() {
   const changeOrders = changeOrdersOf(db, j.id);
   const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${moneyWhole(Math.abs(cents))}`;
   const changeOrderCard = (co: (typeof changeOrders)[number], i: number, place: "money" | "overview" = "money") => {
-    const v = CHANGE_ORDER_VIEW[co.status];
+    const v = changeOrderView(co);
     return (
       <GroupRow
         key={co.id}
@@ -714,7 +714,7 @@ export default function JobScreen() {
   /* ---------- «Деньги»: «Сметы», «Счета», «Расходы», «Заказы поставщику» — each under its title with its «＋» at the right ---------- */
   // #5105: a row of «Деньги» says its number and its sum in one line («EST-0005 · $3,420»)
   const estimateCard = (e: Estimate) => {
-    const v = estView[e.status];
+    const v = estView(e);
     const sum = (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t));
     const row = estimateRow(e, sum, { status: v.s, label: t(v.l) }, words);
     return <GroupRow key={e.id} testID={`job-estimate-${e.id}`} {...row} title={[e.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => router.push(`/estimate/${e.id}`)} />;

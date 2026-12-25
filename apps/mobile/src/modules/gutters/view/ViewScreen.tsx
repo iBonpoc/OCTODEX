@@ -7,9 +7,9 @@
  * total, the estimates, the estimate action — canSeeClientMoney).
  */
 import { APP_NAME } from "@/config/product";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { router, useLocalSearchParams, type Href } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import { layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -173,6 +173,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
 
   /** one press at a time; the screen is left after a made estimate (a second press would make a second one) */
   const busy = useRef(false);
+  // #5358: the editor is pushed OVER this screen, it stays mounted — on the way back the one-press guard lets go (without it
+  // «Открыть смету» was dead); while the screen is in front it holds, so a double press makes no second estimate
+  useFocusEffect(useCallback(() => {
+    busy.current = false;
+  }, []));
   /** where it is, on the drawing sheet's title block (the screen's and the estimate's page): the job's address (the object's,
    *  else the lead's own), else the name, else «Черновик · без адреса» — in the sheet's language (#2159, code review) */
   const placeText = (tt: (k: DictKey) => string) => {

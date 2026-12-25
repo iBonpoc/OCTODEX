@@ -376,11 +376,13 @@ describe("#5314 the estimate", () => {
     // a variant's sum in the list of variants and in its card (#5302): one place makes the text — the total, the button's label; «дороже на»
     // and the price of a changed line are said only when there are sums to say
     const view = src("features/EstimateView.tsx");
-    expect(view.match(/money\(variantTotal\(/g)).toHaveLength(1);
-    expect(view).not.toMatch(/money\(total\)|money\(optionTotals\(/);
-    expect(view.match(/variantText\(o\)/g)!.length).toBeGreaterThanOrEqual(3);
-    expect(view).toMatch(/!noSum\(withAddons\(o, addonsFor\(o\)\)\) && !noSum\(withAddons\(first, addonsFor\(first\)\)\)/);
-    expect(view).toMatch(/!unpriced\(x\.price\.to\) && !unpriced\(x\.price\.from\)/);
+    // (after #5146 the one place is `variantSum`: the words of an open choice come first, before any sum is made)
+    expect(view).not.toMatch(/money\(variantTotal\(|money\(optionTotals\(/);
+    expect(view).toMatch(/const variantSum = [^]*?if \(openMarks\?\.size\) return \{ none: false, value: t\("est\.open\.total"\)[^]*?money\(total\)/);
+    expect(view.match(/money\(total\)/g)).toHaveLength(1);
+    expect(view.match(/sum\.value/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(view).toMatch(/d && !noMoney && !openPrice && !openMarks\?\.size/);
+    expect(view).toMatch(/!openMarks\?\.has\(x\.price\.to\.id\) && !openMarks\?\.has\(x\.price\.from\.id\) \? priceChange/);
     expect(src("app/p/[token].tsx")).toMatch(/addonIds=\{approved \? addons : addonIds\}/);
   });
   it("the toast says what it was and what it is, in the reader's words", () => {

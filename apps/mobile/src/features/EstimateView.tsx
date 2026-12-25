@@ -23,6 +23,13 @@ import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 
+/** what a sum of a draft's variant says (the one rule, `totalShown`); null — every line has a price or the marks are not given */
+function draftShown(o: CustomOption, totalCents: number, noPriceMarks?: ReadonlySet<string>) {
+  if (!noPriceMarks?.size) return null;
+  const counted = activeLines(o.lines).filter((l) => !l.optional || l.selected);
+  return totalShown({ totalCents, noPrice: counted.filter((l) => noPriceMarks.has(l.id)).length, lines: counted.length });
+}
+
 export function EstimateView({
   doc,
   optionId,
@@ -71,16 +78,9 @@ export function EstimateView({
   const rows = clientRows(option, doc.settings, t, "all");
   const s = doc.settings;
   const many = doc.options.length > 1;
-  const counted = act.filter((l) => !l.optional || l.selected);
-  const shown = noPriceMarks?.size ? totalShown({ totalCents: tot.total, noPrice: counted.filter((l) => noPriceMarks.has(l.id)).length, lines: counted.length }) : null;
+  const shown = draftShown(option, tot.total, noPriceMarks);
   const noPriceLine = (l: (typeof act)[number]) => !!noPriceMarks?.has(l.id);
 
-  /** why a variant has no sum to show: the same rule as the big total — a price that waits or is not there is never «$0.00» (#5314) */
-  const noSum = (o: CustomOption): string | null => {
-    if (openMarks?.size) return t("est.open.total");
-    const ls = activeLines(o.lines).filter((l) => !l.optional || l.selected);
-    return noPriceMarks?.size && ls.length && ls.every((l) => noPriceMarks.has(l.id)) ? t("est.np.total") : null;
-  };
   const once = totalsShown(rows, tot);
   /** a variant in a few words: its first lines' names */
   const optionWords = (o: CustomOption) => activeLines(o.lines).filter((l) => !l.optional).map((l) => l.name).slice(0, 4).join(" · ");
@@ -91,10 +91,15 @@ export function EstimateView({
   /** a variant's total with the add-ons it would have if the client went to it now; a signed or read-only page — as signed */
   const addonsFor = (o: CustomOption) => (o.id === base.id ? addonIds : readOnly ? [] : addonsOn(addonIds, base, o));
   const variantTotal = (o: CustomOption) => optionTotals(doc, withAddons(o, addonsFor(o))).total;
-  /** the variant's price as every place of its card says it: the sum, or the words of what is not chosen or not priced yet (#5314) */
-  const variantText = (o: CustomOption) => noSum(withAddons(o, addonsFor(o))) ?? money(variantTotal(o));
-  /** a line with no price of its own to read: its choice waits, or nobody has priced it */
-  const unpriced = (l: (typeof act)[number]) => !!openMarks?.has(l.id) || !!noPriceMarks?.has(l.id);
+  /** a variant's sum in words, never a line without a price counted as $0 in silence (#5146): «No price», or the sum and how many are out */
+  const variantSum = (o: CustomOption) => {
+    const total = variantTotal(o);
+    // #5314: while a choice waits no variant has a sum to show — the words of the big total, in its own voice
+    if (openMarks?.size) return { none: false, value: t("est.open.total"), out: undefined };
+    const x = draftShown(withAddons(o, addonsFor(o)), total, noPriceMarks);
+    const none = x?.kind === "noPrice";
+    return { none, value: none ? t("est.np.total") : money(total), out: x?.kind === "sum" && x.noPrice > 0 ? t("est.np.part", { n: x.noPrice }) : undefined };
+  };
   const choose = (o: CustomOption) => {
     onAddons?.(carryAddons(addonIds, base, o));
     onOption?.(o.id);
@@ -102,10 +107,17 @@ export function EstimateView({
   const price = (l: (typeof act)[number]) => `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
   /** «5 instead of 4»; pieces are counted bare, feet and the rest keep their unit */
   const count = (l: (typeof act)[number]) => (!l.unit || l.unit === "ea" ? String(l.quantity) : shownQtyUnit(l.quantity, l.unit));
+  // a draft's line nobody priced yet is said in words, never «$0.00» (#5146)
+  const priceChange = (from: (typeof act)[number], to: (typeof act)[number]) =>
+    noPriceLine(to)
+      ? t("est5146.var.noPriceNow", { name: first.name, from: price(from) })
+      : noPriceLine(from)
+        ? t("est5146.var.noPriceThere", { to: price(to), name: first.name })
+        : t("b1.instead", { to: price(to), from: price(from) });
   const changeText = (x: LineChange) => {
     const parts = [
       x.qty ? t("b1.instead", { to: count(x.qty.to), from: count(x.qty.from) }) : "",
-      x.price && !noMoney && !unpriced(x.price.to) && !unpriced(x.price.from) ? t("b1.instead", { to: price(x.price.to), from: price(x.price.from) }) : "",
+      x.price && !noMoney && !openMarks?.has(x.price.to.id) && !openMarks?.has(x.price.from.id) ? priceChange(x.price.from, x.price.to) : "",
       x.details ?? "",
     ].filter(Boolean);
     return parts.length ? `${x.name}: ${parts.join(", ")}` : x.name;
@@ -127,10 +139,13 @@ export function EstimateView({
     ) : null;
   const optionCard = (o: CustomOption) => {
     const sel = o.id === base.id;
+    const sum = variantSum(o);
     const d = o.id === first.id ? null : compareOptions(first, o);
     // signed or read-only: the difference is of the variants themselves — the chosen add-ons of one side only would inflate it
     const plain = (v: CustomOption) => (readOnly ? optionTotals(doc, withAddons(v, [])).total : variantTotal(v));
     const more = plain(o) - plain(first);
+    // no difference is counted from a price nobody has set
+    const openPrice = [o, first].some((v) => activeLines(v.lines).some(noPriceLine));
     // the add-ons counted in this card's price are named in it, marked «optional»
     const extras = activeLines(o.lines)
       .filter((l) => l.optional && addonsFor(o).includes(l.id))
@@ -145,12 +160,17 @@ export function EstimateView({
             {o.recommended ? <StatusChip status="ok" label={t("ue.recommended")} /> : null}
           </RowView>
           {noMoney ? null : (
-            <T v="title" tabular>
-              {variantText(o)}
+            <T v="title" tone={sum.none ? "mut" : undefined} tabular>
+              {sum.value}
             </T>
           )}
+          {!noMoney && sum.out ? (
+            <T v="caption" tone="mut">
+              {sum.out}
+            </T>
+          ) : null}
           {/* #5314: «дороже / дешевле на» needs both sums — none while a choice waits */}
-          {d && !noMoney && !noSum(withAddons(o, addonsFor(o))) && !noSum(withAddons(first, addonsFor(first))) ? (
+          {d && !noMoney && !openPrice && !openMarks?.size ? (
             <T v="body" w="semibold">
               {more === 0 ? t("b1.samePrice", { name: first.name }) : t(more > 0 ? "b1.more" : "b1.less", { sum: money(Math.abs(more)), name: first.name })}
             </T>
@@ -174,7 +194,7 @@ export function EstimateView({
               <StatusChip status="ok" label={t(readOnly || !onOption ? "est.chosen" : "b1.selected")} />
             </View>
           ) : !readOnly && onOption ? (
-            <Button testID={`est-client-choose-${o.id}`} variant="secondary" size="bar" full label={t("b1.choose", { name: o.name })} accessibilityLabel={[t("b1.choose", { name: o.name }), noMoney ? "" : variantText(o)].filter(Boolean).join(", ")} onPress={() => choose(o)} />
+            <Button testID={`est-client-choose-${o.id}`} variant="secondary" size="bar" full label={t("b1.choose", { name: o.name })} accessibilityLabel={[t("b1.choose", { name: o.name }), noMoney ? "" : sum.value, noMoney ? "" : sum.out].filter(Boolean).join(", ")} onPress={() => choose(o)} />
           ) : null}
         </Card>
       </View>
@@ -275,13 +295,14 @@ export function EstimateView({
             <ListGroup flush>
               {doc.options.map((o) => {
                 const sel = o.id === base.id;
+                const sum = variantSum(o);
                 return (
                   <GroupRow
                     key={o.id}
                     testID={`est-client-option-${o.id}`}
                     title={o.name}
-                    subtitle={optionWords(o)}
-                    value={noMoney ? undefined : variantText(o)}
+                    subtitle={noMoney || !sum.out ? optionWords(o) : [sum.out, optionWords(o)].join(" · ")}
+                    value={noMoney ? undefined : sum.value}
                     extraStatus={o.recommended ? { status: "ok", label: t("ue.recommended") } : undefined}
                     selected={sel}
                     whole
@@ -353,18 +374,25 @@ export function EstimateView({
 
 /** #5146 Б1: «You're signing: Better», under it «Total» and «Deposit due» as in the totals — by the signature and after it (only when
  *  there was a choice); the sums are the engine's, as the total above; after the signature — the stored ones */
-export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCents, signed, totalLabel, testID }: { /** #3880: «Estimate total» where the job has change orders beside it */ totalLabel?: string; doc: EstimateDoc; optionId: string; addonIds: string[]; totalCents?: number; depositCents?: number; signed?: boolean; testID: string }) {
+export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCents, signed, totalLabel, noPriceMarks, testID }: { /** as in EstimateView: a draft's lines without a price (#5146) */ noPriceMarks?: ReadonlySet<string>; /** #3880: «Estimate total» where the job has change orders beside it */ totalLabel?: string; doc: EstimateDoc; optionId: string; addonIds: string[]; totalCents?: number; depositCents?: number; signed?: boolean; testID: string }) {
   const { t, money } = useI18n();
   const o = doc.options.find((x) => x.id === optionId);
   if (!o || doc.options.length < 2) return null;
-  const tot = optionTotals(doc, withAddons(o, addonIds));
+  const chosen = withAddons(o, addonIds);
+  const tot = optionTotals(doc, chosen);
+  const x = draftShown(chosen, tot.total, noPriceMarks);
   const deposit = depositCents ?? tot.deposit;
   return (
     <View testID={testID} style={{ gap: space[1] }}>
       <T v="body" w="semibold">
         {t(signed ? "b1.signed" : "b1.signing", { name: o.name })}
       </T>
-      <Line label={totalLabel ?? t("ue.total")} v={money(totalCents ?? tot.total)} />
+      <Line label={totalLabel ?? t("ue.total")} v={x?.kind === "noPrice" ? t("est.np.total") : money(totalCents ?? tot.total)} />
+      {x?.kind === "sum" && x.noPrice > 0 ? (
+        <T v="caption" tone="mut">
+          {t("est.np.part", { n: x.noPrice })}
+        </T>
+      ) : null}
       {deposit > 0 ? <Line label={t("portal.depositDue")} v={money(deposit)} /> : null}
     </View>
   );

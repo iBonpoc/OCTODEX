@@ -6,6 +6,7 @@ import { haptics } from "@/ui/haptics";
 import { motion, radius, component, z } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { finePointer, holdConfig } from "@/ui/pointer";
+import { holdTouchScroll, webTouch } from "@/ui/dragTouch";
 
 /**
  * Drag & drop per DS motion spec (design/gorix-ds/GORIX-DS.md §14):
@@ -120,11 +121,15 @@ export function Draggable({ id, from, onDrop, children }: { id: string; from: st
 
   const pan = usePanGesture({
     runOnJS: true,
+    // #5358: the web — a finger on a card still scrolls the board, both ways; the held card: `holdTouchScroll`
+    // @ts-expect-error RNGH takes it (`allowedNativeProps`), its config type does not say so
+    touchAction: webTouch("manipulation"),
     // a mouse / pen starts by a move, a finger by a hold (the kind of pointer, not the width of the screen, #1245); one finger
     minDistance: cfg.minDistance,
     activateAfterLongPress: cfg.activateAfterLongPress,
     maxPointers: 1,
     onActivate: () => {
+      holdTouchScroll(true);
       measure();
       setDragging(id);
       setDragFrom(from);
@@ -146,6 +151,7 @@ export function Draggable({ id, from, onDrop, children }: { id: string; from: st
       }
     },
     onDeactivate: (e) => {
+      holdTouchScroll(false);
       const z = e.canceled ? null : last.current;
       last.current = null;
       setHover(null);

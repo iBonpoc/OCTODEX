@@ -176,7 +176,7 @@ const olderBuild = (doc: EstimateDoc): EstimateDoc => ({
   ...doc,
   options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => {
     const { els: _e, only: _o, own: _w, by: _b, ...src } = (l.source ?? {}) as Record<string, unknown>;
-    return { ...l, source: src } as typeof l;
+    return { ...l, source: src } as unknown as typeof l;
   }) })),
 });
 const feet = (doc: EstimateDoc) => linesOf(doc).filter((l) => isGutter(l) && !(l.source as { gone?: boolean }).gone).reduce((a, l) => a + Number(l.quantity), 0);

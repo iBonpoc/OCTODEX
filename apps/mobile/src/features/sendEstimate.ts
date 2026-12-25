@@ -48,10 +48,10 @@ export async function shareText(message: string, url: string) {
  * The SMS / email text to the client — in the CLIENT's language (rule 7), never the app's.
  * Company and client names go as typed; the amount in $.
  */
-export function estimateMessage(lang: DocLang, m: { company: string; name: string; totalCents: number; number?: string; link: string }): { text: string; subject: string } {
+export function estimateMessage(lang: DocLang, m: { company: string; name: string; totalCents: number; number?: string; link: string; /** how many variants the client gets: one — nothing to choose (#5146) */ options: number }): { text: string; subject: string } {
   const t = tFor(lang);
   return {
-    text: t("ue.sendText", { company: m.company, name: m.name, total: docMoney(m.totalCents), link: m.link }),
+    text: t(m.options > 1 ? "ue.sendText" : "est5146.sendTextOne", { company: m.company, name: m.name, total: docMoney(m.totalCents), link: m.link }),
     subject: t("ue.sendSubject", { number: m.number ?? "", company: m.company }),
   };
 }
