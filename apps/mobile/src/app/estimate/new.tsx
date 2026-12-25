@@ -27,6 +27,7 @@ import { withLooseTarget, type Drop } from "@/features/sortable";
 import { swipes } from "@/features/estimate/swipeState";
 import { LooseHeader, SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
 import { OptionsCard } from "@/features/estimate/OptionsCard";
+import { shortName } from "@/features/estimate/compareOptions";
 import { ClientView } from "@/features/estimate/ClientView";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
 import { ownProfit } from "@/features/estimate/ownProfit";
@@ -1478,7 +1479,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         <T v="body" w="semibold" tabular>{hintText}</T>
       </View>
     ) : null;
-  const total = { label: t("ue.total"), value: rowSum(totals.total), sub: totals.tax ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
+  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: rowSum(totals.total), sub: totals.tax ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
   // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
@@ -1690,7 +1691,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             locked={signed}
             clientScreen={clientScreen}
             reveal={varAdded}
-            onRevealed={() => setVarAdded(0)}
+            // the glide to the variants is not a finger's scroll: the panel stays whole (foldByTap holds it while the offsets keep coming)
+            onRevealed={() => { setVarAdded(0); setFold(foldByTap(Date.now())); }}
+            unpriced={new Set(problems.noPrice.map((x) => x.lineId))}
             onPick={pickOption}
             onCopy={addOption}
             onRecommend={setRecommended}

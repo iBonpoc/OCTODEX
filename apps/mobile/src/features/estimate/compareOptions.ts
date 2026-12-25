@@ -112,3 +112,9 @@ export function identicalPair(options: readonly CustomOption[], sums: Sums): [Cu
 
 /** «на $570 дороже Good»: the owner's short view — whole dollars when the difference is whole, the cents are never rounded away */
 export const gapMoney = (cents: number): string => fmtUsd(cents).replace(/\.00$/, "");
+
+/** the variant's name in the panel's «Итого · Better»: a long one is cut («Premium with…», the picture v3), so the tax after it stays whole */
+export function shortName(name: string): string {
+  const c = Array.from(name.trim());
+  return c.length <= 13 ? c.join("") : `${c.slice(0, 12).join("").trimEnd()}…`;
+}

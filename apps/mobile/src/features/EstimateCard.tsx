@@ -1177,7 +1177,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
             action={
               isEstimateEditable(e.status)
                 ? {
-                    label: t("est5146.var.editOne", { name: twins[1].name }),
+                    label: t("ue.edit"),
                     testID: "send-same-edit",
                     onPress: () => {
                       close();

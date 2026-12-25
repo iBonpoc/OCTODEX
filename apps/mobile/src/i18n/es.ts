@@ -7605,7 +7605,8 @@ export const es: Dict = {
   "est5146.var.oneLeft": "Queda una opción: el cliente verá un presupuesto normal",
   "est5146.var.same": "Aún igual que {name}: cambie las líneas",
   "est5146.var.twins": "{a} y {b} son iguales: el cliente no tiene qué elegir",
-  "est5146.var.editOne": "Editar {name}",
+  "est5146.var.noPriceNow": "aún sin precio (en {name}: {from})",
+  "est5146.var.noPriceThere": "{to} (en {name} aún sin precio)",
   "ue.next": "Siguiente",
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "obligatorio",

@@ -7606,7 +7606,8 @@ export const ru = {
   "est5146.var.oneLeft": "Остался один вариант, клиент увидит обычную смету",
   "est5146.var.same": "Пока как {name}: измените позиции",
   "est5146.var.twins": "{a} и {b} одинаковые: клиенту нечего выбирать",
-  "est5146.var.editOne": "Изменить {name}",
+  "est5146.var.noPriceNow": "цены пока нет (в {name}: {from})",
+  "est5146.var.noPriceThere": "{to} (в {name} цены пока нет)",
   "ue.next": "Далее",
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "обязательно",

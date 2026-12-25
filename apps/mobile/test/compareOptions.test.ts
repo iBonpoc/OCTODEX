@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CustomLine, CustomOption } from "@octo/estimating-engine";
-import { addonsOn, carryAddons, compareOptions, gapMoney, identicalPair, includedNames, ownAddons, twinOf } from "@/features/estimate/compareOptions";
+import { addonsOn, carryAddons, compareOptions, gapMoney, identicalPair, includedNames, ownAddons, shortName, twinOf } from "@/features/estimate/compareOptions";
 import { cloneOption, newDoc, optionTotals, withAddons } from "@/features/estimateDoc";
 
 const line = (id: string, name: string, quantity: string, unitPriceCents: number, more: Partial<CustomLine> = {}): CustomLine =>
@@ -90,5 +90,13 @@ describe("#5146 (the picture v3): a variant the client cannot tell from an earli
     expect(gapMoney(125000)).toBe("$1,250");
     expect(gapMoney(9050)).toBe("$90.50");
     expect(gapMoney(40)).toBe("$0.40");
+  });
+});
+
+describe("#5146: the variant's name in the panel's «Итого · …»", () => {
+  it("a short name whole, a long one cut with «…» (the picture v3)", () => {
+    expect(shortName("Better")).toBe("Better");
+    expect(shortName("Better plus 1")).toBe("Better plus 1");
+    expect(shortName("Premium with leaf guards and heat cable")).toBe("Premium with…");
   });
 });

@@ -86,14 +86,20 @@ export function EstimateView({
     onAddons?.(carryAddons(addonIds, base, o));
     onOption?.(o.id);
   };
-  // a draft's line nobody priced yet is «No price» here too, never «$0.00» (#5146)
-  const price = (l: (typeof act)[number]) => (noPriceLine(l) ? t("est.np.line") : `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`);
+  const price = (l: (typeof act)[number]) => `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
   /** «5 instead of 4»; pieces are counted bare, feet and the rest keep their unit */
   const count = (l: (typeof act)[number]) => (!l.unit || l.unit === "ea" ? String(l.quantity) : shownQtyUnit(l.quantity, l.unit));
+  // a draft's line nobody priced yet is said in words, never «$0.00» (#5146)
+  const priceChange = (from: (typeof act)[number], to: (typeof act)[number]) =>
+    noPriceLine(to)
+      ? t("est5146.var.noPriceNow", { name: first.name, from: price(from) })
+      : noPriceLine(from)
+        ? t("est5146.var.noPriceThere", { to: price(to), name: first.name })
+        : t("b1.instead", { to: price(to), from: price(from) });
   const changeText = (x: LineChange) => {
     const parts = [
       x.qty ? t("b1.instead", { to: count(x.qty.to), from: count(x.qty.from) }) : "",
-      x.price && !noMoney ? t("b1.instead", { to: price(x.price.to), from: price(x.price.from) }) : "",
+      x.price && !noMoney ? priceChange(x.price.from, x.price.to) : "",
       x.details ?? "",
     ].filter(Boolean);
     return parts.length ? `${x.name}: ${parts.join(", ")}` : x.name;
@@ -120,6 +126,8 @@ export function EstimateView({
     // signed or read-only: the difference is of the variants themselves — the chosen add-ons of one side only would inflate it
     const plain = (v: CustomOption) => (readOnly ? optionTotals(doc, withAddons(v, [])).total : variantTotal(v));
     const more = plain(o) - plain(first);
+    // no difference is counted from a price nobody has set
+    const openPrice = [o, first].some((v) => activeLines(v.lines).some(noPriceLine));
     // the add-ons counted in this card's price are named in it, marked «optional»
     const extras = activeLines(o.lines)
       .filter((l) => l.optional && addonsFor(o).includes(l.id))
@@ -138,7 +146,7 @@ export function EstimateView({
               {money(total)}
             </T>
           )}
-          {d && !noMoney ? (
+          {d && !noMoney && !openPrice ? (
             <T v="body" w="semibold">
               {more === 0 ? t("b1.samePrice", { name: first.name }) : t(more > 0 ? "b1.more" : "b1.less", { sum: money(Math.abs(more)), name: first.name })}
             </T>

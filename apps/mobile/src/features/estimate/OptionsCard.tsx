@@ -38,6 +38,8 @@ export function OptionsCard(p: {
   /** a variant was just added: the block scrolls into view (once per new number), then says so */
   reveal?: number;
   onRevealed?: () => void;
+  /** ids of the lines with no price yet: no «дороже / дешевле» is counted while either side has one */
+  unpriced?: ReadonlySet<string>;
   onPick: (id: string) => void;
   onCopy: () => void;
   onRecommend: (id: string, on: boolean) => void;
@@ -97,7 +99,8 @@ export function OptionsCard(p: {
   };
   /** under the name: «★ Рекомендуем», then «на $90 дороже Good» — each a line of its own, only where it is true */
   const under = (o: CustomOption) => {
-    const gap = o.id === first.id ? null : priceGap(p.totals[o.id] ?? 0, p.totals[first.id] ?? 0);
+    const open = (x: CustomOption) => x.lines.some((l) => p.unpriced?.has(l.id));
+    const gap = o.id === first.id || open(o) || open(first) ? null : priceGap(p.totals[o.id] ?? 0, p.totals[first.id] ?? 0);
     const lines = [
       ...(o.recommended ? [{ text: t("est.var.recommended"), icon: "star" as const, wrap: true, testID: `est-var-rec-${o.id}` }] : []),
       ...(gap ? [{ text: t(gap.dearer ? "est5146.var.dearer" : "est5146.var.cheaper", { sum: gapMoney(gap.cents), name: first.name }), wrap: true, testID: `est-var-gap-${o.id}` }] : []),
