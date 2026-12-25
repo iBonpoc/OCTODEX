@@ -285,7 +285,7 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
     // the header's date is when the client said yes or no (the key block says how, without repeating the date)
     dateLine:
       co.status === "approved" && co.approvedAt
-        ? t("doc.co.approvedOn", { date: docDay(co.approvedAt) })
+        ? t(coSignedVia(co) ? "chg.p.signedOn" : "doc.co.approvedOn", { date: docDay(co.approvedAt) })
         : co.status === "declined" && co.declinedAt
           ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
           : "",

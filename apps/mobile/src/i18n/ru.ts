@@ -892,7 +892,7 @@ export const ru = {
   "portal.name": "Ваше имя",
   "portal.consent": "Согласен(на) подписать электронно и получить копию по email (E-SIGN)",
   "portal.approve": "Одобрить и подписать",
-  "portal.approved": "Смета одобрена",
+  "portal.approved": "Смета подписана",
   "portal.thanks": "Спасибо! {company} свяжется с вами, чтобы назначить дату.",
   "portal.depositDue": "Депозит к оплате",
   "portal.payLater": "{company} свяжется с вами и подскажет, как оплатить депозит.",
@@ -921,7 +921,7 @@ export const ru = {
   "portal.needConsent": "Включите согласие — появится поле для подписи",
   "portal.needName": "Укажите имя и подпишите",
   "notice.title": "Уведомления",
-  "notice.approved": "{name} одобрил(а) смету на {total}",
+  "notice.approved": "{name} подписал(а) смету на {total}",
   "notice.viewed": "{name} открыл(а) смету",
   "notice.clientSigned": "{name} подписал(а) смету на {total} — подпишите со стороны компании",
   "notice.deposit": "{name}: депозит {amount}",
@@ -6264,7 +6264,7 @@ export const ru = {
   "cc.next.send": "Отправить смету",
   "cc.next.pay": "Взять оплату · {amount}",
   "cc.why.pay": "Счёт {n} ждёт оплаты {amount}",
-  "cc.why.bill": "Смета {n} принята · выставить {amount}",
+  "cc.why.bill": "Смета {n} подписана · выставить {amount}",
   "cc.why.send": "Смета {n} — черновик, клиент её не видел",
   "cc.why.estimate": "У клиента пока нет сметы",
   // #2350: row swipes and the quick contacts of a client card in the list
@@ -6578,7 +6578,7 @@ export const ru = {
   "ds.note.sign": "Подпись пером",
   "ds.note.signHint": "Штрих сглажен и толще, когда ведёте медленно; хранится каждая точка. «Отменить штрих» убирает последний.",
   // px2.cv — DS §12.12 макеты 3–4 «Клиент» / «Выезд» (#2350)
-  "px2.cv.accepted": "Смета принята",
+  "px2.cv.accepted": "Смета подписана",
   "px2.cv.kind": "Клиент",
   "px2.cv.estimate": "Смета",
   "px2.cv.deposit": "депозит",
@@ -6898,7 +6898,7 @@ export const ru = {
   "ds.cw.offlineHint": "Без сети: переход, которому нужен сервер, — бледный; нажатие говорит «Нужна сеть»",
   // #3519 В1 — строки списков (каждая запись своей рамкой): уведомления, «Требует внимания», витрина
   "rw3519.more": "Ещё {n}",
-  "rw3519.approved": "Смета одобрена · {name}",
+  "rw3519.approved": "Смета подписана · {name}",
   "rw3519.viewed": "Смета открыта · {name}",
   "rw3519.clientSigned": "Смета подписана клиентом · {name}",
   "rw3519.deposit": "Депозит оплачен · {name}",
@@ -6950,7 +6950,7 @@ export const ru = {
   "chg.st.declined": "Отклонено",
   "chg.notFound": "Изменение заказа не найдено",
   "chg.how.signed": "Подпись клиента на месте",
-  "chg.how.portal": "Клиент одобрил по ссылке",
+  "chg.how.portal": "Клиент подписал по ссылке",
   "chg.how.verbal": "Согласовано устно: {name}",
   "chg.how.waiting": "Ждём ответа клиента по ссылке",
   "chg.how.declined": "Клиент отказался",
@@ -7460,8 +7460,7 @@ export const ru = {
   "c5105.estSum": "Сумма сметы",
   "c5105.deposit": "Депозит {sum}",
   "c5105.tax": "Налог {sum}",
-  "c5105.signedOn": "Подписана {when}",
-  "c5105.byClient": "Клиент",
+  "c5105.signedOn": "Подписана {when} · {name}",
   "c5105.byCompany": "За компанию",
   "c5105.visitsPlanned": "Выезды в плане",
   "c5105.jobPlanned": "Работа запланирована на {when}",
@@ -7564,6 +7563,12 @@ export const ru = {
   "form.oneOf.name": "Нужно одно из двух: имя или компания",
   "form.oneOf.reach": "Нужно одно из двух: телефон или email",
   "form.oneOf.address": "Нужно одно из двух: улица или город",
+  // #5332 — «Подписана» by the fact of the client's signature (DS §4.4)
+  "c5332.signed": "Подписана",
+  "c5332.co.signed": "Подписано",
+  "c5332.co.verbal": "Согласовано устно",
+  "c5332.billWhy": "Смета подписана, остаток ещё не выставлен",
+  "c5332.cancelBody": "Отмену нельзя вернуть. Невыехавшие выезды отменятся, неоплаченные счета будут аннулированы. Смета останется подписанной.",
 } as const;
 
 export type DictKey = keyof typeof ru;

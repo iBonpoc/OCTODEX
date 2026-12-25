@@ -20,7 +20,7 @@ import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
+import { canWriteChangeOrder, cardSteps, changeOrderView, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -61,7 +61,7 @@ export default function ChangeOrderScreen() {
   // another person's deal of a salesman: its sums are not real (#4986)
   // (#5146: or its prices did not come — a person made office before the first reload)
   const showMoney = seesJobMoney(db, store.role, job.id) && !co.priceHidden;
-  const v = CHANGE_ORDER_VIEW[co.status];
+  const v = changeOrderView(co);
   const title = t("chg.row", { n: co.seq ?? 1 });
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const cust = db.customers.find((c) => c.id === job.customerId);

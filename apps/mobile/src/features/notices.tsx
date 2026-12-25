@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { estimateStatusView, isClientSigned } from "@/features/estimateStatus";
 import { Linking, View } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
 import { noticeHref } from "@/nav/notices";
@@ -131,7 +132,7 @@ export function useNoticeCard() {
           lead={{ icon: NOTICE_ICON[n.kind] }}
           value={noticeCents(db, n, cents) ? moneyWhole(cents!) : undefined}
           // read only: the notice tells what the client did, nothing to move by hand
-          status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
+          status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t(est ? estimateStatusView("approved", isClientSigned(est)).l : "c5332.signed") }}
           statusBelow
           actions={tel ? [{ icon: "phone", a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `notice-call-${n.id}` }] : []}
           verb={needsDate ? { label: t("sch.title"), a11y: `${t("sch.title")} ${name}`, onPress: () => router.push(`/job/schedule?jobId=${n.jobId}`), testID: `notice-schedule-${n.id}` } : undefined}

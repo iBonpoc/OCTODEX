@@ -23,9 +23,9 @@ exports.run = async (h) => {
   await tid("job-co-co-demo-1").click();
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");
-  // #4822 (DS §12.13.0 п.2): «Изменение заказа · CO-0001 · ✓ Одобрено» over the name; under it the facts — the sum first, how
+  // #4822 (DS §12.13.0 п.2): «Изменение заказа · CO-0001 · ✓ Согласовано устно» over the name; under it the facts — the sum first, how
   const head = await objHead(p, "co-screen", "co-head");
-  h.expect(/Одобрено/.test(head.status) && head.row && head.sep && head.above && !head.statusUnder, `the status in the kind line over the name (${JSON.stringify(head)})`);
+  h.expect(/Согласовано устно/.test(head.status) && head.row && head.sep && head.above && !head.statusUnder, `the status in the kind line over the name (${JSON.stringify(head)})`);
   h.expect(head.kicker.includes("CO-0001"), `the number over the name (${head.kicker})`);
   // #3975: the number is in the line over the name, not twice; the status not repeated under the name
   h.expect(/^\+\$180\.00/.test(head.fact) && !head.fact.includes("CO-0001") && !/Одобрено/.test(head.fact) && /Согласовано устно/i.test(head.fact) && head.factUnder, `the line under the name: the sum first, how (${head.fact})`);

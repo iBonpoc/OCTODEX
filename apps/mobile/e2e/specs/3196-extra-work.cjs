@@ -70,13 +70,13 @@ exports.run = async (h) => {
   const co = ((await h.db()).changeOrders ?? []).find((c) => c.jobId === "j1");
   h.expect(co && co.status === "approved" && co.approvalMethod === "manual", "the change order is approved, «Клиент согласился»");
   h.expect(after === before + co.amountCents, `the job's sum grew by the change order (${before} → ${after})`);
-  // «Сейчас»: «Новая цена»; «Сметы»: the row «Изменение заказа №1 · +$X · Одобрена» under the estimate
+  // «Сейчас»: «Новая цена»; «Сметы»: the row «Изменение заказа №1 · +$X · Согласовано устно» under the estimate
   h.expect(await waited(p.getByTestId("job-now").locator("visible=true").first().getByText(/^Новая цена \$/).first().waitFor({ timeout: 3000 })), "«Сейчас» says «Новая цена» (the trio's short «Новая цена»)");
   await objSection(p, "job-screen", "money");
   const row = tid(`job-co-${co.id}`);
   h.expect(await waited(row.waitFor({ timeout: 3000 })), "the row of the change order is in «Сметы»");
   h.expect(/Изменение заказа №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Изменение заказа №N … +$X»");
-  h.expect((await row.innerText()).includes("Одобрено"), "the status: «Одобрено» (design review)");
+  h.expect((await row.innerText()).includes("Согласовано устно"), "the status: «Согласовано устно» (#5332)");
   await h.shot("row");
 
   // #3853 — «Отправить ссылку клиенту»: the draft is sent, the client answers by the link; the job's sum does not grow
