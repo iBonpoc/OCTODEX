@@ -146,7 +146,7 @@ SQL
     echo "insert into public.leads (id, company_id, source_id, contact_name, phone) values ('$(ml $k)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T789 race $k', '+13235580$k${k:1}');
       update public.leads set customer_id = '$(mc 1$k)', property_id = '$(ma 1$k)' where id = '$(ml $k)';
       insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values ('$(me $k)', '$CO', '$(mc 1$k)', '$(ma 1$k)', '$(ml $k)', 'move$k');
-      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}');
+      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule, created_by) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}', '$OWNER');  -- written last by who saves it below (#5249)
       update public.estimates set current_version_id = id where id = '$(me $k)';
       insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(mv_id $k)', '$CO', '$(ml $k)', '$(ma 1$k)', 'inspection', now() + interval '1 day');"
   done
@@ -336,6 +336,11 @@ race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signe
 # …and with no pause at all: the three cards change together again and again while an estimate and a change order are signed
 # (read by two statements, half of the copies were of two moments)
 "${P[@]}" >/dev/null <<'SQL'
+-- the race above left «B» on three of the cards: all four alike first — on a busy machine a signature comes before the first card is saved
+update public.companies set name = 'A' where id = tst.co_id('896', '01');
+update public.company_licenses set number = 'A' where id = tst.co_id('896', '24');
+update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
+update public.jobs set title = 'A' where id = tst.co_id('896', '31');
 create procedure tst.t811_cards() language plpgsql as $$
 declare i int := 0; n text; t0 timestamptz := clock_timestamp();
 begin

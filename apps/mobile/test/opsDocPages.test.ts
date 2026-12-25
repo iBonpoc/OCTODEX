@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const writes: { table: string; kind: string; row?: unknown }[] = [];
 const found: Record<string, unknown> = {
   estimates: { status: "draft", current_version_id: "v-1" },
-  estimate_versions: { locked_at: null, version_no: 1 },
+  estimate_versions: { locked_at: null, version_no: 1, updated_by: "u-1" },
   estimate_options: [],
 };
 /** the server refuses a version with pages, as the trigger t07_doc_pages does */
