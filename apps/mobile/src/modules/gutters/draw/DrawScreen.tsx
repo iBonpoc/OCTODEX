@@ -522,6 +522,9 @@ function DrawCanvas() {
   const [want3, setWant3] = useState(false);
   const [moved3, setMoved3] = useState(false);
   const [reset3, setReset3] = useState(0);
+  // the last gutter taken back — no house: the next line starts on the plan
+  const noLines = !drawing.runs.length;
+  useEffect(() => { if (noLines) setWant3(false); }, [noLines]);
   /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
   const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => Scene) | null>(null);
   /** the plan's sheet on the canvas (set below): the view takes it in with the drawing — the canvas opens on the plan (#3557) */
@@ -2176,6 +2179,9 @@ function DrawCanvas() {
   const planNode = showPlan && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} underlay={planU} testID="draw-plan" /> : null;
   // nothing drawn (the last gutter taken back) — there is no house to show
   const on3 = want3 && drawing.runs.length > 0 && size.w > 0;
+  /** the parts of the plan under and over the volume: they keep their place and size (the plan's fit and «План» stand on them), unseen, out of reach
+   *  of a finger, the keys and a screen reader (#5399: the toolbar stuck to the top still took presses) */
+  const away3 = on3 ? { pointerEvents: "none" as const, "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const, ...(Platform.OS === "web" ? ({ inert: true } as object) : {}) } : { pointerEvents: "box-none" as const };
   const pipe3 = on3 ? Math.round(pipeFeet(settledParts, rules.over.dsPerStory === false)) : 0;
 
   return (
@@ -2183,7 +2189,7 @@ function DrawCanvas() {
       {/* no edge swipe back on the canvas (founder 09.11): drawing from the left edge left the screen */}
       <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
       {/* the drawing under everything */}
-      <View ref={canvasBox} collapsable={false} onLayout={() => canvasBox.current?.measureInWindow((x: number, y: number) => { canvasAt.current = [x, y]; })} style={{ position: "absolute", left: 0, right: panelSide, top: 0, bottom: 0 }}>
+      <View ref={canvasBox} collapsable={false} {...away3} onLayout={() => canvasBox.current?.measureInWindow((x: number, y: number) => { canvasAt.current = [x, y]; })} style={{ position: "absolute", left: 0, right: panelSide, top: 0, bottom: 0 }}>
         <CanvasView
           turnable
           view={viewNow}
@@ -2215,7 +2221,7 @@ function DrawCanvas() {
       {on3 ? (
         <HouseView
           drawing={settled} rules={elbowRules} canvasTurn={turnRad} reset={reset3} onMoved={setMoved3}
-          size={size} top={lay.current.header + space[2] + component.button.phone} edge={{ l: ins.left + space[3], r: ins.right + space[3], b: ins.bottom + space[3] }} mouse={helpDev === "mouse"}
+          size={size} top={lay.current.header + space[2] + component.button.phone} edge={{ l: ins.left + space[3], r: ins.right + space[3], b: ins.bottom + space[3] }}
           nos={nos} lenFormat={ch.lenFormat} dsLen={dsLenText}
           legend={
             <SummaryPlate testID="draw-3d-legend" label={t("mod.gutters.draw.summaryA11y", { g: newFeet(settled), d: nos.ds.size, p: pipe3 })}>
@@ -2314,6 +2320,7 @@ function DrawCanvas() {
         )}
         {/* a chain short of downspouts (#1570): under the header, as a banner stands (DS) — not at the bottom, where the hand draws */}
         {shortShown ? (
+          <View {...away3} style={{ opacity: on3 ? 0 : 1 }}>
           <Banner
             tone="warn"
             compact
@@ -2331,9 +2338,10 @@ function DrawCanvas() {
             action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill, icon: "plus" }}
             dismiss={{ label: t("mod.gutters.check.ok"), onPress: keepShort }}
           />
+          </View>
         ) : null}
         {/* the toolbar stuck to the top (founder 09.11): under the header */}
-        {at === "top" && !flat ? <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View> : null}
+        {at === "top" && !flat ? <View {...away3} style={{ alignItems: grow ? "stretch" : "center", opacity: on3 ? 0 : 1 }}>{tools}</View> : null}
       </View>
 
       {waitRead && waitShown ? (
@@ -2394,12 +2402,7 @@ function DrawCanvas() {
         />
       ) : null}
       <View
-        // in 3D nothing is drawn or picked: the tools keep their place and size (the plan's fit stands on them), unseen and out of reach
-        pointerEvents={on3 ? "none" : "box-none"}
-        aria-hidden={on3}
-        accessibilityElementsHidden={on3}
-        importantForAccessibility={on3 ? "no-hide-descendants" : "auto"}
-        {...(on3 && Platform.OS === "web" ? ({ inert: true } as object) : {})}
+        {...away3}
         // its top is where the drawing ends (#1667, «вписать»); its height is the toast's lane above it (#1819)
         onLayout={(e) => {
           onLay("colY", (l) => l.y)(e);
@@ -2507,14 +2510,16 @@ function DrawCanvas() {
         // touch until it closes — one place to edit the length (design-review #3066 №13)
         <View testID="draw-panel" pointerEvents={quick || waitRead ? "none" : "auto"} accessibilityElementsHidden={!!quick || waitRead} importantForAccessibility={quick || waitRead ? "no-hide-descendants" : "auto"} style={{ opacity: quick || waitRead ? component.dimOpacity : 1, position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
           {on3 ? (
-            // the drawing is only looked at there: an open window (its edits are kept) is back with the plan
+            // the drawing is only looked at there: an open window stands under it as it was — with what is typed and not yet taken — and is back with the plan
             <View style={{ flex: 1, gap: space[4] }}>
               {mPhotos}
               <View testID="draw-panel-3d" style={{ flex: 1, justifyContent: "center" }}>
                 <T tone="mut" center>{t("mod.gutters.three.panel")}</T>
               </View>
             </View>
-          ) : newSheet ? (
+          ) : null}
+          <View testID="draw-panel-plan" style={on3 ? { display: "none" } : { flex: 1, gap: space[2] }}>
+          {newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>
               <WinButtons onClose={() => void closeNewPanel()} onSave={saveNew} dirty={newEdited} />
@@ -2524,7 +2529,7 @@ function DrawCanvas() {
               <AttrBody>{attrs}</AttrBody>
               <WinButtons onClose={() => void closePanel()} onSave={() => { saveObj(); setSelected(null); }} dirty={winEdited || alsoNew} />
             </>
-          ) : (
+          ) : on3 ? null : (
             <View style={{ flex: 1, gap: space[4] }}>
               {mPhotos}
               {!drawing.runs.length && !ghost ? (
@@ -2541,6 +2546,7 @@ function DrawCanvas() {
               )}
             </View>
           )}
+          </View>
         </View>
       ) : null}
       <Sheet

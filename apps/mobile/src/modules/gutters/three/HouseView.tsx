@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { breakpoint, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { T } from "@/ui/primitives";
@@ -19,10 +19,10 @@ import { House3D } from "./House3D";
 import { houseOf } from "./house";
 import { bestLook, centred, lensFor, sameLook, type Look, type Picked } from "./view3";
 
-export function HouseView({ drawing, rules, canvasTurn, reset, onMoved, size, top, edge, mouse, nos, lenFormat, dsLen, legend }: {
+export function HouseView({ drawing, rules, canvasTurn, reset, onMoved, size, top, edge, nos, lenFormat, dsLen, legend }: {
   drawing: Drawing; /** the company's defaults of the elbows */ rules?: ElbowRules; /** how the plan is turned, radians: the house opens from the same side */ canvasTurn: number;
   /** a press of «Исходный вид» — one more */ reset: number; /** it is looked at not as it opened: there is something to put back */ onMoved: (moved: boolean) => void;
-  size: { w: number; h: number }; /** the header and its row of buttons, px */ top: number; edge: { l: number; r: number; b: number }; /** turned by a mouse, not by a finger */ mouse: boolean;
+  size: { w: number; h: number }; /** the header and its row of buttons, px */ top: number; edge: { l: number; r: number; b: number };
   nos: PartNos; lenFormat: LenFormat; /** «10′» — the estimate's own feet of a downspout; none — not said */ dsLen: (x: DrawnDownspout, run: DrawnRun["attrs"]) => string | undefined; /** the canvas's plate: each colour in words */ legend: ReactNode;
 }) {
   const { t } = useI18n();
@@ -45,12 +45,13 @@ export function HouseView({ drawing, rules, canvasTurn, reset, onMoved, size, to
     const r = drawing.runs.find((q) => q.id === (x ? x.runId : p.id));
     if (!r) return "";
     const said = (...words: (string | undefined | false)[]) => words.filter(Boolean).join(" · ");
-    // the plan's own words: «№ 6 · 36′ · эт 2», «D4 · 10′»
+    // the plan's own words: «№ 6 · 36′ · эт 2», «D4 · 10′», «D3 · 10′ · эт 2», a chain — by its name
     const story = storyOf(r.attrs.story), off = (x ? dsWork(x, r) : runWork(r)) === "remove" && t("mod.gutters.three.off");
     if (!x) return said(t("mod.gutters.runLen", { n: nos.run.get(r.id) ?? 1, len: fmtLen(runLengthIn(r), lenFormat) }), story > 1 && t("mod.gutters.story", { n: story }), off);
     return said(
-      x.outletOnly ? t("mod.gutters.outlet.no", { n: nos.outlet.get(x.id) ?? 1 }) : t("mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }),
+      x.outletOnly ? t("mod.gutters.outlet.no", { n: nos.outlet.get(x.id) ?? 1 }) : t(x.chain ? "mod.gutters.chain.win" : "mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }),
       dsLen(x, r.attrs),
+      story > 1 && t("mod.gutters.story", { n: story }),
       off,
     );
   };
@@ -59,12 +60,13 @@ export function HouseView({ drawing, rules, canvasTurn, reset, onMoved, size, to
       {low === null ? null : <House3D
         house={house} lens={lens} look={look} onLook={(f) => setOwn((l) => f(l ?? home))} size={{ w: size.w, h: Math.max(0, size.h - top) }}
         picked={picked} onPick={setPicked} textOf={textOf} storyText={(n) => t("mod.gutters.story", { n })} offText={t("mod.gutters.three.off")}
+        turnText={{ left: t("mod.gutters.three.turnLeft"), right: t("mod.gutters.three.turnRight"), up: t("mod.gutters.three.turnUp"), down: t("mod.gutters.three.turnDown") }}
         label={t("mod.gutters.three.a11y", { g: drawing.runs.length, d: nos.ds.size })}
       />}
       <View pointerEvents="none" onLayout={(e) => setLow(Math.round(e.nativeEvent.layout.height))} style={{ position: "absolute", left: edge.l, right: edge.r, bottom: edge.b, alignItems: "center", gap: space[2] }}>
         {legend}
         <View testID="draw-3d-note">
-          <T v="caption" tone="mut" center>{[house.roof && t("mod.gutters.three.roof"), house.open && t("mod.gutters.three.open"), t(mouse ? "mod.gutters.three.turnMouse" : "mod.gutters.three.turnTouch")].filter(Boolean).join(" ")}</T>
+          <T v="caption" tone="mut" center>{[house.roof && t("mod.gutters.three.roof"), house.open && t("mod.gutters.three.open"), t("mod.gutters.three.act")].filter(Boolean).join(size.w < breakpoint.tablet ? "\n" : " ")}</T>
         </View>
       </View>
     </View>

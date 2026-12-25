@@ -42,6 +42,8 @@ const onSide = (o: readonly P[], i: number, p: P) => {
 };
 const near = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1;
 
+const insideOf = (o: readonly P[], p: P) => o.reduce((in_, a, i) => { const b = o[(i + 1) % o.length]!; return a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0] ? !in_ : in_; }, false);
+
 /** the top of the roof under a point, below `z`; null — no roof there */
 export function roofUnder(roof: readonly P3[][], p: P, z: number): number | null {
   let top: number | null = null;
@@ -103,7 +105,8 @@ export function houseOf(d: Drawing, rules?: ElbowRules): House {
   const parts: Part[] = [];
   const roofs: P3[][] = [];
   const side = houseSides(d);
-  const chains: { chain: DrawnRun[]; walk: ReturnType<typeof walkChain>; closed: boolean }[] = [];
+  /** `closed` — a line all round; `around` — and the house is inside it, by the plan's own side of every gutter; `roofed` — a roof can be drawn over it */
+  const chains: { chain: DrawnRun[]; walk: ReturnType<typeof walkChain>; closed: boolean; around: boolean; roofed: boolean }[] = [];
   const out = new Map<string, P>(); // away from the house, by the gutter
   const hung = new Map<string, DrawnRun>(); // where its wall stands
   const seen = new Set<string>();
@@ -120,25 +123,27 @@ export function houseOf(d: Drawing, rules?: ElbowRules): House {
     ids.forEach((id) => seen.add(id));
     const chain = d.runs.filter((x) => ids.has(x.id));
     const walk = walkChain(chain, near);
-    chains.push({ chain, walk, closed: !!walk && walk.points.length === chain.length && chain.length > 2 && !crossesItself(walk.points) });
+    const closed = !!walk && walk.points.length === chain.length && chain.length > 2 && !crossesItself(walk.points);
+    const inside = closed && areaOf(walk!.points) > 0 ? "L" : "R";
+    const around = closed && walk!.steps.every((s) => side(chain.find((x) => x.id === s.id)!) === (s.forward ? inside : inside === "L" ? "R" : "L"));
+    chains.push({ chain, walk, closed, around, roofed: around });
   }
-  const gabled = gableHouses(chains.map((c) => ({ story: storyOf(c.chain[0]!), runs: c.chain, points: c.walk?.points ?? null, closed: c.closed })), (r) => side(r));
+  // a yard: a closed line with the house outside of it, inside another one — how the roof goes round it the drawing does not say
+  for (const c of chains) if (c.around && chains.some((y) => y.closed && !y.around && y.walk!.points.every((p) => insideOf(c.walk!.points, p)))) c.roofed = false;
+  const gabled = gableHouses(chains.map((c) => ({ story: storyOf(c.chain[0]!), runs: c.chain, ...(c.closed && !c.roofed ? { points: null, closed: false } : { points: c.walk?.points ?? null, closed: c.closed }) })), (r) => side(r)); // (a line round no known house is no side of another one)
   const inGabled = new Map<string, GableHouse>(gabled.flatMap((g) => [...g.lines.keys()].map((id) => [id, g] as const)));
-  for (const { chain: drawn, walk, closed } of chains) {
+  for (const { chain: drawn, walk, roofed } of chains) {
     const house = inGabled.get(drawn[0]!.id);
     // the sides of a gable house are straightened: a taped line is a few inches off, a wall under a roof is not
     const chain = drawn.map((x) => ({ ...x, ...house?.lines.get(x.id) }));
     const z = storyOf(drawn[0]!) * STORY_IN;
-    const roof = closed ? roofOver(walk!.points, z, ROOF_RISE) : null;
+    const roof = roofed ? roofOver(walk!.points, z, ROOF_RISE) : null;
     const thin = !roof?.slopes.length && !house;
-    const ccw = closed && areaOf(walk!.points) > 0;
     for (const x of chain) {
       const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) || 1;
       const left: P = [-(x.b[1] - x.a[1]) / L, (x.b[0] - x.a[0]) / L];
-      const forward = walk?.steps.find((s) => s.id === x.id)?.forward ?? true;
-      // a closed outline knows its inside; an open one — the side the drawing itself has
-      const inLeft = closed ? ccw === forward : side(x) === "L";
-      const o: P = house?.lines.get(x.id)?.out ?? (inLeft ? [-left[0], -left[1]] : left);
+      // the plan's own side of it (`houseSides`): by its line, or as the person turned it
+      const o: P = house?.lines.get(x.id)?.out ?? (side(x) === "L" ? [-left[0], -left[1]] : left);
       hung.set(x.id, x);
       out.set(x.id, o);
       parts.push({ kind: "wall", run: x.id, story: storyOf(x), ...(thin ? { thin: true as const } : {}), pts: [[x.a[0], x.a[1], 0], [x.b[0], x.b[1], 0], [x.b[0], x.b[1], z], [x.a[0], x.a[1], z]] });

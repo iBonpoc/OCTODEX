@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
-import { chainOf, runLengthIn, toMeasurement, type Drawing, type P } from "../src/modules/gutters/geometry";
+import { chainOf, houseSides, runLengthIn, toMeasurement, type Drawing, type P } from "../src/modules/gutters/geometry";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { DEMO_HOUSES, demoHouseOf, type DemoHouse } from "./fixtures/gutterHouses";
 import { drawingChecks } from "../src/modules/gutters/canvas/checks";
@@ -112,6 +112,47 @@ describe("the house of a drawing", () => {
   it("nothing drawn, a branched line, a gutter of no length: no throw", () => {
     expect(houseOf({ runs: [], downspouts: [] }).parts).toEqual([]);
     expect(houseOf({ runs: [run("a", [0, 0], [100, 0]), run("b", [0, 0], [0, 100]), run("c", [0, 0], [-100, 0]), run("z", [5, 5], [5, 5])], downspouts: [] }).roof).toBe(false);
+  });
+});
+
+/** #5399: the side of a gutter is the plan's own (`houseSides`), turned by hand too: on a closed line as on an open one */
+describe("a closed line with its side turned by hand", () => {
+  const box = ft([[0, 0], [40, 0], [40, 30], [0, 30]]), court = ft([[10, 8], [30, 8], [30, 22], [10, 22]]);
+  const by = (rs: ReturnType<typeof ring>, side: "L" | "R") => rs.map((r) => ({ ...r, houseSide: side }));
+  /** each gutter hangs from its wall on the side where the plan has no house */
+  const hangsOut = (d: Drawing) => {
+    const h = houseOf(d), side = houseSides(d);
+    for (const r of d.runs) {
+      const g = h.parts.find((p) => p.kind === "gutter" && p.id === r.id)!, L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+      const mid = [(g.pts[0]![0] + g.pts[1]![0]) / 2, (g.pts[0]![1] + g.pts[1]![1]) / 2] as const;
+      const left = ((r.b[0] - r.a[0]) * (mid[1] - r.a[1]) - (r.b[1] - r.a[1]) * (mid[0] - r.a[0])) / L;
+      expect(side(r) === "L" ? -left : left, r.id).toBeGreaterThan(1);
+    }
+    return h;
+  };
+  it("a yard 20 × 14 inside a house 40 × 30: its gutters hang into the yard; the roof between them is not known — none, only walls", () => {
+    const h = hangsOut({ runs: [...ring(box), ...by(ring(court, 1, "c"), "R")], downspouts: [ds("d", "c0", 100)] as never });
+    expect([h.roof, h.open]).toEqual([false, true]);
+    expect(of(h, "roof")).toEqual([]);
+    expect(of(h, "wall")).toHaveLength(8);
+    // the pipe goes down with its gutter, in the yard
+    const [x, y] = of(h, "ds")[0]!.pts[0]!;
+    expect(x > 120 && x < 360 && y > 96 && y < 264).toBe(true);
+  });
+  it("one ring with every side turned out: no roof inside it; one side turned — no roof either", () => {
+    for (const runs of [by(ring(box), "R"), ring(box).map((r, i) => (i === 1 ? { ...r, houseSide: "R" as const } : r))]) {
+      const h = hangsOut({ runs, downspouts: [] });
+      expect([h.roof, h.open]).toEqual([false, true]);
+    }
+  });
+  it("a side set by hand to where the house is: the roof as without it, either way round", () => {
+    for (const [ps, s] of [[box, "L"], [[...box].reverse(), "R"]] as const) expect(hangsOut({ runs: by(ring([...ps]), s), downspouts: [] }).roof).toBe(true);
+  });
+  it("another house beside it keeps its roof", () => {
+    const far = box.map(([x, y]) => [x + 1200, y] as P);
+    const h = hangsOut({ runs: [...by(ring(box), "R"), ...ring(far, 1, "f")], downspouts: [] });
+    expect([h.roof, h.open]).toEqual([true, true]);
+    for (const r of of(h, "roof")) for (const q of r.pts) expect(q[0]).toBeGreaterThan(1100);
   });
 });
 

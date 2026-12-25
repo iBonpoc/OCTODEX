@@ -200,6 +200,16 @@ export function mix(a: string, b: string, k: number): string {
   return `#${[0, 1, 2].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * k).toString(16).padStart(2, "0")).join("")}`;
 }
 
+const lum = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+/** WCAG's contrast of two colours, 1 … 21 */
+export function contrast(a: string, b: string): number { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+/** what a house stands before: the colour as pale as it can be and still 3 : 1 to the ground and to every face it is seen through */
+export function paleInk(name: "dark" | "light", color: string, ground: string, ink: string): string {
+  const faces = [ground, ...(["wall", "upper", "roof"] as const).flatMap((k) => [0, 1].map((s) => faceColor(name, k, ground, ink, s)))];
+  for (let k = 0.5; k < 1; k += 0.05) { const c = mix(ground, color, k); if (faces.every((f) => contrast(c, f) >= 3)) return c; }
+  return color;
+}
+
 /** how much of the ink goes into a face, 0 (lit) … 1: the light stands still with the house, so its sides differ and stay the same while it turns */
 export function shadeOf(pts: readonly P3[], eye: P3): number {
   let n = normalOf(pts);
