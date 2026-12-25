@@ -9,7 +9,7 @@ import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useHelp } from "@/features/help/useHelp";
 import type { DB, Invoice } from "@/data/types";
 import { asInvoiceFilter, canSeeInvoiceList, invoiceList, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
-import { invoiceBalance } from "@/features/invoiceStatus";
+import { invoiceBalance, moneyIn } from "@/features/invoiceStatus";
 import { invoiceSigns } from "@/features/listSigns";
 import { remindersOf } from "@/features/invoiceRemind";
 import { sumCents } from "@octo/estimating-engine";
@@ -128,7 +128,7 @@ export default function Invoices() {
       lead: { initials: initialsOf(c?.name) },
       // the rest to pay, big on the right (Jobber, HCP: the office calls by the balance)
       // (#5146: an office person's phone before its first read — a paid one's sum did not come)
-      value: owes === 0 && i.amountHidden ? NO_MONEY : moneyWhole(owes > 0 ? owes : i.paidCents),
+      value: owes === 0 && i.amountHidden ? NO_MONEY : moneyWhole(owes > 0 ? owes : moneyIn(i)),
       onPress: () => panel.open(i.id),
       selected: i.id === panel.openId,
       swipe:

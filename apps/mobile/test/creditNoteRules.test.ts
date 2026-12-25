@@ -18,13 +18,14 @@ const cn = (over: Partial<CreditNote> = {}): CreditNote => ({
 const inv = (id: string, over: Partial<Invoice> = {}): Invoice => ({ id, customerId: "c1", jobId: "j1", totalCents: 100000, paidCents: 100000, dueDate: "2026-12-01", kind: "final", ...over });
 const pay = (id: string, invoiceId: string, cents: number): Payment => ({ id, invoiceId, customerId: "c1", amountCents: cents, method: "cash", at: "2026-12-01" });
 const owner = { mode: "demo" as const, appRole: "director" };
-const office = { mode: "demo" as const, appRole: "office" };
+const office = { mode: "demo" as const, appRole: "dispatcher" };
 
 describe("unit:creditNoteRules — #3867", () => {
   it("С19.f who: «Вернуть» — owner/admin; «Зачесть» — and the office; a tech — neither", () => {
     expect(mayCredit("office", "cloud")).toBe(true);
     expect(mayCredit("tech", "cloud")).toBe(false);
     expect(mayCredit("sales", "cloud")).toBe(false);
+    expect((["director", "dispatcher", "sales", "tech"] as const).map((r) => mayCredit(null, "demo", r))).toEqual([true, true, false, false]);
     expect(applyCreditRefund({ payments: [pay("p1", "fin", 100000)], invoices: [inv("fin")], creditNotes: [cn()] }, "cn1", "p1", 100, office))
       .toEqual({ ok: false, error: "not_allowed" });
     expect(applyCreditRefund({ payments: [], invoices: [], creditNotes: [cn()] }, "cn1", "p1", 100, { mode: "cloud", serverRole: "owner" }))

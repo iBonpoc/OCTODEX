@@ -82,7 +82,7 @@ describe("unit:invoicePaidAt", () => {
   it("the demo's credit that closes an invoice dates it", () => {
     const db = { invoices: [{ id: "i", customerId: "c", jobId: "j", totalCents: 1000, paidCents: 500, dueDate: D(1) } as Invoice], payments: [{ id: "p", invoiceId: "i", at: D(10), amountCents: 500 } as Payment],
       creditNotes: [{ id: "n", customerId: "c", jobId: "j", changeOrderId: "x", number: "CN-1", amountCents: 500, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open" as const, createdAt: D(2) }] };
-    const go = (cents: number) => { const r = applyCreditToInvoice(db, "n", "i", cents, { mode: "demo", appRole: "office" }, "a", D(25)); return r.ok ? r.invoices[0]!.paidAt : r.error; };
+    const go = (cents: number) => { const r = applyCreditToInvoice(db, "n", "i", cents, { mode: "demo", appRole: "dispatcher" }, "a", D(25)); return r.ok ? r.invoices[0]!.paidAt : r.error; };
     expect(go(500)).toBe(D(25));
     expect(go(400)).toBeUndefined();
   });

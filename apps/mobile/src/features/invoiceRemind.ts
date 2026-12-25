@@ -6,6 +6,7 @@ import type { DB, Invoice } from "@/data/types";
 import type { DocLang } from "@/i18n/translate";
 import { tFor } from "@/i18n/translate";
 import { docDay, docMoney, paymentHow } from "./docPdf";
+import type { DueNotSure } from "./payments/creditNote";
 import { invoiceBalance } from "./invoiceStatus";
 import { daysOverdue } from "./moneyLists";
 
@@ -16,8 +17,14 @@ export function reminderMessage(
   lang: DocLang,
   now: number = Date.now(),
   link?: string,
+  /** #5161: what is due is not known yet (creditNote.ts dueNotSure) — no sum in the text */
+  notSure: DueNotSure = null,
 ): { text: string; subject: string } {
   const t = tFor(lang);
+  if (notSure) {
+    const text = t(notSure === "credit" ? "c5161.next.remind" : "c5161.next.remindPlain", { company: companyName, date: docDay(inv.dueDate) });
+    return { text: link ? `${text} ${t("invMsg.payLink", { link })}` : text, subject: t("mny.msg.subject", { number: "" }).trim() };
+  }
   // #2017: no «How to pay: —» — without Zelle or «checks payable to» the line is left out
   const how = paymentHow(db, t);
   const late = daysOverdue(inv, now);

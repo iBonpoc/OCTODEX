@@ -29,7 +29,7 @@ const LISTS: Record<string, string[]> = {
   "purchase-orders": ["app/purchase-orders/index.tsx"],
   payments: ["app/payments/index.tsx"],
   plan: ["app/(tabs)/plan.tsx"],
-  calls: ["app/calls.tsx", "features/comms/CommsScreen.tsx"],
+  calls: ["app/(tabs)/messages.tsx", "features/comms/CommsScreen.tsx"],
   money: ["app/money.tsx"],
   "reports/[id]": ["app/reports/[id].tsx"],
   // «Поиск» (#2350): ListScreen with `search.open` — the field always open, the scopes «Всё · Клиенты · …» one strip of chips
@@ -38,6 +38,7 @@ const LISTS: Record<string, string[]> = {
 
 /** what a list screen may still draw over its list, and why (director 07.11) */
 const EXCEPTIONS: Record<string, { pattern: string; count: number; why: string }[]> = {
+  "app/(tabs)/messages.tsx": [{ pattern: "<Segmented", count: 1, why: "«Переписка · Звонки» — two views of one screen, not a filter (docs/specs/87 §3)" }],
   "app/(tabs)/plan.tsx": [
     { pattern: "<Segmented", count: 1, why: "exception №1: the views «Лента · День · Неделя · Месяц» in the header — a view, not a filter" },
     { pattern: "<ChoiceChips", count: 1, why: "the days of the week in the Day: moving to a day, not narrowing a list" },

@@ -13,7 +13,6 @@ export type SectionId =
   | "home"
   | "plan"
   | "messages"
-  | "calls"
   | "clients"
   | "tasks"
   | "leads"
@@ -58,7 +57,8 @@ const PLANNERS: readonly Role[] = ["director", "dispatcher"];
 export const SECTIONS: readonly Section[] = [
   { id: "home", label: "nav.home", icon: "home", group: "top", tab: true },
   { id: "plan", label: "nav.plan", icon: "plan", group: "work", tab: true },
-  { id: "messages", label: "nav.messages", icon: "sms", group: "top" },
+  // «и звонки»: the calls are a view of it (docs/specs/87 §3); the screen's own title stays «Сообщения»
+  { id: "messages", label: "more.msg.row", icon: "sms", group: "top" },
   // the tech sees his own leads — assigned to him or brought by him (13 §2.3, §4; canSeeLead and RLS leads_select);
   // a subcontractor does not (he never gets leads: features/leadAssignee.ts)
   // DS §12.11 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
@@ -69,8 +69,6 @@ export const SECTIONS: readonly Section[] = [
   // the tech has no «Деньги» tab (audit 12 §2.6): the company's money is the office's; his own estimates are a tile of «Ещё»
   { id: "finance", label: "nav.money", icon: "money", group: "docs", tab: true, phoneOnly: true, roles: OFFICE },
   // DS §12.11: search is an icon in the header (HeaderIcons, /search stays), not a tab
-  // «Звонки» is not a tab until the company has its own number (founder 06.11, variant Б; 13 v2 §2.1)
-  { id: "calls", label: "nav.calls", icon: "phone", group: "work" },
   // wave 6 (20 §7): every role; the technician sees his own (RLS)
   { id: "tasks", label: "task.title", icon: "checklist", group: "work" },
   { id: "estimates", label: "nav.estimates", icon: "estimate", group: "docs" },
@@ -173,6 +171,8 @@ export function sectionOfRoute(route: string): SectionId | undefined {
   if (route === "inbox") return "leads";
   // the lists keep their own item (the side menu lights it); the bar maps them to «Деньги» (tabOf)
   if (route === "invoice") return "invoices";
+  // the calls are a view of «Сообщения» (docs/specs/87 §3)
+  if (route === "calls") return "messages";
   return SECTIONS.some((s) => s.id === route) ? (route as SectionId) : undefined;
 }
 

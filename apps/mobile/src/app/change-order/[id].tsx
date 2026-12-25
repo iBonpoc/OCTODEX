@@ -21,6 +21,7 @@ import { I18nOverride, useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
+import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
@@ -159,7 +160,7 @@ export default function ChangeOrderScreen() {
   const signSum = signCents(co);
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
-  const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
+  const newInvoice = (co.status === "draft" || co.status === "sent") && canWriteChangeOrder(db, store.role, job.id) ? newInvoiceCents(db, job.id, co.amountCents) : null;
   // the office's view of the job total — sums only to who sees money (the tech: none)
   const jobTotal = showMoney ? changeOrderJobTotal(db, co, t, "office") : null;
   const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
@@ -241,6 +242,8 @@ export default function ChangeOrderScreen() {
           </RowView>
         </Card>
       ) : null}
+      {/* #5161: the client's yes makes a new invoice — the office sees what comes off it by itself */}
+      {newInvoice !== null && showMoney ? <NextInvoiceCredit jobId={job.id} amountCents={newInvoice} testID="next-credit-co" /> : null}
       {/* #4918 (CA B&P §7159): what the job total is made of around this change order — the same model as its PDF, the office's
           words; the estimate is «Связано» below (one action, one place), an earlier change order opens itself */}
       {jobTotal ? (

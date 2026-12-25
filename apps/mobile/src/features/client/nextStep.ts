@@ -12,7 +12,7 @@ import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { isAssigned, isOpenVisit } from "@/features/schedule";
-import { backRows, contractInvoices, contractStarted, contractToInvoiceCents, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
+import { backRows, contractInvoices, contractStarted, contractToInvoiceCents, creditsAhead, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -160,7 +160,7 @@ export function jobFigures(job: Job, d: Pick<DB, "invoices" | "creditNotes" | "p
 export function owedByJob(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">): { cents: number; word: DictKey } {
   const { noteCents, appliedCents } = missingCredit(d, job);
   const coming = sumCents([noteCents, -appliedCents]);
-  const open = (d.creditNotes ?? []).filter((n) => n.jobId === job.id && n.status === "open");
+  const open = creditsAhead(d).creditNotes.filter((n) => n.jobId === job.id && n.status === "open");
   return { cents: sumCents([coming, ...open.map(creditLeft)]), word: coming === 0 && open.length > 0 && open.every((n) => n.autoCredit) ? "c5093.next" : "cn.owedToClient" };
 }
 
