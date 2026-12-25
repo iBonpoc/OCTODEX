@@ -543,7 +543,6 @@ export const es: Dict = {
   "est.sheet.lang.en": "inglés",
   "est.sheet.lang.es": "español",
   "est.sheet.lang.ru": "ruso",
-  "est.esign": "El cliente acepta firmar electrónicamente y recibir una copia por email (E-SIGN). El contratista firma después.",
   // #1304 (docs/specs/40): what the client reads — headings on /p/, in the PDF, at signing on site (client language)
   "est.doc.notes": "Notas",
   "est.doc.terms": "Términos y condiciones",
@@ -893,7 +892,9 @@ export const es: Dict = {
   "portal.addons": "Extras opcionales",
   "portal.sign": "Firma",
   "portal.name": "Su nombre",
-  "portal.consent": "Acepto firmar electrónicamente y recibir una copia por email (E-SIGN)",
+  "portal.consent": "Acepto firmar electrónicamente y recibir mi copia en formato electrónico (E-SIGN)",
+  "portal.consentNote": "Este consentimiento es solo para este documento. También puede firmar en papel o pedir a {company} una copia en papel.",
+  "portal.consentNoteUs": "Este consentimiento es solo para este documento. También puede firmar en papel o pedirnos una copia en papel.",
   "portal.approve": "Aprobar y firmar",
   "portal.approved": "Presupuesto aprobado",
   "portal.thanks": "¡Gracias! {company} le contactará para programar el trabajo.",

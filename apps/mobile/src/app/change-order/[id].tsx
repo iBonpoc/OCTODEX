@@ -308,7 +308,7 @@ export default function ChangeOrderScreen() {
             </T>
           </RowView>
           <I18nOverride lang={clientLang}>
-            <ChangeOrderSign key={`${job.customerId}:${signSum}`} testID="co-consent" onSign={sign} />
+            <ChangeOrderSign company={store.companyName} key={`${job.customerId}:${signSum}`} testID="co-consent" onSign={sign} />
           </I18nOverride>
         </View>
       </Sheet>

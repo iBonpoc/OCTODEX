@@ -447,7 +447,7 @@ export function ChangeOrderSheet({
               ) : null}
               {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
               <I18nOverride lang={docLanguageFor(db, { customerId })}>
-                <ChangeOrderSign key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
+                <ChangeOrderSign company={store.companyName} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
               </I18nOverride>
             </View>
           ) : null}

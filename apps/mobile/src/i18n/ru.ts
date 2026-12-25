@@ -542,7 +542,6 @@ export const ru = {
   "est.sheet.lang.en": "английский",
   "est.sheet.lang.es": "испанский",
   "est.sheet.lang.ru": "русский",
-  "est.esign": "Клиент соглашается подписать электронно и получить копию по email (E-SIGN). Подрядчик подписывает договор следом.",
   // #1304 (docs/specs/40): what the client reads — headings on /p/, in the PDF, at signing on site (client language)
   "est.doc.notes": "Примечания",
   "est.doc.terms": "Условия",
@@ -892,7 +891,9 @@ export const ru = {
   "portal.addons": "Дополнительно, по желанию",
   "portal.sign": "Подпись",
   "portal.name": "Ваше имя",
-  "portal.consent": "Согласен(на) подписать электронно и получить копию по email (E-SIGN)",
+  "portal.consent": "Согласен(на) подписать электронно и получить копию в электронном виде",
+  "portal.consentNote": "Согласие только на этот документ. Можно подписать на бумаге или попросить у {company} бумажную копию.",
+  "portal.consentNoteUs": "Согласие только на этот документ. Можно подписать на бумаге или попросить у нас бумажную копию.",
   "portal.approve": "Одобрить и подписать",
   "portal.approved": "Смета одобрена",
   "portal.thanks": "Спасибо! {company} свяжется с вами, чтобы назначить дату.",
