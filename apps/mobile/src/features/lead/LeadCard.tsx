@@ -316,7 +316,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, testID: "lead-next-reply", label, onPress: () => setSheet("reply") };
       case "call_back":
         // the call, then its outcome (CallResultSheet); «SMS» stays beside it
-        return { ...base, testID: "lead-next-callback", label, onPress: call };
+        // #5331: no phone to call — the letter
+        return { ...base, testID: "lead-next-callback", label: tel ? label : t("inbox.reply"), onPress: tel ? call : () => setSheet("reply") };
       case "open_client":
         return { ...base, testID: "lead-next-client", label, onPress: () => (hiddenClient ? setSheet("next") : router.push(`/client/${l.customerId}`)) };
       case "next":

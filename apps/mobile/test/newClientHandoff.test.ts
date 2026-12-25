@@ -14,6 +14,11 @@ describe("newClientHandoff (#2887)", () => {
     expect(offerNewClient(k, { customerId: "c9", propertyId: "p9" })).toBe(true);
     expect(takeNewClient(k)).toEqual({ customerId: "c9", propertyId: "p9" });
   });
+  it("#5331: a client with no address comes back too — without a property", () => {
+    const k = handoffKey("est-bare");
+    expect(offerNewClient(k, { customerId: "c7" })).toBe(true);
+    expect(takeNewClient(k)).toEqual({ customerId: "c7" });
+  });
   it("С2: once — a second return takes nothing", () => {
     const k = handoffKey("est-2");
     offerNewClient(k, { customerId: "c9", propertyId: "p9" });

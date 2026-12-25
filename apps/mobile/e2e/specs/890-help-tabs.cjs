@@ -33,7 +33,7 @@ exports.run = async (h) => {
   }
   // groups inside the screen: «?» right after the title of the group (DS Б7), the words say by what rule a record gets in
   const groups = [
-    ["/leads", "Нужно действие", /сейчас должны ответить или напомнить вы/],
+    ["/leads", "Нужно действие", /вам пора ответить или напомнить о себе/],
     ["/leads", "В работе", /теперь ждём их/],
     ["/today", "Требует действия", /дела, которые ждут вас/],
     ["/today", "Сегодня у бригад", /кто куда едет сегодня/],
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   const objects = [
     ["/lead/l1", /один человек, который обратился/, "Открыть настройку: кто ведёт лиды", "/company/leads"],
     ["/client/c1", /всё об одном клиенте/, "Открыть «Работы»", "/jobs"],
-    ["/invoice/i1", /Это счёт клиенту/, "Открыть «Деньги»", "/money"],
+    ["/invoice/i1", /Это счёт клиенту/, "Открыть «Счета»", "/invoice"],
     ["/property/p1", /Это один адрес/, "Открыть «Работы»", "/jobs"],
     // wave C: estimate, job, visit and the lists of «Деньги»
     ["/estimate/e6", /ваше предложение клиенту/, "Открыть «Работы»", "/jobs"],
