@@ -1,6 +1,6 @@
 /**
  * e2e 5146 п.12 (founder 23.12: «Нажимаю good, меня почему-то перематывает… в самый низ экрана и открывается селектор»), every view,
- * by testID: the lines of an option come back drawn anew — nothing asked of them before runs again. A finger's hold opened a
+ * by testID: the lines of an option come back drawn anew — nothing asked of them before runs again. A long press opened a
  * line's menu, a problem banner jumped to a line: switching to the other option and back opens no menu and moves no page.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -10,11 +10,6 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const vis = (sel) => p.locator(sel).locator("visible=true");
-  // a finger, not a mouse: a hold let go in place is then the menu (rowGesture holdStill)
-  await p.addInitScript(() => {
-    const real = window.matchMedia.bind(window);
-    window.matchMedia = (q) => (q === "(hover: hover) and (pointer: fine)" ? { ...real(q), matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : real(q));
-  });
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
@@ -29,15 +24,17 @@ exports.run = async (h) => {
   const menu = vis('[data-testid="menu-items"]');
   const noMenu = async (what) => h.expect(!(await menu.first().waitFor({ timeout: 1500 }).then(() => true, () => false)), what);
 
-  /* the menu of a hold */
+  /* the menu of a long press */
   const first = vis('[data-testid^="est-line-"]').first();
   await first.scrollIntoViewIfNeeded();
+  // the new variant's glide is over: a press that a scroll runs under is no long press
+  await p.waitForFunction((e) => new Promise((r) => { let was = null, n = 0; const f = () => { const y = e.getBoundingClientRect().y; n = y === was ? n + 1 : 0; was = y; n >= 30 ? r(true) : requestAnimationFrame(f); }; f(); }), await first.elementHandle(), { timeout: 6000 });
   const b = await first.boundingBox();
   await p.mouse.move(b.x + b.width / 3, b.y + b.height / 2);
   await p.mouse.down();
-  await p.getByTestId("sort-folded").first().waitFor({ state: "attached", timeout: 3000 });
-  await p.mouse.up();
+  // the long press of a mouse (#5381: nothing is lifted by a row's body; a finger's hold — 53581)
   await menu.first().waitFor({ timeout: 3000 });
+  await p.mouse.up();
   await pressEscUntilClosed(p, menu.first());
   await pick(0);
   await noMenu("«Good»: no line menu by itself");

@@ -15,7 +15,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
-import { hasAddress } from "@/features/addressLine";
+import { hasAddress, joinAddress } from "@/features/addressLine";
 import { cityLine } from "@/features/properties";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -853,7 +853,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
       // #5146: spent asks — the counter stays, so the next one is a new number
-      menuAsked: () => setMenuAsk((m) => ({ id: "", n: m.n })),
       revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
       action: (id, a) => latest.current.rowAction(id, a),
       bad: (id, field, bad) => {
@@ -973,8 +972,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const renameOption = (id: string, name: string) => setDoc((d) => ({ ...d, options: d.options.map((o) => (o.id === id ? { ...o, name } : o)) }));
   /** «Как увидит клиент» is open (#5146: the client's page full screen, features/estimate/ClientView); under it nothing of ours is drawn */
   const [clientScreen, setClientScreen] = useState(false);
-  /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
-  const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
   // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
   // first such line at the field to fix, the next press the next one (round), in whichever option it stands
   const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
@@ -1727,7 +1724,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <FigureRow
             testID="est-client-card"
             title={customer?.name ?? t("ue.pickClient")}
-            line={customer ? [property?.address, property?.city.split(",")[0]].filter(Boolean).join(", ") || t("lead.noAddress") : undefined}
+            line={customer ? joinAddress(property?.address, property?.city.split(",")[0]) || t("lead.noAddress") : undefined}
             avatar={customer ? { initials: initials(customer.name), name: customer.name } : undefined}
             icon={customer ? undefined : "user"}
             tone={missing === "client" ? "warn" : undefined}
@@ -1814,8 +1811,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               // the open row folds first (the whole list folds): a wrong one stays, says why (the errors, the scroll) and the drag does
               // not start — never silently (code review of «б»)
               beforeBegin={() => leaveRow(false)}
-              // #2363 (founder 21.11: «не вижу, как перетаскивать»; DS §8.3): every folded line shows its «≡»; a hold still drags too
-              onHoldStill={(k) => setMenuAsk((m) => ({ id: k.replace(/^l:/, ""), n: m.n + 1 }))}
+              // #2363 (founder 21.11: «не вижу, как перетаскивать»; DS §8.3): every folded line shows its «≡» — the only way to drag (#5381)
               renderRow={(r, i) =>
 
               r.type === "section" ? (
@@ -1867,7 +1863,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     swipeHint={!hintDone && !signed && !lifted && !!swipeHint.state && swipeHintDue(swipeHint.state, reduceMotion) && r.line.id === firstLineId}
                     onSwipeHintPlayed={onHintPlayed}
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
-                    menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}

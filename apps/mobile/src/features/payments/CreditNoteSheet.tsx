@@ -16,7 +16,8 @@ import type { CreditNote, DB, ID, PaymentMethod } from "@/data/types";
 import type { IconKey } from "@/ui/primitives";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
-import { CREDIT_FINAL, creditApplyTargets, creditLeft, creditRefundSources, type CreditNoteError } from "./creditNote";
+import type { CreditsDb } from "@/features/contractKind";
+import { CREDIT_FINAL, creditApplyBlocked, creditApplyTargets, creditLeft, creditRefundBlocked, creditRefundSources, type CreditNoteError } from "./creditNote";
 import { newRefundKey, viaStripe } from "./refund";
 import { ChoiceList } from "@/ui/choiceList";
 import { Button, StatusChip } from "@/ui/controls";
@@ -52,7 +53,7 @@ export function CreditNoteSheet({
   visible: boolean;
   onClose: () => void;
   note: CreditNote;
-  db: Pick<DB, "payments" | "invoices" | "jobs"> & Pick<Partial<DB>, "pendingPayments">;
+  db: Pick<DB, "payments" | "invoices" | "jobs"> & CreditsDb & Pick<Partial<DB>, "pendingPayments" | "cancelledJobs">;
   online: boolean;
   canRefund: boolean;
   canCredit: boolean;
@@ -109,6 +110,16 @@ export function CreditNoteSheet({
 
   const next = way === "apply" && target === NEXT;
   const max = next ? left : maxOf(way, target, source);
+  // #5406: why it is less than what is left of the note — the job's money (the server refuses more)
+  const byJobMoney = !next && !!(way === "apply" ? targets.find((x) => x.invoice.id === target) : sources.find((x) => x.payment.id === source))?.byJobMoney;
+  const blocked = way === "apply" && canCredit ? creditApplyBlocked(db, note) : null;
+  const freeText = byJobMoney
+    ? t("c5406.free", { amount: money(max) })
+    : blocked
+      ? t(blocked === "onWay" ? "c5406.onWay" : "c5406.none")
+      : canRefund && !only && creditRefundBlocked(db, note)
+        ? t("c5406.noRefund")
+        : null;
   const valid = next ? !note.autoCredit && left > 0 : amount > 0 && amount <= max && !badAmount;
   const payment = sources.find((x) => x.payment.id === source)?.payment;
   const invoice = targets.find((x) => x.invoice.id === target)?.invoice;
@@ -254,6 +265,13 @@ export function CreditNoteSheet({
             <View testID="cn-above" style={{ gap: space[1] }}>
               <StatusChip status="warn" label={t("mny.refund.chip.warn")} />
               <T v="caption">{t("cn.above", { max: money(max) })}</T>
+            </View>
+          ) : null}
+          {freeText ? (
+            <View testID="cn-free">
+              <T v="caption" tone="mut">
+                {freeText}
+              </T>
             </View>
           ) : null}
           {way === "refund" && payment && viaStripe(payment) ? (

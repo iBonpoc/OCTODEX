@@ -288,6 +288,7 @@ export function HeaderBar({
   titleRef,
   help,
   testID = "screen-head",
+  onHeight,
 }: {
   kind: HeaderKind;
   lead?: ReactNode;
@@ -295,7 +296,9 @@ export function HeaderBar({
   parent?: { label: string; onPress: () => void };
   /** the small title (17/700) */
   mini: string;
-  /** the editor's state line 12/600 («Демо» joins it as a word) */
+  /** an editor's row grows with a state of two lines (#5381): what it stands, for the page under it */
+  onHeight?: (h: number) => void;
+  /** the editor's state line 12/600 («Демо» joins it as a word); up to two lines (#5381) */
   state?: string;
   /** #4589: the status the state line starts with — its icon in the tone before the line */
   stateStatus?: StateStatus;
@@ -320,7 +323,12 @@ export function HeaderBar({
   const editor = kind === "editor";
   const stateLine = [state, demo.shown ? demo.word : null].filter(Boolean).join(" · ");
   const { c } = useTheme();
-  const stateIcon = stateStatus && state ? <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} /> : null;
+  // #5381: at the first line of a state that takes two, not between them
+  const stateIcon = stateStatus && state ? (
+    <View style={{ alignSelf: "flex-start", paddingTop: spaceHalf.tight }}>
+      <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} />
+    </View>
+  ) : null;
   // the status word (the line's first part, «Отправлена») in its tone, the rest («сохранено … · Демо») stays `mut` (design review #4589)
   const cut = stateIcon && stateLine.indexOf(" · ") > 0 ? stateLine.indexOf(" · ") : stateIcon ? stateLine.length : 0;
   const stateText = stateIcon ? (
@@ -332,9 +340,9 @@ export function HeaderBar({
     stateLine
   );
   return (
-    <View testID={testID} style={{ height: H.bar, flexDirection: "row", alignItems: "center", gap: space[2] }}>
+    <View testID={testID} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined} style={{ ...(editor ? { minHeight: H.bar } : { height: H.bar }), flexDirection: "row", alignItems: "center", gap: space[2] }}>
       {lead}
-      <View style={{ flex: 1, minWidth: 0, height: H.bar, justifyContent: "center" }}>
+      <View style={{ flex: 1, minWidth: 0, ...(editor ? { minHeight: H.bar } : { height: H.bar }), justifyContent: "center" }}>
         {editor ? (
           <View style={{ alignItems: "center" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], maxWidth: "100%" }}>
@@ -348,16 +356,17 @@ export function HeaderBar({
             {stateLine ? (
               demo.shown ? (
                 // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight }}>
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
                   {stateIcon}
-                  <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
+                  {/* #5381 (founder 25.12: «нельзя дочитать до конца»): a long state takes two lines, never «…» */}
+                  <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
                     {stateText}
                   </T>
                 </Press>
               ) : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
                   {stateIcon}
-                  <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
                     {stateText}
                   </T>
                 </View>

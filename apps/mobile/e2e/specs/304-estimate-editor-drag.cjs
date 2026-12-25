@@ -116,17 +116,17 @@ exports.run = async (h) => {
   await line.undo(h);
   await p.waitForFunction((o) => [...document.querySelectorAll('[data-testid^="est-line-"], [data-testid^="est-section-"]')].map((e) => e.getAttribute("data-testid").replace("est-line-", "l:").replace("est-section-", "s:")).join(" ") === o, orderNow, { timeout: 4000 });
 
-  // the body of a folded row is taken by the mouse (a move of 5), not only the handle
+  // #5381: the body of a row is never taken — a mouse moved on it lifts nothing
   const firstLine = (await order()).find((x) => x.startsWith("l:"));
   const body = tid(`sort-row-l:${firstLine.slice(2)}`);
   const bb = await body.boundingBox();
   await p.mouse.move(bb.x + 40, bb.y + bb.height / 2);
   await p.mouse.down();
-  await p.mouse.move(bb.x + 40, bb.y + bb.height / 2 + 14, { steps: 4 });
-  // taken (the list folded); the bar shows only once the place differs from where the row was taken
-  await p.getByTestId("sort-folded").first().waitFor({ state: "attached", timeout: 3000 });
+  await p.mouse.move(bb.x + 40, bb.y + bb.height / 2 + 40, { steps: 8 });
+  h.expect((await p.getByTestId("sort-folded").count()) === 0, "the body of a row is not taken by the mouse");
+  // let go away from the row: no press opens it
+  await p.mouse.move(1, 1);
   await p.mouse.up();
-  await p.waitForFunction(() => document.querySelectorAll('[data-testid="sort-bar"]').length === 0, null, { timeout: 3000 });
 
   // a long list: rows held at the bottom edge — the page runs to its end and stops; the drop puts the row last
   for (let i = 1; i <= 22; i++) await line.addCustom(h, `Long ${i}`, 1);
