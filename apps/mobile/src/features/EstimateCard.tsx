@@ -29,7 +29,7 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
-import { ownAddons } from "@/features/estimate/compareOptions";
+import { identicalPair, ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
@@ -832,11 +832,6 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
   const planner = canPlan([role]);
   const visits = jobId ? db.visits.filter((v) => v.jobId === jobId).sort((x, y) => x.start.localeCompare(y.start)) : [];
   const a = e.approval!;
-  const signedBy = (label: string, name: string) => (
-    <T v="caption" tone="mut">
-      {label}: <T v="caption" tone="ink">{name}</T>
-    </T>
-  );
   return (
     <>
       <View testID="est-signed">
@@ -844,13 +839,14 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
         <RowView style={{ gap: space[2] }}>
           <Icon name="signature" s={size.iconSm} color={c.status.ok.text} />
           <T v="body" w="semibold" tone="ok" style={{ flex: 1 }}>
-            {t("c5105.signedOn", { when: day(a.at) })}
+            {t("c5105.signedOn", { when: day(a.at), name: a.signerName })}
           </T>
         </RowView>
-        <View>
-          {signedBy(t("c5105.byClient"), a.signerName)}
-          {e.countersign ? signedBy(t("c5105.byCompany"), e.countersign.signerName) : null}
-        </View>
+        {e.countersign ? (
+          <T v="caption" tone="mut">
+            {t("c5105.byCompany")}: <T v="caption" tone="ink">{e.countersign.signerName}</T>
+          </T>
+        ) : null}
         <EstimateCopy e={e} />
         {jobId && visits.length === 0 ? (
           <>
@@ -1055,7 +1051,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const customer = store.db.customers.find((c) => c.id === e.customerId);
   const company = store.companyName ?? APP_NAME;
   /** to the client in the client's language (rule 7), whatever the app language is */
-  const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
+  const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url, options: e.doc?.options.length ?? 1 });
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
   const check = beforeSend(store.db, e, { force });
   const notes = estimateNotes(store.db, e);
@@ -1156,8 +1152,10 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const why = link.state === "ready" ? undefined : t(`estSend.${link.state}` as DictKey);
   const lang = estimateLanguage(store.db, e);
   const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
+  // #5146 (the picture v3): two variants the client cannot tell apart — a word, never a stop
+  const twins = e.doc ? identicalPair(e.doc.options, Object.fromEntries(e.doc.options.map((o) => [o.id, optionTotals(e.doc!, o).total]))) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
-  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater") }).text;
+  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater"), options: e.doc?.options.length ?? 1 }).text;
   const ways: ActionItem[] = [
     ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, dim: why, onPress: () => go("sms") }] : []),
     ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, dim: why, onPress: () => go("email") }] : []),
@@ -1177,6 +1175,26 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           <View testID="send-loss">
             <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
           </View>
+        ) : null}
+        {twins ? (
+          <StatusNote
+            tone="warn"
+            testID="send-same"
+            action={
+              isEstimateEditable(e.status)
+                ? {
+                    label: t("ue.edit"),
+                    testID: "send-same-edit",
+                    onPress: () => {
+                      close();
+                      router.push(`/estimate/new?id=${e.id}&option=${twins[1].id}`);
+                    },
+                  }
+                : undefined
+            }
+          >
+            {t("est5146.var.twins", { a: twins[0].name, b: twins[1].name })}
+          </StatusNote>
         ) : null}
         {issues ? (
           <SendCheck

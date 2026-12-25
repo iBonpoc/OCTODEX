@@ -15,13 +15,13 @@ import type { CreditNoteError } from "../src/features/payments/creditNote";
 const REFUND: Record<RefundError, true> = {
   refund_above_available: true, refund_disputed: true, refund_in_progress: true, refund_not_refundable: true, refund_not_stripe: true,
   refund_through_stripe: true, stripe_refused: true, retry_later: true, not_allowed: true, company_closed: true, not_configured: true,
-  live_refused: true, offline: true, failed: true, refund_credit_note_open: true,
+  live_refused: true, offline: true, failed: true, refund_credit_note_open: true, refund_credited_elsewhere: true,
 };
 const CREDIT: Record<CreditNoteError, true> = {
   credit_note_closed: true, credit_note_above_remaining: true, credit_note_other_client: true, credit_note_other_job: true,
   credit_note_invoice_not_open: true, refund_above_available: true, refund_through_stripe: true, not_allowed: true,
   company_closed: true, retry_later: true, offline: true, failed: true, refund_disputed: true, refund_not_refundable: true,
-  refund_in_progress: true, stripe_refused: true, not_configured: true, live_refused: true, key_used: true,
+  refund_in_progress: true, stripe_refused: true, not_configured: true, live_refused: true, key_used: true, credit_note_above_job_money: true, credit_note_money_on_way: true, refund_credited_elsewhere: true,
 };
 const ADVANCE: Record<AdvanceError, true> = {
   advance_other_client: true, advance_invoice_not_open: true, advance_not_applicable: true, advance_disputed: true,

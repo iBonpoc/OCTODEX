@@ -9,6 +9,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { isClientSigned } from "@/features/estimateStatus";
 import { JOB_CANCEL_REASON_MAX } from "@/features/jobCancel";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { Button, StatusChip, TextField } from "@/ui/controls";
@@ -20,6 +21,8 @@ export function CancelJobSheet({ jobId, visible, onClose }: { jobId: string; vis
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
+  // #5332: the job's estimate the client signed «stays signed», not «approved»
+  const signed = store.db.estimates.some((e) => e.id === store.db.jobs.find((j) => j.id === jobId)?.estimateId && isClientSigned(e));
   const [reason, setReason] = useState("");
   const close = () => {
     onClose();
@@ -51,7 +54,7 @@ export function CancelJobSheet({ jobId, visible, onClose }: { jobId: string; vis
     >
       <View style={{ gap: space[3] }}>
         <T v="body" tone="mut">
-          {t("job.cancel.body")}
+          {t(signed ? "c5332.cancelBody" : "job.cancel.body")}
         </T>
         <View testID="job-cancel-reason">
           <TextField type="note" value={reason} onChangeText={(x) => setReason(x.slice(0, JOB_CANCEL_REASON_MAX))} required label={t("job.cancel.reason")} placeholder={t("job.cancel.reasonPh")} autoFocus />

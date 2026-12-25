@@ -38,6 +38,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       expense_not_allowed: "exp.rej.notAllowedWhy",
       invoice_over_contract: "inv.rej.overContract",
       invoice_has_payments: "inv.void.rej.paid",
+      invoice_paid_by_credit: "inv.void.rej.credit", // #5161: our own name, told by the server's message
       invoice_void_forbidden: "inv.void.rej.role",
       invoice_void: "inv.void.rej.payment",
       // step 17 C3: the merge of two clients (migration 20261109120000, db T134)
