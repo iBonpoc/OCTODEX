@@ -18,7 +18,7 @@ import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } fro
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import type { ChangeOrderPortalData, ChangeOrderSignedCopy } from "@/cloud/changeOrderPortal";
 import type { PortalData } from "@/cloud/portal";
-import type { ChangeOrder, CreditApplication, CreditNote, DB, Invoice, Payment } from "@/data/types";
+import type { ChangeOrder, CreditApplication, CreditNote, DB, Invoice, Payment, SignedHead } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { allModules } from "@/modules/registry";
@@ -114,13 +114,16 @@ export const docPageLabel = (t: ReturnType<typeof tFor>): [string, string, strin
 };
 
 /** the client and the place of the job — «Bill to» / «Received from» and «Job» (DS §19.2б п.2.3); phone, email, address are links */
-function partiesOf(db: DB, customerId: string | undefined, jobId: string | undefined, clientTitle: string, t: ReturnType<typeof tFor>): string {
+/** `head` (#5384) — the document as it was signed: the name, the job's title and the place are of that day */
+function partiesOf(db: DB, customerId: string | undefined, jobId: string | undefined, clientTitle: string, t: ReturnType<typeof tFor>, head?: SignedHead): string {
   const cust = db.customers.find((c) => c.id === customerId);
   const job = findJob(db, jobId);
-  const prop = db.properties.find((p) => p.id === job?.propertyId);
+  const prop = head?.property ?? db.properties.find((p) => p.id === job?.propertyId);
+  const name = head?.clientName ?? cust?.name;
+  const title = head ? head.title : job?.title;
   const contact = [telLink(cust?.phone), mailLink(cust?.email)].filter(Boolean).join(" &nbsp;·&nbsp; ");
-  const client = [cust?.name ? esc(cust.name) : "", contact].filter(Boolean).join("<br>");
-  const place = [job ? `${esc(job.title)}${job.number ? ` <span class="s">${esc(job.number)}</span>` : ""}` : "", mapLink([prop?.address, prop?.city])].filter(Boolean).join("<br>");
+  const client = [name ? esc(name) : "", contact].filter(Boolean).join("<br>");
+  const place = [job ? `${title ? esc(title) : ""}${job.number ? ` <span class="s">${esc(job.number)}</span>` : ""}` : "", mapLink([prop?.address, prop?.city])].filter(Boolean).join("<br>");
   return parties([[clientTitle, client], ...(place ? ([[t("doc.job"), place]] as [string, string][]) : [])]);
 }
 
@@ -258,7 +261,10 @@ interface ChangeOrderPaper {
  * a document of its own, the second part of one contract.
  */
 export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["company"], opts: DocOpts): string {
-  const t = tFor(opts.lang);
+  // #5384: signed by the client — the head, the place, the names and the language of that day, as on the client's own copy
+  const head = co.status === "approved" ? co.signedHead : undefined;
+  const lang = head?.lang ?? opts.lang;
+  const t = tFor(lang);
   const job = findJob(db, co.jobId);
   const cust = db.customers.find((c) => c.id === job?.customerId);
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
@@ -276,11 +282,11 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
       lines: coShownLines(co),
       estimateNumber: est?.number,
       how: coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
-      who: partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t),
+      who: partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t, head),
       jobTotal: changeOrderJobTotal(db, co, t),
     },
-    company,
-    opts,
+    head ? { ...head.company, logo: company.logo } : company,
+    { ...opts, lang },
   );
 }
 
