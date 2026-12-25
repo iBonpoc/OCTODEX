@@ -122,6 +122,10 @@ SQL
   echo "insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi 99)', '$CO', '$(le 97)', '$(pr 11)', 'inspection', now() + interval '2 days');
     insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('$(vi 80)', '$CO', 'T5118 race 98', '$(cu 98)', '$(pr 98)', 'draft');
     set session_replication_role = replica; update public.visits set job_id = '$(vi 80)' where id = '$(vi 98)'; update public.jobs set status = 'scheduled' where id = '$(vi 80)'; set session_replication_role = origin;"
+  # T802 (#5330): a change order signed on site, no link yet
+  echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
+    select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+    select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
 } | "${P[@]}" >/dev/null
 
 as() { echo "select set_config('request.jwt.claim.sub', '$1', false);"; }
@@ -243,8 +247,11 @@ race credit-then-visit "select 1 from public.invoices where id = tst.co_id('999'
   "(select applied_cents = 50000 from public.credit_notes where job_id = tst.co_id('999', '31')) and (select (paid_cents, credited_cents) = (31000::bigint, 1000::bigint) from public.invoices where id = tst.co_id('999', 'b2'))" & pids+=($!)
 race invoice-then-refund "$(send 899) $(hold invoice-then-refund)" "$(give 899)" ok credit_note \
   "(select (refunded_cents, applied_cents, status) = (0::bigint, 50000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('899', '31')) and (select credited_cents = 50000 from public.invoices where id = tst.co_id('899', 'b2'))" & pids+=($!)
+# T802 (#5330): two phones ask for the signed copy's first link at one moment: one link, the second waits and gets the same
+copylink() { echo "select tst.co_as('897', '$1'); set role authenticated; select public.signed_change_order_link(tst.co_id('897', 'a1'), tst.co_id('897', '21')); reset role;"; }
+race copy-link-twice "$(copylink 11) $(hold copy-link-twice)" "$(copylink 12)" ok ok "(select count(*) = 1 from app.change_order_tokens where change_order_id = tst.co_id('897', 'a1'))" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118, T789, T790, T791, T798, T799 the races of a lead, its client, its visits and of a credit note: no deadlock ok'
+echo "T4841, T5118, T789, T790, T791, T798, T799, T802 the races of a lead, its client, its visits, of a credit note and of a signed copy's link: no deadlock ok"

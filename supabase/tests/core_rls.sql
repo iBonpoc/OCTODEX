@@ -4105,6 +4105,7 @@ begin
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
                         'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
+                        'signed_change_order_link(uuid,uuid)', 'signed_estimate_link(uuid,uuid)',  -- #5330
                         'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'credit_note_apply(uuid,uuid,bigint)',
                         'credit_note_auto(uuid,boolean)', 'credit_note_pay_back(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
                         'portal_decline_change_order(text,text)', 'revoke_change_order_link(uuid)', 'send_change_order(uuid)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
@@ -29383,5 +29384,339 @@ select tst.ok(tst.t799i(:'t799_co') = '(80000,50000,50000,30000,partially_paid,s
 select tst.ok(not has_function_privilege(r, 'app.credit_goes_to(public.credit_notes, uuid)', 'EXECUTE'), 'T799 credit_goes_to is closed to ' || r) from unnest(array['anon', 'authenticated']) r;
 rollback;
 \echo 'T799 what is not given back comes off the job''s next invoice ok'
+
+-- ---------------------------------------------------------------- T801: what is decided about a job's materials (spec 90 §3.11, §4.1, #5318)
+-- the office writes, the job's tech reads, sales / subcontractors / another tech / another company — nothing; one row per job, item and
+-- variant whatever is repeated and from how many phones; an order's line keeps its variant and pack through an older phone's save.
+begin;
+select tst.co_fix('801', false, 100000);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values
+  (tst.co_id('801', 'c1'), tst.co_id('801', '01'), 'material', 'T801 coil', 'ft', 0),
+  (tst.co_id('801', 'c2'), tst.co_id('801', '01'), 'material', 'T801 screw', 'ea', 0);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents)
+values (tst.co_id('801', 'cb'), 'cb000000-0000-0000-0000-000000000000', 'material', 'T801 B item', 'ea', 0);
+-- the save as PostgREST writes it: every column sent, on the key
+create function tst.t801_save(p_item text, p_value text, p_own numeric, p_skipped boolean default false, p_gone timestamptz default null, p_need numeric default 10)
+returns void language sql as $$
+  insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen, deleted_at)
+  values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', p_item), case when p_value = '' then '' else 'color' end, p_value, p_own, p_skipped, p_need, p_gone)
+  on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set
+    company_id = excluded.company_id, job_id = excluded.job_id, item_id = excluded.item_id, variant_attr = excluded.variant_attr, variant_value = excluded.variant_value,
+    own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at;
+$$;
+grant execute on function tst.t801_save(text, text, numeric, boolean, timestamptz, numeric) to authenticated;
+-- a first decision about a material (nothing to conflict with): the insert's own check, not the update's
+create function tst.t801_new() returns text language sql immutable as $$
+  select $q$insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty)
+           values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'c1'), 'color', 'green', 1)$q$::text;
+$$;
+grant execute on function tst.t801_new() to authenticated;
+
+select tst.co_as('801', '11'); set role authenticated;
+select tst.t801_save('c1', 'white', 7);
+select tst.t801_save('c1', 'white', 7);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 1, 'T801 the save repeated (a lost answer): one row');
+-- another phone, another person, the same material: the same row, the last one wins
+reset role; select tst.co_as('801', '12'); set role authenticated;
+select tst.t801_save('c1', 'white', 4);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 1
+          and (select own_qty = 4 and row_version = 3 and created_by = tst.co_id('801', '11') and updated_by = tst.co_id('801', '12') from public.job_materials),
+  'T801 two phones: one row, the last decision');
+-- no variant is a key too (null would let two in); another colour is another row
+select tst.t801_save('c2', '', 0, true);
+select tst.t801_save('c2', '', 0, true);
+select tst.t801_save('c1', 'bronze', 1);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 no variant twice — one row; another variant — its own');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id, own_qty) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'c2'), 1)$q$,
+  'T801 a plain second insert is refused');
+select tst.fails($q$select tst.t801_save('c1', 'White', 1)$q$, 'T801 «White» beside «white» is refused');
+select tst.fails($q$select tst.t801_save('c1', 'white', -1)$q$, 'T801 our own is never negative');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id, variant_attr) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'c2'), 'color')$q$,
+  'T801 a property without its value is refused');
+-- taken out and decided again: the same row back
+select tst.t801_save('c1', 'bronze', 1, false, now());
+select tst.ok(tst.cnt($q$select 1 from public.job_materials where deleted_at is null$q$) = 2, 'T801 taken out');
+select tst.t801_save('c1', 'bronze', 2);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials where deleted_at is null and variant_value = 'bronze' and own_qty = 2$q$) = 1
+          and tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 …and back, not a second row');
+-- a decision stays where it was made
+update public.job_materials set variant_value = 'black', item_id = tst.co_id('801', 'c2') where variant_value = 'bronze';
+select tst.ok(tst.cnt($q$select 1 from public.job_materials where variant_value = 'bronze'$q$) = 1, 'T801 a decision never moves to another material');
+select tst.blocked($q$delete from public.job_materials$q$, 'T801 no DELETE for the app');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values (tst.co_id('801', '01'), 'e1a00000-0000-0000-0000-000000000001', tst.co_id('801', 'c2'))$q$,
+  'T801 another company''s job');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
+  'T801 another company''s item');
+
+-- NaN is more than any number: the upper bounds keep it out
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 'NaN')$q$, '%violates check constraint%', 'T801 our own is a number, not NaN');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 1, false, null, 'NaN')$q$, '%violates check constraint%', 'T801 what was needed is a number, not NaN');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 1, false, null, 1000000001)$q$, '%violates check constraint%', 'T801 …and has an upper bound');
+-- who, when and which version are the server's: the app cannot name them, in a new row or in an old one
+select tst.fails_like(format('insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, %1$I) values (tst.co_id(%2$L, %3$L), tst.co_id(%2$L, %4$L), tst.co_id(%2$L, %5$L), %6$L, %7$L, %8$s)',
+                        c, '801', '01', '31', 'c1', 'color', 'green', v), 'permission denied%', 'T801 a new decision does not name ' || c),
+       tst.fails_like(format('update public.job_materials set %I = %s', c, v), 'permission denied%', 'T801 …nor does a change of one: ' || c)
+  from (values ('created_by', $v$tst.co_id('801', '15')$v$), ('updated_by', $v$tst.co_id('801', '15')$v$), ('created_at', $v$'2020-01-01'$v$),
+               ('updated_at', $v$'2020-01-01'$v$), ('row_version', '99')) x(c, v);
+select tst.ok((select own_qty = 4 and created_by = tst.co_id('801', '11') and row_version = 3 from public.job_materials where variant_value = 'white'), 'T801 …the row is as it was');
+
+-- an admin decides as the owner and the office do
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'admin' where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '16');
+set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
+select tst.co_as('801', '16'); set role authenticated;
+select tst.t801_save('c1', 'white', 5);
+select tst.ok((select own_qty = 5 and updated_by = tst.co_id('801', '16') from public.job_materials where variant_value = 'white'), 'T801 an admin decides');
+select tst.t801_save('c1', 'white', 4);
+-- a person of the office switched off, then taken out of the company: nothing, at once
+reset role;
+do $$
+declare r record;
+begin
+  for r in select * from (values ('disabled', 'disabled', null::timestamptz), ('deleted', 'deleted', now()), ('deleted_at', 'active', now())) v(how, st, gone) loop
+    set local session_replication_role = replica;
+    update public.memberships set status = r.st, deleted_at = r.gone where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '16');
+    set local session_replication_role = origin;
+    perform public.uuid_generate_v7();  -- the cached plans, as above
+    perform tst.co_as('801', '16');
+    set local role authenticated;
+    perform tst.ok(tst.cnt('select 1 from public.job_materials') = 0, 'T801 an admin who is ' || r.how || ' reads nothing');
+    perform tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing: ' || r.how);
+    perform tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision: ' || r.how);
+    perform tst.blocked('update public.job_materials set own_qty = 9', 'T801 …and changes nothing: ' || r.how);
+    reset role;
+  end loop;
+end $$;
+
+-- the tech: his job — reads, writes nothing
+reset role; select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 the job''s tech reads the decisions');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 the tech decides nothing');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
+select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
+-- taken off the visit (people change before it starts): not his job any more
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'scheduled' where id = tst.co_id('801', '41');
+set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
+select tst.co_as('801', '11');
+update public.visit_assignees set deleted_at = now() where visit_id = tst.co_id('801', '41') and user_id = tst.co_id('801', '13');
+select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech taken off the visit reads nothing');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing');
+reset role; select tst.co_as('801', '11');
+update public.visit_assignees set deleted_at = null where visit_id = tst.co_id('801', '41') and user_id = tst.co_id('801', '13');
+select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 put back on it — reads again');
+-- not his job, sales: nothing
+reset role; select tst.co_as('801', '14'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech who is not on the job reads nothing');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
+reset role; select tst.co_as('801', '15'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 sales reads nothing');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …and writes nothing');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
+select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
+reset role;
+-- the same person on the job as a subcontractor: nothing
+set session_replication_role = replica;
+update public.memberships set role = 'subcontractor' where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '13');
+set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
+select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a subcontractor on the job reads nothing');
+reset role;
+-- another company's owner
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 another company reads nothing');
+select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 …cannot write into it');
+select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor make a new decision there');
+select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …cannot change it');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values ('cb000000-0000-0000-0000-000000000000', tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
+  'T801 …nor point its own row at that job');
+reset role;
+select tst.ok((select own_qty = 4 from public.job_materials where company_id = tst.co_id('801', '01') and variant_value = 'white'), 'T801 the decision is untouched after all of them');
+select tst.ok(not has_table_privilege('anon', 'public.job_materials', 'select, insert, update, delete')
+          and (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.job_materials'::regclass), 'T801 closed to anon, RLS forced');
+
+-- the lines of an order: the snapshot, and an older phone's save that does not name it
+select tst.co_as('801', '12'); set role authenticated;
+insert into public.purchase_orders (id, company_id, job_id) values (tst.co_id('801', '71'), tst.co_id('801', '01'), tst.co_id('801', '31'));
+insert into public.purchase_order_lines (id, company_id, po_id, catalog_item_id, name, qty, unit, variant_attr, variant_value, pack_size)
+values (tst.co_id('801', '72'), tst.co_id('801', '01'), tst.co_id('801', '71'), tst.co_id('801', 'c1'), 'T801 coil · white', 2, 'roll', 'color', 'white', 50);
+insert into public.purchase_order_lines (id, company_id, po_id, position, catalog_item_id, name, qty, unit)
+values (tst.co_id('801', '72'), tst.co_id('801', '01'), tst.co_id('801', '71'), 0, tst.co_id('801', 'c1'), 'T801 coil · white', 3, 'roll')
+on conflict (id) do update set company_id = excluded.company_id, po_id = excluded.po_id, position = excluded.position, catalog_item_id = excluded.catalog_item_id,
+  name = excluded.name, qty = excluded.qty, unit = excluded.unit;
+select tst.ok((select qty = 3 and variant_attr = 'color' and variant_value = 'white' and pack_size = 50 from public.purchase_order_lines where id = tst.co_id('801', '72')),
+  'T801 an older phone''s save changes the quantity and keeps the variant and the pack');
+select tst.fails_like($q$update public.purchase_order_lines set pack_size = 'NaN' where id = tst.co_id('801', '72')$q$, '%violates check constraint%', 'T801 a pack is a number, not NaN');
+select tst.fails_like($q$update public.purchase_order_lines set variant_value = null where id = tst.co_id('801', '72')$q$, '%violates check constraint%', 'T801 a line''s variant is not left without its value');
+select tst.fails_like($q$insert into public.purchase_order_lines (company_id, po_id, name, qty, unit, variant_attr) values (tst.co_id('801', '01'), tst.co_id('801', '71'), 'T801 half', 1, 'ea', 'color')$q$,
+  '%violates check constraint%', 'T801 …nor made with half of one');
+update public.purchase_order_lines set variant_attr = null, variant_value = null where id = tst.co_id('801', '72');
+select tst.ok((select variant_attr is null and variant_value is null from public.purchase_order_lines where id = tst.co_id('801', '72')), 'T801 …both off is fine');
+select tst.fails($q$update public.purchase_order_lines set pack_size = 0 where id = tst.co_id('801', '72')$q$, 'T801 a pack is more than nothing');
+reset role;
+rollback;
+\echo 'T801 decisions about a job''s materials: one row, who reads and writes; the order line keeps its variant ok'
+
+-- ======================================================================================================================
+-- T802 (#5330, migration 20261226300000): the client's copy of what they signed — a link also when it was signed on site and
+-- never sent. The office side only; the client the phone names is the document's; a link the office closed stays closed.
+begin;
+select tst.co_fix('802', true, 120000);
+select tst.co_fix('803', true, 120000);
+insert into public.customers (id, company_id, display_name) values (tst.co_id('802', '29'), tst.co_id('802', '01'), 'T802 Other');
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('802', 'a1'), tst.co_id('802', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+select public.change_order_save(tst.co_id('802', 'a2'), tst.co_id('802', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) is null, 'T802 a draft: no signed copy');
+select public.change_order_approve(tst.co_id('802', 'a1'), 'on_site', '<svg>s</svg>', true, 500);
+select public.change_order_approve(tst.co_id('802', 'a2'), 'manual', null, false, 700);
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a2'), tst.co_id('802', '21')) is null, 'T802 agreed by word: no signed copy');
+-- who does not get it, before a link exists: nothing is made either
+reset role; select tst.co_as('802', '13'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) is null, 'T802 the tech on the job: no link (#5146)');
+reset role; select tst.co_as('802', '14'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, tst.co_id('802', 'a1'), tst.co_id('802', '21'))) = '42501 ', 'T802 a tech not on the job');
+reset role; select tst.co_as('802', '16'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, tst.co_id('802', 'a1'), tst.co_id('802', '21'))) = '42501 ', 'T802 sales not on the deal');
+reset role; select tst.co_as('803', '11'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, tst.co_id('802', 'a1'), tst.co_id('802', '21'))) = '42501 '
+              and tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, gen_random_uuid(), tst.co_id('802', '21'))) = '42501 ',
+              'T802 another company and no such change order: the same refusal');
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, tst.co_id('802', 'a1'), tst.co_id('802', '29'))) = '22023 change_order_client_changed'
+              and tst.co_err(format($q$select public.signed_change_order_link(%L, null)$q$, tst.co_id('802', 'a1'))) = '22023 change_order_client_changed',
+              'T802 another client or none named: refused');
+reset role;
+select tst.ok(not exists (select 1 from app.change_order_tokens where company_id = tst.co_id('802', '01')), 'T802 no refusal and no null left a link behind');
+-- the salesman of the deal gets it; the office — the same one; the client opens the signed document by it
+reset role; select tst.co_as('802', '15'); set role authenticated;
+select public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) as t802_tok \gset
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(char_length(:'t802_tok') = 48 and public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) = :'t802_tok',
+              'T802 signed on site, never sent: a link; again — the same one');
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_change_order(:'t802_tok') as t802_p \gset
+select tst.ok(:'t802_p'::jsonb ->> 'status' = 'approved' and (:'t802_p'::jsonb ->> 'signed')::boolean and (:'t802_p'::jsonb ->> 'amount_cents')::bigint = 500,
+              'T802 the client opens the signed change order');
+-- a closed job: the page is open, so is the link; a cancelled one: neither
+reset role; set session_replication_role = replica; update public.jobs set status = 'closed' where id = tst.co_id('802', '31'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) = :'t802_tok', 'T802 a closed job: the link');
+reset role; set session_replication_role = replica; update public.jobs set status = 'cancelled' where id = tst.co_id('802', '31'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) is null, 'T802 a cancelled job: no link');
+reset role; set session_replication_role = replica; update public.jobs set status = 'scheduled' where id = tst.co_id('802', '31'); set session_replication_role = origin;
+-- the office ends the link: the old one is dead for good, the salesman does not open it again, the office does — by a new one
+select tst.co_as('802', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('802', 'a1'));
+reset role; select tst.co_as('802', '15'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) is null, 'T802 closed by the office: the salesman does not open it again');
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) as t802_tok2 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(:'t802_tok2' <> :'t802_tok' and public.portal_change_order(:'t802_tok') ->> 'status' = 'revoked'
+              and public.portal_change_order(:'t802_tok2') ->> 'status' = 'approved', 'T802 the office: a new link, the old one stays dead');
+-- a client merged into this one is the same person
+reset role; set session_replication_role = replica; update public.customers set merged_into_customer_id = tst.co_id('802', '21'), deleted_at = now() where id = tst.co_id('802', '29'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '29')) = :'t802_tok2', 'T802 the client merged into this one: the link');
+reset role; set session_replication_role = replica; update public.customers set merged_into_customer_id = null, deleted_at = null where id = tst.co_id('802', '29'); set session_replication_role = origin;
+select tst.ok((select count(*) = 2 and bool_and(position(:'t802_tok' in body || meta::text) = 0 and position(:'t802_tok2' in body || meta::text) = 0)
+                 from public.activities where subject_id = tst.co_id('802', '31') and body = 'change_order_copy_link'),
+              'T802 the journal: a line for each new link, never the link itself');
+-- agreed by word, the link closed, THEN signed on site: closed before the signature — the salesman gets the copy
+select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('802', 'a3'), tst.co_id('802', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
+select public.send_change_order(tst.co_id('802', 'a3')) ->> 'token' as t802_a3 \gset
+select public.change_order_approve(tst.co_id('802', 'a3'), 'manual', null, false, 900);
+select public.revoke_change_order_link(tst.co_id('802', 'a3'));
+reset role; set session_replication_role = replica;   -- one transaction has one now(): the hours apart are set by hand
+update public.change_orders set approved_at = now() - interval '2 hours' where id = tst.co_id('802', 'a3');
+update app.change_order_tokens set revoked_at = now() - interval '1 hour' where change_order_id = tst.co_id('802', 'a3');
+set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('802', 'a3'), 'on_site', '<svg>s</svg>', true, 900);
+reset role; select tst.co_as('802', '15'); set role authenticated;
+select tst.ok(char_length(public.signed_change_order_link(tst.co_id('802', 'a3'), tst.co_id('802', '21'))) = 48, 'T802 the link closed before the signature: the salesman gets a new one');
+-- sent, then signed: the link the client already has, nothing new
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('802', 'a4'), tst.co_id('802', '31'), tst.co_doc(tst.co_line('a', '1', 300)), null, 300);
+select public.send_change_order(tst.co_id('802', 'a4')) ->> 'token' as t802_a4 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t802_a4', '<svg>s</svg>', true, 300);
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a4'), tst.co_id('802', '21')) = :'t802_a4', 'T802 signed by the link: the same link');
+-- a deleted change order: 42501; a deleted job: neither a link
+reset role; set session_replication_role = replica;
+update public.change_orders set deleted_at = now() where id = tst.co_id('802', 'a4');
+update public.jobs set deleted_at = now() where id = tst.co_id('802', '31');
+set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, tst.co_id('802', 'a4'), tst.co_id('802', '21'))) = '42501 ', 'T802 a deleted change order: 42501');
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) is null, 'T802 a deleted job: no link');
+reset role; set session_replication_role = replica; update public.jobs set deleted_at = null where id = tst.co_id('802', '31'); set session_replication_role = origin;
+-- the estimate
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21')) is null, 'T802 an estimate not signed: no signed copy');
+reset role;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, null)$q$, tst.co_id('802', '51'))) = '22023 estimate_client_changed', 'T802 an estimate: no client named — refused');
+reset role; set session_replication_role = replica; update public.estimates set status = 'sent' where id = tst.co_id('802', '51'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21')) is null, 'T802 an estimate sent, not signed: no signed copy');
+reset role;
+-- no door makes this state (a signature is refused on a revoked link): the guard for a mark left behind, set here by hand
+set session_replication_role = replica;
+update public.estimates set status = 'awaiting_countersign', link_revoked_at = now() where id = tst.co_id('802', '51');
+set session_replication_role = origin;
+select tst.co_as('802', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, %L)$q$, tst.co_id('802', '51'), tst.co_id('802', '21'))) = '42501 ', 'T802 an estimate: not a technician');
+reset role; select tst.co_as('802', '16'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, %L)$q$, tst.co_id('802', '51'), tst.co_id('802', '21'))) = '42501 ', 'T802 an estimate: not another''s salesman');
+reset role; select tst.co_as('803', '11'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, %L)$q$, tst.co_id('802', '51'), tst.co_id('802', '21'))) = '42501 ', 'T802 an estimate: not another company');
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, %L)$q$, tst.co_id('802', '51'), tst.co_id('802', '29'))) = '22023 estimate_client_changed',
+              'T802 an estimate: another client named — refused');
+reset role;
+select tst.ok(not exists (select 1 from app.estimate_tokens where company_id = tst.co_id('802', '01')), 'T802 an estimate: no refusal left a link behind');
+select tst.co_as('802', '15'); set role authenticated;
+select public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21')) as t802_e \gset
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(char_length(:'t802_e') = 48 and public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21')) = :'t802_e',
+              'T802 an estimate signed on site: a link; again — the same one');
+reset role;
+select tst.ok((select status = 'awaiting_countersign' and app.estimate_link_open(e) from public.estimates e where e.id = tst.co_id('802', '51')),
+              'T802 the page is open by it, the status stays');
+select tst.ok((select count(*) = 1 and bool_and(position(:'t802_e' in body || meta::text) = 0) from public.activities where subject_id = tst.co_id('802', '51') and body = 'signed copy link'),
+              'T802 the journal: one line for the new link, never the link itself');
+-- both signed; a new link in place of the old one; the client merged into this one; a deleted estimate
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('802', '51');
+update public.customers set merged_into_customer_id = tst.co_id('802', '21'), deleted_at = now() where id = tst.co_id('802', '29');
+set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select public.reissue_estimate_link(tst.co_id('802', '51')) as t802_e2 \gset
+select tst.ok(:'t802_e2' <> :'t802_e' and public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '29')) = :'t802_e2',
+              'T802 an approved estimate: the reissued link, also for the client merged into this one');
+reset role; delete from app.estimate_tokens where estimate_id = tst.co_id('802', '51');
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(char_length(public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21'))) = 48, 'T802 an approved estimate without a link: its first one');
+reset role; set session_replication_role = replica; update public.estimates set deleted_at = now() where id = tst.co_id('802', '51'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, %L)$q$, tst.co_id('802', '51'), tst.co_id('802', '21'))) = '42501 ', 'T802 a deleted estimate: the same refusal');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.signed_estimate_link(uuid,uuid)', 'execute')
+              and not has_function_privilege('anon', 'public.signed_change_order_link(uuid,uuid)', 'execute'), 'T802 anon calls neither (rule 18)');
+rollback;
+\echo 'T802 the client''s copy of what they signed ok'
 
 \echo 'ALL TESTS PASSED'

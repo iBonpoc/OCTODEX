@@ -107,6 +107,16 @@ describe("optionProfit: lines without a price, with a minus, being typed", () =>
     const o = option([line({ id: "a", unitPriceCents: 100000 }), line({ id: "m", unitPriceCents: -20000 })]);
     expect(optionProfit(o, settings()).total).toEqual({ netCents: 0, costCents: 0, profitCents: 0, marginPct: null, markupPct: null, known: 0, counted: 2 });
   });
+  it("a section where only a discount row is known says so: its minus is the discount, not a loss; the sums still agree", () => {
+    const o = option(
+      [line({ id: "a", unitPriceCents: 100000, unitCostCents: 60000, sectionId: "s" }), line({ id: "b", unitPriceCents: 10000, sectionId: "z" }), line({ id: "d", unitPriceCents: -2000, sectionId: "z" })],
+      [{ id: "s" }, { id: "z" }],
+    );
+    const r = optionProfit(o, settings());
+    expect(r.bySection.z).toMatchObject({ netCents: -2000, known: 1, counted: 2, discountOnly: true });
+    expect([r.bySection.s!.discountOnly, r.total.discountOnly]).toEqual([undefined, undefined]);
+    expectSums(r, ["s", "z"]);
+  });
   it("a quantity still being typed: the line is not known, the rest is counted, no error", () => {
     const a = line({ id: "a", unitCostCents: 6000 });
     const want = optionProfit(option([a]), settings({ discount: pct("0.1") })).total;

@@ -278,7 +278,7 @@ export function changeHref(op: Op): string {
     case "job.create": return `/client/${op.customerId}`;
     case "customer.create": return "/clients";
     case "job.category": case "job.complete": case "job.update": case "job.tags": return `/job/${op.id}`;
-    case "job.schedule": return `/job/${op.jobId}`;
+    case "job.schedule": case "job.material": return `/job/${op.jobId}`;
     case "jobLine.save": return `/job/${op.line.jobId}`;
     case "visit.step": case "visit.checklist": case "chk.item.set": case "chk.item.edit": case "chk.item.remove": case "chk.visit.review": case "chk.visit.mins":
     case "visit.sign": case "visit.inspection": case "visit.cancel": case "visit.noShow": case "visit.reschedule": case "visit.assign": case "photo.add": case "photo.retry":
