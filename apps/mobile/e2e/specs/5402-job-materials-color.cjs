@@ -50,6 +50,8 @@ exports.run = async (h) => {
   await tid("po-line-0").waitFor({ timeout: 5000 });
   const at = o.lines.slice().sort((a, b) => a.position - b.position).findIndex((l) => l.catalogItemId === "cat-bracket");
   await tid(`po-line-${at}-color`).waitFor({ timeout: 5000 });
+  await tid(`po-line-${at}-color`).scrollIntoViewIfNeeded();
+  await p.waitForTimeout(700);
   await h.shot("color-draft");
   h.expect(/Открыть смету/.test(await tid(`po-line-${at}-color`).innerText()), "the need has no colour: chosen in the estimate, not on the line");
   await tid("po-send").locator('[role="button"]').first().click();
