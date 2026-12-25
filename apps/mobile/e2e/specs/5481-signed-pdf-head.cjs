@@ -71,7 +71,7 @@ exports.run = async (h) => {
   await tid("portal-pdf").waitFor({ timeout: 8000 });
   const page = await h.text();
   h.expect(page.includes("Today Co 5481") && !page.includes("Kept Gutters 5481"), "the client's page itself: today's company");
-  prints(await doc(() => tid("portal-pdf").click()), KEPT, TODAY, "the client's page: the PDF of that day");
+  prints(await doc(() => tid("portal-pdf").getByRole("button").click()), KEPT, TODAY, "the client's page: the PDF of that day");
   prints(await changeOrderPdf(), KEPT, TODAY, "the office, the signed change order: the head of that day");
   await h.shot("change-order");
 

@@ -428,7 +428,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
       )}
       {view || !portalHasPdf(data.status) ? null : (
         <View testID="portal-pdf">
-          <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full onPress={pdf} testID="portal-pdf" />
+          <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full onPress={pdf} />
         </View>
       )}
       <SimulatedCheckout

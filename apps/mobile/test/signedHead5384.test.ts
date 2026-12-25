@@ -19,8 +19,12 @@ function builder(answer: (sel: string) => unknown) {
   return b;
 }
 let code = "42703";
-/** what is not asked for is not given */
-const bare = ({ signed_copy: _a, company: _b, property: _c, ...r }: Record<string, unknown>) => r;
+/** a row as PostgREST gives it: only the columns asked for; «name:col->key» — a part of a jsonb column under its own name */
+const asked = (r: Record<string, unknown>, sel: string) =>
+  Object.fromEntries(sel.split(",").map((c) => c.trim()).map((c) => {
+    const part = /^(\w+):(\w+)->(\w+)$/.exec(c);
+    return part ? [part[1]!, (r[part[2]!] as Record<string, unknown> | null | undefined)?.[part[3]!] ?? null] : [c, r[c] ?? null];
+  }));
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 vi.mock("expo-print", () => ({}));
 vi.mock("expo-sharing", () => ({}));
@@ -30,7 +34,7 @@ vi.mock("../src/cloud/client", () => ({
     from: (t: string) =>
       builder((sel) => {
         (cols[t] ??= []).push(sel);
-        return /approvals$/.test(t) && missing?.test(sel) ? { data: null, error: { message: "column does not exist", code } } : { data: (rows[t] ?? []).map((r) => (/approvals$/.test(t) && !/signed_copy/.test(sel) ? bare(r) : r)), error: null };
+        return /approvals$/.test(t) && missing?.test(sel) ? { data: null, error: { message: "column does not exist", code } } : { data: (rows[t] ?? []).map((r) => (/approvals$/.test(t) ? asked(r, sel) : r)), error: null };
       }),
     rpc: (fn: string) => builder(() => ({ data: fn === "sales_change_order_signatures" ? reader : [], error: null })),
   },
@@ -40,6 +44,8 @@ import { signedHeadFrom } from "../src/cloud/signedHead";
 import { loadCompanyDB } from "../src/cloud/repo";
 import { changeOrderHtml } from "../src/features/docPdf";
 import { estimateFileName, estimateHtml } from "../src/features/estimatePdf";
+import { withoutTechPrices } from "../src/data/techCache";
+import { clientSigned, reopened } from "../src/features/estimateSign";
 import type { DB, EstimateDoc } from "../src/data/types";
 import { DEFAULT_TAX } from "@octo/estimating-engine";
 
@@ -87,7 +93,7 @@ beforeEach(() => {
   rows.estimate_approvals = [{ ...approval, signed_copy: signedCopy }];
   rows.jobs = [{ id: "j-1", customer_id: "c-1", property_id: "pr-1", estimate_id: "e-1", title: "Today title", status: "scheduled", contract_total_cents: 15000, created_by: ME }];
   rows.change_orders = [{ id: "co-a", job_id: "j-1", number: "CO-0001", seq: 1, amount_cents: 1000, tax_cents: 0, status: "approved", approval_method: "on_site", approved_at: "2026-12-11T20:00:00Z", doc: { lines: [{ id: "x", name: "Board", quantity: "1", unitPriceCents: 1000 }] } }];
-  rows.change_order_approvals = [{ id: "ca-1", change_order_id: "co-a", channel: "on_site", signer_name: "Ann Kept", ...coCopy }];
+  rows.change_order_approvals = [{ id: "ca-1", change_order_id: "co-a", channel: "on_site", signer_name: "Ann Kept", signed_copy: coCopy }];
   reader = [{ id: "co-a", channel: "on_site", paper: coCopy }];
 });
 
@@ -118,6 +124,31 @@ describe("unit:signedHead5384 — the estimate", () => {
     rows.estimates![0]!.status = "draft";
     has((await office()).html, ["Today Gutters"], ["Kept Gutters", "7 Kept Ave"]);
   });
+  it("С4 signed again: the head of the new signature — or none when it has none, never the old one's; the company's own row is not it", async () => {
+    const again = { ...approval, id: "a-2", signed_at: "2026-12-20T04:30:00Z", signed_copy: { ...signedCopy, title: "Second title", company: { ...company, name: "Second Gutters" } } };
+    const theirs = { ...approval, id: "a-3", party: "contractor", signed_at: "2026-12-21T04:30:00Z", signer_user_id: ME };
+    for (const both of [[{ ...approval, signed_copy: signedCopy }, again, theirs], [theirs, again, { ...approval, signed_copy: signedCopy }]]) {
+      rows.estimate_approvals = both;
+      has((await office()).html, ["Second Gutters", "Second title"], ["Kept Gutters", "Kept title", "Today Gutters"]);
+      rows.estimate_approvals = both.map((a) => (a.id === "a-2" ? { ...a, signed_copy: null } : a));
+      has((await office()).html, ["Today Gutters"], ["Kept Gutters", "Second Gutters"]);
+    }
+  });
+  it("С4 on the phone, no network: opened again and signed anew — nothing of the old head", async () => {
+    const db = await load();
+    const id = db.estimates[0]!.id;
+    const waiting = { ...db, estimates: db.estimates.map((e) => ({ ...e, status: "awaiting_countersign" as const, countersign: undefined })) };
+    expect(waiting.estimates[0]!.approval!.signedHead).toBeTruthy();
+    const again = clientSigned(reopened(waiting, id), id, { optionId: "o-1", addonIds: [], signerName: "Ann Again", signature: "M2 2 L9 9", channel: "on_site" }, { jobId: "j-9", invoiceId: "i-9" }, "2026-12-20T04:30:00Z", "tok");
+    expect(again.estimates[0]!.approval!.signerName).toBe("Ann Again");
+    has(estimateHtml(asSigned(portalFromEstimate(again, again.estimates[0]!, "x")), { lang: "en" }), ["Today Gutters", "Ann Again"], ["Kept Gutters"]);
+  });
+  it("С5 an office person made a technician: the head leaves the phone with the prices", async () => {
+    const db = await load();
+    const tech = withoutTechPrices({ ...db, estimates: db.estimates.map((e) => ({ ...e, createdBy: "u-2" })) }, "tech");
+    expect([db.estimates[0]!.approval!.signedHead, db.changeOrders![0]!.signedHead].every(Boolean)).toBe(true);
+    expect([tech.estimates[0]!.approval!.signedHead, tech.changeOrders![0]!.signedHead]).toEqual([undefined, undefined]);
+  });
   it("С7 a server before the migration: read without the column; another failure fails the load", async () => {
     missing = /signed_copy/;
     has((await office()).html, ["Today Gutters"], ["Kept Gutters"]);
@@ -131,18 +162,23 @@ describe("unit:signedHead5384 — the change order", () => {
   it("С2 the office: the letterhead, the place, the job, the name and the language of the day it was signed", async () => {
     has(coPdf(await load()), ["Kept CO Company", "9 Old St", "7654321", "7 Kept Ave", "Kept job", "Ann Kept", '<html lang="en">', "TODAY", "bob@today.test"], TODAY);
   });
+  it("С2 the day it was signed — by the clock of the company then, as on the client's copy, not by today's", async () => {
+    rows.change_orders![0]!.approved_at = "2026-12-12T05:30:00Z";
+    rows.change_order_approvals![0]!.signed_copy = { ...coCopy, company: { ...coCopy.company, timezone: "Asia/Tokyo" } };
+    has(coPdf(await load()), ["12/12/2026"], ["12/11/2026"]);
+  });
   it("С2 the salesman: the same head from his reader; the client's name is of today", async () => {
     has(coPdf(await load("sales")), ["Kept CO Company", "7 Kept Ave", "Kept job", "Bob Today", '<html lang="en">'], ["Today Gutters", "12 Today Ave", "Today title"]);
   });
   it("С3 by word, signed before it was kept, an older server — today's cards", async () => {
-    rows.change_order_approvals = [{ id: "ca-1", change_order_id: "co-a", channel: "on_site", signer_name: "Ann Kept", company: null, property: null, job_title: null, doc_language: null }];
+    rows.change_order_approvals = [{ id: "ca-1", change_order_id: "co-a", channel: "on_site", signer_name: "Ann Kept" }];
     has(coPdf(await load()), ["Today Gutters", "12 Today Ave", "Bob Today", '<html lang="es">'], ["Kept", "7 Kept Ave"]);
     reader = [{ id: "co-a", channel: "on_site" }];
     const sales = await load("sales");
     expect(sales.changeOrders![0]!.signed).toBe(true);
     has(coPdf(sales), ["Today Gutters"], ["Kept"]);
     missing = /signed_copy/;
-    rows.change_order_approvals = [{ id: "ca-1", change_order_id: "co-a", channel: "on_site", signer_name: "Ann Kept", ...coCopy }];
+    rows.change_order_approvals = [{ id: "ca-1", change_order_id: "co-a", channel: "on_site", signer_name: "Ann Kept", signed_copy: coCopy }];
     const db = await load();
     expect(db.changeOrders![0]!.signed).toBe(true);
     has(coPdf(db), ["Today Gutters"], ["Kept"]);
