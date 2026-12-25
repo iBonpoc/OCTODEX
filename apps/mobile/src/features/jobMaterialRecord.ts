@@ -28,7 +28,7 @@ export interface Decision {
   skipped: boolean;
   needSeen: string;
   /** the answer about the earlier orders (types.ts JobMaterial.ordered) */
-  ordered?: { qty: string; lineIds: ID[] };
+  ordered?: { qty: string; basis: string };
   from: JobMaterial[];
 }
 
@@ -51,7 +51,7 @@ export function decisionsOf(db: Pick<DB, "jobMaterials" | "catalog">, jobId: ID)
     const said = from.flatMap((m) => (m.ordered ? [m.ordered] : []));
     return [k, {
       ownQty: sumQty(open.map((m) => m.ownQty)), skipped: !open.length, needSeen: sumQty(from.map((m) => m.needSeen)),
-      ...(said.length ? { ordered: { qty: sumQty(said.map((x) => x.qty)), lineIds: [...new Set(said.flatMap((x) => x.lineIds))] } } : {}), from,
+      ...(said.length ? { ordered: { qty: sumQty(said.map((x) => x.qty)), basis: [...new Set(said.flatMap((x) => x.basis.split(",")))].sort().join() } } : {}), from,
     }];
   }));
 }
@@ -61,12 +61,14 @@ export const jobMaterialToRow = (m: JobMaterial, companyId: string, gone: string
   company_id: companyId, job_id: m.jobId, item_id: m.catalogItemId, variant_attr: m.variant?.attr ?? "", variant_value: m.variant?.value ?? "",
   own_qty: m.ownQty, skipped: m.skipped, need_seen: m.needSeen, deleted_at: gone,
   // only an answer this phone knows: a copy without one never clears another phone's
-  ...(m.ordered ? { ordered_qty: m.ordered.qty, ordered_line_ids: m.ordered.lineIds } : {}),
+  ...(m.ordered ? { ordered_qty: m.ordered.qty, ordered_basis: m.ordered.basis } : {}),
 });
 /** the columns of 20261226340000 — a server before it has none */
-export const JOB_MATERIAL_ANSWER = ["ordered_qty", "ordered_line_ids"] as const;
-/** how many lines one answer may name (the server's check) */
-export const ANSWER_LINES_MAX = 200;
+export const JOB_MATERIAL_ANSWER = ["ordered_qty", "ordered_basis"] as const;
+/** what an answer is about: the unclear lines and how much is in each, «id:quantity», sorted — any change of either asks again */
+export const answerBasis = (lines: readonly { id: ID; qty: string }[]): string => lines.map((l) => `${l.id}:${Number(l.qty)}`).sort().join();
+/** the longest one the server takes (about 170 lines); longer — the answer is not kept */
+export const BASIS_MAX = 8000;
 /** the columns of the upsert's key */
 export const JOB_MATERIAL_KEY = "company_id,job_id,item_id,variant_attr,variant_value";
 export const JOB_MATERIAL_COLS = "id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen";
@@ -78,7 +80,7 @@ export function jobMaterialFromRow(r: Record<string, unknown>): JobMaterial {
   return {
     id: jobMaterialId(jobId, catalogItemId, variant), jobId, catalogItemId, ...(variant ? { variant } : {}),
     ownQty: String(Number(r.own_qty ?? 0)), skipped: r.skipped === true, needSeen: String(Number(r.need_seen ?? 0)),
-    ...(r.ordered_qty !== null && r.ordered_qty !== undefined && Array.isArray(r.ordered_line_ids)
-      ? { ordered: { qty: String(Number(r.ordered_qty)), lineIds: r.ordered_line_ids.map(String) } } : {}),
+    ...(r.ordered_qty !== null && r.ordered_qty !== undefined && typeof r.ordered_basis === "string"
+      ? { ordered: { qty: String(Number(r.ordered_qty)), basis: r.ordered_basis } } : {}),
   };
 }

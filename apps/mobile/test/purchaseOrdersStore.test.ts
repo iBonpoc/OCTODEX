@@ -28,7 +28,7 @@ const deferred = <T,>(): Deferred<T> => {
   const promise = new Promise<T>((a) => (resolve = a));
   return { promise, resolve };
 };
-const server = { loads: [] as Deferred<unknown>[], sends: [] as { op: { k: string } & Record<string, unknown>; d: Deferred<void> }[] };
+const server = { loads: [] as Deferred<unknown>[], sends: [] as { op: { k: string } & Record<string, unknown>; d: Deferred<unknown> }[] };
 vi.mock("@/cloud/repo", async (orig) => ({
   ...(await orig<object>()),
   loadCompanyDB: () => {
@@ -40,7 +40,7 @@ vi.mock("@/cloud/repo", async (orig) => ({
 vi.mock("@/cloud/ops", async (orig) => ({
   ...(await orig<object>()),
   applyOp: (op: { k: string }) => {
-    const d = deferred<void>();
+    const d = deferred<unknown>();
     server.sends.push({ op: op as { k: string } & Record<string, unknown>, d });
     return d.promise;
   },
@@ -63,7 +63,7 @@ type Value = {
   mode: string;
   refresh: () => Promise<void>;
   setOnline: (on: boolean) => void;
-  makeJobOrders: (jobId: string) => { ids: string[]; made: number; updated: number; waits: string[]; undo: () => boolean | undefined };
+  makeJobOrders: (jobId: string) => { ids: string[]; made: number; updated: number; waits: string[]; reason?: string; undo: () => boolean | undefined };
   syncJobDrafts: (jobId: string) => { ok: true; updated: number; gone: string[]; undo: () => boolean | undefined } | { ok: false; reason: string };
   settleDraftLine: (orderId: string, lineId: string, how: "update" | "keep") => { ok: boolean; reason?: string };
   answerEarlierOrders: (jobId: string, what: { catalogItemId: string }, qty: string) => { ok: boolean; reason?: string };
@@ -84,7 +84,7 @@ const tick = async () => {
 const drain = async () => {
   for (let i = 0; i < 4; i++) {
     await tick();
-    server.sends.forEach((x) => x.d.resolve());
+    server.sends.forEach((x) => x.d.resolve(undefined));
   }
   await tick();
 };
@@ -456,7 +456,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     expect(orders(r)[0]!.lines).toMatchObject([{ qty: "1", bomQty: "15" }]);
     await drain();
-    expect(server.sends[0]!.op).toMatchObject({ k: "job.material", save: { ownQty: "0", ordered: { qty: "50", lineIds: [old.lines[0]!.id] } } });
+    expect(server.sends[0]!.op).toMatchObject({ k: "job.material", save: { ownQty: "0", ordered: { qty: "50", basis: `${old.lines[0]!.id}:1` } } });
   }, 30000);
   it("PR 90-3: the drafts are left as they are: the tech, an older server, no estimate here, the job is done", async () => {
     const db = company();
@@ -474,5 +474,41 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
       root?.unmount();
       root = null;
     }
+  });
+
+  it("№2: the app's own change sends only the line it changed; the server's draft is another — read, and counted again from it; three times at most", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await drain();
+    server.sends.length = 0;
+    const mine = orders(r)[0]!;
+    const tape = { id: "00000000-0000-4000-8000-0000000007f5", position: 1, name: "Tape (test)", qty: "3", unit: "ea", receivedQty: "0", checkPack: true };
+    const theirs = { ...mine, rowVersion: 7, lines: [mine.lines[0]!, tape] };
+    const own = [{ id: `${JOB}|${ITEM}`, jobId: JOB, catalogItemId: ITEM, ownQty: "20", skipped: false, needSeen: "65" }];
+    valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" });
+    await tick();
+    server.sends.shift()!.d.resolve(undefined); // the decision
+    await settle();
+    for (let i = 1; i <= 3; i++) {
+      await tick();
+      const [s] = server.sends.splice(0);
+      expect(s!.op, `try ${i}`).toMatchObject({ k: "po.save", auto: { jobId: JOB, lines: [mine.lines[0]!.id], seen: [{ qty: "2" }] } });
+      if (i > 1) expect((s!.op.order as PurchaseOrder).rowVersion).toBe(8);
+      s!.d.resolve({ recount: { jobId: JOB } });
+      await tick();
+      server.loads.splice(0).forEach((d) => d.resolve({ ...company(), purchaseOrders: [theirs], jobMaterials: own }));
+      await settle();
+    }
+    await tick();
+    expect(server.sends).toEqual([]);
+    expect(orders(r)[0]!.lines.map((l) => [l.name, l.qty])).toEqual([[mine.lines[0]!.name, "2"], ["Tape (test)", "3"]]);
+  }, 60000);
+  it("№11: the need cannot be told: no new draft, and why; the drafts there are can be opened", async () => {
+    const e = company().estimates[0]!;
+    const two = { ...e, approval: undefined, doc: { ...e.doc!, options: [e.doc!.options[0]!, { ...e.doc!.options[0]!, id: "o2" }] } } as Estimate;
+    const r = await signedIn({ estimates: [two] });
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [], made: 0, updated: 0, reason: "need_unknown" });
+    await settle();
+    expect(orders(r)).toEqual([]);
   });
 });

@@ -929,6 +929,8 @@ export interface PurchaseOrderLine {
   variant?: { attr: string; value: string };
   /** #5318: the item's unit in one pack WHEN ORDERED (the price list may change after); absent — not known («check the pack», an older line) */
   packSize?: string;
+  /** #5318: the item's own unit WHEN ORDERED: the item counted in «ft» now says nothing about 2 boxes of 50 «pc»; absent — not known */
+  itemUnit?: string;
 }
 /**
  * #5318 (spec 90 §4.1): what a person decided about a material of a job. One per job + item + variant — `id` is that key
@@ -946,8 +948,9 @@ export interface JobMaterial {
   /** how much the job needed when it was decided */
   needSeen: string;
   /** #5318 PR 90-3: the answer about the earlier orders whose lines do not say how much they are of: `qty` of this material (the item's unit)
-   *  is in them, all together; "0" — do not count them. Holds for exactly these lines; absent — not answered */
-  ordered?: { qty: string; lineIds: ID[] };
+   *  is in them, all together; "0" — do not count them. Holds while those lines and their quantities are the same (`basis` —
+   *  jobMaterialRecord.ts answerBasis); absent — not answered */
+  ordered?: { qty: string; basis: string };
 }
 export interface PurchaseOrder {
   id: ID;

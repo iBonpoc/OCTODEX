@@ -26,7 +26,7 @@ function company(lines: unknown[], over: Partial<DB> = {}): DB {
 const dec = (itemId: string, over: Partial<JobMaterial> = {}, jobId = "jM"): JobMaterial =>
   ({ id: jobMaterialId(jobId, itemId, over.variant), jobId, catalogItemId: itemId, ownQty: "0", skipped: false, needSeen: "10", ...over });
 const order = (status: PurchaseOrder["status"], lines: Partial<PurchaseOrderLine>[], id = "po"): PurchaseOrder =>
-  ({ id, jobId: "jM", status, revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", lines: lines.map((l, i) => ({ id: `${id}-${i}`, position: i, name: "x", qty: "1", unit: "ea", receivedQty: "0", checkPack: false, ...l })) }) as PurchaseOrder;
+  ({ id, jobId: "jM", status, revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", lines: lines.map((l, i) => ({ id: `${id}-${i}`, position: i, name: "x", qty: "1", unit: l.catalogItemId === "coil" || l.catalogItemId === "old" ? "ft" : "ea", receivedQty: "0", checkPack: false, ...l })) }) as PurchaseOrder;
 const row = (db: DB, key: string) => jobMaterialRows(db, "jM", []).find((r) => r.key === key)!;
 const okOf = (r: ReturnType<typeof decide>) => {
   if (!r.ok) throw new Error(r.reason);
@@ -143,10 +143,12 @@ describe("unit:jobMaterials — ordered already", () => {
     expect(row(db("draft"), "coil").draftIds).toEqual(["po"]);
     expect(row(db("draft"), "coil|color=white").draftIds).toEqual([]);
   });
-  it("the pack in a new line is the item's, never made up: a module's packs of an item without a pack size say none", () => {
-    const lines = (packSize?: string) => draftsForJob(company([], { catalog: [mat("pipe", { unit: "ft", packSize })] }), "jM", [{ catalogItemId: "pipe", qty: "3", packed: true }], false).flatMap((g) => g.lines);
-    expect(lines()[0]).toMatchObject({ qty: "3" });
-    expect(lines()[0]).not.toHaveProperty("packSize");
+  it("the pack in a new line is the item's, never made up: bought in the item's unit — 1, a «roll» of no known size — none", () => {
+    const lines = (packSize?: string, purchaseUnit?: string) => draftsForJob(company([], { catalog: [mat("pipe", { unit: "ft", packSize, purchaseUnit })] }), "jM", [{ catalogItemId: "pipe", qty: "3", packed: true }], false).flatMap((g) => g.lines);
+    expect(lines()[0]).toMatchObject({ qty: "3", packSize: "1", itemUnit: "ft" });
+    expect(lines(undefined, "FT ")[0]).toMatchObject({ qty: "3", packSize: "1" });
+    expect(lines(undefined, "roll")[0]).toMatchObject({ qty: "3", unit: "roll" });
+    expect(lines(undefined, "roll")[0]).not.toHaveProperty("packSize");
     expect(lines("10")[0]).toMatchObject({ qty: "3", packSize: "10" });
   });
 });

@@ -37,13 +37,20 @@ export function poLineToRow(l: PurchaseOrderLine, poId: string, companyId: strin
     // server's checks would refuse is left out (the order must go; the line then reads «check the earlier order»)
     ...(l.variant && variantFits(l.variant) ? { variant_attr: l.variant.attr, variant_value: l.variant.value } : {}),
     ...(l.packSize !== undefined && /^\d{1,9}(\.\d{1,4})?$/.test(l.packSize) && Number(l.packSize) > 0 ? { pack_size: Number(l.packSize) } : {}),
+    ...(l.itemUnit?.trim() && l.itemUnit.trim().length <= 20 ? { item_unit: l.itemUnit.trim() } : {}),
   };
 }
 
-/** #5318: the columns of 20261226290000 — a server before it has none */
-export const PO_LINE_SNAPSHOT = ["variant_attr", "variant_value", "pack_size"] as const;
-export const withoutSnapshot = (row: Record<string, unknown>): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(row).filter(([k]) => !(PO_LINE_SNAPSHOT as readonly string[]).includes(k)));
+/** #5318: the columns of 20261226290000 and of 20261226340000 (item_unit) — a server before them has none */
+export const PO_LINE_SNAPSHOT = ["variant_attr", "variant_value", "pack_size", "item_unit"] as const;
+/** what to send, and what to send instead to a server that does not have the newest columns yet: without the last, then without them all */
+export function lineRowTries(rows: Record<string, unknown>[]): Record<string, unknown>[][] {
+  const tries = [rows];
+  for (const no of [["item_unit"], PO_LINE_SNAPSHOT as readonly string[]]) {
+    if (tries[tries.length - 1]!.some((r) => no.some((k) => k in r))) tries.push(rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !no.includes(k)))));
+  }
+  return tries;
+}
 /** #5318: rows of one upsert must name the same columns: the client fills a column a row does not name with null, and clears it on the server */
 export function bySameColumns(rows: Record<string, unknown>[]): Record<string, unknown>[][] {
   const by = new Map<string, Record<string, unknown>[]>();
@@ -73,6 +80,7 @@ export function posFromRows(orders: Record<string, unknown>[], lines: Record<str
         ...(cost !== undefined && Number.isFinite(cost) ? { costCents: cost } : {}),
         ...(str(r.variant_attr) && str(r.variant_value) ? { variant: { attr: String(r.variant_attr), value: String(r.variant_value) } } : {}),
         ...(r.pack_size !== null && r.pack_size !== undefined && Number(r.pack_size) > 0 ? { packSize: String(Number(r.pack_size)) } : {}),
+        ...(str(r.item_unit) ? { itemUnit: str(r.item_unit) } : {}),
       },
     ]);
   }

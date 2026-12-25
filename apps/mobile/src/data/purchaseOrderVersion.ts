@@ -8,7 +8,7 @@
  * Pure: test/opsPurchaseOrderRepeat.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import type { PurchaseOrder } from "./types";
+import type { PurchaseOrder, PurchaseOrderLine } from "./types";
 import { PO_LINE_SNAPSHOT, poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable } from "@/features/purchaseOrders";
 
@@ -39,6 +39,7 @@ const same = (key: string, mine: unknown, theirs: unknown): boolean => {
   // the server writes a time its own way (+00:00, no trailing zeros)
   if (key === "sent_at") return Date.parse(String(mine)) === Date.parse(String(theirs));
   if (key === "qty") return sameQty(mine, theirs);
+  if (key === "bom_qty") return Number(mine) === Number(theirs);
   // #5318: numeric(14, 4) both ways
   if (key === "pack_size") return Number(mine) === Number(theirs);
   // the receiving statuses are po_receive's: a save never moves an order between them (t26_po_guard)
@@ -49,9 +50,11 @@ const same = (key: string, mine: unknown, theirs: unknown): boolean => {
 const notYet = (key: string, theirs: Record<string, unknown>) => !(key in theirs) && (PO_LINE_SNAPSHOT as readonly string[]).includes(key);
 const sameRow = (mine: Record<string, unknown>, theirs: Record<string, unknown>) => Object.entries(mine).every(([k, x]) => notYet(k, theirs) || same(k, x, theirs[k]));
 
+/** the line on the server is this one */
+export const poLineIsThere = (l: PurchaseOrderLine, theirs: Record<string, unknown>, orderId: string, companyId: string): boolean => sameRow(poLineToRow(l, orderId, companyId), theirs);
 /** the order's lines on the server are the ones this save writes */
 export const poLinesAreThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean =>
-  now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && sameRow(poLineToRow(l, o.id, companyId), x)));
+  now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && poLineIsThere(l, x, o.id, companyId)));
 
 /** the header and the lines on the server are the ones this save writes (the lines — only when it writes them) */
 export function poContentIsThere(op: Extract<PoOp, { k: "po.save" }>, now: PoOnServer, companyId: string): boolean {

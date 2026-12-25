@@ -49,6 +49,16 @@ export const canReceive = (role: Role) => role !== "sales";
  * A line of a merged item (attributes.mergedInto) counts as the item it went into, with the variant of its own value.
  */
 export function jobMaterialNeeds(db: DB, jobId: ID): { catalogItemId: ID; variant?: { attr: string; value: string }; qty: string }[] {
+  return materialLines(db, jobId).flatMap(({ item, variant, qs }) => {
+    try {
+      return [{ catalogItemId: item.id, ...(variant ? { variant } : {}), qty: sumQty(qs) }];
+    } catch {
+      return [];
+    }
+  });
+}
+/** …by item + variant, the quantities as they are written */
+function materialLines(db: DB, jobId: ID): { item: CatalogItem; variant?: { attr: string; value: string }; qs: string[] }[] {
   const job = db.jobs.find((j) => j.id === jobId);
   if (!job) return [];
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
@@ -76,13 +86,41 @@ export function jobMaterialNeeds(db: DB, jobId: ID): { catalogItemId: ID; varian
     const had = by.get(k);
     by.set(k, { item: m.item, ...(variant ? { variant } : {}), qs: [...(had?.qs ?? []), r.qty] });
   }
-  return [...by.values()].flatMap(({ item, variant, qs }) => {
+  return [...by.values()];
+}
+
+/** #5318: the needs whose quantity cannot be read (empty, not a number, less than nothing), key → the material's name: «not known», never «not needed» */
+export function unreadableNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]): Map<string, string> {
+  const known = new Set<string>();
+  const out = new Map<string, string>();
+  const needs = needsOfJob(db, jobId, moduleLines);
+  const nameOf = (item: CatalogItem, v?: { value: string }) => (v ? `${item.name} · ${v.value}` : item.name);
+  for (const n of needs) {
+    const key = needKey(n.item.id, n.variant);
     try {
-      return [{ catalogItemId: item.id, ...(variant ? { variant } : {}), qty: sumQty(qs) }];
+      if (Number(needUnits(n)) >= 0) {
+        known.add(key);
+        continue;
+      }
     } catch {
-      return [];
+      // told below
     }
-  });
+    out.set(key, nameOf(n.item, n.variant));
+  }
+  // not among the needs at all: the core's sum or a module's line that is not a number (a module's line of the whole item stands for it)
+  for (const m of materialLines(db, jobId)) {
+    const key = needKey(m.item.id, m.variant);
+    if (!known.has(key) && !needs.some((n) => n.item.id === m.item.id && !n.variant)) out.set(key, nameOf(m.item, m.variant));
+  }
+  for (const m of moduleLines) {
+    const found = db.catalog.find((c) => c.id === m.catalogItemId);
+    if (!found || /^\d+(\.\d+)?$/.test(String(m.qty).trim())) continue;
+    const r = resolveMerged(db.catalog, found);
+    const v = normVariant(m.variant) ?? r.variant;
+    const key = needKey(r.item.id, v);
+    if (!known.has(key)) out.set(key, nameOf(r.item, v));
+  }
+  return out;
 }
 
 /** a draft order per supplier («none» — items without a supplier: pick one in the order) */
@@ -129,6 +167,51 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
 const variantDataOf = (n: Need) => n.variant && n.item.variants?.[n.variant.attr]?.[n.variant.value];
 /** the item's unit in one purchase unit: the variant's, else the item's */
 export const needPackSize = (n: Need): string | null => variantDataOf(n)?.packSize ?? n.item.packSize ?? null;
+const word = (u?: string) => (u ?? "").trim().toLowerCase();
+/** how much is in one pack of what is bought: the pack size; bought in the item's own unit — 1; another unit («roll») of no known size — none */
+const packKnown = (packSize: string | null | undefined, purchaseUnit: string | undefined, unit: string): string | undefined =>
+  Number(packSize) > 0 ? packSize! : !word(purchaseUnit) || word(purchaseUnit) === word(unit) ? "1" : undefined;
+/**
+ * #5318: how much of the item was in one pack of this line; undefined — the line does not say it («check the earlier order»): the item is
+ * counted in another unit now than when it was ordered, or its pack is not known. A line made before the pack was kept: «check the pack» in
+ * the item's own unit is one of it. Made before the unit was kept — only what is seen: one of a unit neither the item nor its packs have now.
+ */
+export function linePack(l: Pick<PurchaseOrderLine, "packSize" | "checkPack" | "unit" | "itemUnit">, item: CatalogItem): string | undefined {
+  if (l.itemUnit && word(l.itemUnit) !== word(item.unit)) return undefined;
+  if (l.packSize === undefined) return l.checkPack && word(l.unit) === word(item.unit) ? "1" : undefined;
+  if (l.itemUnit || Number(l.packSize) !== 1) return l.packSize;
+  const units = [item.unit, item.purchaseUnit, ...Object.values(item.variants ?? {}).flatMap((vs) => Object.values(vs).map((v) => v.purchaseUnit))];
+  return units.some((u) => word(u) === word(l.unit)) ? l.packSize : undefined;
+}
+/** «choose the colour»: the item's property and its values */
+export interface VariantAsk {
+  attr: string;
+  values: string[];
+}
+export function variantAsk(item: CatalogItem): VariantAsk | undefined {
+  const [attr, vs] = Object.entries(item.variants ?? {})[0] ?? [];
+  return attr && vs && Object.keys(vs).length ? { attr, values: Object.keys(vs) } : undefined;
+}
+/** a line a person adds to an order by hand («Add an item»): the item's only variant is written at once; several — `ask`: which one is his to
+ *  say (then again with `variant`) */
+export function lineOfItem(item: CatalogItem, withCosts: boolean, variant?: { attr: string; value: string }): { line: Omit<PurchaseOrderLine, "id" | "position">; ask?: VariantAsk } {
+  const ask = variantAsk(item);
+  const v = variant ?? (ask?.values.length === 1 ? { attr: ask.attr, value: ask.values[0]! } : undefined);
+  const vd = v && item.variants?.[v.attr]?.[v.value];
+  const packSize = vd?.packSize ?? item.packSize ?? null;
+  const purchaseUnit = vd?.purchaseUnit ?? item.purchaseUnit;
+  const pack = packKnown(packSize, purchaseUnit, item.unit);
+  const sku = v ? vd?.sku : ask ? undefined : item.supplierSku;
+  const cost = withCosts && item.costCents !== undefined ? packCostCents(item.costCents, packSize) : undefined;
+  return {
+    line: {
+      catalogItemId: item.id, name: v ? `${item.name} · ${v.value}` : item.name, qty: "1", unit: purchaseUnit?.trim() || item.unit, receivedQty: "0",
+      checkPack: !(Number(packSize) > 0), itemUnit: item.unit, ...(pack ? { packSize: pack } : {}), ...(v ? { variant: v } : {}), ...(sku ? { supplierSku: sku } : {}),
+      ...(cost !== undefined ? { costCents: cost } : {}),
+    },
+    ...(ask && !v ? { ask } : {}),
+  };
+}
 /** the need in the item's own unit; a module's packs — whole packs × the pack size (none: a pack is the unit) */
 export const needUnits = (n: Need): string =>
   n.packed === undefined ? sumQty([n.qty]) : Number(n.packed) < 0.001 ? "0" : packsToUnits(purchasePacks(n.packed, "1").packs, needPackSize(n));
@@ -166,6 +249,8 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
       continue;
     }
     if (p.packs === "0") continue;
+    const purchaseUnit = vd?.purchaseUnit ?? n.item.purchaseUnit;
+    const pack = packKnown(packSize, purchaseUnit, n.item.unit);
     const supplierId = vd?.supplierId ?? n.item.supplierId;
     const key = supplierId || "";
     const g = groups.get(key) ?? { ...(key ? { supplierId: key } : {}), lines: [] };
@@ -181,12 +266,13 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
     g.lines.push({
       catalogItemId: n.item.id,
       name: n.variant ? `${n.item.name} · ${n.variant.value}` : n.item.name,
-      qty: p.packs, unit: (vd?.purchaseUnit ?? n.item.purchaseUnit)?.trim() || n.item.unit,
+      qty: p.packs, unit: purchaseUnit?.trim() || n.item.unit,
       receivedQty: "0", checkPack: p.checkPack,
-      // #5318: the variant and the pack as they are now — what was ordered stays known when the price list changes. No pack size —
-      // none is written (never a made up 1): the line then reads «check the earlier order»
+      // #5318: the variant, the pack and the item's unit as they are now — what was ordered stays known when the price list changes. A
+      // «roll» of no known size — none is written (never a made up 1): sent, the line then reads «check the earlier order»
+      itemUnit: n.item.unit,
       ...(n.variant ? { variant: n.variant } : {}),
-      ...(!p.checkPack && Number(packSize) > 0 ? { packSize: packSize! } : {}),
+      ...(pack ? { packSize: pack } : {}),
       // what the packs were counted from: a line whose packs are not these any more was changed by a person (lineIsCounted)
       bomQty: units,
       ...(sku ? { supplierSku: sku } : {}),

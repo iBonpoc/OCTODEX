@@ -2,12 +2,13 @@
  * What the drafts of a job are to become (docs/specs/90 §3.1, §3.9, #5318 PR 90-3): the job's needs − our own − ordered already, against the
  * lines the drafts have. A line as the app counted it follows the need; one a person changed or added is his — it is never touched, only
  * said that the number is another now. A sent order is never changed: what is missing goes into a draft. Two drafts of one material (two
- * phones without a network, an older app) become one. The same on every phone: nothing here depends on who asks. Pure.
+ * phones without a network, an older app) become one. The same on every phone: nothing here depends on who asks, nor on a time (two phones
+ * see an order's time differently until it is read back) — drafts go by their id. Pure.
  */
 import type { DB, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { jobMaterialRows, lineKey, unsetItems, type JobMaterialRow } from "./jobMaterials";
 import { needKey, variantFits } from "./jobMaterialRecord";
-import { draftsForJob, lineIsCounted, needsOfJob, needUnits, ordersOfJob, type DraftGroup, type ModulePurchaseLine, type OrderWords } from "./purchaseOrders";
+import { draftsForJob, lineIsCounted, needsOfJob, ordersOfJob, unreadableNeeds, variantAsk, type DraftGroup, type ModulePurchaseLine, type OrderWords, type VariantAsk } from "./purchaseOrders";
 
 /** a line of a draft the app does not change by itself: what it says and what the job needs now (packs "0" — none) */
 export interface DraftBehind {
@@ -29,18 +30,48 @@ export interface OrderedExtra {
   qty: string;
   unit: string;
 }
+/** a draft's line of an item with colours that names none: it is not counted for any of them — «choose the colour or take it out» */
+export interface DraftNoVariant extends VariantAsk {
+  orderId: ID;
+  lineId: ID;
+  catalogItemId: ID;
+  name: string;
+  qty: string;
+  unit: string;
+}
+/** a line in a draft for one supplier while its item is another's in the price list, and it cannot be told whether the item moved or a person
+ *  chose the order's supplier: left where it is; «move» — settleDraftLine */
+export interface DraftElsewhere {
+  orderId: ID;
+  lineId: ID;
+  name: string;
+  /** the item's supplier now */
+  supplierId?: ID;
+}
+/** a draft as it is to be; `removed` — its lines taken out; `after` — what the other draft must hold before this one is cancelled */
+export interface DraftChange {
+  order: PurchaseOrder;
+  removed: ID[];
+  after?: { orderId: ID; note?: string; neededOn?: string };
+}
 export interface JobOrderPlan {
   rows: JobMaterialRow[];
-  /** the drafts as they are to be, only the ones that change; `removed` — their lines taken out */
-  change: { order: PurchaseOrder; removed: ID[] }[];
+  /** the drafts as they are to be, only the ones that change, the cancelled last */
+  change: DraftChange[];
   /** new drafts, a supplier each */
   make: DraftGroup[];
-  /** the open drafts these materials are in (after the change), the oldest first */
+  /** the open drafts these materials are in (after the change) */
   open: ID[];
   behind: DraftBehind[];
   /** lines taken out because the job does not need the material any more */
   gone: string[];
   extra: OrderedExtra[];
+  noVariant: DraftNoVariant[];
+  elsewhere: DraftElsewhere[];
+  /** a second draft of one supplier with nothing in it but its own note, date or delivery, and the other one says something else: not cancelled */
+  spare: { orderId: ID; other: ID }[];
+  /** materials of the job whose quantity cannot be read: their lines stay as they are */
+  unreadable: string[];
 }
 
 type Target = { line: DraftGroup["lines"][number]; supplierId?: ID };
@@ -71,16 +102,25 @@ const sameNum = (a: string | undefined, b: string | undefined) => (a === undefin
 const same = (a: PurchaseOrderLine, b: PurchaseOrderLine) =>
   (["catalogItemId", "name", "unit", "checkPack", "note", "supplierSku"] as const).every((k) => a[k] === b[k]) &&
   sameNum(a.qty, b.qty) && sameNum(a.bomQty, b.bomQty) && sameNum(a.packSize, b.packSize) &&
+  (!a.itemUnit || !b.itemUnit || a.itemUnit.trim().toLowerCase() === b.itemUnit.trim().toLowerCase()) &&
   (!b.variant || !variantFits(b.variant) || (a.variant?.attr === b.variant.attr && a.variant.value === b.variant.value));
 
-/** the line as it is counted now, in the place of the old one; its cost stays when it is not counted here (who does not see costs) */
-const recounted = (l: PurchaseOrderLine, t: Target): PurchaseOrderLine =>
-  ({ ...(l.costCents !== undefined ? { costCents: l.costCents } : {}), ...t.line, id: l.id, position: l.position, receivedQty: l.receivedQty });
+const samePack = (a: Pick<PurchaseOrderLine, "packSize" | "unit">, b: Pick<PurchaseOrderLine, "packSize" | "unit">) => a.unit === b.unit && Number(a.packSize ?? "1") === Number(b.packSize ?? "1");
+/** the line as it is counted now, in the place of the old one. The price of the same pack stays (a person may have typed it): another
+ *  quantity is not another price */
+const recounted = (l: PurchaseOrderLine, t: Target): PurchaseOrderLine => {
+  const costCents = samePack(l, t.line) ? l.costCents ?? t.line.costCents : t.line.costCents ?? l.costCents;
+  return { ...t.line, id: l.id, position: l.position, receivedQty: l.receivedQty, ...(costCents !== undefined ? { costCents } : {}) };
+};
 
 export interface PlanOptions {
   withCosts: boolean;
   words?: OrderWords;
   newId: () => ID;
+  /** new drafts only for lines that move to another supplier, none for what is in no draft yet */
+  noNew?: boolean;
+  /** a line of `elsewhere` a person said to move */
+  move?: ID;
 }
 
 export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], o: PlanOptions): JobOrderPlan {
@@ -89,16 +129,20 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
   const rows = jobMaterialRows(db, jobId, moduleLines);
   const targets = targetsOf(db, jobId, moduleLines, rows, o);
   // needs with a quantity that is not one: nothing is known about them, their lines stay
-  const broken = new Set(needs.filter((n) => { try { needUnits(n); return false; } catch { return true; } }).map((n) => needKey(n.item.id, n.variant)));
-  const drafts = ordersOfJob(db, jobId).filter((x) => x.status === "draft")
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+  const unreadable = unreadableNeeds(db, jobId, moduleLines);
+  const drafts = ordersOfJob(db, jobId).filter((x) => x.status === "draft").sort((a, b) => (a.id < b.id ? -1 : 1));
   const lines = new Map<ID, PurchaseOrderLine[]>(drafts.map((d) => [d.id, [...d.lines].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1))]));
   const held = new Map<string, Held[]>();
-  const unclear = new Set<ID>();
+  const noVariant: DraftNoVariant[] = [];
+  const elsewhere: DraftElsewhere[] = [];
   for (const order of drafts) for (const line of lines.get(order.id)!) {
     const k = draftKey(db, line, needs, unset);
     if (!k) continue;
-    if (!k.key) { unclear.add(k.itemId); continue; }
+    if (!k.key) {
+      const ask = variantAsk(db.catalog.find((c) => c.id === k.itemId)!);
+      if (ask) noVariant.push({ orderId: order.id, lineId: line.id, catalogItemId: k.itemId, name: line.name, qty: line.qty, unit: line.unit, ...ask });
+      continue;
+    }
     held.set(k.key, [...(held.get(k.key) ?? []), { order, line, kind: line.bomQty === undefined ? "added" : lineIsCounted(line, k.packSize) ? "counted" : "changed" }]);
   }
   const gone: string[] = [];
@@ -110,12 +154,38 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
   };
   const tell = (h: Held, key: string, t?: Target) => behind.push({ orderId: h.order.id, lineId: h.line.id, key, name: h.line.name, qty: h.line.qty, now: t?.line.qty ?? "0", unit: t?.line.unit ?? h.line.unit });
   const rowOf = new Map(rows.map((r) => [r.key, r]));
+  const make = new Map<string, DraftGroup>();
+  /** into the supplier's draft, else a new one */
+  const put = (supplierId: ID | undefined, line: Target["line"], create = true) => {
+    const to = drafts.find((d) => (d.supplierId ?? "") === (supplierId ?? ""));
+    if (to) {
+      const ls = lines.get(to.id)!;
+      lines.set(to.id, [...ls, { ...line, id: o.newId(), position: Math.max(-1, ...ls.map((l) => l.position)) + 1 }]);
+    } else if (create) {
+      const g = make.get(supplierId ?? "") ?? { ...(supplierId ? { supplierId } : {}), lines: [] };
+      g.lines.push(line);
+      make.set(supplierId ?? "", g);
+    }
+  };
+  /** the material is another supplier's now: its line goes to his draft, with his code and price; a person's number goes with it. That the
+   *  item moved is told by its code: the same code (or none) — maybe a person chose this order's supplier, then it is only said */
+  const moved = (h: Held, t: Target): boolean => {
+    if ((h.order.supplierId ?? "") === (t.supplierId ?? "")) return false;
+    const his = h.kind === "changed";
+    if ((o.move !== h.line.id && (h.line.supplierSku ?? "") === (t.line.supplierSku ?? "")) || (his && !samePack(h.line, t.line))) {
+      elsewhere.push({ orderId: h.order.id, lineId: h.line.id, name: h.line.name, ...(t.supplierId ? { supplierId: t.supplierId } : {}) });
+      return false;
+    }
+    drop(h);
+    put(t.supplierId, his ? { ...t.line, qty: h.line.qty, bomQty: h.line.bomQty! } : t.line);
+    return true;
+  };
 
   // the lines there are
   for (const [key, all] of held) {
     const row = rowOf.get(key);
     // an earlier order is not answered about, or the need cannot be read: what is in the draft stays
-    if (row ? !row.ready : broken.has(key)) continue;
+    if (row ? !row.ready : unreadable.has(key)) continue;
     const t = targets.get(key);
     // «do not order» said about it — his own number goes too; what he adds by hand after that stays
     const changed = all.filter((h) => h.kind === "changed" && !(row?.skipped && (drop(h), true)));
@@ -126,7 +196,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     if (keep && !t) {
       drop(keep);
       if (!row) gone.push(keep.line.name);
-    } else if (keep && t) {
+    } else if (keep && t && !moved(keep, t)) {
       const next = recounted(keep.line, t);
       if (same(keep.line, next)) continue;
       // the item has no pack size any more: a save never clears the one the server keeps, so another line takes the place
@@ -138,40 +208,52 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     }
     changed.forEach((h, i) => {
       if (i > 0) tell(h, key);
+      else if (t && moved(h, t)) return;
       else if (Number(h.line.bomQty) !== Number(t?.line.bomQty ?? "0")) tell(h, key, t);
     });
     const added = all.filter((h) => h.kind === "added");
     if (t && added.length && !changed.length && !counted.length && added.reduce((a, h) => a + Number(h.line.qty), 0) !== Number(t.line.qty)) tell(added[0]!, key, t);
   }
-  // what is in no draft: into the supplier's oldest one, else a new one
-  const make = new Map<string, DraftGroup>();
-  for (const [key, t] of targets) {
-    if (held.has(key) || unclear.has(rowOf.get(key)!.item.id)) continue;
-    const to = drafts.find((d) => (d.supplierId ?? "") === (t.supplierId ?? ""));
-    if (to) lines.set(to.id, [...lines.get(to.id)!, { ...t.line, id: o.newId(), position: 0 }]);
-    else {
-      const g = make.get(t.supplierId ?? "") ?? { ...(t.supplierId ? { supplierId: t.supplierId } : {}), lines: [] };
-      g.lines.push(t.line);
-      make.set(t.supplierId ?? "", g);
+  // what is in no draft
+  for (const [key, t] of targets) if (!held.has(key)) put(t.supplierId, t.line, !o.noNew);
+  // a second draft of one supplier with nothing in it: cancelled when this emptied it, after what it says is in the other one; both say
+  // something — it stays, and that is said. The only draft of a supplier stays (empty: it cannot be sent) for what comes next
+  const head = new Map<ID, Partial<PurchaseOrder>>();
+  const after = new Map<ID, NonNullable<DraftChange["after"]>>();
+  const spare: JobOrderPlan["spare"] = [];
+  const clash = (a?: string, b?: string) => !!a && !!b && a !== b;
+  for (const d of drafts) {
+    if (lines.get(d.id)!.length) continue;
+    const other = drafts.find((x) => x.id !== d.id && (x.supplierId ?? "") === (d.supplierId ?? "") && lines.get(x.id)!.length);
+    if (!other) continue;
+    const to = { ...other, ...head.get(other.id) };
+    if (clash(d.note, to.note) || clash(d.neededOn, to.neededOn) || d.fulfillment !== to.fulfillment || clash(d.deliverTo, to.deliverTo)) {
+      spare.push({ orderId: d.id, other: other.id });
+      continue;
     }
+    if (!removed.has(d.id)) continue;
+    const says = { ...(d.note ? { note: d.note } : {}), ...(d.neededOn ? { neededOn: d.neededOn } : {}) };
+    if ((d.note && !to.note) || (d.neededOn && !to.neededOn)) head.set(other.id, { ...head.get(other.id), ...says });
+    head.set(d.id, { status: "cancelled" });
+    if (Object.keys(says).length) after.set(d.id, { orderId: other.id, ...says });
   }
-  const change = drafts.flatMap((d) => {
+  const change = drafts.flatMap((d): DraftChange[] => {
     const next = lines.get(d.id)!;
     const out = removed.get(d.id) ?? [];
-    if (!out.length && next.length === d.lines.length && next.every((l) => d.lines.includes(l))) return [];
-    // the second draft of one supplier with nothing left in it goes; the only one stays (empty: it cannot be sent) for what comes next
-    const spare = !next.length && drafts.some((x) => x.id !== d.id && (x.supplierId ?? "") === (d.supplierId ?? "") && lines.get(x.id)!.length);
-    return [{ order: { ...d, ...(spare ? { status: "cancelled" as const } : {}), lines: next.map((l, position) => (l.position === position ? l : { ...l, position })) }, removed: out }];
-  });
+    const h = head.get(d.id);
+    if (!h && !out.length && next.length === d.lines.length && next.every((l) => d.lines.includes(l))) return [];
+    const a = after.get(d.id);
+    return [{ order: { ...d, ...h, lines: next }, removed: out, ...(a ? { after: a } : {}) }];
+  }).sort((a, b) => Number(a.order.status === "cancelled") - Number(b.order.status === "cancelled"));
   const cancelled = new Set(change.filter((c) => c.order.status === "cancelled").map((c) => c.order.id));
   const extra = ordersOfJob(db, jobId).filter((x) => x.status !== "draft" && x.status !== "cancelled").flatMap((x) => x.lines.flatMap((l): OrderedExtra[] => {
     // only what the app counted for this job: what a person added himself was never a need of it
     const k = l.bomQty !== undefined ? draftKey(db, l, needs, unset)?.key : undefined;
-    if (!k || rowOf.has(k) || broken.has(k)) return [];
+    if (!k || rowOf.has(k) || unreadable.has(k)) return [];
     return [{ orderId: x.id, lineId: l.id, ...(x.number ? { number: x.number } : {}), name: l.name, qty: l.qty, unit: l.unit }];
   }));
   return {
-    rows, change, make: [...make.values()], behind, gone, extra,
+    rows, change, make: [...make.values()], behind, gone, extra, noVariant, elsewhere, spare, unreadable: [...unreadable.values()],
     open: drafts.filter((d) => !cancelled.has(d.id) && lines.get(d.id)!.length).map((d) => d.id),
   };
 }
@@ -185,14 +267,14 @@ function targetsOf(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], rows: J
 
 /** a line the app does not change by itself (DraftBehind), as the person said: «update» — the number the job needs now (none — the line
  *  goes); «keep» — his number stays, and is not asked about until the need changes again. null — nothing of the kind there */
-export function settledLine(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], o: PlanOptions, orderId: ID, lineId: ID, how: "update" | "keep"): { order: PurchaseOrder; removed: ID[] } | null {
+export function settledLine(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], o: PlanOptions, orderId: ID, lineId: ID, how: "update" | "keep"): DraftChange | null {
   const order = (db.purchaseOrders ?? []).find((x) => x.id === orderId);
   const line = order?.lines.find((l) => l.id === lineId);
   const plan = planJobOrders(db, jobId, moduleLines, o);
   const b = plan.behind.find((x) => x.orderId === orderId && x.lineId === lineId);
   if (!order || !line || !b) return null;
   const t = b.now === "0" ? undefined : targetsOf(db, jobId, moduleLines, plan.rows, o).get(b.key);
-  if (how === "update" && !t) return { order: { ...order, lines: order.lines.filter((l) => l.id !== lineId).map((l, position) => ({ ...l, position })) }, removed: [lineId] };
+  if (how === "update" && !t) return { order: { ...order, lines: order.lines.filter((l) => l.id !== lineId) }, removed: [lineId] };
   const next = how === "update" ? recounted(line, t!) : { ...line, bomQty: t?.line.bomQty ?? "0" };
   return { order: { ...order, lines: order.lines.map((l) => (l.id === lineId ? next : l)) }, removed: [] };
 }
@@ -208,3 +290,8 @@ export function droppedNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
   return jobMaterialRows(db, jobId, moduleLines).filter((r) => out.has(r.key) && !left.has(r.key) && !r.skipped && (!r.ready || Number(r.order) > 0))
     .map((r) => ({ catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }));
 }
+
+/** what the app changed in a draft, for the queue (ops.ts PoAuto): the lines changed or new, and every line it changed or took out as it was */
+export const draftChangeOf = (jobId: ID, prev: PurchaseOrder, next: PurchaseOrder, after?: DraftChange["after"]) => ({
+  jobId, lines: next.lines.filter((l) => !prev.lines.includes(l)).map((l) => l.id), seen: prev.lines.filter((l) => !next.lines.includes(l)), ...(after ? { after } : {}),
+});

@@ -1,18 +1,39 @@
--- #5318, PR 90-3 (docs/specs/90-stock-in-order.md §4.1): the answer about the earlier orders of a material. An order made before the
--- variant and the pack were kept («check the earlier order») does not say how much of the material it is; its lines may be closed, so the
--- answer is kept with the decision:
---   ordered_qty       how much of this material is in those lines, all together, in the item's unit; 0 — do not count them
---   ordered_line_ids  the lines the answer is about (purchase_order_lines.id): the phone counts it only while they are exactly the unclear
---                     lines of this job — any other id means nothing, so there is no key to the lines
--- Both or none. Nullable: an older phone's save does not name them and does not clear the answer.
--- Who: as the rest of the row (20261226290000). Rule 16: two nullable columns.
+-- #5318, PR 90-3 (docs/specs/90-stock-in-order.md §4.1).
+-- job_materials: the answer about the earlier orders of a material. A line that does not say how much of the material it is (no variant, a
+-- «roll» of no known size) may be closed, so the answer is kept with the decision:
+--   ordered_qty    how much of this material is in those lines, all together, in the item's unit; 0 — do not count them
+--   ordered_basis  what the answer is about: the lines and how much is in each, «id:quantity» sorted, through commas. The phone counts the
+--                  answer only while this is exactly what the job's unclear lines are; an id of anything else means nothing (no key to it)
+-- Both or none. A record taken out keeps no answer: the material decided about again is asked about again — the trigger, whatever the phone.
+-- purchase_order_lines.item_unit: the item's own unit when it was ordered (2 boxes of 50 «pc» say nothing about an item counted in «ft» now).
+-- An older phone's save names none of the three and does not clear them. Who: as the rest of their rows (20261226290000, 20261110090000).
+-- Rule 16: nullable columns only; the checks hold for every row there is (the columns are new and empty).
 set lock_timeout = '5s';
 alter table public.job_materials
   add column if not exists ordered_qty numeric(14, 4),
-  add column if not exists ordered_line_ids uuid[];
+  add column if not exists ordered_basis text;
 alter table public.job_materials
   -- the upper bound keeps NaN out too: it is more than any number
   add constraint job_materials_ordered_qty_check check (ordered_qty >= 0 and ordered_qty <= 1000000000),
-  add constraint job_materials_ordered_lines_check check (cardinality(ordered_line_ids) between 1 and 200 and array_position(ordered_line_ids, null) is null),
-  add constraint job_materials_ordered_pair_check check ((ordered_qty is null) = (ordered_line_ids is null));
-grant insert (ordered_qty, ordered_line_ids), update (ordered_qty, ordered_line_ids) on public.job_materials to authenticated;
+  add constraint job_materials_ordered_basis_check check (length(ordered_basis) <= 8000
+    and ordered_basis ~ '^[0-9a-f-]{36}:[0-9]{1,10}([.][0-9]{1,4})?(,[0-9a-f-]{36}:[0-9]{1,10}([.][0-9]{1,4})?)*$'),
+  add constraint job_materials_ordered_pair_check check ((ordered_qty is null) = (ordered_basis is null));
+grant insert (ordered_qty, ordered_basis), update (ordered_qty, ordered_basis) on public.job_materials to authenticated;
+
+create or replace function app.tg_job_material_answer()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.deleted_at is not null then
+    new.ordered_qty := null;
+    new.ordered_basis := null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app.tg_job_material_answer() from public, anon, authenticated;
+create trigger t13_gone_no_answer before insert or update on public.job_materials
+  for each row execute function app.tg_job_material_answer();
+
+alter table public.purchase_order_lines
+  add column if not exists item_unit text constraint purchase_order_lines_item_unit_check check (length(btrim(item_unit)) > 0 and app.sup_text_ok(item_unit, 20));
+grant insert (item_unit), update (item_unit) on public.purchase_order_lines to authenticated;

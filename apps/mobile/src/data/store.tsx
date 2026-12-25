@@ -114,8 +114,8 @@ import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
 import { answerEarlier, decide, type Decided, type DecideRefusal } from "@/features/jobMaterials";
-import { droppedNeeds, needsKnown, planJobOrders, settledLine, type JobOrderPlan } from "@/features/jobOrderPlan";
-import { canEditOrders, canMove, canReceive, linesEditable, statusAfterReceive } from "@/features/purchaseOrders";
+import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
+import { canEditOrders, canMove, canReceive, linesEditable, ordersOfJob, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -693,15 +693,18 @@ interface StoreCtx {
   /** spec 36: the supplier's purchase tax into its items that have another one (new estimate lines follow) */
   applySupplierTax: (id: ID) => GuardedUndo;
   /** spec 37, #5318 (spec 90): the job's drafts per supplier — need − our own − ordered; the open ones are brought to the need, never doubled.
-   *  `ids` to open; `made` new, `updated` changed; `waits` — materials (row keys) with an earlier order not answered about: not ordered */
-  makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; updated: number; waits: string[]; undo: Undo };
+   *  `ids` to open; `made` new, `updated` changed; `waits` — materials (row keys) with an earlier order not answered about, `unreadable` —
+   *  (names) whose quantity is not a number: not ordered. `reason` — nothing was made or changed, and why; `ids` — the drafts there are */
+  makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; updated: number; waits: string[]; unreadable: string[]; reason?: DraftsRefusal; undo: Undo };
   /** #5318: what the job needs, has and has ordered, and how its drafts differ from it (jobOrderPlan) — for the list and the draft */
   jobOrderPlan: (jobId: ID) => JobOrderPlan;
-  /** #5318: the job's open drafts follow the need (an estimate, a measurement, a decision, another phone's order changed); none is made.
+  /** #5318: the job's open drafts follow the need (an estimate, a measurement, a decision, another phone's order changed); none is made but
+   *  for a line whose item is another supplier's now.
    *  Nothing to change — ok, updated 0. A screen calls it when it opens the list or a draft without unsaved edits */
-  syncJobDrafts: (jobId: ID) => { ok: false; reason: DraftsRefusal } | { ok: true; updated: number; gone: string[]; undo: Undo };
-  /** #5318: a line a person changed, and the need is another now (plan.behind): «update» or «keep» his */
-  settleDraftLine: (orderId: ID, lineId: ID, how: "update" | "keep") => { ok: false; reason: DraftsRefusal | "not_behind" } | { ok: true; undo: Undo };
+  syncJobDrafts: (jobId: ID) => { ok: false; reason: DraftsRefusal } | { ok: true; updated: number; gone: string[]; unreadable: string[]; undo: Undo };
+  /** #5318: a line a person changed, and the need is another now (plan.behind): «update» or «keep» his; «move» — a line of
+   *  plan.elsewhere to the draft of its item's supplier */
+  settleDraftLine: (orderId: ID, lineId: ID, how: "update" | "keep" | "move") => { ok: false; reason: DraftsRefusal | "not_behind" } | { ok: true; undo: Undo };
   /** #5318: how much of the material is in the earlier orders that do not say it (row.checkOrderIds), in the item's unit; "0" — do not count */
   answerEarlierOrders: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, qty: string) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
   /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
@@ -1122,6 +1125,9 @@ export function StoreProvider({
   };
   /** #4725: when the changes waiting for the plan were last let go (0 — not since the app opened: the first read may probe) */
   const tariffProbeAt = useRef(0);
+  /** #5318: the jobs whose drafts are to be counted again after the next read: how many times in a row, and whether it is still to be done */
+  const recountJobs = useRef(new Map<ID, { n: number; wait: boolean }>());
+  const readAgain = useRef(false);
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1170,6 +1176,7 @@ export function StoreProvider({
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
+        readAgain.current = recountJobs.current.size > 0;
         // #808: the module is usable again (paid, switched on) — its waiting changes go in their order, its card goes
         if (parked.size && !fresh) {
           const back = unparkUsable(outboxRef.current, whoRef.current, (m) => moduleActive(next.company, m), (m) => moduleRowSig(next.company?.modules?.[m]));
@@ -1423,6 +1430,18 @@ export function StoreProvider({
           sentSeq.current += 1;
           if (sentT) sentLog.current.push({ n: sentSeq.current, t: sentT });
           setOutbox(outboxRef.current);
+          // #5318: the draft was changed by someone else: what this phone counted is not there — read, then count again. Sent three times in a
+          // row at most (two phones never chase each other); it is counted again when the job or the draft is opened
+          if (item.op.k === "po.save" && item.op.auto) {
+            const id = item.op.auto.jobId;
+            const { n, wait } = recountJobs.current.get(id) ?? { n: 0, wait: false };
+            if (!sent?.recount) {
+              if (!wait) recountJobs.current.delete(id);
+            } else if (wait) {
+              // another draft of the same job, the same round
+            } else if (n < 2) recountJobs.current.set(id, { n: n + 1, wait: true });
+            else recountJobs.current.delete(id);
+          }
           // #1431: the cloud refused a photo's file — the photo says so (and why); taken — the mark goes
           if (sent?.photo) {
             const marked = markPhoto(dbRef.current, sent.photo.id, sent.photo.failed, new Date().toISOString());
@@ -2367,7 +2386,7 @@ export function StoreProvider({
   /** nothing to take back: the toast just closes */
   const noop = NO_UNDO;
   /** spec 37: an order on the phone and in the queue (header, lines, the lines taken out) */
-  const putOrder = (o0: PurchaseOrder, removedLineIds: ID[]): Undo => {
+  const putOrder = (o0: PurchaseOrder, removedLineIds: ID[], auto?: { jobId: ID; after?: DraftChange["after"] }): Undo => {
     // the server moves row_version by one per save (a new order: the insert, then the update → 2) — mirrored here so a
     // marking after it is not refused as stale (po_receive p_row_version); unknown stays unknown
     const prev = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === o0.id);
@@ -2378,7 +2397,11 @@ export function StoreProvider({
         const list = d.purchaseOrders ?? [];
         return { ...d, purchaseOrders: list.some((x) => x.id === o.id) ? list.map((x) => (x.id === o.id ? o : x)) : [o, ...list] };
       },
-      { k: "po.save", order: o, removedLineIds },
+      {
+        k: "po.save", order: o, removedLineIds,
+        // #5318: the app's own change of a draft — only what it changed, only over what it was counted from
+        ...(auto && prev ? { auto: draftChangeOf(auto.jobId, prev, o, auto.after) } : {}),
+      },
     );
   };
   /** #5318: how the job's order is counted on this phone */
@@ -2396,7 +2419,27 @@ export function StoreProvider({
       },
     };
   };
-  const orderPlan = (jobId: ID): JobOrderPlan => planJobOrders(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), planOptions());
+  const orderPlan = (jobId: ID, how: Pick<PlanOptions, "noNew" | "move"> = {}): JobOrderPlan => planJobOrders(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), { ...planOptions(), ...how });
+  /** the plan on the phone and to the server: new drafts, then the ones there are (the cancelled last) */
+  const applyPlan = (jobId: ID, plan: JobOrderPlan): { made: ID[]; undos: Undo[] } => {
+    const d0 = dbRef.current;
+    const job = d0.jobs.find((j) => j.id === jobId);
+    const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
+    const made: ID[] = [];
+    const undos: Undo[] = [];
+    for (const g of plan.make) {
+      const o: PurchaseOrder = {
+        id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
+        ...(g.supplierId ? { supplierId: g.supplierId } : {}),
+        ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
+        lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),
+      };
+      made.push(o.id);
+      undos.push(putOrder(o, []));
+    }
+    for (const c of plan.change) undos.push(putOrder(c.order, c.removed, { jobId, after: c.after }));
+    return { made, undos };
+  };
   const draftsRefused = (jobId: ID): DraftsRefusal | null => {
     const d = dbRef.current;
     if (!canEditOrders(role)) return "role";
@@ -2404,6 +2447,24 @@ export function StoreProvider({
     if (d.jobs.find((j) => j.id === jobId)?.status === "done") return "job_closed";
     return needsKnown(d, jobId) && modulePurchaseKnown(d, jobId, modeRef.current === "cloud") ? null : "need_unknown";
   };
+  const syncJobDrafts: StoreCtx["syncJobDrafts"] = (jobId) => {
+    const no = draftsRefused(jobId);
+    if (no) return { ok: false, reason: no };
+    const plan = orderPlan(jobId, { noNew: true });
+    const { undos } = applyPlan(jobId, plan);
+    return { ok: true, updated: plan.change.length, gone: plan.gone, unreadable: plan.unreadable, undo: undos.length ? undoTogether(undos) : noop };
+  };
+  // the read that follows a change the server's draft was not ready for counts the job's drafts again (refresh)
+  useEffect(() => {
+    if (!readAgain.current) return;
+    readAgain.current = false;
+    for (const [id, x] of [...recountJobs.current].filter(([, y]) => y.wait)) {
+      x.wait = false;
+      syncJobDrafts(id);
+    }
+    // on the read's own data (dbRef is the render's)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db]);
   /** a decision about a material of the job on the phone and to the server */
   const writeDecision = (jobId: ID, r: Decided): { ok: false; reason: DecideRefusal } | { ok: true; undo: Undo } => {
     if (!r.ok) return r;
@@ -2425,8 +2486,8 @@ export function StoreProvider({
     if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
     const r = writeDecision(jobId, make(d0));
     if (!r.ok || draftsRefused(jobId)) return r;
-    const change = orderPlan(jobId).change;
-    return change.length ? { ok: true, undo: undoTogether([r.undo, ...change.map((c) => putOrder(c.order, c.removed))]) } : r;
+    const { undos } = applyPlan(jobId, orderPlan(jobId, { noNew: true }));
+    return undos.length ? { ok: true, undo: undoTogether([r.undo, ...undos]) } : r;
   };
   /**
    * spec 36: change several price-list items at once (a supplier's tax or its new name) — each a catalog.save with its
@@ -4130,40 +4191,33 @@ export function StoreProvider({
         return mutate("supplier.save", (d) => ({ ...d, suppliers: (d.suppliers ?? []).map((y) => (y.id === id ? next : y)) }), { k: "supplier.save", supplier: next });
       },
       makeJobOrders: (jobId) => {
-        const d0 = dbRef.current;
-        if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, updated: 0, waits: [], undo: noop };
+        const none = { made: 0, updated: 0, waits: [], unreadable: [], undo: noop };
+        const reason = draftsRefused(jobId);
+        if (reason === "role" || reason === "old_server") return { ids: [], ...none, reason };
+        // the need cannot be told: nothing is made or changed, the drafts there are can be opened
+        if (reason) return { ids: ordersOfJob(dbRef.current, jobId).filter((x) => x.status === "draft" && x.lines.length).map((x) => x.id), ...none, reason };
         const plan = orderPlan(jobId);
-        const job = d0.jobs.find((j) => j.id === jobId);
-        const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
-        // the need cannot be told: the drafts there are stay as they are
-        const change = draftsRefused(jobId) ? [] : plan.change;
-        const undos: Undo[] = change.map((c) => putOrder(c.order, c.removed));
-        const ids: ID[] = [];
-        for (const g of plan.make) {
-          const o: PurchaseOrder = {
-            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
-            ...(g.supplierId ? { supplierId: g.supplierId } : {}),
-            ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
-            lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),
-          };
-          ids.push(o.id);
-          undos.push(putOrder(o, []));
-        }
-        return { ids: [...ids, ...plan.open], made: ids.length, updated: change.length, waits: plan.rows.filter((r) => !r.ready && !r.skipped).map((r) => r.key), undo: undoTogether(undos) };
+        const { made, undos } = applyPlan(jobId, plan);
+        return {
+          ids: [...made, ...plan.open], made: made.length, updated: plan.change.length, waits: plan.rows.filter((r) => !r.ready && !r.skipped).map((r) => r.key),
+          unreadable: plan.unreadable, undo: undoTogether(undos),
+        };
       },
-      jobOrderPlan: orderPlan,
-      syncJobDrafts: (jobId) => {
-        const no = draftsRefused(jobId);
-        if (no) return { ok: false, reason: no };
-        const plan = orderPlan(jobId);
-        return { ok: true, updated: plan.change.length, gone: plan.gone, undo: plan.change.length ? undoTogether(plan.change.map((c) => putOrder(c.order, c.removed))) : noop };
-      },
+      jobOrderPlan: (jobId) => orderPlan(jobId),
+      syncJobDrafts,
       settleDraftLine: (orderId, lineId, how) => {
         const jobId = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === orderId)?.jobId;
         const no = jobId ? draftsRefused(jobId) : "need_unknown";
         if (!jobId || no) return { ok: false, reason: no ?? "need_unknown" };
+        if (how === "move") {
+          if (!orderPlan(jobId).elsewhere.some((x) => x.orderId === orderId && x.lineId === lineId)) return { ok: false, reason: "not_behind" };
+          const plan = orderPlan(jobId, { noNew: true, move: lineId });
+          // his number in another pack: still not moved by itself
+          if (plan.elsewhere.some((x) => x.lineId === lineId)) return { ok: false, reason: "not_behind" };
+          return { ok: true, undo: undoTogether(applyPlan(jobId, plan).undos) };
+        }
         const r = settledLine(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), planOptions(), orderId, lineId, how);
-        return r ? { ok: true, undo: putOrder(r.order, r.removed) } : { ok: false, reason: "not_behind" };
+        return r ? { ok: true, undo: putOrder(r.order, r.removed, { jobId }) } : { ok: false, reason: "not_behind" };
       },
       answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (d) => answerEarlier(d, jobId, modulePurchaseLines(d, jobId), what, qty)),
       setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (d) => decide(d, jobId, modulePurchaseLines(d, jobId), what, decision)),

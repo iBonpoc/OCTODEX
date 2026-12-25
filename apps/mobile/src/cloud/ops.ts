@@ -10,13 +10,13 @@ import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
-import { bySameColumns, poLineToRow, poToRow, withoutSnapshot } from "@/features/purchaseOrderRows";
+import { bySameColumns, poLineToRow, poToRow, lineRowTries } from "@/features/purchaseOrderRows";
 import { JOB_MATERIAL_KEY, jobMaterialToRow } from "@/features/jobMaterialRecord";
-import { poContentIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
+import { poContentIsThere, poLineIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { ExpenseEdit, JobMaterial, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
+import type { ExpenseEdit, JobMaterial, Photo, PhotoFail, PurchaseOrder, PurchaseOrderLine, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
 import { changesClient } from "@/data/estimateClient";
 import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
@@ -84,7 +84,10 @@ export type Op =
   /** #1834: the supplier's purchase tax through the one door (supplier_set_tax); seenBps — the rate the phone saw (a stale one → «changed first») */
   | { k: "supplier.tax"; supplierId: string; taxBps: number | null; seenBps: number | null }
   /** spec 37: a purchase order made or changed (header, its lines, the lines taken out) */
-  | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[] }
+  // #5318: `auto` — the app brought a draft to the job's need, nobody saved the order: only `lines` (changed or new) and the lines taken out go,
+  // each only over what the phone saw (`seen`); the order changed on the server meanwhile — nothing goes, the phone reads and counts again.
+  // `after` — what another draft must hold before this one is cancelled
+  | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto }
   // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
   // one taken back, or older ones the new one takes the place of (their items were merged)
   | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[] }
@@ -835,7 +838,10 @@ async function savePeople(fn: "save_customer_people" | "save_lead_people", args:
 
 /** what a sent op tells the phone back: a photo's file refused by the cloud, or taken (#1431) */
 /** what the queue tells the phone back: a visit photo's file taken or refused (#1431); an expense's receipt (#1538) */
+export type PoAuto = { jobId: string; lines: string[]; seen: PurchaseOrderLine[]; after?: { orderId: string; note?: string; neededOn?: string } };
 export type OpResult = {
+  /** #5318: the draft on the server is not the one the phone counted from: read it and count the job's drafts again */
+  recount?: { jobId: string };
   photo?: { id: string; failed: PhotoFail | null };
   receipt?: { expenseId: string; failed: PhotoFail | null };
   /** #795: an estimate saved — the version the server has now (the next save of this phone is checked against it) */
@@ -927,7 +933,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     case "est.template.save":
       return saveEstimateTemplate(op.template, c, { ifNew: op.ifNew, baseRowVersion: op.baseRowVersion, clearCosts: op.clearCosts });
     case "po.save":
-      return savePurchaseOrder(op, c, userId, later);
+      return op.auto ? saveDraftChange(op.order, op.removedLineIds, op.auto, c, userId) : savePurchaseOrder(op, c, userId, later);
     // #5318: one statement — the decision and the records it replaces, all or none. On the row's own key: a repeat, or
     // another phone's decision about the same material, is the same row (the last one wins)
     case "job.material": {
@@ -937,7 +943,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       const r = await put(rows);
       // a server before 20261226340000: the decision without the answer about the earlier orders (it is asked again)
       const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703") && rows.some((x) => "ordered_qty" in x);
-      return run(old ? put(rows.map(({ ordered_qty: _q, ordered_line_ids: _l, ...x }) => x)) : Promise.resolve(r));
+      return run(old ? put(rows.map(({ ordered_qty: _q, ordered_basis: _l, ...x }) => x)) : Promise.resolve(r));
     }
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {
@@ -2206,6 +2212,88 @@ async function orderOnServer(id: string, c: string): Promise<PoOnServer | null> 
   return { row, lines };
 }
 
+/** #5318: the lines of an order to a server that may not have the newest columns yet: then the order as before, without them */
+async function runLines<R extends { error: { code?: string } | null }>(rows: Record<string, unknown>[], put: (rs: Record<string, unknown>[]) => PromiseLike<R>): Promise<R> {
+  let r: R | undefined;
+  for (const rs of lineRowTries(rows)) {
+    r = await put(rs);
+    if (r.error?.code !== "PGRST204" && r.error?.code !== "42703") break;
+  }
+  await run(Promise.resolve(r! as never));
+  return r!;
+}
+
+/**
+ * #5318 (spec 90 §3.9): a draft the app itself brought to the job's need. Never over a person's number: the order's version is taken first (as
+ * nobody saved it, one step), then each line only while it is the very row read here and what the phone saw. Anything else — `recount`:
+ * the phone reads the order and counts again from what is there. Sent again after a lost answer it goes on where it stopped.
+ */
+async function saveDraftChange(o: PurchaseOrder, removed: string[], a: PoAuto, c: string, userId: string): Promise<OpResult | void> {
+  const recount: OpResult = { recount: { jobId: a.jobId } };
+  const now = await orderOnServer(o.id, c);
+  if (!now || o.rowVersion === undefined) return recount;
+  const version = Number(now.row.row_version);
+  const again = version === o.rowVersion && now.row.updated_by === userId;
+  if (version !== o.rowVersion - 1 && !again) return recount;
+  if (again && now.row.status === "cancelled" && o.status === "cancelled") return;
+  if (now.row.status !== "draft") return recount;
+  const at = (id: string) => now.lines.find((l) => l.id === id);
+  const target = (id: string) => o.lines.find((l) => l.id === id);
+  // each line: there as it is to be (sent before) — nothing to do; as the phone saw it — to write; anything else is a person's
+  const write: { id: string; to?: PurchaseOrderLine; version?: unknown }[] = [];
+  for (const id of [...a.lines, ...removed]) {
+    const cur = at(id);
+    const to = target(id);
+    const seen = a.seen.find((l) => l.id === id);
+    if (to ? cur && poLineIsThere(to, cur, o.id, c) : !cur) continue;
+    // a new line not there yet; one the phone saw and another took out — his
+    if (!cur) {
+      if (seen) return recount;
+      write.push({ id, to });
+    } else if (seen && poLineIsThere(seen, cur, o.id, c)) write.push({ id, ...(to ? { to } : {}), version: cur.row_version });
+    else return recount;
+  }
+  // a draft is cancelled only as it was seen: no line in it the phone does not know, and its note and date are in the other one
+  if (o.status === "cancelled") {
+    if (now.lines.some((l) => !removed.includes(String(l.id)))) return recount;
+    if (a.after) {
+      const other = await orderOnServer(a.after.orderId, c);
+      if (!other || other.row.status !== "draft" || (a.after.note && other.row.note !== a.after.note) || (a.after.neededOn && other.row.needed_on !== a.after.neededOn)) return recount;
+    }
+  }
+  if (!again) {
+    const { id: _id, company_id: _c, ...patch } = poToRow(o, c);
+    const { data } = await read(supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c).eq("row_version", o.rowVersion - 1).select("id"));
+    if (!data?.length) return recount;
+  }
+  // a cancelled order's lines stay as they are: nothing came of them
+  if (o.status === "cancelled") return;
+  let foreign = false;
+  const landed: PurchaseOrderLine[] = [];
+  for (const w of write) {
+    if (w.to && w.version === undefined) await runLines([poLineToRow(w.to, o.id, c)], (rs) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id", ignoreDuplicates: true }));
+    else {
+      const { id: _id, company_id: _c, po_id: _p, ...row } = w.to ? poLineToRow(w.to, o.id, c) : { deleted_at: new Date().toISOString() };
+      const r = await runLines([row], ([x]) => supabase.from("purchase_order_lines").update(x!).eq("id", w.id).eq("company_id", c).eq("row_version", w.version as number).select("id"));
+      if (!(r as { data?: unknown[] | null }).data?.length) {
+        foreign = true;
+        continue;
+      }
+    }
+    if (w.to) landed.push(w.to);
+  }
+  // …and the prices of the lines written, also when an earlier try stopped before them
+  await writeLineCosts(foreign ? landed : o.lines.filter((l) => a.lines.includes(l.id)), c);
+  return foreign ? recount : undefined;
+}
+
+async function writeLineCosts(lines: PurchaseOrderLine[], c: string) {
+  const costs = lines.filter((l) => l.costCents !== undefined).map((l) => ({ line_id: l.id, company_id: c, unit_cost_cents: l.costCents }));
+  if (!costs.length) return;
+  const r = await supabase.from("purchase_order_line_costs").upsert(costs, { onConflict: "line_id" });
+  if (r.error && !["42501", "42P01", "PGRST205"].includes(r.error.code ?? "")) await run(Promise.resolve(r));
+}
+
 /**
  * spec 37: an order → database. The row first (the lines point to it), then the lines as they are, the lines taken
  * out (deleted_at; the app has no DELETE), and the expected costs — only for who sees costs (42501 for the others:
@@ -2225,23 +2313,14 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
     if (!poLinesEditable(o)) return;
     if (o.lines.length) {
       for (const rows of bySameColumns(o.lines.map((l) => poLineToRow(l, o.id, c)))) {
-        const put = (rs: Record<string, unknown>[]) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id" });
-        const r = await put(rows);
-        // #5318: a server before 20261226290000 — the order as before, without the variant and the pack
-        const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703");
-        await run(old ? put(rows.map(withoutSnapshot)) : Promise.resolve(r));
+        await runLines(rows, (rs) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id" }));
       }
     }
     if (op.removedLineIds.length) {
       await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));
     }
   };
-  const writeCosts = async () => {
-    const costs = poLinesEditable(o) ? o.lines.filter((l) => l.costCents !== undefined).map((l) => ({ line_id: l.id, company_id: c, unit_cost_cents: l.costCents })) : [];
-    if (!costs.length) return;
-    const r = await supabase.from("purchase_order_line_costs").upsert(costs, { onConflict: "line_id" });
-    if (r.error && !["42501", "42P01", "PGRST205"].includes(r.error.code ?? "")) await run(Promise.resolve(r));
-  };
+  const writeCosts = () => writeLineCosts(poLinesEditable(o) ? o.lines : [], c);
   // #5257: a repeat after a lost answer moves nothing — else the version runs ahead of the one the phone counts and the
   // marking that waits is refused as stale. The server has this save already (or this phone's later one), or the very
   // same order: only the costs go, they do not touch the version

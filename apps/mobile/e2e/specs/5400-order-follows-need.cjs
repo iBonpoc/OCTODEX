@@ -26,8 +26,6 @@ exports.run = async (h) => {
     box.db.jobs.find((j) => j.id === "j2").estimateId = "e6";
     const doc = box.db.estimates.find((e) => e.id === "e6").doc;
     if (quantity) for (const o of doc.options) for (const l of o.lines) if (l.catalogItemId === "cat-bracket") l.quantity = quantity;
-    // a pack of one: without a pack size a sent line does not say how much it is of (spec 90 §4.1 — asked, not counted)
-    box.db.catalog.find((c) => c.id === "cat-bracket").packSize = "1";
     await h.seed("octo.db.v5", box);
   };
   const order = async () => {
