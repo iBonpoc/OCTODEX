@@ -8,6 +8,7 @@
  *   is the card below (#3009: the auto-reminders stub card is gone).
  */
 const SIDE = 360;
+const CARD_PAD = 16;
 
 exports.run = async (h) => {
   const p = h.page;
@@ -39,7 +40,9 @@ exports.run = async (h) => {
     // #4259: the route is the row's last circle now (call · SMS · route on every object)
     const contactEnd = await box("invoice-contact-map"); // the bar's or the row's route button
     const sum = await box("invoice-balance");
-    const card = await box("invoice-no-how");
+    // #5305: the warning is the common banner — its testID is the card's outer box, the edge inside it is a card's padding less
+    const banner = await box("invoice-no-how");
+    const card = { ...banner, width: banner.width - CARD_PAD };
     if (!barOn) h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);
     h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
     // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
