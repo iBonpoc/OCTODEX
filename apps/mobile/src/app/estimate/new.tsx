@@ -57,7 +57,7 @@ import { isPartialTax, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxD
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
-import { dayKeyIn } from "@/features/zone";
+import { companyToday, dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
 import { canServe, sameClient, visibleClients } from "@/features/clients";
@@ -78,6 +78,7 @@ import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
+import { clientHolds, savedOnPhone } from "@/features/estimate/unsentEdits";
 import { Banner } from "@/ui/banner";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
@@ -1457,7 +1458,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2363 F33: saved after it went to the client — the client has not seen these edits
   // #3058: the one rule (features/estimateStatus) — also a draft that went out before and was saved since («Готово», a module's write)
   const changedAfterSend = !!existing && changedAfterSendRule(existing);
-  const savedWord = savedIso
+  // #5381: with edits not taken yet that hour is not theirs — they are on the phone; and the client meanwhile has the old price
+  const savedAs = savedOnPhone({ dirty: !!existing && dirty, keptAside, writeFailed: drafts.writeFailed });
+  const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
+  const savedWord = savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
     ? t("px3.est.saved", { time: dayKeyIn(savedIso) === todayKey() ? time(savedIso) : dw(savedIso, true) })
     : undefined;
   // the pinned bar's ONE main step (direction 20.11 §3, the founder 21.11 #2350: «большая кнопка всегда светится, перекрывает» —
@@ -1650,6 +1654,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             </T>
             <HelpButton title={t("k1.unsaved")} text={t("k1.unsavedHelp")} testID="k1-unsaved-help" />
           </RowView>
+        </View>
+      ) : null}
+      {/* #5381: words, not a note with a button: the way out («Готово», the send) is in the bar already (rule 34) */}
+      {holds === "canSign" ? (
+        <View testID="ue-client-can-sign">
+          <T v="caption" tone="mut">{t("uns5381.until")}</T>
         </View>
       ) : null}
       {draft && !existing ? (

@@ -62,6 +62,7 @@ import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCate
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
@@ -304,6 +305,8 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         ) : null}
       </Card>
 
+      {/* #5381: edited after the send and left without «Готово» — the edits are on this phone only */}
+      <UnsentEdits list={[e]} />
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
       {notes.map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
@@ -708,6 +711,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     <>
       {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
+      {/* #5381: not while the client signs — the phone is in their hands */}
+      {signing ? null : <UnsentEdits list={[e]} quiet={held} />}
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
