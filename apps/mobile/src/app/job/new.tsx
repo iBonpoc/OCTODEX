@@ -1,3 +1,4 @@
+import { useHelp } from "@/features/help/useHelp";
 import { startAllowed } from "@/features/schedule";
 import { reachState } from "@/features/reach";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
@@ -39,6 +40,7 @@ export default function NewJob() {
   const store = useStore();
   const { db } = store;
   const { t } = useI18n();
+  const help = useHelp("jobNew");
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const [notifyId, setNotifyId] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export default function NewJob() {
 
   return (
     <>
-    <Screen form title={t("job3.newJob")} back={guard.back}>
+    <Screen form title={t("job3.newJob")} help={help} back={guard.back}>
       <SectionTitle title={t("job3.new.client")} required />
       {client ? (
         <Card>

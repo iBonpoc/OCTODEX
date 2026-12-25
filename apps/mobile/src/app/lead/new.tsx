@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useStore } from "@/data/store";
+import { useHelp } from "@/features/help/useHelp";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { zipBad } from "@/features/leads";
@@ -32,6 +33,7 @@ import { moduleDef } from "@/modules/registry";
  */
 export default function NewLead() {
   const { t, day } = useI18n();
+  const help = useHelp("leadNew");
   const store = useStore();
   const { db, role } = store;
   const toast = useToast();
@@ -127,7 +129,7 @@ export default function NewLead() {
     </ListGroup>
   ) : null;
   return (
-    <EditorScreen
+    <EditorScreen help={help}
       testID="new-lead"
       title={t("lead.title")}
       back={back}

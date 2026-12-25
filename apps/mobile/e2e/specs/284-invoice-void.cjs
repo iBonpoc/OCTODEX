@@ -32,7 +32,7 @@ exports.run = async (h) => {
   db = await pick((d) => (d.voidInvoices ?? []).some((i) => i.voidReason === "Wrong amount"), "the invoice is voided with its reason");
   h.expect(!db.invoices.some((i) => i.id === wrong.id), "the voided invoice left the live ones (no sum counts it)");
   await p.getByTestId("invoice-void-status").waitFor();
-  h.expect(/Wrong amount/.test(await p.getByTestId("invoice-void-reason-line").innerText()), "its screen says why");
+  h.expect(/Wrong amount/.test(await p.getByTestId("invoice-void-reason-line").innerText()), "its screen says why"); // i18n-old: ok
 
   await h.go("/job/j6");
   await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
