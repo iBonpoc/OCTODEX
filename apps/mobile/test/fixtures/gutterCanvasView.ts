@@ -16,7 +16,7 @@ export const sceneOf = (d: Drawing, view: View, s: Size, more: Partial<SceneOpts
   dsLenText: lenOf, dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n) => `эт ${n}`, runText: (n, len) => `№ ${n} · ${len}`, cornerText: (_k, _s, a) => `${a}°`, ...more,
 });
 export const fitIn = (d: Drawing, s: Size, more: Partial<FitIn> = {}): FitIn => ({
-  drawing: d, size: s, turn: 0, insets: { t: e(cover.t) + g, r: g, b: e(cover.b) + g, l: g }, compass: { x0: s.w - 56, y0: 108, x1: s.w - 12, y1: 152 }, more: [], words: true, dsR: MARK_R, font: FONT,
+  drawing: d, size: s, turn: 0, insets: { t: e(cover.t) + g, r: g, b: e(cover.b) + g, l: g }, compass: { x0: s.w - 113, y0: 108, x1: s.w - 12, y1: 152 } /* «3D» and the compass in one row */, more: [], words: true, dsR: MARK_R, font: FONT,
   scene: (x, v, z, turn) => sceneOf(x, v, z, { turn, rough: true }),
   lenW: (r) => textWidth(fmtLen(runLengthIn(r)) + (Number(r.attrs.story) > 1 ? ` · эт ${r.attrs.story}` : ""), FONT, space[1]),
   dsW: (x, r, no) => { const len = lenOf(x, r.attrs); return len ? textWidth(`${no} · ${len}`, FONT, dt.labelGap) : undefined; },
