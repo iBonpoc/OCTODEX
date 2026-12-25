@@ -152,7 +152,7 @@ export default function Today() {
     const tel = customer?.phone?.replace(/[^\d+]/g, "");
     const addr = joinAddress(property?.address, property?.city);
     // DS §12.12 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
-    const place = property ? [property.address, property.place?.city ?? property.city.split(",")[0]].filter(Boolean).join(", ") : undefined;
+    const place = property ? joinAddress(property.address, property.place?.city ?? property.city.split(",")[0]) : undefined;
     const soon = running ? undefined : startsIn(v.start, Date.now(), t);
     // «8:30–12:30 PM»: one «PM» when both ends share it (planSlots.plateHalves)
     const [a, b] = plateHalves(time(v.start), time(visitEnd(v)));
