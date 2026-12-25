@@ -723,8 +723,9 @@ interface StoreCtx {
    *  both; a stored line that is neither in the order nor in the basket came while the form was open — kept. Not given: as before, a
    *  missing line goes and nothing is decided */
   savePurchaseOrder: (o: PurchaseOrder, basket?: ID[]) => Undo;
-  /** spec 37: sent — the supplier's snapshot, a new revision; false — not allowed (no supplier, no lines, a closed order) */
-  sendPurchaseOrder: (id: ID) => boolean;
+  /** spec 37: sent — the supplier's snapshot, a new revision; the order as it went (its paper is made of it); null — not allowed (no supplier, no
+   *  lines, a closed order) */
+  sendPurchaseOrder: (id: ID) => PurchaseOrder | null;
   /** spec 37: cancelled (the screen asks first: it cannot be undone) */
   cancelPurchaseOrder: (id: ID) => void;
   /** spec 37: what came, line by line (the tech of the job or the office); «Отменить» sends what was before */
@@ -2574,7 +2575,7 @@ export function StoreProvider({
   /** a decision about a material of the job on the phone and to the server */
   const writeDecision = (jobId: ID, r: Decided): { ok: false; reason: DecideRefusal } | { ok: true; undo: Undo } => {
     if (!r.ok) return r;
-    const { save, gone } = r;
+    const { save, gone, part } = r;
     // nothing was decided and nothing is: as asked already
     if (!save && !gone.length) return { ok: true, undo: noop };
     const out = new Set(gone.map((m) => m.id));
@@ -2582,7 +2583,7 @@ export function StoreProvider({
       const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
       if (!save) return { ...d, jobMaterials: list };
       return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
-    }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
+    }, { k: "job.material", jobId, ...(save ? { save } : {}), gone, ...(part ? { part } : {}) });
     return { ok: true, undo };
   };
   /** an order's lines without the runs and the pieces of what is not all ordered here (a person made the number less) */
@@ -4368,17 +4369,18 @@ export function StoreProvider({
         const d0 = dbRef.current;
         const o = (d0.purchaseOrders ?? []).find((x) => x.id === id);
         const sup = o?.supplierId ? (d0.suppliers ?? []).find((x) => x.id === o.supplierId) : undefined;
-        if (staleForm.current === id) return false;
-        if (!o || !sup || !o.lines.length || !canEditOrders(role) || !(o.status === "draft" || o.status === "sent")) return false;
+        if (staleForm.current === id) return null;
+        if (!o || !sup || !o.lines.length || !canEditOrders(role) || !(o.status === "draft" || o.status === "sent")) return null;
         if (isUnreadOrder(o)) {
           refuseUnread(o, { k: "po.save", order: o, removedLineIds: [], send: true });
-          return false;
+          return null;
         }
-        putOrder({
+        const sent: PurchaseOrder = {
           ...o, lines: honest(o), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
-        }, [], undefined, true);
-        return true;
+        };
+        putOrder(sent, [], undefined, true);
+        return sent;
       },
       cancelPurchaseOrder: (id) => {
         const o = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);

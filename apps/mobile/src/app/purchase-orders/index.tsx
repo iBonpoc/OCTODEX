@@ -30,13 +30,13 @@ export default function PurchaseOrders() {
   const [kept, setLane] = usePersistentState<Lane>(`${filterStoreKey("purchase-orders")}.lane`, "open");
   const lane: Lane = kept === "done" ? "done" : "open";
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
-  const all = db.purchaseOrders ?? [];
+  // an emptied draft is not listed — nor counted (#5318)
+  const all = useMemo(() => (db.purchaseOrders ?? []).filter((o) => !isEmptyDraft(o)), [db.purchaseOrders]);
   const supName = (o: PurchaseOrder) => (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? o.supplierName;
   const jobOf = (o: PurchaseOrder) => (o.jobId ? db.jobs.find((j) => j.id === o.jobId) : undefined);
   const list = useMemo(
     () =>
       all
-        .filter((o) => !isEmptyDraft(o))
         .filter((o) => (lane === "open" ? OPEN.has(o.status) : !OPEN.has(o.status)))
         .filter((o) => !q.trim() || [o.number, supName(o), jobOf(o)?.title, jobOf(o)?.number].some((w) => (w ?? "").toLowerCase().includes(q.trim().toLowerCase())))
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),

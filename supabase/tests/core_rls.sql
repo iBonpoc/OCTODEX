@@ -12146,7 +12146,7 @@ select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":
 select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":2}]') = 'partially_received',
   'T157 the same call again changes nothing (the quantity as it is, not added)');
 select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b2","received":-1}]')$q$, 'T157 a negative quantity');
-select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b2","received":2}]')$q$, 'T157 more than ordered');
+-- more than ordered is taken since 20261226450000 (T814)
 select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[]')$q$, 'T157 an empty list');
 select tst.fails_like($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]', 1)$q$, '%changed meanwhile%',
   'T157 a stale row_version (the order changed meanwhile) — a clear refusal');
@@ -12184,6 +12184,21 @@ select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":
 select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":2},{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]') = 'received',
   'T157 …and received again');
 \echo 'T157 po_receive ok'
+
+-- ---------------------------------------------------------------- T814: more than ordered came (#5318, 20261226450000)
+select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":3.5},{"id":"51550000-0000-4000-8000-0000000000b2","received":0}]') = 'partially_received',
+  'T814 one line with more than ordered, the other nothing: taken, partially received');
+select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":3.5},{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]') = 'received',
+  'T814 an excess and a right line in one marking: both written, received');
+select tst.ok((select array_agg(received_qty order by id) = array[3.5, 1]::numeric[] from public.purchase_order_lines
+   where id in ('51550000-0000-4000-8000-0000000000b1', '51550000-0000-4000-8000-0000000000b2')), 'T814 …as they came');
+select tst.fails_like($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":1000000.001}]')$q$, '%at most 1000000%', 'T814 a bound: not any number');
+select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":"NaN"}]')$q$, 'T814 NaN is not a quantity');
+:as_owner_b
+select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":3}]')$q$, 'T814 another company receives nothing of it');
+:as_owner_a
+select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":2},{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]');
+\echo 'T814 more than ordered ok'
 
 -- ---------------------------------------------------------------- T158: costs of the lines — only who sees costs
 :as_super
@@ -30404,6 +30419,20 @@ select tst.fails_like(format('update public.job_materials set %s', u), '%job_mat
   from (values ('need_by = null'), ('need_order = null'), ('need_by = ''both'''), ('need_measured = -1'), ('need_order = ''NaN'''), ('need_measured = 1000000001')) v(u);
 select tst.t808_old(3, now());
 select tst.ok(pg_temp.t808_pick() = '-|-|-', 'T808 …and goes with the record');
+-- «not more of it» (skip_qty): kept by an older phone's save, a bound; a record taken out keeps nothing — an answer given later, which names only
+-- its own columns, brings back neither our own nor «do not order»
+select tst.t808_old(3);
+update public.job_materials set skip_qty = 20;
+select tst.t808_old(4);
+select tst.ok((select skip_qty = 20 and own_qty = 4 from public.job_materials), 'T808 «not more» stays with an older phone''s save');
+select tst.fails_like(format('update public.job_materials set skip_qty = %s', q), '%job_materials_skip_qty_check%', 'T808 not a quantity: ' || q) from (values ('0'), ('-1'), ($n$'NaN'$n$), ('1000000001')) v(q);
+update public.job_materials set skipped = true;
+select tst.t808_old(4, now());
+select tst.ok((select skip_qty is null and own_qty = 0 and not skipped from public.job_materials), 'T808 a record taken out keeps nothing');
+insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, ordered_qty, ordered_basis, deleted_at)
+values (tst.co_id('808', '01'), tst.co_id('808', '31'), tst.co_id('808', 'c1'), '', '', 4, tst.co_id('808', '71') || ':2', null)
+on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set ordered_qty = excluded.ordered_qty, ordered_basis = excluded.ordered_basis, deleted_at = excluded.deleted_at;
+select tst.ok((select deleted_at is null and ordered_qty = 4 and own_qty = 0 and not skipped from public.job_materials), 'T808 …and an answer alone brings nothing old back');
 select tst.t808_new(0, tst.t808_b(150));
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_job_material_answer()', 'execute') and not has_function_privilege('anon', 'app.tg_job_material_answer()', 'execute'), 'T808 the trigger''s function is nobody''s to call');
 -- the item's unit in an order's line: kept, an older phone's save does not name it

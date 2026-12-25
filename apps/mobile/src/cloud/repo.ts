@@ -137,6 +137,11 @@ const orNoTable = (e: unknown): Row[] => {
 };
 const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 
+/** `source` of the lines of an estimate's document, whatever the document is */
+const lineSources = (doc: unknown): unknown[] => {
+  const list = (v: unknown, k: string): unknown[] => { const x = (v as Record<string, unknown> | null | undefined)?.[k]; return Array.isArray(x) ? x : []; };
+  return list(doc, "options").flatMap((o) => list(o, "lines")).flatMap((l) => (l as { source?: unknown } | null)?.source ?? []);
+};
 /** the purchase_order_lines columns of every server (the newer ones — PO_LINE_SNAPSHOT) */
 const PO_LINE_COLS = "id, po_id, position, catalog_item_id, name, supplier_sku, note, bom_qty, qty, unit, received_qty, check_pack";
 /** the change_orders columns the phone reads — every one changeOrderFromRow maps (test: changeOrderRow «every column it maps is read») */
@@ -424,7 +429,15 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     .catch((e: unknown) => (isMissingTable(e) ? ([] as Row[]) : null));
   const companyPlan = planRows ? planFromRow(planRows[0]) : undefined;
   // spec 33 П21: each module reads its own tables (the core knows no trade); a failed read keeps the phone's copy
-  const moduleData = await loadModuleData(companyModules, { live: (table, cols) => live<Row>(table, cols) });
+  // #5318: what the modules wrote in the estimates of the open jobs (a snapshot of the drawing is read for these only)
+  const openEstimates = new Set(jobs.flatMap((j) => (typeof j.estimate_id === "string" && (jobStatus[s(j.status)] ?? "scheduled") !== "done" && !jobDbCancelled.includes(s(j.status)) ? [j.estimate_id] : [])));
+  const moduleData = await loadModuleData(companyModules, {
+    live: (table, cols) => live<Row>(table, cols),
+    byId: async (table, cols, ids) => (await Promise.all(
+      Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)).map((some) => pages<Row>(() => supabase.from(table).select(cols).eq("company_id", companyId).in("id", some), byId)),
+    )).flat(),
+    sources: versions.filter((v) => openEstimates.has(s(v.estimate_id))).flatMap((v) => lineSources(v.calc_inputs)),
+  });
   // step 14 (migration 20261108140000): the items of visits as rows, the templates. A server before it has no table:
   // the visits keep their old visits.checklist arrays (null), no templates (a tech reads none either: RLS)
   const [chkRows, templateRows] = await Promise.all([

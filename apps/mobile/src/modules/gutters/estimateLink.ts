@@ -19,7 +19,7 @@ import { moduleActive, type ModuleEstimateStore } from "../registry";
 import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
-import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
+import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
@@ -528,7 +528,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const rev = store.moduleOp(KEY, {
     kind: K.rAdd,
     payload: { r: { id: revisionId, measurementId: x.m.id, elements: x.elements, parts: x.parts, engineVersion: ENGINE_VERSION } },
-    apply: (d) => d,
+    apply: (d) => withGutterData(d, putRevision({ id: revisionId, measurementId: x.m.id, elements: [...x.elements], parts: [...x.parts] })),
     made: [revisionId],
   });
   if (rev == null) {

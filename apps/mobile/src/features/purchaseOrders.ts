@@ -23,8 +23,12 @@ export interface ModulePurchaseLine {
   /** #5318: how much more of it the module counts now than when the estimate was signed (the drawing changed), less than nothing — less; none —
    *  the module cannot tell */
   grown?: string;
+  /** …and how much of it was to be bought when it was signed (its corners and waste too), when the module knows */
+  signed?: string;
   /** #5318: `qty` is only that difference (may be less than nothing): the core's own lines of the item stay, it goes on top of them */
   adds?: true;
+  /** #5318: the module does not know the signed drawing: `grown` may come from a setting changed since. Both numbers are shown, a person says which */
+  unsure?: true;
   /** #2227: the item's variant (a module's colour): summed by item + variant, the variant's sku */
   variant?: { attr: string; value: string };
 }
@@ -48,7 +52,7 @@ export interface Need {
   packed?: string;
   note?: string;
   noteAny?: string;
-  /** #5318: an approved change order and the drawing say two numbers; nobody said which — the larger one is `qty` */
+  /** #5318: what was signed (the approved changes too) and the drawing say two numbers; nobody said which — the larger one is `qty` */
   two?: NeedTwo;
 }
 
@@ -161,6 +165,8 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
   const fromModule = new Set<string>();
   /** how much each need grew since the signing; undefined — the module does not say */
   const grown = new Map<string, Dec | undefined>();
+  const unsure = new Set<string>();
+  const signed = new Map<string, Dec | undefined>();
   for (const m of moduleLines) {
     if (m.adds) continue;
     const found = db.catalog.find((c) => c.id === m.catalogItemId);
@@ -179,6 +185,9 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
       const noteAny = [had?.noteAny, had?.noteAny === m.noteAny ? "" : m.noteAny].filter(Boolean).join(", ");
       const was = had ? grown.get(k) : dec(0);
       grown.set(k, was && m.grown !== undefined ? was.plus(dec(m.grown)) : undefined);
+      if (m.unsure) unsure.add(k);
+      const then = had ? signed.get(k) : dec(0);
+      signed.set(k, then && m.signed !== undefined ? then.plus(dec(m.signed)) : undefined);
       needs.set(k, { item: r.item, ...(variant ? { variant } : {}), qty, ...(m.packed ? { packed: qty } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
       fromModule.add(k);
     } catch {
@@ -201,17 +210,20 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
     if (r.item.kind !== "material" || fromModule.has(k) || !known(k)) continue;
     // the whole difference first, then «not less than nothing»: two drawings of one item may go opposite ways
     adds.set(k, { item: r.item, ...(variant ? { variant } : {}), qty: (adds.get(k)?.qty ?? dec(0)).plus(dec(m.qty)) });
+    if (m.unsure) unsure.add(k);
   }
   for (const [k, { qty, ...of }] of adds) {
     const all = dec(needs.get(k)?.qty ?? 0).plus(qty);
     grown.set(k, qty);
     needs.set(k, { ...of, qty: all.lt(0) ? "0" : all.toString() });
   }
-  addChanges(db, jobId, needs, grown, known);
+  addChanges(db, jobId, needs, { grown, unsure, signed }, known);
   return [...needs.values()].sort((a, b) => a.item.name.localeCompare(b.item.name) || (a.variant?.value ?? "").localeCompare(b.variant?.value ?? ""));
 }
-/** #5318: the approved change orders go into the needs: added, drawn already, or two numbers to choose from (jobNeedChanges) */
-function addChanges(db: DB, jobId: ID, needs: Map<string, Need>, grown: ReadonlyMap<string, Dec | undefined>, known: (k: string) => boolean): void {
+/** #5318: the approved change orders go into the needs: added, drawn already, or two numbers to choose from (jobNeedChanges). `unsure` — a
+ *  difference nobody can explain: two numbers without a change order as well */
+function addChanges(db: DB, jobId: ID, needs: Map<string, Need>, said: { grown: ReadonlyMap<string, Dec | undefined>; unsure: ReadonlySet<string>; signed: ReadonlyMap<string, Dec | undefined> }, known: (k: string) => boolean): void {
+  const { grown, unsure, signed } = said;
   const by = new Map<string, { item: CatalogItem; variant?: { attr: string; value: string }; qty: Dec }>();
   for (const c of approvedChanges(db, jobId).changes) {
     // a change order names no colour: the job has one colour of the item — that one
@@ -220,26 +232,27 @@ function addChanges(db: DB, jobId: ID, needs: Map<string, Need>, grown: Readonly
     const k = needKey(c.item.id, variant);
     by.set(k, { item: c.item, ...(variant ? { variant } : {}), qty: (by.get(k)?.qty ?? dec(0)).plus(c.qty) });
   }
+  for (const k of unsure) if (!by.has(k) && needs.has(k)) by.set(k, { ...needs.get(k)!, qty: dec(0) });
   if (!by.size) return;
   const decisions = decisionsOf(db, jobId);
   const grew = (k: string) => (grown.has(k) ? grown.get(k) : dec(0));
   for (const [k, c] of by) {
     const had = needs.get(k);
-    if (!known(k) || c.qty.isZero()) continue;
+    if (!known(k) || (c.qty.isZero() && !unsure.has(k))) continue;
     // several variants and the change names none: drawn already — in any of them
     const variants = had ? [] : [...needs].filter(([, n]) => n.item.id === c.item.id).map(([key]) => key);
     const g = variants.length ? variants.map(grew).reduce((a, x) => (a && x ? a.plus(x) : undefined)) : grew(k);
     const counted = had ? needUnits(had) : "0";
-    const { qty, two } = withChange(dec(counted), g, c.qty);
+    const { qty, two } = withChange(dec(counted), g, c.qty, signed.get(k));
     const p = decisions.get(k)?.pick;
-    const said = two && p && Number(p.order) === Number(two.order) && Number(p.measured) === Number(two.measured) ? p.by : undefined;
-    const now = two && said ? two[said] : qty;
+    const chosen = two && p && Number(p.order) === Number(two.order) && Number(p.measured) === Number(two.measured) ? p.by : undefined;
+    const now = two && chosen ? two[chosen] : qty;
     const same = Number(now) === Number(counted);
     if (same && !two) continue;
     const { packed: _p, note, ...rest } = had ?? { item: c.item, ...(c.variant ? { variant: c.variant } : {}), qty: "0", packed: undefined, note: undefined };
     // the runs and the pieces are the drawing's: true for its number only
     const says = same ? note : had?.noteAny;
-    needs.set(k, { ...rest, qty: now, ...(says ? { note: says } : {}), ...(two ? { two: { ...two, ...(said ? { by: said } : {}) } } : {}) });
+    needs.set(k, { ...rest, qty: now, ...(says ? { note: says } : {}), ...(two ? { two: { ...two, ...(chosen ? { by: chosen } : {}) } } : {}) });
   }
 }
 /** the variant's own data in the price list */

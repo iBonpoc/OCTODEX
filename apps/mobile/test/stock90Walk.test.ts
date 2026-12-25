@@ -1,7 +1,7 @@
 /** unit:stock90Walk — #5318, the «as a contractor» walk: what the order's screen and the list of materials say (pure parts) */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
-import { rowOver, rowReceived, rowSupplier, rowWanted } from "../src/features/jobMaterialsView";
+import { rowOver, rowReceived, rowSupplier, overWords } from "../src/features/jobMaterialsView";
 import { isEmptyDraft, lineLeft, shownNote, packUnknown } from "../src/features/purchaseOrders";
 
 const row = (over: object) => ({ item: { id: "i", unit: "ft" }, need: "8", skipped: false, over: "0", ready: true, draftIds: [], inOrders: [], ...over }) as never;
@@ -9,19 +9,22 @@ const db = (orders: object[]) => ({ purchaseOrders: orders }) as never;
 
 describe("unit:stock90Walk", () => {
   it("1: no supplier in the price list — the one of the draft or the order with it", () => {
-    const d = db([{ id: "a", supplierId: "s2", lines: [] }]);
-    expect(rowSupplier(d, row({ draftIds: ["a"] }))).toBe("s2");
-    expect(rowSupplier(d, row({ inOrders: [{ orderId: "a", lineId: "l", qty: "1" }] }))).toBe("s2");
-    expect(rowSupplier(d, row({ item: { id: "i", unit: "ft", supplierId: "s1" }, draftIds: ["a"] }))).toBe("s1");
-    expect(rowSupplier(d, row({}))).toBeUndefined();
+    const item = { id: "i", unit: "ft" };
+    const d = (...orders: object[]) => ({ catalog: [item], purchaseOrders: orders.map((o) => ({ jobId: "j", createdAt: "t", ...o })) }) as never;
+    const lines = [{ id: "l", catalogItemId: "i" }];
+    expect(rowSupplier(d({ id: "a", status: "draft", supplierId: "s2", lines }), "j", row({}))).toBe("s2");
+    expect(rowSupplier(d({ id: "b", status: "sent", supplierId: "s3", lines }, { id: "a", status: "draft", supplierId: "s2", lines }), "j", row({}))).toBe("s2");
+    expect(rowSupplier(d({ id: "a", status: "cancelled", supplierId: "s2", lines }), "j", row({}))).toBeUndefined();
+    expect(rowSupplier(d({ id: "a", status: "draft", supplierId: "s2", lines }), "j", row({ item: { ...item, supplierId: "s1" } }))).toBe("s1");
+    expect(rowSupplier(d(), "j", row({}))).toBeUndefined();
   });
   it("3: more is ordered than the job takes", () => {
     expect(rowOver(row({ over: "10" }))).toBe("10");
     expect(rowOver(row({}))).toBeUndefined();
     expect(rowOver(row({ over: "10", ready: false }))).toBeUndefined();
-    expect(rowWanted(row({}))).toBe("8");
-    expect(rowWanted(row({ skipped: true }))).toBe("0");
-    expect(rowWanted(row({ decision: { ownQty: "3" } }))).toBe("5");
+    // «нужно» is all the job needs; our own is said beside it
+    expect(overWords(row({ own: "0", ordered: "10", over: "2" }))).toEqual({ key: "stock90.over", vars: { ordered: "10 ft", need: "8 ft", over: "2 ft" } });
+    expect(overWords(row({ own: "3", ordered: "10", over: "5" }))).toEqual({ key: "stock90.overOwn", vars: { ordered: "10 ft", need: "8 ft", over: "5 ft", own: "3 ft" } });
   });
   it("5: how much of an ordered material came, in the item's unit", () => {
     const d = (received: string) => db([{ id: "a", lines: [{ id: "l", qty: "2", receivedQty: received, packSize: "10", unit: "pc", checkPack: false }] }]);

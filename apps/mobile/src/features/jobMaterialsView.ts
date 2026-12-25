@@ -5,7 +5,7 @@
 import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
 import type { DB, ID, Job, PurchaseOrderLine } from "@/data/types";
 import { modulePurchaseKnown } from "@/modules/registry";
-import { lineKey, type JobMaterialRow } from "./jobMaterials";
+import { lineKey, supplierOf, type JobMaterialRow } from "./jobMaterials";
 import { linePack, needPackSize, variantAsk } from "./purchaseOrders";
 import { needsKnown } from "./jobOrderPlan";
 
@@ -18,13 +18,11 @@ export function materialsBlock(db: DB, job: Job, cloud: boolean): MaterialsBlock
 
 /** as the order's line is named (draftsForJob) */
 export const rowName = (r: Pick<JobMaterialRow, "item" | "variant">) => (r.variant ? `${r.item.name} · ${r.variant.value}` : r.item.name);
-export const rowSupplierId = (r: Pick<JobMaterialRow, "item" | "variant">): ID | undefined =>
-  (r.variant && r.item.variants?.[r.variant.attr]?.[r.variant.value]?.supplierId) || r.item.supplierId || undefined;
 /** an item with colours whose need names none */
 export const rowNoColor = (r: Pick<JobMaterialRow, "item" | "variant">) => !r.variant && !!variantAsk(r.item);
 
 export type RowChoice = "order" | "own" | "skip";
-export const rowChoice = (r: Pick<JobMaterialRow, "skipped" | "decision">): RowChoice => (r.skipped ? "skip" : Number(r.decision?.ownQty ?? "0") > 0 ? "own" : "order");
+export const rowChoice = (r: Pick<JobMaterialRow, "skipped" | "dropped" | "decision">): RowChoice => (r.skipped || Number(r.dropped) > 0 ? "skip" : Number(r.decision?.ownQty ?? "0") > 0 ? "own" : "order");
 
 /** «Заказать» as it will be after the choice, in the item's unit */
 export function orderAfter(r: JobMaterialRow, choice: RowChoice, own: string): string {
@@ -40,17 +38,15 @@ export function rowOfLine(db: Pick<DB, "catalog">, rows: readonly JobMaterialRow
   return rows.find((r) => r.key === found.key) ?? byName ?? (found.key ? undefined : rows.find((r) => r.key === found.item.id));
 }
 
-/** the supplier a material is listed under: the price list's; none there — the one of its draft or its order (chosen for the whole order) */
-export function rowSupplier(db: Pick<DB, "purchaseOrders">, r: JobMaterialRow): ID | undefined {
-  const own = rowSupplierId(r);
-  if (own) return own;
-  const at = [...r.draftIds, ...r.inOrders.map((x) => x.orderId)];
-  return at.map((id) => db.purchaseOrders?.find((o) => o.id === id)?.supplierId).find(Boolean);
-}
+/** the supplier a material is listed under: the one its order goes to (one rule for the list and the drafts) */
+export const rowSupplier = (db: DB, jobId: ID, r: Pick<JobMaterialRow, "item" | "variant">): ID | undefined => supplierOf(db, jobId, r.item, r.variant).id;
 
-/** what the job takes from a supplier now: the need − our own; «do not order» — nothing */
-export const rowWanted = (r: Pick<JobMaterialRow, "need" | "skipped" | "decision">): string =>
-  orderNeed({ need: r.need, own: r.decision?.ownQty ?? "0", skipped: r.skipped }).order;
+/** «Заказано 58, нужно 48, своё 40: лишних 50» — «нужно» is always all the job needs, our own is said beside it */
+export function overWords(r: Pick<JobMaterialRow, "need" | "own" | "ordered" | "over" | "item">): { key: "stock90.over" | "stock90.overOwn"; vars: Record<string, string> } {
+  const q = (n: string) => `${n} ${r.item.unit}`;
+  const mine = Number(r.own) > 0;
+  return { key: mine ? "stock90.overOwn" : "stock90.over", vars: { ordered: q(r.ordered), need: q(r.need), over: q(r.over), ...(mine ? { own: q(r.own) } : {}) } };
+}
 
 /** more is ordered than the job takes (the engine's `over`: what rounding up to whole packs added does not count) */
 export const rowOver = (r: Pick<JobMaterialRow, "over" | "ready">): string | undefined => (r.ready && Number(r.over) > 0 ? r.over : undefined);

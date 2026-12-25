@@ -30,7 +30,7 @@ vi.mock("@/cloud/client", () => ({
 import { applyOp, type Op } from "../src/cloud/ops";
 import { registerModule, keepModuleData, loadModuleData } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
-import { dropElement, dropMeasurement, elementFromRow, gutterData, guttersOps, K, loadGutters, measurementOf, putElement, putMeasurement, withGutterData } from "../src/modules/gutters/data";
+import { dropElement, dropMeasurement, elementFromRow, gutterData, guttersOps, K, loadGutters, measurementOf, putElement, putMeasurement, replayGutters, withGutterData } from "../src/modules/gutters/data";
 import { makeSeed } from "../src/data/seed";
 import type { ElementRow, MeasurementRow } from "../src/modules/gutters/canvas/model";
 import { markUndo } from "../src/data/undo";
@@ -99,6 +99,21 @@ describe("unit:gutterData — the read (ModuleDef.load)", () => {
     expect(keepModuleData({ ...next, moduleData: { gutters: server } }, prev, new Set(["gutters"])).moduleData).toEqual(prev.moduleData);
     expect(keepModuleData({ company: { modules: {} }, moduleData: { gutters: server } }, prev, new Set(["gutters"])).moduleData).toEqual(prev.moduleData);
     expect(keepModuleData({ ...next, moduleData: { gutters: server } }, prev, new Set(["roofing"])).moduleData).toEqual({ gutters: server });
+  });
+});
+
+describe("unit:gutterData — the drawing an estimate was made from (#5318)", () => {
+  const row = { id: "r1", measurement_id: "m1", elements: [{ ...E }], parts: [{ key: "gutter.k", attrs: { part: "gutter" }, qty: 58, unit: "ft", kind: "material" }] };
+  const read = (byId: unknown, revisionId = "r1") => ({ live: async () => [], byId, sources: [{ module: "gutters", revisionId }, { module: "roofing", revisionId: "x" }, { module: "gutters", revisionId, gone: true }, null] }) as never;
+  it("only the ones the open jobs' estimates name are read; one with an element nobody can read is not compared with", async () => {
+    const byId = vi.fn(async () => [row, { ...row, id: "r2", elements: [{ id: "?" }] }]);
+    const g = await loadGutters(read(byId));
+    expect(byId.mock.calls).toEqual([["gutter_measurement_revisions", expect.any(String), ["r1"]]]);
+    expect(g.revisions).toEqual([{ id: "r1", measurementId: "m1", elements: [E], parts: row.parts }]);
+  });
+  it("the one this phone made waits in the queue: laid over what is read", () => {
+    const g = replayGutters({ measurements: [M], elements: [] }, { kind: K.rAdd, payload: { r: { id: "r1", measurementId: "m1", elements: [E], parts: row.parts } } }) as { revisions: { id: string }[] };
+    expect(g.revisions.map((x) => x.id)).toEqual(["r1"]);
   });
 });
 

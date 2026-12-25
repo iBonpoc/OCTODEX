@@ -6,7 +6,7 @@
  * see an order's time differently until it is read back) — drafts go by their id. Pure.
  */
 import type { DB, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
-import { jobMaterialRows, lineKey, unsetItems, type JobMaterialRow } from "./jobMaterials";
+import { jobMaterialRows, lineKey, supplierOf, unsetItems, type JobMaterialRow } from "./jobMaterials";
 import { needKey, variantFits } from "./jobMaterialRecord";
 import { draftsForJob, lineIsCounted, needsOfJob, ordersOfJob, unreadableNeeds, variantAsk, type DraftGroup, type ModulePurchaseLine, type OrderWords, type VariantAsk } from "./purchaseOrders";
 
@@ -74,7 +74,8 @@ export interface JobOrderPlan {
   unreadable: string[];
 }
 
-type Target = { line: DraftGroup["lines"][number]; supplierId?: ID };
+/** `chosen` — the supplier is the one a person chose for the job's order, not the price list's (supplierOf): no reason to move a line */
+type Target = { line: DraftGroup["lines"][number]; supplierId?: ID; chosen?: true };
 type Held = { order: PurchaseOrder; line: PurchaseOrderLine; kind: "counted" | "changed" | "added" };
 
 /** what the job needs can be told: its estimate is on the phone and an option of it is chosen (else «no needs» is not «nothing needed») */
@@ -174,7 +175,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
   /** the material is another supplier's now: its line goes to his draft, with his code and price; a person's number goes with it. That the
    *  item moved is told by its code: the same code (or none) — maybe a person chose this order's supplier, then it is only said */
   const moved = (h: Held, t: Target): boolean => {
-    if ((h.order.supplierId ?? "") === (t.supplierId ?? "")) return false;
+    if (t.chosen || (h.order.supplierId ?? "") === (t.supplierId ?? "")) return false;
     const his = h.kind === "changed";
     if ((o.move !== h.line.id && (h.line.supplierSku ?? "") === (t.line.supplierSku ?? "")) || (his && !samePack(h.line, t.line))) {
       elsewhere.push({ orderId: h.order.id, lineId: h.line.id, name: h.line.name, ...(t.supplierId ? { supplierId: t.supplierId } : {}) });
@@ -264,7 +265,10 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
 function targetsOf(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], rows: JobMaterialRow[], o: PlanOptions): Map<string, Target> {
   const toOrder = new Map(rows.filter((r) => r.ready && Number(r.order) > 0).map((r) => [r.key, r.order]));
   return new Map(draftsForJob(db, jobId, moduleLines, o.withCosts, o.words, toOrder)
-    .flatMap((g) => g.lines.map((line) => [needKey(line.catalogItemId!, line.variant), { line, ...(g.supplierId ? { supplierId: g.supplierId } : {}) }] as const)));
+    .flatMap((g) => g.lines.map((line) => {
+      const by = g.supplierId ? { id: g.supplierId } : supplierOf(db, jobId, db.catalog.find((c) => c.id === line.catalogItemId)!, line.variant);
+      return [needKey(line.catalogItemId!, line.variant), { line, ...(by.id ? { supplierId: by.id } : {}), ...("chosen" in by ? { chosen: true as const } : {}) }] as const;
+    })));
 }
 
 /** a line the app does not change by itself (DraftBehind), as the person said: «update» — the number the job needs now (none — the line

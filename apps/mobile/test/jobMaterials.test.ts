@@ -52,7 +52,7 @@ describe("unit:jobMaterials — the order", () => {
     const db = company([est("a", "hanger", "10")], { jobMaterials: [dec("hanger", { skipped: true })] });
     expect(draftsForJob(db, "jM", [], false)).toEqual([]);
     // §4.1: a decision taken back is taken out (deleted_at), not kept as «0 of our own»
-    expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { skipped: false })).toEqual({ ok: true, gone: db.jobMaterials });
+    expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { skipped: false })).toEqual({ ok: true, gone: db.jobMaterials, part: "own" });
     expect(qtys({ ...db, jobMaterials: [] })).toEqual({ hanger: "10" });
   });
   it("a colour's decision is that colour's only: another colour is ordered whole", () => {
@@ -162,7 +162,7 @@ describe("unit:jobMaterials — what is not a decision", () => {
     expect(okOf(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: "10" })).save?.ownQty).toBe("10");
   });
   it("0 of our own where nothing was decided — nothing to keep and nothing to take out", () => {
-    for (const q of ["0", "0.0", undefined]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q })).toEqual({ ok: true, gone: [] });
+    for (const q of ["0", "0.0", undefined]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q })).toEqual({ ok: true, gone: [], part: "own" });
   });
 });
 

@@ -45,7 +45,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useHelp } from "@/features/help/useHelp";
 import { useSyncDrafts } from "@/features/useSyncDrafts";
 import { JobMaterialSheet } from "@/features/JobMaterialSheet";
-import { rowOver, rowWanted, materialsBlock, rowOfLine } from "@/features/jobMaterialsView";
+import { materialsBlock, overWords, rowChoice, rowOfLine, rowOver } from "@/features/jobMaterialsView";
 import { lineKey } from "@/features/jobMaterials";
 import { variantWordOf } from "@/modules/registry";
 import type { CatalogItem, ID } from "@/data/types";
@@ -255,7 +255,7 @@ export default function PurchaseOrderScreen() {
     const f = lineKey(db, l);
     return !!f && !f.key && !!variantAsk(f.item);
   };
-  const notOrdered = draftOfJob ? plan.rows.filter((r) => r.skipped || Number(r.own) > 0).length : 0;
+  const notOrdered = draftOfJob ? plan.rows.filter((r) => rowChoice(r) !== "order").length : 0;
   const noCostAction = !firstNoCost
     ? undefined
     : takeable
@@ -356,16 +356,17 @@ export default function PurchaseOrderScreen() {
     }
     sending.current = true;
     if (dirty || isNew) store.savePurchaseOrder(o, basket);
-    if (!store.sendPurchaseOrder(o.id)) {
+    const sent = store.sendPurchaseOrder(o.id);
+    if (!sent) {
       sending.current = false;
       return;
     }
     setTouched(false);
     toast.show(t("po.sent", { name: sup?.name ?? "" }));
-    // the snapshot is the supplier's now (a re-send after a change of supplier — review SUP2-б №3)
+    // the paper is of what went, not of the form (#5318): a line that came from another phone is in it, the supplier's snapshot is his now
     const html = poHtml(
       db,
-      { ...o, status: "sent", revision: found.revision + 1, sentAt: new Date().toISOString(), supplierName: sup?.name, supplierPhone: sup?.phone, supplierEmail: sup?.email, supplierAddress: sup?.address },
+      sent,
       companyForPortal(db, store.companyName ?? APP_NAME),
       { lang: "en", prices: costs },
     );
@@ -578,7 +579,7 @@ export default function PurchaseOrderScreen() {
             ) : null}
             {/* more is ordered than the job takes now: said, nothing is cancelled by itself */}
             {overRow && rowOver(overRow) ? (
-              <StatusNote tone="warn" testID={`po-line-${i}-over`} action={toSource ? { ...toSource, testID: `po-line-${i}-over-action` } : undefined}>{t("stock90.over", { ordered: `${overRow.ordered} ${overRow.item.unit}`, need: `${rowWanted(overRow)} ${overRow.item.unit}`, over: `${overRow.over} ${overRow.item.unit}` })}</StatusNote>
+              <StatusNote tone="warn" testID={`po-line-${i}-over`} action={toSource ? { ...toSource, testID: `po-line-${i}-over-action` } : undefined}>{t(overWords(overRow).key, overWords(overRow).vars)}</StatusNote>
             ) : null}
             {away?.supplierId ? (
               <Banner tone="warn" testID={`po-line-${i}-elsewhere`} title={t("stock90.elsewhere", { name: l.name })} hint={t("stock90.elsewhereHint", { supplier: (db.suppliers ?? []).find((x) => x.id === away.supplierId)?.name ?? t("po.noSupplier") })} action={{ label: t("stock90.move"), onPress: () => settle(l.id, "move") }} />

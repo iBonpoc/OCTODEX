@@ -71,11 +71,12 @@ export function approvedChanges(db: Pick<DB, "catalog" | "changeOrders">, jobId:
   return { changes, unclear };
 }
 
-/** the need with the change: `counted` — as counted now, `grown` — how much of it came after the signing (none — the module does not say) */
-export function withChange(counted: Dec, grown: Dec | undefined, change: Dec): { qty: string; two?: { order: string; measured: string } } {
-  const order = most(zero, counted.minus(grown ?? zero).plus(change));
+/** the need with the change: `counted` — as counted now, `grown` — how much of it came after the signing (none — the module does not say); `signed` —
+ *  as it was bought for the signed drawing, when the module knows (its corners and waste are not in the feet the client's change is said in) */
+export function withChange(counted: Dec, grown: Dec | undefined, change: Dec, signed: Dec = counted.minus(grown ?? zero)): { qty: string; two?: { order: string; measured: string } } {
+  const order = most(zero, signed.plus(change));
   // less than one of its unit apart (20 ft agreed, 20′ 2″ drawn) — the same thing
-  if (grown && change.minus(grown).abs().lt(1)) return { qty: qtyText(most(order, counted)) };
+  if (grown && change.minus(grown).abs().lt(1)) return { qty: qtyText(most(most(zero, counted.minus(grown).plus(change)), counted)) };
   if (grown && grown.abs().lt(1)) return { qty: qtyText(most(zero, counted.plus(change))) };
   const two = { order: qtyText(order), measured: qtyText(counted) };
   return two.order === two.measured ? { qty: two.measured } : { qty: qtyText(most(order, counted)), two };

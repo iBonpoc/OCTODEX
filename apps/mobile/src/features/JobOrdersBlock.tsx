@@ -10,6 +10,7 @@ import { useStore } from "@/data/store";
 import type { Job, PurchaseOrder } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { canEditOrders, isEmptyDraft, ordersOfJob, PO_TONE, receivedCount } from "./purchaseOrders";
+import { rowChoice } from "./jobMaterialsView";
 import { T } from "@/ui/primitives";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Button } from "@/ui/controls";
@@ -31,7 +32,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   // #5318: what the job needs; «+ Заказ» and the row lead to the same list — orders are made there (one rule, spec 90 §3.10)
   const rows = office ? store.jobOrderPlan(job.id).rows : [];
   const toList = () => router.push(`/job/plan?jobId=${job.id}`);
-  const skipped = rows.filter((r) => r.skipped).length;
+  const skipped = rows.filter((r) => rowChoice(r) === "skip").length;
   const toOrder = rows.filter((r) => !r.skipped && (Number(r.order) > 0 || !r.ready)).length;
   const row = (o: PurchaseOrder) => {
     const name = (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? o.supplierName ?? t("po.noSupplier");
@@ -71,7 +72,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
             testID="job-materials-open"
             lead={{ icon: "box" }}
             title={t("stock90.entry")}
-            subtitle={[t("stock90.entryToOrder", { n: toOrder }), skipped ? t("stock90.entrySkipped", { n: skipped }) : undefined].filter(Boolean).join(" · ")}
+            subtitle={[toOrder ? t("stock90.entryToOrder", { n: toOrder }) : t(rows.some((r) => Number(r.ordered) > 0) ? "stock90.allOrdered" : "stock90.entryNone"), skipped ? t("stock90.entrySkipped", { n: skipped }) : undefined].filter(Boolean).join(" · ")}
             chevron
             onPress={toList}
           />

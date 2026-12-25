@@ -11,13 +11,25 @@ const from = (table: string) => {
   const order = table === "purchase_orders" ? { id: "po", status: "draft", row_version: 1 } : null;
   let res: unknown = { data: order ? [order] : [], error: null, status: 200 };
   const c: Row = { then: (r: (v: unknown) => unknown) => Promise.resolve(res).then(r), maybeSingle: () => Promise.resolve({ data: order, error: null, status: 200 }) };
-  for (const k of ["select", "eq", "is", "in", "order", "limit", "range", "update"]) c[k] = () => c;
+  for (const k of ["select", "eq", "is", "in", "order", "limit", "range"]) c[k] = () => c;
+  // an update of the decisions: only the rows that fit every filter
+  const fits: [string, unknown][] = [];
+  c.update = (patch: Row) => {
+    if (table !== "job_materials") return c;
+    c.eq = c.is = (k: string, v: unknown) => (fits.push([k, v]), c);
+    c.then = (r: (v: unknown) => unknown) => {
+      if (srv.noAnswer && fits.some(([k]) => ["ordered_basis", "need_by", "skip_qty"].includes(k))) return Promise.resolve({ data: null, error: { message: "no column", code: "42703" }, status: 400 }).then(r);
+      srv.rows.filter((x) => fits.every(([k, v]) => String(x[k] ?? null) === String(v))).forEach((x) => Object.assign(x, patch));
+      return Promise.resolve({ data: [], error: null, status: 200 }).then(r);
+    };
+    return c;
+  };
   c.upsert = (b: Row | Row[], o?: { onConflict?: string }) => {
     const rows = Array.isArray(b) ? b : [b];
     srv.calls.push({ table, rows, onConflict: o?.onConflict });
     if (srv.old && rows.some((r) => "variant_attr" in r || "pack_size" in r)) res = { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
     else if (srv.noUnit && rows.some((r) => "item_unit" in r)) res = { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
-    else if (srv.noAnswer && rows.some((r) => "ordered_qty" in r || "ordered_basis" in r)) res = { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
+    else if (srv.noAnswer && rows.some((r) => ["ordered_qty", "ordered_basis", "need_by", "skip_qty"].some((k) => k in r))) res = { data: null, error: { message: "no column", code: "PGRST204" }, status: 400 };
     else if (table === "job_materials") {
       const key = (r: Row) => o!.onConflict!.split(",").map((k) => r[k]).join("|");
       for (const r of rows) {
@@ -77,6 +89,30 @@ describe("unit:opsJobMaterial", () => {
     await applyOp(op({ ...m("4"), ordered: { qty: "20", basis: "l1:2" } }), "c", "u1");
     expect(srv.rows).toMatchObject([{ own_qty: "4" }]);
     expect(srv.rows[0]).not.toHaveProperty("ordered_qty");
+  });
+  const part = (save: JobMaterial | undefined, p: "own" | "ordered" | "pick", gone: JobMaterial[] = []): Op => ({ k: "job.material", jobId: "j", ...(save ? { save } : {}), gone, part: p });
+  it("code review Ж4: an answer from one phone leaves «our own» and «do not order» of another; and the other way round", async () => {
+    await applyOp(part(m("7"), "own"), "c", "u1");
+    // the second phone read the record before that: it knows 0 of our own
+    await applyOp(part({ ...m("0"), pick: { by: "order", order: "78", measured: "68" } }, "pick"), "c", "u2");
+    await applyOp(part({ ...m("0"), ordered: { qty: "20", basis: "l1:2" } }, "ordered"), "c", "u2");
+    expect(srv.rows).toMatchObject([{ own_qty: "7", need_by: "order", ordered_qty: "20", deleted_at: null }]);
+    await applyOp(part({ ...m("0"), skipped: true }, "own"), "c", "u1");
+    await applyOp(part({ ...m("0"), pick: { by: "measured", order: "78", measured: "68" } }, "pick"), "c", "u2");
+    expect(srv.rows).toMatchObject([{ skipped: true, need_by: "measured", ordered_qty: "20" }]);
+  });
+  it("code review Ж4: our own taken back — the record goes only when no answer of another phone is in it; also at an older server", async () => {
+    await applyOp(part(m("7"), "own"), "c", "u1");
+    await applyOp(part(undefined, "own", [m("7")]), "c", "u1");
+    expect(srv.rows).toMatchObject([{ own_qty: "0", deleted_at: expect.any(String) }]);
+    await applyOp(part(m("7"), "own"), "c", "u1");
+    await applyOp(part({ ...m("7"), ordered: { qty: "20", basis: "l1:2" } }, "ordered"), "c", "u2");
+    await applyOp(part(undefined, "own", [m("7")]), "c", "u1");
+    expect(srv.rows).toMatchObject([{ own_qty: "0", ordered_qty: "20", deleted_at: null }]);
+    Object.assign(srv, { rows: [], noAnswer: true });
+    await applyOp(part(m("7"), "own"), "c", "u1");
+    await applyOp(part(undefined, "own", [m("7")]), "c", "u1");
+    expect(srv.rows).toMatchObject([{ own_qty: "0", deleted_at: expect.any(String) }]);
   });
   it("lines with and without the colour are two requests", async () => {
     await applyOp(po(line("a", { variant: { attr: "color", value: "white" }, packSize: "10" }), line("b")), "c", "u");

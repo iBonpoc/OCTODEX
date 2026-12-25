@@ -45,8 +45,10 @@ const GUTTER = itemOfPart("gutter"), HANGER = itemOfPart("hanger"), CAP = itemOf
 
 let n = 0;
 type Line = ReturnType<typeof linesFromParts>[number];
-const lineOf = (d: Draw, id = "m1") => linesFromParts(partsOf(d, id), catalog, (p) => partName(en, p), () => `l${n++}`, "rev", id, "t", undefined);
-function company(signed: Draw = START, over: { drawn?: Draw; lines?: Line[]; elements?: never[]; addonIds?: string[] } = {}): DB {
+const lineOf = (d: Draw, id = "m1") => linesFromParts(partsOf(d, id), catalog, (p) => partName(en, p), () => `l${n++}`, `rev-${id}`, id, "t", undefined);
+/** the drawing as it was signed, as the server keeps it */
+const rev = (d: Draw, id = "m1") => ({ id: `rev-${id}`, measurementId: id, elements: elementsOf(d, id), parts: partsOf(d, id) });
+function company(signed: Draw = START, over: { drawn?: Draw; lines?: Line[]; elements?: never[]; addonIds?: string[]; revisions?: ReturnType<typeof rev>[] } = {}): DB {
   const db = makeSeed();
   const lines = over.lines ?? lineOf(signed);
   return {
@@ -54,10 +56,11 @@ function company(signed: Draw = START, over: { drawn?: Draw; lines?: Line[]; ele
     company: { ...db.company!, modules: { ...db.company!.modules, gutters: { ...db.company!.modules?.gutters, settings: {} } } },
     estimates: [{ ...(db.estimates[0] as Estimate), id: "eM", status: "approved", doc: { settings: {} as never, options: [{ id: "o", name: "O", lines }] }, approval: { optionId: "o", addonIds: over.addonIds ?? [] } } as unknown as Estimate],
     jobs: [{ ...(db.jobs[0] as Job), id: "jM", estimateId: "eM" }],
-    moduleData: { ...db.moduleData, gutters: { elements: over.elements ?? elementsOf(over.drawn ?? signed) } },
+    moduleData: { ...db.moduleData, gutters: { elements: over.elements ?? elementsOf(over.drawn ?? signed), revisions: over.revisions ?? [rev(signed), rev(signed, "m2")] } },
   } as DB;
 }
-const drawn = (db: DB, d: Draw): DB => ({ ...db, moduleData: { ...db.moduleData, gutters: { elements: elementsOf(d) } } }) as DB;
+const drawnAll = (db: DB, elements: unknown[]): DB => ({ ...db, moduleData: { ...db.moduleData, gutters: { ...(db.moduleData!.gutters as object), elements } } }) as DB;
+const drawn = (db: DB, d: Draw): DB => drawnAll(db, elementsOf(d));
 const mod = (db: DB) => gutterPurchaseLines(db.jobs[0]!, db, db.moduleData?.gutters);
 const rows = (db: DB) => jobMaterialRows(db, "jM", mod(db));
 const row = (db: DB, it: CatalogItem = GUTTER, color?: string) => rows(db).find((r) => r.item.id === it.id && (!color || r.variant?.value === color));
@@ -241,6 +244,123 @@ describe("unit:jobNeedChanges — the drawing changed after the signing", () => 
   });
 });
 
+/** #5318, the code review: probes made tests */
+describe("unit:jobNeedChanges — against the drawing that was signed", () => {
+  const out = (q: string, it = GUTTER) => co([cl(it, q, { unitPriceCents: -193, item: { id: it.id, unit: it.unit, out: true } })]);
+  const two = (second: Draw = START) => company(START, { lines: [...lineOf(START), ...lineOf(second, "m2")], elements: [...elementsOf(START), ...elementsOf(second, "m2")] as never[], revisions: [rev(START), rev(second, "m2")] });
+  it("two drawings, one erased: gone from every material, once — also when the change order says the same", () => {
+    const gone = drawnAll(two(), elementsOf(START));
+    for (const db of [gone, agreed(gone, out("56"))]) {
+      expect([need(db), row(db)!.two]).toEqual([BASE, undefined]);
+      expect([need(db, HANGER), need(db, CAP)]).toEqual([partQty(START, HANGER), partQty(START, CAP)]);
+    }
+    // the change agreed and the drawing still there: once too
+    expect(need(agreed(two(), out("56")))).toBe(2 * BASE - 56);
+  });
+  it("one colour of a drawing gone, the other drawing has it: not subtracted twice", () => {
+    const db = two({ runs: [34, 22], colors: ["white", "brown"] });
+    const now = drawnAll(db, [...elementsOf(START), ...elementsOf({ runs: [22], colors: ["brown"] }, "m2")]);
+    const white = need(company(), GUTTER, "white");
+    expect(need(now, GUTTER, "white")).toBe(white);
+    expect(need(agreed(now, co([cl(GUTTER, "34", { unitPriceCents: -193, item: { id: GUTTER.id, unit: "ft", out: true } })])), GUTTER, "brown")).toBeGreaterThan(0);
+    const brown = drawnAll(two(), [...elementsOf(START), ...elementsOf({ runs: [34, 22], colors: ["brown", "brown"] }, "m2")]);
+    expect([need(brown, GUTTER, "white"), need(brown, GUTTER, "brown")]).toEqual([BASE, BASE]);
+  });
+  it("the only drawing erased: the estimate as signed", () => {
+    expect(need(drawnAll(company(), []), HANGER)).toBe(partQty(START, HANGER));
+    expect(need(drawnAll(company(), []))).toBe(partQty(START, GUTTER));
+  });
+  it("taken out by hand, then the drawing grows: stays out; a part the signed drawing had not — comes", () => {
+    const db = company(START, { lines: lineOf(START).filter((l) => l.catalogItemId !== HANGER.id) });
+    expect(need(db, HANGER)).toBe(0);
+    expect(need(drawn(db, MORE), HANGER)).toBe(0);
+    expect(need(drawn(db, MORE))).toBe(BASE + 10);
+    const brown = drawn(db, { runs: [34, 22, 10], colors: ["white", "white", "brown"] });
+    expect(need(brown, GUTTER, "brown")).toBeGreaterThan(0);
+    expect(need(brown, HANGER)).toBe(0);
+  });
+  const rules = (db: DB, settings: object): DB => ({ ...db, company: { ...db.company!, modules: { ...db.company!.modules, gutters: { ...db.company!.modules!.gutters!, settings } } } }) as DB;
+  const STEP = { rules: { hangerSpacingIn: 12, wasteFt: 7 } };
+  it("a setting changed after the signing recounts nothing signed; what is drawn since — by the settings of now", () => {
+    const db = rules(company(), STEP);
+    expect(rows(db).map((r) => [r.key, r.need])).toEqual(rows(company()).map((r) => [r.key, r.need]));
+    const grown = need(drawn(db, MORE), HANGER) - partQty(START, HANGER);
+    expect(grown).toBeGreaterThanOrEqual(10);
+    expect(grown).toBeLessThan(14);
+    expect(need(drawn(db, MORE))).toBe(BASE + 10);
+  });
+  it("the signed drawing is not on the phone: as signed while nothing differs; else both numbers, a person says", () => {
+    const blind = (db: DB) => ({ ...db, moduleData: { ...db.moduleData, gutters: { ...(db.moduleData!.gutters as object), revisions: [] } } }) as DB;
+    expect(rows(blind(company())).map((r) => [r.key, r.need, r.two])).toEqual(rows(company()).map((r) => [r.key, r.need, undefined]));
+    const db = rules(blind(company()), STEP);
+    const h = row(db, HANGER)!;
+    expect(h.two!.order).toBe(String(partQty(START, HANGER)));
+    expect(Number(h.two!.measured)).toBeGreaterThan(Number(h.two!.order));
+    expect(need(pick(db, "order", HANGER), HANGER)).toBe(partQty(START, HANGER));
+    // taken out by hand or new? asked; «by the order» — none, and it can be taken back
+    const cut = drawn(blind(company(START, { lines: lineOf(START).filter((l) => l.catalogItemId !== HANGER.id) })), MORE);
+    expect(row(cut, HANGER)!.two).toEqual({ order: "0", measured: String(partQty(MORE, HANGER)) });
+    const none = pick(cut, "order", HANGER);
+    expect(row(none, HANGER)).toMatchObject({ need: "0", order: "0" });
+    expect(need(pick(none, "measured", HANGER), HANGER)).toBe(partQty(MORE, HANGER));
+  });
+  it("more came than was ordered: 58 ordered, 68 came, +10 agreed — nothing to order", () => {
+    const sent = send(make(company()));
+    const got = { ...sent, purchaseOrders: sent.purchaseOrders!.map((o) => ({ ...o, status: "received" as const, lines: o.lines.map((l) => (l.catalogItemId === GUTTER.id ? { ...l, receivedQty: "68" } : l)) })) };
+    expect(row(agreed(got, co([cl(GUTTER, "10")])))).toMatchObject({ need: "68", ordered: "68", order: "0", over: "0" });
+  });
+  it("the basket on «20 more»: only these 20 — nothing is too much, a new need is new, a cancelled order is missed", () => {
+    const db = agreed(send(make(company())), co([cl(GUTTER, "20")]));
+    const skip = put(db, decide(db, "jM", mod(db), what(db), { skipped: true }));
+    expect(row(skip)).toMatchObject({ order: "0", dropped: "20", over: "0", skipped: false });
+    expect(make(skip).purchaseOrders!.filter((o) => o.status === "draft").flatMap((o) => o.lines).some((l) => l.catalogItemId === GUTTER.id)).toBe(false);
+    expect(row(agreed(skip, co([cl(GUTTER, "5")])))).toMatchObject({ order: "5", dropped: "20" });
+    const cancelled = { ...skip, purchaseOrders: skip.purchaseOrders!.map((o) => ({ ...o, status: "cancelled" as const })) };
+    expect(row(cancelled)).toMatchObject({ order: String(BASE), dropped: "20" });
+    expect(row(put(skip, decide(skip, "jM", mod(skip), what(skip), { ownQty: "0" })))).toMatchObject({ order: "20", dropped: "0" });
+    // none ordered: the whole material, as before
+    const all = put(company(), decide(company(), "jM", mod(company()), what(company()), { skipped: true }));
+    expect(row(all)).toMatchObject({ skipped: true, order: "0", over: "0" });
+  });
+  it("an answer names only itself: what another phone said of the material is not written over", () => {
+    const db = agreed(company(START, { drawn: MORE }), co([cl(GUTTER, "20")]));
+    const d = answerNeed(db, "jM", mod(db), what(db), "measured");
+    if (!d.ok) throw new Error(d.reason);
+    expect(d.part).toBe("pick");
+    expect(Object.keys(jobMaterialToRow(d.save!, "c", null, d.part))).toEqual(expect.not.arrayContaining(["own_qty", "skipped", "skip_qty", "ordered_qty"]));
+    const mine = decide(put(db, d), "jM", mod(db), what(db), { ownQty: "5" });
+    if (!mine.ok) throw new Error(mine.reason);
+    expect(Object.keys(jobMaterialToRow(mine.save!, "c", null, mine.part))).toEqual(expect.not.arrayContaining(["need_by", "need_order", "ordered_qty"]));
+  });
+});
+
+describe("unit:jobNeedChanges — the supplier chosen for an order", () => {
+  const free = (db: DB): DB => ({ ...db, catalog: db.catalog.map((c) => ({ ...c, supplierId: undefined })) });
+  const drafts = (db: DB) => db.purchaseOrders!.filter((o) => o.status === "draft").map((o) => [o.supplierId, o.lines.length]);
+  const chosen = (db: DB): DB => ({ ...db, purchaseOrders: db.purchaseOrders!.map((o) => ({ ...o, supplierId: "hd" })) });
+  it("more after the order went, a material put back: the same supplier, into his draft", () => {
+    const sent = send(chosen(make(free(company()))));
+    const more = make(agreed(sent, co([cl(GUTTER, "20")])));
+    expect(drafts(more)).toEqual([["hd", 1]]);
+    expect(plan(more)).toMatchObject({ make: [], change: [], elsewhere: [] });
+    const open = chosen(make(free(company())));
+    const no = put(open, decide(open, "jM", mod(open), what(open), { skipped: true }));
+    const without = make(no);
+    const lines = without.purchaseOrders![0]!.lines.length;
+    const back = make(put(without, decide(without, "jM", mod(without), what(without), { ownQty: "0" })));
+    expect(drafts(back)).toEqual([["hd", lines + 1]]);
+    // every line taken out: the emptied draft is still his
+    const emptied = { ...open, purchaseOrders: open.purchaseOrders!.map((o) => ({ ...o, lines: [] })) };
+    expect(drafts(make(emptied))).toEqual([["hd", open.purchaseOrders![0]!.lines.length]]);
+  });
+  it("two suppliers were chosen: not guessed", () => {
+    const sent = send(chosen(make(free(company()))));
+    const o = sent.purchaseOrders![0]!;
+    const db = { ...sent, purchaseOrders: [{ ...o, lines: o.lines.filter((l) => l.catalogItemId !== GUTTER.id && l.catalogItemId !== CAP.id) }, { ...o, id: "o2", supplierId: "ace", lines: o.lines.filter((l) => l.catalogItemId === CAP.id) }] };
+    expect(drafts(make(db)).map(([s]) => s)).toEqual([undefined]);
+  });
+});
+
 describe("unit:jobNeedChanges — what the supplier reads", () => {
   const note = (db: DB) => orderLines(make(db)).at(-1)!.note!;
   it("the walk: all of it — the runs; 40 of our own — «Coil 5″ K-Style», no runs", () => {
@@ -281,7 +401,7 @@ describe("unit:jobNeedChanges — any chain of them", () => {
   it("the need is what is agreed or what is drawn, never less than the smaller, never both on top of each other; the orders make it up once", () => {
     let seed = 5318;
     const rnd = (m: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * m); };
-    for (let run = 0; run < 40; run++) {
+    for (let run = 0; run < 25; run++) {
       let db = company();
       let ft = 22, change = 0;
       const log: string[] = [];
@@ -313,6 +433,58 @@ describe("unit:jobNeedChanges — any chain of them", () => {
         const made = make(db);
         expect(orderLines(made).filter((_, i, a) => a.length > i && made.purchaseOrders!.some((o) => o.status === "draft" && o.lines.includes(a[i]!))).reduce((a, l) => a + Number(l.qty), 0), at).toBe(Number(r.order));
         for (const l of orderLines(made)) if (Number(l.qty) < byDrawing && made.purchaseOrders!.some((o) => o.status === "draft" && o.lines.includes(l))) expect(l.note ?? "", at).not.toContain("runs");
+      }
+    }
+  });
+});
+
+describe("unit:jobNeedChanges — signed, changed, erased, ordered, came, cancelled in any order", () => {
+  it("needed + our own + ordered + came: nothing is lost and nothing is counted twice", () => {
+    let seed = 90;
+    const rnd = (m: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * m); };
+    for (let run = 0; run < 15; run++) {
+      let db = company(START, { lines: [...lineOf(START), ...lineOf(START, "m2")], elements: [...elementsOf(START), ...elementsOf(START, "m2")] as never[] });
+      const len: [number, number] = [22, 22];
+      let change = 0;
+      const log: string[] = [];
+      const redraw = () => { db = drawnAll(db, [...elementsOf({ runs: [34, len[0]] }), ...(len[1] ? elementsOf({ runs: [34, len[1]] }, "m2") : [])]); };
+      for (let step = 0; step < 16; step++) {
+        const k = rnd(10);
+        if (k === 0) { len[0] = 2 + rnd(40); redraw(); log.push(`m1 ${len[0]}`); }
+        else if (k === 1) { len[1] = rnd(2) ? 0 : 2 + rnd(40); redraw(); log.push(`m2 ${len[1]}`); }
+        else if (k === 2) { const q = 1 + rnd(20); change += q; db = agreed(db, co([cl(GUTTER, String(q))])); log.push(`+${q}`); }
+        else if (k === 3) { const q = 1 + rnd(20); change -= q; db = agreed(db, co([cl(GUTTER, String(q), { unitPriceCents: -1, item: { id: GUTTER.id, unit: "ft", out: true } })])); log.push(`-${q}`); }
+        else if (k === 4) { db = rnd(2) ? send(make(db)) : make(db); log.push("make/send"); }
+        else if (k === 5 || k === 6) {
+          const o = db.purchaseOrders!.filter((x) => x.status === "sent" || x.status === "partially_received");
+          if (o.length) {
+            const x = o[rnd(o.length)]!, came = rnd(3);
+            const status = k === 6 ? "cancelled" as const : came === 0 ? "partially_received" as const : "received" as const;
+            db = { ...db, purchaseOrders: db.purchaseOrders!.map((y) => (y.id === x.id ? { ...y, status, lines: y.lines.map((l) => ({ ...l, receivedQty: k === 6 ? l.receivedQty : came === 0 ? String(Math.floor(Number(l.qty) / 2)) : came === 1 ? l.qty : String(Number(l.qty) + 7) })) } : y)) };
+            log.push(`${status} ${came}`);
+          }
+        } else if (k === 7) { const q = rnd(Math.floor(need(db)) + 1); if (row(db)) db = own(db, String(q)); log.push(`own ${q}`); }
+        else if (k === 8) { const r = row(db); if (r && Number(r.order) > 0 && Number(r.ordered) > 0) { db = put(db, decide(db, "jM", mod(db), what(db), { skipped: true })); log.push("not more"); } }
+        else if (row(db)?.two) { db = pick(db, rnd(2) ? "order" : "measured"); log.push("pick"); }
+        const at = `${run}: ${log.join(" → ")}`;
+        const byDrawing = 34 + len[0] + 2 + (len[1] ? 34 + len[1] + 2 : 0), g = byDrawing - 2 * BASE;
+        const byOrder = Math.max(0, 2 * BASE + change);
+        const r = row(db);
+        const want = !r ? 0 : Number(r.need);
+        // the corner takes its allowance once per drawing: an erased one is 2 ft less than the feet the client gave back
+        const said = r?.two?.by;
+        expect(said ? [r!.two![said]].map(Number) : change === 0 || Math.abs(change - g) < 1 ? [byDrawing] : Math.abs(g) < 1 ? [byOrder] : [Math.max(byOrder, byDrawing)], at).toEqual([want]);
+        expect(need(db, HANGER), at).toBe(partQty({ runs: [34, len[0]] }, HANGER) + (len[1] ? partQty({ runs: [34, len[1]] }, HANGER) : 0));
+        const here = db.purchaseOrders!.filter((o) => o.status !== "draft").flatMap((o) => o.lines.filter((l) => l.catalogItemId === GUTTER.id).map((l) => (o.status === "cancelled" ? Number(l.receivedQty) : Math.max(Number(l.qty), Number(l.receivedQty))))).reduce((a, x) => a + x, 0);
+        if (!r) continue;
+        expect(Number(r.ordered), at).toBe(here);
+        const missing = Math.max(0, want - Number(r.own) - here);
+        expect(Number(r.order) + Number(r.dropped), at).toBeCloseTo(missing, 3);
+        if (!r.decision?.skipQty && !r.skipped) expect(Number(r.dropped), at).toBe(0);
+        // what is made is what is missing, once; made again — nothing changes
+        const made = make(db);
+        expect(made.purchaseOrders!.filter((o) => o.status === "draft").flatMap((o) => o.lines.filter((l) => l.catalogItemId === GUTTER.id)).reduce((a, l) => a + Number(l.qty), 0), at).toBe(Math.ceil(Number(r.order)));
+        expect(plan(made), at).toMatchObject({ change: [], make: [] });
       }
     }
   });

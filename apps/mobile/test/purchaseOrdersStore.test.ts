@@ -57,6 +57,7 @@ import { DEFAULT_PO_TAX_PPM } from "@octo/estimating-engine";
 import { poToRow } from "../src/features/purchaseOrderRows";
 import { PermanentError } from "../src/cloud/ops";
 import type { RejectedOp } from "../src/data/outboxRejected";
+import { poHtml } from "../src/features/poPdf";
 import { orderRejectedLines, orderUndoneLines } from "../src/features/purchaseOrders";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
@@ -76,7 +77,7 @@ type Value = {
   savePurchaseOrder: (o: PurchaseOrder, basket?: string[]) => () => void;
   answerNeed: (jobId: string, what: { catalogItemId: string }, by: "order" | "measured") => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   setJobMaterial: (jobId: string, what: { catalogItemId: string }, d: { ownQty?: string; skipped?: boolean }) => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
-  sendPurchaseOrder: (id: string) => boolean;
+  sendPurchaseOrder: (id: string) => PurchaseOrder | null;
   cancelPurchaseOrder: (id: string) => void;
   receivePurchaseOrder: (id: string, lines: { id: string; received: string }[]) => () => void;
 };
@@ -163,13 +164,13 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
   it("send: the supplier's snapshot, revision 1, sent; a closed or empty order is not sent", async () => {
     const r = await signedIn();
     const [id] = valueOf(r).makeJobOrders(JOB).ids;
-    expect(valueOf(r).sendPurchaseOrder(id!)).toBe(true);
+    expect(valueOf(r).sendPurchaseOrder(id!)).toBeTruthy();
     await settle();
     expect(orders(r)[0]).toMatchObject({ status: "sent", revision: 1, supplierName: "ABC Supply (test)", supplierPhone: "555" });
     valueOf(r).cancelPurchaseOrder(id!);
     await settle();
     expect(orders(r)[0]!.status).toBe("cancelled");
-    expect(valueOf(r).sendPurchaseOrder(id!)).toBe(false);
+    expect(valueOf(r).sendPurchaseOrder(id!)).toBeNull();
   });
   it("the tech marks what came: partially → received, one po.receive each; «Отменить» sends what was before", async () => {
     const o: PurchaseOrder = {
@@ -224,6 +225,28 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     return x.undo;
   };
   const mats = (r: Root<P>) => (valueOf(r).db.jobMaterials ?? []).map((m) => [m.catalogItemId, m.ownQty, m.skipped]);
+  it("#5318: the paper is what went: a line another phone added while the form was open is in both", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await drain();
+    const form = structuredClone(orders(r)[0]!);
+    const extra = { ...form.lines[0]!, id: "00000000-0000-4000-8000-0000000007f6", catalogItemId: undefined, name: "Sealant (other phone)", bomQty: undefined, position: 1 };
+    const done = valueOf(r).refresh();
+    await settle();
+    server.loads.splice(0).forEach((d) => d.resolve({ ...company(), purchaseOrders: [{ ...form, lines: [...form.lines, extra] }] }));
+    await done;
+    await settle();
+    server.sends.length = 0;
+    valueOf(r).savePurchaseOrder({ ...form, note: "gate 4" }, []);
+    const went = valueOf(r).sendPurchaseOrder(form.id)!;
+    await drain();
+    const op = server.sends.map((s) => s.op as unknown as { k: string; send?: true; order: PurchaseOrder }).filter((o) => o.k === "po.save" && o.send).at(-1)!;
+    expect(went.lines.map((l) => [l.id, l.qty, l.note])).toEqual(op.order.lines.map((l) => [l.id, l.qty, l.note]));
+    expect(went).toMatchObject({ note: "gate 4", status: "sent", revision: op.order.revision, sentAt: op.order.sentAt });
+    const html = poHtml(valueOf(r).db, went, { name: "Co", contacts: [], licenses: [] } as never, { lang: "en", prices: false });
+    for (const l of op.order.lines) expect(html).toContain(l.name.split(" (")[0]);
+    expect(op.order.lines).toHaveLength(2);
+  }, 60000);
   it("#5318: our own is kept at once, sent as one job.material, and taken off the order; «Вернуть» takes it back", async () => {
     const r = await signedIn();
     const undo = undoOf(valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { ownQty: "20" }));
@@ -430,13 +453,13 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     const { ids } = valueOf(r).makeJobOrders(JOB);
     await settle();
     const form = structuredClone(orders(r)[0]!);
-    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(true);
+    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBeTruthy();
     await settle();
     const was = structuredClone(orders(r)[0]!);
     await drain();
     server.sends.length = 0;
     valueOf(r).savePurchaseOrder({ ...form, note: "Gate 12", lines: form.lines.map((l) => ({ ...l, qty: "9" })) });
-    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(false);
+    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBeNull();
     await settle();
     expect(orders(r)[0]).toMatchObject({ status: "sent", revision: was.revision, lines: [{ qty: was.lines[0]!.qty }] });
     expect(orders(r)[0]!.note).toBeUndefined();
@@ -454,7 +477,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
       .toEqual(["po.rej.supplier Beacon (test)", "po.rej.fulfillment po.fulfillment.pickup", "po.rej.deliverTo 12 Oak St", "po.rej.date 2026-12-30", "po.rej.tax 9.5"]);
     expect(JSON.stringify(all[0]!.orderEdit)).not.toMatch(/cents/i);
     // the order itself is not locked by it
-    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBe(true);
+    expect(valueOf(r).sendPurchaseOrder(ids[0]!)).toBeTruthy();
   }, 60000);
   it("№1: the server refuses the save of a draft that was sent: the card at once, no second try, the order is read again", async () => {
     const r = await signedIn();
@@ -606,7 +629,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
   };
   const sendMine = async (r: Root<P>, qty = "7", id = PO1) => {
     valueOf(r).savePurchaseOrder(withQty(one(r, id), qty));
-    expect(valueOf(r).sendPurchaseOrder(id)).toBe(true);
+    expect(valueOf(r).sendPurchaseOrder(id)).toBeTruthy();
     await settle();
   };
   const goOnline = async (r: Root<P>) => {
@@ -619,7 +642,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
   it.each([1, 2])("sent twice, revision %i: the edits after the refused sending do not go over the other phone's order; the card has the last form", async (rev) => {
     const r = await offline();
     // no save of the draft before it: the sending is the first op
-    expect(valueOf(r).sendPurchaseOrder(PO1)).toBe(true);
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toBeTruthy();
     await settle();
     if (rev === 2) valueOf(r).sendPurchaseOrder(PO1);
     await settle();
@@ -722,7 +745,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "5" }]);
     await settle();
     valueOf(r).savePurchaseOrder(withQty(one(r), "6"));
-    expect(valueOf(r).sendPurchaseOrder(PO1)).toBe(false);
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toBeNull();
     await settle();
     valueOf(r).cancelPurchaseOrder(PO1);
     await settle();
@@ -791,7 +814,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     const mine = { orderEdit: { note: "Gate 14", lines: [{ qty: "9" }] }, orderUndone: { cancel: true } };
     expect(cards(r)).toMatchObject([mine]);
-    expect(valueOf(r).sendPurchaseOrder(PO1)).toBe(false);
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toBeNull();
     await settle();
     expect(cards(r)).toMatchObject([mine]);
   }, 60000);

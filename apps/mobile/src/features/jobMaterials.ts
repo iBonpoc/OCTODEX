@@ -2,11 +2,11 @@
  * The materials of a job (docs/specs/90 §3.1, §3.9, #5318): for each — how much is needed, our own, ordered already, still to order. The
  * need is counted (the estimate and the module), the decision is kept (jobMaterialRecord), the arithmetic is the engine's (orderNeed). Pure.
  */
-import { orderNeed, packsToUnits, type OrderNeed } from "@octo/estimating-engine";
+import { orderNeed, packsToUnits, sumQty, type OrderNeed } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, JobMaterial } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
 import type { NeedBy, NeedTwo } from "./jobNeedChanges";
-import { answerBasis, BASIS_MAX, decisionsOf, jobMaterialId, needKey, normVariant, QTY_MAX, qtyFits, variantFits, type Decision, type Variant } from "./jobMaterialRecord";
+import { answerBasis, BASIS_MAX, decisionsOf, jobMaterialId, needKey, normVariant, QTY_MAX, qtyFits, variantFits, type Decision, type MaterialPart, type Variant } from "./jobMaterialRecord";
 import { linePack, needPackSize, needsOfJob, needUnits, ordersOfJob, type ModulePurchaseLine, type Need } from "./purchaseOrders";
 
 export interface JobMaterialRow extends OrderNeed {
@@ -16,7 +16,7 @@ export interface JobMaterialRow extends OrderNeed {
   /** in the item's own unit, as every quantity here but `packs` */
   need: string;
   skipped: boolean;
-  /** #5318: an approved change order and the drawing do not agree: how much by each. No `by` — nobody said which (answerNeed): `need` is the
+  /** #5318: what was signed (with the approved changes) and the drawing do not agree: how much by each. No `by` — nobody said which (answerNeed): `need` is the
    *  larger one and the screen asks */
   two?: NeedTwo;
   /** what a person decided; none — the whole need is ordered */
@@ -56,6 +56,24 @@ export function lineKey(db: Pick<DB, "catalog">, l: { catalogItemId?: ID; varian
 /** items a need of the job names no variant of: «colour not set» in the need as in the line is the same material */
 export const unsetItems = (needs: readonly Need[]): ReadonlySet<ID> => new Set(needs.filter((n) => !n.variant).map((n) => n.item.id));
 
+/**
+ * The supplier a material of the job is bought from: the price list's; none there — the one chosen for the order it is in (a draft, then the
+ * newest sent one); in none — the one chosen for the job's other materials without a supplier, when it is one (#5318: what is ordered after that
+ * goes to the same supplier, not into a draft without one). `chosen` — not the price list's.
+ */
+export function supplierOf(db: DB, jobId: ID, item: CatalogItem, variant?: Variant): { id?: ID; chosen?: true } {
+  const listed = (it: CatalogItem, v?: Variant) => (v && it.variants?.[v.attr]?.[v.value]?.supplierId) || it.supplierId || undefined;
+  const own = listed(item, variant);
+  if (own) return { id: own };
+  const orders = ordersOfJob(db, jobId).filter((o) => o.supplierId && o.status !== "cancelled").sort((a, b) => Number(b.status === "draft") - Number(a.status === "draft"));
+  const key = needKey(item.id, variant);
+  const at = orders.find((o) => o.lines.some((l) => { const f = lineKey(db, l); return f && (f.key ?? f.item.id) === key; }))?.supplierId;
+  if (at) return { id: at, chosen: true };
+  const free = orders.filter((o) => !o.lines.length || o.lines.some((l) => { const f = lineKey(db, l); return f && !listed(f.item, normVariant(l.variant)); }));
+  const ids = new Set(free.map((o) => o.supplierId!));
+  return ids.size === 1 ? { id: [...ids][0]!, chosen: true } : {};
+}
+
 /** the job's materials with what is decided and what is ordered (of a cancelled order — only what came) */
 export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]): JobMaterialRow[] {
   const decisions = decisionsOf(db, jobId);
@@ -77,7 +95,8 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
         // …and no question for the item's other colours
         const lKey = found.key ?? (unset.has(found.item.id) ? needKey(found.item.id) : undefined);
         if (lKey !== undefined && lKey !== key) continue;
-        const qty = o.status === "cancelled" ? l.receivedQty : l.qty;
+        // more than ordered came: it is here for this job, whatever the order says
+        const qty = o.status === "cancelled" || Number(l.receivedQty) > Number(l.qty) ? l.receivedQty : l.qty;
         if (o.status === "draft") draftIds.add(o.id);
         else if (Number(qty) === 0) continue;
         else {
@@ -92,7 +111,8 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
         }
       }
       const need = needUnits(n);
-      if (Number(need) === 0) return [];
+      // «0 by the drawing» was chosen: the material stays in the list, the other number can be taken back
+      if (Number(need) === 0 && !n.two) return [];
       const skipped = decision?.skipped ?? false;
       // the answer holds for exactly what it was given about: another unclear line, one gone, another quantity in one — asked again
       const said = decision?.ordered;
@@ -103,7 +123,7 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
       if (check.length && answered && Number(said.qty) > 0) ordered.push({ qty: "1", packSize: said.qty });
       return [{
         key, item: n.item, ...(n.variant ? { variant: n.variant } : {}), need, skipped, ...(n.two ? { two: n.two } : {}), ...(decision ? { decision } : {}),
-        ...orderNeed({ need, own: decision?.ownQty ?? "0", skipped, ordered, packSize: needPackSize(n) }),
+        ...orderNeed({ need, own: decision?.ownQty ?? "0", skipped, skip: decision?.skipQty ?? "0", ordered, packSize: needPackSize(n) }),
         ready, inOrders, draftIds: [...draftIds], checkOrderIds: [...checkOrderIds], checkLineIds: check.map((l) => l.id), checkBasis,
       }];
     } catch {
@@ -116,8 +136,11 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
 /** why a decision is not kept: the job does not need this material; not a quantity the server takes, or more than needed; the answer is about more
  *  earlier lines than one record holds */
 export type DecideRefusal = "not_needed" | "bad_quantity" | "too_many";
-/** `save` — none when the decision is taken back; `gone` — the records taken out; neither — nothing was decided and nothing is */
-export type Decided = { ok: true; save?: JobMaterial; gone: JobMaterial[] } | { ok: false; reason: DecideRefusal };
+/** `part` — what of the record was changed (the server's other columns stay); `save` — none when the decision is taken back; `gone` — the records taken out; neither — nothing was decided and nothing is */
+export type Decided = { ok: true; save?: JobMaterial; gone: JobMaterial[]; part?: MaterialPart } | { ok: false; reason: DecideRefusal };
+
+/** one record of this very key (or none yet): only the changed part of it goes; several of merged items become one — whole */
+const ofPart = (from: readonly JobMaterial[], id: string, part: MaterialPart): { part?: MaterialPart } => (from.every((m) => m.id === id) ? { part } : {});
 
 /**
  * The record of a decision about a material of the job, and the older ones it takes the place of (kept under an item merged since).
@@ -127,18 +150,21 @@ export function decide(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], wha
   const key = needKey(what.catalogItemId, normVariant(what.variant));
   const row = jobMaterialRows(db, jobId, moduleLines).find((r) => r.key === key);
   if (!row || (row.variant && !variantFits(row.variant))) return { ok: false, reason: "not_needed" };
-  // «do not order» keeps no quantity: back in the order it is needed whole again (С3)
-  const ownQty = d.skipped ? "0" : String(d.ownQty ?? "0").trim();
-  if (!qtyFits(ownQty) || Number(ownQty) > Number(row.need) || Number(row.need) > QTY_MAX) return { ok: false, reason: "bad_quantity" };
+  // some is ordered already: «do not order» is about what was still to order — the rest of the decision stays (#5318)
+  const rest = d.skipped && row.ready && Number(row.ordered) > 0 && !row.skipped ? sumQty([row.order, row.dropped]) : "0";
+  const part = Number(rest) > 0;
+  // else it keeps no quantity: back in the order it is needed whole again (С3)
+  const ownQty = part ? row.decision?.ownQty ?? "0" : d.skipped ? "0" : String(d.ownQty ?? "0").trim();
+  if (!qtyFits(ownQty) || (!part && Number(ownQty) > Number(row.need)) || Number(row.need) > QTY_MAX) return { ok: false, reason: "bad_quantity" };
   const from = row.decision?.from ?? [];
   // …unless it holds an answer (the earlier orders, which number of the need): that is said once
   const { ordered, pick } = row.decision ?? {};
-  if (!d.skipped && Number(ownQty) === 0 && !ordered && !pick) return { ok: true, gone: from };
+  if (!d.skipped && Number(ownQty) === 0 && !ordered && !pick) return { ok: true, gone: from, ...ofPart(from, jobMaterialId(jobId, row.item.id, row.variant), "own") };
   const save: JobMaterial = {
     id: jobMaterialId(jobId, row.item.id, row.variant), jobId, catalogItemId: row.item.id, ...(row.variant ? { variant: row.variant } : {}),
-    ownQty, skipped: !!d.skipped, needSeen: row.need, ...(ordered ? { ordered } : {}), ...(pick ? { pick } : {}),
+    ownQty, skipped: !!d.skipped && !part, ...(part ? { skipQty: rest } : {}), needSeen: row.need, ...(ordered ? { ordered } : {}), ...(pick ? { pick } : {}),
   };
-  return { ok: true, save, gone: from.filter((m) => m.id !== save.id) };
+  return { ok: true, save, gone: from.filter((m) => m.id !== save.id), ...ofPart(from, save.id, "own") };
 }
 
 /** the answer about the earlier orders of a material (row.checkLineIds): `qty` of it is in them, "0" — do not count them. The rest of the
@@ -151,10 +177,10 @@ export function answerEarlier(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
   if (row.checkBasis.length > BASIS_MAX) return { ok: false, reason: "too_many" };
   const save: JobMaterial = {
     id: jobMaterialId(jobId, row.item.id, row.variant), jobId, catalogItemId: row.item.id, ...(row.variant ? { variant: row.variant } : {}),
-    ownQty: row.decision?.ownQty ?? "0", skipped: row.skipped, needSeen: row.decision?.needSeen ?? row.need, ordered: { qty: qty.trim(), basis: row.checkBasis },
+    ownQty: row.decision?.ownQty ?? "0", skipped: row.skipped, ...(row.decision?.skipQty ? { skipQty: row.decision.skipQty } : {}), needSeen: row.decision?.needSeen ?? row.need, ordered: { qty: qty.trim(), basis: row.checkBasis },
     ...(row.decision?.pick ? { pick: row.decision.pick } : {}),
   };
-  return { ok: true, save, gone: (row.decision?.from ?? []).filter((m) => m.id !== save.id) };
+  return { ok: true, save, gone: (row.decision?.from ?? []).filter((m) => m.id !== save.id), ...ofPart(row.decision?.from ?? [], save.id, "ordered") };
 }
 
 /** #5318: which of the two numbers of a material counts (row.two): what the client signed, or what the drawing says. The rest of the decision
@@ -167,8 +193,8 @@ export function answerNeed(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[],
   if (Math.max(Number(order), Number(measured)) > QTY_MAX) return { ok: false, reason: "bad_quantity" };
   const save: JobMaterial = {
     id: jobMaterialId(jobId, row.item.id, row.variant), jobId, catalogItemId: row.item.id, ...(row.variant ? { variant: row.variant } : {}),
-    ownQty: row.decision?.ownQty ?? "0", skipped: row.skipped, needSeen: row.two[by], ...(row.decision?.ordered ? { ordered: row.decision.ordered } : {}),
+    ownQty: row.decision?.ownQty ?? "0", skipped: row.skipped, ...(row.decision?.skipQty ? { skipQty: row.decision.skipQty } : {}), needSeen: row.two[by], ...(row.decision?.ordered ? { ordered: row.decision.ordered } : {}),
     pick: { order, measured, by },
   };
-  return { ok: true, save, gone: (row.decision?.from ?? []).filter((m) => m.id !== save.id) };
+  return { ok: true, save, gone: (row.decision?.from ?? []).filter((m) => m.id !== save.id), ...ofPart(row.decision?.from ?? [], save.id, "pick") };
 }

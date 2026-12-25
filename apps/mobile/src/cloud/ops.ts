@@ -11,7 +11,7 @@ import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
 import { bySameColumns, poLineToRow, poToRow, lineRowTries, PO_LINE_SNAPSHOT } from "@/features/purchaseOrderRows";
-import { JOB_MATERIAL_ANSWER, JOB_MATERIAL_KEY, jobMaterialToRow } from "@/features/jobMaterialRecord";
+import { JOB_MATERIAL_ANSWER, JOB_MATERIAL_KEY, jobMaterialToRow, type MaterialPart } from "@/features/jobMaterialRecord";
 import { poContentIsThere, poHeaderIsThere, poLineIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
@@ -92,7 +92,8 @@ export type Op =
   | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto; send?: true }
   // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
   // one taken back, or older ones the new one takes the place of (their items were merged)
-  | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[] }
+  /** `part` — the only thing changed in the record (jobMaterialToRow); none — the whole record */
+  | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[]; part?: MaterialPart }
   /** spec 37: what came, line by line (public.po_receive) */
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
   /** the company's photo rules, whole (owner, admin) */
@@ -955,12 +956,28 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     // another phone's decision about the same material, is the same row (the last one wins)
     case "job.material": {
       const at = new Date().toISOString();
-      const rows = [...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))];
+      // his own taken back: only that — the record goes when it holds no answer (another phone's may be there)
+      const back = op.part === "own" && !op.save;
+      const rows = [
+        ...(op.save ? [jobMaterialToRow(op.save, c, null, op.part)] : []),
+        ...op.gone.map((m) => {
+          if (!back) return jobMaterialToRow(m, c, at);
+          const { deleted_at: _d, ...row } = jobMaterialToRow({ ...m, ownQty: "0", skipped: false, skipQty: undefined }, c, null, "own");
+          return row;
+        }),
+      ];
       const put = (rs: Record<string, unknown>[]) => supabase.from("job_materials").upsert(rs, { onConflict: JOB_MATERIAL_KEY });
       const r = await put(rows);
       // a server before 20261226440000: the decision without the answers (they are asked again)
       const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703") && rows.some((x) => JOB_MATERIAL_ANSWER.some((k) => k in x));
-      return run(old ? put(rows.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !(JOB_MATERIAL_ANSWER as readonly string[]).includes(k))))) : Promise.resolve(r));
+      await run(old ? put(rows.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !(JOB_MATERIAL_ANSWER as readonly string[]).includes(k))))) : Promise.resolve(r));
+      if (!back) return;
+      for (const m of op.gone) {
+        const of = () => supabase.from("job_materials").update({ deleted_at: at }).eq("company_id", c).eq("job_id", m.jobId).eq("item_id", m.catalogItemId)
+          .eq("variant_attr", m.variant?.attr ?? "").eq("variant_value", m.variant?.value ?? "").eq("own_qty", 0).eq("skipped", false);
+        await run(old ? of() : of().is("ordered_basis", null).is("need_by", null).is("skip_qty", null));
+      }
+      return;
     }
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {
@@ -2410,7 +2427,7 @@ async function writeLineCosts(lines: PurchaseOrderLine[], c: string) {
 /**
  * #5318: an order that goes to the supplier: on the server it is what its PDF is — these lines, all of them and no other, whatever another phone
  * or the app's own change left there. The lines that are the same are touched too: their version moves, so a change of a draft that is on its
- * way on another phone finds other rows than it read (saveDraft, saveDraftChange). The header last, over the very version read before the lines;
+ * way on another phone finds other rows than it read (saveDraft, saveDraftChange). Lines, prices, the header last, over the very version read before the lines;
  * not that one — once more. Sent from another phone first (its own PDF is with the supplier) — that one stays: what was written here goes back
  * and the person is told. false — the order is not a draft or a sent one there (being received, closed): the usual save says what comes of it.
  */
@@ -2458,8 +2475,12 @@ async function sendOrder(o: PurchaseOrder, c: string, later: readonly PoOp[], is
       await putBackLines(over, now, c);
       throw new PermanentError("the order was sent from another phone", 400, "P0001", "po_sent_twice");
     }
+    // this very sending is there, and the goods are being received (its answer was lost): the header went last, so all of it is there
+    if (now && ["partially_received", "received"].includes(String(now.row.status)) && o.sentAt && now.row.sent_at && isOf(o, now)) return true;
     if (!open(now)) return false;
     await lines(now);
+    // the prices before the header: from it on the order can be received, and what came is written into the cost history by them
+    await writeLineCosts(o.lines, c);
     // two phones never chase each other: the fourth time it is written whatever the version — but never over another sending
     const { data } = await read((i < 4 ? header().eq("row_version", Number(now.row.row_version)) : header().eq("status", String(now.row.status)).eq("revision", Number(now.row.revision))).select("id"));
     now = await orderOnServer(o.id, c);

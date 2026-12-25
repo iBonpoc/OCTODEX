@@ -945,6 +945,8 @@ export interface JobMaterial {
   ownQty: string;
   /** «do not order» */
   skipped: boolean;
+  /** #5318: «do not order» said when some was ordered already: only so much of it (the item's unit) is not to be ordered; absent — nothing */
+  skipQty?: string;
   /** how much the job needed when it was decided */
   needSeen: string;
   /** #5318 PR 90-3: the answer about the earlier orders whose lines do not say how much they are of: `qty` of this material (the item's unit)

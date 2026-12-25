@@ -12,7 +12,7 @@ import type { PurchaseOrder } from "@/data/types";
 import { useHelp } from "@/features/help/useHelp";
 import { JobMaterialSheet } from "@/features/JobMaterialSheet";
 import { JobOrderNotices } from "@/features/JobOrderNotices";
-import { materialsBlock, rowName, rowNoColor, rowOver, rowReceived, rowSupplier, rowWanted } from "@/features/jobMaterialsView";
+import { materialsBlock, rowChoice, rowName, rowNoColor, rowOver, rowReceived, rowSupplier, overWords } from "@/features/jobMaterialsView";
 import type { JobMaterialRow } from "@/features/jobMaterials";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useSyncDrafts } from "@/features/useSyncDrafts";
@@ -62,10 +62,12 @@ export default function JobMaterials() {
     const lines = [
       ...(r.two?.by ? [{ text: t(r.two.by === "order" ? "stock90.takenByOrder" : "stock90.takenByMeasured", { other: `${r.two[r.two.by === "order" ? "measured" : "order"]} ${unit}` }), icon: "check" as const, wrap: true, testID: `mat-taken-${r.item.id}` }] : []),
       ...(came ? [{ text: came.all ? t("stock90.cameAll") : t("stock90.cameOf", { got: came.got, of: `${came.of} ${unit}` }), icon: "check" as const, testID: `mat-came-${r.item.id}` }] : []),
-      ...(over ? [{ text: t("stock90.over", { ordered: `${r.ordered} ${unit}`, need: `${rowWanted(r)} ${unit}`, over: `${over} ${unit}` }), icon: "warn" as const, wrap: true, testID: `mat-over-${r.item.id}` }] : []),
+      ...(over ? [{ text: t(overWords(r).key, overWords(r).vars), icon: "warn" as const, wrap: true, testID: `mat-over-${r.item.id}` }] : []),
       // with «лишних» the quantities are said there: without a number of an order there is nothing to add
       ...(r.inOrders.length && (!over || sentTo(r)) ? [{ text: sentTo(r) ? t("stock90.inOrderQty", { po: sentTo(r), qty: `${r.ordered} ${unit}` }) : t("stock90.orderedNoNum", { qty: `${r.ordered} ${unit}` }), icon: "send" as const, wrap: true, testID: `mat-in-order-${r.item.id}` }] : []),
-      ...(!r.skipped && Number(r.own) > 0 ? [{ text: t("stock90.ownLine", { qty: `${r.own} ${unit}` }), icon: "box" as const, testID: `mat-own-${r.item.id}` }] : []),
+      // «do not order» about what was still to order: some is ordered already
+      ...(!r.skipped && Number(r.dropped) > 0 ? [{ text: t("stock90.notMore", { qty: `${r.dropped} ${unit}` }), icon: "minus" as const, testID: `mat-dropped-${r.item.id}` }] : []),
+      ...(!r.skipped && !over && Number(r.own) > 0 ? [{ text: t("stock90.ownLine", { qty: `${r.own} ${unit}` }), icon: "box" as const, testID: `mat-own-${r.item.id}` }] : []),
     ];
     const extraStatus = !r.ready
       ? { status: "warn" as const, label: t("stock90.checkShort") }
@@ -89,7 +91,7 @@ export default function JobMaterials() {
         subtitle={rowOver(r) || (figure && r.ready && r.order === r.need) || (!figure && r.inOrders.length && Number(r.ordered) === Number(r.need)) ? undefined : t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
         lines={lines}
         extraStatus={extraStatus}
-        verb={otherNumber(r)}
+        verb={otherNumber(r) ?? putBackVerb(r)}
         cols={figure && r.ready ? [{ label: t("stock90.toOrder"), value: `${r.order} ${r.item.unit}` }] : undefined}
         whole
         chevron
@@ -100,10 +102,12 @@ export default function JobMaterials() {
 
   const toOrder = rows.filter((r) => !r.skipped && (Number(r.order) > 0 || !r.ready));
   const rest = rows.filter((r) => !toOrder.includes(r) && !r.skipped);
+  // «0 by the drawing» was chosen: with what is not ordered, the other number can be taken there
+  const none = (r: JobMaterialRow) => Number(r.need) === 0 && !Number(r.ordered);
   const ordered = rest.filter((r) => r.inOrders.length || Number(r.ordered) > 0);
-  const own = rest.filter((r) => !ordered.includes(r));
-  const skipped = rows.filter((r) => r.skipped);
-  const suppliers = [...new Set(toOrder.map((r) => rowSupplier(db, r) ?? ""))];
+  const own = rest.filter((r) => !ordered.includes(r) && !none(r));
+  const skipped = rows.filter((r) => r.skipped || (rest.includes(r) && none(r)));
+  const suppliers = [...new Set(toOrder.map((r) => rowSupplier(db, job.id, r) ?? ""))];
   /** a row of an order: how much is in it and where it stands («3 позиции · черновик», «3 позиции · отправлен сегодня») */
   const orderState = (o: PurchaseOrder) => [
     tn("c5105.posN" as never, o.lines.length, { n: o.lines.length }),
@@ -112,10 +116,12 @@ export default function JobMaterials() {
   const supName = (id: string) => (db.suppliers ?? []).find((s) => s.id === id)?.name ?? t("po.noSupplier");
 
   const putBack = (r: JobMaterialRow) => {
-    const res = store.setJobMaterial(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, { skipped: false });
+    const res = store.setJobMaterial(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, { ownQty: r.skipped ? "0" : r.decision?.ownQty ?? "0" });
     if (res.ok) toast.show(t("stock90.returned", { name: rowName(r) }), res.undo);
     else toast.show(t("stock90.cannot"), undefined, "keep");
   };
+  const putBackVerb = (r: JobMaterialRow) =>
+    readOnly || !canEditOrders(role) || rowChoice(r) !== "skip" ? undefined : { label: t("stock90.putBack"), onPress: () => putBack(r), testID: `mat-back-${r.item.id}` };
   // #5318: the other of the two numbers, after one was chosen
   const otherNumber = (r: JobMaterialRow) => {
     if (!r.two?.by || r.skipped || readOnly || !canEditOrders(role)) return undefined;
@@ -190,7 +196,7 @@ export default function JobMaterials() {
           />
         ) : null}
         {suppliers.map((id) => {
-          const list = toOrder.filter((r) => (rowSupplier(db, r) ?? "") === id);
+          const list = toOrder.filter((r) => (rowSupplier(db, job.id, r) ?? "") === id);
           const draft = drafts.find((o) => (o.supplierId ?? "") === id);
           return (
             <ListGroup key={id || "none"} title={supName(id)} count={list.length} separate testID={`mat-group-${id || "none"}`} all={draft ? { label: t("stock90.draftLink"), onPress: () => openOrder(draft.id), testID: `mat-group-draft-${id || "none"}` } : undefined}>
@@ -217,7 +223,7 @@ export default function JobMaterials() {
                 title={rowName(r)}
                 subtitle={t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
                 whole
-                verb={readOnly ? undefined : { label: t("stock90.putBack"), onPress: () => putBack(r), testID: `mat-back-${r.item.id}` }}
+                verb={otherNumber(r) ?? putBackVerb(r)}
               />
             ))}
           </ListGroup>

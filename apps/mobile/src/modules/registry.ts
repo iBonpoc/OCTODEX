@@ -182,6 +182,10 @@ export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEs
 /** what a module's load gets: the company's live rows of one of its own tables (deleted_at is null), page by page */
 export interface ModuleRead {
   live(table: string, cols: string): Promise<Record<string, unknown>[]>;
+  /** its rows by id (a table of snapshots: nothing there is taken out) */
+  byId?(table: string, cols: string, ids: readonly string[]): Promise<Record<string, unknown>[]>;
+  /** `source` of the lines (what a module wrote in them) of the estimates of the company's open jobs */
+  sources?: readonly unknown[];
 }
 
 /**
