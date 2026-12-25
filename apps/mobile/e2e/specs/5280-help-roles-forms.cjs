@@ -19,11 +19,11 @@ exports.run = async (h) => {
   await closeHelp();
 
   const forms = [
-    ["/lead/new", /^Новый лид:/],
-    ["/client/edit", /^Данные клиента:/],
-    ["/job/new", /^Новая работа — заказ без сметы/],
-    ["/estimate/templates", /^Шаблоны смет — заготовки/],
-    ["/expense/new", /^Расход по чеку:/],
+    ["/lead/new", /^Запишите звонок или обращение/],
+    ["/client/edit", /^Кто клиент, как с ним связаться/],
+    ["/job/new", /^Когда смета не нужна/],
+    ["/estimate/templates", /^Заготовки для частых работ/],
+    ["/expense/new", /^Запишите, что и где купили/],
   ];
   for (const [path, text] of forms) {
     await h.go(path);
