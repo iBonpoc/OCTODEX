@@ -2,6 +2,7 @@
 import type { Choices } from "./settings";
 import type { DictKey } from "@/i18n";
 import { anyOpen, openInSize, type OpenChoices } from "./canvas/undecided";
+import { shownQtyUnit } from "@/features/estimateDoc";
 import { sizeText } from "./sizeText";
 
 type Tr = (key: DictKey, p?: Record<string, string | number>) => string;
@@ -15,6 +16,14 @@ export function chosenText(t: Tr, x: { chosen: OpenChoices; left: OpenChoices })
   const words = [...new Set([...x.chosen.run, ...x.chosen.ds])];
   const what = openList(t, words.length === 1 ? { run: x.chosen.run.length ? x.chosen.run : x.chosen.ds as never, ds: x.chosen.ds.length ? x.chosen.ds : x.chosen.run as never } : x.chosen);
   return t(words.length === 1 ? "mod.gutters.open.left1" : "mod.gutters.open.leftN", { what: what.charAt(0).toLocaleUpperCase() + what.slice(1), left: openList(t, x.left) });
+}
+/** the estimate counted again took quantities typed by hand from the drawing: what it was and what it is; none — the caller's own word */
+export function recountedText(t: Tr, r: readonly { was: string; now: string; unit: string }[] | undefined): string | null {
+  // two variants of one estimate say it once
+  const xs = [...new Map((r ?? []).map((x) => [JSON.stringify(x), x])).values()];
+  if (!xs.length) return null;
+  const q = (v: string) => shownQtyUnit(v, xs[0]!.unit);
+  return xs.length === 1 ? t("mod.gutters.open.qty1", { was: q(xs[0]!.was), now: q(xs[0]!.now) }) : t("mod.gutters.open.qtyN", { n: xs.length });
 }
 /** one line over the canvas, whole on 390 beside «Выбрать»: the one word, else how many questions */
 export function openShort(t: Tr, o: OpenChoices): string {

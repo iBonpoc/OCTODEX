@@ -214,7 +214,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
             <GroupRow
               key={waiting.id}
               testID={`client-ov-estimate-${waiting.id}`}
-              {...estimateRow(waiting, f.office ? cashOr(isForeign(waiting), waiting.totalCents, moneyWhole) : "", { status: estView[waiting.status].s, label: t(estView[waiting.status].l) }, words)}
+              {...estimateRow(waiting, f.office ? isForeign(waiting) ? cashOr(true, 0, moneyWhole) : estimateSum(waiting, moneyWhole, t) : "", { status: estView[waiting.status].s, label: t(estView[waiting.status].l) }, words)}
               onPress={() => router.push(`/estimate/${waiting.id}`)}
             />
           ) : null}

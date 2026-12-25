@@ -12,18 +12,19 @@ import { changeDs, changeRun } from "@/modules/gutters/canvas/attrs";
 import { newDefaultsFromJson, patchDs, runFor, dsFor, storedDefaults, workingDefaults } from "@/modules/gutters/canvas/toolDefaults";
 import { dsOpen, openForCount, openOf, runOpen } from "@/modules/gutters/canvas/undecided";
 import { ALL_LATER, answer, answersToDefaults, askedNow, askedOf, chosenOf, chooseOpen, laterRest, missing, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
-import { chosenText, materialText } from "@/modules/gutters/openText";
+import { chosenText, materialText, recountedText } from "@/modules/gutters/openText";
 import { drawingChecks } from "@/modules/gutters/canvas/checks";
 import { fromElements, toElements } from "@/modules/gutters/canvas/model";
 import { beforeSend } from "@/features/sendEstimate";
 import { readFileSync } from "node:fs";
-import { estimateListAmount, lineOpen, mayForce, sendIssues } from "@/features/estimateDoc";
+import { fromTemplate, splitCosts, templateOfEstimate, validTemplateDoc } from "@/features/estimateTemplate";
+import { estimateListAmount, lineOpen, mayForce, newDoc, sendIssues } from "@/features/estimateDoc";
 import { lineProblems } from "@/features/estimate/lineProblems";
 import { bottomFacts } from "@/features/estimate/lineProfitWords";
-import { detachDoc, repricedDoc } from "@/modules/gutters/estimateLink";
+import { detachDoc, docWithLines, repricedDoc } from "@/modules/gutters/estimateLink";
 import { tFor } from "@/i18n/translate";
 import { estimateSum } from "@/features/estimate/sumText";
-import { linesFromParts, resyncLines, type ModuleLine } from "@/modules/gutters/estimate";
+import { linesFromParts, resyncAll, resyncLines, type ModuleLine } from "@/modules/gutters/estimate";
 import { missingItems } from "@/modules/gutters/prices";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { choicesFor } from "@/modules/gutters/settings";
@@ -41,7 +42,8 @@ const drawing = (a: MaterialAnswers): Drawing => {
   const d: Drawing = { runs: [{ id: "r1", a: [0, 0], b: [480, 0], attrs: runFor(ch, 1, nd) }], downspouts: [] };
   return addDownspout(d, "d1", [100, 0], 20, dsFor(ch, nd), ch);
 };
-const lines = (d: Drawing) => linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => p.key, () => "id");
+let n = 0;
+const lines = (d: Drawing) => linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => p.key, () => `id${n++}`);
 
 describe("#5314 undecided", () => {
   it("all later: marks on both, and an older build's reader of «для новых» keeps the word", () => {
@@ -252,6 +254,104 @@ describe("#5314 the estimate", () => {
     expect(noDs.filter((l) => l.source!.gone).map((l) => l.id)).toEqual(["hand-d"]);
     const g = resyncLines(was, lines(d).filter((l) => !isGutter(l)), undefined, catalog);
     expect(g.filter((l) => l.source!.gone).map((l) => [l.id, l.source!.open])).toEqual([["hand-g", undefined]]);
+  });
+  // --- the second review: whose feet, whatever the order of the answers
+  const twoRuns = (a: Drawing, b: Drawing): Drawing => ({ ...a, runs: [a, b].map((d, i) => ({ ...d.runs[0]!, id: `r${i + 1}`, a: [0, i * 300] as [number, number], b: [480, i * 300] as [number, number] })) });
+  const sz = (x: string, y: string) => lines(twoRuns(at({ size: x }), at({ size: y })));
+  const g = (ls: readonly ModuleLine[]) => ls.filter(isGutter).map((l) => [l.source!.key.match(/size=(\w+)/)![1], String(l.quantity), l.unitPriceCents, l.name]);
+  const edit = (ls: ModuleLine[], p: Partial<ModuleLine>) => ls.map((l) => (isGutter(l) ? { ...l, ...p } : l));
+  const HAND = { quantity: "90", unitPriceCents: 1200, name: "Мой желоб" };
+  it("ревью 2 п.1: a hand quantity on a line divided or joined gives way to the drawing's — the same whoever is answered first; the price and the name stay on both", () => {
+    const open = edit(sz(later, later), HAND);
+    const to = (was: ModuleLine[], x: string, y: string) => resyncLines(was, sz(x, y), undefined, catalog);
+    const said = (x: string, y: string) => resyncAll(open, sz(x, y), undefined, catalog).recounted;
+    const first = to(open, "5", later);
+    expect(g(first).sort()).toEqual([["5", "40", 1200, HAND.name], ["TBD", "40", 1200, HAND.name]]);
+    for (const [x, y] of [["5", "6"], ["5", "5"]] as const) {
+      const a = g(to(first, x, y)).sort();
+      const b = g(to(to(open, later, y), x, y)).sort();
+      expect(a).toEqual(b);
+      expect(a).toEqual(x === y ? [["5", "80", 1200, HAND.name]] : [["5", "40", 1200, HAND.name], ["6", "40", 1200, HAND.name]]);
+    }
+    expect(g(to(open, "5", "6")).sort()).toEqual([["5", "40", 1200, HAND.name], ["6", "40", 1200, HAND.name]]);
+    // one answer for the whole line: the person's quantity stays, nothing to say
+    expect(g(to(open, "5", "5"))).toEqual([["5", "90", 1200, HAND.name]]);
+    // counted once more — nothing moves
+    const again = to(open, "5", "6");
+    expect(g(to(again, "5", "6"))).toEqual(g(again));
+    expect(new Set(again.map((l) => l.id)).size).toBe(again.length);
+    expect(said("5", "5")).toEqual([]);
+    for (const [x, y] of [["5", later], ["5", "6"]] as const) expect(said(x, y)).toEqual([{ was: "90", now: "80", unit: "ft" }]);
+  });
+  it("ревью 2 п.1: three lines, every order of the answers, an obligatory line and an extra — the same feet, never more than the drawing's", () => {
+    const three = (a: readonly string[]) => lines({ ...at({}), runs: a.map((size, i) => ({ ...at({ size }).runs[0]!, id: `r${i}`, a: [0, i * 300] as [number, number], b: [480, i * 300] as [number, number] })) });
+    for (const extra of [false, true])
+      for (const to of [["5", "5", "5"], ["5", "5", "6"], ["5", "6", "6"]]) {
+        const seen = new Set<string>();
+        for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+          const now = [later, later, later] as string[];
+          let ls: ModuleLine[] = edit(three(now), { ...HAND, ...(extra ? { optional: true } : {}) });
+          for (const i of order) {
+            now[i] = to[i]!;
+            ls = resyncLines(ls, three(now), undefined, catalog);
+            expect(ls.filter(isGutter).reduce((n, l) => n + Number(l.quantity), 0)).toBe(120);
+          }
+          expect(ls.filter(isGutter).every((l) => !!l.optional === extra)).toBe(true);
+          seen.add(JSON.stringify(g(ls).sort()));
+        }
+        expect([...seen]).toHaveLength(1);
+      }
+  });
+  it("ревью 2 п.1: joined with a line there already — the drawing's feet, both hand quantities said", () => {
+    const was = sz("5", later).map((l) => (isGutter(l) ? { ...l, quantity: "50" } : l));
+    const r = resyncAll(was, sz("5", "5"), undefined, catalog);
+    expect(g(r.lines).map((x) => x.slice(0, 2))).toEqual([["5", "80"]]);
+    expect(r.recounted).toEqual([{ was: "100", now: "80", unit: "ft" }]);
+  });
+  it("ревью 2 п.7: «на выбор» and an obligatory line never join: each its own feet, now and at every next update", () => {
+    for (const openIsExtra of [true, false]) {
+      const was = sz("5", later).map((l) => (isGutter(l) && !!l.source!.open === openIsExtra ? { ...l, optional: true, selected: false } : l));
+      let ls = resyncLines(was, sz("5", "5"), undefined, catalog);
+      for (let i = 0; i < 2; i++) {
+        expect(ls.filter(isGutter).map((l) => [!!l.optional, String(l.quantity)]).sort()).toEqual([[false, "40"], [true, "40"]]);
+        ls = resyncLines(ls, sz("5", "5"), undefined, catalog);
+      }
+    }
+    // divided: both parts stay an extra
+    const split = resyncLines(sz(later, later).map((l) => (isGutter(l) ? { ...l, optional: true, selected: false } : l)), sz("5", "6"), undefined, catalog);
+    expect(split.filter(isGutter).map((l) => l.optional)).toEqual([true, true]);
+  });
+  it("ревью 2 п.5: a line deleted from the estimate does not come back with the answer — in one go or one by one, nor its feet in a live line", () => {
+    const D = (a: string, b: string) => sz(a, b).map((l) => ({ ...l, source: { ...l.source!, measurementId: "m-d" } }));
+    const doc = (prev: ReturnType<typeof newDoc> | undefined, ls: ModuleLine[]) => docWithLines(prev, ls, "m-d", () => newDoc(undefined), catalog, "Gutters");
+    const cut = (d: ReturnType<typeof newDoc>, open: boolean) => ({ ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.filter((l) => !(isGutter(l as ModuleLine) && lineOpen(l) === open)) })) });
+    const gs = (d: ReturnType<typeof newDoc>) => g(d.options[0]!.lines as ModuleLine[]).map((x) => x.slice(0, 2));
+    const none = cut(doc(undefined, D(later, later)), true);
+    expect(gs(doc(none, D("5", "5")))).toEqual([]);
+    expect(gs(doc(doc(none, D("5", later)), D("5", "6")))).toEqual([]);
+    const kept = cut(doc(undefined, D("5", later)), true);
+    let d = doc(kept, D("5", "5"));
+    expect(gs(d)).toEqual([["5", "40"]]);
+    d = doc(d, D("5", "5"));
+    expect(gs(d)).toEqual([["5", "40"]]);
+  });
+  it("ревью 2 п.2: «Сохранить как шаблон» keeps it closed: the new estimate says «нет цены», whatever stood in the line; a price opens it", () => {
+    for (const price of [0, 1200]) {
+      const e = est(edit(lines(at({ size: later })), { unitPriceCents: price }));
+      const t = templateOfEstimate(db, e, "T")!;
+      expect(validTemplateDoc(splitCosts(t.doc).doc)).toBe(true);
+      const made = fromTemplate(t.doc, catalog, {}, true);
+      const ne = { ...e, doc: made.doc };
+      expect(beforeSend(db, ne, { force: true })).toMatchObject({ ok: false, reason: "lines", canForce: false });
+      expect(sendIssues(made.doc).noPrice.length).toBe(1);
+      expect(made.checkPrice.length).toBeGreaterThan(0);
+      const priced = { ...made.doc, options: made.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.unitPriceCents ? l : { ...l, unitPriceCents: 900 })) })) };
+      expect(sendIssues(priced).noPrice).toEqual([]);
+    }
+  });
+  it("the toast says what it was and what it is, in the reader's words", () => {
+    expect(recountedText(tFor("ru"), [{ was: "90", now: "80", unit: "ft" }])).toBe("Количество взято из чертежа: было 90′, стало 80′");
+    expect(recountedText(tFor("ru"), [])).toBeNull();
   });
   it("п.5: «Обновить цены» — the mark and the price always say the same", () => {
     const d = at({ color: later });

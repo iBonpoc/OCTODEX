@@ -20,7 +20,7 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
-import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { linesFromParts, openKey, resyncAll, type AutoNamed, type Deleted, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
@@ -350,7 +350,7 @@ export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "mod
  * reads take a section's known fields (app.client_sections). No section (an older estimate, 40 sections) — nothing is kept,
  * the line comes back as before; an estimate written before #536 learns its keys at its first «Обновить».
  */
-type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & { keys?: unknown };
+type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & { keys?: unknown; /** #5314: of the parts not chosen — the drawing's quantity then: a deleted one is known in its answer */ openQty?: unknown };
 const KEYS_MAX = 400;
 const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
   const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
@@ -381,6 +381,12 @@ export function deletedKeys(o: EstimateDoc["options"][number], measurementId: st
   if (!here.size) return new Set();
   return new Set(keysOf(sectionOf(o, measurementId)).filter((k) => !here.has(k)));
 }
+/** #5314: the same for `resyncAll`: a part deleted while its choice was open does not come back with the answer */
+export function deletedOf(o: EstimateDoc["options"][number], measurementId: string): Deleted & { keys: Set<string> } {
+  const keys = deletedKeys(o, measurementId);
+  const qty = (sectionOf(o, measurementId)?.openQty ?? {}) as Record<string, unknown>;
+  return { keys, is: (k) => isDeleted(keys, k), open: new Map([...keys].filter(openKey).map((k) => [k, typeof qty[k] === "string" ? (qty[k] as string) : undefined])) };
+}
 
 /**
  * The document with the measurement's new lines: a new one (one option) when there is none; else every option with
@@ -389,8 +395,9 @@ export function deletedKeys(o: EstimateDoc["options"][number], measurementId: st
  * (review M8b №5). A line someone deleted does not come back (#536, spec П23.8б); all the measurement's lines deleted
  * from the estimate — as before #536 (the first option gets them again).
  */
-export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string): EstimateDoc {
-  const sec = (d: EstimateDoc): EstimateDoc => (section ? { ...d, options: d.options.map((o) => withKeys(withSection(o, measurementId, section), measurementId, dropped.get(o.id))) } : d);
+export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string, onRecounted?: (r: Recounted[]) => void): EstimateDoc {
+  const openQty = Object.fromEntries(next.flatMap((n) => { const s = sourceOf(n); return typeof s?.key === "string" && openKey(s.key) ? [[s.key, String(s.qty)] as const] : []; }));
+  const sec = (d: EstimateDoc): EstimateDoc => (section ? { ...d, options: d.options.map((o) => withKeys(withSection(o, measurementId, section), measurementId, dropped.get(o.id), openQty)) } : d);
   const dropped = new Map<string, Set<string>>();
   if (!prev) {
     const d = fresh();
@@ -404,22 +411,26 @@ export function docWithLines(prev: EstimateDoc | undefined, next: readonly Modul
       const mine = o.lines.some((l) => ofMeasurement(l, measurementId));
       // no option has lines of it (they were all removed by hand): the first option gets them again
       if (!mine && (touched || i > 0)) return o;
-      const gone = deletedKeys(o, measurementId);
-      dropped.set(o.id, gone);
-      const nextHere = gone.size ? next.filter((n) => !isDeleted(gone, sourceOf(n)?.key)) : next;
-      const out = resyncLines(o.lines as ModuleLine[], nextHere, (l) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId), catalog);
-      return { ...o, lines: out as typeof o.lines };
+      const gone = deletedOf(o, measurementId);
+      const r = resyncAll(o.lines as ModuleLine[], next, (l) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId), catalog, gone);
+      dropped.set(o.id, new Set([...gone.keys, ...r.dropped]));
+      if (r.recounted.length) onRecounted?.(r.recounted);
+      return { ...o, lines: r.lines as typeof o.lines };
     }),
   });
 }
 
 /** the module's section of the measurement remembers what the module wrote now and what a person deleted (#536) */
-function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, gone: Set<string> | undefined): O {
+function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, gone: Set<string> | undefined, openQty: Record<string, string>): O {
   // an option «Обновить» did not look at keeps what it remembers
   const x = gone ? sectionOf(o, measurementId) : undefined;
   if (!x || !Array.isArray(o.sections)) return o;
   const keys = [...new Set([...keysIn(o.lines, measurementId, true), ...(gone ?? [])])].slice(0, KEYS_MAX);
-  return { ...o, sections: (o.sections as ModuleSection[]).map((s) => (s === x ? { ...s, keys } : s)) };
+  return { ...o, sections: (o.sections as ModuleSection[]).map((s) => {
+    if (s !== x) return s;
+    const { openQty: _was, ...rest } = s;
+    return { ...rest, keys, ...(Object.keys(openQty).length ? { openQty } : {}) };
+  }) };
 }
 
 /** the measurement's drawing as the estimate's attached page (spec 33 П24.7, S6g; #705): this measurement's page is
@@ -473,7 +484,7 @@ export interface MakeInput {
 }
 
 export type MakeResult =
-  | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true }
+  | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true; /** #5314: hand quantities that gave way to the drawing's */ recounted?: Recounted[] }
   /** off: the module is not active (О2); signed: never changed; noClient: no lead or property this person can make an estimate for */
   | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" };
 
@@ -555,7 +566,8 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
   const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
-  const withLines = docWithLines(e?.doc, lines, x.m.id, () => newDoc(db.company?.estimate?.depositBps), x.catalog, x.section);
+  const recounted: Recounted[] = [];
+  const withLines = docWithLines(e?.doc, lines, x.m.id, () => newDoc(db.company?.estimate?.depositBps), x.catalog, x.section, (r) => void recounted.push(...r));
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
   const doc = x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined);
@@ -575,6 +587,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
     estimateId,
     updated: to.kind === "own",
     ...(to.kind === "join" ? { joined: true as const } : {}),
+    ...(recounted.length ? { recounted } : {}),
     // the estimate, the measurement a draft again («Смета» stays in reach; the revision itself is history, it stays) and
     // the lead's new client: all of them go back or none (DS §15.2)
     undo: undoAll(store, [t.undo, undoReady, undoSave]),

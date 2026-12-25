@@ -54,7 +54,7 @@ import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
 import { chooseInDefaults, chooseOpen, chosenOf } from "./materialAnswers";
 import { anyOpen, dsOpen, openOf, runOpen } from "../canvas/undecided";
-import { chosenText, openList, openShort } from "../openText";
+import { chosenText, openList, openShort, recountedText } from "../openText";
 import { outletOf } from "./outletPick"; // #535: the outlet the engine counts (the chosen one, else the pipe's)
 import { asksNew } from "./newAsk";
 import { adoptKept, dsFor, hasAny, likeElement, newDefaultsFromJson, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, storedDefaults, workingDefaults, type NewDefaults } from "../canvas/toolDefaults";
@@ -1871,7 +1871,7 @@ function DrawCanvas() {
     const r = estimateFromDrawing(store, row.m, row.elements, undefined, answer);
     if (!r.ok) return void toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-    toast.show(r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made"), r.undo);
+    toast.show(recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made")), r.undo);
     router.push(estimateHref(store.db, r.estimateId) as Href);
   };
   // the answer comes later: the write runs with the store of then, not of the press
@@ -1908,7 +1908,7 @@ function DrawCanvas() {
       // a sent estimate is what the client has: not touched here, its own «Обновить» asks (recountsNow)
       const r = row && ready && recountsNow(store.db, row.m.id) ? estimateFromDrawing(store, row.m, row.elements) : null;
       const sent = ready && !r;
-      toast.show([said ?? t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), sent ? t("mod.gutters.open.sentKept") : ""].filter(Boolean).join(". "), localUndo(() => {
+      toast.show([(r?.ok ? recountedText(t, r.recounted) : null) ?? said ?? t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), sent ? t("mod.gutters.open.sentKept") : ""].filter(Boolean).join(". "), localUndo(() => {
         if (r?.ok) r.undo?.();
         setNewDefaults(storeRef.current, mm.id, nd);
         void saver.flush(mm, toElements(before, mm.id)).then(() => restoreStatus(storeRef.current, mm.id, status));
@@ -1922,7 +1922,7 @@ function DrawCanvas() {
       const r = estimateFromDrawing(store, row.m, row.elements);
       if (r.ok) {
         const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-        toast.show(r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.madeAuto"), r.undo);
+        toast.show(recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.madeAuto")), r.undo);
       }
     }
     go();
@@ -2486,7 +2486,8 @@ function DrawCanvas() {
           corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014).
           A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
           value that turns the layer) and points to the drawing's north */}
-      {drawing.runs.length ? (
+      {/* #5314: not before the canvas and the header are measured — it stood over the header's buttons for a moment */}
+      {drawing.runs.length && view && size.w > 0 && lay.current.header > 0 ? (
         <View pointerEvents="box-none" onLayout={(e) => { const l = e.nativeEvent.layout; setCompassAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }} style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
           <View testID="draw-north"><IconButton
             icon="compass"

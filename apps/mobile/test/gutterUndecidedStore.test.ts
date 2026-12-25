@@ -150,7 +150,7 @@ import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { choicesFor } from "../src/modules/gutters/settings";
 import { jobMaterialNeeds } from "../src/features/purchaseOrders";
 import { tFor } from "../src/i18n/translate";
-import { moduleDef, registerModule } from "../src/modules/registry";
+import { moduleDef, modulePurchaseHold, registerModule } from "../src/modules/registry";
 
 if (!moduleDef("gutters")) registerModule(gutters);
 const MID = "m-5314";
@@ -173,14 +173,18 @@ const catalog = missingItems(
 const linesOf = (d: Drawing) => linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => partName(en, p), () => globalThis.crypto.randomUUID(), undefined, MID, "2026-12-20T10:00:00.000Z");
 
 /** a company with one measurement and an estimate of `written` in `status`; the drawing now — `drawn` */
-async function start(status: Estimate["status"], written: Drawing, drawn: Drawing = written, mStatus: "draft" | "ready" = "ready") {
+async function start(status: Estimate["status"], written: Drawing, drawn: Drawing = written, mStatus: "draft" | "ready" = "ready", edit: (ls: ReturnType<typeof linesOf>) => ReturnType<typeof linesOf> = (ls) => ls) {
+  // a start of its own: nothing kept on the phone from the one before in the same test
+  storage.clear();
+  server.loads.length = 0;
+  server.sends.length = 0;
   signIn("u1", "c1", "owner");
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
   const seed = makeSeed();
   const e0 = seed.estimates.find((e) => e.doc?.options?.length === 1 && seed.jobs.some((j) => j.estimateId === e.id)) ?? seed.estimates.find((e) => e.doc?.options?.length === 1)!;
   const o = e0.doc!.options[0]!;
-  const est = { ...e0, status, sentAt: status === "draft" ? undefined : "2026-12-20T10:00:00.000Z", approval: undefined, signature: undefined, doc: { ...e0.doc!, options: [{ ...o, sections: undefined, lines: linesOf(written) }] } } as unknown as Estimate;
+  const est = { ...e0, status, sentAt: status === "draft" ? undefined : "2026-12-20T10:00:00.000Z", approval: undefined, signature: undefined, doc: { ...e0.doc!, options: [{ ...o, sections: undefined, lines: edit(linesOf(written)) }] } } as unknown as Estimate;
   const job = { ...seed.jobs[0]!, id: "j-5314", estimateId: est.id };
   const m = { id: MID, label: null, status: mStatus, propertyId: est.propertyId, leadId: null };
   const moduleData = { gutters: { measurements: [m], elements: toElements(drawn, MID), revisions: [] } };
@@ -195,6 +199,7 @@ describe("#5314: the store refuses what waits for a choice, whoever asks", () =>
     for (const status of ["draft", "sent"] as const) {
       for (const online of [true, false]) {
         const { v, eid, seen, est } = await start(status, drawing(NO_SIZE));
+        expect(est().status).toBe(status);
         v().setOnline(online);
         await settle();
         const was = JSON.stringify(est());
@@ -246,17 +251,48 @@ describe("#5314: a choice made from the estimate", () => {
 describe("#5314 п.6: the supplier's order", () => {
   const ordered = (v: Value) => (v.db.purchaseOrders ?? []).flatMap((o) => o.lines);
   const item = (part: string, size: string, profile?: string) => catalog.find((c) => c.attributes?.part === part && c.attributes?.size === size && (!profile || c.attributes?.profile === profile))!;
-  it("one gutter is not chosen: the other's material is ordered, the open one's is not", async () => {
+  it("ревью 2 п.4: something is not chosen — no order at all, never a part of it; chosen — one order with everything", async () => {
     const d = both(drawing({ ...CHOSEN, run: { ...CHOSEN.run, size: "6" } }, "r1"), drawing(NO_COLOR, "r2", 300));
     const { v } = await start("approved", d);
-    const r = v().makeJobOrders("j-5314");
+    expect(v().makeJobOrders("j-5314")).toMatchObject({ ids: [], made: 0 });
     await settle();
-    expect(r.made).toBeGreaterThan(0);
+    expect(ordered(v())).toEqual([]);
+    expect(modulePurchaseHold(v().db, "j-5314")!.href).toMatch(/choose=1/);
+    const saver = makeSaver(makeModuleStore(() => v() as never, MID));
+    const m = gutterData(v().db).measurements[0]!;
+    saver.seed(toElements(d, MID), m);
+    await saver.flush(m, toElements(chooseOpen(d, { run: { color: "brown" }, ds: { color: "@run" } }, ch), MID));
+    await settle();
+    expect(modulePurchaseHold(v().db, "j-5314")).toBeNull();
+    expect(v().makeJobOrders("j-5314").made).toBeGreaterThan(0);
+    await settle();
     const ids = ordered(v()).map((l) => l.catalogItemId);
-    expect(ids).toContain(item("gutter", "6", "k").id);
-    expect(ids).not.toContain(item("gutter", "5", "k").id);
-    expect(ids).toContain(item("end_cap", "6", "k").id);
-    expect(ids).not.toContain(item("end_cap", "5", "k").id);
+    for (const [part, size] of [["gutter", "6"], ["gutter", "5"], ["end_cap", "6"], ["end_cap", "5"]] as const) expect(ids, `${part} ${size}`).toContain(item(part, size, "k").id);
+  });
+  it("ревью 2 п.6: the order is the same whenever the colour was chosen — an extra not taken and a deleted part are not in it, two gutters of one kind add up", async () => {
+    const answer = { run: { color: "brown" }, ds: { color: "@run" } };
+    const BROWN: MaterialAnswers = { ...CHOSEN, run: { ...CHOSEN.run, color: "brown" } };
+    for (const taken of [true, false]) {
+    const got: string[][] = [];
+    for (const [was, now] of [
+      [both(drawing(BROWN), drawing(BROWN, "r2", 300)), both(drawing(BROWN), drawing(BROWN, "r2", 300))],
+      [both(drawing(BROWN), drawing(NO_COLOR, "r2", 300)), chooseOpen(both(drawing(BROWN), drawing(NO_COLOR, "r2", 300)), answer, ch)],
+      [both(drawing(NO_COLOR), drawing(NO_COLOR, "r2", 300)), chooseOpen(both(drawing(NO_COLOR), drawing(NO_COLOR, "r2", 300)), answer, ch)],
+    ] as const) {
+      const part = (l: { source?: unknown }) => /part=(\w+)/.exec(String((l.source as { key?: string })?.key))?.[1];
+      const { v } = await start("approved", was, now, "ready", (ls) => ls.filter((l) => part(l) !== "hanger").map((l) => (part(l) === "end_cap" ? { ...l, optional: !taken, selected: false } : l)));
+      v().makeJobOrders("j-5314");
+      await settle();
+      got.push(ordered(v()).map((l) => `${l.name} ×${l.qty}`).sort());
+      root?.unmount();
+      root = null;
+    }
+    expect(got[0]!.length).toBeGreaterThan(1);
+    expect(got[0]!.join()).not.toMatch(taken ? /hanger/i : /end cap|hanger/i);
+    if (taken) expect(got[0]!.join()).toMatch(/end cap/i);
+    expect(got[1]).toEqual(got[0]);
+    expect(got[2]).toEqual(got[0]);
+    }
   });
   it("the colour chosen after the signature: each part once, in the chosen colour, as much as the estimate has", async () => {
     const open = drawing(NO_COLOR);

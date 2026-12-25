@@ -103,7 +103,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseWaits, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseLines, variantWordOf, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -111,7 +111,7 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { canEditOrders, canMove, canReceive, draftsForJob, withoutWaitingLines, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -4040,8 +4040,9 @@ export function StoreProvider({
       makeJobOrders: (jobId) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, undo: noop };
-        // #5314: only the lines that wait for a choice stay out (the block says which); everything chosen is ordered
-        const dn = withoutWaitingLines(d0, jobId, modulePurchaseWaits(d0));
+        // #5314: something in the drawing is not chosen — no order (the block says what and leads to the choice)
+        if (modulePurchaseHold(d0, jobId)) return { ids: [], made: 0, undo: noop };
+        const dn = withPurchaseEstimate(d0, jobId);
         // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
         const en = tFor("en");
         const words = {

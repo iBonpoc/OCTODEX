@@ -10,7 +10,7 @@ import { madeUpCostOf, type StarterEstimate } from "@/modules/registry";
 import { keepCosts } from "./access";
 import { catalogMatch, propertyCount } from "./catalogMatch";
 import { canEditTemplates, stableUuid } from "./checklist";
-import { MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
+import { lineMarks, lineOpen, MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
 
 /** The keys of a template line the server takes (app.valid_estimate_template_doc); a module's `source` never rides along */
 type TemplateLine = Pick<CustomLine, "id" | "name" | "description" | "group" | "quantity" | "unit" | "unitPriceCents" | "unitCostCents" | "catalogItemId" | "optional" | "selected" | "clientVisible" | "sectionId">;
@@ -19,16 +19,22 @@ type TemplateLine = Pick<CustomLine, "id" | "name" | "description" | "group" | "
 // eslint-disable-next-line no-control-regex
 export const cut = (v: string, n: number): string => Array.from(v.replace(/[\u0000-\u001f\u007f]/g, " ")).slice(0, n).join("").trim();
 
+/** #5314: a line that had no price of its own — not chosen, or «нет цены» — goes to the template at $0. The server takes no mark on a template's
+ *  line, so its id says it (ids are ours; the server only checks their form): the estimate made from it says «нет цены» and is not sent */
+const UNPRICED = "np-";
+const unpriced = (l: CustomLine): boolean => (l.unitPriceCents === 0 || lineOpen(l)) && lineMarks(l).some((m) => m === "open" || m === "noPrice");
+
 function templateLine(l: CustomLine, withCost: boolean, keepIds = false): TemplateLine {
   const q = parseQty(String(l.quantity));
   const out: TemplateLine = {
-    id: keepIds ? l.id : uid(),
+    id: keepIds ? l.id : `${unpriced(l) ? UNPRICED : ""}${uid()}`,
     name: cut(l.name, 300),
     group: l.group,
     // the engine's own decimal (no «1,5», no spaces): what the server checks; not a number — kept, and the check refuses
     quantity: q ?? String(l.quantity),
     unit: cut(l.unit, 20),
-    unitPriceCents: l.unitPriceCents,
+    // a price typed on a line that waits for a choice is nobody's: what will be chosen is not known
+    unitPriceCents: lineOpen(l) ? 0 : l.unitPriceCents,
   };
   if (l.description) out.description = Array.from(l.description).slice(0, 2000).join("");
   if (l.catalogItemId) out.catalogItemId = l.catalogItemId;
@@ -165,16 +171,20 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       const id = uid();
       const { unitCostCents: _c, ...rest } = l;
       const line: CustomLine = { ...rest, id, selected: l.optional ? false : l.selected };
+      const np = l.id.startsWith(UNPRICED) && !l.unitPriceCents;
+      const mark = { detached: true, noPrice: true } as unknown as CustomLine["source"];
       if (l.catalogItemId) {
         const it = catalog.find((x) => x.id === l.catalogItemId);
         if (it && it.kind !== "kit") {
           line.unitPriceCents = catalogUnitPrice(it);
+          if (np && !line.unitPriceCents) line.source = mark;
           const cost = catalogUnitCost(it);
           if (costsVisible && cost !== undefined) line.unitCostCents = cost;
           return line;
         }
         checkPrice.push(id);
-      } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id)) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
+      } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id) || np) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
+      if (np) line.source = mark;
       const cost = costs[l.id];
       if (costsVisible && cost !== undefined) line.unitCostCents = cost;
       return line;

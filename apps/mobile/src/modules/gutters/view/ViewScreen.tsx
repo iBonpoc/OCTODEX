@@ -34,7 +34,7 @@ import { gutterDocLang } from "../docLang";
 import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
 import { anyOpen, countable, openOf } from "../canvas/undecided";
-import { openList } from "../openText";
+import { openList, recountedText } from "../openText";
 import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
@@ -208,7 +208,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-    const said = r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made");
+    const said = recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made"));
     // review K1 #3186 №3: right after a link — one toast, one «Вернуть»: the estimate first, then the link and the new lead
     if (link) toast.show(`${t("mod.gutters.link.done", { who: link.who })} · ${said}`, undoAll(store, [...(link.undo ? [link.undo] : []), r.undo]));
     else toast.show(said, r.undo);

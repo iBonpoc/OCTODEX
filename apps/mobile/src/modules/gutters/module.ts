@@ -13,8 +13,7 @@ import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { demoCatalog } from "./demoCatalog";
-import { waitedForChoice } from "./estimate";
-import { gutterPurchaseLines } from "./purchase";
+import { chosenEstimate, gutterPurchaseLines } from "./purchase";
 import { appendixDropped, gutterDocPages } from "./docAppendix";
 
 const draw = moduleHref("gutters", "draw");
@@ -202,7 +201,7 @@ const gutters: ModuleDef = {
   // sticks, the parts bought only — the engine's purchase parts (purchase.ts); they replace the estimate's gutter and downspout lines
   purchaseLines: (job, db, data) => gutterPurchaseLines(job, db, data),
   // #5314: what waits for a choice is not ordered — what is missing and the way to choose; the chosen parts are
-  purchaseWaits: (l) => waitedForChoice(l),
+  purchaseEstimate: (job, db, e) => chosenEstimate(job, db, e),
   purchaseHold: (job, db) => openOfJob(db, job),
   // #4338: the «Materials» appendix at the end of the client's invoice (the estimate's own page is written when it is made)
   docPages: (x, db, data) => gutterDocPages(x, db, data),

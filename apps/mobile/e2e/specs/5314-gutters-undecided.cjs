@@ -8,6 +8,8 @@
  * Finds things by testID / stored data; waits on what it checks.
  */
 const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickAttr, pressUndo } = require("../gutters.cjs");
+const line = require("../estimateLine.cjs");
+const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
 exports.askNew = true; // the question is this spec's own (the runner switches it off for the others)
@@ -87,6 +89,15 @@ exports.run = async (h) => {
   await tid("est-open").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText(/\$0\.00/).locator("visible=true").count()) === 0, "no «$0.00» of what is not chosen");
   await h.shot("editor");
+  // «Как увидит клиент»: not chosen, no sum — as on the estimate's own screen
+  await line.editorMenu(h, "est-menu-client");
+  await tid("est-client-view").getByTestId("est-client-total").waitFor({ timeout: 8000 });
+  await settle(p);
+  const seen = await tid("est-client-view").innerText();
+  h.expect(/Not chosen/.test(seen) && !/\$0(\.00)?\b/.test(seen) && !/\$/.test(await tid("est-client-view").getByTestId("est-client-total").innerText()), "the client's view: «Not chosen», no $0.00, no total");
+  await h.shot("client-view");
+  await tid("est-client-view").getByTestId("sheet-close").click();
+  await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
   // «Отправить» there: refused, «Всё равно» is not offered — the estimate stays a draft
   await tid("est-bar-send").first().click();
   await tid("send-check").first().waitFor({ timeout: 8000 });
@@ -100,8 +111,23 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   const status = async () => (await db()).moduleData.gutters.measurements.find((m) => m.id === mid).status;
   h.expect((await status()) === "ready", "the measurement is in step with its estimate");
+  await p.evaluate(() => {
+    const on = () => {
+      const c = [...document.querySelectorAll('[data-testid="draw-north"]')].find((x) => x.getClientRects().length);
+      const e = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((x) => x.getClientRects().length);
+      const head = [...document.querySelectorAll('[data-testid="draw-back"]')].find((x) => x.getClientRects().length);
+      if (c && head) window.__compass5314 = window.__compass5314 !== false && !!e && c.getBoundingClientRect().top >= head.getBoundingClientRect().bottom;
+      requestAnimationFrame(on);
+    };
+    on();
+  });
   await tid("est-choose").first().click();
+  // the canvas under the window: the drawing is there, and the compass never over the header's buttons, from its first frame
+  await p.waitForFunction(() => window.__compass5314 !== undefined, null, { timeout: 8000 });
   await tid("open-sheet").waitFor({ timeout: 8000 });
+  await tid("draw-svg").waitFor({ timeout: 8000 });
+  await settle(p);
+  h.expect(await p.evaluate(() => window.__compass5314), "the compass is under the header whenever it is shown");
   await h.shot("choose");
   // the colour alone: saved, the toast says the truth; «Вернуть» gives the choice and the measurement's state back
   await pickAttr(p, "open-color", "brown");

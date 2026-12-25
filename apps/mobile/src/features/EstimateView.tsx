@@ -74,6 +74,12 @@ export function EstimateView({
   const shown = noPriceMarks?.size ? totalShown({ totalCents: tot.total, noPrice: counted.filter((l) => noPriceMarks.has(l.id)).length, lines: counted.length }) : null;
   const noPriceLine = (l: (typeof act)[number]) => !!noPriceMarks?.has(l.id);
 
+  /** a variant's sum: the same rule as the big total — a price that waits or is not there is never «$0.00» */
+  const variantSum = (o: CustomOption) => {
+    if (openMarks?.size) return t("est.open.total");
+    const ls = activeLines(o.lines).filter((l) => !l.optional || l.selected);
+    return noPriceMarks?.size && ls.length && ls.every((l) => noPriceMarks.has(l.id)) ? t("est.np.total") : money(optionTotals(doc, o).total);
+  };
   const once = totalsShown(rows, tot);
   /** a variant in a few words: its first lines' names */
   const optionWords = (o: CustomOption) => activeLines(o.lines).filter((l) => !l.optional).map((l) => l.name).slice(0, 4).join(" · ");
@@ -178,7 +184,7 @@ export function EstimateView({
                     testID={`est-client-option-${o.id}`}
                     title={o.name}
                     subtitle={optionWords(o)}
-                    value={noMoney ? undefined : money(optionTotals(doc, withAddons(o, sel ? addonIds : [])).total)}
+                    value={noMoney ? undefined : variantSum(withAddons(o, sel ? addonIds : []))}
                     extraStatus={o.recommended ? { status: "ok", label: t("ue.recommended") } : undefined}
                     selected={sel}
                     whole
@@ -189,7 +195,6 @@ export function EstimateView({
             </ListGroup>
           ) : doc.options.map((o) => {
             const sel = o.id === base.id;
-            const ot = optionTotals(doc, withAddons(o, sel ? addonIds : []));
             return (
               <Card
                 key={o.id}
@@ -204,7 +209,7 @@ export function EstimateView({
                   {o.recommended ? <StatusChip status="ok" label={t("ue.recommended")} /> : null}
                 </RowView>
                 <T v="title" tabular>
-                  {money(ot.total)}
+                  {variantSum(withAddons(o, sel ? addonIds : []))}
                 </T>
                 <T v="caption" tone="mut">
                   {optionWords(o)}

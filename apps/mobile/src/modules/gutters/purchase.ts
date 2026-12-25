@@ -11,12 +11,13 @@
  * as the core does. Each line notes where its number comes from, in the supplier's language (en, rule 7): the runs, the waste, the corners.
  */
 import { computeGutterParts, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
-import type { DB, Job } from "@/data/types";
+import type { DB, Estimate, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
 import { countable } from "./canvas/undecided";
-import { openKey, waitedForChoice } from "./estimate";
+import { linesFromParts, openKey, settleAnswers, waitedForChoice, type LineSource, type ModuleLine } from "./estimate";
+import { deletedOf } from "./estimateLink";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { findPriced, matchKey, partView } from "./prices";
@@ -38,13 +39,6 @@ export function jobMeasurements(db: Pick<DB, "estimates">, job: Pick<Job, "estim
     if (s?.module === "gutters" && typeof s.measurementId === "string") ids.add(s.measurementId);
   }
   return [...ids];
-}
-
-/** #5314: the keys the job's estimate has of this measurement, when some of them were written while a choice was open; none — empty */
-function writtenOpen(db: Pick<DB, "estimates">, job: Pick<Job, "estimateId">, measurementId: string): Set<string> {
-  const lines = (db.estimates.find((e) => e.id === job.estimateId)?.doc?.options ?? []).flatMap((o) => o.lines);
-  const own = lines.filter((l) => (l.source as { measurementId?: string } | undefined)?.measurementId === measurementId);
-  return own.some(waitedForChoice) ? new Set(own.map((l) => String((l.source as { key?: string }).key))) : new Set();
 }
 
 /** the stock a run is made of — the engine's own grouping of a coil or section line */
@@ -115,15 +109,37 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     if (!d.runs.length) return [];
     const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
-    // #5314: what waits for a choice is not ordered (nor what is counted by it); the rest of the drawing is
+    // #5314: what waits for a choice is never bought (the order itself waits: `purchaseHold`)
     const parts = countable(computeGutterParts(m, over).parts).filter((p) => !openKey(matchKey(p)));
-    // the client pays for these, but the estimate wrote them while the choice was open (its lines are not ordered, `purchaseWaits`): they
-    // come from the drawing, chosen now
-    const waited = writtenOpen(db, job, id);
-    const chosen = waited.size ? parts.filter((p) => p.use === "both" && p.kind !== "labor" && !waited.has(matchKey(p))) : [];
-    return [...purchaseLinesOf(parts, m, db.catalog, over.splashCoilIn ?? 0), ...chosen.flatMap((p) => {
-      const { it, variant } = findPriced(db.catalog, p);
-      return it && Number(p.qty) > 0 ? [{ catalogItemId: it.id, qty: q4(Number(p.qty)), ...(variant ? { variant } : {}) }] : [];
-    })];
+    return purchaseLinesOf(parts, m, db.catalog, over.splashCoilIn ?? 0);
   });
+}
+
+/**
+ * #5314: the job's estimate as its order reads it: the lines written while a choice was open — as chosen in the drawing since (`settleAnswers`,
+ * the same rule as «Обновить смету»): an extra the client did not take stays not taken, a deleted part stays deleted, a hand quantity stays
+ * where one answer took the whole line. Every other line — as signed. The estimate itself is not changed.
+ */
+export function chosenEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Estimate {
+  if (!e.doc || !e.doc.options.some((o) => o.lines.some(waitedForChoice))) return e;
+  const ids = jobMeasurements({ estimates: [e] }, job);
+  const settings = db.company?.modules?.gutters?.settings;
+  const all = (db.moduleData?.gutters as { elements?: unknown } | undefined)?.elements;
+  const next = ids.map((id) => {
+    const d = fromElements((Array.isArray(all) ? (all as ElementRow[]) : []).filter((x) => x.measurementId === id));
+    const parts = d.runs.length ? computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), rulesOfVersion(settings, linesVersion(e, id))).parts : [];
+    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", undefined, id) as (ModuleLine & { source: LineSource })[] };
+  });
+  const added = new Set(e.approval?.addonIds ?? []);
+  const options = e.doc.options.map((o) => {
+    let lines = o.lines;
+    for (const m of next) {
+      const mine = lines.filter((l) => (l.source as { module?: string; measurementId?: string } | undefined)?.module === "gutters" && (l.source as { measurementId?: string }).measurementId === m.id) as (ModuleLine & { source: LineSource })[];
+      const { lines: to } = settleAnswers(mine, m.lines, db.catalog, deletedOf(o, m.id));
+      // a part of an extra the client took is taken too (its own id is not among the taken ones)
+      lines = lines.flatMap((l) => (to.get(l.id) as typeof lines | undefined)?.map((x) => (added.has(l.id) ? { ...x, optional: undefined } : x)) ?? [l]);
+    }
+    return { ...o, lines: lines.filter((l) => !waitedForChoice(l)) };
+  });
+  return { ...e, doc: { ...e.doc, options } };
 }

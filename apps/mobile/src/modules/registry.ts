@@ -313,10 +313,10 @@ export interface ModuleDef {
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
    * Pure; `data` — DB.moduleData[key]. The core makes the order; the module never knows the supplier.
    */
-  /** #5314: a choice still open — what waits for it is not ordered until it is made, and the order says so */
+  /** #5314: a choice still open in the job's data — no order is made until it is made, and the order says so with the way to choose */
   purchaseHold?: (job: import("@/data/types").Job, db: import("@/data/types").DB) => ModuleHold | null;
-  /** #5314: an estimate line written while its choice was open: the order never takes it (the module gives the chosen part instead) */
-  purchaseWaits?: (l: { source?: unknown }) => boolean;
+  /** #5314: the job's estimate as the order reads it — its lines written while a choice was open, as chosen since; else the same one */
+  purchaseEstimate?: (job: import("@/data/types").Job, db: import("@/data/types").DB, e: import("@/data/types").Estimate) => import("@/data/types").Estimate;
   purchaseLines?: (job: import("@/data/types").Job, db: import("@/data/types").DB, data: unknown) => import("@/features/purchaseOrders").ModulePurchaseLine[];
   /**
    * #4471 (#4461 А, решение руководителя смены 41): the lead's one step in «Сейчас» that comes from the module's thing — «Сделать смету» /
@@ -536,11 +536,21 @@ export function modulePurchaseLines(db: import("@/data/types").DB, jobId: string
   });
 }
 
-/** #5314: is this estimate line one that waited for a choice when it was written — any active module's word */
-export const modulePurchaseWaits = (db: import("@/data/types").DB, now = Date.now()) => {
-  const ds = activeModules(db.company, now).filter((d) => d.purchaseWaits);
-  return (l: { source?: unknown }): boolean => ds.some((d) => d.purchaseWaits!(l));
-};
+/** #5314: the data the job's order is made from: its estimate read by every active module (`purchaseEstimate`; one that fails changes nothing) */
+export function withPurchaseEstimate(db: import("@/data/types").DB, jobId: string, now = Date.now()): import("@/data/types").DB {
+  const job = db.jobs.find((j) => j.id === jobId);
+  const e0 = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
+  if (!job || !e0) return db;
+  let e = e0;
+  for (const d of activeModules(db.company, now)) {
+    try {
+      e = d.purchaseEstimate?.(job, db, e) ?? e;
+    } catch {
+      // as purchaseLines
+    }
+  }
+  return e === e0 ? db : { ...db, estimates: db.estimates.map((x) => (x === e0 ? e : x)) };
+}
 
 /** #5314: what holds a job's supplier order — the first active module that says it (one that fails says nothing) */
 export function modulePurchaseHold(db: import("@/data/types").DB, jobId: string, now = Date.now()): (ModuleHold & { module: string }) | null {
