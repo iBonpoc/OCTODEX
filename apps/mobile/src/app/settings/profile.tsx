@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { size } from "@octo/design-tokens";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
@@ -14,7 +15,10 @@ import { Button, StatusChip, TextField } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { useToast } from "@/ui/overlays";
 import { useQueueLine } from "@/ui/queueLine";
-import { T } from "@/ui/primitives";
+import { Icon, T } from "@/ui/primitives";
+import { waitingWords } from "@/ui/queueLineRules";
+import { openSyncSheet } from "@/ui/syncState";
+import { useTheme } from "@/theme/ThemeProvider";
 import { Card, Divider, FieldGroup, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
 import { useHelp } from "@/features/help/useHelp";
 import { AppSettingsSections } from "./index";
@@ -30,6 +34,8 @@ export default function Profile() {
   const { t } = useI18n();
   const { role, setRole, mode, companyName, availableRoles, queue, syncError, refresh, loading, db, setMyName } = useStore();
   const say = useQueueLine();
+  const { c } = useTheme();
+  const waits = waitingWords(queue)?.map((w) => t(w.key, { n: w.n }));
   const auth = useAuth();
   const help = useHelp("profileSettings");
   const toast = useToast();
@@ -90,6 +96,12 @@ export default function Profile() {
             {/* #5362: what has not gone is said by the sync line alone; here — «all is well», or that the server's data did not come
                 (an icon + a word, rule 2) */}
             {say ? null : syncError ? <StatusChip status="bad" label={t("account.syncErr.network")} soft /> : !queue.length ? <StatusChip status="ok" label={t("account.synced")} soft /> : null}
+            {/* what waits is opened from here too: after «Понятно» on the plan's card the line says nothing about it */}
+            {waits ? (
+              <View testID="profile-waiting">
+                <ListRow title={waits[0]!} subtitle={waits[1]} lines={0} left={<Icon name="send" s={size.iconSm} color={c.mut} />} onPress={openSyncSheet} />
+              </View>
+            ) : null}
           </>
         ) : auth.session ? (
           <>

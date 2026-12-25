@@ -6644,6 +6644,7 @@ export const ru = {
   "account.refreshOffline": "Нет сети. Обновим, когда она появится.",
   "account.refreshWaits": "Сначала отправится то, что ждёт: {n}.",
   "ql.afterPayTitle": "Уйдёт после оплаты",
+  "ql.afterPayN": "Уйдёт после оплаты: {n}",
   "account.refreshFailed.network": "Данные не обновлены: нет связи с сервером.",
   "account.refreshFailed.server": "Данные не обновлены: сервер отвечает не так, как нужно. Повторите позже.",
   "sig.undoStroke": "Отменить штрих",

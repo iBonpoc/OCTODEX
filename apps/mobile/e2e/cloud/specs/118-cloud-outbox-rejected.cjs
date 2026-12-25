@@ -38,7 +38,7 @@ exports.run = async (h, { seed }) => {
   const card = await p.getByTestId("rejected-q-rej").last().innerText();
   h.expect(/Расход не записан на сервере/.test(card) && /\$43\.21/.test(card), `what it was and its amount (${card})`);
   const about = await p.getByTestId("rejected-about-q-rej").last().innerText();
-  h.expect(about === "Расход · $43.21", `#5362: what was not accepted (${about})`);
+  h.expect(about === "Расход · Nightly 118 · $43.21", `#5362: what was not accepted (${about})`);
   h.expect(!/row-level|violates/.test(card), "our own words, not the server's English text");
   // the outbox is written to the phone 250 ms after the change (persist): wait for it, not for the card (CHECKS §9 №3)
   const outboxIds = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").map((x) => x.id));

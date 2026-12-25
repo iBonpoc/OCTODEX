@@ -54,3 +54,12 @@ export const queueLineRailKey = (s: QueueLineSay) => `ql.rail.${s.state === "off
 /** since when nothing has gone: the last change that left the queue, or the oldest one waiting if nothing left after it was made */
 export const waitingSince = (queue: readonly { at: string }[], lastGoneAt: number): number | null =>
   queue.length ? Math.max(lastGoneAt, Math.min(...queue.map((q) => Date.parse(q.at)))) : null;
+
+/** what waits, in words for «Профиль» and «Ещё» (#5362) — the queue, not the connection (the line says that): what goes by itself, and
+ *  what goes after the payment; null — nothing waits */
+export function waitingWords(queue: readonly { afterPay?: true }[]) {
+  const after = queue.filter((q) => q.afterPay).length;
+  const going = queue.length - after;
+  const parts = [...(going ? [{ key: "ql.waiting" as const, n: going }] : []), ...(after ? [{ key: "ql.afterPayN" as const, n: after }] : [])];
+  return parts.length ? parts : null;
+}

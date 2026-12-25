@@ -6644,6 +6644,7 @@ export const es: Dict = {
   "account.refreshOffline": "Sin red. Actualice cuando vuelva.",
   "account.refreshWaits": "Primero se envía lo que espera: {n}.",
   "ql.afterPayTitle": "Se enviará tras el pago",
+  "ql.afterPayN": "Se enviará tras el pago: {n}",
   "account.refreshFailed.network": "Datos sin actualizar: sin conexión con el servidor.",
   "account.refreshFailed.server": "Datos sin actualizar: el servidor no responde bien. Repita más tarde.",
   "sig.undoStroke": "Deshacer trazo",

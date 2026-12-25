@@ -6644,6 +6644,7 @@ export const en: Dict = {
   "account.refreshOffline": "Offline. Refresh when the network is back.",
   "account.refreshWaits": "What is waiting goes first: {n}.",
   "ql.afterPayTitle": "Goes after payment",
+  "ql.afterPayN": "Goes after payment: {n}",
   "account.refreshFailed.network": "Data not refreshed: no connection to the server.",
   "account.refreshFailed.server": "Data not refreshed: the server didn’t answer properly. Try again later.",
   "sig.undoStroke": "Undo stroke",

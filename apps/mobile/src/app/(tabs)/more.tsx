@@ -16,6 +16,7 @@ import { Avatar, StatusChip } from "@/ui/controls";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Card, Divider, Screen } from "@/ui/surfaces";
 import { useQueueLine } from "@/ui/queueLine";
+import { waitingWords } from "@/ui/queueLineRules";
 import { moduleTabs } from "@/modules/registry";
 import { VersionLine } from "@/features/version";
 
@@ -37,6 +38,7 @@ export default function More() {
   useTick();
   const { db, role, mode, companyName, queue, syncError } = useStore();
   const say = useQueueLine();
+  const waits = waitingWords(queue)?.map((w) => t(w.key, { n: w.n })).join(" · ");
   const auth = useAuth();
   const me = db.members.find((m) => m.id === db.me);
   const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
@@ -134,6 +136,15 @@ export default function More() {
                   {t("nav.more.online")}
                 </T>
               </View>
+            </View>
+          ) : null}
+          {/* the same words as «Профиль»'s row, which opens the list */}
+          {waits ? (
+            <View testID="more-waiting" style={{ flexDirection: "row", alignItems: "center", gap: space[1], marginTop: space[2] }} accessible accessibilityLabel={waits}>
+              <Icon name="send" s={size.iconSm} color={c.mut} />
+              <T v="caption" tone="mut" style={{ flexShrink: 1 }}>
+                {waits}
+              </T>
             </View>
           ) : null}
         </Card>

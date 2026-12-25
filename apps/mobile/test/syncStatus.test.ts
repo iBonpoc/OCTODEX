@@ -37,6 +37,8 @@ vi.mock("@/ui/controls", () => ({ Avatar: "Avatar", Button: "Button", StatusChip
 vi.mock("@/ui/selectField", () => ({ SelectField: "SelectField" }));
 vi.mock("@/ui/overlays", () => ({ useToast: () => ({ show: (s: string) => toasts.push(s) }) }));
 vi.mock("@/ui/queueLine", () => ({ useQueueLine: () => null }));
+let sheets = 0;
+vi.mock("@/ui/syncState", () => ({ openSyncSheet: () => sheets++ }));
 vi.mock("@/ui/primitives", () => ({ Icon: "Icon", Press: "Press", T: "T" }));
 vi.mock("@/ui/surfaces", () => ({ Card: "Card", Divider: "Divider", FieldGroup: "FieldGroup", ListRow: "ListRow", Screen: "Screen", SectionTitle: "SectionTitle" }));
 
@@ -95,5 +97,28 @@ describe("#5362: «Обновить данные» asks the store and says why n
       await pull();
     }
     expect(toasts).toEqual(["account.refreshOffline", "account.refreshWaits", "account.refreshFailed.network", "account.refreshFailed.server"]);
+  });
+});
+
+describe("#5362: what waits can be opened from «Профиль», also after «Понятно» on the plan's card", () => {
+  const rows = (c: () => unknown) => walk(render(c, {}).out).filter((e) => e.type === "ListRow" && String(e.props.title).startsWith("ql."));
+  const wordsOf = (c: () => unknown) => walk(render(c, {}).out).map((e) => e.props.accessibilityLabel);
+  it("nothing waits — no row", () => {
+    expect(rows(Profile as () => unknown)).toEqual([]);
+  });
+  it("waits for the payment: the row says it and opens the sheet; «Ещё» says the same word", () => {
+    store.queue = [{ id: "a", afterPay: true }];
+    const [row] = rows(Profile as () => unknown);
+    expect(row!.props.title).toBe("ql.afterPayN");
+    (row!.props.onPress as () => void)();
+    expect(sheets).toBe(1);
+    expect(chips(Profile as () => unknown)).toEqual([]);
+    expect(wordsOf(More as () => unknown)).toContain("ql.afterPayN");
+  });
+  it("something goes and something waits for the payment: both are said", () => {
+    store.queue = [{ id: "a" }, { id: "b", afterPay: true }];
+    const [row] = rows(Profile as () => unknown);
+    expect([row!.props.title, row!.props.subtitle]).toEqual(["ql.waiting", "ql.afterPayN"]);
+    expect(wordsOf(More as () => unknown)).toContain("ql.waiting · ql.afterPayN");
   });
 });
