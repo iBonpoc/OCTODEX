@@ -19,6 +19,8 @@ export interface ProfitPart {
   /** lines the figures are made of, out of the lines that count */
   known: number;
   counted: number;
+  /** all that is known here is discount rows: `netCents` is the discount itself, not a profit nor a loss (a section with a discount and no cost) */
+  discountOnly?: true;
 }
 
 export interface OptionProfit {
@@ -79,8 +81,8 @@ function shareDiscount(discount: number, totals: number[], subtotal: number): nu
 const pctOf = (part: number, whole: number): string | null =>
   whole <= 0 ? null : dec(part).mul(100).div(whole).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 
-interface Sum { net: number; cost: number; known: number; counted: number }
-const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0 });
+interface Sum { net: number; cost: number; known: number; counted: number; off: number }
+const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0, off: 0 });
 const part = (s: Sum): ProfitPart => ({
   netCents: s.net,
   costCents: s.cost,
@@ -89,6 +91,7 @@ const part = (s: Sum): ProfitPart => ({
   markupPct: pctOf(s.net - s.cost, s.cost),
   known: s.known,
   counted: s.counted,
+  ...(s.known > 0 && s.off === s.known ? { discountOnly: true as const } : {}),
 });
 
 /**
@@ -123,6 +126,7 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
       x.counted += 1;
       if (!known) continue;
       x.known += 1;
+      if (isDiscountRow(line)) x.off += 1;
       x.net += t.lineTotals[at]! - discounts[at]!;
       x.cost += t.lineCosts[at]!;
     }
