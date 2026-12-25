@@ -18,7 +18,7 @@ import { clientChain } from "./estimateClient";
 import type { Op } from "@/cloud/ops";
 import type { DB } from "./types";
 import { readyToSend } from "@/cloud/outboxTiming";
-import { mineOf, type Owner, type OwnedItem } from "./outboxOwner";
+import { isRefused, mineOf, type Owner, type OwnedItem } from "./outboxOwner";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -205,7 +205,7 @@ export function liveOf(items: readonly OwnedItem[], who: Owner | null, held: (o:
   const made = new Set<string>();
   let anyHeld = false;
   for (const o of items) {
-    if (!isMine(o, who)) continue;
+    if (!isMine(o, who) || isRefused(o)) continue;
     const ids = uuidsOf(o.op);
     // its own objects or what it refers to (a new source, category, type, catalog item) are held or waiting
     const shares = [...ids].some((x) => blocked.has(x)) || [...refsOf(o.op)].some((x) => made.has(x));
