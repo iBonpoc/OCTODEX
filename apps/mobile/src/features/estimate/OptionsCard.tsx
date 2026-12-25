@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { component, rhythm, space } from "@octo/design-tokens";
 import { priceGap, type CustomOption } from "@octo/estimating-engine";
 import { useI18n, type DictKey } from "@/i18n";
-import { Button, TextField } from "@/ui/controls";
+import { Button, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { GroupRow } from "@/ui/groupedList";
 import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
@@ -12,7 +12,6 @@ import { Card, RowView } from "@/ui/surfaces";
 import { MAX_OPTIONS, OPTION_NAME_MAX } from "@/features/estimateDoc";
 import { gapMoney, twinOf } from "./compareOptions";
 import { useScreenScroll } from "@/ui/requiredForm";
-import { StatusNote } from "@/ui/statusNote";
 import { useReducedMotion } from "react-native-reanimated";
 
 /** the five steps of «?» and the closing «Общее для всех» (DS §8.10) — the e2e reads them by these ids */
@@ -146,12 +145,11 @@ export function OptionsCard(p: {
                   }
                 />
                 {copyOf ? (
-                  <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
-                    <StatusNote tone="warn" testID={`est-var-same-${o.id}`}>
-                      {t("est5146.var.same", { name: copyOf.name })}
-                    </StatusNote>
-                  </View>
-                ) : null}
+                  <View testID={`est-var-same-${o.id}`} style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
+                  {/* the record's status, as a line's «Нет себестоимости» — the way out is the list of lines under the cards */}
+                  <StatusChip status="warn" label={t("est5146.var.same", { name: copyOf.name })} />
+                </View>
+              ) : null}
               </Card>
             </View>
           );
