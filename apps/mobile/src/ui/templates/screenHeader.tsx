@@ -35,8 +35,6 @@ const H = component.header;
 const BIG_TEXT = 1.25;
 /** … then the state may take this many lines */
 const STATE_LINES_BIG = 2;
-/** a part of the state cut with «…» is worth drawing from this many ems of room (« · » + four letters + «…») */
-const STATE_STUB_EM = 4;
 
 /** what a screen tells its header (Screen `head`); without it the Screen works it out from where the screen stands */
 export type HeadSpec =
@@ -339,14 +337,12 @@ export function HeaderBar({
     </View>
   ) : null;
   // #5381: the row is as high whatever the state says — the fields under it do not jump when «сохранено 8:19» becomes «на телефоне» —
-  // and the line never leaves its column between «×» and «⋯». One line of whole parts: the ones that must be read (the status word,
-  // «изменена после отправки») stand first with the icon; each next one («на телефоне», the hour, «Демо») is shown whole or not at
-  // all — a part that has no room goes to a second line that is not drawn (never a stub «Де…»). The phone's bigger text (DS §4.3):
-  // two lines of running text, and the room for both is there from the start.
+  // and the line never leaves its column between «×» and «⋯». One line of whole parts, never «…» (founder 25.12: «нельзя дочитать
+  // до конца»): the ones that must be read (the status word, «изменена после отправки») stand first with the icon; each next one
+  // («на телефоне», the hour, «Демо») is shown whole or not at all — a part that has no room goes to a second line that is not
+  // drawn. The phone's bigger text (DS §4.3): two lines of running text, and the room for both is there from the start.
   const fontScale = useFontScale();
   const two = fontScale >= BIG_TEXT;
-  const [stateRoom, setStateRoom] = useState(0);
-  const [keptW, setKeptW] = useState(0);
   const lineH = Math.round(font.size.micro * font.lineHeight.body) * fontScale;
   const parts = stateLine ? stateLine.split(" · ") : [];
   const keep = Math.max(1, stateKeep);
@@ -364,14 +360,19 @@ export function HeaderBar({
     </>
   ) : (
     <>
-      <View onLayout={(e) => setKeptW(e.nativeEvent.layout.width)} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%", height: lineH }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%", height: lineH }}>
         {stateStatus && state ? <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} /> : null}
         <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
           {toned}
           {kept.slice(word.length)}
         </T>
       </View>
-      <StateTail key={`${kept}|${fontScale}`} parts={parts.slice(keep)} room={stateRoom - Math.ceil(keptW)} />
+      {parts.slice(keep).map((x) => (
+        // (the web drops a plain space at the start of a text: this one does not break)
+        <T key={x} v="micro" w="semibold" tone="mut" numberOfLines={1}>
+          {`\u00a0· ${x}`}
+        </T>
+      ))}
     </>
   );
   const stateBox = two
@@ -394,12 +395,12 @@ export function HeaderBar({
             {stateLine ? (
               demo.shown ? (
                 // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} onLayout={(e) => setStateRoom(e.nativeEvent.layout.width)} style={stateBox}>
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={stateBox}>
                   {stateWords}
                 </Press>
               ) : (
                 // the whole line for a screen reader, whatever of it has no room
-                <View testID="head-state" accessible accessibilityLabel={stateLine} onLayout={(e) => setStateRoom(e.nativeEvent.layout.width)} style={stateBox}>
+                <View testID="head-state" accessible accessibilityLabel={stateLine} style={stateBox}>
                   {stateWords}
                 </View>
               )
@@ -447,41 +448,6 @@ function miniParts(kind: HeaderKind, mini: string): ReactNode {
       <T v="heading" w="semibold" tone="mut">
         {mini.slice(at + 2)}
       </T>
-    </>
-  );
-}
-
-/**
- * The parts of an editor's state after the ones that must be read («· на телефоне», «· Демо»), in the room left on the line: each whole
- * while it fits; the first that does not is cut with «…» when a readable piece of it fits (`STATE_STUB_EM`), else it is not drawn; the
- * ones after it are not drawn. Their own widths are measured as they lie (a part with no room lies on a line below, cut away by the
- * box), so nothing is drawn twice.
- */
-function StateTail({ parts, room }: { parts: readonly string[]; room: number }) {
-  const [nat, setNat] = useState<Readonly<Record<string, number>>>({});
-  // whole points, the widths up and the room down: a layout hands out parts of a point, and the sum must not go over the line
-  let left = Math.floor(room) - 1;
-  let cutAt = -1;
-  for (const [n, x] of parts.entries()) {
-    const w = nat[x];
-    if (w === undefined || cutAt >= 0) break;
-    if (Math.ceil(w) <= left) left -= Math.ceil(w);
-    else cutAt = n;
-  }
-  const stub = font.size.micro * STATE_STUB_EM;
-  return (
-    <>
-      {parts.map((x, n) => {
-        const cut = n === cutAt && left >= stub;
-        return (
-          // (the web drops a plain space at the start of a text: this one does not break)
-          <View key={x} style={cut ? { width: left } : undefined} onLayout={cut || nat[x] !== undefined ? undefined : (e) => { const w = e.nativeEvent.layout.width; setNat((m) => (m[x] === w ? m : { ...m, [x]: w })); }}>
-            <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
-              {`\u00a0· ${x}`}
-            </T>
-          </View>
-        );
-      })}
     </>
   );
 }

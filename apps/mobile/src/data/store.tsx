@@ -36,7 +36,7 @@ import { canArchive, canServe, sameClient } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
-import { leadCols, type LeadPatch } from "@/cloud/leadCols";
+import { leadCols, leadWas, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
 import { changeOrderWriter, coBillInvoices } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
@@ -109,8 +109,9 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
+import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1400,7 +1401,8 @@ export function StoreProvider({
     const before = rejectedRef.current;
     const next = [...add(before)];
     rejectedRef.current = next;
-    const cards = next.filter((x) => !before.includes(x));
+    // by id and time: an old card may come back as another object (freshRejected takes an expired form off it)
+    const cards = next.filter((x) => !before.some((b) => b.id === x.id && b.at === x.at));
     deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
     if (cards.length) {
       const waits = refusedItem(item.id, cards);
@@ -1765,8 +1767,8 @@ export function StoreProvider({
           if (item.tries + 1 >= MAX_TRIES) {
             // Will never succeed: drop it and reload the truth from the server. A money change is not dropped
             // silently: it stays as «не записано на сервере» until the person says «Понятно» (docs/specs/23 §3)
-            // #2009: an expense the server refused takes its waiting corrections with it — one card, the expense as it was left
-            const all = withExpenseEdits(outboxRef.current, item, w);
+            // #2009, #5387: a new expense, lead or client refused takes its waiting edits with it — one card, the record as it was left
+            const all = withLaterEdits(outboxRef.current, item, w);
             for (const g of all.gone) {
               opPause.current.delete(g.id);
               deadOps.current.add(g.id);
@@ -2480,7 +2482,7 @@ export function StoreProvider({
     return mutate(
       "lead.update",
       (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-      { k: "lead.update", id, cols: leadCols(patch, l0) },
+      { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
     );
   };
 
@@ -3004,7 +3006,7 @@ export function StoreProvider({
         return mutate(
           "lead.update",
           (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-          { k: "lead.update", id, cols: leadCols(patch, l0) },
+          { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
         );
       },
       closeLead: (id, close, reason, text) => {
@@ -3356,7 +3358,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, ...(prep ? { receiptRaw: prep.uri } : {}), at },
         );
       },
       updateExpense: (id, edit, was) => {
