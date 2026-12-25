@@ -35,6 +35,8 @@ const H = component.header;
 const BIG_TEXT = 1.25;
 /** … then the state may take this many lines */
 const STATE_LINES_BIG = 2;
+/** a part of the state cut with «…» is worth drawing from this many ems of room (« · » + four letters + «…») */
+const STATE_STUB_EM = 4;
 
 /** what a screen tells its header (Screen `head`); without it the Screen works it out from where the screen stands */
 export type HeadSpec =
@@ -336,38 +338,45 @@ export function HeaderBar({
       <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} />
     </View>
   ) : null;
-  // #5381: the row is as high whatever the state says — the fields under it do not jump when «сохранено 8:19» becomes «на телефоне».
-  // One line: the parts that must be read (the status word, «изменена после отправки») keep their room, the last ones («Демо», the
-  // hour) are cut first. The phone's bigger text (DS §4.3): two lines, and the room for both is there from the start.
+  // #5381: the row is as high whatever the state says — the fields under it do not jump when «сохранено 8:19» becomes «на телефоне» —
+  // and the line never leaves its column between «×» and «⋯». One line of whole parts: the ones that must be read (the status word,
+  // «изменена после отправки») stand first with the icon; each next one («на телефоне», the hour, «Демо») is shown whole or not at
+  // all — a part that has no room goes to a second line that is not drawn (never a stub «Де…»). The phone's bigger text (DS §4.3):
+  // two lines of running text, and the room for both is there from the start.
   const fontScale = useFontScale();
   const two = fontScale >= BIG_TEXT;
+  const [stateRoom, setStateRoom] = useState(0);
+  const [keptW, setKeptW] = useState(0);
+  const lineH = Math.round(font.size.micro * font.lineHeight.body) * fontScale;
   const parts = stateLine ? stateLine.split(" · ") : [];
-  const kept = parts.slice(0, Math.max(1, stateKeep)).join(" · ");
-  // (the web drops a plain space at the start of a text: the first one does not break)
-  const rest = parts.slice(Math.max(1, stateKeep)).map((x) => ` · ${x}`).join("").replace(/^ /, "\u00a0");
+  const keep = Math.max(1, stateKeep);
+  const kept = parts.slice(0, keep).join(" · ");
   // the status word (the line's first part, «Отправлена») in its tone, the rest («сохранено … · Демо») stays `mut` (design review #4589)
   const word = stateIcon ? parts[0]! : "";
   const toned = word ? <T v="micro" w="semibold" style={{ color: c.status[stateStatus!.status].text }}>{word}</T> : null;
   const stateWords = two ? (
-    <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
-      {toned}
-      {stateLine.slice(word.length)}
-    </T>
-  ) : (
-    <View style={{ flexDirection: "row", flexShrink: 1, minWidth: 0 }}>
-      <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 0, maxWidth: "100%" }}>
+    <>
+      {stateIcon}
+      <T v="micro" w="semibold" tone="mut" numberOfLines={STATE_LINES_BIG} style={{ flexShrink: 1, textAlign: "center" }}>
         {toned}
-        {kept.slice(word.length)}
+        {stateLine.slice(word.length)}
       </T>
-      {rest ? (
-        <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
-          {rest}
+    </>
+  ) : (
+    <>
+      <View onLayout={(e) => setKeptW(e.nativeEvent.layout.width)} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%", height: lineH }}>
+        {stateStatus && state ? <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} /> : null}
+        <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {toned}
+          {kept.slice(word.length)}
         </T>
-      ) : null}
-    </View>
+      </View>
+      <StateTail key={`${kept}|${fontScale}`} parts={parts.slice(keep)} room={stateRoom - Math.ceil(keptW)} />
+    </>
   );
-  const twoLines = STATE_LINES_BIG * Math.round(font.size.micro * font.lineHeight.body) * fontScale;
-  const stateRoom = two ? { minHeight: twoLines, alignItems: "flex-start" as const } : null;
+  const stateBox = two
+    ? { flexDirection: "row" as const, alignItems: "flex-start" as const, justifyContent: "center" as const, alignSelf: "stretch" as const, gap: spaceHalf.tight, minHeight: STATE_LINES_BIG * lineH }
+    : { flexDirection: "row" as const, flexWrap: "wrap" as const, alignContent: "flex-start" as const, justifyContent: "center" as const, alignSelf: "stretch" as const, height: lineH, overflow: "hidden" as const };
   return (
     <View testID={testID} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined} style={{ ...(editor ? { minHeight: H.bar } : { height: H.bar }), flexDirection: "row", alignItems: "center", gap: space[2] }}>
       {lead}
@@ -385,14 +394,12 @@ export function HeaderBar({
             {stateLine ? (
               demo.shown ? (
                 // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", alignSelf: "stretch", gap: spaceHalf.tight, ...stateRoom }}>
-                  {stateIcon}
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} onLayout={(e) => setStateRoom(e.nativeEvent.layout.width)} style={stateBox}>
                   {stateWords}
                 </Press>
               ) : (
-                // the whole line for a screen reader, whatever of it is cut
-                <View accessible accessibilityLabel={stateLine} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", alignSelf: "stretch", gap: spaceHalf.tight, ...stateRoom }}>
-                  {stateIcon}
+                // the whole line for a screen reader, whatever of it has no room
+                <View testID="head-state" accessible accessibilityLabel={stateLine} onLayout={(e) => setStateRoom(e.nativeEvent.layout.width)} style={stateBox}>
                   {stateWords}
                 </View>
               )
@@ -440,6 +447,41 @@ function miniParts(kind: HeaderKind, mini: string): ReactNode {
       <T v="heading" w="semibold" tone="mut">
         {mini.slice(at + 2)}
       </T>
+    </>
+  );
+}
+
+/**
+ * The parts of an editor's state after the ones that must be read («· на телефоне», «· Демо»), in the room left on the line: each whole
+ * while it fits; the first that does not is cut with «…» when a readable piece of it fits (`STATE_STUB_EM`), else it is not drawn; the
+ * ones after it are not drawn. Their own widths are measured as they lie (a part with no room lies on a line below, cut away by the
+ * box), so nothing is drawn twice.
+ */
+function StateTail({ parts, room }: { parts: readonly string[]; room: number }) {
+  const [nat, setNat] = useState<Readonly<Record<string, number>>>({});
+  // whole points, the widths up and the room down: a layout hands out parts of a point, and the sum must not go over the line
+  let left = Math.floor(room) - 1;
+  let cutAt = -1;
+  for (const [n, x] of parts.entries()) {
+    const w = nat[x];
+    if (w === undefined || cutAt >= 0) break;
+    if (Math.ceil(w) <= left) left -= Math.ceil(w);
+    else cutAt = n;
+  }
+  const stub = font.size.micro * STATE_STUB_EM;
+  return (
+    <>
+      {parts.map((x, n) => {
+        const cut = n === cutAt && left >= stub;
+        return (
+          // (the web drops a plain space at the start of a text: this one does not break)
+          <View key={x} style={cut ? { width: left } : undefined} onLayout={cut || nat[x] !== undefined ? undefined : (e) => { const w = e.nativeEvent.layout.width; setNat((m) => (m[x] === w ? m : { ...m, [x]: w })); }}>
+            <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
+              {`\u00a0· ${x}`}
+            </T>
+          </View>
+        );
+      })}
     </>
   );
 }
