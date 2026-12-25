@@ -10,7 +10,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MODULE_CHOICES, newDsAttrs, newRunAttrs, type Choices } from "../settings";
-import { changeDs, changeRun, type DsAttrs, type RunAttrs } from "./attrs";
+import { changeDs, changeRun, dsChosen, dsOnGutter, type DsAttrs, type RunAttrs } from "./attrs";
 
 /** what one drawing sets for its new objects; a kind not set — the company's defaults */
 export interface NewDefaults { run?: RunAttrs; ds?: DsAttrs }
@@ -32,9 +32,18 @@ export function patchRun(ch: Choices, nd: NewDefaults, patch: Partial<RunAttrs>)
   return { ...nd, run: changeRun(runFor(ch, 1, nd), rest, ch) };
 }
 
-/** a row of «Новые водостоки» changed: as a downspout's own row (`changeDs`) */
-export function patchDs(ch: Choices, nd: NewDefaults, patch: Partial<DsAttrs>): NewDefaults {
-  return { ...nd, ds: changeDs(dsFor(ch, nd), patch, ch) };
+/**
+ * A row of «Новые водостоки» changed: as a downspout's own row (`changeDs`). #5314: the size and the colour picked here are noted
+ * (`chosen`), even when they equal the company's — the gutter does not replace them; «Как у gutter» (`chosen: "@run"` in the patch) and,
+ * for the size, another shape take the note off.
+ */
+export function patchDs(ch: Choices, nd: NewDefaults, { chosen: as, ...patch }: Partial<DsAttrs>): NewDefaults {
+  const was = dsFor(ch, nd);
+  const { chosen: _w, ...ds } = changeDs(was, patch, ch);
+  const size = patch.size !== undefined || (dsChosen(was, "size") && ds.shape === was.shape);
+  const color = as !== "@run" && (patch.color !== undefined || patch.finish !== undefined || dsChosen(was, "color"));
+  const chosen = [...(size ? ["size"] : []), ...(color ? ["color"] : [])].join(" ");
+  return { ...nd, ds: { ...ds, ...(chosen ? { chosen } : {}) } };
 }
 
 /** «Как в настройках компании»: this kind of new objects takes the company's defaults again */
@@ -48,7 +57,7 @@ export function resetKind(nd: NewDefaults, kind: "run" | "ds"): NewDefaults {
  * drawn like it. A gutter gives everything but its story (the story the next one is drawn on is the toolbar's «Эт»); a downspout gives all its
  * attributes (not where it stands).
  */
-export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; attrs: RunAttrs } | { kind: "ds"; attrs: DsAttrs }): NewDefaults {
+export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; attrs: RunAttrs } | { kind: "ds"; attrs: DsAttrs; /** its gutter */ run?: RunAttrs }): NewDefaults {
   if (el.kind === "run") return patchRun(ch, nd, el.attrs);
   // #4160 (code-review of the stage 0): what this one IS, not what it looks like, never goes to the next ones — an «outlet only» would
   // silently drop the pipe of every downspout drawn after it (a smaller estimate); «auto» and «Так задумано» are this one's own
@@ -57,6 +66,13 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
   const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, ...looks } = el.attrs; // #4197: a splash guard is this outlet's own place
   const next = patchDs(ch, nd, looks);
   if (!next.ds) return next;
+  // #5314: what its gutter gives by itself (its colour, 3×4 on 6″) is no pick — the next one takes it from its own gutter
+  if (el.run) {
+    const by = dsOnGutter({ ...looks, ...(looks.shape === "rect" ? { size: "2x3" } : {}) }, el.run, ch);
+    const paint = (x: Pick<DsAttrs, "finish" | "color">) => ((x.finish ?? (x.color ? "painted" : "mill")) === "mill" ? "" : x.color);
+    const own = [...(by.size !== looks.size ? ["size"] : []), ...(paint(by) !== paint(looks) ? ["color"] : [])].join(" ");
+    if (own) next.ds.chosen = own; else delete next.ds.chosen;
+  }
   const { outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, ...ds } = next.ds;
   return { ...next, ds: ds as DsAttrs };
 }

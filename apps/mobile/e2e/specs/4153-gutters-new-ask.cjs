@@ -6,6 +6,7 @@
  * - С2: the same drawing opened again (`?m=`) asks nothing;
  * - С3: ✕ with no answer to the size leaves the drawing — nothing is made (#4402); С4: with the size answered — K-style of that size.
  * - #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″ and NO answer picked; «Начать» waits for it.
+ * - #5314: the downspout is drawn as picked: Brown 2×3 on a White 6″ gutter (not the gutter's colour, not its 3×4).
  * Finds things by testID / stored elements; waits on what it checks.
  */
 const { skipLength, closeDsMenu, pickAttr, enableGutters, pickTool } = require("../gutters.cjs");
@@ -80,9 +81,23 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 8000 });
   await pickAttr(p, "draw-ask-size-pick", "6");
+  // #5314: the downspout's own answers — 2×3 and Brown
+  const dsAsk = tid("draw-ask-ds");
+  h.expect(/3×4/.test(await dsAsk.getByTestId("attr-ds-size-button").innerText()), "#5314: on 6″ the window shows 3×4 — what would be put");
+  await pickAttr(p, "attr-ds-size", "2x3");
+  await dsAsk.getByTestId("attr-color-button").scrollIntoViewIfNeeded();
+  await dsAsk.getByTestId("attr-color-button").click();
+  const brown = p.locator('[data-testid="attr-color-brown"], [data-testid="attr-color-picker-brown"]').locator("visible=true").first();
+  await brown.waitFor({ timeout: 5000 });
+  await brown.click();
+  await brown.waitFor({ state: "hidden", timeout: 5000 });
   await tid("draw-ask-start").getByRole("button").click();
   await sheetGone();
   const n0 = (await els()).filter((e) => e.kind === "run").length;
   await stroke([x0, y], [x1, y]);
   await waitEls(new Function("xs", `return xs.filter((e) => e.kind === "run").length === ${n0 + 1} && xs.some((e) => e.kind === "run" && e.attrs.profile === "k" && e.attrs.size === "6")`), "С4: after the answer — the line is the company's K-style, 6″");
+  await pickTool(p, "ds");
+  await p.mouse.click((x0 + x1) / 2, y + 2);
+  await closeDsMenu(p);
+  await waitEls((xs) => { const ds = xs.filter((e) => e.kind === "downspout" && e.attrs.shape === "rect"); return ds.length > 0 && ds.every((e) => e.attrs.size === "2x3" && e.attrs.color === "brown"); }, "#5314: the downspouts of the 6″ gutter are Brown 2×3, as picked");
 };
