@@ -102,10 +102,10 @@ exports.run = async (h) => {
   };
   await more("Открыть лид");
   await waitFor(() => new URL(p.url()).pathname === `/lead/${lead.id}`, `«Открыть лид» opens the lead (${p.url()})`);
-  // the lead's card: the measurement's buttons on top of «Обзор», above the events (not at the very bottom)
+  // the lead's card: the measurement's buttons in «Обзор», seen without scrolling (the events moved to «История», #5381)
   await tid("module-place-lead").waitFor({ timeout: 8000 });
-  const mp = await tid("module-place-lead").boundingBox(), ev = await tid("lead-recent").boundingBox();
-  h.expect(!!mp && !!ev && mp.y < ev.y, `the measurement is above the lead's events (${mp && Math.round(mp.y)} < ${ev && Math.round(ev.y)})`);
+  const mp = await tid("module-place-lead").boundingBox();
+  h.expect(!!mp && mp.y < p.viewportSize().height, `the measurement is seen without scrolling (${mp && Math.round(mp.y)})`);
   await h.shot("lead");
   await p.goBack();
   await tid("view-action-open").waitFor({ timeout: 8000 });

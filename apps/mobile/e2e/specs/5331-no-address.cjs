@@ -23,8 +23,8 @@ exports.run = async (h) => {
   // С1
   const places = st.db.properties.length;
   await h.go(`/lead/${LEAD}`);
-  await tid("lead-screen-more").getByRole("button").first().click();
-  await tid("lead-act-client").click();
+  await tid("lead-header-status").click();
+  await tid("lead-header-status-won").click();
   await tid("lead-make-client").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) || "null")?.db?.leads?.find((x) => x.id === id)?.status === "won", [KEY, LEAD], { timeout: 6000 });
   await sheetGone(p);

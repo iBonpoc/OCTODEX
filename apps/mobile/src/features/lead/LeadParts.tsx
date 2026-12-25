@@ -14,6 +14,7 @@ import type { ContactWay, Lead, LostReason, Person, Task, Timeframe } from "@/da
 import { peopleForLead } from "@/data/people";
 import { PeopleEditSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { useAgo } from "@/features/client/ClientSections";
+import { useNoteActions } from "@/features/NotesBlock";
 import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
@@ -543,27 +544,57 @@ const at = (n: number, h: number) => dayAtHour(n, h);
 export function LeadHistory({ l }: { l: Lead }) {
   const { db } = useStore();
   const { t, day, time } = useI18n();
+  const ago = useAgo();
+  const notes = useNoteActions();
   const items = leadTimeline(db, l, db.me, t("acct.deletedName"));
-  const text = (e: TimelineEntry) => timelineText(e, t);
   if (!items.length) return <Empty icon="clock" title={t("tl.empty")} />;
+  // #5381: the pinned notes first, then the events by day: «Сегодня», «18 нояб.»
+  const days: [string, TimelineEntry[]][] = [];
+  const pinned = items.filter((e) => e.pinned);
+  if (pinned.length) days.push([t("s5381.pinned"), pinned]);
+  for (const e of items.filter((x) => !x.pinned)) {
+    const k = ago(e.at) === t("common.today") ? t("common.today") : day(e.at);
+    const last = days[days.length - 1];
+    if (last && last[0] === k) last[1].push(e);
+    else days.push([k, [e]]);
+  }
+  const row = (e: TimelineEntry) => {
+    const note = e.icon === "note";
+    const href = e.doc?.href;
+    const line = (
+      <GroupRow
+        testID={`lead-event-${e.id}`}
+        lead={{ icon: e.icon }}
+        // a note is its own words, its kind is said quietly under them
+        title={note ? (e.body ?? "") : timelineText(e, t)}
+        // a pinned note stands out of its day — it says the day itself
+        subtitle={[note ? timelineText(e, t) : e.doc?.number, e.pinned ? day(e.at) : null, time(e.at), memberName(db, e.actorId, t)].filter(Boolean).join(" · ")}
+        lines={!note && e.body ? e.body.split("\n").map((text) => ({ text, wrap: true })) : undefined}
+        whole
+        chevron={!!href}
+        onPress={href ? () => router.push(href as never) : undefined}
+        actions={note ? [{ icon: "more", a11y: `${t("lead.more")}: ${(e.body ?? "").slice(0, 40)}`, testID: `note-more-${e.id}`, onPress: () => notes.open(e.id) }] : undefined}
+      />
+    );
+    return note ? (
+      <View key={e.id} ref={notes.anchor(e.id)} collapsable={false}>
+        {line}
+      </View>
+    ) : (
+      <View key={e.id}>{line}</View>
+    );
+  };
   return (
-    <Card>
-      {items.map((e, i) => (
-        <View key={e.id} style={{ gap: space[1] }}>
-          {i > 0 ? <Divider /> : null}
-          <RowView gap={space[2]} style={{ alignItems: "flex-start" }}>
-            <Icon name={e.icon} />
-            <View style={{ flex: 1, gap: space[1] }}>
-              <T v="body" w="medium">{text(e)}</T>
-              {e.body ? <T v="body" tone="mut">{e.body}</T> : null}
-              <T v="micro" tone="mut">
-                {[`${day(e.at)} ${time(e.at)}`, memberName(db, e.actorId, t)].filter(Boolean).join(" · ")}
-              </T>
-            </View>
-          </RowView>
-        </View>
-      ))}
-    </Card>
+    <>
+      <GroupedList testID="lead-feed">
+        {days.map(([k, es]) => (
+          <ListGroup separate key={k} title={k}>
+            {es.map(row)}
+          </ListGroup>
+        ))}
+      </GroupedList>
+      {notes.menu}
+    </>
   );
 }
 

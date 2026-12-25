@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { space, type StatusName } from "@octo/design-tokens";
+import { component, space, type StatusName } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { ActionList, type ActionItem } from "./actionList";
 import { actionPress } from "./actionListRule";
@@ -30,6 +30,7 @@ export function StatusMenu({
   items,
   title,
   testID,
+  trigger,
 }: {
   status: StatusName;
   /** the status's word («Новый») */
@@ -43,6 +44,9 @@ export function StatusMenu({
   /** what the menu is («Статус лида») — the screen reader names the badge and the list with it */
   title: string;
   testID?: string;
+  /** another look of the badge (the object's header: `HeadStatus` in the kind line). `open` — none without transitions; the trigger
+   *  carries its own testID, the wrapper takes none */
+  trigger?: (b: { open?: () => void; expanded: boolean; a11y: string }) => ReactNode;
 }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -81,7 +85,10 @@ export function StatusMenu({
   };
   const head = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], flexWrap: "wrap" }} testID={testID ? `${testID}-head` : undefined}>
-      <StatusPill status={status} label={label} draft={draft} />
+      {/* #5381: the pill's own padding is taken back — the current status starts where the items' words start */}
+      <View style={{ marginLeft: -component.statusPill.padL }}>
+        <StatusPill status={status} label={label} draft={draft} />
+      </View>
       {since ? (
         <T v="caption" tone="mut">
           {since}
@@ -91,19 +98,23 @@ export function StatusMenu({
   );
   const open = () =>
     way === "sheet" ? setSheet(true) : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }));
+  const expanded = !!anchor || sheet;
+  const a11y = t("ui.status.change", { what: title, name: label });
   return (
-    <View testID={testID} style={{ alignSelf: "flex-start" }}>
+    <View testID={trigger ? undefined : testID} style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
       <View ref={ref} collapsable={false}>
+        {trigger ? trigger({ open: way === "none" ? undefined : open, expanded, a11y }) : (
         <StatusPill
           testID={testID ? `${testID}-badge` : undefined}
           status={status}
           label={label}
           draft={draft}
           menu={way !== "none"}
-          expanded={!!anchor || sheet}
+          expanded={expanded}
           onPress={way === "none" ? undefined : open}
-          a11y={t("ui.status.change", { what: title, name: label })}
+          a11y={a11y}
         />
+        )}
       </View>
       {way === "menu" ? (
         <Menu visible={!!anchor} anchor={anchor} items={menu} onSelect={pick} onClose={() => setAnchor(null)} header={head} a11yLabel={title} />

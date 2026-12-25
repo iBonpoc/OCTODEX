@@ -27,7 +27,7 @@ exports.run = async (h) => {
   const m0 = await makes();
   h.expect(m0.estimate === 1 && m0.job === 1, `an ordinary client: «＋ → Смета» and «＋ → Работа» (${JSON.stringify(m0)})`);
   await status().click();
-  await h.sheet().getByRole("radio", { name: "Не обслуживаем" }).click();
+  await p.getByTestId("client-header-status-do_not_service").locator("visible=true").first().click();
   await h.sheet().getByPlaceholder("Почему не обслуживаем").waitFor({ timeout: 5000 });
   await h.expectText(/Новые работы, сметы и выезды этому клиенту не назначить/, "the sheet says what the mark does");
   await h.sheet().getByPlaceholder("Почему не обслуживаем").fill("Did not pay twice");
