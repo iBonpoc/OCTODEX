@@ -5944,7 +5944,7 @@ export const en: Dict = {
   "est.var.add": "Add option",
   "est.var.copied": "Option “{name}” — a copy of “{from}”. Change its items",
   "est.var.max": "No more than three options",
-  "est.var.recommended": "recommended",
+  "est.var.recommended": "Recommended",
   "est.var.menu": "Option “{name}”",
   "est.var.recommend": "Recommend “{name}”",
   "est.var.recommendOff": "Don't recommend “{name}”",
@@ -7603,6 +7603,9 @@ export const en: Dict = {
   "est5146.var.dearer": "{sum} more than {name}",
   "est5146.var.cheaper": "{sum} less than {name}",
   "est5146.var.oneLeft": "One option left — the client will see a regular estimate",
+  "est5146.var.same": "Same as {name} so far: change its lines",
+  "est5146.var.twins": "{a} and {b} are the same: nothing for the client to choose",
+  "est5146.var.editOne": "Edit {name}",
   "ue.next": "Next",
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "required",

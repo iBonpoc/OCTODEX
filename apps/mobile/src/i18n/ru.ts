@@ -5944,7 +5944,7 @@ export const ru = {
   "est.var.add": "Добавить вариант",
   "est.var.copied": "Вариант «{name}» — копия «{from}». Меняйте позиции в нём",
   "est.var.max": "Не больше трёх вариантов",
-  "est.var.recommended": "рекомендуем",
+  "est.var.recommended": "Рекомендуем",
   "est.var.menu": "Вариант «{name}»",
   "est.var.recommend": "Рекомендовать «{name}»",
   "est.var.recommendOff": "Не рекомендовать «{name}»",
@@ -7604,6 +7604,9 @@ export const ru = {
   "est5146.var.dearer": "на {sum} дороже {name}",
   "est5146.var.cheaper": "на {sum} дешевле {name}",
   "est5146.var.oneLeft": "Остался один вариант, клиент увидит обычную смету",
+  "est5146.var.same": "Пока как {name}: измените позиции",
+  "est5146.var.twins": "{a} и {b} одинаковые: клиенту нечего выбирать",
+  "est5146.var.editOne": "Изменить {name}",
   "ue.next": "Далее",
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "обязательно",

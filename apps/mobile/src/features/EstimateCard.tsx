@@ -29,7 +29,7 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
-import { ownAddons } from "@/features/estimate/compareOptions";
+import { identicalPair, ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
@@ -1146,6 +1146,9 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const why = link.state === "ready" ? undefined : t(`estSend.${link.state}` as DictKey);
   const lang = estimateLanguage(store.db, e);
   const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
+  // #5146 (the picture v3): two variants the client cannot tell apart — a word, never a stop
+  const twins = e.doc ? identicalPair(e.doc.options, Object.fromEntries(e.doc.options.map((o) => [o.id, optionTotals(e.doc!, o).total]))) : null;
+
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
@@ -1167,6 +1170,26 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           <View testID="send-loss">
             <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
           </View>
+        ) : null}
+        {twins ? (
+          <StatusNote
+            tone="warn"
+            testID="send-same"
+            action={
+              isEstimateEditable(e.status)
+                ? {
+                    label: t("est5146.var.editOne", { name: twins[1].name }),
+                    testID: "send-same-edit",
+                    onPress: () => {
+                      close();
+                      router.push(`/estimate/new?id=${e.id}&option=${e.doc!.options.indexOf(twins[1])}`);
+                    },
+                  }
+                : undefined
+            }
+          >
+            {t("est5146.var.twins", { a: twins[0].name, b: twins[1].name })}
+          </StatusNote>
         ) : null}
         {issues ? (
           <SendCheck

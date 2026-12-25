@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CustomLine, CustomOption } from "@octo/estimating-engine";
-import { addonsOn, carryAddons, compareOptions, includedNames, ownAddons } from "@/features/estimate/compareOptions";
-import { optionTotals, withAddons } from "@/features/estimateDoc";
-import { newDoc } from "@/features/estimateDoc";
+import { addonsOn, carryAddons, compareOptions, gapMoney, identicalPair, includedNames, ownAddons, twinOf } from "@/features/estimate/compareOptions";
+import { cloneOption, newDoc, optionTotals, withAddons } from "@/features/estimateDoc";
 
 const line = (id: string, name: string, quantity: string, unitPriceCents: number, more: Partial<CustomLine> = {}): CustomLine =>
   ({ id, name, quantity, unit: "ea", unitPriceCents, kind: "material", taxable: false, ...more }) as CustomLine;
@@ -52,5 +51,44 @@ describe("#5146 Б1: a chosen add-on goes with the client to the other variant",
   });
   it("only the signed variant's ids are signed", () => {
     expect(ownAddons(better, carryAddons(["g3"], good, better))).toEqual(["b3"]);
+  });
+});
+
+describe("#5146 (the picture v3): a variant the client cannot tell from an earlier one", () => {
+  const doc = { ...newDoc(0), options: [good] };
+  const sums = (options: CustomOption[]) => Object.fromEntries(options.map((o) => [o.id, optionTotals({ ...doc, options }, o).total]));
+  const copy = cloneOption(good, "Better");
+  it("a fresh copy (new ids) is the same as its source", () => {
+    const options = [good, copy];
+    expect(twinOf(options, copy, sums(options))).toBe(good);
+    expect(twinOf(options, good, sums(options))).toBeUndefined();
+    expect(identicalPair(options, sums(options))).toEqual([good, copy]);
+  });
+  it.each<[string, Partial<CustomLine>]>([
+    ["another quantity", { quantity: "4" }],
+    ["another price", { unitPriceCents: 8600 }],
+    ["another name", { name: "Downspout 3x4" }],
+    ["other words under the name", { description: "Royal Brown" }],
+    ["offered instead of included", { optional: true }],
+  ])("%s — not the same", (_, patch) => {
+    const other = { ...copy, lines: [{ ...copy.lines[0]!, ...patch }, ...copy.lines.slice(1)] };
+    const options = [good, other];
+    expect(identicalPair(options, sums(options))).toBeNull();
+  });
+  it("what the client never sees does not count: a cost, a hidden $0 line, a blank row", () => {
+    const other = { ...copy, lines: [...copy.lines.map((l) => ({ ...l, unitCostCents: 1 })), line("h", "Our note", "1", 0, { clientVisible: false }), line("e", "", "1", 0)] };
+    const options = [good, other];
+    expect(identicalPair(options, sums(options))).toEqual([good, other]);
+  });
+  it("the pair is found past the first variant", () => {
+    const best = cloneOption(better, "Best");
+    const options = [good, better, best];
+    expect(identicalPair(options, sums(options))).toEqual([better, best]);
+  });
+  it("the difference under a name: whole dollars when it is whole, cents when not", () => {
+    expect(gapMoney(57000)).toBe("$570");
+    expect(gapMoney(125000)).toBe("$1,250");
+    expect(gapMoney(9050)).toBe("$90.50");
+    expect(gapMoney(40)).toBe("$0.40");
   });
 });

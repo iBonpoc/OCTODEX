@@ -109,7 +109,7 @@ exports.run = async (h) => {
   await line.fold(h);
   await tid(`est-var-more-${ids[1]}`).click();
   await tid("est-var-act-recommend").click();
-  await p.waitForFunction((id) => /рекомендуем/.test(document.querySelector(`[data-testid="est-var-row-${id}"]`)?.textContent || ""), ids[1], { timeout: 3000 });
+  await p.waitForFunction((id) => /Рекомендуем/.test(document.querySelector(`[data-testid="est-var-row-${id}"]`)?.textContent || ""), ids[1], { timeout: 3000 });
   const text = (await tid(`est-var-row-${ids[1]}`).innerText()).replace(/\s+/g, " ");
   h.expect(/дороже Good|дешевле Good/.test(text), `the difference from «Good» is said (${text})`);
   h.expect(!/дороже|дешевле/.test(await tid(`est-var-row-${ids[0]}`).innerText()), "«Good» has no difference with itself");

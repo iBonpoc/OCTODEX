@@ -86,7 +86,8 @@ export function EstimateView({
     onAddons?.(carryAddons(addonIds, base, o));
     onOption?.(o.id);
   };
-  const price = (l: (typeof act)[number]) => `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+  // a draft's line nobody priced yet is «No price» here too, never «$0.00» (#5146)
+  const price = (l: (typeof act)[number]) => (noPriceLine(l) ? t("est.np.line") : `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`);
   /** «5 instead of 4»; pieces are counted bare, feet and the rest keep their unit */
   const count = (l: (typeof act)[number]) => (!l.unit || l.unit === "ea" ? String(l.quantity) : shownQtyUnit(l.quantity, l.unit));
   const changeText = (x: LineChange) => {
