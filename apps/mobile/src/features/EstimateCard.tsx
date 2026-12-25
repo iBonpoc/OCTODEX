@@ -27,7 +27,7 @@ import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { portalFromEstimate } from "@/cloud/portal";
+import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
 import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent } from "@/features/SignBlock";
@@ -1015,6 +1015,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
             {/* #5243: another client meanwhile — the name and the stroke of the first one go */}
             <ChosenVariant testID="sign-chosen" doc={shown} optionId={optionId} addonIds={addonIds} />
             <SignBlock
+              company={companyForPortal(store.db, store.companyName ?? "").name}
               key={e.customerId}
               defaultName={customer?.name ?? ""}
               onActive={onActive}
@@ -1305,10 +1306,10 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
 }
 
 /** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
-function LegacySign({ onSign }: { onSign: (path: string) => void }) {
+function LegacySign({ company, onSign }: { company: string | null | undefined; onSign: (path: string) => void }) {
   const [consent, setConsent] = useState(false);
   return (
-    <SignConsent value={consent} onChange={setConsent}>
+    <SignConsent company={company} value={consent} onChange={setConsent}>
       <StackBackGestureOff />
       <SignaturePad consent="est.signConsent" onConfirm={onSign} />
     </SignConsent>
@@ -1370,6 +1371,7 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
               {/* the client holds the phone: the block is in THEIR language (rule 7), as OnSiteSign's */}
               <I18nOverride lang={estimateLanguage(store.db, e)}>
                 <LegacySign
+                  company={companyForPortal(store.db, store.companyName ?? "").name}
                   key={e.customerId}
                   onSign={(path) => {
                     haptics.success();
