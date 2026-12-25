@@ -7,8 +7,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Row = Record<string, unknown>;
 const srv = { noAnswer: false, noUnit: false, rows: [] as Row[], calls: [] as { table: string; rows: Row[]; onConflict?: string }[], old: false };
 const from = (table: string) => {
-  let res: unknown = { data: [], error: null, status: 200 };
-  const c: Row = { then: (r: (v: unknown) => unknown) => Promise.resolve(res).then(r), maybeSingle: () => Promise.resolve({ data: null, error: null, status: 200 }) };
+  // the order made by this very save: a draft with nothing in it yet
+  const order = table === "purchase_orders" ? { id: "po", status: "draft", row_version: 1 } : null;
+  let res: unknown = { data: order ? [order] : [], error: null, status: 200 };
+  const c: Row = { then: (r: (v: unknown) => unknown) => Promise.resolve(res).then(r), maybeSingle: () => Promise.resolve({ data: order, error: null, status: 200 }) };
   for (const k of ["select", "eq", "is", "in", "order", "limit", "range", "update"]) c[k] = () => c;
   c.upsert = (b: Row | Row[], o?: { onConflict?: string }) => {
     const rows = Array.isArray(b) ? b : [b];
