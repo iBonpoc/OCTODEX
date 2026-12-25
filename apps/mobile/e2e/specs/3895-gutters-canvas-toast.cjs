@@ -4,7 +4,7 @@
  * above the chips nor the toolbar. When it goes the chips are back. A toolbar at a side (phone on its side) keeps the old lane — this spec
  * runs the bottom toolbar of every width. Finds things by testID; waits on what it checks.
  */
-const { canvasAt, doubleTapUntil, pastDoubleTap, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
+const { canvasAt, doubleTapUntil, pastDoubleTap, skipLength, skipAsk, sheetGone, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -30,6 +30,7 @@ exports.run = async (h) => {
   const y = b.y + b.height * 0.3;
   await stroke([b.x + b.width * 0.15, y], [b.x + b.width * 0.45, y]);
   await skipLength(p);
+  await skipAsk(p, b.x + b.width * 0.15, y + 150);
   await tid("draw-summary").waitFor({ timeout: 5000 });
   // the toolbar at the bottom here (the chips under a toast only then); a side toolbar is not this spec's
   const tb0 = await box("draw-toolbar");

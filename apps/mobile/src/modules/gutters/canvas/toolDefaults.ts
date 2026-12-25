@@ -58,7 +58,11 @@ export function resetKind(nd: NewDefaults, kind: "run" | "ds"): NewDefaults {
  * attributes (not where it stands).
  */
 export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; attrs: RunAttrs } | { kind: "ds"; attrs: DsAttrs; /** its gutter */ run?: RunAttrs }): NewDefaults {
-  if (el.kind === "run") return patchRun(ch, nd, el.attrs);
+  if (el.kind === "run") {
+    // a guard is inches of THIS gutter (#5149): never passed on unseen
+    const { guardsIn: _gi, guardType: _gt, ...looks } = el.attrs;
+    return patchRun(ch, nd, looks);
+  }
   // #4160 (code-review of the stage 0): what this one IS, not what it looks like, never goes to the next ones — an «outlet only» would
   // silently drop the pipe of every downspout drawn after it (a smaller estimate); «auto» and «Так задумано» are this one's own
   // #495 а PR-2: a rain chain too — what this one is (the next ones stay pipes; the window has no «Новые — так же» on a chain)

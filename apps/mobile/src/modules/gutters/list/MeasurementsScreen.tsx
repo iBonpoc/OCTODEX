@@ -34,6 +34,7 @@ import { asMeasurementFilter, filterMeasurements, MEASUREMENT_FILTERS, measureme
 import { MeasurementView } from "../view/ViewScreen";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { usePullRefresh } from "@/ui/pullRefresh";
+import { demoHouseName } from "../three/demoHouses";
 
 const CHIP: Record<MeasurementFilter, DictKey> = {
   all: "mod.gutters.list.f.all",
@@ -74,7 +75,8 @@ export default function MeasurementsScreen() {
   const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("mod.gutters.list.tab") }), testID: "measurements" });
   const openItem = panel.openId ? items.find((x) => x.id === panel.openId) : undefined;
   // #3028 (founder 26.11, the lists' rule #3017): who it is for by name (no «Лид:»), a draft for nobody — «Черновик» (its state says why)
-  const titleOf = (m: MeasurementItem) => m.forName ?? t("mod.gutters.list.draft");
+  // the 3D trial's set of houses goes by its names
+  const titleOf = (m: MeasurementItem) => m.forName ?? t(demoHouseName(m.id) ?? "mod.gutters.list.draft");
 
   /** П25.4: the state's chip; an estimate's — the core's own words and tone of its status */
   const statusOf = (m: MeasurementItem): CardStatus => {

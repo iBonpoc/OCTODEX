@@ -8,6 +8,7 @@
  *
  * Every proportion is of the mark's radius (`drawing.dsR + drawing.nodeR`), no size of its own (rule 1).
  */
+import { drawing } from "@octo/design-tokens";
 import { dsKindOfDs, type DsKindKey } from "./attrs";
 
 export type DsMarkKind = DsKindKey;
@@ -62,8 +63,11 @@ export function teethPoints(cx: number, cy: number, r: number): [number, number]
  * The SVG path of the mark centred at (cx, cy) with the radius r. `alongX` — the gutter runs more across than up the screen: the notches
  * of a ribbed square go on the top and the bottom, the sides the gutter does not enter (on the left and the right the gutter's own line
  * filled them — the 820 shots of #4157, the crm-review's risk); a gutter up the screen — on the left and the right.
+ * `more` — the same mark made wider by so many px on the left and on the right (#5149: «D9 · 20′» inside it): the ends keep the shape of the kind.
  */
-export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false): string {
+export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false, more: readonly [number, number] = [0, 0]): string {
+  const [mL, mR] = more;
+  if (kind === "roundPlain" && mL + mR > 0) return `M${n(cx - mL)} ${n(cy - r)}H${n(cx + mR)}a${n(r)} ${n(r)} 0 0 1 0 ${n(2 * r)}H${n(cx - mL)}a${n(r)} ${n(r)} 0 0 1 0 ${n(-2 * r)}Z`;
   if (kind === "roundPlain") return `M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
   if (kind === "chain") {
     // two half-circles joined by the straight sides, clockwise from the top of the right side
@@ -71,21 +75,36 @@ export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, 
     const h = r * CHAIN_HALF_H - w;
     return `M${n(cx + w)} ${n(cy - h)}V${n(cy + h)}a${n(w)} ${n(w)} 0 0 1 ${n(-2 * w)} 0V${n(cy - h)}a${n(w)} ${n(w)} 0 0 1 ${n(2 * w)} 0Z`;
   }
-  if (kind === "roundRibbed") return "M" + teethPoints(cx, cy, r).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
+  if (kind === "roundRibbed") return "M" + (mL + mR > 0 ? teethPoints(cx, cy, r).flatMap(([x, y]) => (Math.abs(x - cx) < 0.01 ? (y > cy ? [[n(x + mR), y], [n(x - mL), y]] : [[n(x - mL), y], [n(x + mR), y]]) : [[n(x + (x > cx ? mR : -mL)), y]])) : teethPoints(cx, cy, r)).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
   const R = r * SQUARE;
   const q = R * SQUARE_ROUND;
-  const [x0, x1, y0, y1] = [cx - R, cx + R, cy - R, cy + R];
+  const [x0, x1, y0, y1] = [cx - R - mL, cx + R + mR, cy - R, cy + R];
   const rib = kind === "rectRibbed";
   const d = R * NOTCH_DEPTH;
   const h = R * NOTCH_HALF;
+  // the notch stays on the mark when it stands aside of its point (a corner is there)
+  const nx = Math.min(Math.max(cx, x0 + q + h), x1 - q - h);
   // clockwise from the top-left: top (→), right (↓), bottom (←), left (↑); a notch in the middle of a side goes inwards
-  const top = rib && alongX ? `H${n(cx - h)}v${n(d)}h${n(2 * h)}v${n(-d)}` : "";
+  const top = rib && alongX ? `H${n(nx - h)}v${n(d)}h${n(2 * h)}v${n(-d)}` : "";
   const right = rib && !alongX ? `V${n(cy - h)}h${n(-d)}v${n(2 * h)}h${n(d)}` : "";
-  const bottom = rib && alongX ? `H${n(cx + h)}v${n(-d)}h${n(-2 * h)}v${n(d)}` : "";
+  const bottom = rib && alongX ? `H${n(nx + h)}v${n(-d)}h${n(-2 * h)}v${n(d)}` : "";
   const left = rib && !alongX ? `V${n(cy + h)}h${n(d)}v${n(-2 * h)}h${n(-d)}` : "";
   return (
     `M${n(x0 + q)} ${n(y0)}${top}H${n(x1 - q)}Q${n(x1)} ${n(y0)} ${n(x1)} ${n(y0 + q)}${right}V${n(y1 - q)}` +
     `Q${n(x1)} ${n(y1)} ${n(x1 - q)} ${n(y1)}${bottom}H${n(x0 + q)}Q${n(x0)} ${n(y1)} ${n(x0)} ${n(y1 - q)}${left}V${n(y0 + q)}` +
     `Q${n(x0)} ${n(y0)} ${n(x0 + q)} ${n(y0)}Z`
   );
+}
+
+/** the ticks of a gutter guard across a line on the screen, `share` of it from its start (DS §19а, `drawing.guardTick*`) */
+export function guardTicks(a: readonly [number, number], b: readonly [number, number], share = 1): string {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+  if (!(share > 0) || !(L > 0)) return "";
+  const ux = dx / L, uy = dy / L, h = drawing.guardTickLen / 2;
+  let d = "";
+  for (let s = drawing.guardTickStep / 2; s < L * share; s += drawing.guardTickStep) {
+    const x = a[0] + ux * s, y = a[1] + uy * s;
+    d += `M${(x - uy * h).toFixed(1)} ${(y + ux * h).toFixed(1)}L${(x + uy * h).toFixed(1)} ${(y - ux * h).toFixed(1)}`;
+  }
+  return d;
 }

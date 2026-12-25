@@ -9,7 +9,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Fab } from "@/nav/Fab";
 import { ActionBar, CardBar } from "@/ui/actionBar";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
-import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
+import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -78,19 +78,17 @@ export function ButtonsSection() {
         <View testID="showcase-btn-plate" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.plate")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="xsK" text="86′" />
-            <PlateSep />
-            <PlateStat icon="downspout" text="30′" />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
+            <PlateStat icon="downspout" text="drop 30′" color={c.drawing.part.ds} />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateNoDs")}</T>
           <SummaryPlate label="86′" onPress={press} then={{ children: <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={size.iconSm} color={c.ink} /><Icon name="downspout" s={size.iconSm} color={c.ink} /></View>, onPress: press, label: t("ds.cv.putDs") }} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="xsK" text="86′" />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press}>
-            <PlateStat icon="xsK" text="86′" />
-            <PlateSep />
-            <PlateStat icon="downspout" text="30′" />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
+            <PlateStat icon="downspout" text="drop 30′" color={c.drawing.part.ds} />
           </SummaryPlate>
         </View>
         <View testID="showcase-btn-toolbar" style={{ gap: space[2] }}>
@@ -98,7 +96,7 @@ export function ButtonsSection() {
           <Toolbar>
             <ToolButton icon="pencil" label="Line" selected onPress={press} />
             <ToolButton icon="downspout" label="Drop" selected={false} onPress={press} />
-            <ToolButton body="1" label="Floor 1" ring={c.drawing.story[0]} onPress={press} />
+            <ToolButton body="1" label="Floor 1" onPress={press} />
             <ToolButton icon="trash" label="Delete" disabled onPress={press} />
           </Toolbar>
         </View>

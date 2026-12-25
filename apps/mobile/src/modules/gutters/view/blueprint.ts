@@ -6,12 +6,14 @@
  * page: pure data — the core's attached-page shapes (features/docPages, П24.7), drawn by the core on screen and paper.
  * No prices. Sizes are tokens (drawingPrint), colours are print ink names; the storey is a word («эт 2»), never a colour.
  */
+import type { GutterRulesOverride } from "@octo/estimating-engine";
+import { dsLabelFt } from "../canvas/dsLength";
 import { partNos } from "../canvas/partNo";
 import { panelTitles } from "../draw/facade";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
-import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type P } from "../geometry";
+import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
@@ -28,6 +30,9 @@ export interface SheetStamp {
   rough: boolean;
   /** the company's format of lengths (#1092): every length on the sheet is shown in it; feet-inches when not said */
   fmt?: LenFormat;
+  /** #5149: the rules this paper's estimate is counted by — «D5 · 20′» beside each downspout, the estimate's own feet (`dsLabelFt`); {} — the
+   *  defaults; none — not said: no length is ever guessed by rules nobody named */
+  rules?: GutterRulesOverride | null;
 }
 
 export interface Sheet {
@@ -395,6 +400,10 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   const byId = new Map(geo.map((g) => [g.r.id, g]));
   const nos = partNos(d);
   const dsNo = nos.ds;
+  const dsWord = (s: DrawnDownspout, run: DrawnRun["attrs"], n: number) => {
+    const ft = stamp.rules ? dsLabelFt(s, run, stamp.rules) : 0;
+    return ft > 0 ? t("mod.gutters.dsLen", { n, len: fmtLen(ft * 12, stamp.fmt) }) : t("mod.gutters.ds", { n });
+  };
   d.downspouts.forEach((s, i) => {
     const g = byId.get(s.runId);
     if (!g) return;
@@ -424,7 +433,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
       items.push({ t: "c", cx: r1(p[0]), cy: r1(p[1]), r: dsR, sw, fill: "paper" });
     }
     // #4159: the canvas's numbers (canvas/partNo.ts)
-    const name = outlet ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : t("mod.gutters.ds", { n: dsNo.get(s.id) ?? i + 1 });
+    const name = outlet ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : dsWord(s, g.r.attrs, dsNo.get(s.id) ?? i + 1);
     const off = dsR + DP.fontSm;
     let q: [number, number] = [p[0] - g.out[0] * off, p[1] - g.out[1] * off];
     for (const along of [0, 1, -1, 2, -2]) {

@@ -38,7 +38,8 @@ import { DENOM, fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import { storyOf } from "../canvas/scene";
 import { FACADES, facadeKey, isFacade, type Facade } from "./facade";
 import { dsLengthLine } from "../canvas/dsLength";
-import { resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
+import { guardShare, runWork } from "../canvas/partKind";
+import { GUARD_CHOICES, resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
 import { ELBOW_ANGLES, offsetRest, offsetRow, offsetsPatch, offsetStylesOf, rectElbowAngle, rectElbowPatch, roundElbow, roundElbowPatch, roundElbowRest, type OffsetStyle } from "../canvas/fittingRows";
 import { drawnLengthIn, type CornerChoice, type DrawnDownspout, type DrawnRun, type FoundCorner } from "../geometry";
 
@@ -75,6 +76,18 @@ function FacadePick({ a, set }: { a: RunAttrs; set: (p: Partial<RunAttrs>) => vo
   const { t } = useI18n();
   const items: PickerItem<Facade | "none">[] = [{ key: "none", label: t("mod.gutters.side.none"), top: true }, ...FACADES.map((f) => ({ key: f, label: t(facadeKey(f)) }))];
   return <Choice label={t("mod.gutters.side.label")} testID="attr-facade" items={items} value={isFacade(a.facade) ? a.facade : "none"} onChange={(v) => set({ facade: v === "none" ? undefined : v })} />;
+}
+
+/** #5149, spec 73 §4.1: the guard of this gutter — «Нет» and the seven kinds by their English names (#2979); picked — «Поставить на все gutters» under it */
+function GuardPick({ kind, onGuard, onAll }: { kind: string | null; onGuard: (kind: string | null) => void; onAll?: (kind: string) => void }) {
+  const { t } = useI18n();
+  const items: PickerItem<string>[] = [{ key: "none", label: t("mod.gutters.guard.none"), top: true }, ...GUARD_CHOICES.map((g) => ({ key: g, label: t(`mod.gutters.guard.k.${g}`) }))];
+  return (
+    <>
+      <Choice label={t("mod.gutters.guard.label")} testID="attr-guard" items={items} value={kind ?? "none"} onChange={(v) => onGuard(v === "none" ? null : v)} />
+      {kind && onAll ? <ActionRow testID="attr-guard-all" icon="guard" label={t("mod.gutters.guard.all")} onPress={() => onAll(kind)} /> : null}
+    </>
+  );
 }
 
 /** what left and right are counted from (design review #4419 №1: «Gutter end · L / R» of the same window is another thing) */
@@ -188,8 +201,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends, noSize, scope,
-}: { /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4402: the size is asked above (a new drawing's question «Какой размер, дюймов?») — no size field here */ noSize?: boolean; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends, noSize, scope, onGuard, onGuardAll,
+}: { /** #5149 (the founder since November; spec 73 §4.1): the gutter guard on this gutter, null — none */ onGuard?: (kind: string | null) => void; /** the same guard on every gutter; none — every one has it already */ onGuardAll?: (kind: string) => void; /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4402: the size is asked above (a new drawing's question «Какой размер, дюймов?») — no size field here */ noSize?: boolean; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -220,6 +233,7 @@ export function RunAttrsView({
           </FieldRow>
           <FacadeHint />
           {MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />}
+          {onGuard && runWork(run) !== "remove" ? <GuardPick kind={guardShare(run) ? a.guardType ?? GUARD_CHOICES[0] : null} onGuard={onGuard} onAll={onGuardAll} /> : null}
           <View testID="attr-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
           {/* #4100: «Gutter end · L/R ›» — the transitions of the window, beside «Сменить вид ›» (design review #4100 №1), one group */}
           {ends?.length ? (

@@ -62,10 +62,10 @@ exports.run = async (h) => {
         .filter((r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < top - 1 || r.bottom > box.bottom + 1).length;
     });
     h.expect(out === 0, `${side} on top: the whole drawing is on the canvas, labels too (${out} out)`);
-    // #4246: the labels are laid out on the screen the turned canvas shows — none hides by the edge with room for it: both lengths, the angle
+    // #4246: the labels are laid out on the screen the turned canvas shows — none hides by the edge with room for it: both lengths
     const shown = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.id.replace(/^lbl-/, "").split(":")[0]).sort().join(","));
     const n = (k) => shown.split(",").filter((x) => x === k).length;
-    h.expect(n("len") === 2 && n("corner") === 1, `${side} on top: both lengths and the angle are written (${shown})`);
+    h.expect(n("len") === 2 && n("corner") === 0, `${side} on top: both lengths are written; the right angle nobody holds is not (#5149) (${shown})`);
     // #4248: every length outside from the house (on its face line's side, DS §3.4) even by the edge; a downspout's word by its mark across
     // the gutter (outside first, taken — the other side), not past the end. The L is upright or level at every side: the thin side of a line's box is across it
     const wrong = await p.evaluate(() => {

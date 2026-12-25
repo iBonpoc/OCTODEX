@@ -34,12 +34,15 @@ describe("labels never overlap", () => {
     const [l] = layoutLabels([{ id: "x", a: [50, 200], b: [350, 200], w: 40, h: 16, priority: 1 }], { w: 400, h: 400 }, 4);
     expect(Math.abs(l!.y - 200)).toBeGreaterThanOrEqual(8 + 4);
   });
-  it("the canvas: with MORE THAN ONE storey a run's label carries its storey (О3: colour + word); with one it is just the length (#1275)", () => {
+  it("the canvas: with MORE THAN ONE storey a run's label carries its storey (О3: colour + word); a drawing of the 1st storey alone is just the length (#1275)", () => {
     const run = (id: string, y: number, story: number) => ({ id, a: [0, y] as [number, number], b: [150, y] as [number, number], attrs: { story } as never });
     const two = buildScene({ runs: [run("r1", 0, 1), run("r2", 300, 2)], downspouts: [] }, { ...opts(), view: fitView([[0, 0], [150, 300]], { w: 390, h: 700 }, 24), lenWithStory: true });
-    expect(two.labels.map((l) => l.text).sort()).toEqual(["12′ 6″ · эт 1", "12′ 6″ · эт 2"]);
-    const one = buildScene({ runs: [run("r", 0, 2)], downspouts: [] }, { ...opts(), view: fitView([[0, 0], [150, 0]], { w: 390, h: 700 }, 24), lenWithStory: true });
+    expect(two.labels.map((l) => l.text).sort()).toEqual(["12′ 6″", "12′ 6″ · эт 2"]);
+    const one = buildScene({ runs: [run("r", 0, 1)], downspouts: [] }, { ...opts(), view: fitView([[0, 0], [150, 0]], { w: 390, h: 700 }, 24), lenWithStory: true });
     expect(one.labels.map((l) => l.text)).toEqual(["12′ 6″"]);
+    // #5149: the colour is the part's now, so the word alone says the 2nd storey — also when the whole drawing is there
+    const up = buildScene({ runs: [run("r", 0, 2)], downspouts: [] }, { ...opts(), view: fitView([[0, 0], [150, 0]], { w: 390, h: 700 }, 24), lenWithStory: true });
+    expect(up.labels.map((l) => l.text)).toEqual(["12′ 6″ · эт 2"]);
   });
   it("keepAll (bench): all 150 labels are drawn", () => {
     const { drawing, marks } = benchDrawing();

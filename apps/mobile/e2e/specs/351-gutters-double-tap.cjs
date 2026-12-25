@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool } = require("../gutters.cjs");
+const { skipLength, skipAsk, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -43,7 +43,7 @@ exports.run = async (h) => {
 
   await stroke([x0, y], [x1, y]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 1, KEY, { timeout: 8000 });
-  await pastDoubleTap(p);
+  await skipAsk(p, x0, y + 150);
 
   // — a gutter: a single tap picks (and opens nothing), the second one opens its properties
   const mid = [(x0 + x1) / 2, y];
@@ -125,8 +125,8 @@ exports.run = async (h) => {
   // the toast's «Отменить» arms after `motion.doubleTapMs` (a second tap of a double tap never undoes): pressed once it is armed
   const armedAt = await p.evaluate(() => performance.now());
   await p.waitForFunction((t0) => performance.now() - t0 > 400, armedAt, { polling: 50 });
-  // the window's own «Удалить» / «Поставить» toasts (#3443) can still stand: the newest is the 🗑's
-  await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).last().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
+  // the window's own «Удалить» / «Поставить» toasts (#3443) can still stand: the newest is on top, the 🗑's
+  await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).first().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 }).catch(() => h.expect(false, "«Отменить»: the cap is back"));
 
   // «Gutter end · L/R» rows live in the picked gutter's window (the column from 820; on the phone a double tap on the gutter opens it)

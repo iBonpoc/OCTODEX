@@ -10,20 +10,16 @@ import { component, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 
-/** an icon and its figure — «86′», «3 · 30′» */
-export function PlateStat({ icon, text }: { icon: IconKey; text: string }) {
+/** an icon and its figure — «86′», «3 · 30′». `color` — a drawing's part (`drawing.part`): the plate is then the drawing's legend, the icon and the word in
+ *  the colour of what they name (#5149) */
+export function PlateStat({ icon, text, color }: { icon: IconKey; text: string; color?: string }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-      <Icon name={icon} s={sizes.iconSm} color={c.ink} />
-      <T v="caption" w="semibold">{text}</T>
+      <Icon name={icon} s={sizes.iconSm} color={color ?? c.ink} />
+      <T v="caption" w="semibold" {...(color ? { style: { color } } : {})}>{text}</T>
     </View>
   );
-}
-
-/** the quiet dot between two stats */
-export function PlateSep() {
-  return <T v="caption" tone="mut">·</T>;
 }
 
 export function SummaryPlate({
@@ -35,7 +31,7 @@ export function SummaryPlate({
   then,
   alert,
 }: {
-  /** the stats: `PlateStat`s with `PlateSep`s, or one line of words */
+  /** the stats: `PlateStat`s, or one line of words */
   children?: ReactNode;
   /** the press on the stats (the measurement's «Просмотр»); none — a plain readout */
   onPress?: () => void;
@@ -56,7 +52,7 @@ export function SummaryPlate({
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
       {children ? (
       <Press
@@ -67,7 +63,7 @@ export function SummaryPlate({
         visibleHeight={h}
         accessibilityRole={onPress ? "button" : "text"}
         accessibilityLabel={label}
-        containerStyle={{ flexShrink: 1 }}
+        containerStyle={{ flexShrink: 1, minWidth: 0 }}
         style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[2], paddingHorizontal: space[3] }}
       >
         {children}
@@ -93,10 +89,12 @@ export function SummaryPlate({
           visibleHeight={h}
           accessibilityRole="button"
           accessibilityLabel={alert.label ?? alert.text}
+          // always whole (#5149): the words before it give way, not «Проверить N»
+          containerStyle={{ flexShrink: 0 }}
           style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[1], paddingRight: space[3], paddingLeft: children ? space[1] : space[3] }}
         >
           <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
-          <T v="caption" w="semibold" tone="warn">{alert.text}</T>
+          <T v="caption" w="semibold" tone="warn" numberOfLines={1}>{alert.text}</T>
         </Press>
       ) : null}
     </View>
