@@ -3,7 +3,7 @@
  * contract's invoices (contractInvoice.ts) read the same rule without importing each other.
  */
 import { changeOrderFloorCents, contractStatement, sumCents } from "@octo/estimating-engine";
-import type { DB, ID, Invoice, Job } from "@/data/types";
+import type { CreditNote, DB, ID, Invoice, Job } from "@/data/types";
 import type { DictKey } from "@/i18n";
 
 /** #1193 п.1: an invoice of the contract — deposit, progress or final (no kind: an older final); a standalone or
@@ -130,7 +130,7 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
 
 /** what became of the job's credit (`moneyBack`): given back to the client (done or on its way), put on an invoice outside the job's sum, come from
  *  another job's note, still to give back; `next` — for all of the last the office chose «в следующий счёт» */
-export type MoneyBack = { returnedCents: number; outCents: number; inCents: number; openCents: number; next: boolean };
+export type MoneyBack = { returnedCents: number; /** #5161: of `returnedCents` — sent by Stripe; absent — not known for some note */ sentCents?: number; outCents: number; inCents: number; openCents: number; next: boolean };
 
 /**
  * #5161: the job's credit by what became of it: the sum − paid + returned + out − in = left to pay − left to give back. A note put on this job's own
@@ -155,13 +155,28 @@ export function moneyBack(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, e
   const open = notes.map((n) => ({ n, left: sumCents([n.amountCents, -n.refundedCents, -n.appliedCents]) })).filter((x) => x.left > 0);
   const openCents = sumCents([coming, ...open.map((x) => x.left)]);
   if (inCents < 0 || sumCents([returnedCents, outCents, -inCents, openCents]) !== -jobMoney(d, job, extra).credit) return null;
-  return { returnedCents, outCents, inCents, openCents, next: coming === 0 && open.length > 0 && open.every((x) => x.n.autoCredit) };
+  const sent = sentOf(notes);
+  return { returnedCents, ...(sent === undefined ? {} : { sentCents: sent }), outCents, inCents, openCents, next: coming === 0 && open.length > 0 && open.every((x) => x.n.autoCredit) };
+}
+
+/** #5161: Σ of the refunds sent by Stripe — only when it is known for every note that has a refund */
+const sentOf = (notes: readonly Pick<CreditNote, "refundedCents" | "refundSentCents">[]): number | undefined =>
+  notes.every((n) => n.refundedCents === 0 || n.refundSentCents !== undefined) ? sumCents(notes.map((n) => Math.min(n.refundSentCents ?? 0, n.refundedCents))) : undefined;
+
+/** #5161: one note's money as `moneyBack` says the job's — for its card, its document, its message */
+export function noteBack(n: Pick<CreditNote, "amountCents" | "refundedCents" | "appliedCents" | "autoCredit" | "refundSentCents">): MoneyBack {
+  const sent = sentOf([n]);
+  const openCents = Math.max(0, sumCents([n.amountCents, -n.refundedCents, -n.appliedCents]));
+  return { returnedCents: n.refundedCents, ...(sent === undefined ? {} : { sentCents: sent }), outCents: 0, inCents: 0, openCents, next: n.autoCredit };
 }
 
 /** the lines of what is already done with the credit, in the reader's words; what is still to give back is the caller's last line */
 export function backRows(b: MoneyBack, reader: "client" | "office"): { word: DictKey; cents: number }[] {
   const rows: { word: DictKey; cents: number }[] = [
-    { word: `c5161.back.${reader}`, cents: b.returnedCents },
+    // #5161: known what went by Stripe — «отдали» and «отправили» apart (Stripe never tells the money arrived); else one line
+    ...(b.sentCents === undefined
+      ? [{ word: `c5161.back.${reader}` as const, cents: b.returnedCents }]
+      : [{ word: `c5161.gave.${reader}` as const, cents: sumCents([b.returnedCents, -b.sentCents]) }, { word: `c5161.sent.${reader}` as const, cents: b.sentCents }]),
     { word: "c5161.movedOut", cents: b.outCents },
     { word: "c5161.movedIn", cents: b.inCents },
   ];

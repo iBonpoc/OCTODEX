@@ -11,7 +11,7 @@ import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal"
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditIdleDays, creditLeft, creditState } from "@/features/payments/creditNote";
 import { useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -584,14 +584,11 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
                 testID={`client-cn-${n.id}`}
                 lead={{ icon: "receipt" }}
                 title={`${t("cn.title")} ${n.number}`}
-                subtitle={
-                  n.status === "open"
-                    ? t("cn.clientCredit", { amount: moneyWhole(creditLeft(n)), n: Math.max(0, Math.floor((Date.now() - Date.parse(n.createdAt)) / 86_400_000)) })
-                    : day(n.createdAt)
-                }
+                // #5161: the title and the sum are not said again; a note that moved today says no days
+                subtitle={n.status !== "open" ? day(n.createdAt) : ((d) => (d > 0 ? t(n.autoCredit ? "cn.age" : "cn.clientCredit", { n: d }) : undefined))(creditIdleDays(db, n))}
                 figureRight
                 value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
-                status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                status={((c) => ({ status: c.name, label: t(c.label) }))(creditState(db, n))}
                 onPress={() => router.push(`/credit-note/${n.id}`)}
               />
             ))}

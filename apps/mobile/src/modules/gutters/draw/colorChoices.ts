@@ -8,7 +8,7 @@ import { MILL_ONLY, withCurrent } from "../canvas/attrs";
 import { colorHex } from "../colorHex";
 
 type Stock = { material: string; finish?: "mill" | "painted"; color?: string };
-const isBare = (s: Stock) => (s.finish ?? (s.color ? "painted" : "mill")) === "mill";
+export const isBare = (s: Stock) => (s.finish ?? (s.color ? "painted" : "mill")) === "mill";
 
 export function colorChoices(a: Stock, palette: readonly string[], words: { asRun: (c: string) => string; mill: string; notOffered: string; color: (c: string) => string }, run?: Stock): { value: string; colors: ColorChoice<string>[] } {
   const list = withCurrent(palette as string[], a.color);

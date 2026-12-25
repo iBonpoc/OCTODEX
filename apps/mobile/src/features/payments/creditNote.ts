@@ -6,8 +6,10 @@
  */
 import { paidAtIn } from "@/features/invoicePaidAt";
 import { creditApplyLimit, creditNoteRemaining, creditRefundLimit, invoiceOwes, sumCents } from "@octo/estimating-engine";
-import type { CreditApplication, CreditNote, Invoice, Payment } from "@/data/types";
-import { mayRefund, refundable } from "./refund";
+import type { CreditApplication, CreditNote, CreditRefund, Invoice, Payment, PaymentMethod } from "@/data/types";
+import type { DictKey } from "@/i18n";
+import { backRows, noteBack } from "@/features/contractKind";
+import { mayRefund, refundable, viaStripe } from "./refund";
 
 export type CreditNoteError =
   | "credit_note_closed" | "credit_note_above_remaining" | "credit_note_other_client" | "credit_note_other_job"
@@ -40,6 +42,97 @@ export const mayRefundCredit = mayRefund;
 
 /** what is left of a credit note to refund or credit */
 export const creditLeft = (n: Pick<CreditNote, "amountCents" | "refundedCents" | "appliedCents">): number => creditNoteRemaining(n).remainingCents;
+
+/** #5161: the note's status in words; `failed` — a refund by it did not go through (`creditState` reads that) */
+export function creditChip(n: Pick<CreditNote, "status" | "autoCredit" | "payBack" | "refundedCents" | "appliedCents">, failed = false): { name: "ok" | "bad" | "info" | "warn"; label: DictKey } {
+  if (n.status !== "open") return { name: "ok", label: n.refundedCents === 0 && n.appliedCents > 0 ? "c5161.st.applied" : "cn.st.closed" };
+  if (failed) return { name: "bad", label: "cn.st.failedHead" };
+  if (n.autoCredit) return { name: "info", label: "c5161.st.next" };
+  return { name: "warn", label: n.payBack ? "c5161.st.payBack" : "cn.st.waiting" };
+}
+
+type Moved = { notices?: readonly { kind: string; creditNoteId?: string; at: string }[]; creditRefunds?: readonly CreditRefund[]; creditApplications?: readonly CreditApplication[] };
+
+/** #5161: the status of a note — one helper of its card, the job, the client card and «Требует внимания». A refund that did not go
+ *  through counts until the office answers it: another refund after the notice, or «to the next invoice» (a failure takes that choice off,
+ *  so a standing one was made after it) */
+export function creditState(db: Moved, n: CreditNote): ReturnType<typeof creditChip> & { failed: boolean } {
+  const told = (db.notices ?? []).filter((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId === n.id).map((x) => Date.parse(x.at));
+  const failed = n.status === "open" && !n.autoCredit && told.length > 0 && !(db.creditRefunds ?? []).some((r) => r.creditNoteId === n.id && Date.parse(r.at) > Math.max(...told));
+  return { ...creditChip(n, failed), failed };
+}
+
+/** #5161: the note's last move — its birth, a refund or a credit: «N дн. без движения» counts from it */
+export function creditLastMove(db: Moved, n: Pick<CreditNote, "id" | "createdAt">): string {
+  return [
+    ...(db.creditRefunds ?? []).filter((r) => r.creditNoteId === n.id).map((r) => r.at),
+    ...(db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id).map((a) => a.createdAt),
+  ].reduce((m, at) => (Date.parse(at) > Date.parse(m) ? at : m), n.createdAt);
+}
+/** whole days since the last move */
+export const creditIdleDays = (db: Moved, n: Pick<CreditNote, "id" | "createdAt">, now: number = Date.now()): number =>
+  Math.max(0, Math.floor((now - Date.parse(creditLastMove(db, n))) / 86_400_000));
+
+/**
+ * What an open note offers. `main` — the main step: «Зачесть в INV-…» when the client has an open invoice, else «Вернуть», else «в
+ * следующий счёт». #5161, «вернём деньгами»: the main step is only the refund; no right or no payment to refund by — no button, `why`
+ * says it; the credit is then in «⋯» (`menu`: the invoice's number or «next»). `chooses` — there is anything to choose at all
+ */
+export function creditChoiceOf(
+  db: Parameters<typeof creditRefundSources>[0] & Parameters<typeof creditApplyTargets>[0],
+  n: CreditNote | undefined,
+  who: { canCredit: boolean; canRefund: boolean },
+): { chooses: boolean; main: string | null; why?: DictKey; menu?: string } {
+  if (!n || n.status !== "open" || !(creditLeft(n) > 0)) return { chooses: false, main: null };
+  const targets = who.canCredit ? creditApplyTargets(db, n) : [];
+  const credit = who.canCredit && (targets.length > 0 || !n.autoCredit);
+  const refund = who.canRefund && creditRefundSources(db, n).length > 0;
+  const chooses = credit || refund;
+  const invoice = targets[0]?.invoice.number;
+  if (n.payBack)
+    return { chooses, main: refund ? "refund" : null, ...(refund ? {} : { why: who.canRefund ? "c5161.noSource" : "cn.refundWho" }), ...(credit ? { menu: invoice ?? "next" } : {}) };
+  return { chooses, main: invoice ? invoice : refund ? "refund" : credit ? "next" : null };
+}
+
+/** #5161: the lines of the note's card: each refund and each credit; rows that are not here or do not give the note's sums — the note's
+ *  own sums (the same words as everywhere, `backRows`). Together with what is left they are the note's amount */
+export function noteMoves(
+  db: { creditRefunds?: CreditRefund[]; creditApplications?: CreditApplication[] },
+  n: CreditNote,
+): {
+  refunds: ({ kind: "refund" } & CreditRefund | { kind: "sum"; word: DictKey; amountCents: number })[];
+  applied: (Partial<CreditApplication> & { amountCents: number })[];
+} {
+  const rows = (db.creditRefunds ?? []).filter((r) => r.creditNoteId === n.id).sort((a, b) => a.at.localeCompare(b.at));
+  const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
+  return {
+    refunds: sumCents(rows.map((r) => r.amountCents)) === n.refundedCents
+      ? rows.map((r) => ({ kind: "refund" as const, ...r }))
+      : backRows(noteBack(n), "office").map((x) => ({ kind: "sum" as const, word: x.word, amountCents: x.cents })),
+    applied: sumCents(apps.map((a) => a.amountCents)) === n.appliedCents ? apps : n.appliedCents > 0 ? [{ amountCents: n.appliedCents }] : [],
+  };
+}
+
+const HANDED: Partial<Record<PaymentMethod, DictKey>> = { cash: "c5161.row.cash", check: "c5161.row.check", zelle: "c5161.row.zelle", card: "c5161.row.card", ach: "c5161.row.ach" };
+/** #5161: a refund's row in words: «Отдали наличными» / «Отправили на карту» */
+export function refundRowTitle(r: Pick<CreditRefund, "method" | "sent">, wayName: string, t: (k: DictKey, p?: Record<string, string>) => string): string {
+  if (r.sent) return t(r.method === "ach" ? "c5161.row.sentAch" : "c5161.row.sentCard");
+  const k = HANDED[r.method];
+  return k ? t(k) : t("c5161.row.other", { way: wayName });
+}
+
+/** #5161: «give it back as money» in the demo — the server's rules (credit_note_pay_back) */
+export function setPayBack(
+  notes: CreditNote[],
+  creditNoteId: string,
+  on: boolean,
+  who: { mode: "cloud" | "demo"; serverRole?: string | null; appRole?: string },
+): { ok: true; creditNotes: CreditNote[] } | { ok: false; error: CreditNoteError } {
+  const n = notes.find((x) => x.id === creditNoteId);
+  if (who.mode !== "demo" || !mayCredit(who.serverRole, who.mode, who.appRole) || !n) return { ok: false, error: "not_allowed" };
+  if (on && n.status !== "open") return { ok: false, error: "credit_note_closed" };
+  return { ok: true, creditNotes: notes.map((x) => (x.id === n.id ? { ...x, payBack: on, autoCredit: x.autoCredit && !on } : x)) };
+}
 
 /** the payments of the credit note's job a refund may go back by (its invoices'), with the most each may give back */
 export function creditRefundSources(
@@ -77,12 +170,13 @@ const sync = (n: CreditNote, refunded: number, applied: number): CreditNote => {
 
 /** The demo's «Вернуть» by a credit note — the server's rules: the payment's money goes back, the invoice stays paid. */
 export function applyCreditRefund(
-  db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[] },
+  db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[]; creditRefunds?: CreditRefund[] },
   creditNoteId: string,
   paymentId: string,
   amountCents: number,
   who: { mode: "cloud" | "demo"; serverRole?: string | null; appRole?: string },
-): { ok: true; payments: Payment[]; creditNotes: CreditNote[] } | { ok: false; error: CreditNoteError } {
+  rec: { id: string; at: string; by?: string } = { id: `cr-${creditNoteId}-${(db.creditRefunds ?? []).length + 1}`, at: new Date().toISOString() },
+): { ok: true; payments: Payment[]; creditNotes: CreditNote[]; creditRefunds: CreditRefund[] } | { ok: false; error: CreditNoteError } {
   if (who.mode !== "demo" || !mayRefund(who.serverRole, who.mode, who.appRole)) return { ok: false, error: "not_allowed" };
   const n = (db.creditNotes ?? []).find((x) => x.id === creditNoteId);
   if (!n) return { ok: false, error: "not_allowed" };
@@ -102,10 +196,21 @@ export function applyCreditRefund(
   const payments = net > 0
     ? db.payments.map((x) => (x.id === p.id ? { ...x, amountCents: net, refundedCents: sumCents([x.refundedCents ?? 0, amountCents]) } : x))
     : db.payments.filter((x) => x.id !== p.id);
+  const sent = viaStripe(p);
+  // #5161: what was sent — known only if it was known before (an older note with a refund stays «not known»)
+  const before = n.refundSentCents ?? (n.refundedCents === 0 ? 0 : undefined);
+  const refunded = (x: CreditNote): CreditNote => ({
+    ...sync(x, sumCents([x.refundedCents, amountCents]), x.appliedCents),
+    ...(before === undefined ? {} : { refundSentCents: sumCents([before, sent ? amountCents : 0]) }),
+  });
   return {
     ok: true,
     payments,
-    creditNotes: (db.creditNotes ?? []).map((x) => (x.id === n.id ? sync(x, sumCents([x.refundedCents, amountCents]), x.appliedCents) : x)),
+    creditNotes: (db.creditNotes ?? []).map((x) => (x.id === n.id ? refunded(x) : x)),
+    creditRefunds: [
+      ...(db.creditRefunds ?? []),
+      { id: rec.id, creditNoteId: n.id, amountCents, method: p.method, ...(p.methodLabel ? { methodLabel: p.methodLabel } : {}), sent, at: rec.at, ...(rec.by ? { createdBy: rec.by } : {}) },
+    ],
   };
 }
 

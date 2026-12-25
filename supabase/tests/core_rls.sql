@@ -1709,8 +1709,8 @@ end $$;
 do $$ begin
   perform tst.ok(
     (select array_agg(k order by k) from jsonb_object_keys(public.portal_estimate('tok_lang_0123456789abcdef')) k)
-    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways') x),
-    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858), nothing else');
+    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways' union all select 'credit_notes_total') x),
+    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858) + credit_notes_total (T798), nothing else');
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
@@ -4106,7 +4106,7 @@ begin
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
                         'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
                         'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'credit_note_apply(uuid,uuid,bigint)',
-                        'credit_note_auto(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
+                        'credit_note_auto(uuid,boolean)', 'credit_note_pay_back(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
                         'portal_decline_change_order(text,text)', 'revoke_change_order_link(uuid)', 'send_change_order(uuid)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
@@ -21150,9 +21150,9 @@ select public.change_order_approve(tst.co_id('508', 'a2'), 'manual', null, false
 reset role;
 select billed_invoice_id as t505_co1 from public.change_orders where id = tst.co_id('508', 'a1') \gset
 select billed_invoice_id as t505_co2 from public.change_orders where id = tst.co_id('508', 'a2') \gset
--- #3866: titled «Extra work #1 to estimate EST-…» in the client's language (the company's en here), not «CO-0001»
-select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'Extra work #1 to estimate ' || (select number from public.estimates where id = tst.co_id('508', '51'))) from public.invoices where id = :'t505_co1'),
-              'T505 С7а the change order''s own invoice: progress, sent, $450.00, «Extra work #1 to estimate EST-…»');
+-- #3866: titled «Change order #1 to estimate EST-…» in the client's language (the company's en here), not «CO-0001»
+select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'Change order #1 to estimate ' || (select number from public.estimates where id = tst.co_id('508', '51'))) from public.invoices where id = :'t505_co1'),
+              'T505 С7а the change order''s own invoice: progress, sent, $450.00, «Change order #1 to estimate EST-…»');
 select tst.ok((select (total_cents, revision, payment_status) = (108000::bigint, 1, 'paid') from public.invoices where id = :'t505_fin'),
               'T505 С7а the paid final is not changed');
 select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('508', '31')) = 163000, 'T505 the contract $1,630.00');
@@ -22649,7 +22649,7 @@ reset role;
 select tst.ok((select total_cents from public.invoices where id = :'t597_fin') = 108000, 'T597 the final the client is paying is not changed');
 rollback;
 -- T598 (С17): the company's terms Net 15, the client speaks Spanish and has an email; the final paid in full → the new
--- invoice is due the day of approval + 15, titled «Trabajo adicional n.º 1 del presupuesto EST-…», its letter queued in es.
+-- invoice is due the day of approval + 15, titled «Orden de cambio n.º 1 del presupuesto EST-…», its letter queued in es.
 begin;
 select tst.co_fix('598', true, 120000);
 update public.companies set payment_settings = coalesce(payment_settings, '{}') || '{"invoice_due_days": 15}', timezone = 'America/Los_Angeles'
@@ -22666,7 +22666,7 @@ select tst.ok((select i.due_date from public.invoices i join public.change_order
               = (now() at time zone 'America/Los_Angeles')::date + 15,
               'T598 Net 15: due the day of approval + 15 days');
 select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('598', 'a1'))
-              = 'Trabajo adicional n.º 1 del presupuesto ' || (select number from public.estimates where id = tst.co_id('598', '51')),
+              = 'Orden de cambio n.º 1 del presupuesto ' || (select number from public.estimates where id = tst.co_id('598', '51')),
               'T598 the title in the client''s language, not «CO-0001»');
 select tst.ok((select (o.kind, o.lang, o.status, o.estimate_id is null and o.requested_by is null)::text from public.email_outbox o
                 where o.change_order_id = tst.co_id('598', 'a1')
@@ -22686,7 +22686,7 @@ select public.change_order_save(tst.co_id('599', 'a1'), tst.co_id('599', '31'), 
 select public.change_order_approve(tst.co_id('599', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('599', 'a1')), tst.co_ver(tst.co_id('599', 'a1')));
 reset role;
 select tst.ok((select (i.due_date = (now() at time zone 'America/Los_Angeles')::date, i.status, i.sent_at is not null,
-                       i.title = 'Extra work #1 to estimate ' || (select number from public.estimates where id = tst.co_id('599', '51')))::text
+                       i.title = 'Change order #1 to estimate ' || (select number from public.estimates where id = tst.co_id('599', '51')))::text
                  from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('599', 'a1'))
               = '(t,sent,t,t)',
               'T599 junk terms: due the same day; sent; titled in English');
@@ -22695,6 +22695,7 @@ select tst.ok((select status from public.email_outbox where change_order_id = ts
 rollback;
 -- T600 (Р2 + Ф5): a job of its own lines (no estimate), the final paid in full: the new invoice «Extra work #1» (no
 -- estimate number), the outbox row without an estimate; the office sees the row, a tech does not (as the signed copy).
+-- (#5161: titled «Change order #1» since 20261226260000)
 begin;
 select tst.co_fix('600', false, 100000);
 select tst.co_inv('600', 'final', 100000, 100000);
@@ -22706,8 +22707,8 @@ select tst.ok((select count(*) from public.email_outbox where change_order_id = 
 reset role; select tst.co_as('600', '13'); set role authenticated;
 select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1')) = 0, 'T600 a tech does not see the outbox');
 reset role;
-select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('600', 'a1')) = 'Extra work #1',
-              'T600 a job without an estimate: «Extra work #1»');
+select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('600', 'a1')) = 'Change order #1',
+              'T600 a job without an estimate: «Change order #1»');
 rollback;
 -- T601 (security-check): the client signs on /p/ (anon) — the final paid in full: a new invoice and one letter, no employee
 -- in it (requested_by null); the page's answer carries no invoice id or mail status; a second change order of the same
@@ -22728,7 +22729,7 @@ reset role; set role anon;
 select public.portal_change_order(:'t601_tok') -> 'invoice' as t601_inv \gset
 reset role;
 select tst.ok((:'t601_inv'::jsonb ->> 'total_cents')::bigint = 45000 and (:'t601_inv'::jsonb ->> 'paid')::boolean = false
-              and (:'t601_inv'::jsonb ->> 'title') like 'Extra work #1 to estimate %'
+              and (:'t601_inv'::jsonb ->> 'title') like 'Change order #1 to estimate %'
               and (:'t601_inv'::jsonb ->> 'pay_token') = repeat('k', 40),
               'T601 /p/ of the change order: its new invoice and where to pay it');
 -- the estimate's link revoked: the invoice is shown, no way to pay it there; paid: paid, no link; void: no invoice at all
@@ -25677,8 +25678,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its eight keys');
+              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_applied_cents', 'credit_notes_applied_out_cents', 'credit_notes_cents', 'credit_notes_left_next', 'credit_notes_left_pay_back', 'credit_notes_refunded_cents', 'credit_notes_sent_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its fourteen keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
   'T4918 company_today is the company''s day');
@@ -28987,5 +28988,186 @@ select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '86'), ts
 reset role; reset request.jwt.claim.sub;
 rollback;
 \echo 'T797 a visit''s payment is refused in words; a technician pays an invoice of the job with his visit ok'
+
+-- ================================================================ T798 (20261226260000, #5161 part 3; spec 82 §15.9а): the money given back in parts
+-- 1) handed over and sent by Stripe are told apart; a refund that did not go through asks for the money back; who sets the mark.
+begin;
+select tst.co_fix('798', true, 100000);
+select tst.co_inv('798', 'final', 100000, 40000) as t798_f \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, stripe_payment_intent_id) values
+  (tst.co_id('798', 'd1'), tst.co_id('798', '01'), :'t798_f', tst.co_id('798', '21'), 'card', 60000, 'succeeded', 'stripe:pi_T798', 'pi_T798');
+insert into public.stripe_accounts (company_id, account_id) values (tst.co_id('798', '01'), 'acct_T798');
+select id as t798_cash from public.payments where invoice_id = :'t798_f' and method = 'cash' \gset
+create function tst.t798(p_cn uuid) returns text language sql stable security definer set search_path = '' as $$
+  select (refunded_cents, refund_sent_cents, amount_cents - refunded_cents - applied_cents, status, auto_credit, pay_back)::text from public.credit_notes where id = p_cn;
+$$;
+grant execute on function tst.t798(uuid) to anon, authenticated;
+select tst.co_as('798', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('798', 'a1'), tst.co_id('798', '31'), tst.co_doc(tst.co_line('a', '1', -30000)), 'Took off a line', -30000);
+select public.send_change_order(tst.co_id('798', 'a1')) ->> 'token' as t798_tok \gset
+select public.change_order_approve(tst.co_id('798', 'a1'), 'manual', null, false, -30000, tst.co_ver(tst.co_id('798', 'a1'))) ->> 'credit_note_id' as t798_cn \gset
+reset role;
+select tst.ok(tst.t798(:'t798_cn') = '(0,0,30000,open,f,f)', 'T798 a new note: nothing given back, no choice made');
+select tst.co_as('798', '11'); set role authenticated;
+select (public.credit_note_refund(:'t798_cn', :'t798_cash', 3000, 'x', 'key-t798-0001') -> 'credit_note')::text as t798_j \gset
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t798(:'t798_cn') = '(3000,0,27000,open,f,f)', 'T798 $30.00 in cash: handed over, nothing sent');
+select tst.ok((:'t798_j'::jsonb ->> 'refund_sent_cents', :'t798_j'::jsonb ->> 'pay_back') = ('0', 'false'), 'T798 …the answer of the door says both');
+set role service_role;
+select public.credit_note_stripe_refund_open(tst.co_id('798', '11'), :'t798_cn', tst.co_id('798', 'd1'), 12000, 'x', 'key-t798-0002') ->> 'id' as t798_r \gset
+reset role;
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 $120.00 to the card: sent as soon as it is asked of Stripe');
+set role anon;
+select tst.ok((select (c ->> 'refunded_cents', c ->> 'refund_sent_cents', c ->> 'remaining_cents', c ->> 'pay_back') = ('15000', '12000', '15000', 'false')
+                 from (select public.portal_change_order(:'t798_tok') -> 'credit_note' c) q), 'T798 the client''s page says the same');
+reset role;
+update public.refunds set status = 'succeeded' where id = :'t798_r';
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 Stripe took it: still «sent» — whether it arrived nobody tells');
+-- one that did not go through: its money is back in the rest and is meant to be given back as money
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('798', 'e3'), tst.co_id('798', '01'), tst.co_id('798', 'd1'), 15000, 'pending', 'k-t798-3', :'t798_cn');
+select tst.ok(tst.t798(:'t798_cn') = '(30000,27000,0,closed,f,f)', 'T798 the rest sent: closed');
+select tst.co_as('798', '12'); set role authenticated;
+select tst.fails_like(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn'), '%credit_note_closed%', 'T798 nothing left to give back: refused');
+reset role; reset request.jwt.claim.sub;
+update public.refunds set status = 'failed' where id = tst.co_id('798', 'e3');
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 it did not go through: open again, «give it back as money» set by itself');
+-- one more, canceled: beside a refund in part and a failed one the rest is the same to the cent
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('798', 'e4'), tst.co_id('798', '01'), tst.co_id('798', 'd1'), 4000, 'pending', 'k-t798-4', :'t798_cn');
+select tst.ok(tst.t798(:'t798_cn') = '(19000,16000,11000,open,f,t)', 'T798 $40.00 more on the way to the card: $110.00 left');
+-- «to the next invoice» chosen meanwhile: the refund that did not go through takes it off, or the next invoice would take this money
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_auto(:'t798_cn', true);
+reset role; reset request.jwt.claim.sub;
+update public.refunds set status = 'canceled' where id = tst.co_id('798', 'e4');
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 canceled: $30.00 in cash, $120.00 sent, $150.00 left');
+-- an app before this migration reads the note by its own columns
+select tst.co_as('798', '12'); set role authenticated;
+select tst.ok((select (amount_cents, refunded_cents, applied_cents, auto_credit, status) = (30000::bigint, 15000::bigint, 0::bigint, false, 'open') from public.credit_notes where id = :'t798_cn'),
+              'T798 an older app reads the note as before');
+reset role; reset request.jwt.claim.sub;
+-- the office's choice: the two exclude each other, the last one stands
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_auto(:'t798_cn', true);
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,t,f)', 'T798 «to the next invoice» takes the mark off');
+select public.credit_note_pay_back(:'t798_cn', true);
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 «as money» takes «to the next invoice» off');
+select public.credit_note_auto(:'t798_cn', false);
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 «to the next invoice» off (it was off): the mark stays');
+select row_version as t798_v from public.credit_notes where id = :'t798_cn' \gset
+select public.credit_note_pay_back(:'t798_cn', true);
+select tst.ok((select row_version = :t798_v from public.credit_notes where id = :'t798_cn'), 'T798 the same again changes nothing');
+select tst.ok((public.credit_note_pay_back(:'t798_cn', false) -> 'credit_note' ->> 'pay_back') = 'false', 'T798 the office takes it off: it waits for the choice again');
+select tst.fails_like(format($q$select public.credit_note_pay_back(%L, null)$q$, :'t798_cn'), '%on or off%', 'T798 neither on nor off: refused');
+select tst.blocked(format($q$update public.credit_notes set pay_back = true, refund_sent_cents = 0 where id = %L$q$, :'t798_cn'), 'T798 nobody writes them by hand');
+-- not the office: the same words as for no such note
+select tst.co_as('798', '13');
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 a tech: refused');
+select tst.ok((select count(*) = 0 from public.credit_notes), 'T798 …and reads no note');
+select tst.co_as('798', '15');
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 sales: refused');
+reset role; reset request.jwt.claim.sub; select tst.co_fix('797', false, 100); select tst.co_as('797', '11'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 the owner of another company: refused');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 …nothing changed');
+select tst.ok(not has_function_privilege('anon', 'public.credit_note_pay_back(uuid,boolean)', 'execute'), 'T798 anon has no such door');
+set session_replication_role = replica;
+update public.companies set closed_at = now() where id = tst.co_id('798', '01');
+set session_replication_role = origin;
+select tst.co_as('798', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 a closed company: refused');
+reset role; reset request.jwt.claim.sub;
+rollback;
+
+-- 2) the client's pages: what became of the notes of the other change orders; Σ on the estimate's page.
+begin;
+select tst.co_fix('798', true, 200000);
+select tst.co_inv('798', 'progress', 100000, 100000);
+select tst.co_inv('798', 'final', 100000, 100000) as t798_f \gset
+select tst.co_as('798', '12'); set role authenticated;
+select tst.cn_approve('798', 'a1', -30000) ->> 'credit_note_id' as t798_cn \gset
+select public.change_order_save(tst.co_id('798', 'a2'), tst.co_id('798', '31'), tst.co_doc(tst.co_line('b', '1', -10000)), 'Took off more', -10000);
+select public.send_change_order(tst.co_id('798', 'a2')) ->> 'token' as t798_tok \gset
+select tst.co_as('798', '11');
+select public.credit_note_refund(:'t798_cn', tst.cn_pay(:'t798_f'), 5000, 'x', 'key-t798-0003');
+select tst.co_as('798', '12');
+-- a plus after the paid final: its own invoice of $300.00, in the job's sum
+select tst.cn_approve('798', 'a3', 30000);
+reset role;
+create function tst.t798p(p_tok text) returns text language sql stable security definer set search_path = '' as $$
+  select (x ->> 'credit_notes_cents', x ->> 'credit_notes_refunded_cents', x ->> 'credit_notes_sent_cents', x ->> 'credit_notes_applied_cents',
+          x ->> 'credit_notes_applied_out_cents', x ->> 'credit_notes_left_next', x ->> 'credit_notes_left_pay_back')::text from (select public.portal_change_order(p_tok) -> 'job_total' x) q;
+$$;
+grant execute on function tst.t798p(text) to anon;
+select billed_invoice_id as t798_i from public.change_orders where id = tst.co_id('798', 'a3') \gset
+select tst.ok((select title from public.invoices where id = :'t798_i') like 'Change order #3 to estimate %', 'T798 the change order''s own invoice is titled as the document');
+set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,0,0,false,false)', 'T798 the earlier note $300.00: $50.00 handed over, the rest waits');
+reset role;
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
+  (tst.co_id('798', 'b1'), tst.co_id('798', '01'), tst.co_id('798', '21'), null, 'standalone', 'sent', 4000, 4000, now());
+select tst.co_as('798', '11'); set role authenticated;
+select public.credit_note_apply(:'t798_cn', :'t798_i', 15000);
+select public.credit_note_apply(:'t798_cn', tst.co_id('798', 'b1'), 4000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,19000,4000,false,false)', 'T798 $190.00 credited, of it $40.00 to an invoice outside the job''s sum');
+reset role;
+select tst.co_as('798', '11'); set role authenticated;
+select tst.ok((public.credit_note_auto(:'t798_cn', true) ->> 'applied_cents') = '6000', 'T798 «to the next invoice»: the open one takes the rest');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,25000,4000,false,false)', 'T798 nothing is left: no «next» is promised');
+reset role;
+-- the invoice voided: its credits come back and wait for the next one
+update public.invoices set status = 'void', void_reason = 'T798', voided_at = now() where id = tst.co_id('798', 'b1');
+set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,true,false)', 'T798 the outside invoice voided: its $40.00 waits for the next');
+reset role;
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_pay_back(:'t798_cn', true);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,false,true)', 'T798 «as money» chosen for what is left: said so');
+reset role;
+-- the estimate's page: only a signed estimate of a live job
+select tst.set_token(tst.co_id('798', '51'), 'tok_t798_0123456789abcdef');
+set role anon;
+select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 not signed yet: no sum of the notes');
+reset role;
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('798', '51');
+set session_replication_role = origin;
+set role anon;
+select public.portal_estimate('tok_t798_0123456789abcdef') as t798_e \gset
+reset role;
+select tst.ok(:'t798_e'::jsonb ->> 'status' = 'approved' and :'t798_e'::jsonb -> 'credit_notes_total' = to_jsonb(30000), 'T798 signed: Σ the job''s notes, whole cents');
+select tst.ok(position('CN-' in :'t798_e') = 0 and position(:'t798_cn' in :'t798_e') = 0, 'T798 …no number and no id of a note');
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('798', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 a cancelled job: none');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'scheduled', deleted_at = now() where id = tst.co_id('798', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 a deleted job: none');
+reset role;
+rollback;
+
+-- 3) an invoice below what is paid on it: refused in words, the code as before.
+begin;
+select tst.co_fix('798', true, 100000);
+select tst.co_inv('798', 'progress', 50000, 0, 'draft') as t798_d \gset
+set session_replication_role = replica;
+update public.invoices set paid_cents = 20000 where id = :'t798_d';
+set session_replication_role = origin;
+create function tst.t798_said(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end; $$;
+select tst.ok(tst.t798_said(format('update public.invoices set subtotal_cents = 10000, total_cents = 10000 where id = %L', :'t798_d'))
+              = '23514 invoice ' || coalesce((select number from public.invoices where id = :'t798_d'), '<NULL>') || ' cannot be less than what is paid on it',
+              'T798 the refusal is words, no sums');
+rollback;
+\echo 'T798 the money of a reduced order given back in parts ok'
 
 \echo 'ALL TESTS PASSED'

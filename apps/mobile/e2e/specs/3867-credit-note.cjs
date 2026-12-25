@@ -1,12 +1,12 @@
 /**
- * e2e 3867 — «Переплата» (#3867; spec 82 §15.7, §15.9 С19.a, С19.b, С19.f, С19.j), every view, by testID:
+ * e2e 3867 — «Возврат клиенту» (#3867; spec 82 §15.7, §15.9 С19.a, С19.b, С19.f, С19.j), every view, by testID:
  * - the office takes off more than is left to bill on demo j1 ($3,420.00, its deposit $342.00 paid): the sheet does not refuse —
  *   over the step «Клиенту причитается $22.00 — после одобрения выберете…»; approved, the job's sum $320.00, CN $22.00 waits,
  *   and once the approval's toast is gone the choice «Вернуть или зачесть» opens by itself (closed here — chosen later);
- * - the job's overview shows the credit note; «Требует действия» has «Переплата … — вернуть или зачесть?»; the client's
+ * - the job's overview shows the credit note; «Требует действия» has «Возврат клиенту … — вернуть или зачесть?»; the client's
  *   «Деньги» — its row; the deposit's receipt «Вернуть» leads into the credit note (never a second refund — С19.j);
  * - the card: «Вернуть или зачесть» → «Вернуть» by the deposit's payment → the confirmation → done: the note closed, the
- *   deposit still paid (С19.b), its card says «Закрыта»;
+ *   deposit still paid (С19.b), its card says «Закрыт»;
  * - the tech sees no credit note on the job.
  */
 const { MODAL, pressEscUntilClosed, sheetGone, waited } = require("../sheet.cjs");
@@ -59,8 +59,8 @@ exports.run = async (h) => {
 
   // «Требует действия» (triage): its card
   await h.go("/triage");
-  const card = () => p.waitForFunction((num) => document.body.innerText.includes(`Переплата ${num}`), note.number, { timeout: 8000 });
-  h.expect(await waited(card()), "«Требует действия»: «Переплата CN-… — вернуть или зачесть?»");
+  const card = () => p.waitForFunction((num) => document.body.innerText.includes(`Возврат клиенту ${num}`), note.number, { timeout: 8000 });
+  h.expect(await waited(card()), "«Требует действия»: «Возврат клиенту CN-… — вернуть или зачесть?»");
 
   // the client's «Деньги»: its row
   await h.go("/client/c1?tab=money");
@@ -96,7 +96,7 @@ exports.run = async (h) => {
   h.expect(db2.creditNotes.find((n) => n.id === note.id).refundedCents === 2200, "refunded $22.00");
   h.expect(db2.invoices.find((i) => i.id === "i5").paidCents === 34200, "С19.b the deposit stays paid");
   h.expect(db2.payments.find((x) => x.id === "pay5").refundedCents === 2200, "the payment gave back $22.00");
-  h.expect(await waited(p.waitForFunction(() => /Закрыта/.test(document.body.innerText), null, { timeout: 4000 })), "the card says «Закрыта»");
+  h.expect(await waited(tid("cn-screen").getByText("Закрыт", { exact: true }).waitFor({ timeout: 4000 })), "the card says «Закрыт»");
   h.expect((await p.getByTestId("cn-main").locator("visible=true").count()) === 0, "closed: no «Вернуть или зачесть»");
 
   // the tech: no credit note on the job
