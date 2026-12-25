@@ -56,7 +56,7 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import { countRejected, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, wipeAfterSignOut } from "../src/cloud/signOutWipe";
-import { cardsWaiting, heldBack, holdsShorter, isRefused, refusedItem } from "../src/data/refusedHandover";
+import { cardsWaiting, heldBack, heldOnDevice, holdsShorter, isRefused, refusedItem } from "../src/data/refusedHandover";
 import { forgetRejected, forgetSharedOps, mineOf, unsentKept, unsentOf, type OwnedItem } from "../src/data/outboxOwner";
 import { sendableOf } from "../src/data/outboxParked";
 import { nextToSend } from "../src/data/outboxDeps";
@@ -420,6 +420,38 @@ describe("unit:refusedHandover — a card waiting in the queue is not a change",
     expect(cardsWaiting([h]).map((c) => c.id)).toEqual(["x1"]);
     const { applyOp } = await vi.importActual<{ applyOp: (o: unknown, c: string, u: string) => Promise<unknown> }>("../src/cloud/ops");
     await expect(applyOp(h.op, "c1", "u1")).rejects.toMatchObject({ name: "UnknownOpError" });
+  });
+  it("a full device: each refusal keeps one record there, the queue gets no longer, no other change is touched", () => {
+    const c = card("x1");
+    const other = last("other", lead(3, "Next"));
+    const waits = refusedItem("w", [c]);
+    const len = (q: OwnedItem[]) => JSON.stringify(q).length;
+    const cardsOf = (q: OwnedItem[]) => cardsWaiting(q).map((x) => x.id);
+    // a group's later writes: the refused one is there, the later ones go
+    const [a, b] = [last("a", { k: "catalog.groupPrice", itemId: L(1) }), last("b", { k: "catalog.groupPrice", itemId: L(1) })];
+    // an estimate whose card is made from a save only in memory: an earlier one is there
+    const [first, memory] = [last("first", { k: "estimate.save", id: L(4), title: "Old" }), last("memory", { k: "estimate.save", id: L(4), title: "New" })];
+    // an expense with its corrections is longer than the one there
+    const add = last("add", { k: "expense.add", id: L(5), vendor: "HD", category: "materials", jobId: null, amountCents: 5 });
+    const merged = { ...add, op: { ...add.op, vendor: "A much longer name" } } as OwnedItem;
+    for (const [there, item, gone, keeps] of [
+      [[a, b, other], a, ["b"], "a"],
+      [[first, other], memory, ["first"], "first"],
+      [[add, other], merged, ["upd"], "add"],
+    ] as [OwnedItem[], OwnedItem, string[], string][]) {
+      const g = { waits, cards: [c], item, gone };
+      const whole = heldOnDevice(there, [g], true);
+      expect(whole).toEqual([waits, other]);
+      const short = heldOnDevice(there, [g], false);
+      expect(short.map((x) => x.id)).toEqual([keeps, "other"]);
+      expect(len(short)).toBeLessThanOrEqual(len(there));
+      expect(cardsOf(short)).toEqual(["x1"]);
+      expect(mineOf(short, who)).toEqual([other]);
+      // done already: nothing changes
+      expect(heldOnDevice(short, [g], true)).toEqual(short);
+    }
+    // nothing of it there: nothing is added (the queue must get no longer)
+    expect(heldOnDevice([other], [{ waits, cards: [c], item: a, gone: [] }], true)).toEqual([other]);
   });
   it("a signature's drawing is longer than its card: the op is not held back for it", () => {
     const sign = last("s", { k: "estimate.approve", id: L(8), svg: "M0 0".repeat(500) });

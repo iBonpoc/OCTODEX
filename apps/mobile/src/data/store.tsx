@@ -84,18 +84,17 @@ import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, cli
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 /** #5387: how often a card the device refused is written again */
 const LAND_AGAIN_MS = 3000;
-/** #5387: the refused ops in the queue the device holds → as nobody sends them, what went with them (null) — out; nothing else of it changes */
-async function holdOnDevice(inPlace: ReadonlyMap<string, OwnedItem | null>, still: () => boolean): Promise<void> {
-  try {
-    const raw = await AsyncStorage.getItem(OUTBOX_KEY);
-    const there = parseOutbox(raw);
-    const next = there.flatMap((x) => {
-      const now = isRefused(x) ? undefined : inPlace.get(x.id);
-      return now === undefined ? [x] : now ? [now] : [];
-    });
-    if (still() && (next.length !== there.length || next.some((x, i) => x !== there[i]))) await AsyncStorage.setItem(OUTBOX_KEY, JSON.stringify(next));
-  } catch {
-    // not even this: noteSent keeps another window from it
+/** #5387: only the refused changes in the queue the device holds (refusedHandover.heldOnDevice): their whole record, else as long as they are */
+async function holdOnDevice(groups: readonly RefusedGroup[], still: () => boolean): Promise<void> {
+  for (const whole of [true, false]) {
+    try {
+      const there = parseOutbox(await AsyncStorage.getItem(OUTBOX_KEY));
+      const next = JSON.stringify(heldOnDevice(there, groups, whole));
+      if (still() && next !== JSON.stringify(there)) await AsyncStorage.setItem(OUTBOX_KEY, next);
+      return;
+    } catch {
+      // not the whole: the shorter; not even that: noteSent keeps another window from it
+    }
   }
 }
 /** money, and a signature: a second try could do it twice */
@@ -110,7 +109,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting } from "./refusedHandover";
+import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
 import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
@@ -1796,13 +1795,12 @@ export function StoreProvider({
     // #5387: no room for the cards of what was just refused: the ops themselves, as nobody sends them (refusedHandover.heldBack)
     const short = written ? [] : outboxRef.current.flatMap((x) => refusedOps.current.get(x.id) ?? []);
     if (short.length) {
-      const inPlace = new Map<string, OwnedItem | null>();
+      const groups: RefusedGroup[] = [];
       outboxRef.current = outboxRef.current.map((x) => {
         const r = refusedOps.current.get(x.id);
         if (!r) return x;
         const held = holdsShorter(r.item, x) ? heldBack(r.item, r.cards) : x;
-        inPlace.set(r.item.id, held);
-        for (const id of r.gone) inPlace.set(id, null);
+        groups.push({ ...r, waits: held });
         return held;
       });
       setOutbox(outboxRef.current);
@@ -1810,7 +1808,7 @@ export function StoreProvider({
       if (stale(gen)) return;
       // the queue still does not fit (another change made meanwhile): only the refused ones are changed in what the device holds — not longer
       if (!written) {
-        await holdOnDevice(inPlace, () => !stale(gen));
+        await holdOnDevice(groups, () => !stale(gen));
         if (stale(gen)) return;
         // it went past persist.ts: taken in as another window's write, else each refused write would merge and write again without end
         outboxTabs.pull();
@@ -1821,7 +1819,7 @@ export function StoreProvider({
     // not even that: another window must not send a refused payment or signature again. The rest it may: refused again, and what was typed
     // is nowhere else
     if (written) clearSent();
-    else noteSent([...owed, ...sentNow, ...short.flatMap((r) => (onceOnly(r.item) ? [r.item.id, ...r.gone] : r.gone))]);
+    else noteSent([...owed, ...sentNow, ...short.flatMap((r) => (onceOnly(r.item) ? [r.item.id, ...r.gone] : r.item.op.k === "estimate.save" ? [] : r.gone))]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;

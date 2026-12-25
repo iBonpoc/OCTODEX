@@ -77,3 +77,23 @@ export function withoutCards(items: readonly OwnedItem[], gone: (c: RejectedOp) 
     return o.op.k === "module.op" ? [{ ...o, op: { ...o.op, payload: { cards: left } } }] : [];
   });
 }
+
+/** one refusal: its record of the queue (`refusedItem` or `heldBack`), its cards, the op refused and the later changes that went with it */
+export interface RefusedGroup {
+  waits: OwnedItem;
+  cards: RejectedOp[];
+  item: OwnedItem;
+  gone: readonly string[];
+}
+/**
+ * The queue the device holds, with each refusal's own records there made one that nobody sends; nothing else changes. What the card is made
+ * from may not be there (a later save of the same estimate, only in memory) or be longer than what is (an expense with its corrections):
+ * `whole` — the refusal's record takes their place; not `whole` — one of theirs is held back itself, so the queue gets no longer
+ */
+export function heldOnDevice(there: readonly OwnedItem[], groups: readonly RefusedGroup[], whole: boolean): OwnedItem[] {
+  return groups.reduce<OwnedItem[]>((queue, g) => {
+    const own = queue.filter((o) => !isRefused(o) && (o.id === g.item.id || g.gone.includes(o.id)));
+    const keep = own.find((o) => o.id === g.item.id) ?? own[own.length - 1];
+    return queue.flatMap((o) => (!own.includes(o) ? [o] : o !== keep ? [] : [whole ? g.waits : heldBack(o, g.cards)]));
+  }, [...there]);
+}
