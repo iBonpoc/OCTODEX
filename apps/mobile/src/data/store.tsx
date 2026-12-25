@@ -60,6 +60,7 @@ import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
 import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
+import { salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -4238,7 +4239,7 @@ export function StoreProvider({
         // #1304: the old single Terms and the English default stay one (the server's t08 the same) — a screen that still
         // edits estimate.terms is not lost behind termsByLang.en
         const next = { ...cur, ...patch, estimate: syncCompanyTerms(cur.estimate, { ...cur, ...patch }.estimate) };
-        return mutate("company.save", (d) => ({ ...d, company: next }), { k: "company.save", company: next, einChanged: patch.ein !== undefined, tzChanged: patch.timezone !== undefined, assigneeChanged: patch.leadDefaultAssigneeId !== undefined });
+        return mutate("company.save", (d) => ({ ...d, company: next }), { k: "company.save", company: next, einChanged: patch.ein !== undefined, tzChanged: patch.timezone !== undefined, salesTaxChanged: salesTaxDiffers(cur.estimate.salesTax, next.estimate.salesTax), assigneeChanged: patch.leadDefaultAssigneeId !== undefined });
       },
       saveLicense: (l) =>
         mutate(
