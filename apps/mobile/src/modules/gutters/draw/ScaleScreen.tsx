@@ -1,6 +1,6 @@
 /**
  * «Масштаб» — two points of a known length on the straightened sheet (spec 83 §5.1 п.3, §7 С2, С6; DS §19а «Чертёж по фото»; #3557 83-1б-2 C).
- * The sheet as the straightening made it (the photo through one perspective matrix, clipped to the sheet), `caption` hint over it, two handles — the
+ * The sheet as the straightening made it (the photo through one perspective matrix, clipped to the sheet; a screenshot — the whole picture, `planArea`), `caption` hint over it, two handles — the
  * same ring as the corners' —, a line between them (`drawing.node`, an edge of `bg` outside: ≥ 3:1 on any photo); while a finger holds a handle the
  * loupe stands beside it: the photo ×`loupeZoom` with a cross, off the edge of the handle's zone by `loupeGap`, up and left, at the edge to the other
  * side; a mouse shows none (the wheel is the canvas's). «Ввести длину» opens the window of the length — the one a run has —, «Готово» in it puts the
@@ -21,7 +21,7 @@ import { EditorScreen } from "@/ui/templates/EditorScreen";
 import { moduleHref } from "../../registry";
 import { gutterData, setUnderlay } from "../data";
 import { straighten, type Pt } from "../canvas/underlay";
-import { boxCorners, matrix4, photoToScreen, UNDERLAY_BOX } from "../canvas/underlayPlace";
+import { boxCorners, matrix4, photoToScreen, planArea, UNDERLAY_BOX } from "../canvas/underlayPlace";
 import { defaultScalePoints, dragScalePoint, loupeAt, moveScalePoint, pointsTooClose, scaleFrom } from "../canvas/planScale";
 import { liveUri } from "@/features/photoUri";
 import { InputWindow } from "./InputWindow";
@@ -64,10 +64,13 @@ export default function ScaleScreen() {
 
   const size2 = sheet?.size ?? ([1, 1] as Pt);
   const points = pts ?? (u?.scale ? ([u.scale.a, u.scale.b] as [Pt, Pt]) : defaultScalePoints(size2));
-  const boxW = Math.max(0, Math.min(width - 2 * MARGIN, win.height * 0.55 * (size2[0] / size2[1])));
-  const k = boxW > 0 ? boxW / size2[0] : 0;
-  const boxH = size2[1] * k;
-  const px = (p: Pt): Pt => [MARGIN + p[0] * k, MARGIN + p[1] * k];
+  const area = u ? planArea(u, size2) : { x: 0, y: 0, w: 1, h: 1 };
+  const from: Pt = [area.x, area.y];
+  const span: Pt = [area.w, area.h];
+  const boxW = Math.max(0, Math.min(width - 2 * MARGIN, win.height * 0.55 * (area.w / area.h)));
+  const k = boxW > 0 ? boxW / area.w : 0;
+  const boxH = area.h * k;
+  const px = (p: Pt): Pt => [MARGIN + (p[0] - area.x) * k, MARGIN + (p[1] - area.y) * k];
   const frame = { w: boxW + 2 * MARGIN, h: boxH + 2 * MARGIN };
 
   const drag = (i: 0 | 1) => (dx: number, dy: number, phase: "start" | "move" | "end") => {
@@ -78,7 +81,7 @@ export default function ScaleScreen() {
     }
     const g = grab.current;
     if (!g || g.i !== i) return;
-    setPts(dragScalePoint(points, i, g.start, dx, dy, k, size2));
+    setPts(dragScalePoint(points, i, g.start, dx, dy, k, span, from));
     setDirty(true);
     setAsked(false);
     if (phase === "end") {
@@ -88,7 +91,7 @@ export default function ScaleScreen() {
   };
   const nudge = (i: 0 | 1) => (dx: number, dy: number, big: boolean) => {
     const step = (big ? 0.5 : 0.1) * 1; // inches of paper
-    setPts(moveScalePoint(points, i, [points[i][0] + dx * step, points[i][1] + dy * step], size2));
+    setPts(moveScalePoint(points, i, [points[i][0] + dx * step, points[i][1] + dy * step], span, from));
     setDirty(true);
     setAsked(false);
   };
@@ -137,7 +140,7 @@ export default function ScaleScreen() {
           {boxW > 0 ? (
             <View testID="plan-scale-sheet" style={{ width: frame.w, height: frame.h }}>
               <View style={{ position: "absolute", left: MARGIN, top: MARGIN, width: boxW, height: boxH, overflow: "hidden", backgroundColor: c.surf2 }}>
-                <SheetImage uri={uri} h={sheet.h} k={k} ox={0} oy={0} />
+                <SheetImage uri={uri} h={sheet.h} k={k} ox={-area.x * k} oy={-area.y * k} />
               </View>
               <Svg width={frame.w} height={frame.h} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                 <Line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={c.bg} strokeWidth={drawing.runW / 2 + 2 * drawing.edgeW} strokeLinecap="round" />
@@ -149,7 +152,7 @@ export default function ScaleScreen() {
               {showLoupe && lp && held ? (
                 <View testID="plan-loupe" pointerEvents="none" style={{ position: "absolute", left: lp[0] - drawing.loupe / 2, top: lp[1] - drawing.loupe / 2, width: drawing.loupe, height: drawing.loupe, borderRadius: radius.chip, overflow: "hidden", backgroundColor: c.surf2, borderWidth: drawing.edgeW, borderColor: c.bg }}>
                   {/* the sheet ×loupeZoom, the held point at the loupe's centre */}
-                  <SheetImage uri={uri} h={sheet.h} k={k * drawing.loupeZoom} ox={drawing.loupe / 2 - (px(points[held.i])[0] - MARGIN) * drawing.loupeZoom} oy={drawing.loupe / 2 - (px(points[held.i])[1] - MARGIN) * drawing.loupeZoom} />
+                  <SheetImage uri={uri} h={sheet.h} k={k * drawing.loupeZoom} ox={drawing.loupe / 2 - points[held.i][0] * k * drawing.loupeZoom} oy={drawing.loupe / 2 - points[held.i][1] * k * drawing.loupeZoom} />
                   <Svg width={drawing.loupe} height={drawing.loupe} style={{ position: "absolute", left: 0, top: 0 }}>
                     <Line x1={drawing.loupe / 2 - drawing.loupeCross / 2} y1={drawing.loupe / 2} x2={drawing.loupe / 2 + drawing.loupeCross / 2} y2={drawing.loupe / 2} stroke={c.bg} strokeWidth={drawing.runW / 2 + 2 * drawing.edgeW} />
                     <Line x1={drawing.loupe / 2} y1={drawing.loupe / 2 - drawing.loupeCross / 2} x2={drawing.loupe / 2} y2={drawing.loupe / 2 + drawing.loupeCross / 2} stroke={c.bg} strokeWidth={drawing.runW / 2 + 2 * drawing.edgeW} />

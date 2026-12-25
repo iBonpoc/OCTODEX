@@ -5,6 +5,7 @@
  * - corners out of order → «Далее» does not go on: the words and «Сбросить углы» beside them (rule 33), «Сбросить» puts the corners back;
  * - «Альбомный» (С7) and «Далее»: the photo is a file of the measurement and the measurement has its underlay (corners, paper, how it lies, no scale yet);
  *   «Слои → Чертёж» shows the plan group.
+ * - a screenshot (9:19.5): «Скриншот» is chosen by itself — no handles, no paper, nothing stretched; the camera's 3:4 — «Фото листа»; the choice can be changed.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { skipLength, savedOnce, enableGutters, sheetGone } = require("../gutters.cjs");
@@ -46,6 +47,20 @@ exports.run = async (h) => {
   await tid("draw-who").getByRole("button").click();
   const item = p.getByRole("menuitem", { name: "Чертёж по фото", exact: true });
   await item.waitFor({ timeout: 4000 });
+  // a screenshot first: straight already — no handles, no paper to choose, «Далее» stands; back — nothing is kept
+  const [shotChooser] = await Promise.all([p.waitForEvent("filechooser"), item.click()]);
+  await shotChooser.setFiles({ name: "shot.png", mimeType: "image/png", buffer: planPng(240, 520) });
+  await tid("plan-photo").waitFor({ timeout: 10000 });
+  h.expect((await tid("plan-kind-shot").getAttribute("aria-checked")) === "true", "a screenshot is offered as «Скриншот»");
+  h.expect((await p.getByTestId("plan-corner-tl").count()) === 0 && (await p.getByTestId("plan-paper").count()) === 0 && (await p.getByTestId("plan-landscape").count()) === 0, "«Скриншот»: no handles, no paper");
+  h.expect(await tid("plan-next").isVisible(), "«Скриншот»: «Далее» stands");
+  await h.shot("screenshot");
+  await p.goBack();
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  h.expect(!(await row(mid))?.underlay, "left before «Далее»: no plan is kept");
+
+  await tid("draw-who").getByRole("button").click();
+  await item.waitFor({ timeout: 4000 });
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), item.click()]);
   h.expect((await p.getByTestId("draw-plan-source").count()) === 0, "С1: no sheet of one row on the web");
   await chooser.setFiles({ name: "plan.png", mimeType: "image/png", buffer: planPng(320, 240) });
@@ -60,6 +75,12 @@ exports.run = async (h) => {
     h.expect(nb.y + nb.height > vh - 80, "С1: «Далее» is pinned to the bottom (" + Math.round(nb.y + nb.height) + " of " + vh + ")");
   }
   await h.shot("straighten");
+  // the camera's proportion — «Фото листа»; the person can say otherwise and come back
+  h.expect((await tid("plan-kind-sheet").getAttribute("aria-checked")) === "true", "a camera's 4:3 is offered as «Фото листа»");
+  await tid("plan-kind-shot").click();
+  await waitFor(async () => (await p.getByTestId("plan-corner-tl").count()) === 0, "«Скриншот»: the handles go");
+  await tid("plan-kind-sheet").click();
+  await tid("plan-corner-tl").waitFor({ timeout: 5000 });
 
   // four handles of a touch zone of 44; none is outside the photo's frame
   for (const k of ["tl", "tr", "br", "bl"]) {
