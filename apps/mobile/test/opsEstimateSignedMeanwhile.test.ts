@@ -38,7 +38,7 @@ beforeEach(() => {
   writes.length = 0;
   rpcs.length = 0;
   found.estimates = { status: "awaiting_countersign", current_version_id: "v-1" };
-  found.estimate_versions = { locked_at: "2026-11-24T10:00:00Z", version_no: 1 };
+  found.estimate_versions = { locked_at: "2026-11-24T10:00:00Z", version_no: 1, updated_by: "u-1" };
 });
 
 describe("unit:opsEstimateSignedMeanwhile — #2474", () => {
