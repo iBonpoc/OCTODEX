@@ -49,7 +49,7 @@ export const HELP = {
   // objects (#890 wave B): one «?» for the whole card, on its main view
   lead: { body: "helpscr.lead", to: { href: "/company/leads", label: "helpscr.to.leadsWho" } },
   client: { body: "helpscr.client", tech: "c5280.tech.client", to: { href: "/jobs", label: "helpscr.to.jobs" } },
-  invoice: { body: "helpscr.invoice", to: { href: "/money", label: "helpscr.to.money" } },
+  invoice: { body: "helpscr.invoice", tech: "c5280.tech.invoice", to: { href: "/money", label: "helpscr.to.money" } },
   property: { body: "helpscr.property", tech: "c5280.tech.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   // groups inside a screen (#890 wave 1b: «?» right after the title of a group — `ListGroup help`)
   leadsAction: { body: "helpscr.leadsAction" },
