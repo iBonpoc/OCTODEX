@@ -2404,9 +2404,13 @@ export const ru = {
   "mny.refund.reviewHint": "Сервер просит проверить эту оплату: она больше остатка счёта или возврат по ней не прошёл",
   "mny.refund.err.refund_above_available": "Больше нельзя: часть уже возвращена или в пути",
   "mny.refund.err.refund_credit_note_open": "По этой работе есть возврат клиенту: верните деньги через него",
+  "mny.refund.err.refund_credited_elsewhere": "Эти деньги уже зачтены в другой счёт клиента: вернуть можно только то, что осталось",
   // #3867, #5161 a credit note is «Возврат клиенту» in Russian («кредит» reads as a loan — founder 23.12, #5093; спека 82 §15.9а): слова отказов сервера
   "cn.err.credit_note_closed": "Возврат уже закрыт: возвращать или зачитывать нечего",
   "cn.err.credit_note_above_remaining": "Больше, чем осталось вернуть или должны по счёту",
+  "cn.err.credit_note_above_job_money": "Можно зачесть только деньги, полученные по этой работе: впишите сумму меньше",
+  "cn.err.credit_note_money_on_way": "Часть денег по этой работе ещё в пути. Зачтите меньше или дождитесь оплаты",
+  "cn.err.refund_credited_elsewhere": "Эти деньги уже зачтены в другой счёт клиента: вернуть можно только то, что осталось",
   "cn.err.credit_note_other_client": "Этот счёт другого клиента",
   "cn.err.credit_note_other_job": "Этот платёж не по той работе, где возврат",
   "cn.err.credit_note_invoice_not_open": "Счёт не отправлен или аннулирован",

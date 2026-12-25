@@ -2405,9 +2405,13 @@ export const en: Dict = {
   "mny.refund.reviewHint": "The server asks you to check this payment: it is above the invoice balance, or a refund of it is waiting for a retry",
   "mny.refund.err.refund_above_available": "Too much: part of it is already refunded or on its way",
   "mny.refund.err.refund_credit_note_open": "This job has a refund to the client: refund the money through it",
+  "mny.refund.err.refund_credited_elsewhere": "This money is already applied to another invoice of the client: only what is left can be refunded",
   // #3867 кредит-нота (спека 82 §15): слова отказов сервера
   "cn.err.credit_note_closed": "The refund is closed: nothing left to refund or apply",
   "cn.err.credit_note_above_remaining": "More than is left to refund or owed on the invoice",
+  "cn.err.credit_note_above_job_money": "Only money received on this job can be applied: enter a smaller amount",
+  "cn.err.credit_note_money_on_way": "Part of this job’s money is still on its way. Apply less or wait for the payment",
+  "cn.err.refund_credited_elsewhere": "This money is already applied to another invoice of the client: only what is left can be refunded",
   "cn.err.credit_note_other_client": "This invoice belongs to another client",
   "cn.err.credit_note_other_job": "This payment is not from the job of this refund",
   "cn.err.credit_note_invoice_not_open": "The invoice is not sent or is voided",

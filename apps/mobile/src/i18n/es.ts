@@ -2405,9 +2405,13 @@ export const es: Dict = {
   "mny.refund.reviewHint": "El servidor pide revisar este pago: supera el saldo de la factura o su reembolso falló",
   "mny.refund.err.refund_above_available": "Demasiado: una parte ya se reembolsó o está en camino",
   "mny.refund.err.refund_credit_note_open": "Este trabajo tiene un reembolso al cliente: devuelva el dinero a través de él",
+  "mny.refund.err.refund_credited_elsewhere": "Este dinero ya se aplicó a otra factura del cliente: solo se puede reembolsar lo que queda",
   // #3867 кредит-нота (спека 82 §15): слова отказов сервера
   "cn.err.credit_note_closed": "El reembolso está cerrado: no queda nada por reembolsar ni aplicar",
   "cn.err.credit_note_above_remaining": "Más de lo que queda por reembolsar o se debe en la factura",
+  "cn.err.credit_note_above_job_money": "Solo se puede aplicar el dinero recibido por este trabajo: escriba un importe menor",
+  "cn.err.credit_note_money_on_way": "Parte del dinero de este trabajo aún está en camino. Aplique menos o espere el pago",
+  "cn.err.refund_credited_elsewhere": "Este dinero ya se aplicó a otra factura del cliente: solo se puede reembolsar lo que queda",
   "cn.err.credit_note_other_client": "Esta factura es de otro cliente",
   "cn.err.credit_note_other_job": "Este pago no es del trabajo de este reembolso",
   "cn.err.credit_note_invoice_not_open": "La factura no está enviada o está anulada",
