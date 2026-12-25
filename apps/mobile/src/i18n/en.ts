@@ -2409,7 +2409,7 @@ export const en: Dict = {
   // #3867 кредит-нота (спека 82 §15): слова отказов сервера
   "cn.err.credit_note_closed": "The refund is closed: nothing left to refund or apply",
   "cn.err.credit_note_above_remaining": "More than is left to refund or owed on the invoice",
-  "cn.err.credit_note_above_job_money": "Only money received on this job can be applied: enter a smaller amount",
+  "cn.err.credit_note_above_job_money": "This job does not have that much free money: apply less, or apply it to an invoice of this same job",
   "cn.err.credit_note_money_on_way": "Part of this job’s money is still on its way. Apply less or wait for the payment",
   "cn.err.refund_credited_elsewhere": "This money is already applied to another invoice of the client: only what is left can be refunded",
   "cn.err.credit_note_other_client": "This invoice belongs to another client",

@@ -2409,7 +2409,7 @@ export const es: Dict = {
   // #3867 кредит-нота (спека 82 §15): слова отказов сервера
   "cn.err.credit_note_closed": "El reembolso está cerrado: no queda nada por reembolsar ni aplicar",
   "cn.err.credit_note_above_remaining": "Más de lo que queda por reembolsar o se debe en la factura",
-  "cn.err.credit_note_above_job_money": "Solo se puede aplicar el dinero recibido por este trabajo: escriba un importe menor",
+  "cn.err.credit_note_above_job_money": "Este trabajo no tiene tanto dinero libre: aplique menos o aplíquelo a una factura de este mismo trabajo",
   "cn.err.credit_note_money_on_way": "Parte del dinero de este trabajo aún está en camino. Aplique menos o espere el pago",
   "cn.err.refund_credited_elsewhere": "Este dinero ya se aplicó a otra factura del cliente: solo se puede reembolsar lo que queda",
   "cn.err.credit_note_other_client": "Esta factura es de otro cliente",
