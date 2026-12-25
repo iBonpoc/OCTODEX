@@ -28,9 +28,9 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { Card } from "@/ui/surfaces";
+import { openSyncSheet } from "@/ui/syncState";
 
 /** where the changes the server keeps refusing are retried or dropped (features/StuckOps) */
-const QUEUE = "/settings/profile";
 
 interface Props {
   doc: SignedDoc;
@@ -169,18 +169,14 @@ function CopySheet({ doc, customerId, lang, visible, onClose }: Props & { visibl
           <StatusNote
             testID="signed-copy-stuck"
             tone="warn"
-            action={
-              canOpen(store.role, QUEUE)
-                ? {
-                    label: t("ql.toStuck"),
-                    testID: "signed-copy-queue",
-                    onPress: () => {
-                      onClose();
-                      router.push(QUEUE);
-                    },
-                  }
-                : undefined
-            }
+            action={{
+              label: t("ql.toStuck"),
+              testID: "signed-copy-queue",
+              onPress: () => {
+                onClose();
+                openSyncSheet();
+              },
+            }}
           >
             {t("copy5330.stuck")}
           </StatusNote>

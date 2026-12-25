@@ -9,6 +9,7 @@ import { visitContext } from "@/data/selectors";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { QueueCard, type QueueItem } from "@/ui/queueCard";
+import { openSyncSheet } from "@/ui/syncState";
 import type { TemplateHelp } from "@/ui/templates/types";
 import { attentionHref, type AttentionItem } from "./attention";
 import { remindHref } from "./attentionRemind";
@@ -76,7 +77,7 @@ export function useHomeQueue(items: AttentionItem[]) {
     let step: { label: string; onPress: () => void } | undefined;
     let note: string | undefined;
     if (it === mineLate) step = { label: t("proto.visit.enRoute"), onPress: enRoute.go };
-    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: () => router.push("/triage") };
+    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: openSyncSheet };
     // another own late visit (or one already on the way): open it — never «call the client» as the step of my own day
     else if (visit && isAssigned(visit, db.me)) step = undefined;
     else if (it.kind === "estimate" || it.kind === "overdue") {

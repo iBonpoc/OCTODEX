@@ -11,6 +11,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 const REJECTED_KEY = "octo.cloud.v1.rejected";
@@ -44,6 +45,7 @@ exports.run = async (h, { seed, admin }) => {
   await p.goto(new URL("/favicon.ico", p.url()).href);
   await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [REJECTED_KEY, [card("r-later", uuid()), card("r-reset", uuid()), card("r-copy", uuid())]]);
   await h.go("/settings/profile");
+  await openSync(h);
   await tid("rejected-r-copy").waitFor({ timeout: 30000 });
   const before = (await admin(`estimates?title=eq.${encodeURIComponent(title)}&select=id`)).length;
 
@@ -70,6 +72,7 @@ exports.run = async (h, { seed, admin }) => {
   const [made] = await waitRows(admin, `estimates?id=eq.${copyId}&select=id,status,customer_id,title`, (r) => r.length === 1, "the copy", 30000);
   h.expect(made.status === "draft" && made.customer_id === C && made.title === title, `the copy: a draft of the same client and title (${JSON.stringify(made)})`);
   await h.go("/settings/profile");
+  await openSync(h);
   await tid("rejected-r-reset").waitFor({ timeout: 15000 });
   h.expect((await p.getByTestId("rejected-r-copy").count()) === 0, "«Сделать копию»: the card went");
   const afterCopy = (await admin(`estimates?title=eq.${encodeURIComponent(title)}&select=id`)).length;
@@ -83,5 +86,6 @@ exports.run = async (h, { seed, admin }) => {
   // its toast has «Вернуть» (the edits are lost here; the undo is local, before any sending): the card is back
   // «Вернуть» ignores a tap until it is armed (aria-busy false, toastArmMs after the toast showed, #2086): wait for that, never for seconds
   await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click({ timeout: 8000 });
+  await openSync(h);
   await tid("rejected-r-reset").waitFor({ timeout: 8000 });
 };

@@ -10,6 +10,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 const OUTBOX_KEY = "octo.outbox.v1";
@@ -59,6 +60,7 @@ exports.run = async (h, { seed, admin }) => {
   await p.goto(new URL("/favicon.ico", p.url()).href);
   await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [OUTBOX_KEY, queue]);
   await h.go("/settings/profile");
+  await openSync(h);
   const row = (k, ok, what) => waitRows(admin, `estimates?id=eq.${est[k].id}&select=title,customer_id,property_id,current_version_id`, (r) => r.length === 1 && ok(r[0]), what, 40000);
   const lines = async (v) => (await admin(`estimate_line_items?select=name,estimate_options!inner(version_id)&estimate_options.version_id=eq.${v}`)).map((l) => l.name).join(",");
   const at = (r, k) => r.customer_id === who[k].customerId && r.property_id === who[k].propertyId;

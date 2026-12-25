@@ -1384,6 +1384,9 @@ export interface QueuedAction {
   at: string;
   /** #786 Ф-1б: the photo whose file this action carries (data/photoQueue.ts). Optional: older saves have none (rule 16) */
   photoId?: ID;
+  /** #5362: whom the change is about and its sum — filled for the person's own cloud queue (data/queueWhat.ts), never saved */
+  of?: string;
+  amountCents?: number;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

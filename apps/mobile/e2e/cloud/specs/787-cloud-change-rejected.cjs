@@ -7,6 +7,7 @@
  */
 const { waited } = require("../../sheet.cjs");
 const { signIn, seedOutbox } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -30,6 +31,7 @@ exports.run = async (h, { seed }) => {
   };
   await p.route("**/rest/v1/**", refuse);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // the card itself, not the section title (CHECKS §9 №3): wait for it, no fixed sleeps

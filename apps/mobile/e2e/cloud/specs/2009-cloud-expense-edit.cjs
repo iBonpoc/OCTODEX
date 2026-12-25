@@ -7,6 +7,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -70,6 +71,7 @@ exports.run = async (h, { seed, admin }) => {
     upd(MOVE, "q-move", 4, { jobId: OTHER, category: "fuel" }, { jobId: MINE, category: "materials" }),
   ]);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
   const card = async (id) => {
     await vis(`rejected-exp-${T}-${id}`).waitFor({ timeout: 60000 });

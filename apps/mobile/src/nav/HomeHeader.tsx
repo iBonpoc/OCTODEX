@@ -5,7 +5,6 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { useDevice } from "@/theme/ThemeProvider";
 import { HeaderIcon } from "@/ui/headerIcon";
-import { SyncBadge } from "@/ui/surfaces";
 import { unreadCount } from "./notices";
 import { SearchIcon } from "./HeaderIcons";
 
@@ -22,7 +21,6 @@ export function HomeHeader() {
   const n = unreadCount(db, role);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-      <SyncBadge compact />
       {wide ? null : <SearchIcon />}
       {role !== "tech" ? (
         <HeaderIcon action={{ icon: "bell", a11y: n ? t("nav.bellNew", { n }) : t("nav.bell"), onPress: () => router.push("/notifications"), testID: "home-bell", badge: n ? { n, dot: true } : undefined }} />

@@ -8,6 +8,7 @@
  */
 const { waited } = require("../../sheet.cjs");
 const { signIn, seedOutbox } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -28,11 +29,12 @@ exports.run = async (h, { seed }) => {
   };
   await p.route("**/rest/v1/**", refuse);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // the card itself, not the section title (CHECKS §9 №3)
   for (let i = 0; i < 40 && (await p.getByTestId("rejected-q-rej").count()) === 0; i++) await p.waitForTimeout(500);
-  h.expect((await p.getByTestId("rejected-q-rej").count()) > 0, "the refused expense is a card in «Профиль и настройки»");
+  h.expect((await p.getByTestId("rejected-q-rej").count()) > 0, "the refused expense is a card in the sync sheet");
   const card = await p.getByTestId("rejected-q-rej").last().innerText();
   h.expect(/Расход не записан на сервере/.test(card) && /\$43\.21/.test(card), `what it was and its amount (${card})`);
   h.expect(!/row-level|violates/.test(card), "our own words, not the server's English text");
@@ -59,12 +61,11 @@ exports.run = async (h, { seed }) => {
   await homeCard.waitFor({ timeout: 10000 });
   h.expect(/Расход не записан на сервере/.test(await homeCard.innerText()), "«Главная»: the refused expense is the first card");
 
-  // «Открыть» on the top card of «Разобрать»: the record it was about (an expense without a job — the profile, where
-  // its card is); the page changes, so the press is seen
+  // «Открыть» on the top card of «Разобрать»: an expense without a job has no record of its own — its card opens in the sync sheet
   await h.go("/triage");
   for (let i = 0; i < 20 && (await p.getByTestId("triage-top-rej-q-rej").count()) === 0; i++) await p.waitForTimeout(500);
   await p.getByRole("button", { name: "Открыть" }).first().click();
-  h.expect((await waited(p.waitForURL(/\/settings\/profile/, { timeout: 10_000 }))) && (await p.getByTestId("rejected-q-rej").count()) > 0, `«Открыть»: the record (${p.url()})`);
+  h.expect(await waited(p.getByTestId("rejected-q-rej").first().waitFor({ timeout: 10_000 })), "«Открыть»: the card in the sync sheet");
 
   // «Понятно» in «Разобрать»: gone from both
   await h.go("/triage");
@@ -77,7 +78,8 @@ exports.run = async (h, { seed }) => {
   for (let i = 0; i < 20 && (await stored()); i++) await p.waitForTimeout(200);
   h.expect(!(await stored()), "«Понятно» is written to the phone");
   await h.go("/settings/profile");
+  await openSync(h, { maybe: true });
   await p.waitForTimeout(500);
-  h.expect((await p.getByTestId("rejected-q-rej").count()) === 0, "«Понятно»: and its card in the profile");
+  h.expect((await p.getByTestId("rejected-q-rej").count()) === 0, "«Понятно»: and its card in the sync sheet");
   await p.unroute("**/rest/v1/**", refuse);
 };

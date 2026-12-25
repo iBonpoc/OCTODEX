@@ -1,7 +1,7 @@
 /**
  * #1662 (audit decision 15.11): signing out with something the phone alone has asks first — «Не отправлено: N». N = the cloud's
  * unsent changes (the outbox) + my estimate drafts not saved (countUnsentDrafts: a draft that never reached an estimate is
- * unsent too): two lines (features/signOutAsk.ts). «Подождать» (the default) leaves the window and stays signed in, nothing is
+ * unsent too): two lines (features/signOutAsk.ts). «Остаться» (the default) leaves the window and stays signed in, nothing is
  * erased; «Выйти и стереть» (drafts to erase) signs out and takes my drafts with the company's data (signOut({ wipeDrafts: true })),
  * with only the queue it is a plain «Выйти» (the queue stays on the phone). Nothing unsent — no window. Nothing is erased
  * without this choice.
@@ -15,7 +15,7 @@ import { useStore } from "@/data/store";
 import { draftsKey } from "@/features/estimateDraft";
 import { signOutPlan, type SignOutPlan } from "@/features/signOutAsk";
 import { useI18n } from "@/i18n";
-import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 
@@ -60,15 +60,16 @@ export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
             <T v="body">{t("signout.refused", { n: plan.refused })}</T>
           </View>
         ) : null}
-        <Button testID="signout-wait" label={t("signout.wait")} icon="clock" variant="primary" full onPress={() => setOpen(false)} />
-        <Button
-          testID="signout-exit"
-          label={plan?.exit === "wipe" ? t("signout.wipe") : t("signout.leave")}
-          variant="secondary"
-          full
-          onPress={() => {
-            setOpen(false);
-            void (plan?.exit === "wipe" ? auth.signOut({ wipeDrafts: true, askedAt: askedAt.current }) : auth.signOut());
+        <ButtonPair
+          main={{ testID: "signout-wait", label: t("signout.wait"), variant: "primary", onPress: () => setOpen(false) }}
+          second={{
+            testID: "signout-exit",
+            label: plan?.exit === "wipe" ? t("signout.wipe") : t("signout.leave"),
+            variant: "secondary",
+            onPress: () => {
+              setOpen(false);
+              void (plan?.exit === "wipe" ? auth.signOut({ wipeDrafts: true, askedAt: askedAt.current }) : auth.signOut());
+            },
           }}
         />
       </View>

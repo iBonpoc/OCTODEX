@@ -250,13 +250,14 @@ describe("#2715: хвосты проверки #2674", () => {
     };
     const tri = "app/(tabs)/triage.tsx";
     expect(tag(tri, "rejected-choose-"), "triage: главная").not.toMatch(/\bvariant=/);
-    // #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is a row «›» (ListRow), not a button, on both screens
+    // #3064/#3065 (DS §7.5, no column of buttons): beside a choice «Открыть» is a row «›» (ListRow), not a third button
     for (const f of [tri, "features/StuckOps.tsx"]) {
       expect(src(f), f).toMatch(/<ListRow title=\{t\("sync\.rejected\.open"\)\}/);
       expect(src(f), f).not.toMatch(/<Button label=\{t\("sync\.rejected\.open"\)\}/);
     }
-    expect(tag("features/StuckOps.tsx", "rejected-choose-"), "профиль: серая").toMatch(/variant="secondary"/);
-    for (const f of [tri, "features/StuckOps.tsx"]) expect(tag(f, "rejected-choose-"), f).not.toMatch(/icon="copy"/);
+    // #5362: in the sync sheet the choice is the grey one of a pair (ButtonPair)
+    expect(src("features/StuckOps.tsx")).toMatch(/testID: `rejected-choose-\$\{r\.id\}`, label: choice\.label\(r\), variant: "secondary"/);
+    for (const f of [tri, "features/StuckOps.tsx"]) expect(src(f), f).not.toMatch(/icon[=:] ?"copy"/);
   });
   it("М3: в профиле одно окно на экран — хук выбора в StuckOps, а не в каждой карточке", () => {
     const s = src("features/StuckOps.tsx");

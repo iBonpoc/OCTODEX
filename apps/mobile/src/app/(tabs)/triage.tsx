@@ -5,7 +5,7 @@ import { router, type Href } from "expo-router";
 import { Linking } from "react-native";
 import { useStore, visitContext } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
+import { attentionHref, buildAttention, NO_RECORD_HREF, type AttentionItem } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
 import { AttentionRows } from "@/features/AttentionCards";
 import { remindHref } from "@/features/attentionRemind";
@@ -18,6 +18,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, Empty, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
+import { openSyncSheet } from "@/ui/syncState";
 import { View } from "react-native";
 import { SNOOZE_DAYS, canSnoozeTo, snoozeDay, snoozeUntil } from "@/features/attentionSnooze";
 import { PickDaySheet } from "@/features/PickDaySheet";
@@ -169,7 +170,7 @@ export default function Triage() {
           {/* #3064/#3065 (DS §7.5): a refused change opens its record by a row «›», the buttons keep one main + «Сбросить» */}
           {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
             <View testID={`rejected-open-${cur.refId}`}>
-              <ListRow title={t("sync.rejected.open")} onPress={() => router.push(attentionHref(cur) as Href)} />
+              <ListRow title={t("sync.rejected.open")} onPress={() => (attentionHref(cur) === NO_RECORD_HREF ? openSyncSheet() : router.push(attentionHref(cur) as Href))} />
             </View>
           ) : null}
           <RowView style={{ flexWrap: "wrap" }}>

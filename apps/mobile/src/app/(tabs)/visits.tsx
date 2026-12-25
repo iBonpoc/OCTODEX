@@ -33,7 +33,7 @@ const TASKS_ALL = "/tasks";
  * Работа экрана: куда ехать и что делать сейчас.
  * The greeting with sync (only when something is unsent or there is no network) · search · profile and «＋» → «Сейчас / Дальше»
  * (the NowCard with the ONE main step: «В пути» → «Продолжить выезд»; all closed — no button, «Завтра 9:00 · …») → «Задачи и
- * фото» (the queue without network, his tasks of today) → the tiles 1×2 «Собрал сегодня» · «Выезды» → the rest of his day.
+ * фото» (his tasks of today) → the tiles 1×2 «Собрал сегодня» · «Выезды» → the rest of his day.
  * Only his own: no company money, no bell, no «Без мастера».
  */
 export default function Visits() {
@@ -41,7 +41,7 @@ export default function Visits() {
   const { t, tn, time, day, moneyWhole, duration } = useI18n();
   const help = useHelp("visits");
   const helpRest = useHelp("visitsRest");
-  const { db, queue, online } = useStore();
+  const { db } = useStore();
   const header = useHomeHeader();
   const d = techDay(db, db.me);
   // #2799 (spec 68 С3): the whole company day of its window a visit he has not started is «Опаздывает» and «Дальше · В пути»; only
@@ -92,23 +92,11 @@ export default function Visits() {
     };
   })();
 
-  // «Задачи и фото»: what waits for the network first (rule 6 — the queue is visible), then his tasks for today and overdue
+  // «Задачи и фото»: his tasks for today and overdue (what waits for the network is said by the sync line, #5362)
   const tasks = db.tasks
     .filter((x) => x.assigneeId === db.me && !x.doneAt && x.dueAt && isoDayKey(x.dueAt) <= today)
     .sort((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
   const rows = [
-    ...(queue.length
-      ? [
-          <GroupRow
-            key="queue"
-            testID="home-queue"
-            lead={{ icon: online ? "cloudUp" : "wifiOff" }}
-            title={t("proto.home.queue", { n: queue.length })}
-            subtitle={t("proto.home.queueWhy")}
-            onPress={() => router.push("/settings/profile")}
-          />,
-        ]
-      : []),
     ...tasks.map((x) => (
       <GroupRow
         key={x.id}

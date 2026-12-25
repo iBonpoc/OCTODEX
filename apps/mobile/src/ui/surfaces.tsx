@@ -1,4 +1,6 @@
 import { useQueueLineHeight } from "./queueLineHeight";
+import { QueueLine, useQueueLine } from "./queueLine";
+import { MoreButton } from "./templates/parts";
 import { NestRadius, SheetGround, useOnSheet, useOuterNest } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
@@ -47,7 +49,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { HelpButton, Menu, Scrim } from "./overlays";
 import { selectedFrame } from "./fill";
-import type { IconAction } from "./templates/types";
+import type { IconAction, MoreAction } from "./templates/types";
 import { backLabel, type BackKind } from "./templates/templateRules";
 import { useHints } from "./hints";
 
@@ -396,80 +398,12 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
   );
 }
 
-/* ---------- Sync badge (DS rule 11: queue counter visible; 13 v2 §2.2, §2.6) ----------
- * Only while there is something to say: no network (warn) or the queue still going out (info). */
-export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the screen says the network itself (Home's `home-sync` icon, #3233): only «Не сохранено на устройстве» is left */ noSync?: boolean }) {
-  const { notSavedOnDevice } = useStore();
-  const { c } = useTheme();
-  const { t } = useI18n();
-  const sync = noSync ? null : <SyncChip compact={compact} />;
-  if (!notSavedOnDevice) return sync;
-  // the device refused a write (full storage, A-02): its own line next to «Не отправлено: N», never instead of it
-  const label = t("storage.notSaved.badge");
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", alignSelf: compact ? "center" : "flex-start", gap: space[1] }}>
-      {sync}
-      <View
-        testID="storage-not-saved"
-        accessibilityLabel={label}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          height: component.chip.h,
-          paddingHorizontal: component.chip.px,
-          borderRadius: radius.badge,
-          backgroundColor: c.status.bad.fill,
-          gap: space[1],
-        }}
-      >
-        <Icon name="alert" s={size.iconSm} color={c.status.bad.on} />
-        <T v="caption" w="semibold" style={{ color: c.status.bad.on }} numberOfLines={1}>
-          {label}
-        </T>
-      </View>
-    </View>
-  );
+/** the sync line of a form screen: only the device not keeping the changes (#5362) */
+function NotSavedLine() {
+  const say = useQueueLine();
+  return say?.state === "notSaved" ? <QueueLine say={say} /> : null;
 }
-function SyncChip({ compact }: { compact?: boolean }) {
-  const { online, link, queue, stuckOps } = useStore();
-  const { c } = useTheme();
-  const { t } = useI18n();
-  // the network is there, the server answers «not now» (5xx, 429): not «no network» (docs/specs/23 §3)
-  const state = badgeState(online, link, queue.length, stuckOps.length);
-  if (!state) return null;
-  const tone = state === "sending" ? c.status.info : state === "stuck" ? c.status.bad : c.status.warn;
-  const label =
-    state === "offline" ? t("offline.badge", { n: queue.length }) : state === "server" ? t("sync.server.badge", { n: queue.length }) : state === "stuck" ? t("sync.stuck.badge", { n: stuckOps.length }) : t("nav.sync.sending", { n: queue.length });
-  const chip = (
-    <View
-      testID="sync-badge"
-      accessibilityLabel={label}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        alignSelf: compact ? "center" : "flex-start",
-        height: component.chip.h,
-        paddingHorizontal: component.chip.px,
-        borderRadius: radius.badge,
-        backgroundColor: tone.fill,
-        gap: space[1],
-      }}
-    >
-      <Icon name={state === "offline" ? "wifiOff" : state === "server" || state === "stuck" ? "alert" : "send"} s={size.iconSm} color={tone.on} />
-      <T v="caption" w="semibold" style={{ color: tone.on }} numberOfLines={1}>
-        {label}
-      </T>
-    </View>
-  );
-  // «Не отправлено»: the badge opens the cards with «Повторить» / «Отменить изменение…» (docs/specs/23 §3)
-  return state === "stuck" ? (
-    <Press accessibilityRole="button" accessibilityLabel={label} visibleHeight={component.chip.h} onPress={() => router.push("/settings/profile")} containerStyle={{ alignSelf: compact ? "center" : "flex-start" }}>
-      {chip}
-    </Press>
-  ) : (
-    chip
-  );
-}
+
 /* ---------- Nav metrics shared by Screen, TabBar, «＋», sheets (pure part: navInsets in nav/shell.ts) ---------- */
 /** `path`: the screen's own address — the client page and sign-in have no side menu, their left edge takes the notch */
 export function useNavInsets(path?: string) {
@@ -624,9 +558,10 @@ export function Screen({
   fabCtx,
   fabOn,
   headerIcons,
+  more,
+  onMore,
   titleHidden,
   home,
-  sync,
   footer,
   footerFlush,
   onScrollY,
@@ -676,13 +611,14 @@ export function Screen({
   fabOn?: Partial<Record<NonNullable<FabItem["act"]>, () => void>>;
   /** DS §12.11 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
   headerIcons?: IconAction[];
+  /** the screen's «⋯», always the last of the header's row (DS §12.2, Б4) — the same words as a template's `more` (#5362) */
+  more?: MoreAction;
+  onMore?: (key: string) => void;
   /** DS §12.11 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
    *  `title` still names the screen (the mini header, the tests) */
   titleHidden?: boolean;
-  /** «Главная» of a role: the bell, the sync badge and the profile on the right (13 v2 §2.2, §3.14) */
+  /** «Главная» of a role: the bell and the profile on the right (13 v2 §2.2, §3.14) */
   home?: boolean;
-  /** false — the screen says the connection itself (the profile card of «Ещё», 13 §2.3): no second badge under the title (#3233) */
-  sync?: boolean;
   /** the pinned panel of the screen's main action (ui/actionBar.tsx, DS §8.9): phone — at the bottom over the content, which leaves room
    *  for it; hidden while the keyboard is up (the keys cover it, the field is what the person is in). From 820 the screen puts the same
    *  buttons in its own column. */
@@ -938,17 +874,16 @@ export function Screen({
   const parent = kind === "object" && hasUp && upLabel ? { label: upLabel, onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
-     the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
+     the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; */
   const helpMark = help ? <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} /> : null;
   const rightRow =
-    right || headerFab || headerIconRow || home ? (
+    right || headerFab || headerIconRow || home || more ? (
       <>
         {headerIconRow}
         {headerFab}
         {right}
-        {/* #3233: with its own icons the Overview has the network icon (`home-sync`) — a second «Без сети · в очереди» chip went off the
-            right edge of 390; only «Не сохранено на устройстве» is left to say here */}
-        {home ? headerIcons?.length ? <SyncBadge compact noSync /> : <HomeHeader /> : null}
+        {home && !headerIcons?.length ? <HomeHeader /> : null}
+        {more && onMore ? <MoreButton items={more} onMore={onMore} testID={testID ? `${testID}-more` : "screen-more"} /> : null}
       </>
     ) : null;
   const bar = (
@@ -1016,7 +951,9 @@ export function Screen({
       {/* spec 42 S34: the company's name ▾ (two or more companies); a company not loaded here yet, offline — what to do */}
       {home ? <CompanyLine /> : null}
       {home ? <CompanyWaiting /> : null}
-      {home || sync === false ? null : <SyncBadge />}
+      {/* #5362: a phone screen with neither the tab bar nor a pinned bar (a form) has no place for the sync line — only «Не сохранено
+          на устройстве», the one that loses data, is said here */}
+      {!footer && footerShown(wide, routeName, barAway) ? <NotSavedLine /> : null}
       {/* «Искать везде» on «Главная» (13 v2 §2.2) */}
       {/* redesign #2348: on a phone search is its own tab — the line stays on 820/1280 only */}
       {home && wide ? <SearchEntry /> : null}
@@ -1480,6 +1417,12 @@ export function Screen({
             onLayout={(e) => setFootH(e.nativeEvent.layout.height)}
             style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: z.nav, paddingLeft: footerFlush ? 0 : navInsets.left, paddingRight: footerFlush ? 0 : navInsets.right }}
           >
+            {/* #5362: a pinned bar of an editor — the sync line over it (a card's CardBar carries its own) */}
+            {footerFlush ? null : (
+              <View style={{ backgroundColor: c.bg }}>
+                <QueueLine />
+              </View>
+            )}
             {footer}
             {/* under the home indicator the bar goes on in one fill (the glass has its own, the corners above stay round) */}
             {/* an editor's low part is the floating card «Итого» (DS: 64, 16 from the edges, 8 over the home zone) — under it the

@@ -12,6 +12,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "@/ui/controls";
 import { selectedFrame } from "@/ui/fill";
 import { BrandMark } from "@/ui/brand";
+import { QueueLine } from "@/ui/queueLine";
 import { router } from "expo-router";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { useFontScale } from "@/ui/fontScale";
@@ -117,6 +118,10 @@ export function SideNav() {
           <Item icon="home2" label={companyName ?? t("people.switch.title")} open={open} onPress={openCompanies} hideLabel={!open} testID="side-company-switch" />
         </View>
       ) : null}
+      {/* #5362: what has not reached the server — the sync line of 820/1280 */}
+      <View style={{ paddingHorizontal: open ? space[2] : 0 }}>
+        <QueueLine place={open ? "row" : "rail"} />
+      </View>
       {/* profile → «Профиль и настройки» (spec 87) */}
       <Press
         testID="side-profile"

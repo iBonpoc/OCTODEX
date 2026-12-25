@@ -11,6 +11,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, waitRows, seedOutbox } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -59,6 +60,7 @@ exports.run = async (h, { seed, admin }) => {
   const sign = (totalCents) => ({ k: "estimate.sign", id: E, svg: "M0 0 L10 10", signer: "Ann Client 280", sent: true, totalCents });
   await seedOutbox(h, [{ id: "q-280", op: sign(17000), at, tries: 0, owner: ownerOf }]);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // refused: the card says why, in our words (the card itself, by its testID — CHECKS §9 №3)
@@ -82,6 +84,7 @@ exports.run = async (h, { seed, admin }) => {
   // signed again on the estimate as it is now ($185): kept
   await seedOutbox(h, [{ id: "q-280b", op: sign(18500), at: new Date().toISOString(), tries: 0, owner: ownerOf }]);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
   const [est] = await waitRows(admin, `estimates?id=eq.${E}&select=status`, (r) => r[0]?.status === "awaiting_countersign", "the signed estimate", 30000);
   h.expect(est.status === "awaiting_countersign", "signed again with the total the server has: kept");

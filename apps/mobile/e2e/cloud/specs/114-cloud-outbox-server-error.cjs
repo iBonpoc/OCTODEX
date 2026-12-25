@@ -9,6 +9,7 @@
  *    sends it; another stuck change is discarded with «Отменить изменение…» → «Да, отменить» (rule 5).
  */
 const { signIn, waitRows, seedOutbox } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -40,12 +41,12 @@ exports.run = async (h, { seed, admin }) => {
   await p.route("**/rest/v1/**", down);
   await newLead(h, "Nightly Lead 114 A");
   let t = "";
-  for (let i = 0; i < 30 && !/Ждёт отправки: \d/.test(t); i++) {
+  for (let i = 0; i < 30 && !/Сервер не отвечает · ждёт: \d/.test(t); i++) {
     await p.waitForTimeout(500);
     t = await h.text();
   }
-  h.expect(/Ждёт отправки: \d/.test(t), "503 / PGRST002: «Ждёт отправки», with the queue");
-  h.expect(!/Без сети · в очереди/.test(t), "not «Без сети»: the network is there");
+  h.expect(/Сервер не отвечает · ждёт: \d/.test(t), "503 / PGRST002: the server does not answer, with the queue");
+  h.expect(!/Нет сети/.test(t), "not «Нет сети»: the network is there");
   await h.shot("server-down");
   await p.unroute("**/rest/v1/**", down);
   await p.evaluate(() => window.dispatchEvent(new Event("online"))); // no waiting out the pause
@@ -69,11 +70,12 @@ exports.run = async (h, { seed, admin }) => {
   };
   await p.route("**/rest/v1/**", timeout);
   await h.go("/settings/profile");
+  await openSync(h);
   // both cards: q-gone comes stuck at once, q-stuck only after its third timeout — wait for that one, not for the title
   const cards = async () => (await p.getByTestId("stuck-q-stuck").count()) > 0 && (await p.getByTestId("stuck-q-gone").count()) > 0;
   for (let i = 0; i < 40 && !(await cards()); i++) await p.waitForTimeout(500);
   t = await h.text();
-  h.expect(/Ждёт отправки: откройте изменение и проверьте/.test(t), "the stuck changes are a section in «Профиль и настройки»");
+  h.expect(/Не отправлено/.test(t), "the stuck changes are cards in the sync sheet");
   h.expect((await p.getByTestId("stuck-q-stuck").count()) > 0 && (await p.getByTestId("stuck-q-gone").count()) > 0, "each is its own card");
   h.expect(/С телефоном всё в порядке/.test(t) && !/canceling statement/.test(t), "our own words on the card, not the server's English text");
 
@@ -83,6 +85,7 @@ exports.run = async (h, { seed, admin }) => {
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
   await waitRows(admin, `leads?company_id=eq.${A}&contact_name=eq.Nightly Lead 114 B&select=id`, (r) => r.length === 1, "the lead typed while two changes were stuck", 30_000);
   await h.go("/settings/profile");
+  await openSync(h);
   for (let i = 0; i < 20 && !/Не отправлено: 2/.test(t); i++) {
     await p.waitForTimeout(500);
     t = await h.text();
@@ -92,6 +95,7 @@ exports.run = async (h, { seed, admin }) => {
 
   // «Отменить изменение…» → the second step says what happens → «Да, отменить»
   await h.go("/settings/profile");
+  await openSync(h);
   const gone = p.getByTestId("stuck-q-gone").last();
   await gone.getByRole("button", { name: "Отменить изменение…" }).click();
   await p.waitForTimeout(300);

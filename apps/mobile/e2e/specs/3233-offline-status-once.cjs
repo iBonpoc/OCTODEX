@@ -1,8 +1,7 @@
 /**
  * #3233 (found by the leader checking the outside UX audits, founder 01.12: «исправляй»): the test mode «без сети».
- * - «Главная»: the header says the network by its own icon (`home-sync`); the second chip «Без сети · в очереди» went off the right edge
- *   of 390 — it is gone, nothing sticks out of the screen;
- * - «Ещё»: the connection is said once, in the profile card (was a chip under the title as well).
+ * - #5362: the one sync line says it on every screen — over the tabs on a phone, in the side menu on 820/1280; no cloud icon in
+ *   «Главная»'s header and no chips; a tap opens the sheet.
  * The switch resets on a page load: the spec moves inside the app (history), never by address.
  */
 exports.run = async (h) => {
@@ -19,27 +18,17 @@ exports.run = async (h) => {
   await sw.click();
   await p.waitForFunction(() => [...document.querySelectorAll('[role="switch"]')].some((e) => e.getAttribute("aria-checked") === "true" && /режим без сети/.test(e.getAttribute("aria-label") || e.textContent || "")), null, { timeout: 5000 });
 
-  // «Главная»: the network icon in the header, no second chip, nothing past the right edge
-  await inApp("/today");
-  await vis("home-sync").first().waitFor({ timeout: 5000 });
-  h.expect((await vis("home-sync").first().getAttribute("aria-label") || "").length > 0, "the header's network icon says what it is");
-  h.expect((await vis("sync-badge").count()) === 0, `no second «Без сети» chip on «Главная» (${await vis("sync-badge").count()})`);
-  // the header's row of icons (the visible `home-sync`'s row): nothing in it ends past the screen's right edge
-  const past = await p.evaluate((vw) => {
-    const icon = [...document.querySelectorAll('[data-testid="home-sync"]')].find((e) => e.getBoundingClientRect().width > 0);
-    let row = icon?.parentElement;
-    while (row && row.getBoundingClientRect().width < vw / 2) row = row.parentElement;
-    if (!row) return ["no header row"];
-    return [...row.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > vw + 1; }).map((e) => e.getAttribute("data-testid") || e.textContent?.slice(0, 20) || e.tagName).slice(0, 5);
-  }, w);
-  h.expect(past.length === 0, `nothing in the header's row goes past the right edge of ${w} (${past.join(", ")})`);
-  await h.shot("today-offline");
-
-  // «Ещё»: one status, in the profile card
-  await inApp("/more");
-  await vis("more-screen").first().waitFor({ timeout: 5000 });
-  const badges = await vis("sync-badge").count();
-  const inCard = await p.locator('[data-testid="more-sync"]:visible [data-testid="sync-badge"]').count();
-  h.expect(badges === 1 && inCard === 1, `«Ещё»: the connection once, in the profile card (${badges} on the screen, ${inCard} in the card)`);
+  for (const path of ["/today", "/more"]) {
+    await inApp(path);
+    await vis("queue-line").first().waitFor({ timeout: 5000 });
+    h.expect((await vis("queue-line").count()) === 1, `${path}: the network is said once (${await vis("queue-line").count()})`);
+    h.expect(/Нет сети/.test((await vis("queue-line").getAttribute("aria-label")) || ""), `${path}: the line says it in words`);
+    h.expect((await vis("home-sync").count()) === 0 && (await vis("sync-badge").count()) === 0, `${path}: no cloud icon, no chip`);
+    const r = await vis("queue-line").first().boundingBox();
+    h.expect(!!r && r.x >= 0 && r.x + r.width <= w + 1, `${path}: the line stays on the screen of ${w}`);
+  }
   await h.shot("more-offline");
+  await vis("queue-line").first().click();
+  await h.sheet().getByText("Нет сети", { exact: true }).first().waitFor({ timeout: 5000 });
+  await h.shot("sheet-offline");
 };

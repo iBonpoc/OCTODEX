@@ -129,6 +129,8 @@ export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: Rej
   r.kind === "module.saveSettings" ? "sync.rejected.settingsHint" : r.what !== "module" ? "sync.rejected.hint" : canOpen(role, r.href) ? "sync.rejected.moduleHint" : "sync.rejected.moduleHintAsk";
 /** «Открыть» on a refused change: only where this role may go (a module's card for a tech: nowhere — review M5a №3) */
 export const rejectedOpens = (r: Pick<RejectedOp, "href">, role: Role) => canOpen(role, r.href);
+/** a change with no record of its own points here (data/outboxRejected): its card is in the sync sheet (#5362), not on a screen */
+export const NO_RECORD_HREF = "/settings/profile";
 /** the day the phone stops keeping a refused change (30 days after it was refused); null — the time is unreadable (such a record stays) */
 export const rejectedKeepUntil = (at: string): number | null => {
   const t = Date.parse(at);

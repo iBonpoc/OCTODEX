@@ -8,6 +8,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -41,6 +42,7 @@ exports.run = async (h, { seed, admin }) => {
       { id: "q-808b", owner, at, tries: 0, op: m(M2, `808 second ${run}`) },
     ]);
     await h.go("/settings/profile");
+    await openSync(h);
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
     // the card by its testID (CHECKS §9 №3): our words — not on the server yet, waits on the phone
@@ -58,6 +60,7 @@ exports.run = async (h, { seed, admin }) => {
     // paid: the next read lets them go
     psql(`update public.company_modules set paid_until = now() + interval '30 days' where company_id = '${A}' and module_key = 'gutters';`);
     await h.go("/settings/profile");
+    await openSync(h);
     await p.evaluate(() => window.dispatchEvent(new Event("online")));
     const rows = await waitRows(admin, `gutter_measurements?id=in.(${M1},${M2})&select=id,label,created_at&order=created_at.asc`, (r) => r.length === 2, "both measurements saved after the payment", 30000);
     h.expect(rows.some((r) => r.label === `808 first ${run}`) && rows.some((r) => r.label === `808 second ${run}`), `the server has what was drawn (${JSON.stringify(rows)})`);

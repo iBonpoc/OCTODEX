@@ -188,27 +188,15 @@ export function useEnRoute(v: Visit | undefined) {
   return { go, sheet: consent.sheet };
 }
 
-/** the header of an Overview (BUILD-SPEC §1 HeaderActions, Greeting): sync (only with something unsent or no network; the queue
- *  as its badge) · search · the bell (the office; unread as its badge); the profile is the Greeting's avatar on 390 (→ «Ещё»), on
+/** the header of an Overview (BUILD-SPEC §1 HeaderActions, Greeting): search · the bell (the office; unread as its badge); the profile is the Greeting's avatar on 390 (→ «Ещё»), on
  *  820/1280 it is at the bottom of the side menu; «＋» — the role's «Главная» set as a Menu at the button */
 export function useHomeHeader() {
-  const { db, role, queue, online } = useStore();
+  const { db, role } = useStore();
   const { t, lang } = useI18n();
   const search = useSearchIcon();
   const { wide } = useDevice();
   const n = unreadCount(db, role);
   const icons: IconAction[] = [
-    ...(queue.length || !online
-      ? [
-          {
-            icon: (online ? "cloudUp" : "wifiOff") as IconKey,
-            a11y: online ? t("proto.home.sync", { n: queue.length }) : t("proto.home.offline", { n: queue.length }),
-            onPress: () => router.push("/settings/profile"),
-            testID: "home-sync",
-            badge: queue.length ? { n: queue.length, tone: "warn" as const } : undefined,
-          },
-        ]
-      : []),
     search,
     ...(role !== "tech" ? [{ icon: "bell" as IconKey, a11y: n ? t("nav.bellNew", { n }) : t("nav.bell"), onPress: () => router.push("/notifications"), testID: "home-bell", badge: n ? { n, dot: true } : undefined }] : []),
   ];

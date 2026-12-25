@@ -8,6 +8,7 @@
  */
 const { execFileSync } = require("node:child_process");
 const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
+const openSync = require("../openSync.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
@@ -47,6 +48,7 @@ exports.run = async (h, { seed, admin }) => {
     op: { k: "estimate.save", id: E, versionId: uuid(), base: { versionId: V, rowVersion: rv }, customerId: C, propertyId: P, title: `${title} mine`, doc, costs: {}, totalCents: 9900, depositCents: 0, marginPct: null },
   }]);
   await h.go("/settings/profile");
+  await openSync(h);
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // the card itself, by testID (CHECKS §9 №3): our words, the edits kept for «Сделать копию»
