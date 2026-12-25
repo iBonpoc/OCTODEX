@@ -156,15 +156,19 @@ exports.run = async (h) => {
   await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });
   await settle(p);
   const sb = await tid("draw-surface").first().boundingBox();
-  await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
-  await p.keyboard.down("Control"); await p.mouse.wheel(0, -60); await p.keyboard.up("Control");
-  await settle(p);
-  const m1 = await p.evaluate(() => { const r = document.querySelector('[data-testid="draw-svg"] [id="mark-e2e3d-d0"]')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; });
+  // the mark nearest to the middle: the header and the plates lie over the edges
+  const m1 = await p.evaluate(([x, y]) => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], [sb.x + sb.width / 2, sb.y + sb.height / 2]);
   h.expect(!!m1, "the mark of the downspout is on the plan");
   await p.mouse.click(m1.x, m1.y);
   await settle(p);
   const on = () => tid("draw-delete").first().evaluate((e) => !e.querySelector('[aria-disabled="true"]') && e.getAttribute("aria-disabled") !== "true");
-  h.expect(await on(), "the downspout is picked");
+  // (one tap is told from two only when the time of the second is over)
+  h.expect(await waited(p.waitForFunction(() => document.querySelector('[data-testid="draw-delete"]')?.getAttribute("aria-disabled") !== "true", null, { timeout: 4000 })), "the downspout is picked");
+  await settle(p);
+  // (zoomed after the tap: a tap right after a zoom is the fingers lifting)
+  await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await p.keyboard.down("Control"); await p.mouse.wheel(0, -30); await p.keyboard.up("Control");
+  await settle(p);
   const own = () => tid("attr-ds-length").first().locator("input");
   if (h.layout.width > 390) {
     if (!(await tid("attr-ds-length").count())) await tid("attr-more-toggle").first().click();
