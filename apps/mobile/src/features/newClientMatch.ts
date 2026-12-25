@@ -3,6 +3,7 @@
  * client is never taken silently: the person pressed «Создать», so a sure match is asked about too. The address alone or the name alone
  * does not stop anything. Pure — test/newClientMatch.test.ts.
  */
+import { joinAddress } from "@/features/addressLine";
 import { peopleOf } from "@/data/people";
 import type { DB, ID, Property, Role } from "@/data/types";
 import { sameAddress } from "@/features/clientDuplicates";
@@ -20,7 +21,7 @@ export function newClientMatch(db: DB, role: Role, who: TypedClient, not: readon
 }
 
 /** an address as the found client's card reads: the street and the city, without the state and the ZIP */
-export const shortPlace = (p: { address: string; city: string }): string => [p.address, p.city.split(",")[0]!.trim()].filter(Boolean).join(", ");
+export const shortPlace = (p: { address: string; city: string }): string => joinAddress(p.address, p.city.split(",")[0]) ?? "";
 
 export interface SameClientPlan {
   /** nothing new for him: the reason is said, nothing is written */

@@ -1,6 +1,6 @@
 -- After #5318 PR 90-3: the decision made before is as it was, and not answered about. Clean up as 20261226290000.
 do $$ begin
-  if (select (own_qty, need_seen, skipped, ordered_qty, ordered_basis) is distinct from (7::numeric, 10::numeric, false, null::numeric, null::text)
+  if (select (own_qty, need_seen, skipped, ordered_qty, ordered_basis, need_order, need_measured, need_by) is distinct from (7::numeric, 10::numeric, false, null::numeric, null::text, null::numeric, null::numeric, null::text)
         from public.job_materials where id = '5acc0000-0000-4000-8000-000000005405') then
     raise exception 'upgrade: a decision made before the migration stays as it was, not answered about';
   end if;
@@ -20,4 +20,4 @@ delete from public.customers where company_id = 'cacc0000-0000-4000-8000-0000000
 delete from app.company_numbering where company_id = 'cacc0000-0000-4000-8000-000000005400';
 delete from public.companies where id = 'cacc0000-0000-4000-8000-000000005400';
 set session_replication_role = default;
-\echo 'upgrade 20261226410000_job_materials_ordered ok'
+\echo 'upgrade 20261226440000_job_materials_ordered ok'

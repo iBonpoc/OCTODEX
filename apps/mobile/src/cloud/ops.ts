@@ -958,7 +958,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       const rows = [...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))];
       const put = (rs: Record<string, unknown>[]) => supabase.from("job_materials").upsert(rs, { onConflict: JOB_MATERIAL_KEY });
       const r = await put(rows);
-      // a server before 20261226410000: the decision without the answers (they are asked again)
+      // a server before 20261226440000: the decision without the answers (they are asked again)
       const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703") && rows.some((x) => JOB_MATERIAL_ANSWER.some((k) => k in x));
       return run(old ? put(rows.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !(JOB_MATERIAL_ANSWER as readonly string[]).includes(k))))) : Promise.resolve(r));
     }
