@@ -18,6 +18,7 @@ import {
   refundSplit,
   refundable,
   viaStripe,
+  refundConfirmKey,
   type RefundError,
   type RefundKind,
 } from "./refund";
@@ -234,8 +235,7 @@ export function RefundSheet({
             {t("mny.refund.confirmTitle", { amount: money(amount) })}
           </T>
           <T v="body" tone="mut">
-            {/* an advance has no invoice that would owe it again (spec 35 §4г) */}
-            {t(payment.invoiceId === null ? "mny.refund.irreversibleAdvance" : "mny.refund.irreversible")}
+            {t(refundConfirmKey(payment))}
           </T>
           {err ? (
             <View testID="refund-error" style={{ gap: space[1] }}>

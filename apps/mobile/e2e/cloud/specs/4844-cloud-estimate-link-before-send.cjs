@@ -1,8 +1,8 @@
 /**
  * e2e 4844 — #4828 against a real Supabase: the estimate's client link is LIVE on the server when «Send» opens, BEFORE anything is sent.
  * С1. ДАНО черновик сметы (сохранён в приложении, ещё в очереди). КОГДА открывается шторка «Отправить». ТОГДА «Готовим ссылку…» исчезает,
- *     на сервере уже есть ссылка (estimate_links), смета всё ещё «черновик»; страница клиента /p/<ссылка> открывается (не «больше не действует»).
- * С2. КОГДА нажато «Копировать ссылку». ТОГДА смета «отправлена» с ТЕМ ЖЕ токеном.
+ *     на сервере уже есть ссылка (estimate_links), смета всё ещё «черновик»; страница клиента /p/<ссылка> открывается и говорит «обновляется» (не «больше не действует»).
+ * С2. КОГДА нажато «Копировать ссылку». ТОГДА смета «отправлена» с ТЕМ ЖЕ токеном, и клиент видит её по той же ссылке.
  * Modelled on 103 (the same sign-in, lead, one-line estimate). Waits on what it checks.
  */
 const { signIn, waitRows } = require("../signIn.cjs");
@@ -50,13 +50,17 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US", reducedMotion: "reduce" });
   const cp = await ctx.newPage();
   await cp.goto(`${BASE}/p/${link}`);
-  await cp.waitForFunction((l) => document.body.innerText.includes(l) || /no longer valid|not found or is not ready/.test(document.body.innerText), LINE, { timeout: 15000 });
+  // #5381: nothing of a version that was not sent, its name too — the page answers «being updated»
+  await cp.waitForFunction(() => /is being updated|no longer valid|not found or is not ready/.test(document.body.innerText), null, { timeout: 15000 });
   const body = await cp.locator("body").innerText();
-  h.expect(!/no longer valid/.test(body) && body.includes(LINE), "С1: the client opens the link at once — the page is there");
-  await ctx.close();
+  h.expect(/is being updated/.test(body) && !/no longer valid/.test(body), "С1: the client opens the link at once — the page is there");
+  h.expect(!body.includes(LINE), "С1: what was not sent is not shown");
 
   // С2: the send after the window keeps the same token
   await p.getByTestId("send-copy").click();
   await waitRows(admin, `estimates?id=eq.${est.id}&select=status`, (r) => r[0]?.status === "sent", "the estimate is sent");
   h.expect((await linkOf()) === link, "С2: sent with the SAME token");
+  await cp.goto(`${BASE}/p/${link}`);
+  await cp.waitForFunction((l) => document.body.innerText.includes(l), LINE, { timeout: 15000 });
+  await ctx.close();
 };

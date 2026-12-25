@@ -113,6 +113,10 @@ begin
   insert into app.estimate_tokens (token, estimate_id, company_id) select p_token, e.id, e.company_id from public.estimates e where e.id = p_id;
 end;
 $$;
+create function tst.keys(j jsonb) returns text language sql immutable set search_path = '' as $$
+  select string_agg(k, ',' order by k collate "C") from jsonb_object_keys(j) k;
+$$;
+grant execute on function tst.keys(jsonb) to authenticated, anon;
 create function tst.est_of(p_token text) returns uuid language sql security definer set search_path = '' as $$
   select app.estimate_of_token(p_token);
 $$;
@@ -30619,5 +30623,214 @@ select tst.ok(not has_function_privilege('public', 'public.portal_change_order(t
               and has_function_privilege('authenticated', 'public.portal_change_order(text)', 'execute'), 'T807 the grants stand (rule 18)');
 rollback;
 \echo 'T807 the signed copy of a change order says what was signed ok'
+
+-- ---------------------------------------------------------------- T809 (20261226380000, #5205): the client's page says what came of
+-- each invoice — the money by days, what was given back, the credit; only once signed, only his own, nothing of the office.
+begin;
+select tst.co_fix('809', true, 100000);
+update public.customers set display_name = 'T809 Client' where id = tst.co_id('809', '21');
+select tst.set_token(tst.co_id('809', '51'), 'tok_t809_0123456789abcdef');
+create function tst.t809(p_inv uuid) returns jsonb language sql volatile security definer set search_path = '' as $$
+  select x from jsonb_array_elements(public.portal_estimate('tok_t809_0123456789abcdef') -> 'invoices') x where x ->> 'id' = p_inv::text;
+$$;
+grant execute on function tst.t809(uuid) to anon;
+select tst.co_inv('809', 'final', 100000) as t809_f \gset
+-- every private field of a payment filled in; an «Other» way with its name; the ones that are not money
+insert into public.payments (id, company_id, invoice_id, customer_id, method, method_label, amount_cents, fee_cents, status, idempotency_key, received_by, received_at, reference, receipt_number, stripe_charge_id, needs_review, return_reason)
+values (tst.co_id('809', 'd1'), tst.co_id('809', '01'), :'t809_f', tst.co_id('809', '21'), 'check', null, 30000, 0, 'succeeded', 'key-t809-secret-1', tst.co_id('809', '12'), now() - interval '9 days', 'CHECK-7781', 'RCT-8091', null, true, null),
+       (tst.co_id('809', 'd2'), tst.co_id('809', '01'), :'t809_f', tst.co_id('809', '21'), 'other', 'Binance', 50000, 77, 'succeeded', 'key-t809-secret-2', tst.co_id('809', '11'), now() - interval '5 days', 'REF-7782', 'RCT-8092', 'ch_t809secret', false, null),
+       (tst.co_id('809', 'd3'), tst.co_id('809', '01'), :'t809_f', tst.co_id('809', '21'), 'ach', null, 1000, 0, 'pending', 'key-t809-secret-3', null, now(), null, null, null, false, null);
+set session_replication_role = replica;
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_at, return_reason, void_reason)
+values (tst.co_id('809', 'd5'), tst.co_id('809', '01'), :'t809_f', tst.co_id('809', '21'), 'check', 1200, 'returned', 'key-t809-secret-5', now(), 'R01-T809', null),
+       (tst.co_id('809', 'd6'), tst.co_id('809', '01'), :'t809_f', tst.co_id('809', '21'), 'cash', 1300, 'voided', 'key-t809-secret-6', now(), null, 'VOID-T809'),
+       (tst.co_id('809', 'd4'), tst.co_id('809', '01'), :'t809_f', tst.co_id('809', '21'), 'ach', 1100, 'failed', 'key-t809-secret-4', now(), null, null);
+-- С7: not signed yet — the invoice as before, no new key
+update public.estimates set status = 'sent' where id = tst.co_id('809', '51');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.keys(tst.t809(:'t809_f')) = 'due_date,id,kind,number,paid,title,total', 'T809 С7 not signed: the seven old keys only');
+reset role;
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('809', '51');
+set session_replication_role = origin;
+set role anon;
+select tst.t809(:'t809_f') as t809_j \gset
+select public.portal_estimate('tok_t809_0123456789abcdef') as t809_page \gset
+reset role;
+select tst.ok(tst.keys(:'t809_j') = 'closed_at,credited,credits,due_date,id,kind,number,paid,payments,sent_at,title,total', 'T809 signed: the new keys beside the old');
+select tst.ok((select string_agg(tst.keys(x), ' / ') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) = 'at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note / at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note',
+              'T809 С4, С5 two payments, exactly these keys: on its way, failed, returned and voided are not there');
+select tst.ok((select jsonb_agg(x - 'at') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) =
+              '[{"cents": 30000, "method": "check", "refunded": 0, "method_label": null, "refunded_note": 0, "receipt_number": "RCT-8091", "refund_on_way": 0, "demo": false},
+                {"cents": 50000, "method": "other", "refunded": 0, "method_label": "Binance", "refunded_note": 0, "receipt_number": "RCT-8092", "refund_on_way": 0, "demo": false}]', 'T809 С1 the money by days, the oldest first');
+select tst.ok(:'t809_page' !~* 'secret|CHECK-7781|REF-7782|R01-T809|VOID-T809|fee|received_by|reference|needs_review|dispute'
+              and position(tst.co_id('809', 'd1')::text in :'t809_page') = 0 and position(tst.co_id('809', '12')::text in :'t809_page') = 0, 'T809 С5 nothing of the office on the whole page');
+select tst.ok(:'t809_j'::jsonb -> 'closed_at' = 'null' and :'t809_j'::jsonb -> 'credits' = '[]' and :'t809_j'::jsonb ->> 'credited' = '0' and :'t809_j'::jsonb ->> 'sent_at' is not null
+              and (:'t809_page'::jsonb ->> 'company_today')::date = (now() at time zone 'America/Los_Angeles')::date, 'T809 not closed: no day; the company''s day of the page');
+-- waits for the company's signature: the same as signed; a job marked cancelled (cancel_job lets none with money through and voids the rest): what is still shown says its money
+set session_replication_role = replica;
+update public.estimates set status = 'awaiting_countersign' where id = tst.co_id('809', '51');
+update public.jobs set status = 'cancelled' where id = tst.co_id('809', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.t809(:'t809_f') -> 'payments' = :'t809_j'::jsonb -> 'payments', 'T809 awaiting the company''s signature, a cancelled job: the money that came is still said');
+reset role;
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('809', '51');
+update public.jobs set status = 'scheduled' where id = tst.co_id('809', '31');
+set session_replication_role = origin;
+-- С1: a part given back, not through a note: net, and it is owed again
+select tst.co_as('809', '11'); set role authenticated;
+select public.refund_record(tst.co_id('809', 'd2'), 20000, 'other', null, 'key-t809-r1');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.t809(:'t809_f') as t809_j \gset
+reset role;
+select tst.ok(:'t809_j'::jsonb -> 'payments' -> 1 ->> 'cents' = '30000' and :'t809_j'::jsonb -> 'payments' -> 1 ->> 'refunded' = '20000' and :'t809_j'::jsonb -> 'payments' -> 1 ->> 'refunded_note' = '0'
+              and :'t809_j'::jsonb ->> 'paid' = '60000', 'T809 С1 given back: net $300.00, refunded $200.00, the invoice is owed it again');
+-- С3: all of it given back
+set session_replication_role = replica;   -- the first one was on another day: the guard counts the refunds of this very transaction
+update public.refunds set created_at = now() - interval '1 day' where payment_id = tst.co_id('809', 'd2');
+set session_replication_role = origin;
+select tst.co_as('809', '11'); set role authenticated;
+select public.refund_record(tst.co_id('809', 'd2'), 30000, 'other', null, 'key-t809-r2');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.t809(:'t809_f') as t809_j \gset
+reset role;
+select tst.ok(:'t809_j'::jsonb -> 'payments' -> 1 ->> 'cents' = '0' and :'t809_j'::jsonb -> 'payments' -> 1 ->> 'refunded' = '50000' and :'t809_j'::jsonb ->> 'paid' = '30000', 'T809 С3 all of it given back: the row stays, $0 and refunded $500.00');
+-- the same people, another client's invoice of the same job; then the job is deleted: the old keys only
+set session_replication_role = replica;
+insert into public.customers (id, company_id, display_name) values (tst.co_id('809', 'c1'), tst.co_id('809', '01'), 'T809 Other');
+update public.invoices set customer_id = tst.co_id('809', 'c1') where id = :'t809_f';
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.keys(tst.t809(:'t809_f')) = 'due_date,id,kind,number,paid,title,total', 'T809 С7 an invoice of another client: no money of his');
+reset role;
+set session_replication_role = replica;
+update public.invoices set customer_id = tst.co_id('809', '21') where id = :'t809_f';
+update public.jobs set deleted_at = now() where id = tst.co_id('809', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.keys(tst.t809(:'t809_f')) = 'due_date,id,kind,number,paid,title,total', 'T809 С7 a deleted job: the old keys only');
+reset role;
+rollback;
+
+-- С2: a refund credited, and one given back through the note
+begin;
+select tst.co_fix('809', true, 100000);
+select tst.set_token(tst.co_id('809', '51'), 'tok_t809_0123456789abcdef');
+create function tst.t809(p_inv uuid) returns jsonb language sql volatile security definer set search_path = '' as $$
+  select x from jsonb_array_elements(public.portal_estimate('tok_t809_0123456789abcdef') -> 'invoices') x where x ->> 'id' = p_inv::text;
+$$;
+create function tst.t809_sum(j jsonb) returns bigint language sql immutable set search_path = '' as $$
+  select (j ->> 'credited')::bigint + coalesce((select sum((x ->> 'cents')::bigint + (x ->> 'refunded_note')::bigint) from jsonb_array_elements(j -> 'payments') x), 0)::bigint;
+$$;
+grant execute on function tst.t809(uuid) to anon;
+select tst.co_inv('809', 'final', 100000, 100000) as t809_f \gset
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('809', '51');
+set session_replication_role = origin;
+select tst.co_as('809', '11'); set role authenticated;
+select tst.cn_approve('809', 'a1', -30000);
+select (tst.cn_of('809')).id as t809_cn \gset
+select public.credit_note_pay_back(:'t809_cn', true);
+select public.credit_note_refund(:'t809_cn', tst.cn_pay(:'t809_f'), 10000, 'x', 'key-t809-r3');
+reset role; reset request.jwt.claim.sub;
+select tst.co_inv('809', 'standalone', 20000) as t809_s \gset
+select tst.co_as('809', '11'); set role authenticated;
+select public.credit_note_apply(:'t809_cn', :'t809_s', 20000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.t809(:'t809_f') as t809_j \gset
+select tst.t809(:'t809_s') as t809_k \gset
+reset role;
+select tst.ok(:'t809_j'::jsonb -> 'payments' -> 0 ->> 'cents' = '90000' and :'t809_j'::jsonb -> 'payments' -> 0 ->> 'refunded' = '10000' and :'t809_j'::jsonb -> 'payments' -> 0 ->> 'refunded_note' = '10000'
+              and :'t809_j'::jsonb ->> 'paid' = '100000' and :'t809_j'::jsonb ->> 'closed_at' is not null and tst.t809_sum(:'t809_j') = 100000, 'T809 given back through the note: the invoice stays closed, the parts add up to «paid»');
+select tst.ok(:'t809_k'::jsonb ->> 'credited' = '20000' and :'t809_k'::jsonb ->> 'paid' = '20000' and :'t809_k'::jsonb -> 'payments' = '[]' and jsonb_array_length(:'t809_k'::jsonb -> 'credits') = 1
+              and tst.keys(:'t809_k'::jsonb -> 'credits' -> 0) = 'at,cents' and :'t809_k'::jsonb -> 'closed_at' = :'t809_k'::jsonb -> 'credits' -> 0 -> 'at' and tst.t809_sum(:'t809_k') = 20000,
+              'T809 С2 closed by a refund credited: no payment, the credit and its day, no number of the note');
+update public.credit_applications set voided_at = now() where invoice_id = :'t809_s';
+select app.recalc_invoice_payment(:'t809_s');
+set role anon;
+select tst.t809(:'t809_s') as t809_k \gset
+reset role;
+select tst.ok(:'t809_k'::jsonb -> 'credits' = '[]' and :'t809_k'::jsonb ->> 'credited' = '0' and :'t809_k'::jsonb -> 'closed_at' = 'null', 'T809 С2 a credit taken off is not there, the invoice is open again');
+-- the day it was closed: the last of the money and of the credits, whichever came last; one demo card among the money
+select tst.co_inv('809', 'standalone', 50000) as t809_m \gset
+set session_replication_role = replica;
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_at, reference) values
+  (tst.co_id('809', '01'), :'t809_m', tst.co_id('809', '21'), 'cash', 10000, 'succeeded', 'key-t809-m1', '2026-11-02 18:00+00', null),
+  (tst.co_id('809', '01'), :'t809_m', tst.co_id('809', '21'), 'card', 20000, 'succeeded', 'key-t809-m2', '2026-11-08 18:00+00', 'stripe-simulated');
+insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_at) values (tst.co_id('809', '01'), :'t809_cn', :'t809_m', 20000, '2026-11-05 18:00+00');
+set session_replication_role = origin;
+select app.recalc_invoice_payment(:'t809_m');
+set role anon;
+select tst.t809(:'t809_m') as t809_k \gset
+reset role;
+select tst.ok((:'t809_k'::jsonb ->> 'closed_at')::timestamptz = '2026-11-08 18:00+00' and :'t809_k'::jsonb ->> 'paid' = '50000' and tst.t809_sum(:'t809_k') = 50000, 'T809 closed on the day of the last money');
+select tst.ok((select jsonb_agg(x -> 'demo') from jsonb_array_elements(:'t809_k'::jsonb -> 'payments') x) = '[false, true]' and position('stripe-simulated' in :'t809_k') = 0, 'T809 the simulated card is told apart, without the reference');
+set session_replication_role = replica;
+update public.credit_applications set created_at = '2026-11-09 18:00+00' where invoice_id = :'t809_m';
+set session_replication_role = origin;
+set role anon;
+select tst.ok((tst.t809(:'t809_m') ->> 'closed_at')::timestamptz = '2026-11-09 18:00+00', 'T809 … or of the last credit');
+reset role;
+-- a refund Stripe took and the bank has not settled: a part of «refunded», said apart; the invoice is owed it
+set session_replication_role = replica;
+insert into public.refunds (company_id, payment_id, amount_cents, status, stripe_refund_id, idempotency_key, method, tax_cents, net_cents)
+select company_id, id, 3000, 'pending', 're_t809', 'key-t809-r9', method, 0, 3000 from public.payments where idempotency_key = 'key-t809-m1';
+insert into public.refunds (company_id, payment_id, amount_cents, status, stripe_refund_id, idempotency_key, method, tax_cents, net_cents)
+select company_id, id, 2000, 'succeeded', 're_t809b', 'key-t809-r8', method, 0, 2000 from public.payments where idempotency_key = 'key-t809-m1';
+update public.payments set refunded_cents = 5000, status = 'partially_refunded' where idempotency_key = 'key-t809-m1';
+set session_replication_role = origin;
+select app.recalc_invoice_payment(:'t809_m');
+set role anon;
+select tst.t809(:'t809_m') as t809_k \gset
+reset role;
+select tst.ok(:'t809_k'::jsonb -> 'payments' -> 0 @> '{"cents": 5000, "refunded": 5000, "refund_on_way": 3000, "refunded_note": 0}' and :'t809_k'::jsonb ->> 'paid' = '45000' and :'t809_k'::jsonb -> 'closed_at' = 'null', 'T809 a refund on its way is said apart');
+-- an old invoice marked paid by hand: a part of «paid» has no record — no day rather than the day of the part that has
+set session_replication_role = replica;
+update public.invoices set paid_cents = 50000 where id = :'t809_m';
+update public.payments set refunded_cents = 0, status = 'succeeded', amount_cents = 1000 where idempotency_key = 'key-t809-m1';
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.t809(:'t809_m') -> 'closed_at' = 'null', 'T809 marked paid by hand: no day');
+reset role;
+delete from public.refunds where stripe_refund_id in ('re_t809', 're_t809b');
+-- С6: another company's link and another client's link show none of it; no link, an ended one, a closed company — no invoices at all
+select tst.co_fix('810', true, 100000);
+select tst.set_token(tst.co_id('810', '51'), 'tok_t810_0123456789abcdef');
+select tst.co_inv('810', 'final', 500, 500) as t810_f \gset
+update public.companies set timezone = case when extract(hour from now() at time zone 'UTC') >= 10 then 'Pacific/Kiritimati' else 'Pacific/Pago_Pago' end where id = tst.co_id('810', '01');   -- a day that is not UTC's now
+insert into public.customers (id, company_id, display_name) values (tst.co_id('809', 'c2'), tst.co_id('809', '01'), 'T809 Neighbour');
+insert into public.estimates (id, company_id, customer_id, property_id, title) values (tst.co_id('809', '5a'), tst.co_id('809', '01'), tst.co_id('809', 'c2'), tst.co_id('809', '22'), 'T809 other estimate');
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id in (tst.co_id('810', '51'), tst.co_id('809', '5a'));
+set session_replication_role = origin;
+select tst.set_token(tst.co_id('809', '5a'), 'tok_t809n_0123456789abcde');
+insert into public.jobs (id, company_id, title, customer_id, property_id, status, estimate_id) values (tst.co_id('809', '3a'), tst.co_id('809', '01'), 'T809 neighbour job', tst.co_id('809', 'c2'), tst.co_id('809', '22'), 'scheduled', tst.co_id('809', '5a'));
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values (tst.co_id('809', 'e1'), tst.co_id('809', '01'), tst.co_id('809', 'c2'), tst.co_id('809', '3a'), 'final', 'sent', 700, 700, now());
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values (tst.co_id('809', '01'), tst.co_id('809', 'e1'), tst.co_id('809', 'c2'), 'cash', 700, 'succeeded', 'key-t809-n');
+set role anon;
+select tst.ok((select jsonb_agg(x ->> 'id') from jsonb_array_elements(public.portal_estimate('tok_t810_0123456789abcdef') -> 'invoices') x) = jsonb_build_array(:'t810_f'), 'T809 С6 another company''s link: its own invoice only');
+select tst.ok((public.portal_estimate('tok_t810_0123456789abcdef') ->> 'company_today')::date <> (now() at time zone 'UTC')::date, 'T809 the day is the company''s, not UTC''s');
+select tst.ok((select jsonb_agg(jsonb_build_array(x ->> 'id', x -> 'payments' -> 0 ->> 'cents', jsonb_array_length(x -> 'payments'))) from jsonb_array_elements(public.portal_estimate('tok_t809n_0123456789abcde') -> 'invoices') x)
+              = jsonb_build_array(jsonb_build_array(tst.co_id('809', 'e1'), '700', 1)), 'T809 С6 another client of the same company: his own invoice and payment only');
+select tst.ok((select count(*) = 3 and bool_and(x ->> 'id' in (:'t809_f', :'t809_s', :'t809_m')) from jsonb_array_elements(public.portal_estimate('tok_t809_0123456789abcdef') -> 'invoices') x), 'T809 С6 …and the neighbour''s is not on this page');
+select tst.ok(public.portal_estimate('tok_t809_0123456789abcdeX') is null, 'T809 С6 an unknown link: null');
+select tst.fails_like($q$select app.client_invoice_money(null::public.invoices)$q$, '%permission denied%', 'T809 С8 anon does not call the helper');
+reset role;
+set session_replication_role = replica;
+update public.estimates set link_revoked_at = now() where id = tst.co_id('809', '51');
+update public.estimates set status = 'declined', declined_reason = 'price' where id = tst.co_id('809', '5a');
+update public.companies set closed_at = now() where id = tst.co_id('810', '01');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(not public.portal_estimate('tok_t809_0123456789abcdef') ? 'invoices' and not public.portal_estimate('tok_t809n_0123456789abcde') ? 'invoices' and not public.portal_estimate('tok_t810_0123456789abcdef') ? 'invoices', 'T809 С6 an ended link, a declined estimate, a closed company: no invoices');
+reset role;
+select tst.ok(not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute')
+              and not has_function_privilege('authenticated', 'app.portal_estimate_base(text)', 'execute') and not has_function_privilege('anon', 'app.portal_estimate_base(text)', 'execute')
+              and has_function_privilege('anon', 'public.portal_estimate(text)', 'execute'), 'T809 С8 the helpers are nobody''s, the page answers');
+rollback;
+\echo 'T809 the client''s page says what came of each invoice ok'
 
 \echo 'ALL TESTS PASSED'
