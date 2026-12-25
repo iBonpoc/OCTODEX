@@ -2407,6 +2407,11 @@ export const en: Dict = {
   "w2m.rcpt.sendA11y": "Send the receipt to the client",
   "w2m.rcpt.ok": "Done",
   "w2m.rcpt.undo": "Undo payment",
+  "w2m.rcpt.undoLate": "This payment can no longer be undone. You can refund it from the receipt.",
+  "w2m.rcpt.undoLateAsk": "This payment can no longer be undone. The owner or an admin can refund it.",
+  "w2m.rcpt.open": "Open receipt",
+  "w2m.pay.refused": "The payment was not saved: the server did not accept it. Check the invoice. If this money is not there, record the payment again.",
+  "w2m.pay.refusedCheck": "View invoice",
   "w2m.rcpt.lang": "The receipt goes in the client's language: {lang}",
   "mny.refund.reviewHint": "The server asks you to check this payment: it is above the invoice balance, or a refund of it is waiting for a retry",
   "mny.refund.err.refund_above_available": "Too much: part of it is already refunded or on its way",
@@ -7596,6 +7601,14 @@ export const en: Dict = {
   "tr5126.callClient": "Call the client",
   // #5142
   "s5142.copy": "Copy the text",
+  // #5381: a sent estimate edited and left without «Готово»
+  "uns5381.title": "Unsent edits",
+  "uns5381.continue": "Continue",
+  "uns5381.onPhone": "saved on this phone",
+  "uns5381.canSign": "The edits are only on this phone. The client can still sign at the old price.",
+  "uns5381.signed": "The edits are only on this phone. The client has already signed the previous estimate.",
+  "uns5381.notSent": "The edits are only on this phone, not sent to the client.",
+  "uns5381.until": "Until you press «Done», the client can sign at the old price.",
   // #5146: the approved look of the estimate editor
   "est5146.noPrice": "No price: {n}",
   "est5146.noCost": "No cost: {n}",

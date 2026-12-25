@@ -195,12 +195,23 @@ export function useEstimateDrafts(key: string) {
  */
 type Kv = { getItem: (k: string) => Promise<string | null>; setItem: (k: string, v: string) => Promise<void> };
 let openEditors = 0;
+/** #5381: the cards that say «есть неотправленные правки» read the drafts again after an editor has closed (its last write is issued by then) */
+const written = new Set<() => unknown>();
+export function onDraftsWritten(cb: () => unknown): () => void {
+  written.add(cb);
+  return () => void written.delete(cb);
+}
+const tellWritten = () => [...written].forEach((f) => void f());
+/** the drafts as they are on the phone — read only; not readable — none (a card then says nothing, the editor tells of the storage) */
+export const readDrafts = (key: string, s: Pick<Kv, "getItem"> = AsyncStorage as never): Promise<EstimateDraft[]> =>
+  s.getItem(key).then((raw) => (raw ? cleanDrafts(JSON.parse(raw)) : [])).catch(() => []);
 let waiting: (() => Promise<unknown>)[] = [];
 /** an estimate editor is open (it owns the drafts list until it closes) */
 export function markEditorOpen(): () => void {
   openEditors += 1;
   return () => {
     openEditors -= 1;
+    setTimeout(tellWritten, 0);
     if (openEditors > 0) return;
     const run = waiting;
     waiting = [];
@@ -218,6 +229,7 @@ export function restoreDraftOnDevice(key: string, d: EstimateDraft, now = Date.n
       const raw = await s.getItem(key);
       const list = raw ? cleanDrafts(JSON.parse(raw)) : [];
       await s.setItem(key, JSON.stringify(upsertDraft(list, d, now)));
+      tellWritten();
       return true;
     } catch {
       return false;

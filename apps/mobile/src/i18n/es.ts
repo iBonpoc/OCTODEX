@@ -2407,6 +2407,11 @@ export const es: Dict = {
   "w2m.rcpt.sendA11y": "Enviar el recibo al cliente",
   "w2m.rcpt.ok": "Listo",
   "w2m.rcpt.undo": "Deshacer pago",
+  "w2m.rcpt.undoLate": "Este pago ya no se puede deshacer. Puede reembolsarlo desde el recibo.",
+  "w2m.rcpt.undoLateAsk": "Este pago ya no se puede deshacer. El propietario o un administrador puede reembolsarlo.",
+  "w2m.rcpt.open": "Abrir recibo",
+  "w2m.pay.refused": "El pago no se guardó: el servidor no lo aceptó. Revise la factura. Si este dinero no aparece, registre el pago de nuevo.",
+  "w2m.pay.refusedCheck": "Ver factura",
   "w2m.rcpt.lang": "El recibo se envía en el idioma del cliente: {lang}",
   "mny.refund.reviewHint": "El servidor pide revisar este pago: supera el saldo de la factura o su reembolso falló",
   "mny.refund.err.refund_above_available": "Demasiado: una parte ya se reembolsó o está en camino",
@@ -7596,6 +7601,14 @@ export const es: Dict = {
   "tr5126.callClient": "Llamar al cliente",
   // #5142
   "s5142.copy": "Copiar el texto",
+  // #5381: a sent estimate edited and left without «Готово»
+  "uns5381.title": "Hay cambios sin enviar",
+  "uns5381.continue": "Continuar",
+  "uns5381.onPhone": "guardado en el teléfono",
+  "uns5381.canSign": "Los cambios están solo en este teléfono. El cliente aún puede firmar con el precio anterior.",
+  "uns5381.signed": "Los cambios están solo en este teléfono. El cliente ya firmó el presupuesto anterior.",
+  "uns5381.notSent": "Los cambios están solo en este teléfono; no se enviaron al cliente.",
+  "uns5381.until": "Hasta que pulse «Listo», el cliente puede firmar con el precio anterior.",
   // #5146: the approved look of the estimate editor
   "est5146.noPrice": "Sin precio: {n}",
   "est5146.noCost": "Sin costo: {n}",

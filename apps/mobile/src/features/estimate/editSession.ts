@@ -3,7 +3,8 @@
  * (test/editSession.test.ts); the screen (app/estimate/new.tsx) only asks and acts. Spec: notes/review-v2/k1-2381-stage0.md §4, §10–11.
  */
 import { isStaleVersion } from "@/data/estimateClient";
-import type { Estimate, EstimateBase } from "@/data/types";
+import type { DB, Estimate, EstimateBase, ID, Role } from "@/data/types";
+import { canManageLinkAs } from "@/features/estimateSign";
 
 /**
  * Р6: an estimate's own save mark — `doc.savedAt` (the document carries it: `saveEstimate` writes it; the server keeps it in
@@ -86,6 +87,11 @@ export function baseOfSave(p: { base?: EstimateBase; mark?: string; live?: Pick<
  *  editor opened with: another save there has Terms of its own, and an editor only looked at never writes over it */
 export const termsFollowed = (p: { dirty: boolean; mark?: string; live?: Pick<Estimate, "doc">; terms: string | undefined }): boolean =>
   !p.dirty && !!p.live?.doc && p.mark === markOf(p.live) && p.terms !== p.live.doc.terms;
+
+/** #5381: the client signed while the edits waited. Only the office takes his signature off (`reopen_signed_estimate` refuses the others for
+ *  good) — a salesman or a technician is offered the copy, not a save the server will not take */
+export const awaitChoice = (d: Pick<DB, "members">, me: ID, role: Role): { unsign: boolean; text: "k1.awaitText" | "k1.signedText" } =>
+  canManageLinkAs(d, me, role) ? { unsign: true, text: "k1.awaitText" } : { unsign: false, text: "k1.signedText" };
 
 /** Р4: the conflict's answer — only «Мои правки» is mine; «Назад», Esc (null) and «Их версию» are not */
 export const takeMine = (k: string | null): boolean => k === "mine";
