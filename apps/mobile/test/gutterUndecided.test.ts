@@ -349,6 +349,14 @@ describe("#5314 the estimate", () => {
       expect(sendIssues(priced).noPrice).toEqual([]);
     }
   });
+  it("ревью 2 п.3, п.8: the client's own view and the client's card take the sum by the common rule, never the stored cents alone", () => {
+    const src = (f: string) => readFileSync(`src/${f}`, "utf8");
+    expect(src("features/client/ClientSections.tsx")).not.toMatch(/waiting\.totalCents/);
+    expect(src("features/estimate/ClientView.tsx")).toMatch(/openMarks=\{openMarks\}/);
+    expect(src("app/p/[token].tsx")).toMatch(/openMarks=\{openMarks\}/);
+    // a variant's sum in the list of variants too
+    expect(src("features/EstimateView.tsx").match(/money\(optionTotals\(/g)).toHaveLength(1);
+  });
   it("the toast says what it was and what it is, in the reader's words", () => {
     expect(recountedText(tFor("ru"), [{ was: "90", now: "80", unit: "ft" }])).toBe("Количество взято из чертежа: было 90′, стало 80′");
     expect(recountedText(tFor("ru"), [])).toBeNull();

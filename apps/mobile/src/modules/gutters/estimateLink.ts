@@ -21,7 +21,8 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
-import { linesFromParts, openKey, resyncAll, type AutoNamed, type Deleted, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { deletedOf, isDeleted, KEYS_MAX, keysIn, ofMeasurement, sectionIdOf, sectionOf, sourceOf, type ModuleSection } from "./deletedLines";
+import { linesFromParts, openKey, resyncAll, type AutoNamed, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
@@ -30,15 +31,10 @@ import { lastWritten } from "./estimateVersion";
 import { uuidV5 } from "./uuid5";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
+export { deletedKeys, ofMeasurement, sectionIdOf } from "./deletedLines";
 
 const SIGNED = new Set<Estimate["status"]>(["awaiting_countersign", "approved"]);
 
-const sourceOf = (l: { source?: unknown }) => (l.source && typeof l.source === "object" ? (l.source as Partial<LineSource>) : undefined);
-/** a line «Смета» of this measurement wrote */
-export const ofMeasurement = (l: { source?: unknown }, measurementId: string) => {
-  const s = sourceOf(l);
-  return !!s && s.module === KEY && s.measurementId === measurementId;
-};
 const hasLinesOf = (e: Estimate, measurementId: string) => !!e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)));
 
 /** the measurement's estimate: the newest open one with its lines, else the newest signed one; a declined one never */
@@ -91,8 +87,6 @@ export function autoEstimate(db: Pick<DB, "estimates"> & Partial<Pick<DB, "modul
   return db.estimates.find((e) => e.id === a.estimateId)?.status === "draft";
 }
 
-/** the measurement's own section in an option (spec 70 §4.3: «Gutters» — the measurement's lines; a person's own lines outside it) */
-export const sectionIdOf = (measurementId: string) => `${KEY}:${measurementId}`.slice(0, 64);
 /** the option with the measurement's section (put first once, when its lines first come) and its lines without a section put in it */
 function withSection<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, title: string): O {
   if (!o.lines.some((l) => ofMeasurement(l, measurementId))) return o;
@@ -341,52 +335,6 @@ export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "mod
   if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
   if (!m.leadId && !m.propertyId) return { kind: "needLead" };
   return { kind: "make" };
-}
-
-/**
- * #536 (founder 18.12, answer A): a line of the measurement a person deleted is not written again by «Обновить». The module's
- * section of the measurement keeps `keys` — the parts the module wrote at its last «Смета / Обновить» (and those deleted since);
- * a key there with no line of it in the option is one a person deleted (only a person removes lines between two updates; the
- * toast «Вернуть» puts the line back with its key — then it is not deleted). Kept in the stored document only: the client's
- * reads take a section's known fields (app.client_sections). No section (an older estimate, 40 sections) — nothing is kept,
- * the line comes back as before; an estimate written before #536 learns its keys at its first «Обновить».
- */
-type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections"]>[number] & { keys?: unknown; /** #5314: of the parts not chosen — the drawing's quantity then: a deleted one is known in its answer */ openQty?: unknown };
-const KEYS_MAX = 400;
-const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
-  const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
-  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId))?.sectionId;
-  const id = held ?? sectionIdOf(measurementId);
-  return secs.find((x) => x?.id === id && x.module === KEY);
-};
-const keysOf = (x: ModuleSection | undefined): string[] => (Array.isArray(x?.keys) ? x!.keys.filter((k): k is string => typeof k === "string") : []);
-/** an extension's key without its colour (#4164, as resyncLines): the extension a person deleted before its line had a colour is
- *  the same part as a coloured one now; any other part is matched by its whole key only */
-const extNoColour = (key: string) => {
-  const ps = key.split("|");
-  return ps[0] === "ea" && ps.includes("part=extension") ? ps.filter((x) => !x.startsWith("color=")).join("|") : undefined;
-};
-/** a new line is of a part a person deleted: its key, or an extension's key without its colour */
-const isDeleted = (gone: ReadonlySet<string>, key: unknown) => {
-  if (typeof key !== "string") return false;
-  const base = extNoColour(key);
-  return gone.has(key) || (!!base && gone.has(base));
-};
-/** the keys of this measurement's lines in the option; `live` — without the lines marked «нет в замере» (`gone`): a person who
- *  deletes one only cleans up a part already gone from the drawing — when it is drawn again, it comes back (review #536 №1) */
-const keysIn = (lines: readonly { source?: unknown }[], measurementId: string, live = false) =>
-  new Set(lines.filter((l) => ofMeasurement(l, measurementId) && !(live && sourceOf(l)?.gone)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string"));
-/** the parts of the measurement a person deleted from this option (#536) */
-export function deletedKeys(o: EstimateDoc["options"][number], measurementId: string): Set<string> {
-  const here = keysIn(o.lines, measurementId);
-  if (!here.size) return new Set();
-  return new Set(keysOf(sectionOf(o, measurementId)).filter((k) => !here.has(k)));
-}
-/** #5314: the same for `resyncAll`: a part deleted while its choice was open does not come back with the answer */
-export function deletedOf(o: EstimateDoc["options"][number], measurementId: string): Deleted & { keys: Set<string> } {
-  const keys = deletedKeys(o, measurementId);
-  const qty = (sectionOf(o, measurementId)?.openQty ?? {}) as Record<string, unknown>;
-  return { keys, is: (k) => isDeleted(keys, k), open: new Map([...keys].filter(openKey).map((k) => [k, typeof qty[k] === "string" ? (qty[k] as string) : undefined])) };
 }
 
 /**

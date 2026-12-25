@@ -17,7 +17,7 @@ import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
 import { countable } from "./canvas/undecided";
 import { linesFromParts, openKey, settleAnswers, waitedForChoice, type LineSource, type ModuleLine } from "./estimate";
-import { deletedOf } from "./estimateLink";
+import { deletedOf } from "./deletedLines";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { findPriced, matchKey, partView } from "./prices";

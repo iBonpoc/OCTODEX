@@ -30,11 +30,12 @@ import { type GuardedUndo, markOf, NO_UNDO, TOO_LATE } from "@/data/undo";
 import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
+import { KEY } from "./deletedLines";
 import { liveUri } from "@/features/photoUri";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
 import { hasAny, newDefaultsFit, newDefaultsFromJson, storedDefaults, type NewDefaults } from "./canvas/toolDefaults";
 
-export const KEY = "gutters";
+export { KEY };
 export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay", mNewDefaults: "measurement.newDefaults" } as const;
 
 export interface GutterData {
