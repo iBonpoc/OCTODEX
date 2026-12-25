@@ -36,12 +36,14 @@ const auth = { ready: true, session: null as object | null, company: null as obj
 vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
 /** what the server was asked to do; every op is refused for good */
 const sends: { k: string }[] = [];
+/** another refusal than the usual one, by the kind of the op */
+let answer: Record<string, object> = {};
 vi.mock("@/cloud/repo", async (orig) => ({ ...(await orig<object>()), loadCompanyDB: async () => company() }));
 vi.mock("@/cloud/ops", async (orig) => ({
   ...(await orig<object>()),
   applyOp: async (op: { k: string }) => {
     sends.push(op);
-    throw Object.assign(new Error("no"), { message: "no", status: 400, code: "22023" });
+    throw Object.assign(new Error("no"), { message: "no", status: 400, code: "22023", ...(answer[op.k] ?? {}) });
   },
   renewSession: async () => {},
   sendVisitPoint: () => new Promise(() => {}),
@@ -104,6 +106,7 @@ beforeEach(() => {
   onWrite = null;
   room = Infinity;
   sends.length = 0;
+  answer = {};
   Object.assign(auth, { session: null, userId: null, company: null });
 });
 afterEach(kill);
@@ -258,6 +261,26 @@ describe("unit:refusedHandover — the card and the queue", () => {
     await tick();
     expect(sends.filter((x) => x.k === "payment.record")).toHaveLength(1);
     expect(valueOf(again).rejectedOps.map((c) => c.kind)).toContain("payment.record");
+  });
+
+  it.each([
+    ["module.saveSettings", (n: number) => ({ k: "module.saveSettings", module: "gutters", settings: { a: n }, baseRowVersion: n })],
+    ["catalog.groupPrice", (n: number) => ({ k: "catalog.groupPrice", itemId: L(5), group: "g", priceCents: 100 * n, expectedCents: 100, placeholder: false })],
+  ])("a refusal that takes the later writes with it (%s), a full device: none of them goes after a restart, one card", { timeout: 40_000 }, async (k, op) => {
+    answer = { [k]: { code: "40001", hint: "row_version_conflict", status: 409 } };
+    put(...[1, 2, 3].map((n) => ({ ...last(`w${n}`, op(n)), tries: 0 })));
+    const r = await open();
+    room = used();
+    valueOf(r).addNote({ subjectType: "customer", subjectId: L(7), body: "Typed on a full device ".repeat(60), visibility: "team" });
+    await tick();
+    expect(storage.get(OUT)).not.toContain("Typed on"); // the whole queue does not fit
+    kill();
+    // the server has another person's version by now: a later write could fit it and go over it
+    answer = {};
+    const again = await open();
+    await tick();
+    expect(sends.filter((x) => x.k === k)).toHaveLength(1);
+    expect(valueOf(again).rejectedOps).toHaveLength(1);
   });
 
   it("С7: a payment's card kept only in memory lands once there is room", { timeout: 30_000 }, async () => {
