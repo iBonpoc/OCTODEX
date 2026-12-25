@@ -153,7 +153,7 @@ exports.addOption = async (h) => exports.editorMenu(h, "est-add-option");
 
 /**
  * «Отправить» of the builder (#2935, «как у Джобер»): the main one of the bottom bar (`est-bar-send`, once the estimate has a line;
- * «Готово» is the second beside it; the header and «⋯» hold no send), by testID (rule 19). The bar whole first (not the capsule).
+ * «Готово» is the second beside it; the header and «⋯» hold no send), by testID (rule 19). The bar whole first (the total not folded).
  */
 exports.saveSend = async (h) => {
   await exports.wholeBar(h);
@@ -162,7 +162,7 @@ exports.saveSend = async (h) => {
 
 /**
  * An item of the builder header's «⋯» (`est-menu`, DS #2350) by its testID: «Разложить по типам»
- * (`est-group-by-kind`), «Позиции подробно» (`est-row-view`, a check item: a press flips «Кратко ↔ Подробно»), «Показать клиенту»
+ * (`est-group-by-kind`), «Позиции подробно» (`est-row-view`, a check item: a press flips «Кратко ↔ Подробно»), «Как увидит клиент»
  * (`est-menu-client`). Waits for the menu to be gone (the item runs after it, menuPick).
  */
 exports.editorMenu = async (h, item) => {
@@ -182,8 +182,8 @@ exports.editorMenuHas = async (h, item) => {
 };
 
 /**
- * The bar «Итого · Готово» whole, not the capsule (#2363 q72 folds it on a scroll down): the page to its top — at the top the bar is
- * always whole (`foldStep`: y ≤ 0) — and «Готово» on the screen. Not a click on the capsule: the capsule is animated (it comes in, it
+ * The bar «Итого · Готово» whole, the total not folded (#2363 q72, #5146 А3 fold it on a scroll down): the page to its top — at the top the bar is
+ * always whole (`foldStep`: y ≤ 0) — and «Готово» on the screen. Not a click on the folded total: it is animated (it comes in, it
  * goes out with the scroll) and a click waits for it to stand still — CI 24.11 (main 0b60f0a, 01 @390 light) waited 30 s.
  */
 exports.wholeBar = async (h) => {
@@ -198,7 +198,7 @@ exports.wholeBar = async (h) => {
 
 /**
  * «Готово» of the bar, whole (#4403): the page to its top, then the press — again if a late scroll (a drop's settling, a row that
- * opened) folded «Итого» into the capsule right then (the same tries as 345, #2387). Throws after the last try.
+ * opened) folded «Итого» right then (the same tries as 345, #2387). Throws after the last try.
  */
 exports.save = async (h) => {
   for (let i = 0; ; i++) {

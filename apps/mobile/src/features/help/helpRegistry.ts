@@ -7,21 +7,26 @@
  * Секции (заголовки групп) — отдельным шагом (#890 PR-3).
  */
 import type { Href } from "expo-router";
+import type { Role } from "@/data/types";
+import { canSeeInvoiceList } from "@/features/moneyLists";
 import type { DictKey } from "@/i18n/ru";
+import { canOpen } from "@/nav/roles";
 
 export interface HelpEntry {
   /** ключ i18n с текстом «?» (что это · для чего · что делать, DS Б7) */
   body: DictKey;
+  /** текст для мастера (#5280), если в общем есть то, чего он не видит: прибыль, расходы, суммы */
+  tech?: DictKey;
   /** необязательно: «Изменить в настройках» / «Открыть …» — куда ведёт кнопка в «?» */
   to?: { href: Href; label: DictKey };
 }
 
 /** реестр «?»: id → текст и ссылка. Тексты — те же ключи, что были у экранов (смены текстов этим шагом нет) */
 export const HELP = {
-  jobs: { body: "jobs.help", to: { href: "/plan", label: "helpscr.to.plan" } },
+  jobs: { body: "jobs.help", tech: "c5280.tech.jobs", to: { href: "/plan", label: "helpscr.to.plan" } },
   team: { body: "team.help", to: { href: "/plan", label: "helpscr.to.plan" } },
   money: { body: "help.money", to: { href: "/invoice", label: "helpscr.to.invoices" } },
-  catalog: { body: "cat.help", to: { href: "/company/documents", label: "helpscr.to.markup" } },
+  catalog: { body: "cat.help", tech: "c5280.tech.catalog", to: { href: "/company/documents", label: "helpscr.to.markup" } },
   purchaseOrders: { body: "po.help", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   suppliers: { body: "sup.help", to: { href: "/catalog", label: "helpscr.to.catalog" } },
   reports: { body: "rpt.help", to: { href: "/invoice", label: "helpscr.to.invoices" } },
@@ -30,8 +35,8 @@ export const HELP = {
   estimateSignature: { body: "est.sig.help" },
   profileSettings: { body: "c5230.profile.help", to: { href: "/help", label: "support.title" } },
   triage: { body: "help.triage", to: { href: "/plan", label: "helpscr.to.plan" } },
-  calls: { body: "help.calls", to: { href: "/messages", label: "helpscr.to.messages" } },
-  messages: { body: "help.messages", to: { href: "/calls", label: "helpscr.to.calls" } },
+  calls: { body: "help.calls", to: { href: "/messages?view=threads&from=more", label: "helpscr.to.messages" } },
+  messages: { body: "help.messages", to: { href: "/messages?view=calls&from=more", label: "helpscr.to.calls" } },
   // blocks of a screen (#4987: «Сметы и оплата», «?» у заголовка блока — `HelpTitle` / `MarkupTitle lead`)
   coNewEstimates: { body: "co.help.newEstimates" },
   coPayment: { body: "co.help.payment", to: { href: "/invoice", label: "co.help.toInvoices" } },
@@ -39,13 +44,13 @@ export const HELP = {
   // экраны-вкладки (#890 PR-3, волна 1)
   home: { body: "helpscr.home", to: { href: "/plan", label: "helpscr.to.plan" } },
   visits: { body: "helpscr.visits", to: { href: "/plan", label: "helpscr.to.plan" } },
-  clients: { body: "helpscr.clients", to: { href: "/leads", label: "helpscr.to.leads" } },
+  clients: { body: "helpscr.clients", tech: "c5280.tech.clients", to: { href: "/leads", label: "helpscr.to.leads" } },
   leads: { body: "helpscr.leads", to: { href: "/company/intake", label: "helpscr.to.intake" } },
   // objects (#890 wave B): one «?» for the whole card, on its main view
   lead: { body: "helpscr.lead", to: { href: "/company/leads", label: "helpscr.to.leadsWho" } },
-  client: { body: "helpscr.client", to: { href: "/jobs", label: "helpscr.to.jobs" } },
-  invoice: { body: "helpscr.invoice", to: { href: "/money", label: "helpscr.to.money" } },
-  property: { body: "helpscr.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  client: { body: "helpscr.client", tech: "c5280.tech.client", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  invoice: { body: "helpscr.invoice", tech: "c5280.tech.invoice", to: { href: "/money", label: "helpscr.to.money" } },
+  property: { body: "helpscr.property", tech: "c5280.tech.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   // groups inside a screen (#890 wave 1b: «?» right after the title of a group — `ListGroup help`)
   leadsAction: { body: "helpscr.leadsAction" },
   leadsWork: { body: "helpscr.leadsWork" },
@@ -53,14 +58,41 @@ export const HELP = {
   homeCrews: { body: "helpscr.homeCrews", to: { href: "/plan", label: "helpscr.to.plan" } },
   visitsRest: { body: "helpscr.visitsRest", to: { href: "/plan", label: "helpscr.to.plan" } },
   // wave C: estimate, job, visit and the lists of «Деньги»
-  estimate: { body: "helpscr.estimate", to: { href: "/jobs", label: "helpscr.to.jobs" } },
-  job: { body: "helpscr.job", to: { href: "/plan", label: "helpscr.to.plan" } },
+  estimate: { body: "helpscr.estimate", tech: "c5280.tech.estimate", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  job: { body: "helpscr.job", tech: "c5280.tech.job", to: { href: "/plan", label: "helpscr.to.plan" } },
   visit: { body: "helpscr.visit", to: { href: "/plan", label: "helpscr.to.plan" } },
-  moneyEstimates: { body: "helpscr.moneyEstimates", to: { href: "/invoice", label: "helpscr.to.invoices" } },
+  moneyEstimates: { body: "helpscr.moneyEstimates", tech: "c5280.tech.moneyEstimates", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   moneyInvoices: { body: "helpscr.moneyInvoices", to: { href: "/payments", label: "helpscr.to.payments" } },
   moneyPayments: { body: "helpscr.moneyPayments", to: { href: "/invoice", label: "helpscr.to.invoices" } },
-  expense: { body: "helpscr.expense", to: { href: "/money", label: "helpscr.to.expenses" } },
+  expense: { body: "helpscr.expense", tech: "c5280.tech.expense", to: { href: "/money", label: "helpscr.to.expenses" } },
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
+  // #5280 PR 1: forms and windows of the order path
+  leadNew: { body: "c5280.leadNew", to: { href: "/company/intake", label: "helpscr.to.intake" } },
+  clientEdit: { body: "c5280.clientEdit", tech: "c5280.tech.clientEdit", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  jobNew: { body: "c5280.jobNew", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  jobSchedule: { body: "c5280.jobSchedule", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
+  estimateTemplates: { body: "c5280.estimateTemplates", tech: "c5280.tech.estimateTemplates", to: { href: "/catalog", label: "helpscr.to.catalog" } },
+  changeOrder: { body: "c5280.changeOrder", tech: "c5280.tech.changeOrder", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  expenseNew: { body: "c5280.expenseNew", tech: "c5280.tech.expenseNew", to: { href: "/money", label: "helpscr.to.expenses" } },
+  receipt: { body: "c5280.receipt", tech: "c5280.tech.receipt", to: { href: "/payments", label: "helpscr.to.payments" } },
+  messageThread: { body: "c5280.messageThread", to: { href: "/messages", label: "helpscr.to.messages" } },
+  // #5280 PR 2: every-day screens
+  more: { body: "c5280.more", to: { href: "/settings/profile", label: "helpscr.to.profile" } },
+  tasks: { body: "c5280.tasks", to: { href: "/plan", label: "helpscr.to.plan" } },
+  search: { body: "c5280.search", tech: "c5280.tech.search", to: { href: "/clients", label: "helpscr.to.clients" } },
+  notifications: { body: "c5280.notifications", tech: "c5280.tech.notifications", to: { href: "/plan", label: "helpscr.to.plan" } },
+  figures: { body: "c5280.figures", to: { href: "/today", label: "helpscr.to.today" } },
+  // the terms open without signing in, as the screen itself does
+  support: { body: "c5280.support", to: { href: "/legal/terms", label: "helpscr.to.terms" } },
+  // #5280 PR 3: the settings screens
+  deleteAccount: { body: "c5280.deleteAccount", to: { href: "/help", label: "support.title" } },
+  checklists: { body: "c5280.checklists", to: { href: "/plan", label: "helpscr.to.plan" } },
+  checklist: { body: "c5280.checklist", to: { href: "/plan", label: "helpscr.to.plan" } },
+  intake: { body: "c5280.intake", to: { href: "/company/leads", label: "helpscr.to.leadsWho" } },
+  leadsWho: { body: "c5280.leadsWho", to: { href: "/leads", label: "helpscr.to.leads" } },
+  schedule: { body: "c5280.schedule", to: { href: "/plan", label: "helpscr.to.plan" } },
+  modules: { body: "c5280.modules", to: { href: "/help", label: "support.title" } },
+  module: { body: "c5280.module", to: { href: "/help", label: "support.title" } },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpId = keyof typeof HELP;
@@ -69,11 +101,15 @@ export type HelpId = keyof typeof HELP;
 export type ScreenHelp = string | { body: string; to: { href: Href; label?: string } };
 
 /** запись реестра на языке `t` (чистая: её гоняет сторож; `reg` — подмена реестра в тестах) */
-export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP, canOpen: (href: string) => boolean = () => true): ScreenHelp {
+export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP, canOpen: (href: string) => boolean = () => true, tech = false): ScreenHelp {
   const e: HelpEntry = reg[id];
+  const body = t((tech && e.tech) || e.body);
   // the link goes only to a screen this role may open (a technician is never sent to «нет доступа»)
-  return e.to && canOpen(String(e.to.href)) ? { body: t(e.body), to: { href: e.to.href, label: t(e.to.label) } } : t(e.body);
+  return e.to && canOpen(String(e.to.href)) ? { body, to: { href: e.to.href, label: t(e.to.label) } } : body;
 }
+
+/** куда роль может перейти из «?»: маршрут открыт И на экране не «Нет доступа» (список счетов мастеру закрыт самим экраном) */
+export const canReach = (role: Role, href: string) => canOpen(role, href) && !(href === "/invoice" && !canSeeInvoiceList(role));
 
 /** Маршрут (файл в src/app) → его «?». `ids` — записи реестра, `at` — файлы, где стоит `useHelp(...)` (по умолчанию сам файл маршрута). */
 export type ScreenHelpRule =
@@ -85,6 +121,29 @@ export type ScreenHelpRule =
 
 export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "jobs.tsx": { ids: ["jobs"] },
+  "(tabs)/more.tsx": { ids: ["more"] },
+  "tasks.tsx": { ids: ["tasks"] },
+  "search.tsx": { ids: ["search"] },
+  "notifications.tsx": { ids: ["notifications"] },
+  "figures/[metric].tsx": { ids: ["figures"] },
+  "help.tsx": { ids: ["support"] },
+  "settings/delete-account.tsx": { ids: ["deleteAccount"] },
+  "company/checklists.tsx": { ids: ["checklists"] },
+  "company/checklist/[id].tsx": { ids: ["checklist"] },
+  "company/intake.tsx": { ids: ["intake"] },
+  "company/leads.tsx": { ids: ["leadsWho"] },
+  "company/schedule.tsx": { ids: ["schedule"] },
+  "company/modules.tsx": { ids: ["modules"] },
+  "company/modules/[key].tsx": { ids: ["module"] },
+  "lead/new.tsx": { ids: ["leadNew"] },
+  "client/edit.tsx": { ids: ["clientEdit"] },
+  "job/new.tsx": { ids: ["jobNew"] },
+  "job/schedule.tsx": { ids: ["jobSchedule"] },
+  "estimate/templates.tsx": { ids: ["estimateTemplates"] },
+  "change-order/[id].tsx": { ids: ["changeOrder"] },
+  "expense/new.tsx": { ids: ["expenseNew"] },
+  "receipt/[id].tsx": { ids: ["receipt"] },
+  "messages/[key].tsx": { ids: ["messageThread"] },
   "team.tsx": { ids: ["team"] },
   "money.tsx": { ids: ["money"] },
   "catalog/index.tsx": { ids: ["catalog"] },
@@ -113,12 +172,12 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "(tabs)/clients.tsx": { ids: ["clients"] },
   "(tabs)/visits.tsx": { ids: ["visits", "visitsRest"] },
   "(tabs)/today.tsx": { ids: ["home", "homeAttention", "homeCrews"] },
-  "(tabs)/messages.tsx": { ids: ["messages"], at: ["src/features/comms/MessagesScreen.tsx"] },
-  "calls.tsx": { ids: ["calls", "messages"], at: ["src/features/comms/CommsScreen.tsx"] },
+  "(tabs)/messages.tsx": { ids: ["messages", "calls"], at: ["src/features/comms/MessagesScreen.tsx", "src/features/comms/CommsScreen.tsx"] },
   "module/[key]/[screen].tsx": { notNeeded: "дверь в экраны модулей: «?» каждого экрана ставит сам модуль (ядро о модулях не знает, правило «ничего нишевого в ядре»)" },
   "company/[section].tsx": { legacy: "шаг мастера «Документы» со ссылкой на каталог — help= вручную (#4358)" },
   "(tabs)/inbox.tsx": { notNeeded: "только перенаправляет на «Лиды», «Сметы» или «Счета», своего экрана нет" },
   "(tabs)/index.tsx": { notNeeded: "только перенаправляет на домашнюю вкладку роли" },
+  "calls.tsx": { notNeeded: "только открывает «Звонки» в «Сообщениях», своего экрана нет" },
   "finance.tsx": { notNeeded: "только перенаправляет на «Счета»" },
   "auth/callback.tsx": { notNeeded: "служебный возврат из входа: ожидание и перенаправление, объяснять нечего" },
 };
@@ -134,46 +193,23 @@ export const HELP_LEGACY: readonly string[] = [
  * главный путь — вкладки, лид, смета, счёт, оплата, работа, выезд — и настройки компании.
  */
 export const HELP_TODO: readonly string[] = [
-  "(tabs)/more.tsx",
   "auth/company.tsx",
   "auth/invite.tsx",
   "auth/sign-in.tsx",
   "auth/terms.tsx",
   "auth/trade.tsx",
   "catalog/[id].tsx",
-  "change-order/[id].tsx",
-  "client/edit.tsx",
   "client/files/[id].tsx",
   "client/import.tsx",
   "client/imports.tsx",
-  "company/checklist/[id].tsx",
-  "company/checklists.tsx",
-  "company/intake.tsx",
-  "company/leads.tsx",
-  "company/modules.tsx",
-  "company/modules/[key].tsx",
-  "company/schedule.tsx",
   "credit-note/[id].tsx",
   "estimate/new.tsx",
-  "estimate/templates.tsx",
-  "expense/new.tsx",
   "f/[token].tsx",
-  "figures/[metric].tsx",
-  "help.tsx",
-  "job/new.tsx",
-  "job/schedule.tsx",
-  "lead/new.tsx",
   "legal/[doc].tsx",
-  "messages/[key].tsx",
-  "notifications.tsx",
   "p/[token].tsx",
   "purchase-order/[id].tsx",
-  "receipt/[id].tsx",
   "reports/[id].tsx",
-  "search.tsx",
-  "settings/delete-account.tsx",
   "settings/design-system/[section].tsx",
   "settings/design-system/index.tsx",
   "suppliers/[id].tsx",
-  "tasks.tsx",
 ];

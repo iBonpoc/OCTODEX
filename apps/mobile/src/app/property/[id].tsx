@@ -90,7 +90,7 @@ export default function PropertyScreen() {
   // a row's own list: the same address with ?s=<row>
   if (isPropertyRow(sec) && rows.includes(sec))
     return (
-      <Screen title={t(propertyRowLabel(sec))} subtitle={propertyTitle(p)} back={back} headerIcons={listAdd}>
+      <Screen title={t(propertyRowLabel(sec))} subtitle={propertyTitle(p) || t("lead.noAddress")} back={back} headerIcons={listAdd}>
         <PropertySection p={p} s={sec} />
       </Screen>
     );
@@ -242,7 +242,7 @@ export default function PropertyScreen() {
       title={c.name}
       initials={c.name.split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase() || "#"}
       kind="person"
-      contact={{ phone: c.phone || undefined, addr: propertyMapQuery(p) }}
+      contact={{ phone: c.phone || undefined, addr: propertyMapQuery(p) || undefined }}
       onOpen={() => router.push(`/client/${c.id}`)}
     />
   ) : undefined;
@@ -256,7 +256,7 @@ export default function PropertyScreen() {
       // state and zip — a whole line under it (no column right of the rule, no «…»)
       header={{
         testID: "prop-head",
-        title: propertyHead(p).title,
+        title: propertyHead(p).title || t("lead.noAddress"),
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (k) => t("ds.proto.moreN", { n: k }) },
       }}
       subtitle={[propertyHead(p).subtitle, ...kindLine].filter(Boolean).join(" · ")}

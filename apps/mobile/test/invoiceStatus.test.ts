@@ -24,4 +24,11 @@ describe("invoice status", () => {
   it("one cent left is still partial (integer cents)", () => {
     expect(invoiceState({ totalCents: 10000, paidCents: 9999 })).toBe("partial");
   });
+  it("#5161: only a refund taken off, no money in → «Ждёт оплаты», never «Оплачен частично»; money beside it → partial; closed by it → paid", () => {
+    expect(invoiceState({ totalCents: 80000, paidCents: 50000, creditedCents: 50000 })).toBe("unpaid");
+    expect(invoiceStatusView({ totalCents: 80000, paidCents: 50000, creditedCents: 50000 }).l).toBe("money.awaiting");
+    expect(invoiceBalance({ totalCents: 80000, paidCents: 50000 }).owesCents).toBe(30000);
+    expect(invoiceState({ totalCents: 80000, paidCents: 60000, creditedCents: 50000 })).toBe("partial");
+    expect(invoiceState({ totalCents: 50000, paidCents: 50000, creditedCents: 50000 })).toBe("paid");
+  });
 });

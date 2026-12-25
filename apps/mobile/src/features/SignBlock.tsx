@@ -10,7 +10,7 @@ import { T } from "@/ui/primitives";
 import { ToggleRow } from "@/ui/toggleRow";
 
 /** E-SIGN consent, then the client's name and finger signature (client page and on-site signing). */
-export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
+export function SignBlock({ company, onSign, defaultName = "", busy, onActive, noHint }: { company: string | null | undefined; /** #5146: the office's «as the client sees it» — without the «turn on the consent» line */ noHint?: boolean; onSign: (name: string, svg: string) => void; defaultName?: string; busy?: boolean; /** #4822 п.Б: the client ticked the consent — they are signing now (the screen hides its office bar) */ onActive?: (on: boolean) => void }) {
   const { t } = useI18n();
   const [name, setName] = useState(defaultName);
   const [consent, setConsent] = useState(false);
@@ -24,7 +24,7 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
   }, [consent]);
   useEffect(() => () => active.current?.(false), []);
   return (
-    <SignConsent value={consent} busy={busy} onChange={setConsent}>
+    <SignConsent company={company} value={consent} busy={busy} onChange={setConsent} noHint={noHint}>
       <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" required />
       {/* stays while the form is open: the field does not jump under the finger as the name is typed */}
       <Next text={t("portal.needName")} />
@@ -38,19 +38,20 @@ export function SignBlock({ onSign, defaultName = "", busy, onActive }: { onSign
  * The client's E-SIGN consent and, only once it is on, what they sign with (#5146, founder 23.12) — the estimate and the change order
  * (#5161). The consent taken back takes the form away with its stroke.
  */
-export function SignConsent({ value, onChange, busy, testID = "sign-consent", children }: { value: boolean; onChange: (on: boolean) => void; busy?: boolean; testID?: string; children: ReactNode }) {
+export function SignConsent({ company, value, onChange, busy, testID = "sign-consent", noHint, children }: { /** whose paper copy the client may ask for (#5330) — the name from the data */ company: string | null | undefined; value: boolean; onChange: (on: boolean) => void; busy?: boolean; testID?: string; noHint?: boolean; children: ReactNode }) {
   const { t } = useI18n();
+  const name = company?.trim();
   return (
     // polite: the screen reader says the form that comes with the consent
     <View accessibilityLiveRegion="polite" style={{ gap: space[3] }}>
       {/* a row with its switch, off by default, the full text as its label (spec 56 §3 row 1); while the signature is being sent it
           stays as given */}
-      <ToggleRow testID={testID} label={t("portal.consent")} value={value} disabled={busy} onChange={onChange} />
+      <ToggleRow testID={testID} label={t("portal.consent")} caption={name ? t("portal.consentNote", { company: name }) : t("portal.consentNoteUs")} value={value} disabled={busy} onChange={onChange} />
       {value ? (
         <Animated.View testID="sign-form" entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} style={{ gap: space[3] }}>
           {children}
         </Animated.View>
-      ) : (
+      ) : noHint ? null : (
         <Next text={t("portal.needConsent")} />
       )}
     </View>

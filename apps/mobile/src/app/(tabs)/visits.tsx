@@ -1,3 +1,4 @@
+import { joinAddress } from "@/features/addressLine";
 import { Linking, Platform } from "react-native";
 import { visitUrgency } from "@/features/urgency";
 import { router } from "expo-router";
@@ -64,7 +65,7 @@ export default function Visits() {
     }
     const { customer, property, job } = visitContext(db, focus);
     const lead = focus.leadId ? db.leads.find((l) => l.id === focus.leadId) : undefined;
-    const addr = property ? `${property.address}, ${property.city}` : undefined;
+    const addr = joinAddress(property?.address, property?.city);
     const running = focus.step !== "scheduled";
     const st = visitStatus(focus, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, focus), companyTz(db.company));
     const soon = running ? undefined : startsIn(focus.start, Date.now(), t);

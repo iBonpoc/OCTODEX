@@ -17,7 +17,7 @@ exports.run = async (h) => {
   await vis("screen-title").waitFor({ timeout: 8000 });
   const tabTitle = await vis("screen-title").boundingBox();
 
-  for (const [path, name] of [["/calls", "Звонки"], ["/messages", "Сообщения"], ["/jobs", "Работы"]]) {
+  for (const [path, name] of [["/calls", "Сообщения"], ["/messages", "Сообщения"], ["/jobs", "Работы"]]) {
     await h.go(path);
     await help(name).waitFor({ timeout: 8000 });
     const q = await help(name).boundingBox();

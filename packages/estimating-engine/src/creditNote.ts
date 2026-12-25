@@ -59,6 +59,38 @@ export function autoApplyOrder(invoices: readonly CreditTargetLike[], of: { jobI
     .map((x) => x.i.id);
 }
 
+export interface DeductNoteLike extends CreditNoteLike {
+  id: string;
+  jobId?: string | null;
+  createdAt: string;
+  /** the office's choice «into the next invoice» — of any job of the client */
+  autoCredit?: boolean;
+  /** the office gives it back as money — never taken off an invoice by itself */
+  payBack?: boolean;
+}
+
+/**
+ * #5161 part 4 (§15.9а): what a new invoice of `jobId` takes by itself off the client's credit notes — the server's app.credit_goes_to and
+ * its trigger t44: a note of the invoice's own job unless it is given back as money, a note of another job only by the office's choice; the
+ * job's own first, then the others, the oldest first. `notes` — of the invoice's client. The invoice's total and tax do not change.
+ */
+export function nextInvoiceDeduct(notes: readonly DeductNoteLike[], jobId: string | null | undefined, owesCents: number): { id: string; cents: number }[] {
+  const own = (n: DeductNoteLike) => (n.jobId ?? null) === (jobId ?? null);
+  const at = (n: DeductNoteLike) => Date.parse(n.createdAt);
+  const order = notes
+    .filter((n) => creditNoteRemaining(n).remainingCents > 0 && (!!n.autoCredit || (own(n) && !n.payBack)))
+    .sort((a, b) => Number(!own(a)) - Number(!own(b)) || at(a) - at(b) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) || (a.id < b.id ? -1 : 1));
+  const out: { id: string; cents: number }[] = [];
+  let owes = owesCents;
+  for (const n of order) {
+    const cents = creditApplyLimit(creditNoteRemaining(n).remainingCents, owes);
+    if (cents <= 0) break;
+    out.push({ id: n.id, cents });
+    owes -= cents;
+  }
+  return out;
+}
+
 /** The line of the job's statement (§15.6): «Кредит-нота CN-… −$X: возвращено / зачтено / ждёт». */
 export function creditNoteStatement(cn: CreditNoteLike): { minusCents: number; refundedCents: number; appliedCents: number; waitingCents: number } {
   return {

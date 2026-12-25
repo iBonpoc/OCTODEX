@@ -1,6 +1,6 @@
-import { CommsScreen } from "@/features/comms/CommsScreen";
+import { Redirect } from "expo-router";
 
-/** «Звонки»: a section of «Ещё» (docs/specs/13 §2.1) — pushed over the tabs, so «‹ Ещё» and the back swipe work (docs/specs/28). */
+/** The old «Звонки» address: the calls are a view of «Сообщения» now (docs/specs/87 §3). Kept for old links. */
 export default function Calls() {
-  return <CommsScreen kind="calls" />;
+  return <Redirect href={"/messages?view=calls&from=more" as never} />;
 }

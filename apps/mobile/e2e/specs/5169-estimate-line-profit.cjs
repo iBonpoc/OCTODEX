@@ -93,11 +93,10 @@ exports.run = async (h) => {
   await h.shot("full");
   await line.fold(h);
 
-  /* «Экран для клиента» and the technician: nothing of ours */
+  /* «Как увидит клиент» (its own e2e: 5375) and the technician: nothing of ours */
   await line.editorMenu(h, "est-menu-client");
-  await tid("est-client-off").waitFor({ timeout: 3000 });
-  h.expect((await heard("full")) === "Line full, $130.00", `«Экран для клиента»: heard without the profit (${await heard("full")})`);
-  h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"], [data-testid="est-problems"]')) === 0, "«Экран для клиента»: no profit, no missing cost");
+  await tid("est-client-view").waitFor({ timeout: 3000 });
+  h.expect(!/прибыль|наценка|маржа|себестоимост|убыток/i.test(await tid("est-client-view").innerText()) && (await vis('[data-testid="est-client-view"] [data-testid^="est-profit-"], [data-testid="est-client-view"] [data-testid="est-tot-own"]').count()) === 0, "«Как увидит клиент»: no profit, no cost");
   // #5294: the technician opens in the editor only an estimate he made himself
   const his = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   his.db.estimates.find((e) => e.id === "e-5169").createdBy = his.db.me;

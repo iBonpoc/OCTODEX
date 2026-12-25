@@ -190,6 +190,9 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       // a conversation sits under «Сообщения» (LOG п.16: after a reload there was no way back); the list is a section of
       // «Ещё» since v2 (the tab is gone, sections.ts) — a ☰ root like Jobs: from «Ещё» it has «‹ Ещё» and the back swipe
       return id ? { section: "messages", kind: "w6.msg.thread", up: { href: "/messages", label: K("nav.messages") } } : { section: "messages" };
+    case "calls":
+      // the old address: it only opens the calls view of «Сообщения» (docs/specs/87 §3)
+      return { section: "messages" };
     case "settings":
       // «Профиль и настройки» (spec 87): opened from the profile card of «Ещё» / the menus — a page of its own
       if (id === "profile") return { section: "settings", kind: "nav.profile" };
@@ -211,7 +214,6 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
     case "plan":
       // #5230: with a module in the bar «Календарь» is a row of «Ещё» — a root like the others there, so it has «‹ Ещё»
     case "jobs":
-    case "calls":
     case "tasks":
     case "help":
     case "payments":

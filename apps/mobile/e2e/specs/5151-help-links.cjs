@@ -30,10 +30,15 @@ exports.run = async (h) => {
     ["/reports", "Открыть «Счета»", "/invoice"],
     ["/company", "Открыть «Название и реквизиты»", "/company/profile"],
     ["/triage", "Открыть «Календарь»", "/plan"],
-    ["/messages", "Открыть «Звонки»", "/calls"],
-    ["/calls", "Открыть «Сообщения»", "/messages"],
+    ["/messages", "Открыть «Звонки»", "/messages"],
+    ["/calls", "Открыть переписку", "/messages"],
   ];
   for (const [path, way, to] of cases) await leads(path, way, to);
+  // both views live on /messages: the «?» of one opens the other
+  await leads("/messages", "Открыть «Звонки»", "/messages");
+  await p.getByTestId("calllog-list").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // the link keeps «‹ Ещё» on the phone (§3)
+  if (h.layout.width < 820) h.expect((await p.getByTestId("back-more").locator("visible=true").count()) === 1, "«‹ Ещё» after the «?» link");
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);
@@ -46,7 +51,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/catalog");
   await openHelp();
-  await h.sheet().getByText(/Услуги, работа, материалы и комплекты/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/список услуг, работ и материалов/i).waitFor({ timeout: 5000 });
   h.expect((await h.sheet().getByText("Открыть наценку на материалы", { exact: true }).count()) === 0, "tech: no way to the company's settings from the catalog");
   await h.shot("help-links");
 };

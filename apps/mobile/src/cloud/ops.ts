@@ -10,12 +10,13 @@ import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
-import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
+import { bySameColumns, poLineToRow, poToRow, withoutSnapshot } from "@/features/purchaseOrderRows";
+import { JOB_MATERIAL_KEY, jobMaterialToRow } from "@/features/jobMaterialRecord";
 import { poContentIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
+import type { ExpenseEdit, JobMaterial, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
 import { changesClient } from "@/data/estimateClient";
 import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
@@ -84,6 +85,9 @@ export type Op =
   | { k: "supplier.tax"; supplierId: string; taxBps: number | null; seenBps: number | null }
   /** spec 37: a purchase order made or changed (header, its lines, the lines taken out) */
   | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[] }
+  // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
+  // one taken back, or older ones the new one takes the place of (their items were merged)
+  | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[] }
   /** spec 37: what came, line by line (public.po_receive) */
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
   /** the company's photo rules, whole (owner, admin) */
@@ -209,7 +213,8 @@ export type Op =
   | { k: "job.cancel"; jobId: string; reason: string }
   | { k: "job.schedule"; jobId: string; visitId: string; start: string; end: string; techId: string | null; assigneeIds?: string[]; note?: string; scope: string[]; allDay?: boolean }
   | { k: "company.save"; company: Company; einChanged: boolean; /** the zone was chosen (docs/specs/22 §1.3); absent in older ops */ tzChanged?: boolean;
-      /** Р-7: the default lead assignee was chosen in this save; absent in older ops */ assigneeChanged?: boolean }
+      /** Р-7: the default lead assignee was chosen in this save; absent in older ops */ assigneeChanged?: boolean;
+      /** #5154: the sales tax of new estimates was changed in this save; absent in older ops — not sent */ salesTaxChanged?: boolean }
   | { k: "license.save"; license: CompanyLicense }
   | { k: "license.remove"; id: string }
   | { k: "contact.save"; contact: CompanyContact }
@@ -241,7 +246,9 @@ export type Op =
     }
   | {
       k: "lead.convert";
-      leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
+      leadId: string; needCustomer: boolean; customerId: string; contactId: string; noteId: string;
+      /** none (#5331) — there is no address: no property is made and the lead's own is left alone; an older build always has one */
+      propertyId?: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
       /** #5058: the request's language — only for a client this op makes (a client the lead has already keeps their own choice) */
       language?: DocLang;
@@ -291,7 +298,9 @@ export type Op =
   | { k: "source.save"; source: { id: string; name: string; kind: string; phone?: string; email?: string; customerId?: string; note?: string; active: boolean; position?: number } }
   | {
       k: "customer.create";
-      customerId: string; contactId: string; propertyId: string;
+      customerId: string; contactId: string;
+      /** none (#5331) — a client without an address: no property; an older build's op always has one, and what waits behind it needs it */
+      propertyId?: string;
       name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
       /** #5046: the language of the client's documents, picked by hand; absent (an older build, not picked) — the company's */
       language?: DocLang;
@@ -919,6 +928,12 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       return saveEstimateTemplate(op.template, c, { ifNew: op.ifNew, baseRowVersion: op.baseRowVersion, clearCosts: op.clearCosts });
     case "po.save":
       return savePurchaseOrder(op, c, userId, later);
+    // #5318: one statement — the decision and the records it replaces, all or none. On the row's own key: a repeat, or
+    // another phone's decision about the same material, is the same row (the last one wins)
+    case "job.material": {
+      const at = new Date().toISOString();
+      return run(supabase.from("job_materials").upsert([...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))], { onConflict: JOB_MATERIAL_KEY }));
+    }
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {
         p_item_id: op.itemId, p_price_cents: op.priceCents, p_placeholder: op.placeholder,
@@ -1257,7 +1272,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     case "company.save": {
       const { data: stored } = await read(supabase.from("companies").select([...COMPANY_STORED_COLUMNS, "timezone", "lead_default_assignee_id"].join(", ")).eq("id", c).maybeSingle());
       const st = (stored ?? {}) as Record<string, unknown>;
-      await run(supabase.from("companies").update(companyToDb(op.company, st, op.tzChanged)).eq("id", c));
+      await run(supabase.from("companies").update(companyToDb(op.company, st, op.tzChanged, op.salesTaxChanged)).eq("id", c));
       // Р-7: the lead assignee by its own request, after the rest — the server refuses one who has left the team
       // (42501), and that drops only the assignee, not the name, hours and brand saved above
       if (assigneeToSend(op.company.leadDefaultAssigneeId, st.lead_default_assignee_id, op.assigneeChanged)) {
@@ -1350,7 +1365,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     case "lead.convert": {
       if (op.needCustomer) await createCustomer(c, op, "active");
       await run(
-        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
+        supabase.from("leads").update({ status: "won", won_via: "manual", customer_id: op.customerId, ...(op.propertyId ? { property_id: op.propertyId } : {}) }).eq("id", op.leadId).not("status", "in", "(won,lost,declined,archived)")
           .or(freeOrHis(op.customerId)),
       );
       // #4841: a lead another phone has linked to someone else meanwhile (or his client was merged) is won all the same, and stays his
@@ -2137,7 +2152,7 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
 async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>) {
   const src = await sourceRef(c, op);
   const args = {
-    p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId, p_company_id: c, p_name: op.name,
+    p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId ?? null, p_company_id: c, p_name: op.name,
     p_phone: op.phone || null, p_email: op.email ?? null, p_source_id: src || null, p_address: op.address || op.city || null,
     p_city: op.city || null, p_state: null, p_zip: null, p_status: "active",
   };
@@ -2147,16 +2162,17 @@ async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>)
   return run(Promise.resolve(r));
 }
 
-/** Customer + primary contact + property (lead → prospect / client). */
+/** Customer + primary contact + property (lead → prospect / client); no property without its id (#5331: no address). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; language?: DocLang },
+  op: { customerId: string; contactId: string; propertyId?: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; language?: DocLang },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
   await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true, ...(op.language ? { preferred_language: op.language } : {}) }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
+  if (!op.propertyId) return;
   // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
   const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };
   await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", ...place, stories: 1 }));
@@ -2203,7 +2219,13 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
     // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
     if (!poLinesEditable(o)) return;
     if (o.lines.length) {
-      await run(supabase.from("purchase_order_lines").upsert(o.lines.map((l) => poLineToRow(l, o.id, c)), { onConflict: "id" }));
+      for (const rows of bySameColumns(o.lines.map((l) => poLineToRow(l, o.id, c)))) {
+        const put = (rs: Record<string, unknown>[]) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id" });
+        const r = await put(rows);
+        // #5318: a server before 20261226290000 — the order as before, without the variant and the pack
+        const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703");
+        await run(old ? put(rows.map(withoutSnapshot)) : Promise.resolve(r));
+      }
     }
     if (op.removedLineIds.length) {
       await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));

@@ -1,3 +1,4 @@
+import { joinAddress } from "@/features/addressLine";
 import { visitDueCents } from "@/features/visitDue";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { useState } from "react";
@@ -113,7 +114,7 @@ export default function Team() {
         facts={{
           phone: m.phone,
           email: m.email,
-          now: now ? [now.customer?.name, now.property ? `${now.property.address}, ${now.property.city}` : undefined].filter(Boolean).join(" · ") : undefined,
+          now: now ? [now.customer?.name, joinAddress(now.property?.address, now.property?.city)].filter(Boolean).join(" · ") : undefined,
         }}
         // a person on the team: call / SMS only (spec 06 §5)
         contact={m.id === db.me || state !== "active" ? undefined : { phone: m.phone }}

@@ -5,6 +5,8 @@
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
+import { companyForPortal } from "@/cloud/portal";
+import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -412,6 +414,8 @@ export function ChangeOrderSheet({
                   : { key, title: t("chg.way.link"), subtitle: t("chg.way.linkSub"), icon: "send" as const },
             )}
           />
+          {/* #5161: the yes makes a new invoice — what comes off it by itself; not over the client's signature (the client holds the phone) */}
+          {way === "manual" && newInvoice !== null && showMoney ? <NextInvoiceCredit jobId={jobId} amountCents={newInvoice} inForm testID="next-credit-co" /> : null}
           {way === "on_site" ? (
             <View testID="chg-sign" style={{ gap: space[3] }}>
               {/* #3744 (founder: «Да показывать сумму»): the client signs a sum they see — «Итого +$X» over the pad, in THEIR
@@ -444,7 +448,7 @@ export function ChangeOrderSheet({
               ) : null}
               {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
               <I18nOverride lang={docLanguageFor(db, { customerId })}>
-                <ChangeOrderSign key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
+                <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
               </I18nOverride>
             </View>
           ) : null}

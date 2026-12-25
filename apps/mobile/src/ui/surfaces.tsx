@@ -125,7 +125,7 @@ export function Card({
     // #4661 (founder 18.12, «Дизайн-аудит GoRix»): a card lying on the flat ground has NO shadow — the shadow is only what floats
     // (a menu, a toast, a sheet, a lifted row); the card stands out by `surf` on `bg` and its `hl` top line
   };
-  if (selected) Object.assign(base, selectedFrame(c), { borderTopColor: c.acc });
+  if (selected) Object.assign(base, selectedFrame(c), { borderTopColor: c.acc, borderTopWidth: component.selectedBorder });
   const edge =
     status && status !== "neutral" ? (
       <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: component.statusEdge, backgroundColor: c.status[status].fill }} />
@@ -614,6 +614,7 @@ export function Screen({
   onRefresh,
   back,
   subtitle,
+  views,
   hintKey,
   tabs,
   tabKey,
@@ -650,6 +651,8 @@ export function Screen({
   onRefresh?: () => Promise<void>;
   back?: () => void;
   subtitle?: string;
+  /** the switch between two views of one screen (`Segmented`, DS §9 А1): right under the title, over the line about the view */
+  views?: ReactNode;
   /** stable id for the first-visit hint (shown once when `help` is set) */
   hintKey?: string;
   /**
@@ -687,7 +690,7 @@ export function Screen({
   /** #4692: the footer edge to edge (the card's `CardBar` — its own sides and the home zone); else the bar sits inside the screen's
    *  sides with the safe zone's fill under it (`ActionBar`) */
   footerFlush?: boolean;
-  /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» into a capsule by it (`totalFold`) */
+  /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» by it (`totalFold`) */
   onScrollY?: (y: number, max: number) => void;
   /** #5172: the page opens at `y` (as soon as it is tall enough) and tells where it goes — a list a tab press took off (useKeptPlace) */
   place?: { y: number; onY: (y: number) => void };
@@ -1001,6 +1004,7 @@ export function Screen({
       {/* the big block is the page's first part: its cut at the pinned row's bottom starts right where it stands (headerMath `bigClip`) */}
       {big}
       <UpdateBar />
+      {views}
       {subtitle && kind !== "editor" ? (
         // the line under the title («Открытых: 5», Д-шапка-7): its own testID — the tests read it, not its words
         <View testID={testID ? `${testID}-subtitle` : undefined}>

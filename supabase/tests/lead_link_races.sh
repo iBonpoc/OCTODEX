@@ -75,6 +75,21 @@ SQL
     reset role; reset request.jwt.claim.sub;
     insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id)
     select tst.co_id('898', 'e1'), company_id, tst.co_id('898', 'd1'), 6000, 'pending', 'k-t898-3', id from public.credit_notes where job_id = tst.co_id('898', '31');"
+  # T799 (#5161 part 4): a note of $500.00 and drafts of $800.00 — one is sent while the note is given back
+  for k in 799 899; do
+    echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('$k', true, 300000); select tst.co_inv('$k', 'progress', 300000, 300000);
+      select tst.co_as('$k', '11'); set role authenticated; select tst.cn_approve('$k', 'a1', -50000);
+      insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+        (tst.co_id('$k', 'b2'), tst.co_id('$k', '01'), tst.co_id('$k', '21'), tst.co_id('$k', '31'), 'standalone', 'draft', 80000, 80000);
+      reset role; reset request.jwt.claim.sub;"
+  done
+  # …and a visit's money for an unpaid stage and the rest, while the office credits that stage by the note
+  echo "select tst.co_fix('999', true, 300000); select tst.co_inv('999', 'progress', 300000, 300000);
+    select tst.co_as('999', '11'); set role authenticated; select tst.cn_approve('999', 'a1', -50000); select tst.cn_approve('999', 'a2', 180000);
+    reset role; reset request.jwt.claim.sub; set session_replication_role = replica;
+    insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
+      (tst.co_id('999', 'b2'), tst.co_id('999', '01'), 'T799-STAGE', tst.co_id('999', '21'), tst.co_id('999', '31'), 'progress', 'sent', 100000, 100000, now());
+    set session_replication_role = origin;"
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
   for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
@@ -107,6 +122,10 @@ SQL
   echo "insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi 99)', '$CO', '$(le 97)', '$(pr 11)', 'inspection', now() + interval '2 days');
     insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('$(vi 80)', '$CO', 'T5118 race 98', '$(cu 98)', '$(pr 98)', 'draft');
     set session_replication_role = replica; update public.visits set job_id = '$(vi 80)' where id = '$(vi 98)'; update public.jobs set status = 'scheduled' where id = '$(vi 80)'; set session_replication_role = origin;"
+  # T802 (#5330): a change order signed on site, no link yet
+  echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
+    select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+    select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
 } | "${P[@]}" >/dev/null
 
 as() { echo "select set_config('request.jwt.claim.sub', '$1', false);"; }
@@ -216,8 +235,23 @@ race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, 
 # T798 (#5161): $30.00 handed over by one invoice's payment while a $60.00 refund by the other's fails: the note counts both
 race note-two-refunds "select tst.co_as('898', '11'); set role authenticated; select public.credit_note_refund((tst.cn_of('898')).id, tst.co_id('898', 'd2'), 3000, 'x', 'key-t898-0004'); reset role; $(hold note-two-refunds)" \
   "update public.refunds set status = 'failed' where id = tst.co_id('898', 'e1');" ok ok "(select refunded_cents = 3000 and status = 'open' and pay_back from public.credit_notes where job_id = tst.co_id('898', '31'))" & pids+=($!)
+# T799 (#5161 part 4): $300.00 given back in cash while the next invoice is sent: it takes the $200.00 left; the invoice first — it takes all, the
+# refund is refused. Never both
+give() { echo "select tst.co_as('$1', '11'); set role authenticated; select public.credit_note_refund((tst.cn_of('$1')).id, tst.cn_pay((select id from public.invoices where job_id = tst.co_id('$1', '31') and kind = 'progress')), 30000, 'x', 'key-t799-r$1'); reset role;"; }
+send() { echo "select tst.co_as('$1', '11'); set role authenticated; update public.invoices set status = 'sent' where id = tst.co_id('$1', 'b2'); reset role;"; }
+race refund-then-invoice "$(give 799) $(hold refund-then-invoice)" "$(send 799)" ok ok \
+  "(select (refunded_cents, applied_cents, status) = (30000::bigint, 20000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('799', '31')) and (select credited_cents = 20000 from public.invoices where id = tst.co_id('799', 'b2'))" & pids+=($!)
+# …the office's credit holds the stage and goes for the note: the visit waits for the stage before it takes the note itself (else a deadlock)
+race credit-then-visit "select 1 from public.invoices where id = tst.co_id('999', 'b2') for update; $(hold credit-then-visit) select tst.co_as('999', '11'); set role authenticated; select public.credit_note_apply((tst.cn_of('999')).id, tst.co_id('999', 'b2'), 1000); reset role;" \
+  "select tst.co_as('999', '13'); select public.record_visit_payment(tst.co_id('999', '41'), tst.co_id('999', 'b1'), tst.co_id('999', 'e1'), 'cash', null, 60000, null, jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('999', 'e2'), 'amount_cents', 30000), jsonb_build_object('payment_id', tst.co_id('999', 'e1'), 'invoice_id', tst.co_id('999', 'b2'), 'amount_cents', 30000)));" ok ok \
+  "(select applied_cents = 50000 from public.credit_notes where job_id = tst.co_id('999', '31')) and (select (paid_cents, credited_cents) = (31000::bigint, 1000::bigint) from public.invoices where id = tst.co_id('999', 'b2'))" & pids+=($!)
+race invoice-then-refund "$(send 899) $(hold invoice-then-refund)" "$(give 899)" ok credit_note \
+  "(select (refunded_cents, applied_cents, status) = (0::bigint, 50000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('899', '31')) and (select credited_cents = 50000 from public.invoices where id = tst.co_id('899', 'b2'))" & pids+=($!)
+# T802 (#5330): two phones ask for the signed copy's first link at one moment: one link, the second waits and gets the same
+copylink() { echo "select tst.co_as('897', '$1'); set role authenticated; select public.signed_change_order_link(tst.co_id('897', 'a1'), tst.co_id('897', '21')); reset role;"; }
+race copy-link-twice "$(copylink 11) $(hold copy-link-twice)" "$(copylink 12)" ok ok "(select count(*) = 1 from app.change_order_tokens where change_order_id = tst.co_id('897', 'a1'))" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118, T789, T790, T791, T798 the races of a lead, its client, its visits and of a credit note: no deadlock ok'
+echo "T4841, T5118, T789, T790, T791, T798, T799, T802 the races of a lead, its client, its visits, of a credit note and of a signed copy's link: no deadlock ok"

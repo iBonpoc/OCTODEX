@@ -246,8 +246,6 @@
 | `motion.liftTilt` | -2 |
 | `motion.menuScale` | 0.96 |
 | `motion.alertScale` | 1.06 |
-| `motion.foldShift` | 12 |
-| `motion.foldScale` | 0.92 |
 | `motion.skeletonCycle` | 1800 |
 | `motion.skeletonMinMs` | 500 |
 | `motion.spring.damping` | 16 |
@@ -413,7 +411,7 @@
 | `component.estRow.qty` | 80 |
 | `component.estRow.unit` | 88 |
 | `component.cardBar.h` | 52 |
-| `component.cardBar.side` | 52 |
+| `component.cardBar.side` | 44 |
 | `component.cardBar.icon` | 20 |
 | `component.cardBar.mainText` | 16 |
 | `component.cardBar.hintIcon` | 15 |

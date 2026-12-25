@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { useHelp } from "@/features/help/useHelp";
 import { dueUnknown } from "@/features/invoiceStatus";
 import { paymentWayName } from "@/features/payments/payWays";
 import { recordLine } from "@/ui/recordLine";
@@ -36,6 +37,7 @@ export default function ReceiptScreen() {
   const store = useStore();
   const { db } = store;
   const { t, money, day } = useI18n();
+  const help = useHelp("receipt");
   const toast = useToast();
   const auth = useAuth();
   const [refund, setRefund] = useState(false);
@@ -96,7 +98,7 @@ export default function ReceiptScreen() {
       : []),
   ];
   return (
-    <ObjectScreen
+    <ObjectScreen help={help}
       testID="rcpt"
       back={back}
       header={{

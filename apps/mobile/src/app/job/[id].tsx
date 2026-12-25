@@ -18,6 +18,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { expenseTitle } from "@/features/expenseAmount";
 import { ContractStatement } from "@/features/ContractStatement";
+import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { AccessNote } from "@/ui/accessNote";
 import { PeopleSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { useDayWord } from "@/features/useDayWord";
@@ -85,7 +86,7 @@ import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal"
 import { dueUnknown } from "@/features/invoiceStatus";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
-import { creditLeft, creditState } from "@/features/payments/creditNote";
+import { creditLeft, creditState, nextCreditOf } from "@/features/payments/creditNote";
 import { changeOrderView, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
@@ -303,6 +304,7 @@ export default function JobScreen() {
     if (restSent) return;
     setRestSent(true);
     // review of #2061: one final per job (the server refuses a second) — with a final already, the rest is a progress invoice
+    const credit = nextCreditOf(db, j.id, rest);
     const undo = store.issueInvoice(j.id, restInvoiceKind(db, j.id), rest, t("job3.done.restTitle"));
     // #865: refused (above the contract) — said so, nothing to undo; the button works again
     if (!undo) {
@@ -310,7 +312,7 @@ export default function JobScreen() {
       toast.show(t("inv.overContract.screen"));
       return;
     }
-    toast.show(store.online ? t("job3.done.invoiced") : t("offline.queued"), undo);
+    toast.show(!store.online ? t("offline.queued") : credit > 0 ? t("c5161.next.issued", { due: money(sumCents([rest, -credit])) }) : t("job3.done.invoiced"), undo);
   };
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
@@ -461,7 +463,7 @@ export default function JobScreen() {
         testID="job-contact"
         // the street only (review #4085: «4512 Vent…, CA 91423» — the middle cut lost the street the crew needs); the city is the route's
         title={who || p?.address || addr}
-        subtitle={who ? p?.address || addr || undefined : undefined}
+        subtitle={who ? p?.address || addr || (p ? t("lead.noAddress") : undefined) : undefined}
         initials={who ? initialsOf(who) : undefined}
         kind="document"
         route
@@ -478,7 +480,7 @@ export default function JobScreen() {
       testID="job-fold"
       people={c ? peopleOf(c) : []}
       name={who ?? ""}
-      places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
+      places={p ? [{ id: p.id, title: propertyTitle(p) || t("lead.noAddress"), sub: p.city || undefined, addr }] : []}
       onContact={onFoldContact}
       peopleTitle={c ? `${t("proto.client.contacts")} · ${peopleOf(c).length}` : undefined}
       placesTitle={t("c5105.addr1")}
@@ -871,6 +873,9 @@ export default function JobScreen() {
   const current: JobSectionKey = keys.includes(asked) ? asked : "overview";
   const body = current === "visits" ? visitsSection : current === "money" ? moneySection : current === "files" ? photosSection : current === "history" ? historySection : overview;
 
+  // #5161: «Счёт на остаток» is on this screen (the step or «⋯») — what comes off it; «Обзор» only: on «Деньги» the statement says it already
+  const restCredit = restShown && !foreign && (look === "line" || current === "overview") ? <NextInvoiceCredit jobId={j.id} amountCents={rest} /> : null;
+
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
   const cardBar = footerOn ? (
     <CardBar
@@ -928,7 +933,14 @@ export default function JobScreen() {
         subtitle={fact}
         statusLine
         subtitleAside={<Button testID="job-pdf" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void workOrder()} />}
-        now={lateCard}
+        now={
+          lateCard || restCredit ? (
+            <>
+              {lateCard}
+              {restCredit}
+            </>
+          ) : null
+        }
         contact={look === "line" || footerOn ? undefined : contact}
         cardBar={cardBar}
         summary={look === "line" ? undefined : summary}
