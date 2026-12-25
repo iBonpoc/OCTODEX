@@ -15,6 +15,7 @@ import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { ToggleRow } from "@/ui/toggleRow";
 import type { NewDefaults } from "../canvas/toolDefaults";
+import { materialText } from "../openText";
 import type { Choices } from "../settings";
 import { AttrBody } from "./AttrPanel";
 import { anyAnswer, answersToDefaults, askedOf, LATER, laterRest, missing, NO_ANSWERS, type MaterialAnswers } from "./materialAnswers";
@@ -53,6 +54,8 @@ export function NewDrawingAsk({ visible, ch, onStart, onClose }: {
       <AttrBody inSheet>
         <View testID="draw-ask" style={{ gap: space[4] }}>
           <ToggleRow testID="draw-ask-later" label={t("mod.gutters.open.allLater")} caption={t("mod.gutters.open.allLaterHint")} value={all} onChange={(v) => { form.clearAll(); setAll(v); }} />
+          {/* founder 24.12: the material is never asked — but said, so a copper job is not priced as the company's Aluminum unnoticed */}
+          <View testID="draw-ask-material"><T v="body" tone="mut">{materialText(t, ch)}</T></View>
           {all ? (
             <View testID="draw-ask-folded">
               <T v="body" tone="mut">{t("mod.gutters.open.allLaterText")}{kept ? ` ${t("mod.gutters.open.kept", { n: kept })}` : ""}</T>

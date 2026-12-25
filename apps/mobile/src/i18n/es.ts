@@ -5087,6 +5087,7 @@ export const es: Dict = {
   "mod.gutters.open.w.kind": "tipo",
   "mod.gutters.attr.c.undecided": "color por confirmar",
   "mod.gutters.open.allLaterText": "Puede dibujar ya. Lo que falta por elegir se ve en el dibujo y en el presupuesto.",
+  "mod.gutters.open.material": "Material: {what}, de los ajustes",
   "mod.gutters.open.kept": "Lo ya elegido se queda: {n}.",
   "mod.gutters.open.doneEst": "Elegido, presupuesto actualizado",
   "mod.gutters.open.step.profile": "Elegir perfil",

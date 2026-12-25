@@ -7,6 +7,7 @@ import { changeDs, changeRun } from "@/modules/gutters/canvas/attrs";
 import { newDefaultsFromJson, runFor, dsFor } from "@/modules/gutters/canvas/toolDefaults";
 import { dsOpen, openForCount, openOf, runOpen } from "@/modules/gutters/canvas/undecided";
 import { ALL_LATER, answersToDefaults, askedOf, chooseOpen, laterRest, missing, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
+import { materialText } from "@/modules/gutters/openText";
 import { linesFromParts } from "@/modules/gutters/estimate";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { choicesFor } from "@/modules/gutters/settings";
@@ -76,6 +77,11 @@ describe("#5314 undecided", () => {
     expect(askedOf(cu)).toEqual({ run: ["profile", "size"], ds: ["kind", "size"] });
     expect(answersToDefaults(cu, ALL_LATER).run!.material).toBe("copper");
     expect(missing(some, askedOf(ch))[0]).toBe("run.size");
+  });
+  it("С8. the material is said, not asked: one name, or the gutter's and the downspout's apart", () => {
+    const t = (k: string, p?: Record<string, string | number>) => (k === "mod.gutters.open.material" ? String(p!.what) : k.split(".").pop()!);
+    expect(materialText(t, ch)).toBe("aluminum");
+    expect(materialText(t, choicesFor({ run: { material: "copper" } }))).toBe("gutter copper, downspout aluminum");
   });
   it("KNOWN GAP (before #5314): a downspout's own colour and size answered in the window are replaced when it is put", () => {
     const d = drawing({ run: { profile: "k", size: "6", color: "white" }, ds: { kind: "rectPlain", size: "2x3", color: "brown" } });

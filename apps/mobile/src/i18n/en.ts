@@ -5087,6 +5087,7 @@ export const en: Dict = {
   "mod.gutters.open.w.kind": "kind",
   "mod.gutters.attr.c.undecided": "color to be confirmed",
   "mod.gutters.open.allLaterText": "You can draw right away. What is not chosen is shown on the drawing and in the estimate.",
+  "mod.gutters.open.material": "Material: {what}, from settings",
   "mod.gutters.open.kept": "Already chosen stays: {n}.",
   "mod.gutters.open.doneEst": "Chosen, the estimate is updated",
   "mod.gutters.open.step.profile": "Choose profile",

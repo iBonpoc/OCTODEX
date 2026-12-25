@@ -5087,6 +5087,7 @@ export const ru = {
   "mod.gutters.open.w.kind": "вид",
   "mod.gutters.attr.c.undecided": "цвет согласуем",
   "mod.gutters.open.allLaterText": "Чертёж можно рисовать сразу. Что не выбрано — покажем на чертеже и в смете.",
+  "mod.gutters.open.material": "Материал: {what} — из настроек",
   "mod.gutters.open.kept": "Уже выбранное остаётся: {n}.",
   "mod.gutters.open.doneEst": "Выбрано — смета пересчитана",
   "mod.gutters.open.step.profile": "Выбрать профиль",
