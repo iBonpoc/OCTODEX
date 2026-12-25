@@ -21,7 +21,8 @@ import { legacyForEstimate } from "./legacyTotals";
 import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
-import { posFromRows } from "@/features/purchaseOrderRows";
+import { PO_LINE_SNAPSHOT, posFromRows } from "@/features/purchaseOrderRows";
+import { JOB_MATERIAL_COLS, jobMaterialFromRow } from "@/features/jobMaterialRecord";
 import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
@@ -136,6 +137,8 @@ const orNoTable = (e: unknown): Row[] => {
 };
 const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 
+/** the purchase_order_lines columns of every server (the newer ones — PO_LINE_SNAPSHOT) */
+const PO_LINE_COLS = "id, po_id, position, catalog_item_id, name, supplier_sku, note, bom_qty, qty, unit, received_qty, check_pack";
 /** the change_orders columns the phone reads — every one changeOrderFromRow maps (test: changeOrderRow «every column it maps is read») */
 export const CHANGE_ORDER_COLS =
   "id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status, approval_method, approved_at, declined_at, declined_reason, billed_invoice_id, row_version";
@@ -461,9 +464,20 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // who sees them. A server before the migration has no table: no orders, nothing written
   const poRead = await Promise.all([
     live<Row>("purchase_orders"),
-    live<Row>("purchase_order_lines", "id, po_id, position, catalog_item_id, name, supplier_sku, note, bom_qty, qty, unit, received_qty, check_pack"),
+    // #5318: the variant and the pack are new (20261226290000) — a server before it is read without them
+    live<Row>("purchase_order_lines", `${PO_LINE_COLS}, ${PO_LINE_SNAPSHOT.join(", ")}`).catch((e: unknown) => {
+      const code = (e as { code?: string } | null)?.code;
+      if (code !== "42703" && code !== "PGRST204") throw e;
+      return live<Row>("purchase_order_lines", PO_LINE_COLS);
+    }),
     every<Row>("purchase_order_line_costs", "line_id, unit_cost_cents", key("line_id")).catch(orNoTable),
   ]).then((r) => r as [Row[], Row[], Row[]] | null, (e) => {
+    if (isMissingTable(e)) return null;
+    throw e;
+  });
+  // #5318 (spec 90, migration 20261226290000): what was decided about the jobs' materials — the office all, a tech those of his jobs
+  // (RLS). A server before the migration has no table: none, nothing written
+  const jobMaterialRead = await live<Row>("job_materials", JOB_MATERIAL_COLS).then((r) => r as Row[] | null, (e) => {
     if (isMissingTable(e)) return null;
     throw e;
   });
@@ -1118,6 +1132,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     ...(techTemplates ? { techPrices: techJobs && techInvoices ? TECH_PRICES : 1 } : {}),
     ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
+    jobMaterials: (jobMaterialRead ?? []).map(jobMaterialFromRow),
+    ...(jobMaterialRead ? {} : { jobMaterialsLegacy: true }),
     costHistory: [],
     ...(supplierRows ? {} : { suppliersLegacy: true }),
     notes: noteRows.map((r) => ({
