@@ -1368,6 +1368,7 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
       ...(onWay > 0 ? { refundOnWayCents: onWay } : {}),
       ...refundDays(rowsOf.get(s(p.id)) ?? [], refunded, onWay),
       refundOpen: open.has(s(p.id)) || undefined,
+      ...(p.dispute_status === "open" || p.dispute_status === "lost" ? { disputed: p.dispute_status as "open" | "lost" } : {}),
     };
   };
   const newest = <T extends { at: string }>(a: T, b: T) => b.at.localeCompare(a.at);
