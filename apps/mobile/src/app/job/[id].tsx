@@ -461,7 +461,7 @@ export default function JobScreen() {
         testID="job-contact"
         // the street only (review #4085: «4512 Vent…, CA 91423» — the middle cut lost the street the crew needs); the city is the route's
         title={who || p?.address || addr}
-        subtitle={who ? p?.address || addr || undefined : undefined}
+        subtitle={who ? p?.address || addr || (p ? t("lead.noAddress") : undefined) : undefined}
         initials={who ? initialsOf(who) : undefined}
         kind="document"
         route

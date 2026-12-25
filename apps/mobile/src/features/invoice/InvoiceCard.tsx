@@ -201,13 +201,14 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     <ContactRow
       testID="invoice-contact"
       title={who ? t("card.fact.client") : cust.phone || ""}
+      subtitle={object && !addr ? t("lead.noAddress") : undefined}
       initials={initialsOf(who)}
       kind="document"
       contact={{ phone: cust.phone, email: cust.email, addr }}
       onOpen={canOpen(store.role, `/client/${cust.id}`) ? () => router.push(`/client/${cust.id}`) : undefined}
     />
   ) : null;
-  const place = job ? db.properties.find((p) => p.id === job.propertyId) : db.properties.find((p) => p.customerId === cust?.id);
+  const place = object ?? (job ? undefined : db.properties.find((p) => p.customerId === cust?.id));
   // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the address with its route, «Связано» (the job, the
   // estimate, the client's lead — out of the body's end), «Сведения»: sent, due, the last reminder (they were the quiet line at the end)
   const details = cust ? (
@@ -310,7 +311,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         onText: () => void Linking.openURL(smsHref(cust.phone) ?? "").catch(() => undefined),
         onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
         onFixPhone: () => (canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
-        onFixAddress: () => (canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
+        onFixAddress: () => (object && canOpen(store.role, `/property/${object.id}`) ? router.push(`/property/${object.id}`) : canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
       })}
       // the bar's button is 154 wide: «Принять оплату · $680.00» is cut there — the short word of the template with the sum (SPEC «Collect $248»)
       main={main ? { label: main.testID === "invoice-take-payment" ? t("card.main.collect", { amount: money(payCents) }) : main.label, onPress: main.onPress, testID: main.testID } : undefined}

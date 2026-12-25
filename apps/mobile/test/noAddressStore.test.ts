@@ -127,6 +127,18 @@ describe("unit:noAddressStore — #5331", () => {
     expect(leadIn(r)).toMatchObject({ status: "won", customerId: "c-bare" });
     expect("propertyId" in (await sent("lead.convert"))).toBe(false);
   }, 30_000);
+  it("review 4: a lead WITH an address, whose client has no property, won: the property is made at that client; one «Вернуть» takes both back", async () => {
+    const r = await signedIn("owner", { customerId: "c-bare", address: "5 Pine St", city: "Pasadena" }, (d) => ({ ...d, customers: [...d.customers, { ...d.customers[0]!, id: "c-bare", name: "Zoe Quill (test)", people: undefined }] }));
+    const undo = call(r, "convertLead", LEAD, "Signed (test)") as () => unknown;
+    await settle();
+    const [p, ...more] = placesOf(r, "c-bare");
+    expect([p?.address, p?.place?.city, more.length]).toEqual(["5 Pine St", "Pasadena", 0]);
+    expect(leadIn(r)).toMatchObject({ status: "won", customerId: "c-bare", propertyId: p!.id });
+    undo();
+    await settle();
+    expect(placesOf(r, "c-bare")).toEqual([]);
+    expect(leadIn(r).status).toBe("replied");
+  });
   it("then an estimate of that lead: a property at the client it HAS, never a second client", async () => {
     const r = await signedIn("owner");
     call(r, "convertLead", LEAD, "Signed (test)");

@@ -401,7 +401,7 @@ export default function VisitScreen() {
       <ContactRow
         testID="visit-contact"
         title={personName || property?.address || addr}
-        subtitle={personName ? property?.address || addr || undefined : undefined}
+        subtitle={personName ? property?.address || addr || (property ? t("lead.noAddress") : undefined) : undefined}
         initials={personName ? initialsOf(personName) : undefined}
         kind="person"
         route

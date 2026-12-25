@@ -12,7 +12,8 @@ export function joinAddress(...xs: (string | undefined)[]): string | undefined {
     for (const part of (x ?? "").split(",")) {
       const t = part.trim().replace(/\s+/g, " ");
       const key = t.toLowerCase();
-      if (!t || seen.has(key)) continue;
+      // #5331: «—» between commas is the server's «no city», not a piece of an address
+      if (!t || t === "—" || seen.has(key)) continue;
       seen.add(key);
       out.push(t);
     }
@@ -36,11 +37,23 @@ export function addressRest(first: string | undefined, ...rest: (string | undefi
 /**
  * #5331: the server writes «—» where a property has no street or city (the columns are NOT NULL; some of its functions need a property) —
  * it is «no address», never one to show, search or drive to. The state is then the server's guess (the column's default), not an address:
- * it stays in `place` for the form and is out of the town line. The rows are not rewritten. A dash inside a real address stays.
+ * it stays in `place` for the form and is out of the town line. The rows are not rewritten. A dash inside a real address stays; «—» as a
+ * whole piece between commas is cut out (the client's form wrote the shown line «—, CA 91101» back into the city: what is left of it is
+ * the state and the ZIP, not a town).
  */
 export function storedAddress(r: { street?: unknown; city?: unknown; state?: unknown; zip?: unknown }): { address: string; city: string; place: { city: string; state?: string; zip?: string } } {
-  const real = (x: unknown) => (typeof x === "string" && x.trim() !== "—" ? x : "").trim();
-  const [address, city, state, zip] = [real(r.street), real(r.city), real(r.state), real(r.zip)];
+  const real = (x: unknown) => {
+    const s = typeof x === "string" ? x.trim() : "";
+    const pieces = s.split(",").map((y) => y.trim());
+    if (!pieces.includes("—")) return { text: s };
+    const text = pieces.filter((y) => y && y !== "—").join(", ");
+    const left = /^([A-Za-z]{2})(?:\s+(\d{5}(?:-\d{4})?))?$/.exec(text);
+    return left ? { text: "", state: left[1], zip: left[2] } : { text };
+  };
+  const [street, town] = [real(r.street), real(r.city)];
+  const [address, city] = [street.text, town.text];
+  const state = real(r.state).text || town.state || street.state || "";
+  const zip = real(r.zip).text || town.zip || street.zip || "";
   const stateZip = address || city || zip ? [state, zip].filter(Boolean).join(" ") : "";
   return { address, city: [city, stateZip].filter(Boolean).join(", "), place: { city, state: state || undefined, zip: zip || undefined } };
 }

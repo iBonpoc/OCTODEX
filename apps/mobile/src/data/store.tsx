@@ -3714,11 +3714,14 @@ export function StoreProvider({
         // #4841: a lead of a person who is a client already goes to that client first (`lead.link`), then is won there — no second client
         if (!l.customerId && answerStops(d0, answer)) return NO_UNDO;
         const link = !l.customerId ? leadLinkPlan(d0, l, undefined, answer) : null;
-        const undoLink = link ? writeLeadLink(l, link, !!answer && "link" in answer) : NO_UNDO;
+        // #5331: the lead has an address and its client no property — it is made at that client, as for an estimate of the lead
+        const place = !link && hasAddress(l) ? leadOwnClientPlan(d0, l) : null;
+        const own = place && place !== "stop" ? place : null;
+        const undoLink = link ? writeLeadLink(l, link, !!answer && "link" in answer) : own ? writeLeadLink(l, own) : NO_UNDO;
         const linkedCustomer = link ? link.customer.id : l.customerId;
         const needCustomer = !linkedCustomer;
         // #5331: no address — no property (never an id of one that is not made: the server refuses the lead's link to it)
-        const propertyId = (link ? link.propertyId : l.propertyId) ?? (needCustomer && hasAddress(l) ? uid() : undefined);
+        const propertyId = (link ?? own ?? l).propertyId ?? (needCustomer && hasAddress(l) ? uid() : undefined);
         const ids = { customerId: linkedCustomer ?? uid(), contactId: uid(), noteId: uid(), ...(propertyId ? { propertyId } : {}) };
         const now = new Date().toISOString();
         const undoConvert = mutate(
@@ -3736,7 +3739,7 @@ export function StoreProvider({
             k: "lead.convert", leadId, needCustomer, ...ids, ...(needCustomer ? { language: requestLanguage(l) } : {}), name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
           },
         );
-        return link ? undoTogether([undoLink, undoConvert]) : undoConvert;
+        return link || own ? undoTogether([undoLink, undoConvert]) : undoConvert;
       },
       addCustomer: (x) => {
         // #5331: no address — no property (it comes with «Добавить адрес», or with the first estimate or visit of his lead)

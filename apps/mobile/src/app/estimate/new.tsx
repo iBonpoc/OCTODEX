@@ -14,6 +14,8 @@ import { useI18n, type DictKey } from "@/i18n";
 import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
+import { hasAddress } from "@/features/addressLine";
+import { cityLine } from "@/features/properties";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
 import { LineRow, rowFieldId, type RowAction, type RowApi } from "@/features/estimate/LineRow";
@@ -366,6 +368,21 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!plan) return;
     setLeadPlan(plan);
     if (plan.customerId !== customerId || plan.propertyId !== propertyId) pickClient(plan.customerId, plan.propertyId);
+  };
+  /** #5331: a client without a property. For a lead with no client yet he gets the lead's address together with the lead (`lead.link` at
+   *  «Готово», one property) — nothing is asked; else the address is asked at the save */
+  const pickBare = (cid: string) => {
+    const l = !existing && params.leadId ? db.leads.find((x) => x.id === params.leadId) : undefined;
+    const plan = l && !l.customerId ? store.leadEstimatePlan(l.id, { customerId: cid }, { link: cid }) : null;
+    if (plan?.customerId === cid) return showAnswer({ link: cid }, plan);
+    choose(cid);
+    pickClient(cid, "");
+  };
+  /** the address form, with the lead's address in it when the estimate is of a lead */
+  const askPlace = (cid: string) => {
+    const l = leadOf ? db.leads.find((x) => x.id === leadOf) : undefined;
+    const place = l ? { city: l.city ?? "", state: l.state, zip: l.zip } : undefined;
+    setNewPlace({ ...newProperty(cid), ...(l && place && hasAddress(l) ? { address: l.address ?? "", city: cityLine(place), place } : {}) });
   };
   const [asked, setAsked] = useState(() => !pendingLead || picked);
   const askedOnce = useRef(asked);
@@ -1232,7 +1249,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       return;
     }
     // #5331: the client is there, his address is not — asked right here (rule 33); saved, it is the estimate's, and the next press saves it
-    if (!property) return setNewPlace(newProperty(customer.id));
+    if (!property) return askPlace(customer.id);
     // «не обслуживаем» set while the estimate was being made: the server refuses a new one — said now, the draft stays
     if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }));
     // #4841: the lead may have got its client, or another client may have come to the phone, since the screen opened — asked again before
@@ -2074,10 +2091,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           choose(cid);
           pickClient(cid, pid);
         }}
-        onPickBare={(cid) => {
-          choose(cid);
-          pickClient(cid, "");
-        }}
+        onPickBare={pickBare}
         // #2887: «⊕ Новый клиент» — the form over this screen (it stays mounted: nothing typed is lost); the sheet goes first
         // not for the tech (no client form), not for an estimate of a lead (its client is made from the lead — crm-reviewer №6)
         onNew={store.role === "tech" || leadOf ? undefined : (typed) => {

@@ -30,7 +30,7 @@ vi.mock("../src/cloud/client", () => ({
 }));
 import { applyOp } from "../src/cloud/ops";
 import { loadCompanyDB } from "../src/cloud/repo";
-import { propertySub, storedAddress } from "../src/features/addressLine";
+import { joinAddress, propertySub, storedAddress } from "../src/features/addressLine";
 import { propertyMapQuery, propertyTitle } from "../src/features/properties";
 import { uuidsOf } from "../src/data/outboxDeps";
 
@@ -103,6 +103,16 @@ describe("unit:noAddressOps — #5331: the server's «—» is no address", () =
   it("a real address is as it was, a dash inside it too", async () => {
     const p = await read({ address_line1: "12 Oak St — rear", address_city: "Winston-Salem", address_state: "NC", address_zip: "27101" });
     expect(p).toMatchObject({ address: "12 Oak St — rear", city: "Winston-Salem, NC 27101", place: { city: "Winston-Salem", state: "NC", zip: "27101" } });
+  });
+  it("review 1: «—» as a piece between commas (the client's form wrote «—, CA» back into the city) is cut out, the rest stays", () => {
+    const at = (street: string, city: string, state = "CA", zip: string | null = null) => storedAddress({ street, city, state, zip });
+    expect(at("—", "—, CA")).toEqual({ address: "", city: "", place: { city: "", state: "CA", zip: undefined } });
+    expect(at("5 Pine St", "—, CA 91101")).toEqual({ address: "5 Pine St", city: "CA 91101", place: { city: "", state: "CA", zip: "91101" } });
+    expect(at("5 Pine St, —, CA", "—").address).toBe("5 Pine St, CA");
+    expect(at("5 Pine St", "Pasadena, —").place.city).toBe("Pasadena");
+    expect(at("5 Pine St,Unit 2", "Pasadena").address).toBe("5 Pine St,Unit 2");
+    // a copy on the phone read before the update
+    expect(joinAddress("5 Pine St", "—, CA")).toBe("5 Pine St, CA");
   });
   it("storedAddress: null and spaces are empty as well", () => {
     expect(storedAddress({ street: " — ", city: null, state: undefined, zip: "" })).toEqual({ address: "", city: "", place: { city: "", state: undefined, zip: undefined } });
