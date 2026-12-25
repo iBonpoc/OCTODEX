@@ -5,7 +5,7 @@
  */
 import { sumCents, totalsBy, type CentsTotal } from "@octo/estimating-engine";
 import type { DB, Expense, Invoice, Payment, PaymentMethod, Role } from "@/data/types";
-import { invoiceBalance } from "./invoiceStatus";
+import { invoiceBalance, moneyIn } from "./invoiceStatus";
 import { collectedPayments } from "./payments/collected";
 import { periodRange, type Period } from "./metrics";
 import { todayKey, type DayKey } from "./calendar";
@@ -75,7 +75,7 @@ export function invoiceList(db: Pick<DB, "invoices">, f: InvoiceFilter, opts: { 
     .map((g) => {
       const items = withG.filter((x) => x.g === g).map((x) => x.i);
       items.sort(g === "paid" ? (a, b) => (b.paidAt ?? b.dueDate).localeCompare(a.paidAt ?? a.dueDate) : (a, b) => dueDayKey(a.dueDate).localeCompare(dueDayKey(b.dueDate)));
-      const cents = sumCents(items.map((i) => (g === "paid" ? i.paidCents : invoiceBalance(i).owesCents)));
+      const cents = sumCents(items.map((i) => (g === "paid" ? moneyIn(i) : invoiceBalance(i).owesCents)));
       return { g, items, cents };
     })
     .filter((x) => x.items.length > 0);

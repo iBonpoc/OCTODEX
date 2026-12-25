@@ -9,6 +9,7 @@ import {
   creditNoteStatement,
   creditNoteTaxCents,
   creditRefundLimit,
+  nextInvoiceDeduct,
 } from "../src/creditNote.js";
 
 describe("approveChangeOrderCredit — the minus after payment", () => {
@@ -138,5 +139,22 @@ describe("what is left to bill after a credit note (the server's app.job_contrac
     expect(canIssue(70000, inv, 40001, 20000)).toBe(false);
     expect(canIssue(30000, inv, 1, 20000)).toBe(false); // the final after the minus alone: still none
     expect(visitParts(70000, inv, 20000)).toEqual([{ into: "new", amountCents: 40000 }]);
+  });
+});
+
+describe("nextInvoiceDeduct — what a new invoice takes by itself (#5161 part 4)", () => {
+  const note = (id: string, over: object = {}) => ({ id, jobId: "j", createdAt: "2026-12-01T10:00:00Z", amountCents: 50000, refundedCents: 0, appliedCents: 0, ...over });
+  it("the invoice $800 takes $500; $200 given back already — $300; an invoice less than the note — all of it, the rest waits", () => {
+    expect(nextInvoiceDeduct([note("a")], "j", 80000)).toEqual([{ id: "a", cents: 50000 }]);
+    expect(nextInvoiceDeduct([note("a", { refundedCents: 20000 })], "j", 80000)).toEqual([{ id: "a", cents: 30000 }]);
+    expect(nextInvoiceDeduct([note("a")], "j", 30000)).toEqual([{ id: "a", cents: 30000 }]);
+  });
+  it("given back as money, closed, another job without the office's choice — nothing", () => {
+    expect(nextInvoiceDeduct([note("a", { payBack: true }), note("b", { appliedCents: 50000 }), note("c", { jobId: "x" })], "j", 80000)).toEqual([]);
+  });
+  it("the job's own first, then the others, the oldest first, then by id", () => {
+    const at = (d: number) => ({ createdAt: `2026-12-0${d}T10:00:00Z`, amountCents: 1000 });
+    const notes = [note("x1", { ...at(1), jobId: "x", autoCredit: true }), note("j3", at(3)), note("j2b", at(2)), note("j2a", at(2)), note("x0", { ...at(2), jobId: "x", autoCredit: true })];
+    expect(nextInvoiceDeduct(notes, "j", 4500)).toEqual([{ id: "j2a", cents: 1000 }, { id: "j2b", cents: 1000 }, { id: "j3", cents: 1000 }, { id: "x1", cents: 1000 }, { id: "x0", cents: 500 }]);
   });
 });

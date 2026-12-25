@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
@@ -14,7 +14,7 @@ import { shortAddress } from "@/features/shortAddress";
 import { telHref } from "@/features/contactLinks";
 import { openContact } from "@/ui/listCard";
 import type { IconKey } from "@/ui/primitives";
-import { CALL_OUTCOME, CALL_OUTCOMES, commsLog, matchComms, type CommsKind } from "./comms";
+import { CALL_OUTCOME, CALL_OUTCOMES, commsLog, matchComms } from "./comms";
 import { CallSheet, type CallPreset } from "./CallSheet";
 import { useHelp } from "@/features/help/useHelp";
 
@@ -24,34 +24,34 @@ type CallFilter = "all" | CallOutcome;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * «Звонки» / «Сообщения» (docs/specs/13 §2.1, §2.1.1; 20 §7): what was done from the app, one row per call or message (lists B #2992).
- * Calls (6-2): the person, the outcome (icon + word), minutes, who called; «＋ Записать звонок». Over the list — the one rule
- * of spec 31: the magnifier (who, person, note) and the outcomes as the lane; the outcome is kept on this device, the search is not.
+ * «Звонки», the second view of «Сообщения» (docs/specs/87 §3; 13 §2.1.1; lists B #2992): one row per call made from the app —
+ * the person, the outcome (icon + word), minutes, who called; «＋ Записать звонок». Over the list — the one rule of spec 31:
+ * the magnifier (who, person, note) and the outcomes as the lane; the outcome is kept on this device, the search is not.
  */
-export function CommsScreen({ kind }: { kind: CommsKind }) {
+export function CommsScreen({ views }: { views?: ReactNode }) {
   const { t, time, day, duration } = useI18n();
   const { db, role } = useStore();
-  const calls = kind === "calls";
-  const help = useHelp(calls ? "calls" : "messages");
+  const help = useHelp("calls");
   const [kept, setFilter] = usePersistentState<CallFilter>(`${filterStoreKey("calls")}.status`, "all");
   const filter: CallFilter = kept === "all" || CALL_OUTCOMES.includes(kept) ? kept : "all";
   const [q, setQ] = useState("");
   const [logging, setLogging] = useState<CallPreset | null>(null);
-  const all = commsLog(db, role, kind, t("acct.deletedName"));
+  const all = commsLog(db, role, "calls", t("acct.deletedName"));
   // #4530: the client's call we missed is not «our» outcome — it shows under «Все», with its own word
   const ofOutcome = (x: (typeof all)[number], f: CallFilter) => x.outcome === f && x.direction !== "in";
-  const items = (calls && filter !== "all" ? all.filter((x) => ofOutcome(x, filter)) : all).filter((x) => matchComms(x, q));
+  const items = (filter !== "all" ? all.filter((x) => ofOutcome(x, filter)) : all).filter((x) => matchComms(x, q));
   const count = (f: CallFilter) => (f === "all" ? all.length : all.filter((x) => ofOutcome(x, f)).length);
   const record = () => setLogging({});
   return (
     <Screen
-      fab={calls ? "calls" : undefined}
-      fabOn={calls ? { call: record } : undefined}
-      title={t(calls ? "nav.calls" : "nav.messages")}
-      subtitle={t(calls ? "nav.calls.hint" : "nav.messages.hint")}
+      fab="calls"
+      fabOn={{ call: record }}
+      title={t("nav.messages")}
+      subtitle={t("nav.calls.hint")}
       help={help}
+      views={views}
     >
-      {calls && all.length ? (
+      {all.length ? (
         <FilterBar<CallFilter>
           value={filter}
           onChange={setFilter}
@@ -63,10 +63,10 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
         <Empty icon="search" title={t("card.emptyFilter")} />
       ) : items.length === 0 ? (
         <Empty
-          icon={calls ? "phone" : "sms"}
-          title={t(calls ? "nav.calls.empty" : "nav.messages.empty")}
-          hint={t(calls ? "nav.calls.emptyHint" : "nav.messages.emptyHint")}
-          action={calls ? <Button label={t("w6.call.title")} icon="phone" variant="secondary" onPress={record} /> : undefined}
+          icon="phone"
+          title={t("nav.calls.empty")}
+          hint={t("nav.calls.emptyHint")}
+          action={<Button label={t("w6.call.title")} icon="phone" variant="secondary" onPress={record} />}
         />
       ) : (
         // lists B (#2992): rows of the day's group (rule 12) — the kind's icon · who, «вид · минуты · кто · заметка» · on the right
@@ -84,7 +84,7 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
                 const phone = lead?.phone ?? cust?.phone ?? undefined;
                 const where = lead ? shortAddress(lead.address, lead.city) : prop ? shortAddress(prop.address, prop.city) : undefined;
                 const tel = telHref(phone);
-                const back = calls && tel && it.outcome && it.outcome !== "answered";
+                const back = tel && it.outcome && it.outcome !== "answered";
                 return (
                   <GroupRow
                     key={it.id}
@@ -97,7 +97,6 @@ export function CommsScreen({ kind }: { kind: CommsKind }) {
                     actions={back ? [{ icon: "phone", a11y: `${t("client.call")} ${it.who ?? ""}`, onPress: () => openContact({ kind: "call", icon: "phone", url: tel!, value: phone ?? "" }), testID: `calllog-back-${it.id}` }] : undefined}
                     extra={[
                       it.person && it.person !== it.who ? it.who : undefined,
-                      calls ? undefined : t(it.kind === "call" ? "nav.comms.call" : it.kind === "sms" ? "nav.comms.sms" : "nav.comms.email"),
                       it.durationMin ? duration(it.durationMin) : undefined, // #2363 F42: the one rule of a length («1 ч 30 мин»)
                       it.by,
                       it.note,

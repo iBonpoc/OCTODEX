@@ -2,8 +2,8 @@
  * #1193 п.1: which invoices of a job are the contract's — its own module, so the job's lines (jobLines.ts) and the
  * contract's invoices (contractInvoice.ts) read the same rule without importing each other.
  */
-import { changeOrderFloorCents, contractStatement, sumCents } from "@octo/estimating-engine";
-import type { CreditNote, DB, ID, Invoice, Job } from "@/data/types";
+import { changeOrderFloorCents, contractStatement, creditNoteRemaining, nextInvoiceDeduct, sumCents } from "@octo/estimating-engine";
+import type { CreditApplication, CreditNote, DB, ID, Invoice, Job } from "@/data/types";
 import type { DictKey } from "@/i18n";
 
 /** #1193 п.1: an invoice of the contract — deposit, progress or final (no kind: an older final); a standalone or
@@ -48,7 +48,7 @@ export interface JobMoney {
 }
 
 /** what the job's money is read from; `pendingPayments` and `changeOrders` — for the credit note that has not come yet */
-export type JobMoneyDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "creditApplications" | "pendingPayments" | "changeOrders">;
+export type JobMoneyDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "creditApplications" | "pendingPayments" | "changeOrders" | "voidInvoices">;
 
 /** credit notes on their way from the server: their sum and what of it pays the job's unpaid deposit / progress invoices at once */
 export interface MissingCredit {
@@ -128,6 +128,39 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
   return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: sumCents([extra.noteCents, -extra.appliedCents]) };
 }
 
+/** what `creditsAhead` reads */
+export type CreditsDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "creditApplications" | "voidInvoices">;
+
+/**
+ * #5161 part 4: the client's credit notes as they will be once the server has answered what waits on this phone. In the cloud the phone never
+ * changes a note, so a note is read less what the invoices issued here take of it, plus what the ones voided here give back — else a second
+ * invoice of the same day would take the same money again. In the demo the notes move at once: nothing changes here.
+ */
+export function creditsAhead(d: CreditsDb): { creditNotes: CreditNote[]; creditApplications: CreditApplication[] } {
+  let creditNotes = d.creditNotes ?? [];
+  let creditApplications = d.creditApplications ?? [];
+  if (!creditNotes.length) return { creditNotes, creditApplications };
+  const move = (id: ID, cents: number) => {
+    creditNotes = creditNotes.map((n) => {
+      if (n.id !== id) return n;
+      const next = { ...n, appliedCents: Math.max(0, sumCents([n.appliedCents, cents])) };
+      return { ...next, status: creditNoteRemaining(next).status };
+    });
+  };
+  const dead = new Set((d.voidInvoices ?? []).map((i) => i.id));
+  const back = creditApplications.filter((a) => dead.has(a.invoiceId));
+  if (back.length) creditApplications = creditApplications.filter((a) => !dead.has(a.invoiceId));
+  for (const a of back) move(a.creditNoteId, -a.amountCents);
+  const waiting = d.invoices.filter((i) => (i.creditHereCents ?? 0) > 0).sort((a, b) => (a.sentAt ?? "").localeCompare(b.sentAt ?? ""));
+  for (const i of waiting) {
+    for (const x of nextInvoiceDeduct(creditNotes.filter((n) => n.customerId === i.customerId), i.jobId, i.creditHereCents!)) {
+      move(x.id, x.cents);
+      creditApplications = [...creditApplications, { id: `ahead-${i.id}-${x.id}`, creditNoteId: x.id, invoiceId: i.id, amountCents: x.cents, createdAt: i.sentAt ?? "" }];
+    }
+  }
+  return { creditNotes, creditApplications };
+}
+
 /** what became of the job's credit (`moneyBack`): given back to the client (done or on its way), put on an invoice outside the job's sum, come from
  *  another job's note, still to give back; `next` — for all of the last the office chose «в следующий счёт» */
 export type MoneyBack = { returnedCents: number; /** #5161: of `returnedCents` — sent by Stripe; absent — not known for some note */ sentCents?: number; outCents: number; inCents: number; openCents: number; next: boolean };
@@ -139,13 +172,14 @@ export type MoneyBack = { returnedCents: number; /** #5161: of `returnedCents` �
  * that say which (`creditApplications`) are not here.
  */
 export function moneyBack(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, extra: MissingCredit = missingCredit(d, job)): MoneyBack | null {
-  const notes = (d.creditNotes ?? []).filter((n) => n.jobId === job.id);
+  const ahead = creditsAhead(d);
+  const notes = ahead.creditNotes.filter((n) => n.jobId === job.id);
   const own = contractInvoices(d, job.id).filter((i) => i.status !== "void");
   const onOwn = sumCents(own.map((i) => Math.min(i.creditedCents ?? 0, i.paidCents, i.totalCents)));
   const applied = sumCents(notes.map((n) => n.appliedCents));
   const noteIds = new Set(notes.map((n) => n.id));
   const ownIds = new Set(own.map((i) => i.id));
-  const apps = (d.creditApplications ?? []).filter((a) => noteIds.has(a.creditNoteId));
+  const apps = ahead.creditApplications.filter((a) => noteIds.has(a.creditNoteId));
   const known = sumCents(apps.map((a) => a.amountCents)) === applied;
   if (!known && applied > 0 && onOwn > 0) return null;
   const outCents = known ? sumCents(apps.filter((a) => !ownIds.has(a.invoiceId)).map((a) => a.amountCents)) : applied;
