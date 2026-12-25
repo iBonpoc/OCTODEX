@@ -5,7 +5,7 @@
  * where it goes (the client's open invoices and «в следующий счёт»;
  * the job's payments — card •••• 4242 · cash · check · Zelle), `MoneyField` (in parts); then the confirmation — money that
  * left or a credit cannot be taken back from the phone (rule 5: a confirmation, no «Вернуть» toast). The main way is «Зачесть»
- * when the client has an open invoice, else «Вернуть». Offline — the actions are inactive with words why (rule 6; the doors
+ * when the client has an open invoice, else «Вернуть»; «вернём деньгами» (#5161) — the refund alone («Вернуть деньги»). Offline — the actions are inactive with words why (rule 6; the doors
  * are the server's only). The server decides; the sheet shows our words for its answer (cn.err.*).
  */
 import { paymentWayName } from "@/features/payments/payWays";
@@ -30,7 +30,7 @@ export type CreditChoice =
   | { kind: "refund"; paymentId: ID; amountCents: number; key: string; stripe: boolean }
   | { kind: "apply"; invoiceId: ID; amountCents: number }
   | { kind: "auto" };
-export type CreditAnswer = { ok: true; pending?: boolean } | { ok: false; error: CreditNoteError };
+export type CreditAnswer = { ok: true } | { ok: false; error: CreditNoteError };
 
 const NEXT = "next";
 /** each way of paying its own picture in one list (rule 32) */
@@ -47,6 +47,7 @@ export function CreditNoteSheet({
   canCredit,
   send,
   onDone,
+  only,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -56,15 +57,19 @@ export function CreditNoteSheet({
   canRefund: boolean;
   canCredit: boolean;
   send: (c: CreditChoice) => Promise<CreditAnswer>;
-  onDone: (c: CreditChoice, a: { pending?: boolean }) => void;
+  onDone: (c: CreditChoice) => void;
+  /** #5161: the credit alone («⋯» of a note that is to be refunded) */
+  only?: "apply";
 }) {
   const { t, money, day } = useI18n();
   const left = creditLeft(note);
   const targets = canCredit ? creditApplyTargets(db, note) : [];
   const sources = canRefund ? creditRefundSources(db, note) : [];
-  const ways = [...(canCredit ? (["apply"] as const) : []), ...(canRefund && sources.length ? (["refund"] as const) : [])];
+  // #5161: «вернём деньгами» — the refund alone (the credit is then the card's «⋯»)
+  const toRefund = !only && !!note.payBack && canRefund && sources.length > 0;
+  const ways = [...(canCredit && !toRefund ? (["apply"] as const) : []), ...(canRefund && sources.length && !only ? (["refund"] as const) : [])];
   // the main way: «Зачесть» when the client has an open invoice (or no refund is possible), else «Вернуть» (§15.7)
-  const first = (): "apply" | "refund" => (targets.length || !ways.includes("refund") ? "apply" : "refund");
+  const first = (): "apply" | "refund" => (!only && ways.includes("refund") && (toRefund || !targets.length) ? "refund" : "apply");
   const [way, setWay] = useState<"apply" | "refund">(first);
   const [target, setTarget] = useState<string>(targets[0]?.invoice.id ?? NEXT);
   const [source, setSource] = useState<string | undefined>(sources[0]?.payment.id);
@@ -120,6 +125,10 @@ export function CreditNoteSheet({
       : (valid ? t("cn.do.refund", { amount: money(amount) }) : t("mny.refund.title"));
   const problems = valid ? [] : [{ id: "cn-amount", text: !badAmount && amount > max ? t("cn.above", { max: money(max) }) : t("num.bad.money") }];
 
+  // #5161: a refund that does not go by Stripe moves no money — the office records what it has handed over
+  const record = way === "refund" && !!payment && !viaStripe(payment);
+  const doLabel = record ? t("c5161.record.do", { amount: money(amount) }) : mainLabel;
+
   const confirm = async () => {
     if (sending.current) return;
     sending.current = true;
@@ -129,7 +138,7 @@ export function CreditNoteSheet({
     const r = await send(c);
     sending.current = false;
     setBusy(false);
-    if (r.ok) onDone(c, { pending: r.pending });
+    if (r.ok) onDone(c);
     else {
       setErr(r.error);
       // a final «no»: nothing kept under this key — the next try is a new refund; anything else resumes the same one
@@ -148,7 +157,7 @@ export function CreditNoteSheet({
       canClose={!busy}
       onClose={busy ? () => {} : onClose}
       // the sheet is named by its task (HIG); the credit note's number is the screen's
-      title={t("cn.choose")}
+      title={t(toRefund ? "c5161.sheet.refund" : only ? "cn.way.apply" : "cn.choose")}
       dirty={false}
     >
       {step === "form" ? (
@@ -171,7 +180,7 @@ export function CreditNoteSheet({
             />
           ) : null}
           {/* the office credits but never refunds: it is told who may (crm review п.3; §15.4) */}
-          {!canRefund ? (
+          {!canRefund && !only ? (
             <View testID="cn-refund-who">
               <T v="caption" tone="mut">
                 {t("cn.refundWho")}
@@ -270,11 +279,16 @@ export function CreditNoteSheet({
               ? t("cn.confirm.next")
               : way === "apply"
                 ? t("cn.confirm.apply", { amount: money(amount), number: invoice?.number ?? "" })
-                : t("cn.confirm.refund", { amount: money(amount) })}
+                : t(record ? "c5161.record.title" : "cn.confirm.refund", { amount: money(amount) })}
           </T>
           <T v="body" tone="mut">
-            {way === "refund" ? t("cn.irreversible.refund") : t("cn.irreversible.apply")}
+            {way === "refund" ? t(record ? "c5161.record.body" : "cn.irreversible.refund") : t("cn.irreversible.apply")}
           </T>
+          {next && note.payBack ? (
+            <View testID="cn-mark-off">
+              <T v="body">{t("c5161.markOff")}</T>
+            </View>
+          ) : null}
           {err ? (
             <View testID="cn-error" style={{ gap: space[1] }}>
               <StatusChip status="bad" label={t("mny.refund.chip.bad")} />
@@ -283,7 +297,7 @@ export function CreditNoteSheet({
           ) : null}
           <View testID="cn-do">
             <Button
-              label={busy ? t("mny.refund.busy") : mainLabel}
+              label={busy ? t("mny.refund.busy") : doLabel}
               variant={way === "refund" ? "danger" : "primary"}
               icon="check"
               full

@@ -38,7 +38,7 @@ describe("unit:creditNoteClient — #3867", () => {
   });
   it("the message in the client's language with the sums", () => {
     const ru = creditNoteMessage(note, company, "ru");
-    expect(ru.subject).toBe("Переплата CN-0001");
+    expect(ru.subject).toBe("Возврат CN-0001");
     expect(ru.text).toContain("$200.00");
     expect(ru.text).toContain("$150.00");
     expect(creditNoteMessage(note, company, "en").subject).toBe("Credit memo CN-0001");

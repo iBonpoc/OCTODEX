@@ -11,7 +11,7 @@ import { leadMoveBlock, leadMoveNext, type LeadMovePlan, type LeadMoveTo } from 
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { paidAtIn } from "@/features/invoicePaidAt";
-import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
+import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, setPayBack, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
@@ -551,7 +551,7 @@ interface StoreCtx {
    *  (cloud/creditNote.ts), then refresh(). No undo (the sheet confirms first, rule 5). null — done, else our word. */
   creditNoteDemo: (
     creditNoteId: ID,
-    c: { kind: "refund"; paymentId: ID; amountCents: number } | { kind: "apply"; invoiceId: ID; amountCents: number } | { kind: "auto" },
+    c: { kind: "refund"; paymentId: ID; amountCents: number } | { kind: "apply"; invoiceId: ID; amountCents: number } | { kind: "auto" } | { kind: "payBack"; on: boolean },
   ) => CreditNoteError | null;
   /** progress (by stage) or final balance invoice for a job */
   /** #865: null — refused, nothing written or queued (above the contract: engine canIssue); the screen says so
@@ -3188,9 +3188,15 @@ export function StoreProvider({
         const who = { mode: modeRef.current, appRole: role };
         const d0 = dbRef.current;
         if (c.kind === "refund") {
-          const r = applyCreditRefund(d0, creditNoteId, c.paymentId, c.amountCents, who);
+          const r = applyCreditRefund(d0, creditNoteId, c.paymentId, c.amountCents, who, { id: uid(), at: new Date().toISOString(), by: d0.me });
           if (!r.ok) return r.error;
-          mutate("creditNote.refundDemo", (d) => ({ ...d, payments: r.payments, creditNotes: r.creditNotes }));   // no op
+          mutate("creditNote.refundDemo", (d) => ({ ...d, payments: r.payments, creditNotes: r.creditNotes, creditRefunds: r.creditRefunds }));   // no op
+          return null;
+        }
+        if (c.kind === "payBack") {
+          const r = setPayBack(d0.creditNotes ?? [], creditNoteId, c.on, who);
+          if (!r.ok) return r.error;
+          mutate("creditNote.payBackDemo", (d) => ({ ...d, creditNotes: r.creditNotes }));   // no op
           return null;
         }
         const at = new Date().toISOString();
@@ -3218,7 +3224,7 @@ export function StoreProvider({
         mutate("creditNote.autoDemo", (d) => ({
           ...d,
           ...cur,
-          creditNotes: cur.creditNotes.map((x) => (x.id === creditNoteId ? { ...x, autoCredit: true } : x)),
+          creditNotes: cur.creditNotes.map((x) => (x.id === creditNoteId ? { ...x, autoCredit: true, payBack: false } : x)),
         }));
         return null;
       },
@@ -3346,6 +3352,8 @@ export function StoreProvider({
                 amountCents: money.creditCents,
                 taxCents: creditNoteTaxCents(money.creditCents, co!.amountCents, co!.taxCents),
                 refundedCents: 0,
+                refundSentCents: 0,
+                payBack: false,
                 appliedCents: sumCents(money.autoApplied.map((a) => a.cents)),
                 autoCredit: false,
                 status: sumCents(money.autoApplied.map((a) => a.cents)) < money.creditCents ? "open" : "closed",

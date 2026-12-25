@@ -2,6 +2,7 @@
  * Read the company's data from the OCTODEX database and map it to the app's view model (src/data/types.ts).
  * Tables follow docs/04-domain-model.md v0.3.1 (supabase/migrations). RLS decides what each role sees.
  */
+import { viaStripe } from "@/features/payments/refund";
 import { invoicePaidAt } from "@/features/invoicePaidAt";
 import { estimateSavedAt } from "@/features/estimateTax";
 import { normalizeDoc } from "@/features/estimateDoc";
@@ -20,7 +21,7 @@ import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { posFromRows } from "@/features/purchaseOrderRows";
-import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, Photo, PriceHistoryEntry } from "@/data/types";
+import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
 import { noticeRead } from "./noticeRead";
@@ -157,6 +158,34 @@ export const creditNoteFromRow = (r: Row): CreditNote => ({
   status: creditNoteStatus[s(r.status)] ?? (n(r.amount_cents) - n(r.refunded_cents) - n(r.applied_cents) > 0 ? "open" : "closed"),
   createdAt: s(r.created_at),
 });
+/** #5161: refund_sent_cents and pay_back laid over the notes — read apart: a server before the migration has no such columns, and the
+ *  notes themselves must still load. No row — not known */
+export function withRefundParts(notes: CreditNote[], rows: readonly Row[]): CreditNote[] {
+  const of = new Map(rows.map((r) => [s(r.id), r]));
+  return notes.map((x) => {
+    const r = of.get(x.id);
+    if (!r) return x;
+    // the second read may see a refund the first one did not — then what went by Stripe is not known
+    return { ...x, ...(n(r.refunded_cents) === x.refundedCents ? { refundSentCents: n(r.refund_sent_cents) } : {}), payBack: r.pay_back === true };
+  });
+}
+/** #5161: the refunds of the credit notes (pending or succeeded). `sent` — Stripe took the payment (features/payments/refund viaStripe),
+ *  told by the raw payment rows: one refunded in full is not in the phone's list. No payment row — the refund is left out (the card then
+ *  says the note's sums) */
+export function creditRefundsFromRows(refundRows: readonly Row[], payments: readonly Row[]): CreditRefund[] {
+  const pays = new Map(payments.map((p) => [s(p.id), p]));
+  return refundRows.flatMap((r) => {
+    const p = pays.get(s(r.payment_id));
+    if (!p || !r.credit_note_id || !["pending", "succeeded"].includes(s(r.status))) return [];
+    const method = paymentMethodFromDb(s(r.method ?? p.method));
+    return [{
+      id: s(r.id), creditNoteId: s(r.credit_note_id), amountCents: n(r.amount_cents), method,
+      ...(method === "other" && typeof p.method_label === "string" && p.method_label.trim() ? { methodLabel: p.method_label.trim() } : {}),
+      sent: viaStripe({ method: paymentMethodFromDb(s(p.method)), reference: (p.reference as string | null) ?? undefined }),
+      at: s(r.created_at), ...(r.created_by ? { createdBy: s(r.created_by) } : {}),
+    }];
+  });
+}
 export const creditApplicationFromRow = (r: Row): CreditApplication => ({
   id: s(r.id),
   creditNoteId: s(r.credit_note_id),
@@ -350,7 +379,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // #1807 (53-0б): the prices the server replaced with the one from the cost (only who sees our costs gets rows — RLS; a
   // night job keeps 90 days); «Требует внимания» takes the last 7 days. A server before the migration has no table — none
   const recalcRows = await every<Row>("catalog_price_recalc", "id, item_id, sent_price_cents, server_price_cents, by, at").catch(() => [] as Row[]);
-  const refundRows = await every<Row>("refunds", "id, payment_id, amount_cents, status, created_at").catch(() => [] as Row[]);
+  const refundRows = await every<Row>("refunds", "id, payment_id, amount_cents, status, created_at, credit_note_id, method, created_by").catch(() => [] as Row[]);
   const signatureRows = await every<Row>("member_signatures", "id, user_id, svg, name, title, created_at, revoked_at").catch(() => [] as Row[]);
   // wave П-1: the company's job types (no deleted_at, archived ones stay); empty before the migration
   const jobTypeRows = await every<Row>("job_types", "id, seed_key, name, position, archived_at").catch(() => [] as Row[]);
@@ -446,9 +475,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     });
   // spec 82 §15 (#3867, migration 20261118020000): the credit notes and their live credits — the office side by RLS (a tech
   // reads none). A server before the migration has no table: none on the phone
-  const [cnRows, caRows] = await Promise.all([
+  const [cnRows, caRows, cnPartRows] = await Promise.all([
     every<Row>("credit_notes", CREDIT_NOTE_COLS).catch(orNoTable),
     pages<Row>(() => supabase.from("credit_applications").select(CREDIT_APPLICATION_COLS).eq("company_id", companyId).is("voided_at", null), byId).catch(orNoTable),
+    every<Row>("credit_notes", "id, refunded_cents, refund_sent_cents, pay_back").catch(() => [] as Row[]),
   ]);
   // #5095: a tech reads no credit note and no payment taken by others — the server gives the ready sums of his jobs («К оплате» on a
   // visit). A server before the migration has no function (PGRST202): counted from what the phone has, as before
@@ -1082,7 +1112,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
     changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
-    creditNotes: cnRows.map(creditNoteFromRow),
+    creditNotes: withRefundParts(cnRows.map(creditNoteFromRow), cnPartRows),
+    creditRefunds: creditRefundsFromRows(refundRows, payments),
     creditApplications: caRows.map(creditApplicationFromRow),
     ...(techTemplates ? { techPrices: techJobs && techInvoices ? TECH_PRICES : 1 } : {}),
     ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),
