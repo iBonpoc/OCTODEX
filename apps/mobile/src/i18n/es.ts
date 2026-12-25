@@ -7642,7 +7642,7 @@ export const es: Dict = {
   "copy5330.none.estimate": "Aún no hay enlace: el servidor no muestra este presupuesto como firmado. Actualice e intente de nuevo.",
   "copy5330.none.changeOrder": "No hay enlace: el trabajo se canceló, se acordó de palabra o la oficina cerró el enlace.",
   "copy5330.client_changed": "Ahora tiene otro cliente. Cierre y revise el cliente.",
-  "copy5330.offline": "La firma sigue en este teléfono: el enlace llegará con conexión",
+  "copy5330.offline": "Sin conexión: el enlace aparecerá cuando vuelva la red",
   "copy5330.slow": "Aún se envía o no hay respuesta: cierre y abra de nuevo",
   "copy5330.stuck": "La firma aún no se ha enviado: el servidor no aceptó un cambio.",
   "copy5330.unsigned": "El documento no está firmado: todavía no hay copia.",

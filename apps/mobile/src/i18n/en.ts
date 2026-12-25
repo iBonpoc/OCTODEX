@@ -7642,7 +7642,7 @@ export const en: Dict = {
   "copy5330.none.estimate": "No link yet: the server does not show this estimate as signed. Refresh and try again.",
   "copy5330.none.changeOrder": "No link: the job was cancelled, it was agreed by word, or the office closed the link.",
   "copy5330.client_changed": "This now has another client. Close this and check the client.",
-  "copy5330.offline": "The signature is still on this phone — the link comes once you are online",
+  "copy5330.offline": "No connection — the link will be here once you are back online",
   "copy5330.slow": "Still sending or no answer — close and open again",
   "copy5330.stuck": "The signature isn’t sent yet: the server didn’t accept a change.",
   "copy5330.unsigned": "The document isn’t signed — there is no copy yet.",
