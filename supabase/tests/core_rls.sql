@@ -29738,6 +29738,11 @@ reset request.jwt.claim.sub; set role anon;
 select public.portal_accept_change_order(:'t806_tok', '<svg>s</svg>', true, 1000);
 reset role;
 update public.change_orders set deleted_at = now() where id = tst.co_id('806', 'a6');
+-- a declined one that carries a signature (no function writes it today): still not «signed»
+set session_replication_role = replica;
+insert into public.change_order_approvals (company_id, change_order_id, decision, channel, signature_svg, esign_consent, amount_cents)
+values (tst.co_id('806', '01'), tst.co_id('806', 'a5'), 'declined', 'portal', '<svg>s</svg>', true, 1000);
+set session_replication_role = origin;
 select tst.co_as('806', '15'); set role authenticated;
 select tst.ok((select array_agg(id || ' ' || channel order by id) from public.sales_change_order_signatures(tst.co_id('806', '01')))
               = array[tst.co_id('806', 'a2') || ' portal', tst.co_id('806', 'a3') || ' on_site'],
@@ -29763,7 +29768,7 @@ reset role; select tst.co_as('806', '13'); set role authenticated;
 select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 a technician: nothing (his reader is tech_change_orders)');
 reset role; select tst.co_as('806', '12'); set role authenticated;
 select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0
-              and tst.cnt($q$select 1 from public.change_order_approvals where signature_svg is not null$q$) = 4, 'T806 the office: the table, as before');
+              and tst.cnt($q$select 1 from public.change_order_approvals where signature_svg is not null and decision = 'approved'$q$) = 4, 'T806 the office: the table, as before');
 reset role;
 set session_replication_role = replica;   -- closed only with its last owner's account
 update public.companies set closed_at = now() where id = tst.co_id('806', '01');
@@ -29776,7 +29781,31 @@ update public.companies set closed_at = null where id = tst.co_id('806', '01');
 set session_replication_role = origin;
 select tst.co_as('806', '15'); set role authenticated;
 select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 3, 'T806 open again: his three');
+-- a salesman of two companies with a deal in each: asked for one, never the other's
 reset role;
+insert into public.memberships (company_id, user_id, role, status) values (tst.co_id('807', '01'), tst.co_id('806', '15'), 'sales', 'active');
+set session_replication_role = replica;
+update public.estimates set created_by = tst.co_id('806', '15') where id = tst.co_id('807', '51');
+set session_replication_role = origin;
+select tst.co_as('807', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('807', 'a1'), tst.co_id('807', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), 'Reason', 1000);
+select public.change_order_approve(tst.co_id('807', 'a1'), 'on_site', '<svg>s</svg>', true, 1000, null);
+reset role; select tst.co_as('806', '15'); set role authenticated;
+select tst.ok((select array_agg(id) from public.sales_change_order_signatures(tst.co_id('807', '01'))) = array[tst.co_id('807', 'a1')]
+              and (select array_agg(id order by id) from public.sales_change_order_signatures(tst.co_id('806', '01')))
+                  = array[tst.co_id('806', 'a1'), tst.co_id('806', 'a2'), tst.co_id('806', 'a3')],
+              'T806 С2 a salesman of two companies: each answer has its own company only');
+-- the same person with his deals, but no longer a salesman
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'tech' where company_id = tst.co_id('806', '01') and user_id = tst.co_id('806', '15');
+set session_replication_role = origin;
+select tst.co_as('806', '15'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('806', '01'))) = 0, 'T806 now a technician, the deals were his: nothing');
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'sales' where company_id = tst.co_id('806', '01') and user_id = tst.co_id('806', '15');
+set session_replication_role = origin;
 select tst.co_as('806', '11'); set role authenticated;
 select public.set_member_status(tst.co_id('806', '01'), tst.co_id('806', '15'), 'disabled');
 reset role;

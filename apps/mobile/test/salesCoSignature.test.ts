@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const rows: Record<string, Record<string, unknown>[]> = {};
 let reader: { data: unknown; error: { message: string; code?: string } | null };
 const called: string[] = [];
+const asked: unknown[] = [];
 const READER = "sales_change_order_signatures";
 function builder(answer: () => unknown) {
   const b: Record<string, unknown> = {};
@@ -23,8 +24,9 @@ vi.mock("../src/cloud/client", () => ({
       called.push(t);
       return builder(() => ({ data: rows[t] ?? [], error: null }));
     },
-    rpc: (fn: string) => {
+    rpc: (fn: string, args: unknown) => {
       called.push(fn);
+      if (fn === READER) asked.push(args);
       return builder(() => (fn === READER ? reader : { data: [], error: null }));
     },
   },
@@ -40,6 +42,7 @@ const signed = async () => {
 };
 beforeEach(() => {
   called.length = 0;
+  asked.length = 0;
   as("sales");
   rows.jobs = [{ id: "j-1", property_id: "p-1", title: "Job", status: "scheduled", created_by: ME }];
   const co = { job_id: "j-1", amount_cents: 1000, tax_cents: 0, status: "approved", approval_method: "manual", doc: { lines: [] } };
@@ -52,6 +55,8 @@ describe("repo: the client's signature on a salesman's change order (#5354)", ()
   it("С1: agreed by word, then signed by the link — signed; the one only agreed by word is not", async () => {
     expect(await signed()).toEqual({ "co-signed": "portal", "co-word": undefined });
     expect(called).not.toContain("change_order_approvals");
+    // by the function's own argument: a wrong name is PGRST202 too, and would read as «no migration yet»
+    expect(asked).toEqual([{ p_company_id: "co-1" }]);
   });
   it("nothing approved: the reader is not called", async () => {
     rows.change_orders = rows.change_orders!.map((c) => ({ ...c, status: "sent", approval_method: null }));

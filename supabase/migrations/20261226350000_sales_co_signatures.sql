@@ -5,7 +5,8 @@
 --     table stays the office's (a row right would give every column).
 --     Whose: an active salesman, the change orders the policy change_orders_select gives him (not deleted, a job of his deal —
 --     app.change_order_sales_job). Anybody else, or a closed company — nothing.
---     Which: approved with a signature; agreed by word and declined are not there. Signed twice — the first, as tech_change_orders.
+--     Which: approved with a signature; agreed by word and declined are not there. The functions let a client sign once; were there
+--     two signatures, the first is given, as in tech_change_orders.
 -- An app without this reader reads the table as before (empty for a salesman).
 -- Rule 16: one new function; no table, policy or body is changed.
 -- Rule 18: revoke all from public, anon; execute to authenticated.
