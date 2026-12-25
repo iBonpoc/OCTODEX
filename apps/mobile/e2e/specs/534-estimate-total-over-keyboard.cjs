@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await tid("est-discount-fixed").locator("input").blur();
   await p.evaluate(() => window.__kb(0));
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="est-total-hint"]')].some((e) => e.offsetParent), null, { timeout: 3000 });
-  // (scrolled down, the bar is its capsule — `ue-save-capsule`)
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="ue-save"], [data-testid="ue-save-capsule"]')].some((e) => e.offsetParent), null, { timeout: 3000 });
+  // (scrolled down, the total is folded — `ue-save-total-folded`)
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="ue-save"], [data-testid="ue-save-total-folded"]')].some((e) => e.offsetParent), null, { timeout: 3000 });
   h.expect(true, "the keyboard down: the line goes, the pinned bar is back");
 };

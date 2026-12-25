@@ -1,27 +1,29 @@
 /**
- * #2405 (founder 22.11 after TestFlight: «полоса внизу коллапсирует без анимации, просто прыгает — нужна хоть минимальная анимация»):
- * the bar's fold and unfold are moved, never jumped — the capsule slides in from the right edge growing from `foldScale`, the card
- * comes up by `foldShift` with its fade, the one going fades out in `durFast`; reduced motion — no movement (a cut, as the system asks).
- * The bar's height never changes (`figureRow.h + cardGap`) — the page's end stays put. Math only (the native — the founder on iPhone).
+ * #5146 п.А3 (founder 23.12: the bar «сворачивается очень резко… чтобы оно было плавно»; макет стр.1 §8): the buttons stay, only the
+ * total shrinks — the card's top comes down by what the total gave up, the two-line total fades out, the one-line one fades in.
+ * transform / opacity only, `durBase` easeOut; reduced motion — no movement. Math only; the screen — e2e 5385.
  */
 import { describe, expect, it } from "vitest";
 import { motion } from "@octo/design-tokens";
-import { foldMotion } from "../src/ui/mainStepRules";
+import { totalFoldFrame, totalFoldTiming } from "../src/ui/mainStepRules";
 
-describe("unit:foldMotion (#2405)", () => {
-  it("the capsule: from the right, a little smaller, in durBase; the card: up by foldShift, in durBase; the going one: durFast", () => {
-    const m = foldMotion(false)!;
-    expect(m.capsule).toEqual({ from: { opacity: 0, x: motion.foldShift, scale: motion.foldScale }, ms: motion.durBase });
-    expect(m.card).toEqual({ from: { opacity: 0, y: motion.foldShift, scale: 1 }, ms: motion.durBase });
-    expect(m.outMs).toBe(motion.durFast);
+describe("unit:totalFoldFrame (#5146 А3)", () => {
+  it("open: nothing moved, the two-line total alone", () => {
+    expect(totalFoldFrame(0, 20)).toEqual({ shift: 0, openOpacity: 1, foldedOpacity: 0 });
   });
-  it("small steps: a shift of a few points, a scale just under 1 (no fly-in across the screen)", () => {
-    expect(motion.foldShift).toBeGreaterThan(0);
-    expect(motion.foldShift).toBeLessThanOrEqual(16);
-    expect(motion.foldScale).toBeGreaterThan(0.85);
-    expect(motion.foldScale).toBeLessThan(1);
+  it("folded: the card's top down by what the total gave up, the one line alone", () => {
+    expect(totalFoldFrame(1, 20)).toEqual({ shift: 20, openOpacity: 0, foldedOpacity: 1 });
   });
-  it("reduced motion: none — the swap is a cut", () => {
-    expect(foldMotion(true)).toBeNull();
+  it("on the way: the shift goes evenly; the two totals are never read over each other", () => {
+    expect(totalFoldFrame(0.25, 20)).toEqual({ shift: 5, openOpacity: 0.5, foldedOpacity: 0 });
+    expect(totalFoldFrame(0.5, 20)).toEqual({ shift: 10, openOpacity: 0, foldedOpacity: 0 });
+    expect(totalFoldFrame(0.75, 20)).toEqual({ shift: 15, openOpacity: 0, foldedOpacity: 0.5 });
+  });
+  it("nothing measured yet, or a one-line total not lower: no shift down below zero", () => {
+    expect(totalFoldFrame(1, -4).shift).toBe(0);
+  });
+  it("durBase easeOut; reduced motion — at once", () => {
+    expect(totalFoldTiming(false)).toEqual({ ms: motion.durBase, bezier: motion.easeOut });
+    expect(totalFoldTiming(true).ms).toBe(0);
   });
 });
