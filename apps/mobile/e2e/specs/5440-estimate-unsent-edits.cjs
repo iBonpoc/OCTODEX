@@ -57,6 +57,36 @@ exports.run = async (h) => {
   await tid("ue-title").waitFor({ timeout: 8000 });
   h.expect((await title().inputValue()) === "Правка 5440", "«Продолжить» on the card: the editor with the edits");
 
+  // signed at the old price meanwhile (by the client, then by both): the card still says there are edits; who may not take the
+  // signature off (a salesman) is not offered it, the copy is
+  const DB = "octo.db.v5";
+  const status = async (s) => {
+    const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB);
+    st.db.estimates = st.db.estimates.map((e) => (e.id === "e6" ? { ...e, status: s } : e));
+    await h.seed(DB, st);
+  };
+  const role = (r) => h.seed("octo.role.v1", r);
+  const ask = async () => {
+    await h.go("/estimate/new?id=e6");
+    await tid("k1-open-copy").waitFor({ timeout: 8000 });
+    return count("k1-open-unsign");
+  };
+  await status("approved");
+  await h.go("/estimate/e6");
+  await tid("est-unsent").waitFor({ timeout: 8000 });
+  h.expect(/уже подписал/.test(await tid("est-unsent").innerText()), "signed: the edits are still said");
+  await tid("est-unsent-action").getByRole("button").click();
+  await tid("k1-open-copy").waitFor({ timeout: 8000 });
+  await status("awaiting_countersign");
+  h.expect((await ask()) === 1, "the director: «Сохранить и снять подпись» is offered");
+  await role("sales");
+  h.expect((await ask()) === 0, "a salesman: only the copy");
+  await role("director");
+  await status("sent");
+  await h.go("/estimate/e6");
+  await tid("est-unsent-action").getByRole("button").click();
+  await tid("ue-title").waitFor({ timeout: 8000 });
+
   // the edits taken back: the card, still open under the editor, stops saying it
   await line.editorMenu(h, "k1-cancel");
   await tid("k1-cancel-yes").getByRole("button").click();

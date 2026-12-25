@@ -12,10 +12,11 @@ import { findDraft, type EstimateDraft } from "../estimateDraft";
 export type UnsentKind = "canSign" | "signed" | "notSent";
 type Sent = Pick<Estimate, "id" | "status" | "sentAt" | "lastSentAt" | "validUntil" | "linkRevokedAt">;
 
-/** what the client can do with the version he has; undefined — it never went to him, or it is over (approved, declined). `today` — the company's day */
+/** what the client can do with the version he has; undefined — it never went to him, or he declined. `today` — the company's day */
 export function clientHolds(e: Sent, today: string): UnsentKind | undefined {
+  // signed by both too: the edits are still on the phone, and the editor asks what to do with them (a copy, or drop them)
+  if (e.status === "awaiting_countersign" || e.status === "approved") return "signed";
   if (!isEstimateEditable(e.status)) return undefined;
-  if (e.status === "awaiting_countersign") return "signed";
   if (e.status === "sent") return !e.linkRevokedAt && !(e.validUntil && e.validUntil < today) ? "canSign" : "notSent";
   // back in draft after a send: the client's page says «being updated», there is nothing to sign
   return sentOnceAt(e) ? "notSent" : undefined;

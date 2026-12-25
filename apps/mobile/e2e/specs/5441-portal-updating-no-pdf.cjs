@@ -1,5 +1,5 @@
 /**
- * e2e 5441 — the client's page while the estimate is being updated (#5381): «The estimate is being updated» and no «Download PDF» — opened by
+ * e2e 5441 — the client's page while the estimate is being updated (#5381): «The estimate is being updated» and no «Download PDF», no name of the new version — opened by
  * the owner it printed the edits nobody sent. Every view; the same page of the sent estimate keeps its PDF.
  */
 const DB = "octo.db.v5";
@@ -21,5 +21,6 @@ exports.run = async (h) => {
   await h.go(`/p/${TOKEN}`);
   await p.getByText(/The estimate is being updated/).locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("portal-pdf").count()) === 0, "being updated: no PDF of what was not sent");
+  h.expect(!/Unsent 5441/.test(await h.text()), "being updated: the new name is not shown either");
   await h.shot("updating");
 };

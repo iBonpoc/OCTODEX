@@ -294,7 +294,8 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         <T v="body" tone="mut">
           {joinAddress(data.property.address, data.property.city)}
         </T>
-        {data.title ? <T v="body">{data.title}</T> : null}
+        {/* #5381: being updated — the name may be the new version's, which was not sent */}
+        {data.title && data.status !== "draft" ? <T v="body">{data.title}</T> : null}
       </Card>
 
       {data.status === "draft" ? (

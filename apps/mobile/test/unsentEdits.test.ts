@@ -17,6 +17,8 @@ import { es } from "../src/i18n/es";
 import { ru } from "../src/i18n/ru";
 import { newDoc } from "../src/features/estimateDoc";
 import { clientHolds, savedOnPhone, unsentEdits } from "../src/features/estimate/unsentRule";
+import { awaitChoice } from "../src/features/estimate/editSession";
+import type { DB, Role } from "../src/data/types";
 import { portalHasPdf } from "../src/features/estimatePdf";
 
 const NOW = Date.parse("2026-12-25T20:00:00Z");
@@ -39,9 +41,11 @@ describe("the edits nobody sent", () => {
     expect(clientHolds({ ...sent, status: "draft", lastSentAt: sent.sentAt }, TODAY)).toBe("notSent");
     expect(clientHolds({ ...sent, status: "awaiting_countersign" }, TODAY)).toBe("signed");
   });
-  it("an estimate that never went out, a signed one, a declined one — nothing", () => {
+  it("signed at the old price while the edits wait: they are not lost from sight", () => {
+    expect(unsentEdits([draft("e1")], { ...sent, status: "approved" }, NOW, TODAY)?.kind).toBe("signed");
+  });
+  it("an estimate that never went out, a declined one — nothing", () => {
     expect(unsentEdits([draft("e1")], { id: "e1", status: "draft" }, NOW, TODAY)).toBeUndefined();
-    expect(unsentEdits([draft("e1")], { ...sent, status: "approved" }, NOW, TODAY)).toBeUndefined();
     expect(unsentEdits([draft("e1")], { ...sent, status: "declined" }, NOW, TODAY)).toBeUndefined();
   });
   it("an old edit is still there: a live estimate's edits have no age", () => {
@@ -73,6 +77,23 @@ it("the cards read the drafts again once the editor has closed", async () => {
 
 it.each([ru, en, es])("the editor's words name «Готово» as the button says", (d) => {
   expect(d["uns5381.until"]).toContain(`«${d["proto.est.done"]}»`);
+});
+
+describe("«Сохранить и снять подпись» of an estimate the client signed", () => {
+  const members = (role: Role) => ({ members: [{ id: "m1", name: "M", roles: [role] }] }) as unknown as Pick<DB, "members">;
+  it("only who may take the signature off (the server refuses the others)", () => {
+    expect(awaitChoice(members("director"), "m1", "director")).toEqual({ unsign: true, text: "k1.awaitText" });
+    for (const r of ["sales", "tech"] as const) {
+      expect(awaitChoice(members(r), "m1", r)).toEqual({ unsign: false, text: "k1.signedText" });
+      // the demo: the person is the director, the app shows another role
+      expect(awaitChoice(members("director"), "m1", r).unsign).toBe(false);
+    }
+  });
+  it("both questions ask it", () => {
+    const src = readFileSync(join(__dirname, "../src/app/estimate/new.tsx"), "utf8");
+    expect(src.match(/may\.unsign \? \[\{ key: "save"/g)?.length).toBe(2);
+    expect(src.match(/label: t\("k1\.saveUnsign"\)/g)?.length).toBe(2);
+  });
 });
 
 describe("the PDF of the client's page", () => {
