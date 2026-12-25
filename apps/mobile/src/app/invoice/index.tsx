@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n";
 import { useKeptPlace } from "@/nav/useKeptPlace";
 import { useHelp } from "@/features/help/useHelp";
 import type { DB, Invoice } from "@/data/types";
-import { asInvoiceFilter, canSeeInvoiceList, invoiceList, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
+import { asInvoiceFilter, canSeeInvoiceList, invoiceList, voidedInvoices, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
 import { invoiceBalance, moneyIn } from "@/features/invoiceStatus";
 import { invoiceSigns } from "@/features/listSigns";
 import { remindersOf } from "@/features/invoiceRemind";
@@ -47,7 +47,7 @@ const GROUP_TITLE = { overdue: "proto.money.tile.overdue", waiting: "proto.money
  * by days overdue with «Напомнить всем · N» on the group's line → «Ждут оплаты» → «Оплачено за неделю» («Все ›» — every paid one).
  * Rows 56: initials, the client, «Просрочен 9 дн · INV-0101 · напоминаний 0», the sum once. Swipe → «Напомнить», ← «Принять оплату»
  * (the same on a long press and to VoiceOver). Links: `?f=owed|paid|all` (Today «Ждёт оплаты», a client's «Должен» with
- * `&customer=`), `?g=waiting|overdue` (a tile).
+ * `&customer=`), `?g=waiting|overdue` (a tile), `?g=void` — «Аннулированные» (#5432; a search finds them too).
  */
 export default function Invoices() {
   const { f: fParam, customer, g: gParam } = useLocalSearchParams<{ f?: string; customer?: string; g?: string }>();
@@ -60,6 +60,7 @@ export default function Invoices() {
   // the filter lives in the address (a link, «Все ›», «back» keep it); none — the debts
   const f: InvoiceFilter = asInvoiceFilter(fParam);
   const tile: MoneyTile | undefined = gParam === "waiting" || gParam === "overdue" ? gParam : undefined;
+  const voidedOnly = gParam === "void";
   // one client's invoices (from the client's card) are another list: it keeps nothing of, and takes nothing from, «Счета»
   const { q, setQ, place } = useKeptPlace(customer ? `/invoice?customer=${customer}` : "/invoice");
   const client = customer ? db.customers.find((c) => c.id === customer) : undefined;
@@ -70,14 +71,16 @@ export default function Invoices() {
   const view = invoiceList({ invoices: db.invoices.filter((i) => matchInvoice(db, i, q)) }, searching ? "all" : f === "owed" ? "all" : f, { customerId: client?.id, now, tz });
   const weekAgo = now - WEEK_DAYS * 86_400_000;
   const owedOnly = f === "owed" && !searching;
-  const shown = view.groups
+  // #5432: the voided ones — their own group, in no sum: under the «Аннулированные» tile, and among what a search finds
+  const voided = voidedOnly || searching ? voidedInvoices(db, client?.id).filter((i) => matchInvoice(db, i, q)) : [];
+  const shown = (voidedOnly && !searching ? [] : view.groups)
     .filter(({ g }) => !tile || g === tile)
     .map(({ g, items }) => ({ g: g as OwedGroup, items: owedOnly && g === "paid" ? items.filter((i) => i.paidAt && Date.parse(i.paidAt) >= weekAgo) : items, all: owedOnly && g === "paid" }));
   const late = remindAll(shown.find((x) => x.g === "overdue")?.items ?? [], remind.reachable, now, tz);
   // the list is the office's (canSeeInvoiceList: not the tech) — reminders are theirs (S20)
   const canRemind = true;
-  const groups = shown.map(({ g, items, all }) => ({
-    key: g,
+  const live = shown.map(({ g, items, all }) => ({
+    key: g as string,
     title: `${t(g === "paid" && owedOnly ? "proto.money.g.paidWeek" : GROUP_TITLE[g])} · ${moneyWhole(sumCents(items.map((i) => (g === "paid" ? i.paidCents : invoiceBalance(i).owesCents))))}`,
     rows: items,
     // «Напомнить всем · N» — on the debtors' line (the List template has no main button; BUILD-SPEC §2.13)
@@ -90,11 +93,26 @@ export default function Invoices() {
             ? { label: t("proto.money.fewer"), onPress: () => router.setParams({ f: "owed" }) }
             : undefined,
   }));
+  const groups = voided.length ? [...live, { key: "void", title: `${t("inv.void.list")} · ${voided.length}`, rows: voided, all: undefined }] : live;
   // 1280: the open invoice beside the list, `/invoice?open=<id>` (spec 06 «Панель 1280»); the rows in the groups' order; 390/820 — its own screen
-  const panel = useListPanel(canSeeInvoiceList(role) ? groups.flatMap((g) => g.rows.map((i) => i.id)) : [], (id) => `/invoice/${id}`, (id) => canSeeInvoiceList(role) && db.invoices.some((i) => i.id === id));
+  const panel = useListPanel(canSeeInvoiceList(role) ? live.flatMap((g) => g.rows.map((i) => i.id)) : [], (id) => `/invoice/${id}`, (id) => canSeeInvoiceList(role) && db.invoices.some((i) => i.id === id));
   const openInv = panel.openId ? db.invoices.find((i) => i.id === panel.openId) : undefined;
   const row = (i: Invoice): GroupRowProps & { key: string } => {
     const c = db.customers.find((x) => x.id === i.customerId);
+    // #5432: a voided one — its status word and the reason; the sum is what it was, nothing to pay, remind or call about
+    if (i.status === "void")
+      return {
+        key: i.id,
+        testID: `invoice-row-${i.id}`,
+        title: c?.name ?? "—",
+        refNo: i.number || undefined,
+        extraStatus: { status: "neutral", label: t("inv.void.status") },
+        extra: i.voidReason || undefined,
+        valueTop: true,
+        lead: { initials: initialsOf(c?.name) },
+        value: i.amountHidden ? NO_MONEY : moneyWhole(i.totalCents),
+        onPress: () => router.push(`/invoice/${i.id}`),
+      };
     const owes = invoiceBalance(i).owesCents;
     const sign = invoiceSigns(i, now, tz)[0];
     const left = i.dueDate ? daysBetween(dayKeyIn(now, tz), dueDayKey(i.dueDate, tz)) : 0;
@@ -158,7 +176,7 @@ export default function Invoices() {
       search={{ placeholder: t("card.filter.searchInvoices"), value: q, onChange: setQ }}
       chips={client ? undefined : chips}
       chipsAs="segment"
-      filters={client ? undefined : <MoneyTotal tab="invoices" selected={tile} onSelect={(k) => router.setParams({ g: k ?? "", f: "owed" })} />}
+      filters={client ? undefined : <MoneyTotal tab="invoices" selected={voidedOnly ? "void" : tile} onSelect={(k) => router.setParams({ g: k ?? "", f: "owed" })} />}
       create={create}
       onCreate={onCreate}
       groups={groups}

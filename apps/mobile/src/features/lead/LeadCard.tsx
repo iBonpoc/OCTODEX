@@ -390,7 +390,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
+    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, ownAsk: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {

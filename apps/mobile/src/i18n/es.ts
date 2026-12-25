@@ -115,7 +115,6 @@ export const es: Dict = {
   "nav.search.empty": "No se encontró nada para «{q}»",
   "nav.search.emptyHint": "Revise la ortografía o escriba parte de un teléfono: 3 dígitos o más.",
   "nav.search.showAll": "Ver todo · {n}",
-  "nav.search.closed": "Cerrado · archivado",
   "nav.search.slash": "tecla /",
   "nav.search.g.clients": "Clientes",
   "nav.search.g.leads": "Prospectos",

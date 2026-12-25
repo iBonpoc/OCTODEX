@@ -190,7 +190,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const canSend = universal && (e.status === "draft" || e.status === "sent") && maySend;
   // E2b: only an unsigned link can be revoked (the signed client keeps their copy); director and office
   const canRevoke = !foreign && universal && !!e.token && !e.linkRevokedAt && (e.status === "sent" || e.status === "draft") && canManageLinkAs(store.db, store.db.me, store.role);
-  const actions: { key: EstAction; label: string; icon: "pencil" | "user" | "copy" | "invoice" | "close"; destructive?: boolean; testID: string }[] = [
+  const actions: { key: EstAction; label: string; icon: "pencil" | "user" | "copy" | "invoice" | "close"; destructive?: boolean; undoable?: boolean; testID: string }[] = [
     ...(canEdit ? [{ key: "edit" as const, label: t("ue.edit"), icon: "pencil" as const, testID: "est-act-edit" }] : []),
     ...(universal && !hidden ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
     // the client's page only for the office side (spec 35 §4д п.10)
@@ -198,7 +198,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     // E3 (spec 07 §11): any status; the director and the office (the server refuses others — never queued)
     ...(universal && !foreign && e.doc && canEditEstimateTemplates(store.role) && !store.db.estimateTemplatesMissing ? [{ key: "template" as const, label: t("est.view.saveTemplate"), icon: "copy" as const, testID: "est-act-template" }] : []),
     // undone by the toast's «Отменить» (rule 5): no dialog (Б4 — a dialog only for what cannot be undone)
-    ...(canRevoke ? [{ key: "revoke" as const, label: t("est.revoke.button"), icon: "close" as const, destructive: true, testID: "est-act-revoke" }] : []),
+    ...(canRevoke ? [{ key: "revoke" as const, label: t("est.revoke.button"), icon: "close" as const, destructive: true, undoable: true, testID: "est-act-revoke" }] : []),
   ];
   const act = (k: EstAction) => {
     if (foreign) return toast.show(t("foreign.refused"));
@@ -386,7 +386,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         visible={!!moreAt}
         anchor={moreAt}
         title={t("est.actions")}
-        items={actions.map(({ key, label: l, icon, destructive, testID }) => ({ key, label: l, icon, destructive, testID }))}
+        items={actions.map(({ key, label: l, icon, destructive, undoable, testID }) => ({ key, label: l, icon, destructive, undoable, testID }))}
         onSelect={(k) => {
           setMoreAt(null);
           act(k);
@@ -556,7 +556,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   ) : null;
   // #4822 п.Б (DS §12.2а): «Изменить» and «Открыть PDF» are the row's, not «⋯»'s
   const moreList: MoreAction = [
-    ...actions.filter((x) => x.key !== "pdf" && x.key !== "edit").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
+    ...actions.filter((x) => x.key !== "pdf" && x.key !== "edit").map(({ key, label, icon, destructive, undoable, testID }) => ({ key, label, icon, destructive, undoable, testID })),
     // DS §12.13.0 part 3: the e-mail is not in the head — the phone's own mail app to the client, from «⋯»
     ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, place: "send" as const, testID: "est-client-mail" }] : []),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays

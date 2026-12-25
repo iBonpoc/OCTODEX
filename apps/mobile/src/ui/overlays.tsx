@@ -80,6 +80,11 @@ export interface MenuItem<K extends string> {
   /** a destructive item whose screen asks its own question (what goes with it, #2013): red and last, but the template's
    *  «Удалить …?» is not asked again (two questions in a row, a module's own delete, #3016) */
   ownAsk?: boolean;
+  /** #5432: a destructive item whose press gives «Вернуть» in its toast — nothing is asked before it (rule 5) */
+  undoable?: boolean;
+  /** #5432: a destructive item that is for good and has no question of its own — the template asks «…? Это нельзя отменить».
+   *  Every destructive item says one of `ownAsk` · `undoable` · `final` (test/dangerMenu.test.ts); nothing said — asked */
+  final?: boolean;
   /** pale (`dimOpacity`) but pressable: the press explains why it cannot be done */
   dim?: boolean;
   /** the first item of its own group (after a line): actions after the choices of a label menu — «Сделать основным» (DS §9 А14а) */
