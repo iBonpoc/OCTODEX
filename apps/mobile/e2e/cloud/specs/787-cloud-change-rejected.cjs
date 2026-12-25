@@ -21,8 +21,8 @@ exports.run = async (h, { seed }) => {
   const owner = { userId: a1.userId, companyId: a1.companyId };
   const at = new Date(Date.now() - 60_000).toISOString();
   const clientId = uuid();
-  // one card per record and person (#787 review №1): its id is the person's and the client's
-  const cardId = `chg-${a1.userId}-${`/client/${clientId}`.replace(/[^A-Za-z0-9]+/g, "-")}`;
+  // one card per record and person (#787 review №1): its id is the person's, the company's (#5387) and the client's
+  const cardId = `chg-${a1.userId}-${`${a1.companyId}-/client/${clientId}`.replace(/[^A-Za-z0-9]+/g, "-")}`;
   await seedOutbox(h, [{ id: "q-rej787", op: { k: "customer.update", id: clientId, name: "Nightly 787" }, at, tries: 4, owner }]);
   const refuse = async (route) => {
     if (route.request().method() === "GET" || !/\/customers/.test(route.request().url())) return route.continue();
