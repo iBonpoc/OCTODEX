@@ -5,6 +5,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { Button, StatusChip, TextField, Toggle } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
@@ -24,6 +25,7 @@ export default function DeleteAccount() {
   const { online, unsentAll } = useStore();
   const auth = useAuth();
   const toast = useToast();
+  const help = useHelp("deleteAccount");
   const account = !!auth.session;
   // only the cloud's unsent changes block it (signed in without a company the store is «demo»: its queue never goes out),
   // the person's in EVERY company: the deletion removes them all (review #240 №4)
@@ -127,7 +129,7 @@ export default function DeleteAccount() {
   });
 
   return (
-    <Screen form title={t("acct.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings/profile"))}>
+    <Screen form title={t("acct.title")} help={help} back={() => (router.canGoBack() ? router.back() : router.replace("/settings/profile"))}>
       {!account ? (
         <Card status="info">
           <View testID="acct-demo">

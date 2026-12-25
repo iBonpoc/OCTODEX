@@ -6,7 +6,7 @@
  * (it gives them, the core knows no trade); «Отключить» — a red row of its own group at the bottom, asked in the middle (DS Б3,
  * rule 5). The template only lays out what it is given: no module, no store, no money here.
  */
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { StatusChip } from "../controls";
@@ -23,6 +23,8 @@ export interface ModulePageProps {
   /** the screen's title — the module's short name */
   title: string;
   back: () => void;
+  /** «?» of the screen (DS Б7), as `Screen help` */
+  help?: ComponentProps<typeof Screen>["help"];
   /** the line under the title: where the page belongs («Модули») */
   subtitle?: string;
   icon: IconKey;
@@ -100,7 +102,7 @@ export function ModulePage(p: ModulePageProps) {
       </TemplateFrame>
     );
   return (
-    <Screen title={p.title} back={p.back} subtitle={p.subtitle} form>
+    <Screen title={p.title} help={p.help} back={p.back} subtitle={p.subtitle} form>
       {body}
     </Screen>
   );
