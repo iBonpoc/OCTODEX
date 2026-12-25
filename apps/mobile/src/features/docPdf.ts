@@ -288,7 +288,7 @@ function invoicePaper(x: InvoicePaper, company: PortalData["company"], opts: Doc
   const { creditedCents: credited, refundedNoteCents: byNote } = x.money;
   const paidMoney = sumCents([x.paidCents, -credited, -byNote]);
   const notMoney: [string, string][] = [
-    ...(byNote > 0 ? ([[t("doc.reducedRefunded"), money(byNote)]] as [string, string][]) : []),
+    ...(byNote > 0 ? ([[t("doc.priceReduction"), `−${money(byNote)}`]] as [string, string][]) : []),
     ...(credited ? ([[t("doc.credited"), money(credited)]] as [string, string][]) : []),
   ];
   const key = paidUp
@@ -542,7 +542,7 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
               { label: t("doc.invoiceTotal"), value: money(inv.totalCents) },
               { label: t("doc.paidToDate"), value: money(sumCents([inv.paidCents, -(inv.creditedCents ?? 0), -m.refundedNoteCents])) },
             ]),
-            ...(m.refundedNoteCents > 0 ? [{ label: t("doc.reducedRefunded"), value: money(m.refundedNoteCents) }] : []),
+            ...(m.refundedNoteCents > 0 ? [{ label: t("doc.priceReduction"), value: `−${money(m.refundedNoteCents)}` }] : []),
             ...(inv.creditedCents ? [{ label: t("doc.credited"), value: money(inv.creditedCents) }] : []),
             ...(dueUnknown(inv) ? [] : [{ label: t("doc.balanceRemaining"), value: money(balance), grand: true }]),
           ]),

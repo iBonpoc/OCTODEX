@@ -47,13 +47,13 @@ describe("unit:clientInvoicePdf — #5205", () => {
   });
   it("С4 refunded through a credit memo: the invoice stays closed, the money is not called paid, no «Other payments»", () => {
     const h = client(raw({ total: 100000, paid: 100000, closed: PART.at, pays: [{ ...PART, cents: 90000, refunded: 10000, note: 10000 }] }));
-    expect(h).toMatch(/Amount paid \$900\.00.*Price reduced, refunded to you \$100\.00/);
-    expect(h).toMatch(/\$1,000\.00 Refunded −\$100\.00 Paid to date \$900\.00 Price reduced, refunded to you \$100\.00 Balance due \$0\.00/);
+    expect(h).toMatch(/Amount paid \$900\.00.*Price reduction −\$100\.00/);
+    expect(h).toMatch(/\$1,000\.00 Refunded −\$100\.00 Paid to date \$900\.00 Price reduction −\$100\.00 Balance due \$0\.00/);
     expect(h).not.toContain("Other payments");
   });
   it("С5 closed by a credit alone: nobody paid it", () => {
     const h = client(raw({ total: 20000, paid: 20000, credited: 20000, closed: "2026-12-07T18:00:00Z", kind: "standalone", title: "Gate repair", credits: [{ at: "2026-12-07T18:00:00Z", cents: 20000 }] }));
-    expect(h).toMatch(/Amount due \$0\.00.*Closed by credit on 12\/07\/2026/);
+    expect(h).toMatch(/Amount due \$0\.00.*No balance due · credit applied 12\/07\/2026 Credit applied \$200\.00/);
     expect(h).not.toMatch(/Amount paid|Paid in full/);
     expect(h).toMatch(/Gate repair \$200\.00/);
   });
@@ -90,7 +90,7 @@ describe("unit:clientInvoicePdf — #5205", () => {
     const d: DB = { ...db, invoices: [inv], payments: [pay], creditNotes: [{ id: "cn", jobId: job.id, amountCents: 10000 } as never], creditRefunds: [{ id: "r", creditNoteId: "cn", amountCents: 10000, method: "check", sent: false, at: PART.at }] };
     for (const html of [invoiceHtml(d, inv, companyForPortal(d, "Acme"), { lang: "en" }), receiptHtml(d, pay, companyForPortal(d, "Acme"), { lang: "en" })]) {
       expect(text(html)).toMatch(/Check · 7781 · RCT-0001 (This receipt )?\$1,000\.00 Refunded −\$100\.00/);
-      expect(text(html)).toContain("Price reduced, refunded to you $100.00");
+      expect(text(html)).toContain("Price reduction −$100.00");
       expect(text(html)).not.toContain("Other payments");
     }
     expect(sum(moneyRows(invoiceHtml(d, inv, companyForPortal(d, "Acme"), { lang: "en" })))).toBe(90000);

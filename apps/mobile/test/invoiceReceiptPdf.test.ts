@@ -154,7 +154,7 @@ describe("unit:invoiceReceiptPdf", () => {
     fin.creditedCents = 20_000;
     const h = invoiceHtml(db, fin, companyForPortal(db, "Acme"), { lang: "en", now: BEFORE_DUE });
     expect(h).toMatch(/<dt>Paid to date<\/dt><dd>\$500\.00<\/dd>/);
-    expect(h).toMatch(/<dt>Credited \(credit memo\)<\/dt><dd>\$200\.00<\/dd>/);
+    expect(h).toMatch(/<dt>Credit applied<\/dt><dd>\$200\.00<\/dd>/);
     expect(h).not.toContain("Other payments");
     expect(h).toContain("Amount due");
     // closed by the credit alone: «paid» is the money only
