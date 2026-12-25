@@ -162,7 +162,7 @@ exports.saveSend = async (h) => {
 
 /**
  * An item of the builder header's «⋯» (`est-menu`, DS #2350) by its testID: «Разложить по типам»
- * (`est-group-by-kind`), «Позиции подробно» (`est-row-view`, a check item: a press flips «Кратко ↔ Подробно»), «Показать клиенту»
+ * (`est-group-by-kind`), «Позиции подробно» (`est-row-view`, a check item: a press flips «Кратко ↔ Подробно»), «Как увидит клиент»
  * (`est-menu-client`). Waits for the menu to be gone (the item runs after it, menuPick).
  */
 exports.editorMenu = async (h, item) => {
