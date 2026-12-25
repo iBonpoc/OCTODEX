@@ -445,7 +445,8 @@ describe("unit:refusedHandover — what was typed is on the card", () => {
   });
   it("an edit of a lead through the store: the changed field and what it was", { timeout: 40_000 }, async () => {
     const r = await open();
-    await tick();
+    await (valueOf(r) as unknown as { refresh: () => Promise<void> }).refresh();
+    await settle();
     const l = valueOf(r).db.leads[0]!;
     calls(r).updateLead(l.id, { message: "typed", city: l.city });
     const cards = await refusedThenRestart(r);
