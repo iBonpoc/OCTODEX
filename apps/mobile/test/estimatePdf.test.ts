@@ -398,9 +398,15 @@ describe("invoice and receipt: the same header, in the client's language", () =>
 
 describe("SMS and email text: in the client's language", () => {
   it.each(DOC_LANGS)("client %s", (client) => {
-    const m = estimateMessage(client, { company: "Acme", name: "Rosa", totalCents: 28650, number: "EST-0042", link: "https://x/p/t" });
+    const m = estimateMessage(client, { company: "Acme", name: "Rosa", totalCents: 28650, number: "EST-0042", link: "https://x/p/t", options: 2 });
     expect(m.text).toBe(translate(client, "ue.sendText", { company: "Acme", name: "Rosa", total: "$286.50", link: "https://x/p/t" }));
     expect(m.subject).toBe(translate(client, "ue.sendSubject", { number: "EST-0042", company: "Acme" }));
+  });
+  it.each(DOC_LANGS)("client %s, one option: nothing to choose (#5146)", (client) => {
+    const m = estimateMessage(client, { company: "Acme", name: "Rosa", totalCents: 28650, link: "https://x/p/t", options: 1 });
+    expect(m.text).toBe(translate(client, "est5146.sendTextOne", { company: "Acme", name: "Rosa", total: "$286.50", link: "https://x/p/t" }));
+    expect(m.text).not.toMatch(/choose an option|выберите вариант|elija una opción/);
+    expect(m.text).toContain("https://x/p/t");
   });
 });
 

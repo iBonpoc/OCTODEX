@@ -7609,6 +7609,7 @@ export const ru = {
   "est5146.var.twins": "{a} и {b} одинаковые: клиенту нечего выбирать",
   "est5146.var.noPriceNow": "цены пока нет (в {name}: {from})",
   "est5146.var.noPriceThere": "{to} (в {name} цены пока нет)",
+  "est5146.sendTextOne": "{company}: смета для {name} на {total}. Откройте и подпишите: {link}",
   "ue.next": "Далее",
   // #5229 — required fields: the screen reader's word and the hints of the «one of» groups (DS §11 п.4)
   "form.required": "обязательно",
