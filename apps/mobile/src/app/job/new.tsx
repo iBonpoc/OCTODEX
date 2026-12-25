@@ -1,5 +1,6 @@
 import { useHelp } from "@/features/help/useHelp";
 import { startAllowed } from "@/features/schedule";
+import { reachState } from "@/features/reach";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
@@ -103,8 +104,9 @@ export default function NewJob() {
       </Screen>
     );
 
-  const phoneOk = phone.replace(/\D/g, "").length >= 7;
-  const clientOk = newClient ? name.trim().length >= 2 && (phoneOk || email.includes("@")) : !!client;
+  // #5331: the one rule of a new client — a phone or an email, and what is typed is right
+  const reach = reachState([phone], [email]);
+  const clientOk = newClient ? name.trim().length >= 2 && !reach.none && !reach.phoneBad && !reach.emailBad : !!client;
   const addressOk = newAddress ? !!address.trim() : !!propertyId;
   const titleOk = !!title.trim() && title.trim().length <= 200;
   const dateOk = when === "later" || !f.past;
@@ -176,7 +178,7 @@ export default function NewJob() {
     router.replace(params.then === "schedule" ? (`/job/schedule?jobId=${job.id}` as Href) : `/job/${job.id}`);
   };
 
-  const missing: DictKey | null = !clientOk ? "job3.new.needClient" : !addressOk ? "job3.new.needAddress" : !titleOk ? "job3.new.needTitle" : null;
+  const missing: DictKey | null = !clientOk ? (newClient && reach.phoneBad ? "form.req.phone" : newClient && reach.emailBad ? "sup.emailBad" : "job3.new.needClient") : !addressOk ? "job3.new.needAddress" : !titleOk ? "job3.new.needTitle" : null;
 
   return (
     <>

@@ -60,6 +60,11 @@ exports.run = async (h) => {
   await check("/company/schedule", /^Здесь часы работы компании/, "help-schedule");
   await check("/company/modules", /^Модуль — это дополнение/, "help-modules");
   await check("/company/modules/gutters", /^Здесь один модуль/, "help-module");
+  // PR 5: the step «Сметы и оплата» took its «?» from the registry
+  await check("/company/documents", /^Здесь настраивают новые сметы/, "help-documents");
+  await check("/team", /^Здесь люди вашей компании/, "help-team");
+  await check("/money", /^Здесь записанные траты/, "help-money");
+  await check("/estimate/signature", /^Это ваша подпись от имени компании/, "help-signature");
 
   // PR 4: cards and lists (the credit note — one waiting for a choice, put into the demo's data)
   await check("/catalog/cat-bracket", /^Здесь одна позиция каталога/, "help-catalog-item");

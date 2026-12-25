@@ -33,6 +33,7 @@ import { seeCosts } from "@/features/access";
 import { companyMarkupBps, markupCandidates } from "@/data/companyMarkup";
 import { HelpTitle, MarkupInput, MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
 import { resolveHelp, type ScreenHelp } from "@/features/help/helpRegistry";
+import { useHelp } from "@/features/help/useHelp";
 import { PayWaysEditor } from "@/features/payments/PayWaysEditor";
 import { payWaysNow, withPayWays } from "@/features/payments/payWays";
 
@@ -80,6 +81,8 @@ export default function CompanySection() {
   const percentWords = usePercentWords();
   // #4987: the «?» of the blocks «Новые сметы» and «Оплата от клиентов» — entries of the registry (#890); `useHelp` is the SCREEN's «?»
   // (its guard), the blocks' step is #890 PR-3 — until then the entry is read with `resolveHelp`
+  // the SCREEN's «?» — shown only on the step «Сметы и оплата» (#4358)
+  const help = useHelp("companyDocuments");
   const estHelp = resolveHelp("coNewEstimates", t);
   const payHelp = resolveHelp("coPayment", t);
   const waysHelp = resolveHelp("coPayWays", t);
@@ -204,7 +207,7 @@ export default function CompanySection() {
       form
       title={t(stepTitle(step))}
       // #4358 вариант А: the screen's hint is in «?» (not a paragraph over the first block); rule 33 — with where the prices are
-      help={step === "documents" ? { body: t(stepHint(step)), to: { href: "/catalog", label: t("cmk.help.toCatalog") } } : undefined}
+      help={step === "documents" ? help : undefined}
       back={guard.back}
       subtitle={isWizard ? t("co.stepOf", { i: idx + 1, n: steps.length }) : undefined}
     >

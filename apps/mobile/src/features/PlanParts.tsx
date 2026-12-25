@@ -1,11 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
+import { canServe } from "@/features/clients";
+import { pickMatches } from "@/ui/pickerMatch";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { component, radius, rhythm, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
-import type { CalendarEvent, CalendarEventKind, DB, ID, Task, Visit } from "@/data/types";
+import type { CalendarEvent, CalendarEventKind, DB, ID, Task, Visit, Property } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { visitPropertyId } from "@/data/selectors";
 import { todayKey, type DayKey } from "@/features/calendar";
@@ -369,16 +372,27 @@ export function PlanAddSheet({ visible, onClose, onEvent, day: onDay }: { visibl
   const [propertyId, setPropertyId] = useState<ID | null>(null);
   const propHeld = useHeldSheet(propertyId); // the sheet goes out before it is unmounted (#1163)
   const pid = propHeld.value;
+  // #5331: a client with no address is here too — picked, his address is asked (one sheet at a time), then the visit
+  const [bare, setBare] = useState<ID | null>(null);
+  const [newPlace, setNewPlace] = useState<Property | null>(null);
+  const saved = useRef<ID | null>(null);
   const waiting = waitingJobs(db);
   const needle = q.trim().toLowerCase();
   const properties = db.properties
     .map((p) => ({ p, c: db.customers.find((c) => c.id === p.customerId) }))
-    .filter(({ p, c }) => !needle || `${c?.name ?? ""} ${p.address} ${p.city}`.toLowerCase().includes(needle))
-    .slice(0, 8);
+    .filter(({ p, c }) => !needle || `${c?.name ?? ""} ${p.address} ${p.city}`.toLowerCase().includes(needle));
+  const placed = new Set(db.properties.map((p) => p.customerId));
+  // found as in the client picker: by the name, the company, the email, the phone's digits
+  const bareClients = db.customers.filter((c) => !placed.has(c.id) && !c.mergedIntoId && canServe(db, c.id) && pickMatches([c.name, c.companyName, c.email, c.phone].filter(Boolean).join(" "), q));
+  // each kind has its own first eight: the addresses never push a client without one out of the list
+  const rows = [
+    ...properties.slice(0, 8).map(({ p, c }) => ({ key: p.id, title: c?.name ?? p.address, subtitle: [p.address, p.city].filter(Boolean).join(", ") || t("lead.noAddress"), pick: () => setPropertyId(p.id) })),
+    ...bareClients.slice(0, 8).map((c) => ({ key: c.id, title: c.name, subtitle: t("lead.noAddress"), pick: () => setBare(c.id) })),
+  ];
   const close = () => { setQ(""); onClose(); };
   return (
     <>
-      <Sheet visible={visible && !propertyId} onClose={close} title={t("plan.addTitle")}>
+      <Sheet visible={visible && !propertyId && !bare} onClose={close} title={t("plan.addTitle")} onExited={() => { if (bare) setNewPlace(newProperty(bare)); }}>
         <View style={{ gap: space[3] }}>
           {onEvent ? (
             // wave 5: an event or a day off (the «＋» of the Plan will have them too — the shell's FAB set)
@@ -402,15 +416,27 @@ export function PlanAddSheet({ visible, onClose, onEvent, day: onDay }: { visibl
           <T v="heading">{t("plan.addInspection")}</T>
           <TextField type="search" value={q} onChangeText={setQ} placeholder={t("plan.search")} icon="search" />
           <View>
-            {properties.map(({ p, c }, i) => (
-              <View key={p.id}>
+            {rows.map((r, i) => (
+              <View key={r.key}>
                 {i > 0 ? <Divider /> : null}
-                <ListRow title={c?.name ?? p.address} subtitle={[p.address, p.city].filter(Boolean).join(", ")} onPress={() => setPropertyId(p.id)} />
+                <ListRow title={r.title} subtitle={r.subtitle} onPress={r.pick} />
               </View>
             ))}
           </View>
         </View>
       </Sheet>
+      <PropertySheet
+        value={newPlace}
+        onSaved={(p) => { saved.current = p.id; }}
+        onClose={() => setNewPlace(null)}
+        // saved — the visit at that address; closed — back to the list
+        onExited={() => {
+          const id = saved.current;
+          saved.current = null;
+          setBare(null);
+          if (id) setPropertyId(id);
+        }}
+      />
       {pid ? (
         <VisitFormSheet
           key={propHeld.opening}

@@ -124,7 +124,7 @@ exports.run = async (h) => {
   const cut = (sel) => p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).flatMap((e) => [e, ...e.querySelectorAll("*")]).filter((x) => x.scrollHeight > x.clientHeight + 2 && getComputedStyle(x).webkitLineClamp !== "none" || (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis")).map((x) => x.textContent), sel);
   const lost = await cut('[data-testid^="est-title-"], [data-testid^="est-times-"], [data-testid^="est-var-total-"]');
   h.expect(!lost.length, `nothing cut in the lines and the variants (${lost.join(" / ")})`);
-  h.expect(/дороже Good/.test(await flat("est-var-rec-b")), "the variant says how much dearer it is");
+  h.expect(/дороже Good/.test(await flat("est-var-gap-b")), "the variant says how much dearer it is");
   const star = await tid("est-var-rec-b").locator("svg").first().boundingBox();
   h.expect(star.width >= 11, `the star keeps its size (${star.width})`);
   await h.shot("long");

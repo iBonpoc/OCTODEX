@@ -4,7 +4,7 @@
  * A copy of a variant has fresh ids (`cloneOption`), so a line is known across variants by its name and unit
  * (the second «Downspout» of one is the second «Downspout» of the other).
  */
-import { activeLines, type CustomLine, type CustomOption } from "@octo/estimating-engine";
+import { activeLines, fmtUsd, type CustomLine, type CustomOption } from "@octo/estimating-engine";
 import { lineDetails, lineTitleParts } from "./lineCard";
 
 /** lines by a key; namesakes of one key are told by their order */
@@ -84,3 +84,37 @@ export function carryAddons(picked: readonly string[], from: CustomOption, to: C
 
 /** only this variant's ids — what is signed */
 export const ownAddons = (o: CustomOption, picked: readonly string[]): string[] => picked.filter((id) => o.lines.some((l) => l.id === id));
+
+/** what the client reads of a variant: its lines as they are offered — no costs, no hidden or blank rows, whatever their order */
+const offered = (o: CustomOption): string =>
+  JSON.stringify(
+    activeLines(o.lines)
+      .filter((l) => l.clientVisible !== false)
+      .map((l) => JSON.stringify([l.name.trim(), l.description?.trim() ?? "", l.unit ?? "", String(l.quantity), l.unitPriceCents, !!l.optional, !!l.selected]))
+      .sort(),
+  );
+
+type Sums = Record<string, number>;
+const same = (a: CustomOption, b: CustomOption, sums: Sums): boolean => sums[a.id] === sums[b.id] && offered(a) === offered(b);
+
+/** #5146 (the picture v3): the earlier variant this one is still a plain copy of, as far as the client can tell */
+export const twinOf = (options: readonly CustomOption[], o: CustomOption, sums: Sums): CustomOption | undefined =>
+  options.slice(0, Math.max(0, options.findIndex((x) => x.id === o.id))).find((x) => same(x, o, sums));
+
+/** the first two variants the client has nothing to choose between; null — every variant says something of its own */
+export function identicalPair(options: readonly CustomOption[], sums: Sums): [CustomOption, CustomOption] | null {
+  for (const o of options) {
+    const twin = twinOf(options, o, sums);
+    if (twin) return [twin, o];
+  }
+  return null;
+}
+
+/** «на $570 дороже Good»: the owner's short view — whole dollars when the difference is whole, the cents are never rounded away */
+export const gapMoney = (cents: number): string => fmtUsd(cents).replace(/\.00$/, "");
+
+/** the variant's name in the panel's «Итого · Better»: a long one is cut («Premium with…», the picture v3), so the tax after it stays whole */
+export function shortName(name: string): string {
+  const c = Array.from(name.trim());
+  return c.length <= 13 ? c.join("") : `${c.slice(0, 12).join("").trimEnd()}…`;
+}
