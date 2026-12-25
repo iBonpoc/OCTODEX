@@ -5,7 +5,7 @@
  * colours and stripes of the plan. On 820/1280 the column says what to press, an open window is back with the plan
  * with what was typed; the plan's toolbar at any edge and its banner are out of reach in 3D; the arrows of the keyboard turn the house (#5399).
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pressUndo } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -166,14 +166,13 @@ exports.run = async (h) => {
   const [one] = await marks();
   await tid("quick-length-ft").locator("input").fill("60"); // longer — the program puts one more, with «Вернуть»
   await tid("quick-length-apply").first().click();
-  const undo = p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first();
-  await undo.waitFor({ timeout: 5000 });
+  await tid("toast").filter({ hasText: "Downspout стало" }).first().waitFor({ timeout: 5000 });
   await press("draw-3d-toggle");
   await p.waitForFunction(() => new Set([...document.querySelectorAll('[id^="three-ds:"]')].map((e) => e.id)).size > 1, null, { timeout: 5000 });
   const bright = await pipes(), added = Object.keys(bright).find((id) => id !== one), spot = await mid(added);
   await p.mouse.click(spot.x, spot.y);
   h.expect(await said("^D\\d"), `the added downspout is picked (${await word()})`);
-  await undo.click();
+  await pressUndo(p, /Downspout стало/); // (the word takes a press only `toastArmMs` after the toast showed — CHECKS §9 №211)
   h.expect(await waited(p.waitForFunction(([id, c]) => { const l = [...document.querySelectorAll('[id^="three-ds:"]')]; return l.length > 0 && l.every((e) => e.id === `three-ds:${id}` && e.getAttribute("stroke") === c); }, [one, bright[one]], { timeout: 4000 })), `«Вернуть»: what was picked is gone, the rest is bright (${JSON.stringify([bright, await pipes()])})`);
   await press("draw-3d-toggle");
 
