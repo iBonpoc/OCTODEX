@@ -29,6 +29,20 @@ begin
     perform pg_sleep(0.02);
   end loop;
 end $$;
+-- …or, when the second must not wait at all: holds until it has come and gone (a pause of a second was missed on a busy machine)
+create or replace function tst.hold_through(p_race text) returns void language plpgsql security definer set search_path = '' as $$
+declare t0 timestamptz := clock_timestamp(); v_came boolean := false; v_here boolean;
+begin
+  perform pg_advisory_xact_lock_shared(4841, hashtext(p_race));   -- «I hold»
+  loop
+    perform pg_stat_clear_snapshot();
+    v_here := exists (select 1 from pg_stat_activity where application_name = 'race2 ' || p_race);
+    exit when v_came and not v_here;
+    v_came := v_came or v_here;
+    if clock_timestamp() - t0 > interval '60 s' then raise exception 'the second session never came, or waited'; end if;
+    perform pg_sleep(0.02);
+  end loop;
+end $$;
 -- the second session: starts when the first holds
 create or replace function tst.after_hold(p_race text) returns void language plpgsql security definer set search_path = '' as $$
 declare t0 timestamptz := clock_timestamp();
@@ -211,7 +225,7 @@ race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update;
 move() { echo "select public.move_lead_client('$(ml "$1")', '$(mc "$2")', '$(mc "$3")', '$(ma "$3")');"; }
 at() { echo "(select l.customer_id = '$(mc "$2")' and e.customer_id = l.customer_id and e.property_id = l.property_id and (v.id is null or v.property_id = l.property_id) from public.leads l join public.estimates e on e.lead_id = l.id left join public.visits v on v.lead_id = l.id where l.id = '$(ml "$1")')"; }
 # the estimate is being sent: the move does not wait, nothing is written
-race move-send-first "select public.send_estimate('$(me 01)'); select pg_advisory_xact_lock_shared(4841, hashtext('move-send-first')); select pg_sleep(1);" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
+race move-send-first "select public.send_estimate('$(me 01)'); select tst.hold_through('move-send-first');" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
 # …the other way round: it goes to the new client
 race move-send-second "$(at_write move-send-second) $(move 02 102 202)" "select public.send_estimate('$(me 02)');" ok ok "$(at 02 202) and (select status = 'sent' from public.estimates where id = '$(me 02)')" & pids+=($!)
 race move-cancel-first "$(at_write move-cancel-first) update public.leads set status = 'inspection_scheduled' where id = '$(ml 03)'; select public.cancel_visit('$(mv_id 03)', 'client_cancelled');" "$(move 03 103 203)" ok ok \
@@ -243,7 +257,7 @@ race save-lead-moved "$(at_write save-lead-moved) $(move 15 115 215)" "$(saveto 
 # …and against a merge of the chosen client: it holds the clients, the save waits for them BEFORE the estimate (no deadlock) and goes to the kept card
 race save-merge "select 1 from public.customers where id in ('$(mc 217)', '$(mc 117)') order by id for update; $(hold save-merge) select public.merge_customers('$(mc 117)', '$(mc 217)');" "$(saveto 17 117 217)" ok ok \
   "(select e.customer_id = '$(mc 117)' and e.title = 'T791 raced' from public.estimates e where e.id = '$(me 17)')" & pids+=($!)
-race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, hashtext('save-first')); select pg_sleep(1);" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
+race save-first "$(saveto 16 116 201) select tst.hold_through('save-first');" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
 # T798 (#5161): $30.00 handed over by one invoice's payment while a $60.00 refund by the other's fails: the note counts both
 race note-two-refunds "select tst.co_as('898', '11'); set role authenticated; select public.credit_note_refund((tst.cn_of('898')).id, tst.co_id('898', 'd2'), 3000, 'x', 'key-t898-0004'); reset role; $(hold note-two-refunds)" \
   "update public.refunds set status = 'failed' where id = tst.co_id('898', 'e1');" ok ok "(select refunded_cents = 3000 and status = 'open' and pay_back from public.credit_notes where job_id = tst.co_id('898', '31'))" & pids+=($!)
