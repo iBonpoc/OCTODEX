@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSprin
 import Svg, { Defs, G, Mask, Path } from "react-native-svg";
 import { component, extraIcons, font, iconLayers, icons, iconMeta, motion, size, type IconLayers, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { spendRelease } from "./dragTouch";
 
 /* ---------- Text ---------- */
 export type TextVariant = Exclude<keyof typeof font.size, "input">;
@@ -179,6 +180,15 @@ export function Press({
   return (
     <Pressable
       {...rest}
+      // #5381: a hold that acted takes the release too — else the browser taps whatever the hold has just put under the finger
+      onLongPress={
+        rest.onLongPress
+          ? (e) => {
+              spendRelease();
+              rest.onLongPress?.(e);
+            }
+          : undefined
+      }
       disabled={disabled}
       style={containerStyle}
       // no `visibleHeight` — the caller's own zone, if it has one (#5305: the sides of the card's bar)
