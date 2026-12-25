@@ -54,7 +54,7 @@ describe("the edits nobody sent", () => {
 });
 
 describe("the editor's state line", () => {
-  it("edits: «сохранено на телефоне», never the hour of the last save; the phone refused them — neither", () => {
+  it("edits: «на телефоне», never the hour of the last save; the phone refused them — neither", () => {
     expect(savedOnPhone({ dirty: true, keptAside: false, writeFailed: false })).toBe("phone");
     expect(savedOnPhone({ dirty: true, keptAside: false, writeFailed: true })).toBe("none");
   });

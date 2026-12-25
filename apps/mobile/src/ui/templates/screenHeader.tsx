@@ -20,7 +20,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Platform, View, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
-import { component, motion, pastels, radius, size, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
+import { component, font, motion, pastels, radius, size, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
@@ -31,6 +31,10 @@ import { bigClip, fitBoxWidth, fitKey, fitLines, fitScale, foldStage, natFor, ro
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
+/** the phone's bigger text, one step up (DS §4.3) */
+const BIG_TEXT = 1.25;
+/** … then the state may take this many lines */
+const STATE_LINES_BIG = 2;
 
 /** what a screen tells its header (Screen `head`); without it the Screen works it out from where the screen stands */
 export type HeadSpec =
@@ -63,7 +67,7 @@ export type HeadSpec =
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
       expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #5105: `onToggle(true)` opens the screen's own sheet — from the folded row too */ sheet?: boolean; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
     }
-  | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus };
+  | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus; /** how many of the state's first parts («Отправлена · изменена после отправки») are never cut; 1 — the status word alone */ stateKeep?: number };
 
 /** #4589 (audit v5 «статус без значка»): the editor's state line starts with a status word — its icon of the tone before the line */
 export type StateStatus = { status: StatusName; draft?: boolean };
@@ -283,6 +287,7 @@ export function HeaderBar({
   mini,
   state,
   stateStatus,
+  stateKeep = 1,
   chevron,
   right,
   titleRef,
@@ -298,8 +303,10 @@ export function HeaderBar({
   mini: string;
   /** an editor's row grows with a state of two lines (#5381): what it stands, for the page under it */
   onHeight?: (h: number) => void;
-  /** the editor's state line 12/600 («Демо» joins it as a word); up to two lines (#5381) */
+  /** the editor's state line 12/600 («Демо» joins it as a word): one line, its last parts give way first; with the phone's bigger
+   *  text — up to two lines, the room for both held from the start (#5381) */
   state?: string;
+  stateKeep?: number;
   /** #4589: the status the state line starts with — its icon in the tone before the line */
   stateStatus?: StateStatus;
   chevron?: { open: boolean; label: string; onPress: () => void };
@@ -329,16 +336,38 @@ export function HeaderBar({
       <Icon name={statusGlyph(stateStatus.status, stateStatus.draft)} s={size.iconXs} color={c.status[stateStatus.status].text} />
     </View>
   ) : null;
+  // #5381: the row is as high whatever the state says — the fields under it do not jump when «сохранено 8:19» becomes «на телефоне».
+  // One line: the parts that must be read (the status word, «изменена после отправки») keep their room, the last ones («Демо», the
+  // hour) are cut first. The phone's bigger text (DS §4.3): two lines, and the room for both is there from the start.
+  const fontScale = useFontScale();
+  const two = fontScale >= BIG_TEXT;
+  const parts = stateLine ? stateLine.split(" · ") : [];
+  const kept = parts.slice(0, Math.max(1, stateKeep)).join(" · ");
+  // (the web drops a plain space at the start of a text: the first one does not break)
+  const rest = parts.slice(Math.max(1, stateKeep)).map((x) => ` · ${x}`).join("").replace(/^ /, "\u00a0");
   // the status word (the line's first part, «Отправлена») in its tone, the rest («сохранено … · Демо») stays `mut` (design review #4589)
-  const cut = stateIcon && stateLine.indexOf(" · ") > 0 ? stateLine.indexOf(" · ") : stateIcon ? stateLine.length : 0;
-  const stateText = stateIcon ? (
-    <>
-      <T v="micro" w="semibold" style={{ color: c.status[stateStatus!.status].text }}>{stateLine.slice(0, cut)}</T>
-      {stateLine.slice(cut)}
-    </>
+  const word = stateIcon ? parts[0]! : "";
+  const toned = word ? <T v="micro" w="semibold" style={{ color: c.status[stateStatus!.status].text }}>{word}</T> : null;
+  const stateWords = two ? (
+    <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
+      {toned}
+      {stateLine.slice(word.length)}
+    </T>
   ) : (
-    stateLine
+    <View style={{ flexDirection: "row", flexShrink: 1, minWidth: 0 }}>
+      <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 0, maxWidth: "100%" }}>
+        {toned}
+        {kept.slice(word.length)}
+      </T>
+      {rest ? (
+        <T v="micro" w="semibold" tone="mut" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
+          {rest}
+        </T>
+      ) : null}
+    </View>
   );
+  const twoLines = STATE_LINES_BIG * Math.round(font.size.micro * font.lineHeight.body) * fontScale;
+  const stateRoom = two ? { minHeight: twoLines, alignItems: "flex-start" as const } : null;
   return (
     <View testID={testID} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined} style={{ ...(editor ? { minHeight: H.bar } : { height: H.bar }), flexDirection: "row", alignItems: "center", gap: space[2] }}>
       {lead}
@@ -356,19 +385,15 @@ export function HeaderBar({
             {stateLine ? (
               demo.shown ? (
                 // #4639: the state line is inside the «Демо» button — VoiceOver hears it too, before the button's own words
-                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
+                <Press testID="demo-badge" onPress={demo.go} accessibilityRole="button" accessibilityLabel={`${state ? `${state}. ` : ""}${demo.label}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", alignSelf: "stretch", gap: spaceHalf.tight, ...stateRoom }}>
                   {stateIcon}
-                  {/* #5381 (founder 25.12: «нельзя дочитать до конца»): a long state takes two lines, never «…» */}
-                  <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
-                    {stateText}
-                  </T>
+                  {stateWords}
                 </Press>
               ) : (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, maxWidth: "100%" }}>
+                // the whole line for a screen reader, whatever of it is cut
+                <View accessible accessibilityLabel={stateLine} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", alignSelf: "stretch", gap: spaceHalf.tight, ...stateRoom }}>
                   {stateIcon}
-                  <T v="micro" w="semibold" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>
-                    {stateText}
-                  </T>
+                  {stateWords}
                 </View>
               )
             ) : null}

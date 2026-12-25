@@ -7637,7 +7637,7 @@ export const es: Dict = {
   // #5381: a sent estimate edited and left without «Готово»
   "uns5381.title": "Hay cambios sin enviar",
   "uns5381.continue": "Continuar",
-  "uns5381.onPhone": "guardado en el teléfono",
+  "uns5381.onPhone": "en el teléfono",
   "uns5381.canSign": "Los cambios están solo en este teléfono. El cliente aún puede firmar con el precio anterior.",
   "uns5381.signed": "Los cambios están solo en este teléfono. El cliente ya firmó el presupuesto anterior.",
   "uns5381.notSent": "Los cambios están solo en este teléfono; no se enviaron al cliente.",
