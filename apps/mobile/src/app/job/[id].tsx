@@ -830,7 +830,6 @@ export default function JobScreen() {
   const items = filterJobHistory(jobHistory(db, j.id, store.role), filter);
   const historySection = (
     <>
-      {unsaved.sheet}
       {/* the note composer on top, the job's history under it (one list, 17-job §7.1); the lane filters it (spec 56 §3.1) */}
       <TextField
         type="note"
@@ -968,6 +967,7 @@ export default function JobScreen() {
           </View>
         )}
       </ObjectScreen>
+      {unsaved.sheet}
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       {c ? <PeopleSheet visible={!!addPeople} focus={addPeople} customer={c} onExited={() => setInfo(true)} onClose={() => setAddPeople(undefined)} /> : null}

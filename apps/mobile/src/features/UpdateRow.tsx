@@ -13,9 +13,9 @@ export function UpdateRow() {
   const { t } = useI18n();
   const { c } = useTheme();
   const st = useUpdateState();
+  const apply = useApplyUpdate();
   if (!updatesSupported()) return null;
   const view = updateView({ supported: true, downloaded: st.downloaded, needsBuild: st.needsBuild });
-  const apply = useApplyUpdate();
   const state = rowState({ checking: st.checking, view, checkedOnce: st.checkedOnce });
   const subtitle = { checking: t("upd.row.checking"), latest: t("upd.row.latest"), ready: t("upd.row.ready"), needsBuild: t("upd.needsBuild.title"), unknown: t("upd.row.unknown") }[state];
   return (

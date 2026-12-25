@@ -19,7 +19,7 @@ export function useUnsavedForm(o: { dirty: boolean; save?: () => void; preview?:
   const on = o.dirty && !o.preview;
   useEffect(() => {
     if (!on) return;
-    off.current = registerDirtySheet({ ask: (d) => setDiscard(() => d) });
+    off.current = registerDirtySheet({ ask: (d) => setDiscard(() => d), shows: true });
     return () => {
       release();
       setDiscard(null);

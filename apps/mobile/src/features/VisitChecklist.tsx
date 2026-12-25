@@ -22,6 +22,7 @@ import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow } from "@/ui/groupedList";
 import { type GuardedUndo } from "@/data/undo";
 import { RequiredMark } from "@/ui/requiredMark";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 /** the checklist card of a visit at work (or an inspection on site) */
 /** `adding` — the «Свой пункт» field (the visit screen opens it from «⋯»: at work the card is just the ticks, K6) */
@@ -50,6 +51,8 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, list, folded
     setExtra("");
     onAdded?.();
   };
+  // #5358: an item typed and not added is asked before «Обновить» (the list look has no field)
+  const unsaved = useUnsavedForm({ dirty: !list && adding && !!extra.trim(), save: addItem });
   if (list) {
     const done = v.checklist.filter((i) => itemDone(i, v.photos)).length;
     return (
@@ -67,6 +70,7 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, list, folded
   }
   return (
     <Card>
+      {unsaved.sheet}
       <RowView style={{ justifyContent: "space-between" }}>
         <T v="heading">{t("visit.checklist")}</T>
         <View testID="chk-left">
@@ -225,8 +229,10 @@ export function ChecklistEditor({ v, title }: { v: Visit; title?: string }) {
     say(t("check.added"), store.addVisitItem(v.id, extra, extraRequired));
     setExtra("");
   };
+  const unsaved = useUnsavedForm({ dirty: !!extra.trim(), save: add });
   return (
     <View testID="chk-editor">
+      {unsaved.sheet}
       <Card>
         <RowView style={{ justifyContent: "space-between" }}>
           <T v="heading">{title ?? t("visit.checklist")}</T>

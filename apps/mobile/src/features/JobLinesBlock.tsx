@@ -6,7 +6,7 @@
  */
 import { cashOr, foreignJob } from "@/features/foreignDeal";
 import { hidesPrices } from "@/features/techPrices";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { dec, roundCents } from "@octo/estimating-engine";
@@ -23,6 +23,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Divider, Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { whenLate, type GuardedUndo } from "@/data/undo";
 import { canEditJobMoney } from "@/features/billRights";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 /** who changes the type and tags of a job: the server's app.is_staff (owner, admin, office, sales); its lines and tax — canEditJobMoney (#2075) */
 export const canEditJobLines = (role: Role) => role !== "tech";
@@ -62,6 +63,9 @@ export function JobLinesBlock({ job }: { job: Job }) {
   const [rate, setRate] = useState(jobRateText(job));
   // a rate that came from the server (another phone, a sync) shows here too
   useEffect(() => setRate(jobRateText(job)), [job.taxRateBps, job.taxRatePpm]);
+  // #5358: a tax rate typed and not saved is asked before «Обновить»
+  const saveRate = useRef<() => void>(() => {});
+  const unsaved = useUnsavedForm({ dirty: !job.estimateId && !!job.taxEnabled && rate !== jobRateText(job), save: () => saveRate.current() });
   if (job.estimateId) return null;
   const lines = linesOf(db, job.id);
   const editable = !foreign && !hidden && linesEditable(job) && canEditJobMoney(store.role);
@@ -112,6 +116,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
     setRate(jobRateText(set));
     done(t("job5.lines.taxSaved"), store.setJobTax(job.id, set));
   };
+  saveRate.current = () => setTax(true, rate);
 
   // #5154: the company does not charge sales tax and this job has none of its own — no switch
   const taxRow = jobTaxShown(job, db.company);
@@ -169,6 +174,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
           </View>
           {job.taxEnabled ? (
             <RowView>
+              {unsaved.sheet}
               <View testID="job-tax-rate" style={{ flex: 1 }}>
                 <TextField type="percent" value={rate} onChangeText={setRate} placeholder={t("job5.lines.rate")} />
               </View>

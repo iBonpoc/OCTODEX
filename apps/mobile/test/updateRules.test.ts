@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 import { createWriter, flushAllWriters, liveWriters } from "../src/data/persist";
-import { dirtySheetCount, noteQuestionCancelled, registerDirtySheet, settleDirtySheets } from "../src/ui/dirtySheets";
+import { dirtySheetCount, noteQuestionCancelled, noteQuestionShown, registerDirtySheet, settleDirtySheets } from "../src/ui/dirtySheets";
 import {
   applyUpdate,
+  calmWatch,
   CHECK_EVERY_MS,
   MIN_GAP_MS,
   needsNewBuild,
@@ -280,5 +281,50 @@ describe("what «Обновить» asks and when it reloads (#5358)", () => {
     const r = await applyUpdate({ settleUnsaved: async () => true, flush: () => {}, settle: async () => {}, reachable: async () => false, reload });
     expect(r).toBe("offline");
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("#5358, review: the losses of input", () => {
+  it("no network — no question at all: «Не сохранять» cannot throw the input away", async () => {
+    const settleUnsaved = vi.fn(async () => true);
+    const r = await applyUpdate({ settleUnsaved, flush: () => {}, settle: async () => {}, reload: async () => {}, reachable: async () => false });
+    expect(r).toBe("offline");
+    expect(settleUnsaved).not.toHaveBeenCalled();
+  });
+  it("a question window that never comes up gives the button back at once, not in ten minutes", async () => {
+    vi.useFakeTimers();
+    const off = registerDirtySheet({ ask: () => {}, shows: true });
+    let got: boolean | undefined;
+    void settleDirtySheets().then((x) => (got = x));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(got).toBe(false);
+    off();
+    vi.useRealTimers();
+  });
+  it("a question on the screen is waited for", async () => {
+    vi.useFakeTimers();
+    const off = registerDirtySheet({ ask: () => noteQuestionShown(), shows: true });
+    let got: boolean | undefined;
+    void settleDirtySheets().then((x) => (got = x));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(got).toBeUndefined();
+    noteQuestionCancelled();
+    off();
+    vi.useRealTimers();
+  });
+  it("the stillness ends with the next touch or scroll and comes back after it", () => {
+    let t = 10_000;
+    let calm = false;
+    const w = calmWatch((x) => (calm = x), () => t);
+    w.look();
+    expect(calm).toBe(true);
+    w.mark(true);
+    expect(calm).toBe(false);
+    w.mark(false);
+    t += QUIET_MS;
+    w.look();
+    expect(calm).toBe(true);
+    w.move();
+    expect(calm).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { OptionRows } from "@/ui/optionRow";
 import { SelectField } from "@/ui/selectField";
 import { GroupRow } from "@/ui/groupedList";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 /** «Без направления» in the list */
 const NONE = "__none";
@@ -112,8 +113,15 @@ export function ServiceCategoryEditor() {
   const freePresets = TRADES.filter((k) => !active.some((c) => c.seedKey === k));
   const label = (c: ServiceCategory) => categoryLabel(c, t);
   const ownTaken = !!own.trim() && nameTaken(list, own, undefined, t);
+  const addOwn = () => {
+    if (!own.trim() || ownTaken) return;
+    toast.show(t("dir.added"), store.saveServiceCategory({ name: own.trim() }).undo);
+    setOwn("");
+  };
+  const unsaved = useUnsavedForm({ dirty: !!own.trim(), save: addOwn });
   return (
     <>
+      {unsaved.sheet}
       {active.length ? (
         // Settings → directions: a list of the company's objects (not a picker in a sheet) — compact cards (06 «Серия B», B4)
         <CardGrid>
@@ -143,10 +151,7 @@ export function ServiceCategoryEditor() {
           testID="dir-add"
           variant="secondary"
           disabled={!own.trim() || ownTaken}
-          onPress={() => {
-            toast.show(t("dir.added"), store.saveServiceCategory({ name: own.trim() }).undo);
-            setOwn("");
-          }}
+          onPress={addOwn}
         />
         {ownTaken ? (
           <StatusNote tone="warn">{t("dir.taken")}</StatusNote>

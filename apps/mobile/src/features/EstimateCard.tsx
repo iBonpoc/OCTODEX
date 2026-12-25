@@ -84,6 +84,7 @@ import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { mailtoHref, smsHref, telHref } from "@/features/contactLinks";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 
 /** under the estimate's title (its screen and the panel on 1280): «client · address, city» */
@@ -235,6 +236,8 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
   // #4858 PR3б-2: «Способ ⌄» of the deposit; #4573: none picked beforehand — the button leads to the field
   const depForm = useRequiredForm();
   const depWay = usePayWay(db.company?.payment, depForm);
+  // #5358: a name of «Другое…» typed and the deposit not recorded yet — asked before «Обновить»
+  const depTyped = useUnsavedForm({ dirty: !!depWay.field.otherName.trim() && !e.depositPaidAt });
   const takeDeposit = () => {
     const w = depWay.pick;
     if (w.ready) toast.show(q(t("est.depositToast", { amount: money0(e.depositCents ?? 0) })), store.payDeposit(e.id, w.method, undefined, w.methodLabel));
@@ -357,6 +360,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           </T>
           {!e.depositPaidAt ? (
             <>
+              {depTyped.sheet}
               <PayMethodField {...depWay.field} label={t("rcpt.method")} testID="est-deposit-method" />
               <Button
                 label={t("est.recordDeposit")}

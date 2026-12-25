@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { useHelp } from "@/features/help/useHelp";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { useStore } from "@/data/store";
@@ -14,6 +14,7 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, Screen } from "@/ui/surfaces";
 import { jobServable } from "@/features/jobs";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 /**
  * The client signed → the job waits for a date (S9). The same visit form as an inspection (docs/specs/03 §7.1):
@@ -32,6 +33,10 @@ export default function ScheduleJob() {
   const [notifyId, setNotifyId] = useState<string | null>(null);
   // #5092: the visit just booked does not count as busy — the form behind «Сообщить клиенту?» keeps its time
   const f = useVisitForm({ exceptId: notifyId ?? undefined, durationMin: scheduleSettingsOf(db.company).jobMin, allowAllDay: true, day: onDay && /^\d{4}-\d{2}-\d{2}$/.test(onDay) ? onDay : undefined });
+
+  // #5358: a note typed and the visit not booked — asked before «Обновить»
+  const saveVisit = useRef<() => void>(() => {});
+  const unsaved = useUnsavedForm({ dirty: !notifyId && !!f.note.trim(), save: () => saveVisit.current() });
 
   const job = db.jobs.find((j) => j.id === jobId);
   const property = db.properties.find((p) => p.id === job?.propertyId);
@@ -69,6 +74,7 @@ export default function ScheduleJob() {
     toast.show(store.online ? (f.value.allDay ? t("job5.allDaySaved", { date: day(f.value.start) }) : t("sch.saved", { date: day(f.value.start), time: time(f.value.start) })) : t("offline.queued"), undo);
     setNotifyId(visitId);
   };
+  saveVisit.current = save;
 
   return (
     <Screen form title={t("sch.title")} help={help} back={back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
@@ -84,6 +90,7 @@ export default function ScheduleJob() {
         ) : null}
       </Card>
       <VisitFormFields f={f} />
+      {unsaved.sheet}
       <View testID="sch-save">
         <Button label={t("sch.save")} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
       </View>

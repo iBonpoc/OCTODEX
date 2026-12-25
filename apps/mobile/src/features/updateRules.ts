@@ -108,6 +108,8 @@ export async function applyUpdate(p: {
   /** the web (#5358): does the site answer now? A reload without it would leave the browser's own error page */
   reachable?: () => Promise<boolean>;
 }): Promise<ApplyResult> {
+  // no network — no question either: «Не сохранять» would throw the input away for a reload that cannot happen
+  if (p.reachable && !(await p.reachable())) return "offline";
   if (!(await p.settleUnsaved())) return "cancelled";
   await p.flush();
   await p.settle();
@@ -165,4 +167,18 @@ export function stripView(o: {
   if (o.hide || CLIENT_PAGES.test(o.path) || (o.view === "ready" && o.hidden)) return "none";
   if (o.was === "none" && (o.wait || !o.calm)) return "none";
   return o.view;
+}
+
+/** The screen's stillness as it goes (#5358): every touch, key of a pointer or scroll ends it at once; `look` says it again after QUIET_MS */
+export function calmWatch(set: (calm: boolean) => void, now: () => number = Date.now) {
+  let at = { down: false, lastAt: 0 };
+  const touched = (down: boolean) => {
+    at = { down, lastAt: now() };
+    set(false);
+  };
+  return {
+    mark: touched,
+    move: () => touched(at.down),
+    look: () => set(quiet({ ...at, now: now() })),
+  };
 }

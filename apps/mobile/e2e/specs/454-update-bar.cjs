@@ -117,8 +117,9 @@ exports.run = async (h) => {
   // no network: nothing reloads (a reload would leave the browser's error page), and it is said
   await p.route("**/version.json*", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "" }));
   await press();
-  await h.sheet().getByText("Не сохранять").click();
   await p.getByText("Нет сети, обновим позже").first().waitFor({ timeout: 8000 });
+  // no question stands on the screen (the one of the step before may still be fading out)
+  await p.getByText("Не сохранять").locator("visible=true").first().waitFor({ state: "hidden", timeout: 4000 });
   h.expect((await p.evaluate(() => window.__kept === true)) === true, "offline: no reload");
   await vis("update-bar").getByRole("button", { name: "Обновить" }).waitFor({ timeout: 4000 });
   await p.unroute("**/version.json*");
@@ -129,6 +130,21 @@ exports.run = async (h) => {
     press().then(() => h.sheet().getByText("Не сохранять").click()),
   ]);
   h.expect(dialogs === 0, `the browser asked ${dialogs} times`);
+  // a job's note typed on «История», «Обзор» open: the question still comes (it stands outside the sections)
+  pressing = false;
+  const jobId = (await h.db()).jobs.find((j) => j.status !== "done" && j.status !== "cancelled").id;
+  await openThenPublish(`/job/${jobId}?tab=history`);
+  await vis("update-bar").waitFor({ timeout: 8000 });
+  await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").first().fill("заметка не отправлена");
+  await p.evaluate(() => (window.__kept = true));
+  await vis("job-section-history").waitFor();
+  await p.getByRole("tab", { name: /Обзор/ }).locator("visible=true").first().click();
+  await vis("job-section-overview").waitFor({ timeout: 8000 });
+  await press();
+  await h.sheet().getByText("Продолжить правку").click();
+  await vis("update-bar").getByRole("button", { name: "Обновить" }).waitFor({ timeout: 4000 });
+  h.expect((await p.evaluate(() => window.__kept === true)) === true, "job note: no reload");
+
   pressing = false;
   await openThenPublish("/settings");
   await vis("update-bar").waitFor({ timeout: 8000 });

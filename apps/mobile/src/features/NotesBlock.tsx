@@ -10,6 +10,7 @@ import { Menu, useToast } from "@/ui/overlays";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { memberName } from "@/features/team";
 import { ActionRow } from "@/ui/multiValueField";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 /** Notes on a lead / client / property / job: "team" (everyone) or "only me" (author). Pinned first. */
 export function NotesBlock({ subjectType, subjectId, extraSubjects = [] }: { subjectType: NoteSubject; subjectId: string; extraSubjects?: { type: NoteSubject; id: string }[] }) {
@@ -41,8 +42,11 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [] }: { sub
     setBody("");
     toast.show(store.online ? t("notes.added") : t("offline.queued"), undo);
   };
+  // #5358: a note typed and not added — «Обновить» asks before it reloads over it
+  const unsaved = useUnsavedForm({ dirty: !!body.trim(), save: add });
   return (
     <View style={{ gap: space[2] }}>
+      {unsaved.sheet}
       <SectionTitle title={t("notes.title")} right={notes.length ? <T v="caption" tone="mut">{notes.length}</T> : undefined} />
       {/* #3072 (crm review): the composer over the notes, as Jobber / HCP «Add note» — not under the whole feed */}
       {/* a composer, as a message (founder 21.11, #2350: «две кнопки рядом — не нравится… более компактное»): one field; inside it

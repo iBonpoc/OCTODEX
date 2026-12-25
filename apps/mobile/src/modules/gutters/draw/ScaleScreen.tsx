@@ -10,7 +10,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Image, Platform, useWindowDimensions, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
-import { router, useLocalSearchParams, type Href } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams, type Href } from "expo-router";
+import { useStripHold } from "@/ui/stripHold";
 import { drawing, radius, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
@@ -42,6 +43,7 @@ function SheetImage({ uri, h, k, ox, oy }: { uri: string; h: Parameters<typeof p
 }
 
 export default function ScaleScreen() {
+  useStripHold(useIsFocused(), "hide"); // #5358: the plan\'s scale is set on the picture, as its corners — the app\'s top strip waits
   const { m } = useLocalSearchParams<{ m?: string }>();
   const { t } = useI18n();
   const { c } = useTheme();
