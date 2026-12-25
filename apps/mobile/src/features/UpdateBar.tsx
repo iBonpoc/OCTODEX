@@ -24,11 +24,15 @@ function WebDriver() {
     const seen = () => document.visibilityState === "visible";
     const onVisible = () => seen() && void checkForUpdate("foreground");
     document.addEventListener("visibilitychange", onVisible);
+    // #5358: a tab brought back from the browser's cache keeps the old code and no event but this one is sure to come
+    const onShow = (e: PageTransitionEvent) => e.persisted && void checkForUpdate("restored");
+    window.addEventListener("pageshow", onShow);
     const timer = setInterval(() => {
       if (seen()) void checkForUpdate("timer");
     }, WEB_CHECK_EVERY_MS);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onShow);
       clearInterval(timer);
     };
   }, []);

@@ -12,6 +12,7 @@ import { GroupHairline } from "@/ui/groupedList";
 import { Icon } from "@/ui/primitives";
 import { useScreenScroll } from "@/ui/requiredForm";
 import { useScrollLock } from "@/ui/surfaces";
+import { holdTouchScroll, webTouch } from "@/ui/dragTouch";
 import { finePointer, sortHandleConfig, sortHoldConfig } from "@/ui/pointer";
 import { dragEnd, holdStill, showsHandle } from "./estimate/rowGesture";
 import { rowClip, rowCorners } from "./rowCorners";
@@ -240,6 +241,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
     activeSV.value = "";
     stop();
     lock(false);
+    holdTouchScroll(false);
     held.value = 0;
     lift.value = 0;
     dragY.value = 0;
@@ -373,6 +375,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
         pendingFold.current = null;
         setFolded(null);
         lock(true);
+        holdTouchScroll(true);
         haptics.light();
         held.value = 1;
         // reduced motion: no lift (the frame and the ground still show which row is held)
@@ -442,6 +445,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
         lastT.current = endTy;
         stop();
         lock(false);
+        holdTouchScroll(false);
         const { rows: rs, onDrop: drop, onHold: hold } = latest.current;
         const ty = lastT.current + ((latest.current.scroll?.offset() ?? 0) - startOffset.current) + foldShift.current;
         const r = place(key, ty);
@@ -514,6 +518,9 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
   );
 }
 
+/** iOS Safari: no callout on the hold that lifts a row (the gesture sets it only with its default `touch-action: none`) */
+const NO_CALLOUT = Platform.OS === "web" ? ({ WebkitTouchCallout: "none" } as ViewStyle) : null;
+
 function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; quiet: boolean; look?: ViewStyle; rule: number | null; framed?: boolean; gap?: number; children: ReactNode }) {
   const ctl = useContext(SortCtx)!;
   const { c } = useTheme();
@@ -566,7 +573,11 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
   });
   // the body of a row: a mouse / pen starts after a move of `dragStart`, a finger only after a hold (else the page's scroll is lost)
   const cfg = useMemo(() => sortHoldConfig(finePointer()), []);
+  // #5358: the web — a finger on the row's body still scrolls the page (the gesture's default `touch-action: none` took the scroll
+  // away); the «≡» keeps «none». A lifted row: `holdTouchScroll`
   const hold = usePanGesture({
+    // @ts-expect-error RNGH takes it (`allowedNativeProps`), its config type does not say so
+    touchAction: webTouch("pan-y"),
     minDistance: cfg.minDistance,
     activateAfterLongPress: cfg.activateAfterLongPress,
     maxPointers: 1,
@@ -664,7 +675,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
     </GestureDetector>
   ) : null;
   const body = (
-    <View style={{ flex: 1 }} testID={`sort-row-${k}`}>
+    <View style={[{ flex: 1 }, NO_CALLOUT]} testID={`sort-row-${k}`}>
       <HandleCtx.Provider value={inHeader && !!handleEl}>
         <HeadCtx.Provider value={setHeadH}>{children}</HeadCtx.Provider>
       </HandleCtx.Provider>
