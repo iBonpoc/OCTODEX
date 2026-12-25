@@ -29281,8 +29281,13 @@ select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 the j
 select tst.fails_like($q$select tst.t801_save('c1', 'white', 9)$q$, '%row-level security%', 'T801 the tech decides nothing');
 select tst.fails_like(tst.t801_new(), '%row-level security%', 'T801 …nor makes a new decision');
 select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
--- taken off the visit: not his job any more
-reset role; select tst.co_as('801', '11');
+-- taken off the visit (people change before it starts): not his job any more
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'scheduled' where id = tst.co_id('801', '41');
+set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
+select tst.co_as('801', '11');
 update public.visit_assignees set deleted_at = now() where visit_id = tst.co_id('801', '41') and user_id = tst.co_id('801', '13');
 select tst.co_as('801', '13'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech taken off the visit reads nothing');
