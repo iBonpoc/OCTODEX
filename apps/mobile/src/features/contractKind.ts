@@ -129,7 +129,27 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
 }
 
 /** what `creditsAhead` reads */
-export type CreditsDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "creditApplications" | "voidInvoices">;
+export type CreditsDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "creditApplications" | "voidInvoices" | "payments">;
+
+/**
+ * #5406 (spec 82 §15.9а): the money received on the job that its notes may still pay with outside its own bill, and the most a payment of
+ * that bill may give back — the server's app.job_credit_money. Its deposit, stages and final: what their payments still bring (not one in
+ * dispute, not what is on its way back) + the credits that paid them − what the job's notes have paid. A note put on the job's own bill is
+ * in both and says nothing, so the rows of the credits are not needed. `payments` absent — not known: no limit, the server decides.
+ */
+export const jobCreditMoney = (d: JobMoneyIn, jobId: ID | null): number => Math.max(0, jobCreditBalance(d, jobId));
+type JobMoneyIn = Pick<DB, "invoices"> & Pick<Partial<DB>, "payments" | "creditNotes">;
+/** the same not cut at 0 (app.job_credit_balance): below it when the bank took back what a note had already paid with */
+export function jobCreditBalance(d: JobMoneyIn, jobId: ID | null): number {
+  if (!d.payments) return Number.MAX_SAFE_INTEGER;
+  const own = d.invoices.filter((i) => i.jobId === jobId && isContractKind(i.kind) && i.status !== "void");
+  const ids = new Set(own.map((i) => i.id));
+  return sumCents([
+    ...d.payments.filter((p) => ids.has(p.invoiceId) && !p.disputed).map((p) => Math.max(0, p.amountCents - (p.refundPendingCents ?? 0))),
+    ...own.map((i) => i.creditedCents ?? 0),
+    ...(d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => -n.appliedCents),
+  ]);
+}
 
 /**
  * #5161 part 4: the client's credit notes as they will be once the server has answered what waits on this phone. In the cloud the phone never
@@ -152,8 +172,14 @@ export function creditsAhead(d: CreditsDb): { creditNotes: CreditNote[]; creditA
   if (back.length) creditApplications = creditApplications.filter((a) => !dead.has(a.invoiceId));
   for (const a of back) move(a.creditNoteId, -a.amountCents);
   const waiting = d.invoices.filter((i) => (i.creditHereCents ?? 0) > 0).sort((a, b) => (a.sentAt ?? "").localeCompare(b.sentAt ?? ""));
+  // #5406: within the jobs' money at that moment — what the invoices after this one take is not theirs yet
+  const later = new Map(waiting.map((i) => [i.id, i.creditHereCents!]));
   for (const i of waiting) {
-    for (const x of nextInvoiceDeduct(creditNotes.filter((n) => n.customerId === i.customerId), i.jobId, i.creditHereCents!)) {
+    const invoices = d.invoices.map((x) => (later.has(x.id) ? { ...x, creditedCents: sumCents([x.creditedCents ?? 0, -later.get(x.id)!]) } : x));
+    const now = creditNotes;
+    later.delete(i.id);
+    const limit = { separate: !isContractKind(i.kind), moneyOf: (job: ID | null) => jobCreditMoney({ invoices, payments: d.payments, creditNotes: now }, job) };
+    for (const x of nextInvoiceDeduct(creditNotes.filter((n) => n.customerId === i.customerId), i.jobId, i.creditHereCents!, limit)) {
       move(x.id, x.cents);
       creditApplications = [...creditApplications, { id: `ahead-${i.id}-${x.id}`, creditNoteId: x.id, invoiceId: i.id, amountCents: x.cents, createdAt: i.sentAt ?? "" }];
     }
