@@ -60,6 +60,7 @@ export default function JobMaterials() {
     const came = rowReceived(db, r);
     const over = rowOver(r);
     const lines = [
+      ...(r.two?.by ? [{ text: t(r.two.by === "order" ? "stock90.takenByOrder" : "stock90.takenByMeasured", { other: `${r.two[r.two.by === "order" ? "measured" : "order"]} ${unit}` }), icon: "check" as const, wrap: true, testID: `mat-taken-${r.item.id}` }] : []),
       ...(came ? [{ text: came.all ? t("stock90.cameAll") : t("stock90.cameOf", { got: came.got, of: `${came.of} ${unit}` }), icon: "check" as const, testID: `mat-came-${r.item.id}` }] : []),
       ...(over ? [{ text: t("stock90.over", { ordered: `${r.ordered} ${unit}`, need: `${rowWanted(r)} ${unit}`, over: `${over} ${unit}` }), icon: "warn" as const, wrap: true, testID: `mat-over-${r.item.id}` }] : []),
       // with «лишних» the quantities are said there: without a number of an order there is nothing to add
@@ -68,6 +69,8 @@ export default function JobMaterials() {
     ];
     const extraStatus = !r.ready
       ? { status: "warn" as const, label: t("stock90.checkShort") }
+      : r.two && !r.two.by && !r.skipped
+        ? { status: "warn" as const, label: t("stock90.twoShort") }
       : behind
         ? { status: "warn" as const, label: behind.now === "0" ? t("stock90.behindNone", { qty: `${behind.qty}` }) : t("stock90.behindShort", { qty: `${behind.qty}`, now: `${behind.now}` }) }
         : rowNoColor(r) && !r.skipped
@@ -86,6 +89,7 @@ export default function JobMaterials() {
         subtitle={rowOver(r) || (figure && r.ready && r.order === r.need) || (!figure && r.inOrders.length && Number(r.ordered) === Number(r.need)) ? undefined : t("stock90.need", { qty: `${r.need} ${r.item.unit}` })}
         lines={lines}
         extraStatus={extraStatus}
+        verb={otherNumber(r)}
         cols={figure && r.ready ? [{ label: t("stock90.toOrder"), value: `${r.order} ${r.item.unit}` }] : undefined}
         whole
         chevron
@@ -111,6 +115,20 @@ export default function JobMaterials() {
     const res = store.setJobMaterial(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, { skipped: false });
     if (res.ok) toast.show(t("stock90.returned", { name: rowName(r) }), res.undo);
     else toast.show(t("stock90.cannot"), undefined, "keep");
+  };
+  // #5318: the other of the two numbers, after one was chosen
+  const otherNumber = (r: JobMaterialRow) => {
+    if (!r.two?.by || r.skipped || readOnly || !canEditOrders(role)) return undefined;
+    const by = r.two.by === "order" ? "measured" : "order";
+    return {
+      label: t(by === "order" ? "stock90.byOrder" : "stock90.byMeasured", { qty: `${r.two[by]} ${r.item.unit}` }),
+      testID: `mat-other-${r.item.id}`,
+      onPress: () => {
+        const res = store.answerNeed(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, by);
+        if (res.ok) toast.show(t("stock90.chosen", { name: rowName(r) }), res.undo);
+        else toast.show(t("stock90.cannot"), undefined, "keep");
+      },
+    };
   };
   // everything is sent: said, with the way to every order
   const allOrdered = !block && !!sent.length && rows.length > 0 && !toOrder.length && ordered.length > 0;

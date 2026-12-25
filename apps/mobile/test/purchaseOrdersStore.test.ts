@@ -74,6 +74,7 @@ type Value = {
   answerEarlierOrders: (jobId: string, what: { catalogItemId: string }, qty: string) => { ok: boolean; reason?: string };
   jobOrderPlan: (jobId: string) => { behind: { orderId: string; lineId: string; now: string }[]; rows: { ready: boolean; order: string }[] };
   savePurchaseOrder: (o: PurchaseOrder, basket?: string[]) => () => void;
+  answerNeed: (jobId: string, what: { catalogItemId: string }, by: "order" | "measured") => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   setJobMaterial: (jobId: string, what: { catalogItemId: string }, d: { ownQty?: string; skipped?: boolean }) => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   sendPurchaseOrder: (id: string) => boolean;
   cancelPurchaseOrder: (id: string) => void;

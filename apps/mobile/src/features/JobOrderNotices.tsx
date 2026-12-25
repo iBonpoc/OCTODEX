@@ -7,7 +7,7 @@ import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n } from "@/i18n";
 import type { JobOrderPlan } from "@/features/jobOrderPlan";
-import { rowNoColor, type MaterialsBlock } from "@/features/jobMaterialsView";
+import { rowName, rowNoColor, type MaterialsBlock } from "@/features/jobMaterialsView";
 import { Banner } from "@/ui/banner";
 import { useDraftToast } from "@/features/useDraftToast";
 
@@ -23,6 +23,13 @@ export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: J
   if (block === "job_closed") return <Banner tone="info" testID="mat-job-closed" title={t("stock90.closed")} hint={t("stock90.closedHint")} />;
   if (block === "need_unknown") return <Banner tone="warn" testID="mat-unknown" title={t("stock90.unknown")} hint={t("stock90.unknownHint")} action={toEstimate} />;
   const waits = plan.rows.filter((r) => !r.ready && !r.skipped);
+  // #5318: an approved change order and the drawing do not agree, nobody said which counts
+  const two = plan.rows.filter((r) => r.two && !r.two.by && !r.skipped);
+  const answer = (r: (typeof two)[number], by: "order" | "measured") => {
+    const res = store.answerNeed(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, by);
+    if (res.ok) toast.show(t("stock90.chosen", { name: rowName(r) }), res.undo);
+    else toast.show(t("stock90.cannot"), undefined, "keep");
+  };
   const noColor = plan.rows.filter((r) => rowNoColor(r) && !r.skipped);
   const nameOf = (id: string | undefined) => (db.suppliers ?? []).find((s) => s.id === id)?.name ?? t("po.noSupplier");
   const move = (orderId: string, lineId: string) => {
@@ -35,8 +42,19 @@ export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: J
       {waits.length ? (
         <Banner tone="warn" testID="mat-waits" title={t("stock90.waits", { n: waits.length })} hint={t("stock90.checkHint")} action={{ label: t("stock90.answer"), onPress: () => onRow(waits[0]!.key) }} />
       ) : null}
+      {two.map((r) => (
+        <Banner
+          key={r.key}
+          tone="warn"
+          testID={`mat-two-${r.item.id}`}
+          title={t("stock90.two", { order: `${r.two!.order} ${r.item.unit}`, measured: `${r.two!.measured} ${r.item.unit}` })}
+          hint={t("stock90.twoHint", { name: rowName(r) })}
+          action={{ label: t("stock90.pickOrder"), onPress: () => answer(r, "order") }}
+          dismiss={{ label: t("stock90.pickMeasured"), onPress: () => answer(r, "measured") }}
+        />
+      ))}
       {noColor.length ? <Banner tone="warn" testID="mat-color" title={t("stock90.noColorN", { n: noColor.length })} hint={t(job.estimateId ? "stock90.noColorHint" : "stock90.noColorHintJob")} action={toEstimate} /> : null}
-      {plan.unreadable.length ? <Banner tone="warn" testID="mat-unreadable" title={t("stock90.unreadable", { name: plan.unreadable.join(", ") })} hint={t("stock90.unreadableHint")} action={toEstimate} /> : null}
+      {plan.unreadable.length ? <Banner tone="warn" testID="mat-unreadable" title={t("stock90.unreadable", { name: plan.unreadable.join(", ") })} hint={t("stock90.unreadableHint")} action={toEstimate} dismiss={job.estimateId ? { label: t("stock90.openJob"), onPress: () => router.push(`/job/${job.id}`) } : undefined} /> : null}
       {plan.noVariant.map((x) => (
         <Banner key={x.lineId} tone="warn" testID="mat-line-color" title={t("stock90.draftNoColor", { name: x.name })} hint={t("stock90.draftNoColorHint")} action={{ label: t("stock90.openOrder"), onPress: () => openOrder(x.orderId) }} />
       ))}

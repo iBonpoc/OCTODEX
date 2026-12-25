@@ -183,6 +183,7 @@ export default function PurchaseOrderScreen() {
     ? { label: t("stock90.openEstimate"), onPress: () => router.push(`/estimate/${job.estimateId}`) }
     : { label: t("stock90.openJob"), onPress: () => router.push(`/job/${o.jobId}`) };
   const waits = draftOfJob ? plan.rows.filter((r) => !r.ready && !r.skipped) : [];
+  const twoNumbers = draftOfJob && plan ? plan.rows.filter((r) => r.two && !r.two.by && !r.skipped && o.lines.some((l) => l.catalogItemId === r.item.id)) : [];
   // #5318: the draft is not what the job needs now (changed on another device, the server refused the app's own change — `recount`, or the
   // measurement moved while it is open): said, with «Пересчитать»; nothing is sent over it
   const stale = draftOfJob && !block && plan.change.some((x) => x.order.id === o.id);
@@ -489,7 +490,10 @@ export default function PurchaseOrderScreen() {
           <Banner tone="info" testID="po-spare" title={t("stock90.spare")} hint={t("stock90.spareHintHere")} action={{ label: t("po.cancel"), onPress: () => setAskCancel(true) }} />
         ) : null}
         {draftOfJob && plan.unreadable.length ? (
-          <Banner tone="warn" testID="po-unreadable" title={t("stock90.unreadable", { name: plan.unreadable.join(", ") })} hint={t("stock90.unreadableHint")} action={toSource} />
+          <Banner tone="warn" testID="po-unreadable" title={t("stock90.unreadable", { name: plan.unreadable.join(", ") })} hint={t("stock90.unreadableHint")} action={toSource} dismiss={job?.estimateId ? { label: t("stock90.openJob"), onPress: () => router.push(`/job/${job.id}`) } : undefined} />
+        ) : null}
+        {job && twoNumbers.length ? (
+          <Banner tone="warn" testID="po-two" title={t("stock90.twoN", { n: twoNumbers.length })} hint={t("stock90.twoNHint")} action={{ label: t("stock90.openMaterials"), onPress: () => router.push(`/job/plan?jobId=${job.id}`) }} />
         ) : null}
         {waits.length ? (
           <Banner tone="warn" testID="po-waits" title={t("stock90.waits", { n: waits.length })} hint={t("stock90.checkHint")} action={{ label: t("stock90.answer"), onPress: () => openMaterial(waits[0]!.key) }} />
