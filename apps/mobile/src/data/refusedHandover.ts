@@ -38,11 +38,15 @@ export function heldBack(item: OwnedItem, cards: RejectedOp[]): OwnedItem {
   madeCards.set(item.id, cards);
   return recased(item, item.op.k[0]!.toUpperCase() + item.op.k.slice(1));
 }
-/** after a restart: the time is when the change was made — the refusal's own is not known */
+/** after a restart: dated now, once — the refusal's own time is not known, and a change made long ago must not be 30 days old unseen */
 function cardAgain(o: OwnedItem): RejectedOp[] {
-  const card = rejectedOf(recased(o, o.op.k[0]!.toLowerCase() + o.op.k.slice(1)), o.error ?? "", Date.parse(o.at) || 0, null);
-  return card ? [card] : [];
+  const card = rejectedOf(recased(o, o.op.k[0]!.toLowerCase() + o.op.k.slice(1)), o.error ?? "", Date.now(), null);
+  const cards = card ? [card] : [];
+  madeCards.set(o.id, cards);
+  return cards;
 }
+/** the op is held back only when it is shorter than its card: a signature's drawing is not kept for nothing */
+export const holdsShorter = (item: OwnedItem, waits: OwnedItem): boolean => JSON.stringify(item).length < JSON.stringify(waits).length;
 
 const cardsIn = (o: OwnedItem): RejectedOp[] => {
   if (isHeldBack(o)) return madeCards.get(o.id) ?? cardAgain(o);

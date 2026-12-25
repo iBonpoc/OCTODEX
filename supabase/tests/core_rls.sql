@@ -4474,6 +4474,8 @@ select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a480000
 :as_new48
 select tst.ok((select count(*) from public.companies where id = 'ca000000-0000-0000-0000-000000000000') = 0, 'disabled: no company');
 select tst.ok((select count(*) from public.customers) = 0, 'disabled: no clients');
+-- #5387: the phone clears what is left of the company only when the server says so by this row
+select tst.ok((select status = 'disabled' from public.memberships where user_id = 'a4800000-0000-4000-8000-000000000001' and company_id = 'ca000000-0000-0000-0000-000000000000'), 'disabled: still reads his own membership row');
 :as_owner_a
 select tst.ok((select status = 'disabled' and suspended_at is not null from public.memberships where user_id = 'a4800000-0000-4000-8000-000000000001'), 'disabled with its time, the row stays');
 select public.set_member_status('ca000000-0000-0000-0000-000000000000', 'a4800000-0000-4000-8000-000000000001', 'active');

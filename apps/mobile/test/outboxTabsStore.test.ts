@@ -17,6 +17,8 @@ const area = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: stri
 let writes = 0;
 /** the windows whose writes of the outbox the device refuses (full storage) */
 const refuseOutbox = new Set<number>();
+/** …and of the list of refused changes */
+const refuseCards = new Set<number>();
 
 /** the browser's lock manager of the site: one holder of a name; `ifAvailable` — null at once when it is held */
 const held = new Set<string>();
@@ -70,7 +72,7 @@ async function openWindow(): Promise<Win> {
     default: {
       getItem: async (k: string) => storage.get(k) ?? null,
       setItem: async (k: string, v: string) => {
-        if (k === "octo.outbox.v1" && refuseOutbox.has(n)) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+        if ((k === "octo.outbox.v1" && refuseOutbox.has(n)) || (k === "octo.cloud.v1.rejected" && refuseCards.has(n))) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
         writes++;
         const was = storage.get(k);
         storage.set(k, v);
@@ -134,6 +136,7 @@ beforeEach(() => {
   storage.clear();
   held.clear();
   refuseOutbox.clear();
+  refuseCards.clear();
   server.sends.length = 0;
   server.loads = 0;
   writes = 0;
@@ -351,6 +354,28 @@ describe("unit:outboxTabsStore — two windows, one outbox (#4367)", () => {
     server.sends[0]!.d.reject(Object.assign(new Error("no"), { status: 400, code: "22023" }));
     for (let i = 0; i < 3; i++) await tick();
     expect(server.sends).toHaveLength(1);
+  });
+  it("#5387: the mark «sent» of a refused payment never takes its card out of the queue: room again — the card lands", { timeout: 30_000 }, async () => {
+    const pay = { ...op("p"), op: { k: "payment.record", id: "00000000-0000-4000-8000-000000000005", invoiceId: "00000000-0000-4000-8000-000000000006", customerId: "c", amountCents: 100, method: "cash" }, tries: 4 };
+    storage.set("octo.outbox.v1", JSON.stringify([pay, op("n")]));
+    await openWindow();
+    await settleAll();
+    await tick();
+    refuseOutbox.add(0);
+    refuseCards.add(0);
+    server.sends[0]!.d.reject(Object.assign(new Error("no"), { status: 400, code: "22023" }));
+    await tick();
+    expect(JSON.parse(storage.get("octo.outbox.sending.v1")!).sent).toContain("p");
+    await tick();
+    server.sends[1]!.d.resolve(); // the next round went: it is where what the mark names leaves the queue
+    await tick();
+    refuseOutbox.clear();
+    refuseCards.clear();
+    await tick(3300);
+    await tick();
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected") ?? "[]")).toHaveLength(1);
+    expect(device()).toEqual([]);
+    expect(server.sends.map((x) => x.op.k)).toEqual(["payment.record", "lead.update"]);
   });
   it("the sender's outbox write refused (full storage): the other window never sends the op again (review of #4422 №1)", { timeout: 20_000 }, async () => {
     storage.set("octo.outbox.v1", JSON.stringify([op("o1")]));

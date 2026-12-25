@@ -54,7 +54,7 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import { countRejected, SIGNOUT_CARDS_KEY, SIGNOUT_DRAFTS_KEY, wipeAfterSignOut } from "../src/cloud/signOutWipe";
-import { cardsWaiting, heldBack, isRefused, refusedItem } from "../src/data/refusedHandover";
+import { cardsWaiting, heldBack, holdsShorter, isRefused, refusedItem } from "../src/data/refusedHandover";
 import { forgetRejected, forgetSharedOps, mineOf, unsentKept, unsentOf, type OwnedItem } from "../src/data/outboxOwner";
 import { sendableOf } from "../src/data/outboxParked";
 import { nextToSend } from "../src/data/outboxDeps";
@@ -62,7 +62,7 @@ import type { RejectedOp } from "../src/data/outboxRejected";
 import type { DB } from "../src/data/types";
 
 type Card = RejectedOp;
-type Value = { mode: string; rejectedOps: Card[]; queue: { id: string }[]; unsentAll: number; notSavedOnDevice: boolean; dismissRejected: (id: string) => () => unknown };
+type Value = { db: DB; addNote: (n: { subjectType: "customer"; subjectId: string; body: string; visibility: "team" }) => unknown; mode: string; rejectedOps: Card[]; queue: { id: string }[]; unsentAll: number; notSavedOnDevice: boolean; dismissRejected: (id: string) => () => unknown };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
 const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -224,7 +224,7 @@ describe("unit:refusedHandover — the card and the queue", () => {
   });
 
   it("С5: no room even for the card in the queue, a new lead: what was typed stays on the device, not sent; after a restart the card again", { timeout: 40_000 }, async () => {
-    put(last("a", lead(1, "Ann")));
+    put({ ...last("a", lead(1, "Ann")), at: "2020-01-01T00:00:00.000Z" });
     const r = await open();
     room = used();
     await tick();
@@ -238,6 +238,26 @@ describe("unit:refusedHandover — the card and the queue", () => {
     expect(cardsOnDisk()).toHaveLength(1);
     expect(queueOnDisk()).toEqual([]);
     expect(sends).toHaveLength(1);
+  });
+
+  it("С7: a full device and another change only in memory: the payment is held back where it lies, its card is not lost", { timeout: 40_000 }, async () => {
+    const pay = last("p", { k: "payment.record", id: L(5), invoiceId: L(6), customerId: L(7), amountCents: 5000, method: "cash" });
+    put(pay);
+    const r = await open();
+    room = used();
+    // made after the device got full: it is in memory only
+    valueOf(r).addNote({ subjectType: "customer", subjectId: L(7), body: "Typed on a full device ".repeat(20), visibility: "team" });
+    await tick();
+    expect(sends.filter((x) => x.k === "payment.record")).toHaveLength(1);
+    expect(storage.get(OUT)).toContain("Payment.record");
+    expect(storage.get(OUT)).not.toContain("payment.record");
+    await tick();
+    expect(valueOf(r).rejectedOps.some((c) => c.kind === "payment.record")).toBe(true);
+    kill();
+    const again = await open();
+    await tick();
+    expect(sends.filter((x) => x.k === "payment.record")).toHaveLength(1);
+    expect(valueOf(again).rejectedOps.map((c) => c.kind)).toContain("payment.record");
   });
 
   it("С7: a payment's card kept only in memory lands once there is room", { timeout: 30_000 }, async () => {
@@ -377,6 +397,11 @@ describe("unit:refusedHandover — a card waiting in the queue is not a change",
     expect(cardsWaiting([h]).map((c) => c.id)).toEqual(["x1"]);
     const { applyOp } = await vi.importActual<{ applyOp: (o: unknown, c: string, u: string) => Promise<unknown> }>("../src/cloud/ops");
     await expect(applyOp(h.op, "c1", "u1")).rejects.toMatchObject({ name: "UnknownOpError" });
+  });
+  it("a signature's drawing is longer than its card: the op is not held back for it", () => {
+    const sign = last("s", { k: "estimate.approve", id: L(8), svg: "M0 0".repeat(500) });
+    expect(holdsShorter(sign, refusedItem("s", [card("x1")]))).toBe(false);
+    expect(holdsShorter(last("p", { k: "visit.pay", id: L(5) }), refusedItem("p", [card("x1")]))).toBe(true);
   });
   it("С9: only cards in the queue: it is written empty, not removed (an open window would drop the changes it holds)", async () => {
     put(w);

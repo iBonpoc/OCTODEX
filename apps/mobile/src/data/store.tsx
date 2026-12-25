@@ -84,6 +84,17 @@ import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, cli
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 /** #5387: how often a card the device refused is written again */
 const LAND_AGAIN_MS = 3000;
+/** #5387: the refused ops in the queue the device holds → as nobody sends them; nothing else of it changes */
+async function holdOnDevice(inPlace: ReadonlyMap<string, OwnedItem>, still: () => boolean): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(OUTBOX_KEY);
+    const there = parseOutbox(raw);
+    const next = there.map((x) => (isRefused(x) ? x : (inPlace.get(x.id) ?? x)));
+    if (still() && next.some((x, i) => x !== there[i])) await AsyncStorage.setItem(OUTBOX_KEY, JSON.stringify(next));
+  } catch {
+    // not even this: noteSent keeps another window from it
+  }
+}
 /** money, and a signature: a second try could do it twice */
 const onceOnly = (o: OwnedItem) => isMoneyOp(o, MONEY_KINDS) || /\.(approve|sign|countersign)$/.test(o.op.k);
 const PUBLISH_WAIT_MS = 12_000;
@@ -96,12 +107,12 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { cardsWaiting, hasCard, heldBack, isRefused, refusedItem, withoutCards, withWaiting } from "./refusedHandover";
+import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting } from "./refusedHandover";
 import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
+import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, parseOutbox, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -1411,8 +1422,10 @@ export function StoreProvider({
     outboxTabs.pull();
     // sent by a window whose outbox write the device refused (full): gone here too, never sent again (review of #4422 №1)
     const owed = sentOwed();
-    if (owed.length && outboxRef.current.some((x) => owed.includes(x.id))) {
-      outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
+    // #5387: a refused one held back is not sent anyway — it is the only copy of its card
+    const wasSent = (x: OwnedItem) => owed.includes(x.id) && !isRefused(x);
+    if (owed.length && outboxRef.current.some(wasSent)) {
+      outboxRef.current = outboxRef.current.filter((x) => !wasSent(x));
       setOutbox(outboxRef.current);
     }
     // #808: the card of a module whose changes wait says how many wait now (one made after the refusal waits with them)
@@ -1778,13 +1791,23 @@ export function StoreProvider({
     // #5387: no room for the cards of what was just refused: the ops themselves, as nobody sends them (refusedHandover.heldBack)
     const short = written ? [] : outboxRef.current.flatMap((x) => refusedOps.current.get(x.id) ?? []);
     if (short.length) {
+      const inPlace = new Map<string, OwnedItem>();
       outboxRef.current = outboxRef.current.map((x) => {
         const r = refusedOps.current.get(x.id);
-        return r ? heldBack(r.item, r.cards) : x;
+        if (!r) return x;
+        const held = holdsShorter(r.item, x) ? heldBack(r.item, r.cards) : x;
+        inPlace.set(r.item.id, held);
+        return held;
       });
       setOutbox(outboxRef.current);
       written = await outboxTabs.commit(outboxRef.current);
       if (stale(gen)) return;
+      // the queue still does not fit (another change made meanwhile): only the refused ones are changed in what the device holds — not longer
+      if (!written) {
+        await holdOnDevice(inPlace, () => !stale(gen));
+        if (stale(gen)) return;
+        setOutbox((prev) => (outboxRef.current = [...prev])); // the whole queue again, over it
+      }
     }
     refusedOps.current.clear();
     // not even that: another window must not send a refused payment or signature again. The rest it may: refused again, and what was typed

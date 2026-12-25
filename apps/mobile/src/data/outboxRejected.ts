@@ -327,7 +327,7 @@ const ID_IN = /[0-9a-f]{8}-[0-9a-f]{4}-/i;
 const OWN_CARD: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["job.create", "property.save", "note.add", "note.update", "task.save", "calendarEvent.save", "estimate.add"]);
 /** the id of what the op writes; a module's changes are told together */
 const ownId = (op: Op): string | undefined =>
-  op.k === "module.op" ? undefined : ([...createdBy(op)][0] ?? ("id" in op && typeof op.id === "string" ? op.id : undefined));
+  op.k === "module.op" ? undefined : ([...createdBy(op)][0] ?? ("id" in op && typeof op.id === "string" ? op.id : op.k === "calendarEvent.save" ? op.event.id : undefined));
 function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): RejectedOp | null {
   if (quiet(op)) return null;
   const href = changeHref(op);
