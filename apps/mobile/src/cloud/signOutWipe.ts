@@ -190,20 +190,22 @@ async function eraseRejected(s: WipeStore, me: string, until: number, companies?
   return waited + list.length - kept.length + (await dropRejectedCopies(s, me, companies));
 }
 
-/** #5387: the kept copies of an unreadable list, and whom each names: seen only by the owners written in it */
-async function rejectedCopies(s: WipeStore): Promise<{ key: string; users: string[]; companies: string[] }[]> {
-  const out: { key: string; users: string[]; companies: string[] }[] = [];
+/** #5387: the kept copies of an unreadable list that name nobody but `me`, and the companies in each (seen only by the owners written in it).
+ *  One that cannot be read, or is cut in the middle of an owner, may be another person's: left out */
+async function myRejectedCopies(s: WipeStore, me: string): Promise<{ key: string; companies: string[] }[]> {
+  const out: { key: string; companies: string[] }[] = [];
   for (const key of (await s.getAllKeys()).filter((x) => x.startsWith(`${BROKEN_PREFIX}${REJECTED_KEY}.`))) {
-    const raw = (await s.getItem(key)) ?? "";
-    const named = (re: RegExp) => [...raw.matchAll(re)].map((m) => m[1]!);
-    out.push({ key, users: named(/"userId"\s*:\s*"([^"]*)"/g), companies: named(/"companyId"\s*:\s*"([^"]*)"/g) });
+    const raw = await s.getItem(key).catch(() => null);
+    if (raw === null) continue;
+    const users = [...raw.matchAll(/"userId"(?:\s*:\s*"([^"]*)")?/g)].map((m) => m[1]);
+    if (users.every((u) => u === me)) out.push({ key, companies: [...raw.matchAll(/"companyId"\s*:\s*"([^"]*)"/g)].map((m) => m[1]!) });
   }
   return out;
 }
-/** one that names another person stays (never someone else's); with `companies` — one that names another company, or none, too */
+/** with `companies` — one that names another company, or none, stays */
 async function dropRejectedCopies(s: WipeStore, me: string, companies?: ReadonlySet<string>): Promise<number> {
-  const gone = (await rejectedCopies(s))
-    .filter((x) => x.users.every((u) => u === me) && (!companies || (x.companies.length > 0 && x.companies.every((c) => companies.has(c)))))
+  const gone = (await myRejectedCopies(s, me))
+    .filter((x) => !companies || (x.companies.length > 0 && x.companies.every((c) => companies.has(c))))
     .map((x) => x.key);
   if (gone.length) await s.multiRemove(gone);
   return gone.length;
@@ -305,7 +307,8 @@ async function draftKeys(s: WipeStore, me: string): Promise<{ key: string; compa
 async function onlyHere(s: WipeStore, me: string, gone: (companyId: string) => boolean): Promise<string[]> {
   const cards = [...parseRejected(await s.getItem(REJECTED_KEY)), ...cardsWaiting(parseOutbox(await s.getItem(OUTBOX_KEY)))];
   const ids = [...(await draftKeys(s, me)).map((x) => x.company), ...cards.flatMap((r) => (r.owner?.userId === me ? [r.owner.companyId] : []))];
-  const copies = (await rejectedCopies(s)).filter((x) => x.users.every((u) => u === me)).flatMap((x) => x.companies);
+  // real ids only: one broken in the copy would fail the question about all of them
+  const copies = (await myRejectedCopies(s, me)).flatMap((x) => x.companies.filter((c) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(c)));
   return [...new Set([...ids, ...copies])].filter(gone);
 }
 async function dropLeft(s: WipeStore, me: string, companies: ReadonlySet<string>): Promise<number> {

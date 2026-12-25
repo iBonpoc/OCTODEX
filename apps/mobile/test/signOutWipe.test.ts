@@ -392,9 +392,22 @@ describe("unit:signOutWipe — #5387: a company the person is no longer in leave
     await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => new Set(x), s, pauseMs: 0 });
     expect([...m.keys()].sort()).toEqual([copy(2), copy(3)]);
     // nothing else of that company is here: the server is asked for the copy's sake too
-    const only = mem({ [copy(1)]: of("c1") });
+    const gone = "00000000-0000-4000-8000-0000000000c1";
+    const only = mem({ [copy(1)]: of(gone) });
     await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => new Set(x), s: only.s, pauseMs: 0 });
     expect([...only.m.keys()]).toEqual([]);
+  });
+  it("a copy with a broken company in it, or one that cannot be read, stops nothing: the server is asked of real ids only, the rest goes", async () => {
+    const copy = (n: number) => `octo.broken.octo.cloud.v1.rejected.${n}`;
+    const asked: string[][] = [];
+    const { m, s } = mem({ [copy(1)]: `[{"owner":{"userId":"${me}","companyId":"c\uFFFD"}},{`, [copy(2)]: "too long to read", "octo.cloud.v1.c1.u1": cache(me), "octo.drafts.v1.c1.u1": "[]" });
+    const getItem = async (k: string) => {
+      if (k === copy(2)) throw new Error("row too big");
+      return s.getItem(k);
+    };
+    await wipeLeftCompanies(me, { signedIn: () => me, active: () => new Set(["c2"]), left: async (x) => (asked.push(x), new Set(x)), s: { ...s, getItem }, pauseMs: 0 });
+    expect(asked).toEqual([["c1"]]);
+    expect([...m.keys()].sort()).toEqual([copy(1), copy(2)]);
   });
   it("no network, an error, or an answer that says nothing of it (an empty list of companies too): nothing of it goes", async () => {
     for (const over of [
@@ -518,6 +531,17 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
     const { m, s } = mem({ ...init, ...chosen });
     await wipeAfterSignOut(me, { ...nobody, s });
     expect([...m.keys()]).toEqual([shared]);
+  });
+  it("#5387: a copy cut in the middle of an owner, or not readable, stays; one that names nobody goes; the wipe still ends", async () => {
+    const now = Date.now();
+    const copy = (n: number) => `octo.broken.${REJ}.${now - n}`;
+    const { m, s } = mem({ [copy(1)]: `[${JSON.stringify(card("a", me))},{"owner":{"userId":"u2`, [copy(2)]: "x", [copy(3)]: "{", [SIGNOUT_WIPE_KEY]: me, ...chosen });
+    const getItem = async (k: string) => {
+      if (k === copy(2)) throw new Error("row too big");
+      return s.getItem(k);
+    };
+    await wipeSignOutIfPending(null, { ...s, getItem });
+    expect([...m.keys()].sort()).toEqual([copy(1), copy(2)].sort());
   });
   it("#5387: a change held back and made a card again after a restart is judged by when it was made, in the queue and on the list", async () => {
     const held = (id: string, at: string, lead: string) => ({ id, op: { k: "Lead.add", id: lead, name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at, tries: 4, owner: { userId: me, companyId: "c1" } });
