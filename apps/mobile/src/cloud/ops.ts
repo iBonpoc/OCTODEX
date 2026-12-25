@@ -10,12 +10,13 @@ import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { cleanName } from "@/features/nameAsk";
 import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
-import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
+import { bySameColumns, poLineToRow, poToRow, withoutSnapshot } from "@/features/purchaseOrderRows";
+import { JOB_MATERIAL_KEY, jobMaterialToRow } from "@/features/jobMaterialRecord";
 import { poContentIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { ExpenseEdit, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
+import type { ExpenseEdit, JobMaterial, Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine, EstimateBase, EstimateClientAt } from "@/data/types";
 import { changesClient } from "@/data/estimateClient";
 import type { DocLang } from "@/i18n/translate";
 import { assigneeToSend, cleanPayText, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
@@ -84,6 +85,9 @@ export type Op =
   | { k: "supplier.tax"; supplierId: string; taxBps: number | null; seenBps: number | null }
   /** spec 37: a purchase order made or changed (header, its lines, the lines taken out) */
   | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[] }
+  // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
+  // one taken back, or older ones the new one takes the place of (their items were merged)
+  | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[] }
   /** spec 37: what came, line by line (public.po_receive) */
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
   /** the company's photo rules, whole (owner, admin) */
@@ -924,6 +928,12 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       return saveEstimateTemplate(op.template, c, { ifNew: op.ifNew, baseRowVersion: op.baseRowVersion, clearCosts: op.clearCosts });
     case "po.save":
       return savePurchaseOrder(op, c, userId, later);
+    // #5318: one statement — the decision and the records it replaces, all or none. On the row's own key: a repeat, or
+    // another phone's decision about the same material, is the same row (the last one wins)
+    case "job.material": {
+      const at = new Date().toISOString();
+      return run(supabase.from("job_materials").upsert([...(op.save ? [jobMaterialToRow(op.save, c)] : []), ...op.gone.map((m) => jobMaterialToRow(m, c, at))], { onConflict: JOB_MATERIAL_KEY }));
+    }
     case "catalog.groupPrice": {
       const { error, status } = await supabase.rpc("catalog_set_group_price", {
         p_item_id: op.itemId, p_price_cents: op.priceCents, p_placeholder: op.placeholder,
@@ -2209,7 +2219,13 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
     // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
     if (!poLinesEditable(o)) return;
     if (o.lines.length) {
-      await run(supabase.from("purchase_order_lines").upsert(o.lines.map((l) => poLineToRow(l, o.id, c)), { onConflict: "id" }));
+      for (const rows of bySameColumns(o.lines.map((l) => poLineToRow(l, o.id, c)))) {
+        const put = (rs: Record<string, unknown>[]) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id" });
+        const r = await put(rows);
+        // #5318: a server before 20261226290000 — the order as before, without the variant and the pack
+        const old = r.error && (r.error.code === "PGRST204" || r.error.code === "42703");
+        await run(old ? put(rows.map(withoutSnapshot)) : Promise.resolve(r));
+      }
     }
     if (op.removedLineIds.length) {
       await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", op.removedLineIds).eq("company_id", c));

@@ -2,6 +2,7 @@
  * Purchase orders (docs/specs/37) between the app and the database rows: what ops.ts writes and repo.ts reads. Pure.
  */
 import { DEFAULT_PO_TAX_PPM, ppmOk } from "@octo/estimating-engine";
+import { variantFits } from "./jobMaterialRecord";
 import type { PoStatus, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 
 const STATUSES: PoStatus[] = ["draft", "sent", "partially_received", "received", "cancelled"];
@@ -32,7 +33,25 @@ export function poLineToRow(l: PurchaseOrderLine, poId: string, companyId: strin
     id: l.id, company_id: companyId, po_id: poId, position: l.position, catalog_item_id: l.catalogItemId || null, name: l.name,
     supplier_sku: l.supplierSku || null, note: l.note || null, bom_qty: l.bomQty || null, qty: Number(l.qty), unit: l.unit,
     check_pack: l.checkPack,
+    // #5318: only what this phone knows — a line from an older build's cache never clears what another phone kept. What the
+    // server's checks would refuse is left out (the order must go; the line then reads «check the earlier order»)
+    ...(l.variant && variantFits(l.variant) ? { variant_attr: l.variant.attr, variant_value: l.variant.value } : {}),
+    ...(l.packSize !== undefined && /^\d{1,9}(\.\d{1,4})?$/.test(l.packSize) && Number(l.packSize) > 0 ? { pack_size: Number(l.packSize) } : {}),
   };
+}
+
+/** #5318: the columns of 20261226290000 — a server before it has none */
+export const PO_LINE_SNAPSHOT = ["variant_attr", "variant_value", "pack_size"] as const;
+export const withoutSnapshot = (row: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(row).filter(([k]) => !(PO_LINE_SNAPSHOT as readonly string[]).includes(k)));
+/** #5318: rows of one upsert must name the same columns: the client fills a column a row does not name with null, and clears it on the server */
+export function bySameColumns(rows: Record<string, unknown>[]): Record<string, unknown>[][] {
+  const by = new Map<string, Record<string, unknown>[]>();
+  for (const r of rows) {
+    const k = Object.keys(r).sort().join();
+    by.set(k, [...(by.get(k) ?? []), r]);
+  }
+  return [...by.values()];
 }
 
 /** the server's rows → the app's orders: lines by order, costs by line (none for who does not see costs) */
@@ -52,6 +71,8 @@ export function posFromRows(orders: Record<string, unknown>[], lines: Record<str
         ...(str(r.note) ? { note: str(r.note) } : {}),
         ...(str(r.bom_qty) ? { bomQty: str(r.bom_qty) } : {}),
         ...(cost !== undefined && Number.isFinite(cost) ? { costCents: cost } : {}),
+        ...(str(r.variant_attr) && str(r.variant_value) ? { variant: { attr: String(r.variant_attr), value: String(r.variant_value) } } : {}),
+        ...(r.pack_size !== null && r.pack_size !== undefined && Number(r.pack_size) > 0 ? { packSize: String(Number(r.pack_size)) } : {}),
       },
     ]);
   }

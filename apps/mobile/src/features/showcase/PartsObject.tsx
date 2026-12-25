@@ -226,6 +226,10 @@ export function PartsObject() {
       <Collapsible testID="showcase-collapsible-count" title={t("ds.proto.done")} count={2} defaultOpen>
         <T v="body" tone="mut">{t("ds.proto.detailsText")}</T>
       </Collapsible>
+      {/* #5146: the heading says a loss — the tone's icon and colour */}
+      <Collapsible testID="showcase-collapsible-bad" tone="bad" title={`${t("est5146.pf.loss", { v: "$200.00" })} · ${t("est5146.pf.margin", { p: "−20" })}`}>
+        <T v="body">{t("ds.proto.detailsText")}</T>
+      </Collapsible>
       {/* #4022: the picture at the heading's right (a page of the drawing in an estimate), 64 × 40; the tap opens the part */}
       <Collapsible
         testID="showcase-collapsible-preview"
