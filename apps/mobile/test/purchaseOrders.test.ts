@@ -164,6 +164,10 @@ describe("unit:purchaseOrders — slot S11g in the registry", () => {
     const off = on(["t37mod"]);
     off.company!.modules!.t37mod = { ...off.company!.modules!.t37mod!, enabled: false };
     expect(known([], true, off)).toBe(false);
+    // off and its data not read: «no parts» is not known either
+    const blind = on(["t37load"]);
+    blind.company!.modules!.t37load = { ...blind.company!.modules!.t37load!, enabled: false };
+    expect([known([], true, blind), known([], false, blind)]).toEqual([false, true]);
   });
 });
 

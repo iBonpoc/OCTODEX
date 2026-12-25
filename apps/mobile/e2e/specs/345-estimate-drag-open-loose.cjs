@@ -43,10 +43,10 @@ exports.run = async (h) => {
   await h.shot("open-moved");
 
   // every line in a section: save, put them into «Roof», open again
-  // optional: #2363 q72 — scrolled down, «Итого» is the capsule; a tap opens the bar with «Готово»
-  // (#2387: a late scroll may fold «Итого» into the capsule right as it is pressed — open it and try again)
+  // optional: #2363 q72 — scrolled down, «Итого» is folded; a tap opens the bar with «Готово»
+  // (#2387: a late scroll may fold «Итого» right as it is pressed — open it and try again)
   for (let i = 0; ; i++) {
-    if (await p.getByTestId("ue-save-capsule").locator("visible=true").count()) await p.getByTestId("ue-save-capsule").click({ timeout: 2000 }).catch(() => {});
+    if (await p.getByTestId("ue-save-total-folded").locator("visible=true").count()) await p.getByTestId("ue-save-total-folded").click({ timeout: 2000 }).catch(() => {});
     try {
       await tid("ue-save").click({ timeout: 2000 });
       break;

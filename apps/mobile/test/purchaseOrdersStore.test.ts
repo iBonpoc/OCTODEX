@@ -375,6 +375,9 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await tick();
     expect(server.sends).toHaveLength(sent);
     valueOf(r).sendPurchaseOrder(mine[0]!.id);
+    await tick();
+    // the queue knows it is the sending, not an edit of a sent order (ops.ts sendOrder)
+    expect(server.sends[server.sends.length - 1]!.op).toMatchObject({ k: "po.save", send: true, order: { status: "sent", revision: 1 } });
     await drain();
     await readNow(r, { ...withNeed("265"), purchaseOrders: orders(r) });
     expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ made: 1, updated: 0 });
