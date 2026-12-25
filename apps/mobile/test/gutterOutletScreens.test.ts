@@ -4,7 +4,7 @@
  * С7: the outlets have a count of their own («O1»), the downspouts count the pipes only — the canvas, the window, the list and the
  *     crew's papers say the same.
  * С8: the canvas — a small mark (`OUTLET` of the radius) with no words inside, «O1» a label beside it; no fittings word over it.
- * С9: the window — «Outlet № 1»; turned into an outlet by hand it is no more `auto` (the program would move or take it away).
+ * С9: the window — «Outlet O1»; turned into an outlet by hand it is no more `auto` (the program would move or take it away).
  * С10: the crew's papers — the list's own rows «O1», the shop sheet's tag «O1» with dashes; the bottom chip counts the pipes only.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -61,11 +61,11 @@ describe("#4160 PR-B: outlet only on the screens", () => {
     expect(OUTLET).toBeLessThan(1);
   });
 
-  it("С9: the window «Outlet № 1»; turned by hand it is no more automatic", () => {
+  it("С9: the window «Outlet O1»; turned by hand it is no more automatic", () => {
     const w = partWindowFor("ds", "part", { n: 1, outlet: true })!;
-    expect(partTitleText(ru, w)).toBe("Outlet № 1");
-    expect(partTitleText(tFor("en"), w)).toBe("Outlet #1");
-    expect(partTitleText(ru, partWindowFor("ds", "part", { n: 2 })!)).toBe("Downspout № 2");
+    expect(partTitleText(ru, w)).toBe("Outlet O1");
+    expect(partTitleText(tFor("en"), w)).toBe("Outlet O1");
+    expect(partTitleText(ru, partWindowFor("ds", "part", { n: 2 })!)).toBe("Downspout D2");
     const auto: Drawing = { ...d, downspouts: d.downspouts.map((x) => (x.id === "a" ? { ...x, auto: true } : x)) };
     const made = setDsAttrs(auto, "a", { outletOnly: true });
     const a = made.downspouts.find((x) => x.id === "a")!;

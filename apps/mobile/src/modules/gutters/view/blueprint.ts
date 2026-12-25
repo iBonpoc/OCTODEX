@@ -6,12 +6,14 @@
  * page: pure data — the core's attached-page shapes (features/docPages, П24.7), drawn by the core on screen and paper.
  * No prices. Sizes are tokens (drawingPrint), colours are print ink names; the storey is a word («эт 2»), never a colour.
  */
+import type { GutterRulesOverride } from "@octo/estimating-engine";
+import { dsLabelFt } from "../canvas/dsLength";
 import { partNos } from "../canvas/partNo";
 import { panelTitles } from "../draw/facade";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
-import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type P } from "../geometry";
+import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
@@ -28,6 +30,9 @@ export interface SheetStamp {
   rough: boolean;
   /** the company's format of lengths (#1092): every length on the sheet is shown in it; feet-inches when not said */
   fmt?: LenFormat;
+  /** #5149: the rules this paper's estimate is counted by — «D5 · 20′» beside each downspout, the estimate's own feet (`dsLabelFt`); {} — the
+   *  defaults; none — not said: no length is ever guessed by rules nobody named */
+  rules?: GutterRulesOverride | null;
 }
 
 export interface Sheet {
@@ -396,11 +401,33 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   const byId = new Map(geo.map((g) => [g.r.id, g]));
   const nos = partNos(d);
   const dsNo = nos.ds;
+  /** «D5 · 20′» — none: this paper says no length (no rules named) or this downspout has none */
+  const dsLen = (s: DrawnDownspout, run: DrawnRun["attrs"], n: number): string | null => {
+    const ft = stamp.rules ? dsLabelFt(s, run, stamp.rules) : 0;
+    return ft > 0 ? t("mod.gutters.dsLen", { n, len: fmtLen(ft * 12, stamp.fmt) }) : null;
+  };
+  const dsPoint = (s: DrawnDownspout, g: (typeof geo)[number]): [number, number] => {
+    const f = Math.min(1, Math.max(0, s.atIn / (runLengthIn(g.r) || 1)));
+    return [g.a[0] + (g.b[0] - g.a[0]) * f, g.a[1] + (g.b[1] - g.a[1]) * f];
+  };
+  const dsMarks = d.downspouts.flatMap((s) => { const g = byId.get(s.runId), p = g && dsPoint(s, g); return p ? [{ id: s.id, p, box: { x0: p[0] - DP.dsR, y0: p[1] - DP.dsR, x1: p[0] + DP.dsR, y1: p[1] + DP.dsR } }] : []; });
+  /** #5149: a word beside its mark, off by its own width: on the house side, then outside, moved along the gutter, then a row farther — on no line, text or
+   *  mark, and nearer to its own mark than to another's; none — no such place */
+  const dsPlace = (id: string, p: [number, number], g: (typeof geo)[number], name: string): [number, number] | null => {
+    const b0 = boxAt(0, 0, name, DP.fontSm), w = b0.x1 - b0.x0, h = b0.y1 - b0.y0;
+    const reach = (v: [number, number]) => Math.abs(v[0]) * (w / 2) + Math.abs(v[1]) * (h / 2);
+    const away = (b: Box, q: [number, number]) => Math.hypot(Math.max(b.x0 - q[0], 0, q[0] - b.x1), Math.max(b.y0 - q[1], 0, q[1] - b.y1));
+    for (const row of [0, 1]) for (const side of [-1, 1]) for (const along of [0, 0.5, -0.5, 1, -1]) {
+      const n = side * (DP.dsR + DP.extGap + reach(g.out) + row * h), m = along * (DP.dsR + DP.extGap + reach(g.u));
+      const c: [number, number] = [p[0] + g.out[0] * n + g.u[0] * m, p[1] + g.out[1] * n + g.u[1] * m], b = boxAt(c[0], c[1], name, DP.fontSm);
+      if (b.x0 >= 0 && b.x1 <= W && free(b) && dsMarks.every((x) => !hit(x.box, b) && (x.id === id || away(b, x.p) > away(b, p)))) return c;
+    }
+    return null;
+  };
   d.downspouts.forEach((s, i) => {
     const g = byId.get(s.runId);
     if (!g) return;
-    const f = Math.min(1, Math.max(0, s.atIn / (runLengthIn(g.r) || 1)));
-    const p: [number, number] = [g.a[0] + (g.b[0] - g.a[0]) * f, g.a[1] + (g.b[1] - g.a[1]) * f];
+    const p = dsPoint(s, g);
     const kind = dsMarkKind(s.shape, s.dsStyle, s.chain);
     const sw = DP.thinW * 1.5;
     // #4160: an outlet only — the same shape, small (`OUTLET` of the mark), no ribs; «O1» beside it, its own count
@@ -425,17 +452,21 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
       items.push({ t: "c", cx: r1(p[0]), cy: r1(p[1]), r: dsR, sw, fill: "paper" });
     }
     // #4159: the canvas's numbers (canvas/partNo.ts)
-    const name = outlet ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : t("mod.gutters.ds", { n: dsNo.get(s.id) ?? i + 1 });
+    const no = dsNo.get(s.id) ?? i + 1, short = outlet ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : t("mod.gutters.ds", { n: no });
+    if (stamp.rules) for (const name of [outlet ? null : dsLen(s, g.r.attrs, no), short]) {
+      const c = name ? dsPlace(s.id, p, g, name) : null;
+      if (c) return label(c[0], c[1], name!, DP.fontSm);
+    }
     const off = dsR + DP.fontSm;
     let q: [number, number] = [p[0] - g.out[0] * off, p[1] - g.out[1] * off];
     for (const along of [0, 1, -1, 2, -2]) {
       const c2: [number, number] = [p[0] - g.out[0] * off + g.u[0] * along * DP.fontSm * 2, p[1] - g.out[1] * off + g.u[1] * along * DP.fontSm * 2];
-      if (free(boxAt(c2[0], c2[1], name, DP.fontSm))) {
+      if (free(boxAt(c2[0], c2[1], short, DP.fontSm))) {
         q = c2;
         break;
       }
     }
-    label(q[0], q[1], name, DP.fontSm);
+    label(q[0], q[1], short, DP.fontSm);
   });
 
   // corners: «outside 90°» inside the angle

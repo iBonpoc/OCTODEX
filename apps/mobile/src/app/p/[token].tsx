@@ -20,7 +20,7 @@ import { ChosenVariant, EstimateView } from "@/features/EstimateView";
 import { ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock } from "@/features/SignBlock";
 import { mainOption, optionTotals, withAddons } from "@/features/estimateDoc";
-import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
+import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf, portalHasPdf } from "@/features/estimatePdf";
 import { companyToday } from "@/features/zone";
 import { Button, ReadOnly, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -294,7 +294,8 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         <T v="body" tone="mut">
           {joinAddress(data.property.address, data.property.city)}
         </T>
-        {data.title ? <T v="body">{data.title}</T> : null}
+        {/* #5381: being updated — the name may be the new version's, which was not sent */}
+        {data.title && data.status !== "draft" ? <T v="body">{data.title}</T> : null}
       </Card>
 
       {data.status === "draft" ? (
@@ -421,7 +422,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
           )}
         </>
       )}
-      {view ? null : (
+      {view || !portalHasPdf(data.status) ? null : (
         <View testID="portal-pdf">
           <Button label={data.status === "approved" ? t("est.portal.downloadSigned") : t("portal.pdf")} icon="invoice" variant="secondary" full onPress={pdf} />
         </View>

@@ -5,8 +5,8 @@
  * - С11а: the downspout's window has «Убрать downspout, оставить outlet»; pressed — the window closes, the downspout is an outlet only
  *   in the store (and no more automatic), the canvas says «O1» beside the small mark and no «D1»;
  * - С11б: the toast «Вернуть» puts the downspout back as it was;
- * - С11в: the outlet's window — «Outlet № 1», under it «Gutter № 1 · K-Style 5″ · без downspout», no elbows, bottom or storey;
- *   the picked outlet's chip «Outlet № 1 · <size>»; «Поставить downspout» — a downspout again («D1» on the canvas).
+ * - С11в: the outlet's window — «Outlet O1», under it «Gutter № 1 · K-Style 5″ · без downspout», no elbows, bottom or storey;
+ *   the picked outlet's chip «Outlet O1 · <size>»; «Поставить downspout» — a downspout again («D1» on the canvas).
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, enableGutters, openDsMenu, dsMore, pressUndo } = require("../gutters.cjs");
@@ -28,7 +28,8 @@ exports.run = async (h) => {
   /** the canvas's words: every one of `has` is there, none of `not` */
   const canvasSays = (has, not, what) => p.waitForFunction(([has, not]) => {
     const ts = [...document.querySelectorAll('[data-testid="draw-svg"] text')].map((t) => (t.textContent || "").trim());
-    return has.every((w) => ts.includes(w)) && !not.some((w) => ts.includes(w));
+    const says = (w) => ts.some((x) => x === w || x.startsWith(`${w} · `)); // («D1 · 10′» in the mark, #5149)
+    return has.every(says) && !not.some(says);
   }, [has, not], { timeout: 5000 }).catch(async () => h.expect(false, `${what} (${JSON.stringify(await svgTexts())})`));
   const textIs = (id, src, what) => p.waitForFunction(([id, src]) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0 && new RegExp(src).test((e.textContent || "").trim())), [id, src], { timeout: 5000 })
     .catch(async () => h.expect(false, `${what} («${await tid(id).first().innerText().catch(() => "?")}»)`));
@@ -81,12 +82,12 @@ exports.run = async (h) => {
   await openWindow();
   await press("attr-outlet-make");
   await dsStored("ds.filter((a) => a.outletOnly === true).length === 1", "С11в: an outlet only again");
-  // the picked outlet's chip (crm-review): «Outlet № 1 · 2×3» — the toast stands in its place for 5 s, then the chip comes back
+  // the picked outlet's chip (crm-review): «Outlet O1 · 2×3» — the toast stands in its place for 5 s, then the chip comes back
   h.expect(await waited(p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 9000 })), "the toast leaves after its 5 s");
-  await textIs("draw-summary", "Outlet №\\s1 · \\d", "С11в: the chip of the picked outlet says «Outlet № 1 · <size>»");
+  await textIs("draw-summary", "Outlet O1 · \\d", "С11в: the chip of the picked outlet says «Outlet O1 · <size>»");
   await h.shot("outlet-chip");
   await openWindow();
-  await textIs(wide ? "attr-title" : "sheet-title", "^Outlet №\\s1$", "С11в: the window is titled «Outlet № 1»");
+  await textIs(wide ? "attr-title" : "sheet-title", "^Outlet O1$", "С11в: the window is titled «Outlet O1»");
   await textIs("attr-ds-on", "^Gutter №\\s1 · K-Style 5″ · без downspout$", "С11в: under the title — «Gutter № 1 · K-Style 5″ · без downspout»");
   for (const id of ["attr-bottom", "attr-ds-story", "attr-also-new"]) h.expect((await tid(id).count()) === 0, `С11в: the outlet's window has no «${id}»`);
   // #3995 (DS §7.5): the words under «Поставить downspout» are the row's own hint — on the words' edge, not under the icon

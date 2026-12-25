@@ -3,7 +3,7 @@
  * И… должно быть понятно, к какому гаттерсу этот даунспот относится»; spec 72 «Номера деталей» С1–С3). Every view.
  * - С1: every gutter on the canvas says its number with its length («№ 1 · …», «№ 2 · …»);
  * - С2: a gutter's window: under its title the line «Gutter № 1 · <length>»;
- * - С3: the window of the downspout on gutter № 2 is titled «Downspout № 2», under it «Gutter № 2 · K-Style 5″ · <length>».
+ * - С3: the window of the downspout on gutter № 2 is titled «Downspout D2», under it «Gutter № 2 · K-Style 5″ · <length>».
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, enableGutters, openDsMenu, dsMore, openProps, winClose } = require("../gutters.cjs");
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   const near = marks.sort((u, v) => Math.abs(u[1] - y2) - Math.abs(v[1] - y2))[0];
   await openDsMenu(p, near);
   if (await tid("attr-ds-more").count()) await dsMore(p);
-  await textIs(wide ? "attr-title" : "sheet-title", "^Downspout №\\s2$", "С3: the window is titled «Downspout № 2»");
+  await textIs(wide ? "attr-title" : "sheet-title", "^Downspout D2$", "С3: the window is titled «Downspout D2»");
   await textIs("attr-ds-on", "^Gutter №\\s2 · K-Style 5″ · \\d", "С3: under the title — «Gutter № 2 · K-Style 5″ · <length>»");
   await h.shot("ds-window");
 };

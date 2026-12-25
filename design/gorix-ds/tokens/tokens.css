@@ -491,9 +491,13 @@
   --c-status-neutral-on: #17181B;
   --c-drawing-node: #111215;
   --c-drawing-story-0: #0B6290;
-  --c-drawing-story-1: #A0327A;
-  --c-drawing-story-2: #7A3DB8;
-  --c-drawing-story-3: #0B6E50;
+  --c-drawing-story-1: #A81E6C;
+  --c-drawing-story-2: #5B3FD6;
+  --c-drawing-story-3: #401E0B;
+  --c-drawing-part-ds: #1F5A12;
+  --c-drawing-part-fitting: #111215;
+  --c-drawing-part-guard: #111215;
+  --c-drawing-part-remove: #42454B;
   --c-tape-value: #B10011;
   color-scheme: light;
 }
@@ -556,9 +560,13 @@
     --c-status-neutral-on: #EEEFF1;
     --c-drawing-node: #F4F5F7;
     --c-drawing-story-0: #7FD4FF;
-    --c-drawing-story-1: #FF8FD0;
-    --c-drawing-story-2: #D59BFF;
-    --c-drawing-story-3: #7CEBC6;
+    --c-drawing-story-1: #FF90C6;
+    --c-drawing-story-2: #C0A2FE;
+    --c-drawing-story-3: #F0D2BC;
+    --c-drawing-part-ds: #8FE86A;
+    --c-drawing-part-fitting: #F4F5F7;
+    --c-drawing-part-guard: #F4F5F7;
+    --c-drawing-part-remove: #B3B6BE;
     --c-tape-value: #FF817A;
     color-scheme: dark;
   }
@@ -621,9 +629,13 @@
   --c-status-neutral-on: #EEEFF1;
   --c-drawing-node: #F4F5F7;
   --c-drawing-story-0: #7FD4FF;
-  --c-drawing-story-1: #FF8FD0;
-  --c-drawing-story-2: #D59BFF;
-  --c-drawing-story-3: #7CEBC6;
+  --c-drawing-story-1: #FF90C6;
+  --c-drawing-story-2: #C0A2FE;
+  --c-drawing-story-3: #F0D2BC;
+  --c-drawing-part-ds: #8FE86A;
+  --c-drawing-part-fitting: #F4F5F7;
+  --c-drawing-part-guard: #F4F5F7;
+  --c-drawing-part-remove: #B3B6BE;
   --c-tape-value: #FF817A;
   color-scheme: dark;
 }

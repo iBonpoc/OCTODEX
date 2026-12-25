@@ -58,7 +58,7 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
   // the drawing as on paper (#739), in the client's language: the estimate's page on /p/ and in its PDF (S6g, #705); one sheet for
   // the phone (/p/) and the paper: built for the narrow one (pageW), the PDF scales it up
   const page = drawing.runs.length
-    ? sheetPage(pageIdOf(m.id), tc("mod.gutters.pdf.title"), blueprint(drawing, tc, { company: company.name, address: where, date: today, rough: m.accuracy !== "tape", fmt }, DP.pageW))
+    ? sheetPage(pageIdOf(m.id), tc("mod.gutters.pdf.title"), blueprint(drawing, tc, { company: company.name, address: where, date: today, rough: m.accuracy !== "tape", fmt, rules: toRulesOverride(settings) }, DP.pageW))
     : undefined;
   // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
   const appendix = readUse(settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tc, ps, fmt) ?? null : null;

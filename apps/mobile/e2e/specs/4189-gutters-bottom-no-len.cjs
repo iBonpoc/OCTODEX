@@ -1,7 +1,7 @@
 /**
  * e2e 4189 — a Drain with no length (a drawing before #4193): the estimate has no drain at all (spec 79 §5.6, С17, С20). #4191: a Flex
  * extension is one piece (founder 12.12) — with no length it is in the estimate, nothing said (the last block).
- * - «Проверка чертежа»: the group «Смета» (was «Цены») — «Drain без длины» · «Downspout № 1 · Gutter № 1» · «В смете — нет»,
+ * - «Проверка чертежа»: the group «Смета» (was «Цены») — «Drain без длины» · «Downspout D1 · Gutter № 1» · «В смете — нет»,
  *   no «Оставить так»; counted by «Проверить N»;
  * - a press: the sheet closes, the downspout is picked and its window opens with the field «Длина Drain, ft»; 6 typed and
  *   «Сохранить» → 72″ in the store, the hint gone, «Проверить» one less;
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await row.waitFor({ timeout: 5000 });
   const said = (await row.innerText()).replace(/\u00a0/g, " ");
   h.expect(/Drain без длины/.test(said), `С17: the finding names the bottom (${said})`);
-  h.expect(/Downspout № 1 · Gutter № 1/.test(said), `С17: the downspout and its gutter (${said})`);
+  h.expect(/Downspout D1 · Gutter № 1/.test(said), `С17: the downspout and its gutter (${said})`);
   h.expect(/В смете — нет/.test(said), `С17: what the estimate has (${said})`);
   h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 0 && !/Оставить так/.test(said), "С17: no «Оставить так» on it");
   h.expect((await tid("draw-check-prices").filter({ has: p.getByTestId(`draw-check-${HINT}`) }).count()) === 1, "С17: in the group «Смета»");

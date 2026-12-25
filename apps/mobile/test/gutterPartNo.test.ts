@@ -5,7 +5,7 @@
  *     the window counted every downspout, the canvas only the drawn ones — «D2» on the canvas was «Downspout 3» in the window).
  * С2: gutter № 1 taken away (and its downspout with it) — the numbers move, and move the same everywhere.
  * С4: a gutter too short on the screen for «№ 1 · 3′ 4″» keeps «3′ 4″» (the length is not lost for the number); picked — all of it.
- * С3: the words — «Downspout № 2», «Gutter № 2 · K-Style 5″ · 23′ 11″», the canvas's «№ 2 · 23′ 11″»; EN «#2».
+ * С3: the words — «Downspout D2», «Gutter № 2 · K-Style 5″ · 23′ 11″», the canvas's «№ 2 · 23′ 11″»; EN «#2».
  */
 import { describe, expect, it } from "vitest";
 import { tFor } from "../src/i18n/translate";
@@ -54,7 +54,7 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     expect(paper).toEqual(expect.arrayContaining(["D1", "D2", "D3"]));
     expect(paper).not.toContain("D4");
     // the window says the canvas's number (DrawScreen: partWindowFor(…, { n: nos.ds.get(id) }))
-    expect(partTitleText(t, partWindowFor("ds", "part", { n: nos.ds.get("c")! })!)).toBe("Downspout № 3");
+    expect(partTitleText(t, partWindowFor("ds", "part", { n: nos.ds.get("c")! })!)).toBe("Downspout D3");
     // the canvas's gutter label carries its number
     expect(scene.labels.filter((l) => l.kind === "len").map((l) => [l.id, l.text])).toContainEqual(["len:r1", "№1 · 30′"]);
   });
@@ -81,11 +81,11 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
   });
 
   it("С3: the words — RU «№ 2» (no break), EN «#2», ES «n.º 2»", () => {
-    expect(t("mod.gutters.win.ds", { n: 2 })).toBe("Downspout № 2");
+    expect(t("mod.gutters.win.ds", { n: 2 })).toBe("Downspout D2");
     expect(t("mod.gutters.win.dsOn", { n: 2, kind: "K-Style 5″", len: "23′ 11″" })).toBe("Gutter № 2 · K-Style 5″ · 23′ 11″");
     expect(t("mod.gutters.attr.lineNo", { n: 2, len: "23′ 11″" })).toBe("Gutter № 2 · 23′ 11″");
     expect(t("mod.gutters.runLen", { n: 2, len: "23′ 11″" })).toBe("№ 2 · 23′ 11″");
-    expect(tFor("en")("mod.gutters.win.ds", { n: 2 })).toBe("Downspout #2");
+    expect(tFor("en")("mod.gutters.win.ds", { n: 2 })).toBe("Downspout D2");
     expect(tFor("es")("mod.gutters.win.dsOn", { n: 2, kind: "K", len: "1′" })).toBe("Gutter n.º 2 · K · 1′");
   });
   it("С4: a short gutter keeps its length when the number does not fit; the picked one says both", () => {

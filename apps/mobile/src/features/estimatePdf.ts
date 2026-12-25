@@ -219,6 +219,10 @@ export function canSignOnline(e: { status: string; validUntil?: string }, today:
   return (e.status === "sent" || e.status === "viewed") && !(e.validUntil && e.validUntil < today);
 }
 
+/** #5381: the client's page has a PDF — not while the estimate is being updated: what is on the phone then was not sent, and the version sent
+ *  before is not to be signed any more */
+export const portalHasPdf = (status: string): boolean => status !== "draft";
+
 /** «EST-0012 Smith» — the estimate number and the client's last name; no characters a file system refuses. */
 export function estimateFileName(p: Pick<PortalData, "number" | "customer">): string {
   const last = p.customer.name.trim().split(/\s+/).pop() ?? "";
