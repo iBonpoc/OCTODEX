@@ -28,7 +28,8 @@ import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
-import { EstimateView } from "@/features/EstimateView";
+import { ChosenVariant, EstimateView } from "@/features/EstimateView";
+import { ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
@@ -1022,6 +1023,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
         ) : (
           <I18nOverride lang={clientLang}>
             {/* #5243: another client meanwhile — the name and the stroke of the first one go */}
+            <ChosenVariant testID="sign-chosen" doc={shown} optionId={optionId} addonIds={addonIds} />
             <SignBlock
               company={companyForPortal(store.db, store.companyName ?? "").name}
               key={e.customerId}
@@ -1031,7 +1033,7 @@ function OnSiteSign({ e, noPriceMarks, onActive }: { e: Estimate; /** #4134: the
                 haptics.success();
                 // #5243: another client at the very moment — never «signed»
                 if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" }, e.customerId);
+                const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
