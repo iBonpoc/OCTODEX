@@ -1,5 +1,5 @@
 /**
- * e2e 5149 — the house in volume (#5149, DS §19а; the founder 24.12: «С цветами, да, мне нравится… Меня все устраивает», «Не видно даунспоты на 3д»). «3D» beside
+ * e2e 5295 — С1–С5 of docs/specs/33 §П50: the house in volume (#5149, DS §19а; the founder 24.12: «С цветами, да, мне нравится… Меня все устраивает», «Не видно даунспоты на 3д»). «3D» beside
  * the compass opens it, «План» is back; as many gutters and downspouts as on the plan; a drag turns it, the wheel zooms, a tap says the length and the rest
  * steps back; nothing of the drawing changes; an open line has no made-up roof, two gutters across from each other — a gable roof; four storeys — the
  * colours and stripes of the plan. On 820/1280 the column says what to press, an open window is back with the plan.

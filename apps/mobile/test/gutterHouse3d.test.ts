@@ -90,7 +90,7 @@ describe("the house of a drawing", () => {
       g.forEach((x, i) => { const y = g[(i + 1) % g.length]!; for (const k of [0, 1, 2]) expect(x.pts[1]![k]).toBeCloseTo(y.pts[0]![k]!, 6); });
     }
   });
-  it("a downspout stands where the person put it and goes to the ground, or onto the lower roof; an outlet alone has no pipe", () => {
+  it("С4: a downspout stands where the person put it and goes to the ground, or onto the lower roof; an outlet alone has no pipe", () => {
     const none = { ...two, downspouts: two.downspouts.map((x) => ({ ...x, elbows: [], offsets: [] })) }; // (the elbows' own test is below)
     const d = of(houseOf(none), "ds") as (Part & { id: string })[];
     expect(d.map((x) => x.id)).toEqual(["d1", "d2", "d3"]);
@@ -103,7 +103,7 @@ describe("the house of a drawing", () => {
     const h = houseOf({ runs: ring(SHAPES.box!, 2), downspouts: [ds("d", "w0", 60, { bottom: { kind: "lower_roof" } })] as never });
     expect(of(h, "ds")[0]!.pts[1]![2]).toBe(STORY_IN);
   });
-  it("an open line that is no house (one gutter, an L, a Z): its walls and gutters, no roof made up", () => {
+  it("С3: an open line that is no house (one gutter, an L, a Z): its walls and gutters, no roof made up", () => {
     for (const ps of [[[0, 0], [40, 0]], [[0, 0], [40, 0], [40, 28]], [[0, 0], [20, 0], [20, 20], [40, 20]], [[0, 2], [0, 0], [40, 0], [40, 2]]]) {
       const h = houseOf({ runs: line(ft(ps)), downspouts: [] }), n = ps.length - 1;
       expect([of(h, "wall").length, of(h, "gutter").length, of(h, "roof").length, h.open, h.roof], JSON.stringify(ps)).toEqual([n, n, 0, true, false]);
@@ -144,7 +144,7 @@ describe("a gutter not on every side", () => {
     }
   };
 
-  it("two across from each other: two slopes, the ridge in the middle along them, two gables without a gutter, no «open»", () => {
+  it("С3: two across from each other: two slopes, the ridge in the middle along them, two gables without a gutter, no «open»", () => {
     for (const runs of [[eave("s", 0), eave("n", 28)], [run("s", [480, 0], [0, 0]), eave("n", 28)]]) {
       const h = house(...runs);
       expect([of(h, "roof").length, front(h).length, h.open, h.roof]).toEqual([2, 2, false, true]);
@@ -271,7 +271,7 @@ describe("the fifteen houses", () => {
     });
 });
 
-describe("every downspout of the plan is in the volume (the founder 24.12: «Не видно даунспоты на 3д»)", () => {
+describe("С1: every downspout of the plan is in the volume (the founder 24.12: «Не видно даунспоты на 3д»)", () => {
   /** what of a downspout is on the screen: bright (before the walls, or past a wall alone) and pale (through a house), px */
   const seen = (h: { parts: Part[] }, l: ReturnType<typeof firstLook>) => {
     const lens = lensFor(h.parts, 390, 600, 24), order = farToNear(treeOf(h.parts), toEye(l));
@@ -308,7 +308,7 @@ describe("every downspout of the plan is in the volume (the founder 24.12: «Н�
   });
 });
 
-describe("a look only: the drawing, the measurement and the estimate stay as they are (#5149)", () => {
+describe("С2: a look only: the drawing, the measurement and the estimate stay as they are (#5149)", () => {
   const frozen = <T,>(x: T): T => { if (x && typeof x === "object") { Object.values(x).forEach(frozen); Object.freeze(x); } return x; };
   for (const id of DEMO_HOUSES)
     it(`${id}: turned, zoomed and tapped — the same drawing, the same stored elements, the same parts of the estimate`, () => {
@@ -404,7 +404,7 @@ describe("looking at it", () => {
     expect(sameLook(firstLook(0.3), firstLook(0.3))).toBe(true);
     for (const l of [turned(firstLook(), 5, 0), turned(firstLook(), 0, 5), zoomed(firstLook(), 1.1), { ...firstLook(), dx: 3 }]) expect(sameLook(l, firstLook())).toBe(false);
   });
-  it("a tap: the pipe, the gutter, the wall — its gutter; what a wall hides is not taken; the roof and the ground — nothing", () => {
+  it("С5: a tap: the pipe, the gutter, the wall — its gutter; what a wall hides is not taken; the roof and the ground — nothing", () => {
     const l = { ...firstLook(), turn: 0, tilt: 0.3 };
     const order = farToNear(treeOf(h.parts), toEye(l));
     const tap = (p: P3) => { const [x, y] = project(p, l, lens); return pickAt(order, l, lens, x, y, 22); };
