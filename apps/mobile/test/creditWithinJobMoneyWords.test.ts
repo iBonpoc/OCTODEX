@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REFUSALS } from "../../../supabase/functions/stripe-refund/handler";
+import { PAID_BY_CREDIT, rejectedOf } from "../src/data/outboxRejected";
 import { CREDIT_FINAL, creditNoteError } from "../src/features/payments/creditNote";
 import { FINAL_REFUSALS, refundError } from "../src/features/payments/refund";
 import { en } from "../src/i18n/en";
@@ -45,5 +46,13 @@ describe("unit:creditWithinJobMoneyWords", () => {
     expect(creditNoteError("credit_note_above_remaining")).toBe("credit_note_above_remaining");
     expect(refundError("refund_above_available")).toBe("refund_above_available");
     expect(REFUSALS.find((w) => "refund_above_available".includes(w))).toBe("refund_above_available");
+  });
+  it("a void refused for a credit: «void that invoice first», not «refund the payment»; the same hint with other words — as before", () => {
+    const raised = /raise exception '(invoice % was paid by (?:[^']|\'\')*)'/.exec(sql)![1]!.replaceAll("''", "'").replace("%", "INV-0007");
+    expect(raised).toContain(PAID_BY_CREDIT);
+    const item = { id: "o1", op: { k: "invoice.void", id: "i9", jobId: "j3", reason: "wrong", totalCents: 100 } } as never;
+    const card = (message: string) => rejectedOf(item, message, Date.parse("2026-12-25T12:00:00Z"), null, "invoice_has_payments");
+    expect(card(raised)).toMatchObject({ what: "invoice", href: "/invoice/i9", labelKey: "inv.void.rej.title", reason: "invoice_paid_by_credit" });
+    expect(card("invoice INV-0007 has payments")).toMatchObject({ reason: "invoice_has_payments" });
   });
 });

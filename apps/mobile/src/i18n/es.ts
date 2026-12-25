@@ -5748,6 +5748,7 @@ export const es: Dict = {
   "inv.void.why.gone": "La factura ya está anulada o no existe",
   "inv.void.rej.title": "La factura no se anuló en el servidor",
   "inv.void.rej.paid": "La factura no se anuló: tiene un pago o se le descontó el reembolso de una orden de cambio. Primero reembolse el pago; si se descontó un reembolso, cree una nueva orden de cambio.",
+  "inv.void.rej.credit": "La factura no se anuló: se pagó con el reembolso de otro trabajo y el dinero de este trabajo ya se aplicó a otra factura. Primero anule esa factura.",
   "inv.void.rej.role": "La factura no se anuló: solo el dueño o un administrador de la empresa puede hacerlo.",
   "inv.void.rej.payment": "El pago no se registró: la factura está anulada. Revise las facturas del trabajo y regístrelo en la correcta.",
   "job.cancel.menu": "Cancelar el trabajo…",

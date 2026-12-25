@@ -5748,6 +5748,7 @@ export const en: Dict = {
   "inv.void.why.gone": "The invoice is already void or not found",
   "inv.void.rej.title": "The invoice was not voided on the server",
   "inv.void.rej.paid": "The invoice was not voided: it has a payment, or a change order’s refund was taken off it. Refund the payment first; if a refund was taken off, create a new change order.",
+  "inv.void.rej.credit": "The invoice was not voided: a refund from another job paid it, and this job’s money is already applied to another invoice. Void that invoice first.",
   "inv.void.rej.role": "The invoice was not voided: only the company's owner or an admin can do it.",
   "inv.void.rej.payment": "The payment was not recorded: the invoice is void. Check the job's invoices and record it on the right one.",
   "job.cancel.menu": "Cancel the job…",
