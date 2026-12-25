@@ -30864,6 +30864,41 @@ select tst.ok(tst.t813_is('p') = '289/131/1025', 'T813 С3 the price is counted 
 select tst.fails_like($q$select public.catalog_set_group_price(tst.t813('p'), 442, false, 200, 1025, 10000, 288, 131, 1025, 10000)$q$, '%changed meanwhile%', 'T813 С3 the price before the supplier: refused');
 select public.catalog_set_group_price(tst.t813('p'), 442, false, 200, 1025, 10000, 289, 131, 1025, 10000);
 select tst.ok(tst.t813_is('p') = '441/200/1025', 'T813 С3 the price counted from it: written — ' || tst.t813_is('p'));
+-- the review of #5421: one price for a group is written as the phone writes it now (prices/groups.ts `optionOf`: a cost, a tax, a markup — all named)
+:as_super
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values (tst.t813('S0'), 'ca000000-0000-0000-0000-000000000000', 'T813 zero', 0);
+set local session_replication_role = replica;
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes, supplier_id) values
+  (tst.t813('nw'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 n1', 'ft', 10000, '{"priceGroup":"t813.n"}', null),
+  (tst.t813('nb'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 n2', 'ft', 12000, '{"priceGroup":"t813.n"}', null),
+  (tst.t813('ow'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 o1', 'ft', 10000, '{"priceGroup":"t813.o"}', null),
+  (tst.t813('ob'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 o2', 'ft', 12000, '{"priceGroup":"t813.o"}', tst.t813('S')),
+  (tst.t813('cw'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 c1', 'ft', 10000, '{"priceGroup":"t813.c"}', null),
+  (tst.t813('cb'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 c2', 'ft', 9000, '{"priceGroup":"t813.c"}', null);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, unit_cost_millicents, vendor_tax_bps, markup_bps) values
+  (tst.t813('nw'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, null, null), (tst.t813('nb'), 'ca000000-0000-0000-0000-000000000000', 12000, 12000000, null, null),
+  (tst.t813('ow'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0), (tst.t813('ob'), 'ca000000-0000-0000-0000-000000000000', 10884, 10884000, 1025, 0),
+  (tst.t813('cw'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0);
+set local session_replication_role = origin;
+:as_office_a
+-- the tax not set: why the phone holds them — the supplier's 0 % alone takes white's cost to brown
+savepoint unset;
+update public.catalog_items set supplier_id = tst.t813('S0') where id = tst.t813('nw');
+select tst.ok(tst.t813_is('nw', 'nb') = '10000/10000/0 10000/10000/0', 'T813 a tax not set → 0 %: the server writes white''s cost over brown''s: ' || tst.t813_is('nw', 'nb'));
+rollback to savepoint unset;
+select public.catalog_set_group_price(tst.t813('nw'), 12000, false, 12000, 0, 0, 10000, 10000, null, null);
+update public.catalog_items set supplier_id = tst.t813('S0') where id in (tst.t813('nw'), tst.t813('nb'));
+select tst.ok(tst.t813_is('nw', 'nb') = '12000/12000/0 12000/12000/0', 'T813 one price first, then the supplier: $120.00 both: ' || tst.t813_is('nw', 'nb'));
+-- brown has its own supplier with a tax: $100.00 is chosen — through white, then (a savepoint back) through brown
+savepoint own;
+select public.catalog_set_group_price(tst.t813('ow'), 10000, false, 9070, 1025, 0, 10000, 10000, 0, 0);
+select tst.ok(tst.t813_is('ow', 'ob') = '10000/9070/1025 10000/9070/1025', 'T813 $100.00 is what both cost the client (via white): ' || tst.t813_is('ow', 'ob'));
+rollback to savepoint own;
+select public.catalog_set_group_price(tst.t813('ob'), 10000, false, 9070, 1025, 0, 12000, 10884, 1025, 0);
+select tst.ok(tst.t813_is('ow', 'ob') = '10000/9070/1025 10000/9070/1025', 'T813 …and via brown: ' || tst.t813_is('ow', 'ob'));
+-- brown has no cost: $100.00 with its cost is written to both, also through brown
+select public.catalog_set_group_price(tst.t813('cb'), 10000, false, 10000, 0, 0, 9000, null, null, null);
+select tst.ok(tst.t813_is('cw', 'cb') = '10000/10000/0 10000/10000/0', 'T813 a colour with no cost takes the chosen one: ' || tst.t813_is('cw', 'cb'));
 rollback;
 \echo 'T813 a supplier for a price group ok'
 

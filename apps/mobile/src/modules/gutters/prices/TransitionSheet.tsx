@@ -70,10 +70,12 @@ export function TransitionSheet({ visible, groups, onClose, onDone }: { visible:
               <SelectField
                 label={t(k("price"))}
                 testID={`gpr-pg-pick-${g.key.slice(-16)}`}
-                items={g.options.map((_, i) => ({ key: String(i), label: `${priceOf(g, i)} · ${colours(g, i)}` }))}
+                items={g.options.flatMap((o, i) => (o.noCost ? [] : [{ key: String(i), label: `${priceOf(g, i)} · ${colours(g, i)}` }]))}
                 value={String(pick)}
                 onChange={(v) => setChoice((c) => ({ ...c, [g.key]: Number(v) }))}
               />
+              {/* #5182: a price with no cost behind it cannot be kept while another colour has one */}
+              {g.options.some((o) => o.noCost) ? <T v="caption" tone="mut">{t(k("noCost"), { colors: g.options.flatMap((o, i) => (o.noCost ? [colours(g, i)] : [])).join(", ") })}</T> : null}
               {/* why this one is offered (§7а п.3): never a silent «the lower» or «the last» */}
               {pick === g.suggested ? <T v="caption" tone="mut">{whyText(g.why)}</T> : <T v="caption" tone="mut">{t(k("yours"))}</T>}
             </FieldGroup>

@@ -1,8 +1,8 @@
 /**
  * e2e 5483 — a supplier with a purchase tax for a group of parts whose colours cost differently (#5182). Every view.
  * «Gutters → Цены и прайс → Поставщики по группам»: one gutter part, white $100.00 and brown $120.00, in one price group already.
- * - С1 ДАНО закупка цветов разная; КОГДА группе ставят Home Depot (10,25 %); ТОГДА цены и поставщик деталей прежние, тост говорит почему, плашка
- *   предлагает одну цену;
+ * - С1 ДАНО закупка цветов разная; КОГДА группе ставят Home Depot (10,25 %); ТОГДА цены и поставщик деталей прежние, тост говорит почему, над
+ *   списком — путь к одной цене;
  * - С2 ДАНО «Сделать одну цену»; КОГДА тот же поставщик выбран снова; ТОГДА он у обоих цветов, цена клиенту у них одна и та же, что и до него;
  * - С4 ДАНО у всех деталей группы свой поставщик; КОГДА выбирают другого «Только остальным»; ТОГДА тост говорит, что он — новым позициям.
  * By testID and the store; waits on what it checks.
@@ -52,20 +52,20 @@ exports.run = async (h) => {
   await said(/^2 без изменений: сначала одна цена на все цвета$/, "С1 the toast says what comes first");
   h.expect((await items()).every((x) => !x.supplierId && !x.vendorTaxBps && price(x) === (x.id.endsWith("white") ? 10000 : 12000) && x.priceCents === price(x)), "С1 both prices and suppliers are as they were");
   await h.shot("uneven-toast");
-  // one banner on the screen, the parts with no item first (DS Б9): made, then the one of the prices
-  if (await p.getByTestId("gpr-missing-n").locator("visible=true").count()) await tid("gpr-missing-n-action").getByRole("button").click();
-  await tid("gpr-pg").waitFor({ timeout: 8000 });
+  // the way there is over the list — the screen's banner may be another one (DS Б9)
+  await tid("gpr-sup-left").waitFor({ timeout: 5000 });
   await h.shot("uneven");
 
   // С2
-  await tid("gpr-pg-action").getByRole("button").click();
+  await stands(tid("gpr-sup-left-open"));
+  await tid("gpr-sup-left-open").click();
   await tid("gpr-pg-do").waitFor({ timeout: 5000 });
   await stands(tid("gpr-pg-do"));
   h.expect(/Предложена/.test(await tid("gpr-pg-sheet").innerText()), "С2 the suggested price says why");
   await h.shot("uneven-sheet");
   await tid("gpr-pg-do").getByRole("button").first().click();
   await until("(g) => g.length === 2 && g[0].costCents === g[1].costCents", "С2 one price for both colours");
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="gpr-pg"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
+  await tid("gpr-sup-left").waitFor({ state: "detached", timeout: 5000 });
   const one = price((await items())[0]);
   await pick("sup-hd");
   await until(`(g) => g.every((x) => x.supplierId === "sup-hd" && x.vendorTaxBps === 1025)`, "С2 the supplier is on both");

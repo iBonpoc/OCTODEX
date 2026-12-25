@@ -208,13 +208,16 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
     });
     it("#5182 С1: their costs or markups differ already ($100 and $120): the server would put one cost on both — left as they are, «one price» first (red before)", () => {
       for (const x of [{ costCents: 12000, priceCents: 12000 }, { markupBps: 2000, priceCents: 12000 }, { costCents: undefined }]) {
-        const r = put([white, brown({ supplierId: undefined, ...x })]);
+        const r = supplierWrites([white, brown({ supplierId: undefined, ...x })], TAXED, { onePrice: new Set(["gg"]) });
         expect([ids(r.write), ids(r.held), ids(r.uneven)]).toEqual([[], ["white", "brown"], ["white", "brown"]]);
       }
+      // «not set» is not 0 %: a supplier with 0 % is a write of the tax too — white's cost would go to brown, $120 → $100 (review)
+      const unset = put([one({ id: "white", attributes: g, vendorTaxBps: undefined }), brown({ supplierId: undefined, vendorTaxBps: undefined, costCents: 12000 })], sup("zero", 0));
+      expect([ids(unset.write), ids(unset.held)]).toEqual([[], ["white", "brown"]]);
       // the tax does not change: nothing is written to the cost — the link alone
       expect(ids(put([white, brown({ supplierId: undefined, costCents: 12000 })], FAST).write)).toEqual(["white", "brown"]);
-      // one cost, another supplier's tax: not «uneven» — «one price» would not help
-      expect(put([white, brown({ vendorTaxBps: 800 })], TAXED, true).uneven).toEqual([]);
+      // the screen does not offer one price for them: held, not «uneven»
+      expect(put([white, brown({ vendorTaxBps: 800 })], TAXED, true)).toMatchObject({ write: [], uneven: [] });
     });
     it("«Создать позиции»: a new colour takes the supplier of the part that is there, its cost and tax untouched", () => {
       const fresh = one({ id: "new", attributes: g, supplierId: "taxed", vendorTaxBps: 0 });

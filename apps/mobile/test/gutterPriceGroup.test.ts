@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogItem } from "../src/data/types";
 import type { PartQty } from "@octo/estimating-engine";
 import { catalogMatch } from "../src/features/catalogMatch";
-import { colouredPart, groupAttrs, groupText, priceGroupKey, transitionGroups, transitionWrites } from "../src/modules/gutters/prices/groups";
+import { colouredPart, groupAttrs, groupPriceOf, groupText, priceGroupKey, transitionGroups, transitionWrites } from "../src/modules/gutters/prices/groups";
 import { findItem, matchAttrs, missingItems, laborRows } from "../src/modules/gutters/prices";
 import { linesFromParts, resyncLines } from "../src/modules/gutters/estimate";
 import { jobMaterialNeeds } from "../src/features/purchaseOrders";
@@ -143,14 +143,36 @@ describe("переход (§4.4 п.2, §6 №2, 3, 6, 11, 12, 15)", () => {
     expect(["w", "b"]).toContain(g!.insideId);
     expect(g!.why.k).toBe("last"); // never a suggestion without its why
     expect(transitionWrites(g!, g!.suggested, true)).toEqual([]);
-    // the same cost: nothing to offer — another supplier's tax is the item's own; a price from a cost this person does not see says nothing
-    expect(transitionGroups([inG("w", "white"), inG("b", "brown", { vendorTaxBps: 1025 })])).toEqual([]);
-    const unseen = { costCents: undefined, priceFromCost: true };
-    expect(transitionGroups([{ ...inG("w", "white"), ...unseen }, { ...inG("b", "brown"), ...unseen, priceCents: 900 }])).toEqual([]);
+    // the same price: nothing to offer, whatever is under it
+    expect(transitionGroups([inG("w", "white"), inG("b", "brown", { costCents: 500, markupBps: 6000 })])).toEqual([]);
     // the one item for every colour is of the group too
     const plain = transitionGroups([inG("w", "white"), inG("all", undefined, { priceCents: 1000 })]);
     expect(plain[0]!.items.map((x) => x.id).sort()).toEqual(["all", "w"]);
     expect(plain[0]!.why.k).toBe("last");
+  });
+  describe("#5182, ревью: цена всех цветов — ровно выбранная", () => {
+    const key = priceGroupKey(it_("w", "white"));
+    const inG = (id: string, color: string, o: Partial<CatalogItem>) => { const x = it_(id, color, { markupBps: 0, ...o }); return { ...x, attributes: { ...x.attributes, priceGroup: key } } as CatalogItem; };
+    const S10 = (x: CatalogItem) => (x.supplierId === "s10" ? 1025 : x.supplierId === "s8" ? 800 : undefined);
+    const pick = (g: ReturnType<typeof transitionGroups>[number], cents: number) => groupPriceOf(g, g.options.findIndex((o) => o.itemIds.some((id) => g.items.find((x) => x.id === id)!.priceCents === cents)), true);
+    it("у коричневой свой поставщик с налогом: выбрали $100 — закупка под его налог, цена $100 (T813)", () => {
+      const g = transitionGroups([inG("w", "white", { costCents: 10000, priceCents: 10000 }), inG("b", "brown", { costCents: 10884, priceCents: 12000, vendorTaxBps: 1025, supplierId: "s10" })], S10)[0]!;
+      expect(pick(g, 10000)).toEqual({ priceCents: 10000, placeholder: false, costCents: 9070, vendorTaxBps: 1025, markupBps: 0 });
+      expect(pick(g, 12000)).toEqual({ priceCents: 12000, placeholder: false, costCents: 10884, vendorTaxBps: 1025, markupBps: 0 });
+    });
+    it("налог не задан: пишется 0, а не «не сказано» — иначе сервер оставит налог другого цвета", () => {
+      const g = transitionGroups([inG("w", "white", { costCents: 10000, priceCents: 10000, vendorTaxBps: undefined, markupBps: undefined }), inG("b", "brown", { costCents: 12000, priceCents: 12000 })])[0]!;
+      expect(pick(g, 10000)).toMatchObject({ costCents: 10000, vendorTaxBps: 0, markupBps: 0 });
+    });
+    it("цвет без закупки: его цену оставить нельзя, она показана и не предлагается; выбрана другая — закупка у всех", () => {
+      const g = transitionGroups([inG("w", "white", { costCents: 10000, priceCents: 10000 }), { ...inG("b", "brown", { priceCents: 9000, updatedAt: "2026-11-20T00:00:00Z" }), costCents: undefined }])[0]!;
+      const no = g.options.findIndex((o) => o.noCost);
+      expect([g.options[no]!.priceCents, g.options[g.suggested]!.priceCents]).toEqual([9000, 10000]);
+      expect(groupPriceOf(g, no, true)).toEqual({ priceCents: 10000, placeholder: false, costCents: 10000, vendorTaxBps: 0, markupBps: 0 });
+    });
+    it("у цветов поставщики с разным налогом: одна закупка не даст одной цены — не предлагается", () => {
+      expect(transitionGroups([inG("w", "white", { costCents: 10000, priceCents: 10800, vendorTaxBps: 800, supplierId: "s8" }), inG("b", "brown", { costCents: 10000, priceCents: 11025, vendorTaxBps: 1025, supplierId: "s10" })], S10)).toEqual([]);
+    });
   });
   it("позиции без цвета и других деталей (не модуля) группы не получают", () => {
     const wire = { ...it_("wire", "red"), attributes: { part: "wire", color: "red" } };

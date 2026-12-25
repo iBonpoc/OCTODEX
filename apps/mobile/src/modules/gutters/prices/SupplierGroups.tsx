@@ -15,14 +15,16 @@ import type { Supplier } from "@/data/types";
 import { SupplierPicker } from "@/features/SupplierParts";
 import { supplierOf } from "@/features/suppliers";
 import { useI18n, type DictKey } from "@/i18n";
+import { priceGroupOf } from "@/data/priceGroup";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { StatusNote } from "@/ui/statusNote";
 import { groupItems, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier, type SupplierGroup } from "./suppliers";
 
 const k = (s: string) => `mod.gutters.sup.${s}` as DictKey;
 
-export function SupplierGroups({ raw }: { raw: unknown }) {
+export function SupplierGroups({ raw, onePrice, onOnePrice }: { raw: unknown; /** the price groups «Одна цена на все цвета» offers, and its sheet (#5182) */ onePrice: ReadonlySet<string>; onOnePrice: () => void }) {
   const store = useStore();
   const { t, tn } = useI18n();
   const toast = useToast();
@@ -34,6 +36,8 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   const [pickFor, setPickFor] = useState<SupplierGroup | null>(null);
   /** С3: the pick waits for the question when some items have their own supplier (asked once the picker has left — never two at once, #743) */
   const [ask, setAsk] = useState<{ g: SupplierGroup; s: Supplier; own: number; same: boolean } | null>(null);
+  /** #5182: the parts the last pick left because their colours have different prices — until they have one */
+  const [left, setLeft] = useState<{ keys: string[]; text: string } | null>(null);
   const picked = useRef<{ g: SupplierGroup; s: Supplier | null } | null>(null);
   /** #5146 А8: the group «Новый поставщик» was asked from */
   const newFor = useRef<typeof pickFor>(null);
@@ -57,10 +61,12 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   const apply = (g: SupplierGroup, s: Supplier | null, all = false) => {
     if (busy.current || !can) return;
     const was = now(g);
-    const { write, own, held, uneven } = supplierWrites(items.get(g) ?? [], s, { was, all });
-    // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said; #5182: their costs differ already — what to
-    // do first, said alone (two lines of a toast on the phone cut anything after it)
-    const kept = uneven.length ? t(k("heldUneven"), { n: held.length }) : held.length ? t(k("held"), { n: held.length }) : "";
+    const { write, own, held, uneven } = supplierWrites(items.get(g) ?? [], s, { was, all, onePrice });
+    // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said; #5182: their prices differ already — what to
+    // do first, said alone (two lines of a toast on the phone cut anything after it), and over the list with the way there (rule 33)
+    const other = held.length - uneven.length;
+    const kept = uneven.length ? t(k(write.length ? "setUneven" : "heldUneven"), { n: uneven.length, set: write.length }) : other ? t(k("held"), { n: other }) : "";
+    setLeft(uneven.length ? { keys: uneven.map((it) => priceGroupOf(it)!), text: [t(k("heldUneven"), { n: uneven.length }), ...(other ? [t(k("held"), { n: other })] : [])].join(". ") } : null);
     const keep = (chosen[g] ?? null) !== (s?.id ?? null) ? store.saveModuleSettings("gutters", withSupplier(raw, g, s?.id ?? null)) : null;
     if (!write.length && !keep) {
       if (kept) toast.show(kept);
@@ -86,6 +92,9 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
     <View style={{ gap: space[2] }} testID="gpr-sup">
       <T v="heading">{t(k("title"))}</T>
       <T v="caption" tone="mut">{t(can ? k("hint") : k("hintRo"))}</T>
+      {left?.keys.some((x) => onePrice.has(x)) ? (
+        <StatusNote tone="warn" testID="gpr-sup-left" action={{ label: t("mod.gutters.pg.open"), onPress: onOnePrice, testID: "gpr-sup-left-open" }}>{left.text}</StatusNote>
+      ) : null}
       <ListGroup title={t(k("doneN"), { n: done, all: SUPPLIER_GROUPS.length })}>
         {SUPPLIER_GROUPS.map((g) => {
           const id = now(g);
