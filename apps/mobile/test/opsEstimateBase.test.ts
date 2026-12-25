@@ -120,6 +120,13 @@ describe("unit:opsEstimateBase — #795", () => {
     await applyOp(op(), "co-1", "u-1");
     expect(rpcs.map((r) => r.fn)).toEqual(["save_estimate_version"]);
   });
+  it("#5249: no base, my own sent estimate (its version locked): back to a draft, saved into a new version", async () => {
+    found.estimates = { status: "sent", current_version_id: "v-1" };
+    found.estimate_versions = { locked_at: "2026-12-17T09:00:00Z", version_no: 1, row_version: 4, updated_by: "u-1" };
+    await applyOp(op(), "co-1", "u-1");
+    expect(writes.map((w) => `${w.table}:${w.kind}`)).toEqual(["estimates:upsert", "estimates:update", "estimate_versions:upsert"]);
+    expect(rpcs[0]).toMatchObject({ fn: "save_estimate_version", args: { p_version_id: "v-new", p_base_version_id: null } });
+  });
   it.each([["another person", "u-2"], ["the server itself", null]])("#5249 С1: no base, %s wrote it last: refused before anything is written (red before)", async (_who, by) => {
     // signed by the client, edited here on purpose: the signature stays; sent: it stays sent, no new version
     for (const [status, x] of [["draft", {}], ["sent", {}], ["awaiting_countersign", { fromStatus: "awaiting_countersign", signedOptionId: "o1" }]] as const) {

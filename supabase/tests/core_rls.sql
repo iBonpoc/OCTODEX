@@ -30840,8 +30840,8 @@ insert into public.estimates (id, company_id, customer_id, property_id, title) v
 create function tst.t812_save(p_title text, p_version uuid) returns bigint language sql as $$
   select public.save_estimate_version(tst.t812('E'), p_version, p_title,
     jsonb_build_object('calc_inputs', jsonb_build_object('mark', p_title), 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
-    jsonb_build_array(jsonb_build_object('id', tst.t812('O'), 'name', 'A', 'position', 0)),
-    jsonb_build_array(jsonb_build_object('id', tst.t812('L.' || p_title), 'option_id', tst.t812('O'), 'position', 0, 'name', p_title, 'quantity', 1, 'unit', 'ea', 'unit_price_cents', 100)),
+    jsonb_build_array(jsonb_build_object('id', tst.t812('O.' || p_version), 'name', 'A', 'position', 0)),
+    jsonb_build_array(jsonb_build_object('id', tst.t812('L.' || p_title), 'option_id', tst.t812('O.' || p_version), 'position', 0, 'name', p_title, 'quantity', 1, 'unit', 'ea', 'unit_price_cents', 100)),
     '[]'::jsonb, null, null)
 $$;
 grant execute on function tst.t812(text), tst.t812_save(text, uuid) to authenticated;
@@ -30862,12 +30862,23 @@ select tst.t812_save('T812 first', tst.t812('V'));
 select tst.t812_save('T812 second', tst.t812('V'));
 :as_super
 select tst.ok(tst.t812_is('T812 second'), 'T812 С2 this person''s own save again, and his next one: through');
+-- the current version went out (locked): this person's own — his save goes into the new version the phone makes, the sent one stays as it was
+savepoint sent;
+:as_super
+update public.estimate_versions set locked_at = now(), sent_at = now() where id = tst.t812('V');
+:as_office_a
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.t812('V3'), 'ca000000-0000-0000-0000-000000000000', tst.t812('E'), 2);
+select tst.t812_save('T812 after a send', tst.t812('V3'));
+:as_super
+select tst.ok(tst.t812_is('T812 after a send') and (select current_version_id = tst.t812('V3') from public.estimates where id = tst.t812('E'))
+              and (select calc_inputs ->> 'mark' = 'T812 second' from public.estimate_versions where id = tst.t812('V')), 'T812 my own sent estimate: a new version, the sent one as it was');
+rollback to savepoint sent;
 -- С1: another person saved it meanwhile
 :as_owner_a
 select public.save_estimate_version(tst.t812('E'), tst.t812('V'), 'T812 owner',
   jsonb_build_object('calc_inputs', jsonb_build_object('mark', 'T812 owner'), 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
-  jsonb_build_array(jsonb_build_object('id', tst.t812('O'), 'name', 'A', 'position', 0)),
-  jsonb_build_array(jsonb_build_object('id', tst.t812('L.owner'), 'option_id', tst.t812('O'), 'position', 0, 'name', 'T812 owner', 'quantity', 1, 'unit', 'ea', 'unit_price_cents', 200)),
+  jsonb_build_array(jsonb_build_object('id', tst.t812('O.' || tst.t812('V')), 'name', 'A', 'position', 0)),
+  jsonb_build_array(jsonb_build_object('id', tst.t812('L.owner'), 'option_id', tst.t812('O.' || tst.t812('V')), 'position', 0, 'name', 'T812 owner', 'quantity', 1, 'unit', 'ea', 'unit_price_cents', 200)),
   '[]'::jsonb, tst.t812('V'), (select row_version from public.estimate_versions where id = tst.t812('V')));
 :as_office_a
 do $$ declare v_hint text; v_state text; begin
@@ -30878,12 +30889,24 @@ do $$ declare v_hint text; v_state text; begin
 end $$;
 :as_super
 select tst.ok(tst.t812_is('T812 owner'), 'T812 С1 the other person''s title, document and lines stay');
--- the same with another client chosen: neither the client nor the lines
+-- …and it went out since: refused the same way, the new version the phone made stays empty and not the current one
+savepoint theirs_sent;
+update public.estimate_versions set locked_at = now(), sent_at = now() where id = tst.t812('V');
 :as_office_a
-select tst.fails_like($q$select public.save_estimate_for_client(tst.t812('E'), tst.t812('op'), 'c3700000-0000-4000-8000-000000000001', 'c3700000-0000-4000-8000-000000000001', 'd3700000-0000-4000-8000-000000000001',
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.t812('V3'), 'ca000000-0000-0000-0000-000000000000', tst.t812('E'), 2);
+select tst.fails_like($q$select tst.t812_save('T812 mine', tst.t812('V3'))$q$, '%changed on another phone%', 'T812 another person''s sent estimate: refused');
+:as_super
+select tst.ok(tst.t812_is('T812 owner') and (select calc_inputs is null from public.estimate_versions where id = tst.t812('V3')), 'T812 …his sent version is the current one still');
+rollback to savepoint theirs_sent;
+-- the same with another client chosen: neither the client nor the lines
+insert into public.customers (id, company_id, display_name) values (tst.t812('C2'), 'ca000000-0000-0000-0000-000000000000', 'T812 second client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values (tst.t812('C2.place'), 'ca000000-0000-0000-0000-000000000000', tst.t812('C2'), '812 Test St', 'Pasadena');
+:as_office_a
+select tst.fails_like($q$select public.save_estimate_for_client(tst.t812('E'), tst.t812('op'), 'c3700000-0000-4000-8000-000000000001', tst.t812('C2'), tst.t812('C2.place'),
   tst.t812('V2'), 'T812 mine', '{"calc_inputs": {"mark": "T812 mine"}, "engine_version": "t", "tax_mode": "added_on_top"}', '[]', '[]', '[]')$q$, '%changed on another phone%', 'T812 the save that changes the client: the same refusal');
 :as_super
 select tst.ok(tst.t812_is('T812 owner') and not exists (select 1 from app.estimate_client_ops where estimate_id = tst.t812('E')), 'T812 nothing of it is written');
+select tst.ok((select customer_id = 'c3700000-0000-4000-8000-000000000001' and property_id = 'd3700000-0000-4000-8000-000000000001' from public.estimates where id = tst.t812('E')), 'T812 …the client and the address are the first ones');
 -- written last by the server itself (updated_by null): not «mine»
 alter table public.estimate_versions disable trigger user;
 update public.estimate_versions set updated_by = null where id = tst.t812('V');

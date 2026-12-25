@@ -4,7 +4,9 @@
 -- as for another version (40001 + hint row_version_conflict: the phone keeps the edits on a card). Written by nobody we know (updated_by null: the
 -- server's own write) is not «mine» either. This person's own save sent again (its answer was lost) goes through: he wrote it last.
 -- save_estimate_for_client (#5245) saves through this function: the same rule, all of it or nothing.
--- Not caught: one person on two phones; another's edit that this person has sent since (a send writes the version too).
+-- Not caught (#5419): one person on two phones; another's edit that this person has sent since (a send writes the version too).
+-- Not here (#5422): the phone checks first and writes «back to a draft» and the new version in requests of their own; another's save between them and this
+-- function — the lines are refused, the estimate is a draft already.
 -- Rule 16: the same function, the same arguments and answer; no column, no data. The 7-argument one stays for the older builds, as before.
 
 create or replace function public.save_estimate_version(p_estimate_id uuid, p_version_id uuid, p_title text, p_version jsonb,

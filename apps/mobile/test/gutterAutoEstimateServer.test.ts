@@ -71,7 +71,8 @@ describe("unit:gutterAutoEstimateServer — the same estimate id from two phones
     const versions = calls.filter((c) => c.fn === "save_estimate_version");
     expect(versions.map((c) => (c.args as { p_estimate_id: string }).p_estimate_id)).toEqual([estimateWrites[0]!.row && (estimateWrites[0]!.row as { id: string }).id, (estimateWrites[0]!.row as { id: string }).id]);
     expect(JSON.stringify(versions[1]!.args)).toContain("l-v-b");
-  });  it("#5249: another person's phone made the same estimate first — his lines stay, the second person's go to a card, never over them", async () => {
+  });
+  it("#5249: another person's phone made the same estimate first — his lines stay, the second person's go to a card, never over them", async () => {
     await applyOp(save("v-a"), "co-1", "u-1");
     const before = calls.length;
     const e = await applyOp(save("v-b"), "co-1", "u-2").then(() => undefined, (x: unknown) => x);
