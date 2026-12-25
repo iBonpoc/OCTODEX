@@ -168,6 +168,7 @@ describe("переход (§4.4 п.2, §6 №2, 3, 6, 11, 12, 15)", () => {
       const g = transitionGroups([inG("w", "white", { costCents: 10000, priceCents: 10000 }), { ...inG("b", "brown", { priceCents: 9000, updatedAt: "2026-11-20T00:00:00Z" }), costCents: undefined }])[0]!;
       const no = g.options.findIndex((o) => o.noCost);
       expect([g.options[no]!.priceCents, g.options[g.suggested]!.priceCents]).toEqual([9000, 10000]);
+      expect(g.why).toEqual({ k: "cost" }); // not «the others are samples»: $90 is the person's own price too
       expect(groupPriceOf(g, no, true)).toEqual({ priceCents: 10000, placeholder: false, costCents: 10000, vendorTaxBps: 0, markupBps: 0 });
     });
     it("у цветов поставщики с разным налогом: одна закупка не даст одной цены — не предлагается", () => {

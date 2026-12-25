@@ -5,6 +5,7 @@
  *   списком — путь к одной цене;
  * - С2 ДАНО «Сделать одну цену»; КОГДА тот же поставщик выбран снова; ТОГДА он у обоих цветов, цена клиенту у них одна и та же, что и до него;
  * - С4 ДАНО у всех деталей группы свой поставщик; КОГДА выбирают другого «Только остальным»; ТОГДА тост говорит, что он — новым позициям.
+ * - С5 ДАНО цена цветов одна, а закупка разная; КОГДА ставят Home Depot; ТОГДА ничего не меняется, тост называет закупку, кнопка ведёт в карточку.
  * By testID and the store; waits on what it checks.
  */
 const { createHash } = require("node:crypto");
@@ -85,4 +86,19 @@ exports.run = async (h) => {
   await said(/^Только новым деталям: у нынешних свой поставщик$/, "С4 the toast says the choice is for new items");
   h.expect((await items()).every((x) => x.supplierId !== "sup-sw"), "С4 nobody's own supplier is moved");
   await h.shot("own");
+
+  // С5: one price, another cost under it — no price to choose: the way is the part's card
+  const costs = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  costs.db.company.modules.gutters.settings.suppliers = {};
+  costs.db.catalog = [...costs.db.catalog.filter((x) => !(x.attributes && x.attributes.part)), part("white", 10000), { ...part("brown", 10000), costCents: 8000, markupBps: 2500 }];
+  await h.seed(KEY, costs);
+  await h.go("/module/gutters/prices");
+  await pick("sup-hd");
+  await said(/^2 без изменений: у цветов разная закупка/, "С5 the toast names the cost, not the price");
+  await tid("gpr-sup-left").waitFor({ timeout: 5000 });
+  await h.shot("costs");
+  h.expect((await items()).every((x) => !x.supplierId && price(x) === 10000), "С5 nothing is changed");
+  await stands(tid("gpr-sup-left-open"));
+  await tid("gpr-sup-left-open").click();
+  await p.waitForURL(/\/catalog\/cat-e2e-5483-/, { timeout: 5000 });
 };

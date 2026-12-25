@@ -19,6 +19,7 @@ import { withSuppliers } from "../src/modules/gutters/prices/makeMissing";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { materialRows, missingItems } from "../src/modules/gutters/prices";
+import { atTax } from "../src/modules/gutters/prices/groups";
 import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -188,6 +189,10 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
     const w = put([was]).write[0]!;
     expect([w.costCents, w.priceCents, catalogUnitPrice(w)]).toEqual([131, 289, 289]);
   });
+  it("#5182: a cost of $0.00 stays $0.00 with any tax", () => {
+    expect(put([one({ costCents: 0, priceCents: 0 })]).write[0]).toMatchObject({ costCents: 0, vendorTaxBps: 1025 });
+    expect(atTax(one({ costCents: 0, priceCents: 0 }), 1025)).toMatchObject({ costCents: 0, priceCents: 0, vendorTaxBps: 1025 });
+  });
   describe("colours of one part share a cost (price group)", () => {
     const g = { ...group("gutter")[0]!.attributes, priceGroup: "gg" };
     const white = one({ id: "white", attributes: g });
@@ -216,8 +221,12 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
       expect([ids(unset.write), ids(unset.held)]).toEqual([[], ["white", "brown"]]);
       // the tax does not change: nothing is written to the cost — the link alone
       expect(ids(put([white, brown({ supplierId: undefined, costCents: 12000 })], FAST).write)).toEqual(["white", "brown"]);
+      // one price, another cost under it (or none): no price to choose — the cost is what differs, said so
+      for (const x of [{ costCents: 8000, markupBps: 2500 }, { costCents: undefined }]) {
+        expect(ids(put([white, brown({ supplierId: undefined, ...x })]).costs)).toEqual(["white", "brown"]);
+      }
       // the screen does not offer one price for them: held, not «uneven»
-      expect(put([white, brown({ vendorTaxBps: 800 })], TAXED, true)).toMatchObject({ write: [], uneven: [] });
+      expect(put([white, brown({ vendorTaxBps: 800 })], TAXED, true)).toMatchObject({ write: [], uneven: [], costs: [] });
     });
     it("«Создать позиции»: a new colour takes the supplier of the part that is there, its cost and tax untouched", () => {
       const fresh = one({ id: "new", attributes: g, supplierId: "taxed", vendorTaxBps: 0 });

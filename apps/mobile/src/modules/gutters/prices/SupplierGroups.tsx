@@ -20,6 +20,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
+import { unevenGroup } from "./groups";
 import { groupItems, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier, type SupplierGroup } from "./suppliers";
 
 const k = (s: string) => `mod.gutters.sup.${s}` as DictKey;
@@ -37,7 +38,7 @@ export function SupplierGroups({ raw, onePrice, onOnePrice }: { raw: unknown; /*
   /** С3: the pick waits for the question when some items have their own supplier (asked once the picker has left — never two at once, #743) */
   const [ask, setAsk] = useState<{ g: SupplierGroup; s: Supplier; own: number; same: boolean } | null>(null);
   /** #5182: the parts the last pick left because their colours have different prices — until they have one */
-  const [left, setLeft] = useState<{ keys: string[]; text: string } | null>(null);
+  const [left, setLeft] = useState<{ keys: string[]; costs: string[]; text: string } | null>(null);
   const picked = useRef<{ g: SupplierGroup; s: Supplier | null } | null>(null);
   /** #5146 А8: the group «Новый поставщик» was asked from */
   const newFor = useRef<typeof pickFor>(null);
@@ -61,12 +62,17 @@ export function SupplierGroups({ raw, onePrice, onOnePrice }: { raw: unknown; /*
   const apply = (g: SupplierGroup, s: Supplier | null, all = false) => {
     if (busy.current || !can) return;
     const was = now(g);
-    const { write, own, held, uneven } = supplierWrites(items.get(g) ?? [], s, { was, all, onePrice });
+    const { write, own, held, uneven, costs } = supplierWrites(items.get(g) ?? [], s, { was, all, onePrice });
     // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said; #5182: their prices differ already — what to
     // do first, said alone (two lines of a toast on the phone cut anything after it), and over the list with the way there (rule 33)
-    const other = held.length - uneven.length;
-    const kept = uneven.length ? t(k(write.length ? "setUneven" : "heldUneven"), { n: uneven.length, set: write.length }) : other ? t(k("held"), { n: other }) : "";
-    setLeft(uneven.length ? { keys: uneven.map((it) => priceGroupOf(it)!), text: [t(k("heldUneven"), { n: uneven.length }), ...(other ? [t(k("held"), { n: other })] : [])].join(". ") } : null);
+    const other = held.length - uneven.length - costs.length;
+    const whys = [
+      ...(uneven.length ? [t(k("heldUneven"), { n: uneven.length })] : []),
+      ...(costs.length ? [t(k("heldCosts"), { n: costs.length })] : []),
+      ...(other ? [t(k("held"), { n: other })] : []),
+    ];
+    const kept = uneven.length && write.length ? t(k("setUneven"), { n: uneven.length, set: write.length }) : (whys[0] ?? "");
+    setLeft(uneven.length || costs.length ? { keys: uneven.map((it) => priceGroupOf(it)!), costs: costs.map((it) => it.id), text: whys.join(". ") } : null);
     const keep = (chosen[g] ?? null) !== (s?.id ?? null) ? store.saveModuleSettings("gutters", withSupplier(raw, g, s?.id ?? null)) : null;
     if (!write.length && !keep) {
       if (kept) toast.show(kept);
@@ -77,7 +83,9 @@ export function SupplierGroups({ raw, onePrice, onOnePrice }: { raw: unknown; /*
     // a group with no items yet: only its new items will get it (С4); every item has its own supplier (#5182) — the same, and why; nothing to
     // take off — said without a number
     const said = s ? t(k(write.length ? "set" : own.length && !held.length ? "setOwn" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
-    toast.show(uneven.length ? kept : `${store.online ? said : t("offline.queued")}${kept ? `. ${kept}` : ""}`, undo);
+    // the reason alone when there is one to act on; without the network «в очереди» goes first — the reason is over the list too
+    const act = uneven.length || (costs.length && !write.length);
+    toast.show(act && store.online ? kept : `${store.online ? said : t("offline.queued")}${kept ? `. ${kept}` : ""}`, undo);
   };
 
   // С3: items with their own other supplier are never moved silently — one question, only when there are such
@@ -87,13 +95,25 @@ export function SupplierGroups({ raw, onePrice, onOnePrice }: { raw: unknown; /*
     else apply(g, x);
   };
 
+  // what the last pick left is still to do: a price to choose, or a cost to make one in the part's card
+  const toOne = !!left?.keys.some((x) => onePrice.has(x));
+  const costOf = left?.costs.find((id) => {
+    const g = priceGroupOf(catalog.find((x) => x.id === id));
+    return !!g && unevenGroup(catalog.filter((x) => priceGroupOf(x) === g));
+  });
   const done = SUPPLIER_GROUPS.filter((g) => now(g)).length;
   return (
     <View style={{ gap: space[2] }} testID="gpr-sup">
       <T v="heading">{t(k("title"))}</T>
       <T v="caption" tone="mut">{t(can ? k("hint") : k("hintRo"))}</T>
-      {left?.keys.some((x) => onePrice.has(x)) ? (
-        <StatusNote tone="warn" testID="gpr-sup-left" action={{ label: t("mod.gutters.pg.open"), onPress: onOnePrice, testID: "gpr-sup-left-open" }}>{left.text}</StatusNote>
+      {left && (toOne || costOf) ? (
+        <StatusNote
+          tone="warn"
+          testID="gpr-sup-left"
+          action={{ label: t("mod.gutters.pg.open"), onPress: toOne ? onOnePrice : () => router.push(`/catalog/${costOf!}`), testID: "gpr-sup-left-open" }}
+        >
+          {left.text}
+        </StatusNote>
       ) : null}
       <ListGroup title={t(k("doneN"), { n: done, all: SUPPLIER_GROUPS.length })}>
         {SUPPLIER_GROUPS.map((g) => {

@@ -43,12 +43,14 @@ export function TransitionSheet({ visible, groups, onClose, onDone }: { visible:
     const src = g.items.find((x) => x.id === g.options[i]!.sourceId)!;
     return `${money(catalogUnitPrice(src))} / ${src.unit}`;
   };
+  /** what every colour will have — a cent off when the cost goes under the supplier's tax (#5182) */
+  const willBe = (g: TransitionGroup, i: number) => `${money(g.options[i]!.priceCents)} / ${g.items.find((x) => x.id === g.options[i]!.sourceId)!.unit}`;
   const colours = (g: TransitionGroup, i: number) =>
     g.options[i]!.itemIds.map((id) => {
       const colour = g.items.find((x) => x.id === id)?.attributes?.color?.trim();
       return colour ? colorLabel(colour) : t("ui.arcPicker.all"); // #5182: the one item for every colour
     }).join(", ");
-  const whyText = (w: Why) => (w.k === "most" ? t(k("whyMost"), { n: w.n, of: w.of }) : w.k === "real" ? t(k("whyReal")) : w.k === "last" ? (w.at ? t(k("whyLast"), { d: day(w.at) }) : t(k("whyFirst"))) : "");
+  const whyText = (w: Why) => (w.k === "most" ? t(k("whyMost"), { n: w.n, of: w.of }) : w.k === "real" ? t(k("whyReal")) : w.k === "cost" ? t(k("whyCost")) : w.k === "last" ? (w.at ? t(k("whyLast"), { d: day(w.at) }) : t(k("whyFirst"))) : "");
   return (
     <Sheet
       visible={visible}
@@ -70,7 +72,7 @@ export function TransitionSheet({ visible, groups, onClose, onDone }: { visible:
               <SelectField
                 label={t(k("price"))}
                 testID={`gpr-pg-pick-${g.key.slice(-16)}`}
-                items={g.options.flatMap((o, i) => (o.noCost ? [] : [{ key: String(i), label: `${priceOf(g, i)} · ${colours(g, i)}` }]))}
+                items={g.options.flatMap((o, i) => (o.noCost ? [] : [{ key: String(i), label: `${willBe(g, i)} · ${colours(g, i)}` }]))}
                 value={String(pick)}
                 onChange={(v) => setChoice((c) => ({ ...c, [g.key]: Number(v) }))}
               />

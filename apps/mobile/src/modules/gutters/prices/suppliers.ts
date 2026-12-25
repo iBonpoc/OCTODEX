@@ -113,9 +113,10 @@ const peersOf = (items: readonly CatalogItem[], it: CatalogItem): CatalogItem[] 
  * it. `s` null takes the supplier off the items that had the group's one, never off an item with its own.
  * `held` (#5157) — the items that would take it but share one cost with a colour that stays, or that has another tax now: one cost cannot keep
  * both prices, so they stay as they are, and the screen says so. `uneven` (#5182) — those of them whose colours can be brought to one
- * price first (`onePrice` — the groups «Одна цена на все цвета» offers).
+ * price first (`onePrice` — the groups «Одна цена на все цвета» offers); `costs` — those whose price is one and the cost under it is not:
+ * there is no price to choose, the cost is made one in the part's card.
  */
-export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean; onePrice?: ReadonlySet<string> } = {}): { write: CatalogItem[]; own: CatalogItem[]; held: CatalogItem[]; uneven: CatalogItem[] } {
+export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean; onePrice?: ReadonlySet<string> } = {}): { write: CatalogItem[]; own: CatalogItem[]; held: CatalogItem[]; uneven: CatalogItem[]; costs: CatalogItem[] } {
   const take: CatalogItem[] = [];
   const own: CatalogItem[] = [];
   for (const it of items) {
@@ -128,7 +129,7 @@ export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null
     if (!cur || cur === opts.was || opts.all) take.push(it);
     else own.push(it);
   }
-  if (!s) return { write: take.map((it) => withItemSupplier(it, null)), own, held: [], uneven: [] };
+  if (!s) return { write: take.map((it) => withItemSupplier(it, null)), own, held: [], uneven: [], costs: [] };
   const ids = new Set(take.map((it) => it.id));
   const tax = (it: CatalogItem) => it.vendorTaxBps ?? 0;
   // the tax does not change on any of them — nothing to keep; else they move whole, from one and the same tax. «Not set» is not 0 %: the server writes
@@ -140,7 +141,8 @@ export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null
     return !unevenGroup(peers) && peers.every((x) => ids.has(x.id) && tax(x) === tax(it));
   };
   const held = take.filter((it) => !moves(it));
-  return { write: take.filter((it) => !held.includes(it)).map((it) => withItemSupplier(it, s)), own, held, uneven: held.filter((it) => !!opts.onePrice?.has(priceGroupOf(it) ?? "")) };
+  const offered = (it: CatalogItem) => !!opts.onePrice?.has(priceGroupOf(it) ?? "");
+  return { write: take.filter((it) => !held.includes(it)).map((it) => withItemSupplier(it, s)), own, held, uneven: held.filter(offered), costs: held.filter((it) => !offered(it) && unevenGroup(peersOf(items, it))) };
 }
 
 /** the items of a group whose supplier is another one than the group's (the group's sheet lists them, С3) */

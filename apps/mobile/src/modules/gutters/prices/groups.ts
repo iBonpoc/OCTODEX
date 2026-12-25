@@ -52,7 +52,8 @@ export type RateOf = (it: CatalogItem) => number | undefined;
  *  and the price the server counts from that cost */
 export function atTax(it: CatalogItem, bps: number): CatalogItem {
   if (it.kind !== "material" || it.costCents == null) return it;
-  if ((it.vendorTaxBps ?? 0) === bps) return { ...it, vendorTaxBps: bps };
+  // nothing to keep: the same tax, or a cost of $0.00 — it stays $0.00, never a cent
+  if ((it.vendorTaxBps ?? 0) === bps || !it.costCents) return { ...it, vendorTaxBps: bps };
   const next = { ...it, vendorTaxBps: bps };
   const net = costAtTax(it.costCents, it.vendorTaxBps ?? 0, bps);
   const off = (c: number) => Math.abs(catalogUnitPrice({ ...next, costCents: c }) - catalogUnitPrice(it));
@@ -75,7 +76,7 @@ export interface PriceOption {
   sourceId: string;
 }
 /** why the suggested price is suggested (§7а п.3): most colours have it, or it was changed last (its day); a real price over a sample one; one price — none needed */
-export type Why = { k: "most"; n: number; of: number } | { k: "last"; at?: string } | { k: "real" } | { k: "same" };
+export type Why = { k: "most"; n: number; of: number } | { k: "last"; at?: string } | { k: "real" } | { k: "cost" } | { k: "same" };
 
 export interface TransitionGroup {
   key: string;
@@ -153,7 +154,8 @@ export function transitionGroups(catalog: readonly CatalogItem[], rateOf: RateOf
     const suggested = options.indexOf(pick);
     const why: Why =
       options.length === 1 ? { k: "same" }
-      : real.length === 1 && options.length > 1 ? { k: "real" }
+      : options.filter((o) => !o.placeholder).length === 1 && real.length === 1 ? { k: "real" }
+      : can.length === 1 ? { k: "cost" } // the others have no cost behind them (#5182)
       : top.length === 1 && most > 1 ? { k: "most", n: most, of: all.length }
       : inGroup(pick) && inside.length < all.length ? { k: "same" } // all of them inside (#5182): that says nothing — the last changed one
       : { k: "last", at: byId.get(pick.sourceId)!.updatedAt };
