@@ -78,7 +78,7 @@ describe("unit:refundParts5161 — the note's card", () => {
     expect(noteBack(note({ appliedCents: 1_000 })).openCents).toBe(14_000);
   });
   it("С63. статус открытой ноты: не прошёл → «в следующий счёт» → «вернём деньгами» → «ждёт выбора»", () => {
-    expect(creditChip(note({ autoCredit: true, payBack: true }), true)).toEqual({ name: "bad", label: "cn.st.failedHead" });
+    expect(creditChip(note({ payBack: true }), true)).toEqual({ name: "bad", label: "cn.st.failedHead" });
     expect(creditChip(note({ autoCredit: true }), false).label).toBe("c5161.st.next");
     expect(creditChip(note({ payBack: true }), false)).toEqual({ name: "warn", label: "c5161.st.payBack" });
     expect(ru("c5161.st.payBack")).toBe("Ждёт возврата");
@@ -191,6 +191,8 @@ describe("unit:refundParts5161 — the words do not argue with the office's choi
     expect(creditState({ notices, creditRefunds: refunds }, note({ payBack: true })).label).toBe("cn.st.failedHead");
     const again = [...refunds, { ...refunds[0]!, id: "r3", at: "2026-12-20T00:00:00Z" }];
     expect(creditState({ notices, creditRefunds: again }, note({ payBack: true })).label).toBe("c5161.st.payBack");
+    // a failure takes «to the next invoice» off: standing, it was chosen after it — answered
+    expect(creditState({ notices, creditRefunds: refunds }, note({ autoCredit: true }))).toMatchObject({ failed: false, label: "c5161.st.next" });
     const items = (creditRefunds: CreditRefund[]) => buildAttention(full({ notices, creditRefunds, creditNotes: [note({ payBack: true })] }), "director", Date.parse("2026-12-21T12:00:00Z")).filter((x) => x.kind === "creditNote");
     expect(items(refunds)[0]).toMatchObject({ label: "cn.att.failed", chip: "cn.st.failedHead", status: "bad" });
     expect(items(again)[0]).toMatchObject({ label: "c5161.att.payBack", chip: "c5161.st.payBack", status: "warn" });
@@ -231,6 +233,11 @@ describe("unit:refundParts5161 — the words do not argue with the office's choi
     expect(jobTotalFrom({ contract_total_cents: 1, change_orders: [], credit_notes_cents: 5, credit_notes_refunded_cents: 0, credit_notes_applied_cents: 0, credit_notes_applied_out_cents: 0, credit_notes_left_pay_back: true }).jobTotal!.creditNotesWas!.leftPayBack).toBe(true);
     // the own note: nothing «taken off your invoices or refunded» while it is to be refunded, or once it is closed
     const minus = { ...co, amountCents: -30_000 };
+    // nothing left to pay: the paper and the card still say what becomes of the money
+    const paid = full({ invoices: [inv()], changeOrders: [minus], creditNotes: [open()], creditRefunds: [] });
+    const all = changeOrderJobTotal(paid, minus, ru, "office")!;
+    expect([all.pay!.leftCents, creditThen(all)]).toEqual([0, true]);
+    expect(changeOrderHtml(paid, minus, companyForPortal(paid, "Acme"), { lang: "ru" })).toContain("Компания вернёт вам эти деньги");
     for (const n of [open(), note({ refundedCents: 30_000, refundSentCents: 0, status: "closed" })]) {
       const db = full({ invoices: [inv()], changeOrders: [minus], creditNotes: [n], creditRefunds: [] });
       expect(changeOrderJobTotal(db, minus, ru)!.way).toBeNull();
@@ -260,5 +267,11 @@ describe("unit:refundParts5161 — the words do not argue with the office's choi
   it("п.14: ненулевая часть округлилась бы до $0 — все цифры с центами", () => {
     const b = { returnedCents: 10_040, sentCents: 40, outCents: 0, inCents: 0, openCents: 19_960, next: false };
     expect(wholeFigures({ contract: 70_000, paid: 100_000, credit: -30_000, remaining: 0 }, b).exact).toBe(true);
+  });
+  it("«Осталось оплатить $0.00»: рядом с возвратом или зачётом наружу — нет; когда долг закрыл зачёт с другой работы — есть", () => {
+    const back = { returnedCents: 0, outCents: 0, inCents: 0, openCents: 0, next: false };
+    const left = (b: Partial<typeof back>) =>
+      payRows({ rows: [], pending: false, way: null, pay: { paidCents: 40_000, creditCents: 0, leftCents: 0, creditDueCents: 0, earlierCredit: false, next: false, back: { ...back, ...b } } } as never, "client", (c) => String(c)).some((r) => r.key === "left");
+    expect([left({ inCents: 10_000 }), left({ returnedCents: 100 }), left({ outCents: 100 }), left({ openCents: 100 })]).toEqual([true, false, false, false]);
   });
 });

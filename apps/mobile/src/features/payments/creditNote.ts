@@ -54,10 +54,11 @@ export function creditChip(n: Pick<CreditNote, "status" | "autoCredit" | "payBac
 type Moved = { notices?: readonly { kind: string; creditNoteId?: string; at: string }[]; creditRefunds?: readonly CreditRefund[]; creditApplications?: readonly CreditApplication[] };
 
 /** #5161: the status of a note — one helper of its card, the job, the client card and «Требует внимания». A refund that did not go
- *  through counts until another refund is made after the notice of it */
+ *  through counts until the office answers it: another refund after the notice, or «to the next invoice» (a failure takes that choice off,
+ *  so a standing one was made after it) */
 export function creditState(db: Moved, n: CreditNote): ReturnType<typeof creditChip> & { failed: boolean } {
   const told = (db.notices ?? []).filter((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId === n.id).map((x) => Date.parse(x.at));
-  const failed = n.status === "open" && told.length > 0 && !(db.creditRefunds ?? []).some((r) => r.creditNoteId === n.id && Date.parse(r.at) > Math.max(...told));
+  const failed = n.status === "open" && !n.autoCredit && told.length > 0 && !(db.creditRefunds ?? []).some((r) => r.creditNoteId === n.id && Date.parse(r.at) > Math.max(...told));
   return { ...creditChip(n, failed), failed };
 }
 

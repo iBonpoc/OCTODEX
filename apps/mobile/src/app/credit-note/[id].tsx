@@ -35,7 +35,8 @@ export default function CreditNoteScreen() {
   const { db } = store;
   const { t, money, day } = useI18n();
   const toast = useToast();
-  const [choosing, setChoosing] = useState<"main" | "apply" | null>(null);
+  // the mode outlives the closing: the sheet keeps its title while it goes away
+  const [choosing, setChoosing] = useState<{ open: boolean; mode: "main" | "apply" }>({ open: false, mode: "main" });
   const [saving, setSaving] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/money"));
   const n = (db.creditNotes ?? []).find((x) => x.id === id);
@@ -113,7 +114,7 @@ export default function CreditNoteScreen() {
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (k) => t("ds.proto.moreN", { n: k }) },
       }}
       statusLine
-      main={choice.main ? { label: mainLabel, onPress: () => setChoosing("main"), testID: "cn-main" } : undefined}
+      main={choice.main ? { label: mainLabel, onPress: () => setChoosing({ open: true, mode: "main" }), testID: "cn-main" } : undefined}
       sections={[]}
       section=""
       onSection={() => {}}
@@ -123,7 +124,7 @@ export default function CreditNoteScreen() {
         if (k === "pdf") void pdf();
         else if (k === "sms") sms?.();
         else if (k === "email") email?.();
-        else if (k === "credit") setChoosing("apply");
+        else if (k === "credit") setChoosing({ open: true, mode: "apply" });
       }}
     >
       {/* #5161: no button — where it would stand, why */}
@@ -219,7 +220,7 @@ export default function CreditNoteScreen() {
         {cust ? <GroupRow compact chevron lead={{ icon: "user" }} title={cust.name} subtitle={t("cn.client")} onPress={() => router.push(`/client/${cust.id}`)} /> : null}
         {co ? <GroupRow compact chevron lead={{ icon: "hammer" }} title={t("chg.row", { n: co.seq ?? 1 })} subtitle={co.number} onPress={() => router.push(`/change-order/${co.id}`)} /> : null}
       </ListGroup>
-      {choice.chooses ? <CreditNoteChoice note={n} visible={choosing !== null} only={choosing === "apply" ? "apply" : undefined} onClose={() => setChoosing(null)} /> : null}
+      {choice.chooses ? <CreditNoteChoice note={n} visible={choosing.open} only={choosing.mode === "apply" ? "apply" : undefined} onClose={() => setChoosing((c) => ({ ...c, open: false }))} /> : null}
     </ObjectScreen>
   );
 }

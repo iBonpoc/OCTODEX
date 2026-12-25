@@ -108,8 +108,9 @@ function allPayBack(db: DB, jobId: ID, comingCents: number): { payBack?: true } 
   return comingCents === 0 && open.length > 0 && open.every((n) => n.payBack) ? { payBack: true } : {};
 }
 
-/** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction */
-export const creditThen = (v: JobTotalView): boolean => !!v.pay && !(v.pay.back?.next ?? v.pay.next) && v.pay.leftCents > 0 && (v.pay.back?.openCents ?? v.pay.creditDueCents) > 0;
+/** both what is left to pay and what the client is owed: one line says what becomes of the credit, or the two read as a contradiction;
+ *  #5161: «вернём деньгами» is said without a rest to pay too — the line «how the difference is paid» is not there then (`wayOf`) */
+export const creditThen = (v: JobTotalView): boolean => !!v.pay && !(v.pay.back?.next ?? v.pay.next) && (v.pay.leftCents > 0 || !!v.pay.payBack) && (v.pay.back?.openCents ?? v.pay.creditDueCents) > 0;
 
 /** #5161: what becomes of the credit, in words that do not argue with the office's choice */
 export const creditThenKey = (v: JobTotalView | null, reader: JobTotalReader): DictKey =>
@@ -149,8 +150,8 @@ export function payRows(v: JobTotalView, reader: JobTotalReader, money: (c: numb
     : creditRows(v, reader).map((x) => ({ ...x, text: creditText(x.cents, money) }));
   return [
     ...done.map((x): PayRow => ({ key: "credit", ...x })),
-    // #5161: «left to pay $0.00» never stands beside refunds or money owed to the client
-    ...(p.leftCents > 0 || !p.back || (due <= 0 && done.length === 0) ? [{ key: "left" as const, word: `${pre}.left${If}` as DictKey, cents: p.leftCents, text: money(p.leftCents) }] : []),
+    // #5161: «left to pay $0.00» never stands beside money given back, moved to another invoice or owed to the client
+    ...(p.leftCents > 0 || !p.back || (due <= 0 && p.back.returnedCents + p.back.outCents === 0) ? [{ key: "left" as const, word: `${pre}.left${If}` as DictKey, cents: p.leftCents, text: money(p.leftCents) }] : []),
     ...(showDue ? [{ key: "due" as const, word: dueWord, cents: due, text: money(due) }] : []),
   ];
 }

@@ -585,7 +585,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
                 lead={{ icon: "receipt" }}
                 title={`${t("cn.title")} ${n.number}`}
                 // #5161: the title and the sum are not said again; a note that moved today says no days
-                subtitle={n.status !== "open" ? day(n.createdAt) : ((d) => (d > 0 ? t("cn.clientCredit", { n: d }) : undefined))(creditIdleDays(db, n))}
+                subtitle={n.status !== "open" ? day(n.createdAt) : ((d) => (d > 0 ? t(n.autoCredit ? "cn.age" : "cn.clientCredit", { n: d }) : undefined))(creditIdleDays(db, n))}
                 figureRight
                 value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
                 status={((c) => ({ status: c.name, label: t(c.label) }))(creditState(db, n))}
