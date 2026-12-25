@@ -6,7 +6,7 @@
  * The same drawing with a SIGNED estimate of version 15: all as it was then — the card's bigger sum, 46′ in the review, 50′ on the canvas's
  * plate, no «В смету» in the window.
  */
-const { attrKeys, enableGutters, showSection } = require("../gutters.cjs");
+const { attrKeys, enableGutters, pastDoubleTap, showSection } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e5149ft";
 /** the demo's price list — the card says a sum */
@@ -111,14 +111,14 @@ exports.run = async (h) => {
   await fresh();
   await tapOn(`[id="mark-${M}-d0"]`);
   await p.locator(`[id="lbl-ds:${M}-d0"]:visible`).first().waitFor({ timeout: 5000 });
-  await p.waitForTimeout(500); // (past the time of a double tap: this one is on the words)
+  await pastDoubleTap(p); // (this tap is one on the words)
   await tapOn(`[id="lbl-ds:${M}-d0"]`);
   h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's «3 elbow A» opens its window");
   await fresh();
   const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="face-${M}-w0"]`).first().boundingBox();
   await p.mouse.click(w0.x + w0.width * 0.7, w0.y + w0.height / 2);
   await p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"]').first().waitFor({ timeout: 5000 });
-  await p.waitForTimeout(500);
+  await pastDoubleTap(p);
   await tapOn('[id^="lbl-corner:"]');
   h.expect(await tid("corner-sheet").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on «90°» of the picked gutter opens the corner's window");
 
