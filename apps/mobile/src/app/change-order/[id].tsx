@@ -16,7 +16,7 @@ import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
 import { changeOrderNotHis, coSignedVia } from "@/data/changeOrders";
 import { companyForPortal } from "@/cloud/portal";
-import { useI18n } from "@/i18n";
+import { I18nOverride, useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
@@ -32,8 +32,7 @@ import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfac
 import { ObjectScreen } from "@/ui/templates";
 import { useState } from "react";
 import { View } from "react-native";
-import { SignaturePad } from "@/features/SignaturePad";
-import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
+import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
@@ -153,7 +152,8 @@ export default function ChangeOrderScreen() {
   const items = steps.more.map((k) => ({ key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, icon: STEP[k].icon, ...(STEP[k].destructive ? { destructive: true } : null), testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
-  const lang = tFor(docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }));
+  const clientLang = docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt });
+  const lang = tFor(clientLang);
   const signSum = signCents(co);
   const sub = sumCents([co.amountCents, -co.taxCents]);
   // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
@@ -290,7 +290,6 @@ export default function ChangeOrderScreen() {
       {/* the client holds the phone: the whole sheet in THEIR language (rule 7, #3646) — what, which lines, the total (#3744) */}
       <Sheet visible={signing && signSum !== null} onClose={() => setSigning(false)} title={lang("chg.signTitle")}>
         <View testID="co-sign" style={{ gap: space[3] }}>
-          <StackBackGestureOff />
           <T v="heading">{[lang("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ")}</T>
           {co.reason?.trim() ? <T v="body">{co.reason.trim()}</T> : null}
           {shown.map((l) => (
@@ -305,10 +304,9 @@ export default function ChangeOrderScreen() {
               {signSum === null ? "" : signed(signSum)}
             </T>
           </RowView>
-          <T v="caption" tone="mut">
-            {lang("chg.signConsent")}
-          </T>
-          <SignaturePad consent={null} label={lang("visit.signHere")} confirmLabel={lang("chg.signBtn")} onConfirm={sign} />
+          <I18nOverride lang={clientLang}>
+            <ChangeOrderSign key={`${job.customerId}:${signSum}`} testID="co-consent" onSign={sign} />
+          </I18nOverride>
         </View>
       </Sheet>
       <DeclineSheet visible={declining} onClose={() => setDeclining(false)} onSave={decline} />

@@ -29,7 +29,7 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
-import { SignBlock } from "@/features/SignBlock";
+import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
@@ -1298,6 +1298,17 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
   );
 }
 
+/** an older estimate signed on site (#5161): the E-SIGN consent, then the field — no name asked, the server keeps the client's own */
+function LegacySign({ onSign }: { onSign: (path: string) => void }) {
+  const [consent, setConsent] = useState(false);
+  return (
+    <SignConsent value={consent} onChange={setConsent}>
+      <StackBackGestureOff />
+      <SignaturePad consent="est.signConsent" onConfirm={onSign} />
+    </SignConsent>
+  );
+}
+
 /** Older quick estimates (no universal doc): lines + on-site signature. */
 function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and nothing to sign here (another's deal; the technician — until he opens the signature) */ closed?: boolean }) {
   const store = useStore();
@@ -1349,20 +1360,18 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
         <>
           <SectionTitle title={t("est.signOnSite")} />
           <Card>
-            <T v="caption" tone="mut">
-              {t("est.esign")}
-            </T>
             <View testID="est-sign-on-site">
-              <StackBackGestureOff />
-              <SignaturePad
-                key={e.customerId}
-                consent="est.signConsent"
-                onConfirm={(path) => {
-                  haptics.success();
-                  if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                  toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
-                }}
-              />
+              {/* the client holds the phone: the block is in THEIR language (rule 7), as OnSiteSign's */}
+              <I18nOverride lang={estimateLanguage(store.db, e)}>
+                <LegacySign
+                  key={e.customerId}
+                  onSign={(path) => {
+                    haptics.success();
+                    if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
+                    toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId));
+                  }}
+                />
+              </I18nOverride>
             </View>
           </Card>
         </>
