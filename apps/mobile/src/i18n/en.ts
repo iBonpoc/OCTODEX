@@ -5724,6 +5724,13 @@ export const en: Dict = {
   "po.rej.receiving": "The order is already being received — item changes were not saved",
   "po.rej.cancelled": "The order is cancelled — changes were not saved",
   "po.rej.stale": "The order changed on another phone — the marking was not saved. Open the order and mark again",
+  "po.rej.title": "Order change not saved",
+  "po.rej.sent": "The order has already been sent to the supplier and stays as in the PDF that was sent. Open the order, make the change again (and the prices, if you changed them) and resend it.",
+  "po.rej.mine": "You had:",
+  "po.rej.line": "{name}: {qty} {unit}",
+  "po.rej.lineOut": "Removed: {name}",
+  "po.rej.note": "Note: {v}",
+  "po.rej.date": "Needed by: {v}",
   // #865 «Данные и деньги»: an invoice above the contract
   "inv.rej.overContract": "The invoice was not issued: with the other invoices it is more than the job total. Another invoice was issued on this job while the phone was offline. Open the job to see what is left to bill.",
   "inv.overContract.screen": "The invoice was not issued: with the other invoices it is more than the job total. What is left to bill is in the job statement.",

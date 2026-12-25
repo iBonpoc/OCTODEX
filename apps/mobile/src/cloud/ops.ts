@@ -12,7 +12,7 @@ import { supplierToRow } from "@/features/suppliers";
 import { normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
 import { bySameColumns, poLineToRow, poToRow, lineRowTries } from "@/features/purchaseOrderRows";
 import { JOB_MATERIAL_KEY, jobMaterialToRow } from "@/features/jobMaterialRecord";
-import { poContentIsThere, poLineIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
+import { poContentIsThere, poHeaderIsThere, poLineIsThere, poLinesAreThere, poOpsAreThere, type PoOnServer, type PoOp } from "@/data/purchaseOrderVersion";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
@@ -933,7 +933,15 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     case "est.template.save":
       return saveEstimateTemplate(op.template, c, { ifNew: op.ifNew, baseRowVersion: op.baseRowVersion, clearCosts: op.clearCosts });
     case "po.save":
-      return op.auto ? saveDraftChange(op.order, op.removedLineIds, op.auto, c, userId) : savePurchaseOrder(op, c, userId, later);
+      if (op.auto) {
+        const { jobId } = op.auto;
+        // the server keeps the lines of an order being received or closed: between two requests it became one — nobody typed this change
+        return saveDraftChange(op.order, op.removedLineIds, op.auto, c, userId).catch((e: unknown): OpResult => {
+          if (!isOrderClosed(e)) throw e;
+          return { recount: { jobId } };
+        });
+      }
+      return savePurchaseOrder(op, c, userId, later);
     // #5318: one statement — the decision and the records it replaces, all or none. On the row's own key: a repeat, or
     // another phone's decision about the same material, is the same row (the last one wins)
     case "job.material": {
@@ -2223,6 +2231,77 @@ async function runLines<R extends { error: { code?: string } | null }>(rows: Rec
   return r!;
 }
 
+/** t25_po_line_lock: the order is being received or closed, its lines do not change */
+const isOrderClosed = (e: unknown) => ["po_receiving", "po_cancelled"].includes(String((e as { hint?: unknown } | null)?.hint));
+
+/** lines put in a draft that was sent meanwhile: the sending writes all of its lines again (sendOrder), so one still as it was put in came
+ *  after the PDF — it is not in it and goes out */
+async function takeBackLines(ids: string[], at: PoOnServer | null, c: string) {
+  if (at?.row.status !== "sent" || !at.lines.some((l) => ids.includes(String(l.id)) && Number(l.row_version) === 1)) return;
+  await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", ids).eq("company_id", c).eq("row_version", 1));
+}
+
+/** one line over the very row that was read; false — it is another row now */
+async function writeLineOver(l: { id: string; to?: PurchaseOrderLine; version: unknown }, orderId: string, c: string): Promise<boolean> {
+  const { id: _id, company_id: _c, po_id: _p, ...row } = l.to ? poLineToRow(l.to, orderId, c) : { deleted_at: new Date().toISOString() };
+  const r = await runLines([row], ([x]) => supabase.from("purchase_order_lines").update(x!).eq("id", l.id).eq("company_id", c).eq("row_version", l.version as number).select("id"));
+  return !!(r as { data?: unknown[] | null }).data?.length;
+}
+const addLines = async (ls: PurchaseOrderLine[], orderId: string, c: string) => {
+  for (const rows of bySameColumns(ls.map((l) => poLineToRow(l, orderId, c)))) await runLines(rows, (rs) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id", ignoreDuplicates: true }));
+};
+
+/**
+ * #5318: a draft a person saved. Over another person's draft — the last save wins, as before; never over an order that is not a draft any
+ * more: what went to the supplier is what the server keeps (sendOrder). The header only while it is a draft, the lines only over the rows read
+ * before it: a sending after that writes them all again, so they are other rows. Sent all the same (a repeat takes no header again) — what was
+ * written here goes back to what it was, what was put in goes out, and the person is told.
+ */
+async function saveDraft(op: Extract<Op, { k: "po.save" }>, c: string, userId: string, later: readonly PoOp[], isThere: (now: PoOnServer) => boolean): Promise<void> {
+  const o = op.order;
+  const ids = o.lines.map((l) => l.id);
+  const over: Record<string, unknown>[] = [];
+  const refuse = async (now: PoOnServer | null) => {
+    await takeBackLines(ids, now, c);
+    if (now?.row.status === "sent") for (const was of over) {
+      const line = o.lines.find((l) => l.id === was.id);
+      const row = Object.fromEntries([...(line ? Object.keys(poLineToRow(line, o.id, c)) : []), "deleted_at"].filter((k) => !["id", "company_id", "po_id"].includes(k) && k in was).map((k) => [k, was[k]]));
+      await run(supabase.from("purchase_order_lines").update(row).eq("id", was.id).eq("company_id", c).eq("row_version", Number(was.row_version) + 1));
+    }
+    // this person sends the order himself right after: that carries all of this
+    if (later.some((x) => x.k === "po.save" && x.send)) return;
+    if (!now) throw new PermanentError("the order is not there", 404);
+    const st = String(now.row.status);
+    throw new PermanentError(`the order is ${st}, not a draft`, 400, "P0001", st === "sent" ? "po_sent" : st === "cancelled" ? "po_cancelled" : "po_receiving");
+  };
+  let now = await orderOnServer(o.id, c);
+  if (now && isThere(now)) return writeLineCosts(o.lines, c);
+  if (now?.row.status !== "draft") return refuse(now);
+  // cut off after the header: it is there, one step of the version is enough
+  if (!(Number(now.row.row_version) === o.rowVersion && now.row.updated_by === userId && poHeaderIsThere(o, now, c))) {
+    const { id: _id, company_id: _c, ...patch } = poToRow(o, c);
+    const { data } = await read(supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c).eq("status", "draft").select("id"));
+    if (!data?.length) return refuse(await orderOnServer(o.id, c));
+  }
+  for (let i = 1; ; i++) {
+    const at = new Map(now.lines.map((l) => [String(l.id), l]));
+    await addLines(o.lines.filter((l) => !at.has(l.id)), o.id, c);
+    let lost = false;
+    for (const id of [...ids, ...op.removedLineIds]) {
+      const cur = at.get(id);
+      const to = o.lines.find((l) => l.id === id);
+      if (!cur || (to && poLineIsThere(to, cur, o.id, c))) continue;
+      if (await writeLineOver({ id, ...(to ? { to } : {}), version: cur.row_version }, o.id, c)) over.push(cur);
+      else lost = true;
+    }
+    now = await orderOnServer(o.id, c);
+    if (now?.row.status !== "draft") return refuse(now);
+    // another phone wrote the same line of the draft between the two: once more over it
+    if (!lost || i === 3) break;
+  }
+  await writeLineCosts(o.lines, c);
+}
+
 /**
  * #5318 (spec 90 §3.9): a draft the app itself brought to the job's need. Never over a person's number: the order's version is taken first (as
  * nobody saved it, one step), then each line only while it is the very row read here and what the phone saw. Anything else — `recount`:
@@ -2232,19 +2311,14 @@ async function saveDraftChange(o: PurchaseOrder, removed: string[], a: PoAuto, c
   const recount: OpResult = { recount: { jobId: a.jobId } };
   const now = await orderOnServer(o.id, c);
   if (!now || o.rowVersion === undefined) return recount;
-  // the lines this change adds. A sent order's lines are all written again by the sending (sendOrder): one still as it was put in came after
-  // the PDF — it is not in it and goes out
+  // the lines this change adds
   const added = a.lines.filter((id) => !a.seen.some((l) => l.id === id));
-  const takeBack = async (at: PoOnServer | null) => {
-    if (at?.row.status !== "sent" || !at.lines.some((l) => added.includes(String(l.id)) && Number(l.row_version) === 1)) return;
-    await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", added).eq("company_id", c).eq("row_version", 1));
-  };
   const version = Number(now.row.row_version);
   const again = version === o.rowVersion && now.row.updated_by === userId;
   if (version !== o.rowVersion - 1 && !again) return recount;
   if (again && now.row.status === "cancelled" && o.status === "cancelled") return;
   if (now.row.status !== "draft") {
-    await takeBack(now);
+    await takeBackLines(added, now, c);
     return recount;
   }
   // «again» is told by the person, and he may have two devices: a line the phone does not know, or one it knows gone, is the other's change
@@ -2284,14 +2358,10 @@ async function saveDraftChange(o: PurchaseOrder, removed: string[], a: PoAuto, c
   let foreign = false;
   const landed: PurchaseOrderLine[] = [];
   for (const w of write) {
-    if (w.to && w.version === undefined) await runLines([poLineToRow(w.to, o.id, c)], (rs) => supabase.from("purchase_order_lines").upsert(rs, { onConflict: "id", ignoreDuplicates: true }));
-    else {
-      const { id: _id, company_id: _c, po_id: _p, ...row } = w.to ? poLineToRow(w.to, o.id, c) : { deleted_at: new Date().toISOString() };
-      const r = await runLines([row], ([x]) => supabase.from("purchase_order_lines").update(x!).eq("id", w.id).eq("company_id", c).eq("row_version", w.version as number).select("id"));
-      if (!(r as { data?: unknown[] | null }).data?.length) {
-        foreign = true;
-        continue;
-      }
+    if (w.to && w.version === undefined) await addLines([w.to], o.id, c);
+    else if (!(await writeLineOver({ id: w.id, ...(w.to ? { to: w.to } : {}), version: w.version }, o.id, c))) {
+      foreign = true;
+      continue;
     }
     if (w.to) landed.push(w.to);
   }
@@ -2299,9 +2369,11 @@ async function saveDraftChange(o: PurchaseOrder, removed: string[], a: PoAuto, c
   if (write.some((w) => w.to && w.version === undefined)) {
     const after = await orderOnServer(o.id, c);
     if (after?.row.status !== "draft") {
-      await takeBack(after);
+      await takeBackLines(added, after, c);
       return recount;
     }
+    // the same person's other device took this very step at the same moment and put in the same material: the next count makes them one
+    if (after.lines.some((l) => !o.lines.some((x) => x.id === l.id) && !removed.includes(String(l.id)))) foreign = true;
   }
   // …and the prices of the lines written, also when an earlier try stopped before them
   await writeLineCosts(foreign ? landed : o.lines.filter((l) => a.lines.includes(l.id)), c);
@@ -2383,6 +2455,7 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   // same order: only the costs go, they do not touch the version
   const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
   let now: PoOnServer | null = null;
+  if (o.status === "draft") return saveDraft(op, c, userId, later, isThere);
   if (o.status === "sent") {
     // a save queued by an older build says nothing of sending: a draft there becomes sent only by it
     const sends = op.send || (await read(supabase.from("purchase_orders").select("status").eq("id", o.id).eq("company_id", c).maybeSingle())).data?.status === "draft";

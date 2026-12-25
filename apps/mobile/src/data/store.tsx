@@ -92,7 +92,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isDraftSaveRefused, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1133,6 +1133,8 @@ export function StoreProvider({
   /** #5318: the jobs whose drafts are to be counted again after the next read: how many times in a row, and whether it is still to be done */
   const recountJobs = useRef(new Map<ID, { n: number; wait: boolean }>());
   const readAgain = useRef(false);
+  /** …and the order whose old form was refused in this very tap */
+  const staleForm = useRef<ID | null>(null);
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1638,6 +1640,17 @@ export function StoreProvider({
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
           if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e)) {
+            outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+            opPause.current.delete(item.id);
+            deadOps.current.add(item.id);
+            dropped = true;
+            const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            setOutbox(outboxRef.current);
+            continue;
+          }
+          // #5318: the order is not a draft any more — the same every time: the card now, with what was typed
+          if (isDraftSaveRefused(item.op, (e as { hint?: unknown } | null)?.hint)) {
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
@@ -4272,6 +4285,18 @@ export function StoreProvider({
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
         const prev = (d0.purchaseOrders ?? []).find((x) => x.id === form.id);
+        // #5318: the form was opened on a draft, and the order is not one any more (sent, cancelled from another phone): it stays as it is, a
+        // card says so and keeps what was typed
+        if (prev && form.status === "draft" && prev.status !== "draft") {
+          const hint = prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving";
+          const item: OwnedItem = { id: uid(), op: { k: "po.save", order: form, removedLineIds: [] }, at: new Date().toISOString(), tries: 0 };
+          const rej = rejectedOf(item, hint, Date.now(), whoRef.current, hint);
+          if (rej) setRejected((list) => keepRejected(list, rej, Date.now()));
+          // «Отправить» saves and sends in one tap: its PDF would be of this form
+          staleForm.current = form.id;
+          queueMicrotask(() => { staleForm.current = null; });
+          return noop;
+        }
         const came = basket ? (prev?.lines ?? []).filter((l) => !basket.includes(l.id) && !form.lines.some((x) => x.id === l.id)) : [];
         const o = came.length ? { ...form, lines: [...form.lines, ...came] } : form;
         if (prev && !linesEditable(prev) && JSON.stringify(prev.lines) !== JSON.stringify(o.lines)) return noop;
@@ -4291,6 +4316,7 @@ export function StoreProvider({
         const d0 = dbRef.current;
         const o = (d0.purchaseOrders ?? []).find((x) => x.id === id);
         const sup = o?.supplierId ? (d0.suppliers ?? []).find((x) => x.id === o.supplierId) : undefined;
+        if (staleForm.current === id) return false;
         if (!o || !sup || !o.lines.length || !canEditOrders(role) || !(o.status === "draft" || o.status === "sent")) return false;
         putOrder({
           ...o, status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),

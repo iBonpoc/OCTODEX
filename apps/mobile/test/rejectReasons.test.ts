@@ -66,7 +66,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       tariff: "plan.rej.notPaid",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
-      po_cancelled: "po.rej.cancelled",
+      po_cancelled: "po.rej.cancelled", po_sent: "po.rej.sent",
       po_stale: "po.rej.stale",
       po_received_office: "po.rej.officeOnly",
       po_not_open: "po.rej.notOpen",

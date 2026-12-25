@@ -79,14 +79,37 @@ describe("unit:jobOrderPlan — the drafts follow the need", () => {
     expect(p.change).toEqual([]);
     expect(p.make[0]!.lines.map((l) => [l.name, l.qty])).toEqual([["coil · bronze", "30"]]);
   });
-  it("«do not order» takes the line out, also one with a number of his own; back — the whole need (С3)", () => {
+  it("«do not order» takes the counted line out; back — the whole need (С3)", () => {
     let db = company([["hanger", "10"], ["box", "10"]]);
-    db = setLine(apply(db, plan(db)), "hanger", { qty: "5" });
+    db = apply(db, plan(db));
     const skipped = { ...db, jobMaterials: [dec("hanger", { skipped: true })] };
     const off = apply(skipped, plan(skipped));
     expect(lines(off)).toEqual([["draft", "box", "1"]]);
     const on = { ...off, jobMaterials: [] };
     expect(lines(apply(on, plan(on)))).toEqual([["draft", "box", "1"], ["draft", "hanger", "10"]]);
+  });
+  it("№3: «do not order» or all of it is our own, and the line is a person's (his number, or added by him): it stays, «0 now» is said; «update» takes it out, «keep» — quiet", () => {
+    const db = apply(company([["hanger", "10"], ["box", "10"]]), plan(company([["hanger", "10"], ["box", "10"]])));
+    for (const hand of [{ qty: "5" }, { bomQty: undefined }]) for (const say of [{ skipped: true }, { ownQty: "10" }]) {
+      const now = { ...setLine(db, "hanger", hand), jobMaterials: [dec("hanger", say)] };
+      const p = plan(now);
+      expect([p.change, p.make]).toEqual([[], []]);
+      expect(p.behind).toMatchObject([{ name: "hanger", qty: hand.qty ?? "10", now: "0" }]);
+      const b = p.behind[0]!;
+      const put = (how: "update" | "keep") => ({ ...now, purchaseOrders: [settledLine(now, "jM", [], O, b.orderId, b.lineId, how)!.order] });
+      expect(lines(put("update"))).toEqual([["draft", "box", "1"]]);
+      quiet(put("keep"));
+    }
+  });
+  it("№2: another pack and no price to be seen: the old pack's price does not stay — a new line without one; the same pack keeps it", () => {
+    const db = setLine(apply(company([["box", "65"]]), plan(company([["box", "65"]]))), "box", { costCents: 700 });
+    const id = db.purchaseOrders![0]!.lines[0]!.id;
+    const p = plan({ ...db, catalog: db.catalog.map((c) => (c.id === "box" ? { ...c, packSize: "10" } : c)) });
+    const l = p.change[0]!.order.lines[0]!;
+    expect([l.qty, l.packSize, l.costCents]).toEqual(["7", "10", undefined]);
+    expect(l.id).not.toBe(id);
+    expect(p.change[0]!.removed).toEqual([id]);
+    expect(plan(need(db, [["box", "165"]])).change[0]!.order.lines[0]).toMatchObject({ id, qty: "4", costCents: 700 });
   });
   it("an order's supplier picked by hand, a draft made before the variant was kept: the same material is not added again", () => {
     let db = company([["coil", "30", "white"], ["hanger", "5"]]);
