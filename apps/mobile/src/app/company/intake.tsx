@@ -13,6 +13,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { WEB_APP_URL } from "@/config/backend";
 import { fetchIntakeStatus } from "@/cloud/intake";
 import { createEndpoint, decideEvent, listEndpoints, listEvents, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
@@ -31,6 +32,7 @@ export default function CompanyIntake() {
   const auth = useAuth();
   const { t, day, time } = useI18n();
   const toast = useToast();
+  const help = useHelp("intake");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company/leads"));
   const cloud = store.mode === "cloud";
   const companyId = auth.company?.companyId;
@@ -67,7 +69,7 @@ export default function CompanyIntake() {
 
   if (!cloud || !companyId) {
     return (
-      <Screen title={t("intake.set.title")} back={back}>
+      <Screen title={t("intake.set.title")} help={help} back={back}>
         <View testID="intake-cloud-only">
           <Empty icon="inbox" title={t("intake.set.cloudOnly")} hint={t("intake.set.cloudOnlyHint")} />
         </View>
@@ -99,7 +101,7 @@ export default function CompanyIntake() {
   const pickSource = sourceId || sources[0]?.id || "";
 
   return (
-    <Screen title={t("intake.set.title")} back={back}>
+    <Screen title={t("intake.set.title")} help={help} back={back}>
       <CardList>
         <Card>
           <View testID="intake-readiness" style={{ gap: space[2] }}>
