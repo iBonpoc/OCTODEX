@@ -21,6 +21,8 @@ const ALLOWED = new Set([
   "data/techCache.ts",
   "data/types.ts",
   "features/ContractStatement.tsx",
+  // #5161 part 4: only their ids — a credit note is not spent by an invoice voided here and not yet on the server; no invoice's sum
+  "features/contractKind.ts",
   "features/access.ts",
   "features/client/ClientSections.tsx",
   "features/clientDuplicates.ts",

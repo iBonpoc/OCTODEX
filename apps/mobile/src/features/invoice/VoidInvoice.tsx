@@ -1,6 +1,6 @@
 /**
  * В1-5 (#1107, main-path spec §3.3): «⋯ → Аннулировать» on a sent invoice. Only the director (owner / admin), only an
- * invoice with no payment, the reason required. One sheet, two pages (DS Б1: a nested step is a page, not a second
+ * invoice with no money on it (#5161: a refund taken off it goes back to wait), the reason required. One sheet, two pages (DS Б1: a nested step is a page, not a second
  * sheet): the menu, then the reason with the button. No «Отменить» — the server never lets a void invoice back
  * (decision of the director 12.11). The store checks the same (voidRefusal) and the server too (tg_invoice_guard, db T197).
  */
@@ -10,8 +10,10 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Invoice } from "@/data/types";
-import { useI18n, type DictKey } from "@/i18n";
-import { VOID_REASON_MAX, voidRefusal } from "@/features/contractInvoice";
+import { useI18n } from "@/i18n";
+import { VOID_REASON_MAX, voidRefusal, voidWhy } from "@/features/contractInvoice";
+import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { useConfirm } from "@/ui/confirmDialog";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
@@ -56,7 +58,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
   const confirm = () => {
     const why = store.voidInvoice(inv.id, reason);
     if (why) {
-      toast.show(t(`inv.void.why.${why}` as DictKey));
+      toast.show(t(voidWhy(why)));
       if (why !== "reason" && why !== "long") close();
       return;
     }
@@ -80,7 +82,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
         onSelect={(k) => {
           setAt(null);
           if (k !== "void") return items.find((x) => x.key === k)?.onPress();
-          if (blocked) return toast.show(t(`inv.void.why.${blocked}` as DictKey));
+          if (blocked) return toast.show(t(voidWhy(blocked)));
           setOpen(true);
         }}
         onClose={() => setAt(null)}
@@ -118,6 +120,7 @@ export function useVoidInvoice(inv: Invoice) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
+  const [dialog, ask] = useConfirm();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const director = store.role === "director";
@@ -129,7 +132,7 @@ export function useVoidInvoice(inv: Invoice) {
   const confirm = () => {
     const why = store.voidInvoice(inv.id, reason);
     if (why) {
-      toast.show(t(`inv.void.why.${why}` as DictKey));
+      toast.show(t(voidWhy(why)));
       if (why !== "reason" && why !== "long") close();
       return;
     }
@@ -137,8 +140,24 @@ export function useVoidInvoice(inv: Invoice) {
     toast.show(t("inv.void.done"));
   };
   const item = director ? { key: "void", label: t("inv.void.menu"), icon: "close" as const, destructive: !blocked, dim: !!blocked, testID: "invoice-void-item" } : null;
-  const pick = () => (blocked ? toast.show(t(`inv.void.why.${blocked}` as DictKey)) : setOpen(true));
+  // #5161 (rule 33): the sum is changed by a change order — the way right there, for who may write one on this job
+  const wayOut = async () => {
+    const go = canWriteChangeOrder(store.db, store.role, inv.jobId);
+    const k = await ask({
+      title: t("inv.void.title"),
+      text: t(voidWhy("credit")),
+      testID: "invoice-void-credit",
+      actions: [
+        { key: "back", label: t("common.cancel"), tone: "cancel", testID: "invoice-void-credit-back" },
+        ...(go ? [{ key: "change", label: t("chg.ov.add"), tone: "primary" as const, testID: "invoice-void-credit-change" }] : []),
+      ],
+    });
+    if (k === "change") router.push(`/job/${inv.jobId}?co=1`);
+  };
+  const pick = () => (blocked === "credit" ? void wayOut() : blocked ? toast.show(t(voidWhy(blocked))) : setOpen(true));
   const sheet = (
+    <>
+    {dialog}
     <Sheet
       visible={open}
       onClose={close}
@@ -159,6 +178,7 @@ export function useVoidInvoice(inv: Invoice) {
         </View>
       </View>
     </Sheet>
+    </>
   );
   return { item, pick, sheet };
 }

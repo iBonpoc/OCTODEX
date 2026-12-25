@@ -4,8 +4,9 @@
  * the contract with voiding (В1-4б, #1107). Pure: the store calls
  * it (issueInvoice), test/contractInvoice.test.ts checks it. The server's numbers win once they are loaded.
  */
-import { canIssue, invoiceTaxShare } from "@octo/estimating-engine";
-import type { DB, ID, Invoice, Job, Role } from "@/data/types";
+import { canIssue, invoiceTaxShare, sumCents } from "@octo/estimating-engine";
+import type { CreditApplication, DB, ID, Invoice, Job, Role } from "@/data/types";
+import type { DictKey } from "@/i18n";
 import { optionTotals, withAddons } from "@/features/estimateDoc";
 import { jobPricesHidden, linesOf, totalOf } from "@/features/jobLines";
 
@@ -98,16 +99,25 @@ export function withTaxSplit<T extends D & Pick<DB, "jobs">>(d: T, invoiceId: ID
 }
 
 /** why an invoice may not be voided (В1-5, #1107) — the same the server checks (tg_invoice_guard): only the director
- *  (owner / admin), only a live invoice with no payment (paid or any receipt), the reason written */
-export type VoidRefusal = "role" | "gone" | "paid" | "reason" | "long";
+ *  (owner / admin), only a live invoice with no money on it, the reason written. #5161 part 4: a credit is no money — voided, it goes back to
+ *  its note; `credit` — but not the credit that is the reduction of this very invoice (it was sent before the change order, or the approval put it) */
+export type VoidRefusal = "role" | "gone" | "paid" | "credit" | "reason" | "long";
+/** the words of a refusal (rule 33: what is wrong and what to do) */
+export const voidWhy = (r: VoidRefusal): DictKey => (r === "credit" ? "c5161.next.voidWhy" : `inv.void.why.${r}`);
 /** the longest reason the server takes (invoices_void_reason_text) */
 export const VOID_REASON_MAX = 500;
-export function voidRefusal(d: Pick<DB, "invoices" | "payments" | "pendingPayments">, id: ID, reason: string, role: Role): VoidRefusal | null {
+export function voidRefusal(d: Pick<DB, "invoices" | "payments" | "pendingPayments"> & Pick<Partial<DB>, "creditNotes" | "creditApplications">, id: ID, reason: string, role: Role): VoidRefusal | null {
   if (role !== "director") return "role";
   const inv = d.invoices.find((i) => i.id === id);
   if (!inv) return "gone";
   // a payment on its way (ACH processing) counts as a payment, as on the server (pending — review of #1203 №2)
-  if (inv.paidCents > 0 || (d.payments ?? []).some((p) => p.invoiceId === id && p.amountCents > 0) || (d.pendingPayments ?? []).some((p) => p.invoiceId === id)) return "paid";
+  if (sumCents([inv.paidCents, -(inv.creditedCents ?? 0)]) > 0 || (d.payments ?? []).some((p) => p.invoiceId === id && p.amountCents > 0) || (d.pendingPayments ?? []).some((p) => p.invoiceId === id)) return "paid";
+  const at = (x: string) => Date.parse(x);
+  const isReduction = (a: CreditApplication) => {
+    const n = (d.creditNotes ?? []).find((x) => x.id === a.creditNoteId);
+    return !!n && n.jobId === inv.jobId && (!inv.sentAt || at(inv.sentAt) <= at(n.createdAt) || at(a.createdAt) === at(n.createdAt));
+  };
+  if ((d.creditApplications ?? []).some((a) => a.invoiceId === id && isReduction(a))) return "credit";
   if (!reason.trim()) return "reason";
   if (reason.trim().length > VOID_REASON_MAX) return "long";
   return null;
