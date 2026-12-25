@@ -13,7 +13,7 @@ import { isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
-import { laterOrderOps, type PoOp } from "./purchaseOrderVersion";
+import { isUnreadOrder, laterOrderOps, type PoOp } from "./purchaseOrderVersion";
 import type { ExpenseEdit, PurchaseOrder } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
 
@@ -185,23 +185,31 @@ export function orderOpsGone(items: readonly OwnedItem[], item: OwnedItem, who: 
 /** the title says the loss that matters most: material that came and is not marked, then a cancel */
 const orderTitle = (r: { orderUndone?: OrderUndone }, or: string): string => (r.orderUndone?.received ? "po.rej.receiveTitle" : r.orderUndone?.cancel ? "po.rej.cancelTitle" : or);
 
+const orderCardId = (orderId: string, owner: Owner | undefined, of: string) => `po-${owner?.userId ?? "x"}-${orderId}-${of}`;
+const isOrderCard = (r: RejectedOp) => !!r.orderEdit || !!r.orderUndone;
+/** the newest card of the order among `list` (the person's own: rejectedMine) */
+export const orderCardOf = (list: readonly RejectedOp[], orderId: string): RejectedOp | undefined =>
+  list.filter((r) => isOrderCard(r) && r.href === `/purchase-order/${orderId}`).reduce<RejectedOp | undefined>((a, r) => (a && a.at > r.at ? a : r), undefined);
+
 /** the card of the refused ops of one order (orderOpsGone): the last form he typed, and what is not done. `was` — the order before them: the names
- *  of the lines and what had been received */
-export function orderRejected(ops: readonly PoOp[], was: PurchaseOrder, reason: RejectReason, error: string, now: number, owner: Owner | undefined): RejectedOp {
+ *  of the lines and what had been received. `of` — whose refusal it is (the refused op's id): the same again is the same card (keepRejected) */
+export function orderRejected(ops: readonly PoOp[], was: PurchaseOrder, reason: RejectReason, error: string, now: number, owner: Owner | undefined, of: string): RejectedOp {
   const saves = ops.filter((x) => x.k === "po.save");
-  // the app's own change of a draft is not what he typed
-  const form = saves.filter((x) => !x.auto).pop()?.order;
+  // the app's own change of a draft is not what he typed; a cancel is the order as it was
+  const own = saves.filter((x) => !x.auto).map((x) => x.order);
+  const form = own.filter((o) => o.status !== "cancelled").pop();
   const lines = new Map([was, ...saves.map((x) => x.order)].flatMap((o) => o.lines).map((l) => [l.id, l]));
   const came = new Map(ops.flatMap((x) => (x.k === "po.receive" ? x.lines : [])).map((l) => [l.id, l.received]));
   const received = [...came]
-    .filter(([id, qty]) => Number(qty) !== Number(was.lines.find((l) => l.id === id)?.receivedQty ?? 0))
+    // on an order not read yet the phone's own number may be the refused one: what he marks now is said all the same
+    .filter(([id, qty]) => Number(qty) !== Number(was.lines.find((l) => l.id === id)?.receivedQty ?? 0) || (isUnreadOrder(was) && Number(qty) !== 0))
     .map(([id, qty]) => ({ id, qty, name: lines.get(id)?.name ?? "", unit: lines.get(id)?.unit ?? "" }));
-  const cancel = form?.status === "cancelled" && reason !== "po_cancelled";
+  const cancel = own[own.length - 1]?.status === "cancelled" && reason !== "po_cancelled";
   const orderUndone: OrderUndone | undefined = cancel || received.length ? { ...(cancel ? { cancel } : {}), ...(received.length ? { received } : {}) } : undefined;
   const { note = "", neededOn = "", supplierId = "", deliverTo = "", fulfillment, taxRatePpm } = form ?? was;
   const sending = reason === "po_sent_twice" || saves.some((x) => x.send);
   return {
-    id: `po-${owner?.userId ?? "x"}-${was.id}`, ...(owner ? { owner } : {}), kind: ops[0]!.k, error, at: new Date(now).toISOString(),
+    id: orderCardId(was.id, owner, of), ...(owner ? { owner } : {}), kind: ops[0]!.k, error, at: new Date(now).toISOString(),
     what: "change", href: `/purchase-order/${was.id}`, labelKey: orderTitle({ orderUndone }, sending ? "po.rej.sendTitle" : "po.rej.title"), reason,
     ...(form ? { orderEdit: { note, neededOn, supplierId, deliverTo, fulfillment, ...(taxRatePpm !== undefined ? { taxRatePpm } : {}), lines: form.lines.map(({ id, name, qty, unit }) => ({ id, name, qty, unit })) } } : {}),
     ...(orderUndone ? { orderUndone } : {}),
@@ -230,7 +238,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
-  if (op.k === "po.save" && reason && isOrderSaveRefused(op, hint)) return orderRejected([op], op.order, reason, error, now, owner);
+  if (op.k === "po.save" && reason && isOrderSaveRefused(op, hint)) return orderRejected([op], op.order, reason, error, now, owner, item.id);
   // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
   if (reason === "estimate_client_changed" && op.k !== "estimate.save") {
     if (op.k === "estimate.deposit") return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents, reason };
@@ -388,12 +396,14 @@ export const freshRejected = (list: readonly RejectedOp[], now: number): Rejecte
   list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
 
 /** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009), an order's —
- *  what an earlier one says is not done (#5318: a later refused edit must not hide the material that came) */
+ *  what the same refusal left not done (#5318). Another refusal of the order takes the place of a card that has only his form; one that
+ *  says what is not done (material that came, a cancel) stays, on its own, until he puts it away */
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
   const was = rej.expenseEdit && old?.expenseEdit;
-  return [...list.filter((x) => x.id !== rej.id), was ? { ...rej, expenseEdit: { ...was, ...rej.expenseEdit } } : old?.orderEdit || old?.orderUndone ? withOrderBefore(old, rej) : rej];
+  const replaced = (x: RejectedOp) => x.id === rej.id || (isOrderCard(rej) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
+  return [...list.filter((x) => !replaced(x)), was ? { ...rej, expenseEdit: { ...was, ...rej.expenseEdit } } : old && isOrderCard(old) ? withOrderBefore(old, rej) : rej];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
   const [a, b] = [old.orderUndone, rej.orderUndone];

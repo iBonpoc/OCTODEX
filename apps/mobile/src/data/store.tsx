@@ -92,7 +92,7 @@ import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderOpsGone, orderRejected, rejectReasonOf, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
+import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -818,7 +818,7 @@ export function StoreProvider({
   // Demo data is kept as the person left it, any day — never reseeded silently at midnight (the founder's measurement was
   // wiped that way, 12.11; К1). Only «Сбросить тестовые данные» starts it over (with «Отменить»). Cloud data is a cache
   // of the server.
-  const [saved, setSaved, dbReady, dbHealth] = usePersistentState<{ day: string; db: DB; role?: DbRole }>(
+  const [saved, setSaved, dbReady, dbHealth, dbTabs] = usePersistentState<{ day: string; db: DB; role?: DbRole }>(
     cacheKey,
     // the demo's own texts (its checklist template) come in the app's language at the moment it starts (#1223)
     () => (mode === "cloud" ? { day: "cloud", db: emptyDB(auth.userId ?? "") } : { day: todayKey(), db: makeSeed(appLangNow() ?? "en") }),
@@ -956,12 +956,15 @@ export function StoreProvider({
   const rejectedKept = useRef(rejected);
   useEffect(() => void (rejectedKept.current = rejected), [rejected]);
   /** #5318: a card kept, and on the device before what it tells of leaves the queue: the app closed in between sends that again and gets the
-   *  same card — never neither. Not waited for longer than the screen takes to show it */
+   *  same card — never neither. So is the company's copy (its order «not read», set in the same turn): opened again without the network, nothing
+   *  is made from the refused order. false — the device did not take the card: what it tells of has to stay in the queue */
   const keepFirst = useCallback(async (rej: RejectedOp) => {
     setRejected((prev) => keepRejected(prev, rej, Date.now()));
     for (let i = 0; i < 50 && !rejectedKept.current.some((x) => x.id === rej.id && x.at === rej.at); i++) await new Promise((r) => setTimeout(r, 10));
-    await rejectedTabs.commit(rejectedKept.current);
-  }, [setRejected, rejectedTabs]);
+    if (!rejectedKept.current.some((x) => x.id === rej.id && x.at === rej.at)) return false;
+    await dbTabs.landed();
+    return rejectedTabs.landed();
+  }, [setRejected, rejectedTabs, dbTabs]);
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -1665,16 +1668,20 @@ export function StoreProvider({
           const orderNo = isOrderSaveRefused(item.op, hintOf) ? rejectReasonOf(hintOf) : undefined;
           if (item.op.k === "po.save" && orderNo) {
             const gone = orderOpsGone(outboxRef.current, item, w);
-            for (const g of gone) {
-              opPause.current.delete(g.id);
-              deadOps.current.add(g.id);
-            }
-            dropped = true;
+            for (const g of gone) deadOps.current.add(g.id);
             dbRef.current = withUnreadOrder(dbRef.current, item.op.order.id);
             setDb(dbRef.current);
-            await keepFirst(orderRejected(gone.map((g) => g.op as PoOp), item.op.order, orderNo, msg, Date.now(), item.owner ?? w));
+            const kept = await keepFirst(orderRejected(gone.map((g) => g.op as PoOp), item.op.order, orderNo, msg, Date.now(), item.owner ?? w, item.id));
             // the device was wiped meanwhile: the outbox is not this person's any more
             if (stale(gen)) return;
+            // the storage is full: they wait with a pause of their own and are asked again
+            if (!kept) {
+              failedOnce(item, msg);
+              failedNow.add(item.id);
+              continue;
+            }
+            dropped = true;
+            gone.forEach((g) => opPause.current.delete(g.id));
             const ids = new Set(gone.map((g) => g.id));
             outboxRef.current = outboxRef.current.filter((x) => !ids.has(x.id));
             setOutbox(outboxRef.current);
@@ -2483,14 +2490,24 @@ export function StoreProvider({
       },
     );
   };
-  /** #5318: what he did with an order is not done here: the card says so, nothing goes to the queue */
+  /** #5318: the form he saved is not written here: the card says so, nothing goes to the queue */
   const refuseOrder = (was: PurchaseOrder, op: PoOp, reason: RejectReason) => {
-    const rej = orderRejected([op], was, reason, reason, Date.now(), whoRef.current ?? undefined);
+    const rej = orderRejected([op], was, reason, reason, Date.now(), whoRef.current ?? undefined, "form");
     setRejected((list) => keepRejected(list, rej, Date.now()));
   };
-  /** …the phone's order is the one the server refused and the server's is not read yet (isUnreadOrder): the reason it was refused for */
-  const refuseUnread = (was: PurchaseOrder, op: PoOp) =>
-    refuseOrder(was, op, rejectedKept.current.find((r) => r.href === `/purchase-order/${was.id}` && r.id.startsWith("po-"))?.reason ?? (was.status === "draft" ? "po_sent" : "po_sent_twice"));
+  /** …the phone's order is the one the server refused and the server's is not read yet (isUnreadOrder): what he did with it goes to the card of that
+   *  refusal, for its reason. Only a form takes the place of the form there: «send» and a cancel have none of their own */
+  const refuseUnread = (was: PurchaseOrder, op: PoOp) => {
+    const who = whoRef.current;
+    const cardIn = (list: readonly RejectedOp[]) => orderCardOf(rejectedMine(list, who).filter((r) => !who || sameOwner(r.owner ?? null, who)), was.id);
+    setRejected((list) => {
+      const card = cardIn(list);
+      const rej = orderRejected([op], was, card?.reason ?? (was.status === "draft" ? "po_sent" : "po_sent_twice"), "unread", Date.now(), who ?? undefined, "unread");
+      const { orderEdit, ...rest } = rej;
+      const noForm = op.k === "po.save" && op.send && card?.orderEdit;
+      return keepRejected(list, { ...rest, ...(orderEdit && !noForm ? { orderEdit } : {}), ...(card ? { id: card.id } : {}) }, Date.now());
+    });
+  };
   /** #5318: how the job's order is counted on this phone */
   const planOptions = () => {
     const d = dbRef.current;

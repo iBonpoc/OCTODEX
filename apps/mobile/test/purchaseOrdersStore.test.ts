@@ -735,7 +735,9 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     await settle();
     expect(queued()).toEqual([]);
     expect(one(r).note).toBeUndefined();
-    expect(cards(r)).toMatchObject([{ reason: "po_sent_twice", orderEdit: { note: "old form" }, orderUndone: { received: [{ qty: "5" }] } }]);
+    // another refusal: a card of its own, without what the first one says is not done; the first stays until he puts it away
+    expect(cards(r)).toMatchObject([{ orderUndone: { cancel: true, received: [{ qty: "5" }] } }, { reason: "po_sent_twice", labelKey: "po.rej.sendTitle", orderEdit: { note: "old form" } }]);
+    expect(cards(r)[1]!.orderUndone).toBeUndefined();
   }, 60000);
   it("the app closed at any moment of it: the ops are all there or none is, and none only with the card on the device; opened again — one card, nothing goes", async () => {
     const r = await offline();
@@ -769,4 +771,100 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     expect(queued()).toEqual([]);
     expect(cards(again)).toMatchObject([{ labelKey: "po.rej.receiveTitle", orderUndone: { cancel: true, received: [{ qty: "3" }] } }]);
   }, 90000);
+
+  /** refused, and the server's order is not read */
+  const unread = async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await goOnline(r);
+    await serve("po_sent_twice", 2);
+    valueOf(r).setOnline(false);
+    await settle();
+    return r;
+  };
+  it("review 1: not read yet, a form typed, then a cancel and a sending: the card keeps the form", async () => {
+    const r = await unread();
+    valueOf(r).savePurchaseOrder({ ...withQty(one(r), "9"), note: "Gate 14" });
+    await settle();
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await settle();
+    const mine = { orderEdit: { note: "Gate 14", lines: [{ qty: "9" }] }, orderUndone: { cancel: true } };
+    expect(cards(r)).toMatchObject([mine]);
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toBe(false);
+    await settle();
+    expect(cards(r)).toMatchObject([mine]);
+  }, 60000);
+  it("review 2: closed right after the queue was written, opened without the network: the order is «not read» there, a cancel goes nowhere", async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    await wait(400);
+    const seen: Map<string, string>[] = [];
+    const set = storage.set.bind(storage);
+    storage.set = (k, v) => {
+      set(k, v);
+      seen.push(new Map(storage));
+      return storage;
+    };
+    await goOnline(r);
+    await serve();
+    storage.set = set;
+    const snap = seen.find((m) => JSON.parse(m.get("octo.outbox.v1") ?? "[]").length === 0)!;
+    root?.unmount();
+    storage.clear();
+    snap.forEach((v, k) => set(k, v));
+    server.sends.length = server.loads.length = 0;
+    const again = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    valueOf(again).setOnline(false);
+    await settle();
+    expect(one(again)).toMatchObject({ status: "sent", rowVersion: -1 });
+    valueOf(again).cancelPurchaseOrder(PO1);
+    await settle();
+    expect(queued()).toEqual([]);
+    expect(cards(again)).toMatchObject([{ orderUndone: { cancel: true } }]);
+  }, 60000);
+  it("review 3: the device does not take the card (full): the ops stay in the queue; there is room again — one card, and they leave", async () => {
+    const r = await offline();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "3" }]);
+    await settle();
+    const set = storage.set.bind(storage);
+    storage.set = (k, v) => {
+      if (k === "octo.cloud.v1.rejected") throw new Error("quota");
+      return set(k, v);
+    };
+    await goOnline(r);
+    const refuseAll = async (rounds: number) => {
+      for (let i = 0; i < rounds; i++) {
+        await tick();
+        server.sends.splice(0).forEach((s) => s.d.reject(refusal("po_sent_twice")));
+      }
+    };
+    await refuseAll(3);
+    expect(queued()).toEqual(["po.save d1", "po.receive d1"]);
+    storage.set = set;
+    await refuseAll(3);
+    expect(queued()).toEqual([]);
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected")!)).toMatchObject([{ orderUndone: { received: [{ qty: "3" }] } }]);
+  }, 60000);
+  it("review 4: the marking corrected down (7 → 3) is not done while the order says 7", async () => {
+    const at = (receivedQty: string) => byB({ status: "partially_received", lines: [{ ...byB().lines[0]!, receivedQty }] });
+    const say = (o: PurchaseOrder) => orderUndoneLines(o, { received: [{ id: lineOf(PO1), name: "Box", qty: "3", unit: "box" }] }, (k) => k);
+    expect(say(at("7"))).toEqual(["po.rej.undoneReceive", "po.rej.line"]);
+    expect(say(at("3.000"))).toEqual([]);
+  });
+  it("review 5: another person's card of the same order on this phone: not his reason, not touched", async () => {
+    const theirs = { id: `po-u9-${PO1}-q`, owner: { userId: "u9", companyId: "c1" }, kind: "po.save", what: "change", href: `/purchase-order/${PO1}`, reason: "po_receiving", error: "x", at: new Date().toISOString(), orderEdit: { note: "theirs", lines: [] }, orderUndone: { cancel: true } };
+    storage.set("octo.cloud.v1.rejected", JSON.stringify([theirs]));
+    const r = await signedIn({ purchaseOrders: [{ ...byB(), rowVersion: -1 }] });
+    valueOf(r).setOnline(false);
+    await settle();
+    valueOf(r).savePurchaseOrder({ ...one(r), note: "mine" });
+    await settle();
+    expect(cards(r)).toMatchObject([{ reason: "po_sent_twice", labelKey: "po.rej.sendTitle", orderEdit: { note: "mine" } }]);
+    expect(cards(r)[0]!.orderUndone).toBeUndefined();
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected")!)[0]).toEqual(theirs);
+  });
 });
