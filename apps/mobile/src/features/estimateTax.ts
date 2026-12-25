@@ -2,9 +2,9 @@
  * The estimate's sales tax in the editor (spec 2026-11-12 Р6, #1097): a new estimate takes the company's setting — off while
  * it is not set (#5154); on — one rate on the WHOLE amount after the discount (not by kind of line). The pure part: what turning it on or changing the rate does
  * to an OLD unsigned estimate whose tax was set «by kind» (only some groups taxed) — that changes the client's sum, so the person
- * is asked first with «was / will be» — and the standard rate it is turned on with (#5147). The money is the engine's (rule 8).
+ * is asked first with «was / will be» — and the company's rate it is turned on with (#5154). The money is the engine's (rule 8).
  */
-import { DEFAULT_TAX, DEFAULT_TAX_PPM, LINE_GROUPS, taxRatePpm, taxWithRatePpm, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
+import { DEFAULT_TAX, LINE_GROUPS, taxRatePpm, taxWithRatePpm, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
 import type { Company, EstimateDoc, SalesTaxSetting } from "@/data/types";
 import { optionTotals } from "./estimateDoc";
 
@@ -15,15 +15,43 @@ export function salesTaxOf(v: unknown): SalesTaxSetting | undefined {
   return { enabled: s.enabled === true, ratePpm: s.ratePpm! };
 }
 
+/** #5154: the company screen's draft with the setting put in */
+export const salesTaxInDraft = <E extends { salesTax?: SalesTaxSetting }>(estimate: E, salesTax: SalesTaxSetting): E => ({ ...estimate, salesTax });
+
+/** #5154: the switch of the company's setting in the screen's draft. On — with the rate typed before, none of our own (0: to be
+ *  typed). Off — the rate is kept (the saved one, if the field was emptied); never a rate at all — the draft is as if untouched */
+export function salesTaxSwitched<E extends { salesTax?: SalesTaxSetting }>(estimate: E, saved: SalesTaxSetting | undefined, on: boolean): E {
+  if (on) return salesTaxInDraft(estimate, { enabled: true, ratePpm: estimate.salesTax?.ratePpm || saved?.ratePpm || 0 });
+  const ratePpm = estimate.salesTax?.ratePpm || saved?.ratePpm;
+  if (ratePpm) return salesTaxInDraft(estimate, { enabled: false, ratePpm });
+  const { salesTax: _none, ...rest } = estimate;
+  return rest as E;
+}
+
 /** the setting was changed by this save (company.save sends it only then) */
 export const salesTaxDiffers = (was: SalesTaxSetting | undefined, now: SalesTaxSetting | undefined): boolean =>
   was?.enabled !== now?.enabled || was?.ratePpm !== now?.ratePpm;
+
+/** #5154: what a company screen saves of the setting: the screen's own only when it was changed THERE (against the screen as it opened),
+ *  else the company's as it is now — a screen opened before another director's «off» must not turn the tax on again */
+export function salesTaxForSave<E extends { salesTax?: SalesTaxSetting }>(draft: E, opened: SalesTaxSetting | undefined, current: SalesTaxSetting | undefined): E {
+  if (salesTaxDiffers(opened, draft.salesTax)) return draft;
+  const { salesTax: _stale, ...rest } = draft;
+  return (current ? { ...rest, salesTax: current } : rest) as E;
+}
 
 /** #5154: the tax a NEW estimate starts with — the company's setting, on the whole amount; not set or off — no tax */
 export function companyTax(company: { estimate?: Pick<Company["estimate"], "salesTax"> } | null | undefined): TaxSettings {
   const s = salesTaxOf(company?.estimate?.salesTax);
   return s?.enabled ? wholeTax(DEFAULT_TAX, { enabled: true, ratePpm: s.ratePpm }) : { ...DEFAULT_TAX, groups: { ...DEFAULT_TAX.groups } };
 }
+
+type CompanyOf = Parameters<typeof companyTax>[0];
+
+/** #5154 (founder 24.12.2026: no tax line while the company does not charge it): is there a tax row at all — the company charges
+ *  sales tax, or THIS record has a tax of its own (on, or off with its rate kept: it can be put back). For an estimate and for a job */
+export const taxRowShown = (company: CompanyOf, t: Pick<TaxSettings, "enabled" | "rateBps" | "ratePpm">): boolean =>
+  !!salesTaxOf(company?.estimate?.salesTax)?.enabled || t.enabled || taxRatePpm(t) > 0;
 
 /** an older document: tax on only some of the kinds of line */
 export const isPartialTax = (t: TaxSettings): boolean => LINE_GROUPS.some((g) => !t.groups[g]);
@@ -71,10 +99,10 @@ export function estimateSavedAt(calcInputs: unknown, sentAt?: string, updatedAt?
   return typeof mark === "string" && mark !== "" ? mark : sentAt || updatedAt || undefined;
 }
 
-/** #2456, #5147: «%» is pressed — the rate to put in the field at once: the standard one, only while this estimate has no rate yet
- *  (a rate typed before «Выкл.» stays — undefined, nothing to change) */
-export function prefillTaxRatePpm(current: TaxSettings): number | undefined {
-  return taxRatePpm(current) === 0 ? DEFAULT_TAX_PPM : undefined;
+/** #2456, #5154: «%» is pressed — the rate to put in the field at once: the company's, only while this estimate has no rate yet (a
+ *  rate typed before «Выкл.» stays — undefined, nothing to change). Never a rate of our own: states differ */
+export function prefillTaxRatePpm(current: TaxSettings, company: CompanyOf): number | undefined {
+  return taxRatePpm(current) === 0 ? salesTaxOf(company?.estimate?.salesTax)?.ratePpm : undefined;
 }
 
 /**

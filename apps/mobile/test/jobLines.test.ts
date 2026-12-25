@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { makeSeed as demoSeed } from "../src/data/seed";
-import { jobClientExempt, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, rateOnSwitch, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
+import { jobClientExempt, jobTaxShown, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, rateOnSwitch, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
 import type { DB, JobLineItem } from "../src/data/types";
 // #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
 const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
@@ -75,14 +75,24 @@ describe("job lines in the app", () => {
     expect(percentToBps("100")).toBe(10_000);
     for (const bad of ["7..5", "1.2.3", "", ".", "abc", "101", "-1", "8.25.1"]) expect(percentToBps(bad)).toBeNull();
   });
-  it("#5147: the tax switched on — 10.25 % when the job has no rate; its own rate stays", () => {
-    expect(rateOnSwitch({})).toEqual({ taxRatePpm: 102500, taxRateBps: 1025 });
-    expect(rateOnSwitch({ taxEnabled: false, taxRateBps: 0, taxRatePpm: 0 })).toEqual({ taxRatePpm: 102500, taxRateBps: 1025 });
-    expect(rateOnSwitch({ taxRateBps: 888 })).toEqual({ taxRatePpm: 88800, taxRateBps: 888 });
-    expect(rateOnSwitch({ taxRateBps: 888, taxRatePpm: 88750 })).toEqual({ taxRatePpm: 88750, taxRateBps: 888 });
+  it("#5154: the tax switched on — the company's rate when the job has none; its own rate stays; neither — 0, never 10.25 %", () => {
+    const co = { estimate: { salesTax: { enabled: true, ratePpm: 88750 } } };
+    expect(rateOnSwitch({}, co)).toEqual({ taxRatePpm: 88750, taxRateBps: 888 });
+    expect(rateOnSwitch({ taxEnabled: false, taxRateBps: 0, taxRatePpm: 0 }, co)).toEqual({ taxRatePpm: 88750, taxRateBps: 888 });
+    expect(rateOnSwitch({ taxRateBps: 950 }, co)).toEqual({ taxRatePpm: 95000, taxRateBps: 950 });
+    expect(rateOnSwitch({ taxRateBps: 888, taxRatePpm: 88800 }, co)).toEqual({ taxRatePpm: 88800, taxRateBps: 888 });
+    expect(rateOnSwitch({}, undefined)).toEqual({ taxRatePpm: 0, taxRateBps: 0 });
     let d = withJobLine(makeSeed(), line({ id: "l1", jobId: "j3", quantity: "1", unitPriceCents: 10_000, taxable: true }));
-    d = withJobTax(d, "j3", { taxEnabled: true, ...rateOnSwitch({}) });
-    expect(d.jobs.find((j) => j.id === "j3")!.amountCents).toBe(11_025);
+    d = withJobTax(d, "j3", { taxEnabled: true, ...rateOnSwitch({}, co) });
+    expect(d.jobs.find((j) => j.id === "j3")!.amountCents).toBe(10_888);
+  });
+  it("#5154: no tax switch in a job while the company does not charge it — unless the job has a tax of its own", () => {
+    const co = { estimate: { salesTax: { enabled: true, ratePpm: 88750 } } };
+    expect(jobTaxShown({}, undefined)).toBe(false);
+    expect(jobTaxShown({ taxEnabled: false, taxRateBps: 0, taxRatePpm: 0 }, undefined)).toBe(false);
+    expect(jobTaxShown({}, co)).toBe(true);
+    expect(jobTaxShown({ taxEnabled: true, taxRateBps: 825 }, undefined)).toBe(true);
+    expect(jobTaxShown({ taxEnabled: false, taxRateBps: 825, taxRatePpm: 82500 }, undefined)).toBe(true);
   });
   it("«Отменить» is a step back: a new line → remove, an edit → the old line; the tax before", () => {
     const d0 = withJobLine(makeSeed(), line({ id: "l1", jobId: "j3", quantity: "2" }));

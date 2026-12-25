@@ -55,10 +55,12 @@ exports.run = async (h) => {
     h.expect(inEditor(), `${what}: the screen stays`);
   };
 
+  await totals.companyCharges(h, 102500);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
   const before = (await estimates()).length;
   await line.addCustom(h, "Roof work", 200);
+  await totals.mode(h, "est-tax-row", "off"); // #5154: the company charges — the estimate starts with its tax; this spec starts without it
   await totals.mode(h, "est-discount-row", "pct");
   await totals.fill(h, "est-discount-pct", "10");
 
