@@ -30456,19 +30456,27 @@ reset role; set session_replication_role = replica;
 update public.companies set phone = null where id = tst.co_id('808', '01');
 update public.jobs set title = 'T807 third title' where id = tst.co_id('808', '31');
 set session_replication_role = origin;
-select tst.co_as('808', '13'); set role authenticated;
+-- … and another change order is agreed
+select tst.co_as('808', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('808', 'a5'), tst.co_id('808', '31'), tst.co_doc(tst.co_line('a', '1', 250)), null, 250);
+select public.change_order_approve(tst.co_id('808', 'a5'), 'manual', null, false, 250);
+reset role; select tst.co_as('808', '13'); set role authenticated;
 select public.change_order_approve(tst.co_id('808', 'a3'), 'on_site', 'M3 3 L9 9', true, 300, null, '2026-12-25', 'es');
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(tst.text807(:'t807_3') like 'Acepto firmar%pedir a T807 After una copia en papel.', 'T807 С2 signed at the job after it: the words shown there');
 select tst.ok(tst.copy807(:'t807_3') -> 'company' ->> 'license' = 'LIC-AFTER' and tst.copy807(:'t807_3') ->> 'job_title' = 'T807 third title' and tst.copy807(:'t807_3') ->> 'amount_cents' = '300'
               and tst.copy807(:'t807_3') -> 'company' ->> 'phone' = '5550000807' and tst.copy807(:'t807_3')::text !~ 'T807 Person|person807',
               'T807 С2 …and the copy of that moment, not of the «yes» by word; no phone of the company — the first contact''s number, not the name');
+select tst.ok(jsonb_array_length(tst.copy807(:'t807_3') -> 'job_total' -> 'change_orders') = 4
+              and tst.copy807(:'t807_3') -> 'job_total' = (select jsonb_build_object('contract_total_cents', r -> 'contract_total_cents', 'this_seq', r -> 'this_seq', 'change_orders', r -> 'change_orders')
+                                                              from (select public.portal_change_order(:'t807_3') -> 'job_total' r) x),
+              'T807 С2 one more agreed between the «yes» and the signature: in the price of the copy, as on the page then');
 -- the language of the documents is changed: the page follows it, the copy does not
 reset role; set session_replication_role = replica; update public.companies set doc_language = 'es' where id = tst.co_id('808', '01'); set session_replication_role = origin; set role anon;
 select tst.ok(:'t807_r'::jsonb ->> 'doc_language' = 'en' and public.portal_change_order(:'t807_1') ->> 'doc_language' = 'es' and tst.copy807(:'t807_1') ->> 'doc_language' = 'en', 'T807 the language of the paper as it was signed');
 -- the first one was signed when the others were not approved yet: its price of the job stands, the page's has moved on
 select tst.ok(tst.copy807(:'t807_1') -> 'job_total' = :'t807_r'::jsonb -> 'signed_copy' -> 'job_total'
-              and (public.portal_change_order(:'t807_1') -> 'job_total' ->> 'contract_total_cents')::bigint = (:'t807_r'::jsonb -> 'job_total' ->> 'contract_total_cents')::bigint + 500, 'T807 the price of the job as it was signed');
+              and (public.portal_change_order(:'t807_1') -> 'job_total' ->> 'contract_total_cents')::bigint = (:'t807_r'::jsonb -> 'job_total' ->> 'contract_total_cents')::bigint + 750, 'T807 the price of the job as it was signed');
 -- an ended link: nothing of it
 reset role; select tst.co_as('808', '12'); set role authenticated;
 select public.revoke_change_order_link(tst.co_id('808', 'a1'));
