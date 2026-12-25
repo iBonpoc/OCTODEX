@@ -30390,6 +30390,8 @@ rollback;
 begin;
 select tst.co_fix('808', true, 120000);
 update public.companies set name = 'T807 Before', dba = null, license_number = 'LIC-BEFORE', phone = '5550000001', brand = '{"logo": "logo-before", "color": "#111111"}' where id = tst.co_id('808', '01');
+-- a person of the letterhead: the paper has the company's one phone, never this one's name, mail or number
+insert into public.company_contacts (company_id, name, title, phone, email, on_documents, is_primary) values (tst.co_id('808', '01'), 'T807 Person', 'Boss', '5550000807', 'person807@test.example', true, true);
 create function tst.copy807(p_tok text) returns jsonb language sql as $$ select public.portal_change_order(p_tok) -> 'signed_copy' $$;
 create function tst.co807(p_x text, p_cents bigint, variadic p_lines jsonb[]) returns text language plpgsql as $$
 begin
@@ -30419,12 +30421,15 @@ select public.portal_accept_change_order(:'t807_1', 'M1 1 L9 9', true, 145, '202
 select public.portal_change_order(:'t807_1') as t807_r \gset
 select tst.ok(tst.copy807(:'t807_1') = jsonb_build_object('number', :'t807_r'::jsonb -> 'number', 'reason', :'t807_r'::jsonb -> 'reason', 'lines', :'t807_r'::jsonb -> 'lines',
                 'amount_cents', 145, 'tax_cents', 0, 'estimate_number', :'t807_r'::jsonb -> 'estimate_number', 'job_title', :'t807_r'::jsonb -> 'job_title',
-                'company', :'t807_r'::jsonb -> 'company', 'property', :'t807_r'::jsonb -> 'property')
+                'company', (:'t807_r'::jsonb -> 'company') - 'contacts', 'property', :'t807_r'::jsonb -> 'property', 'doc_language', :'t807_r'::jsonb -> 'doc_language',
+                'job_total', jsonb_build_object('contract_total_cents', :'t807_r'::jsonb -> 'job_total' -> 'contract_total_cents', 'this_seq', :'t807_r'::jsonb -> 'job_total' -> 'this_seq',
+                                                'change_orders', :'t807_r'::jsonb -> 'job_total' -> 'change_orders'))
+              and :'t807_r'::jsonb -> 'company' -> 'contacts' -> 0 ->> 'name' = 'T807 Person' and jsonb_array_length(:'t807_r'::jsonb -> 'job_total' -> 'change_orders') = 1
               and :'t807_r'::jsonb -> 'company' ->> 'logo' = 'logo-before' and :'t807_r'::jsonb ->> 'job_title' <> '' and :'t807_r'::jsonb -> 'property' ->> 'address' <> '',
-              'T807 the moment it is signed the copy is what the page says — these nine keys, no more');
+              'T807 the moment it is signed the copy is what the page says — these eleven keys, no more');
 reset role;
-select tst.ok((select signed_copy::text !~ 'logo|T807 secret|clientVisible|isOptional|Cost' and signed_copy -> 'company' ->> 'license' = 'LIC-BEFORE' from public.change_order_approvals where change_order_id = tst.co_id('808', 'a1')),
-              'T807 the record: no logo, no hidden line, no cost');
+select tst.ok((select signed_copy::text !~ 'logo|T807 Person|person807|5550000807|T807 secret|clientVisible|isOptional|Cost' and signed_copy -> 'company' ->> 'license' = 'LIC-BEFORE' from public.change_order_approvals where change_order_id = tst.co_id('808', 'a1')),
+              'T807 the record: no logo, no person, no hidden line, no cost');
 -- С1: every card behind the paper changes after the signature
 update public.companies set name = 'T807 After', license_number = 'LIC-AFTER', phone = '5550000002', brand = '{"logo": "logo-after"}' where id = tst.co_id('808', '01');
 set session_replication_role = replica;
@@ -30446,12 +30451,24 @@ reset role; select tst.co_as('808', '12'); set role authenticated;
 select public.change_order_approve(tst.co_id('808', 'a3'), 'manual', null, false, 300);
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(public.portal_change_order(:'t807_3') ->> 'status' = 'approved' and public.portal_change_order(:'t807_3')::text !~ 'consent_text|signed_copy', 'T807 С5 agreed by word: none');
-reset role; select tst.co_as('808', '13'); set role authenticated;
+-- between the «yes» and the signature the company loses its phone, the job gets another title
+reset role; set session_replication_role = replica;
+update public.companies set phone = null where id = tst.co_id('808', '01');
+update public.jobs set title = 'T807 third title' where id = tst.co_id('808', '31');
+set session_replication_role = origin;
+select tst.co_as('808', '13'); set role authenticated;
 select public.change_order_approve(tst.co_id('808', 'a3'), 'on_site', 'M3 3 L9 9', true, 300, null, '2026-12-25', 'es');
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(tst.text807(:'t807_3') like 'Acepto firmar%pedir a T807 After una copia en papel.', 'T807 С2 signed at the job after it: the words shown there');
-select tst.ok(tst.copy807(:'t807_3') -> 'company' ->> 'license' = 'LIC-AFTER' and tst.copy807(:'t807_3') ->> 'job_title' = 'T807 other title' and tst.copy807(:'t807_3') ->> 'amount_cents' = '300',
-              'T807 С2 …and the copy of that moment, not of the «yes» by word');
+select tst.ok(tst.copy807(:'t807_3') -> 'company' ->> 'license' = 'LIC-AFTER' and tst.copy807(:'t807_3') ->> 'job_title' = 'T807 third title' and tst.copy807(:'t807_3') ->> 'amount_cents' = '300'
+              and tst.copy807(:'t807_3') -> 'company' ->> 'phone' = '5550000807' and tst.copy807(:'t807_3')::text !~ 'T807 Person|person807',
+              'T807 С2 …and the copy of that moment, not of the «yes» by word; no phone of the company — the first contact''s number, not the name');
+-- the language of the documents is changed: the page follows it, the copy does not
+reset role; set session_replication_role = replica; update public.companies set doc_language = 'es' where id = tst.co_id('808', '01'); set session_replication_role = origin; set role anon;
+select tst.ok(:'t807_r'::jsonb ->> 'doc_language' = 'en' and public.portal_change_order(:'t807_1') ->> 'doc_language' = 'es' and tst.copy807(:'t807_1') ->> 'doc_language' = 'en', 'T807 the language of the paper as it was signed');
+-- the first one was signed when the others were not approved yet: its price of the job stands, the page's has moved on
+select tst.ok(tst.copy807(:'t807_1') -> 'job_total' = :'t807_r'::jsonb -> 'signed_copy' -> 'job_total'
+              and (public.portal_change_order(:'t807_1') -> 'job_total' ->> 'contract_total_cents')::bigint = (:'t807_r'::jsonb -> 'job_total' ->> 'contract_total_cents')::bigint + 500, 'T807 the price of the job as it was signed');
 -- an ended link: nothing of it
 reset role; select tst.co_as('808', '12'); set role authenticated;
 select public.revoke_change_order_link(tst.co_id('808', 'a1'));
@@ -30473,7 +30490,9 @@ select tst.ok((select count(*) = 3 and count(signed_copy) = 1 and bool_and(signe
                  from public.change_order_approvals where change_order_id = tst.co_id('808', 'a4')), 'T807 С6 the copy is the trigger''s; by word and a refusal — empty');
 select tst.co_as('808', '13'); set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0, 'T807 С6 the technician does not read the record (the salesman — T806)');
-reset role;
+reset role; select tst.co_as('808', '12'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals where signed_copy is not null$q$) = 3, 'T807 С6 the office does');
+reset role; reset request.jwt.claim.sub;
 -- the three marks as something else than true / false: the lines shown are the lines counted
 select tst.ok((select string_agg(l ->> 'id', ',') from jsonb_array_elements(app.change_order_client_lines(d)) l) = 'cn,cs,on,os'
               and (select c.amount from app.change_order_count(d, false, 0) c) = 1111, 'T807 С3 odd marks: shown as they are counted')

@@ -2,9 +2,12 @@
 -- the title of the job from today's cards: a new license or a new name changed a copy signed long ago, and the old one was nowhere
 -- (these tables have no «was → now» journal). And the words of the E-SIGN consent, kept since 20261226330000, were not on the page.
 -- * change_order_approvals.signed_copy — what the paper prints, written by the server in the moment of the client's signature: the
---   number, the reason, the client's lines, the sums, the estimate's number, the job's title, the letterhead, the place. Set by the
---   trigger only; what an insert says is replaced. By word, a refusal — empty. Signatures made before — empty, never guessed.
---   Not kept: the logo (heavy, not of the contract — today's is given) and the job's invoices and payments (the paper prints them
+--   number, the reason, the client's lines, the sums, the estimate's number, the job's title, the letterhead, the place, the
+--   language, and the job's price as this change order makes it (the contract and its approved change orders). Set by the trigger only; what an
+--   insert says is replaced. By word, a refusal — empty. Signatures made before — empty, never guessed.
+--   A signature that waited in the queue — as the cards are when it is written.
+--   Not kept: the people of the letterhead (the paper prints one phone — the company's, else the first contact's; a record nobody can
+--   change must not hold the name and the mail of somebody who left); the logo (heavy, not of the contract — today's is given) and the job's invoices and payments (the paper prints them
 --   «as of today»; the signature itself changes them in the same transaction).
 -- * public.portal_change_order: + `signed_copy` (with today's logo) and `signature.consent_text` — only once signed, by a live link; no
 --   kept value — no key. The rest of the page is of today (the phone to call is the one that answers).
@@ -42,6 +45,7 @@ revoke all on function app.change_order_client_lines(jsonb) from public, anon, a
 
 create function app.tg_signed_copy()
 returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_head jsonb := app.client_letterhead(new.company_id);
 begin
   new.signed_copy := null;
   if new.decision <> 'approved' or new.esign_consent is not true or new.signature_svg is null then return new; end if;
@@ -49,7 +53,16 @@ begin
       'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
       'lines', app.change_order_client_lines(co.doc), 'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents,
       'estimate_number', (select e.number from public.estimates e where e.id = j.estimate_id), 'job_title', j.title,
-      'company', app.client_letterhead(co.company_id) - 'logo', 'property', app.client_job_place(j.property_id))
+      'company', (v_head - 'logo' - 'contacts') || jsonb_build_object('phone', coalesce(nullif(v_head ->> 'phone', ''),
+                   (select x.p ->> 'phone' from jsonb_array_elements(v_head -> 'contacts') with ordinality x(p, n) where nullif(x.p ->> 'phone', '') is not null order by x.n limit 1))),
+      'property', app.client_job_place(j.property_id),
+      -- as the page counts it (portal_change_order): the language of the document, …
+      'doc_language', app.doc_language(co.company_id, (select cu.id from public.customers cu where cu.id = j.customer_id and cu.deleted_at is null), null, co.approved_at),
+      -- … and the raw facts of the job's price; no invoice and no payment
+      'job_total', jsonb_build_object('contract_total_cents', j.contract_total_cents, 'this_seq', co.seq,
+        'change_orders', coalesce((select jsonb_agg(jsonb_build_object('seq', x.seq, 'number', x.number, 'cents', x.amount_cents, 'approved_at', x.approved_at) order by x.seq)
+                                     from public.change_orders x
+                                    where x.job_id = j.id and x.company_id = co.company_id and x.status = 'approved' and x.deleted_at is null), '[]'::jsonb)))
     into new.signed_copy
     from public.change_orders co join public.jobs j on j.id = co.job_id and j.company_id = co.company_id
    where co.id = new.change_order_id and co.company_id = new.company_id;
