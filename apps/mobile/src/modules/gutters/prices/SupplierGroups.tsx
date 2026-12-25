@@ -57,19 +57,21 @@ export function SupplierGroups({ raw }: { raw: unknown }) {
   const apply = (g: SupplierGroup, s: Supplier | null, all = false) => {
     if (busy.current || !can) return;
     const was = now(g);
-    const { write, held } = supplierWrites(items.get(g) ?? [], s, { was, all });
+    const { write, own, held, uneven } = supplierWrites(items.get(g) ?? [], s, { was, all });
+    // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said; #5182: their costs differ already — what to
+    // do first, said alone (two lines of a toast on the phone cut anything after it)
+    const kept = uneven.length ? t(k("heldUneven"), { n: held.length }) : held.length ? t(k("held"), { n: held.length }) : "";
     const keep = (chosen[g] ?? null) !== (s?.id ?? null) ? store.saveModuleSettings("gutters", withSupplier(raw, g, s?.id ?? null)) : null;
     if (!write.length && !keep) {
-      if (held.length) toast.show(t(k("held"), { n: held.length }));
+      if (kept) toast.show(kept);
       return;
     }
     busy.current = true;
     const undo = store.undoTogether([...(keep ? [keep] : []), ...(write.length ? [store.saveCatalogItems(write)] : [])]);
-    // a group with no items yet: only its new items will get it (С4); nothing to take off — said without a number
-    const said = s ? t(k(write.length ? "set" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
-    // #5157: one cost of several colours cannot keep the price of each — such parts stay, and it is said
-    const kept = held.length ? `. ${t(k("held"), { n: held.length })}` : "";
-    toast.show(`${store.online ? said : t("offline.queued")}${kept}`, undo);
+    // a group with no items yet: only its new items will get it (С4); every item has its own supplier (#5182) — the same, and why; nothing to
+    // take off — said without a number
+    const said = s ? t(k(write.length ? "set" : own.length && !held.length ? "setOwn" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
+    toast.show(uneven.length ? kept : `${store.online ? said : t("offline.queued")}${kept ? `. ${kept}` : ""}`, undo);
   };
 
   // С3: items with their own other supplier are never moved silently — one question, only when there are such

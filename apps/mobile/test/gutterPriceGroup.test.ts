@@ -134,6 +134,24 @@ describe("переход (§4.4 п.2, §6 №2, 3, 6, 11, 12, 15)", () => {
     expect(again[0]!.insideId).toBe("w");
     expect(transitionWrites(again[0]!, again[0]!.suggested, true).map((x) => x.id)).toEqual(["b"]);
   });
+  it("#5182: все цвета уже в группе, а закупка разная — экран предлагает одну цену; пишется вся группа через её позицию", () => {
+    const key = priceGroupKey(it_("w", "white"));
+    const inG = (id: string, color: string | undefined, o: Partial<CatalogItem> = {}) => { const x = it_(id, color, o); return { ...x, attributes: { ...x.attributes, priceGroup: key } } as CatalogItem; };
+    const [g, ...rest] = transitionGroups([inG("w", "white"), inG("b", "brown", { priceCents: 1000 })]);
+    expect(rest).toEqual([]);
+    expect(g!.options.map((o) => o.priceCents).sort()).toEqual([1000, 800]);
+    expect(["w", "b"]).toContain(g!.insideId);
+    expect(g!.why.k).toBe("last"); // never a suggestion without its why
+    expect(transitionWrites(g!, g!.suggested, true)).toEqual([]);
+    // the same cost: nothing to offer — another supplier's tax is the item's own; a price from a cost this person does not see says nothing
+    expect(transitionGroups([inG("w", "white"), inG("b", "brown", { vendorTaxBps: 1025 })])).toEqual([]);
+    const unseen = { costCents: undefined, priceFromCost: true };
+    expect(transitionGroups([{ ...inG("w", "white"), ...unseen }, { ...inG("b", "brown"), ...unseen, priceCents: 900 }])).toEqual([]);
+    // the one item for every colour is of the group too
+    const plain = transitionGroups([inG("w", "white"), inG("all", undefined, { priceCents: 1000 })]);
+    expect(plain[0]!.items.map((x) => x.id).sort()).toEqual(["all", "w"]);
+    expect(plain[0]!.why.k).toBe("last");
+  });
   it("позиции без цвета и других деталей (не модуля) группы не получают", () => {
     const wire = { ...it_("wire", "red"), attributes: { part: "wire", color: "red" } };
     expect(transitionGroups([it_("p", undefined), wire])).toEqual([]);

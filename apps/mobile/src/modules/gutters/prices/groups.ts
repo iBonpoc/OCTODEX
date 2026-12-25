@@ -82,9 +82,19 @@ const newer = (a: CatalogItem, b: CatalogItem) => {
 };
 
 /**
+ * #5182: the items of one price group do not share what a group shares — another cost or markup, or (priced by hand) another price: written before
+ * the database kept them one. The supplier's tax is each item's own (t13), so another tax alone is no difference. A price counted from a cost this
+ * person does not see says nothing of the cost.
+ */
+export function unevenGroup(items: readonly CatalogItem[]): boolean {
+  const sig = (it: CatalogItem) => (it.costCents != null ? `c${it.costCents}|${it.markupBps ?? 0}` : `p${it.priceCents}`);
+  return new Set(items.filter((it) => it.costCents != null || !it.priceFromCost).map(sig)).size > 1;
+}
+
+/**
  * The groups to bring to one price (the transition): every part with a coloured item outside its group — the ones without a group yet
- * and the ones that fell out (saved by an old phone without `priceGroup`, §6 №15). The prices to choose from are of ALL its colours
- * (in the group already too): a sample price made by the module never silently wins over a real one (review PR3 №5).
+ * and the ones that fell out (saved by an old phone without `priceGroup`, §6 №15), and the groups whose items differ inside (#5182). The
+ * prices to choose from are of ALL its colours (in the group already too): a sample price made by the module never silently wins over a real one (review PR3 №5).
  */
 export function transitionGroups(catalog: readonly CatalogItem[]): TransitionGroup[] {
   const byKey = new Map<string, CatalogItem[]>();
@@ -94,9 +104,15 @@ export function transitionGroups(catalog: readonly CatalogItem[]): TransitionGro
     byKey.set(key, [...(byKey.get(key) ?? []), it]);
   }
   const out: TransitionGroup[] = [];
-  for (const [key, all] of byKey) {
-    if (!all.some((it) => priceGroupOf(it) !== key)) continue;
-    const inside = all.filter((it) => priceGroupOf(it) === key);
+  for (const [key, coloured] of byKey) {
+    let all = coloured;
+    let inside = all.filter((it) => priceGroupOf(it) === key);
+    if (inside.length === all.length) {
+      // the module's one item for every colour (no colour of its own, §11.6) is in the group too: its price is one to choose from
+      const whole = [...inside, ...catalog.filter((it) => it.kind === "material" && !it.attributes?.color?.trim() && priceGroupOf(it) === key)];
+      if (!unevenGroup(whole)) continue;
+      all = inside = whole;
+    }
     const sigs = new Map<string, CatalogItem[]>();
     for (const it of all) sigs.set(priceSig(it), [...(sigs.get(priceSig(it)) ?? []), it]);
     const options = [...sigs.values()].map((items) => optionOf(items, [...items].sort(newer)[0]!));
@@ -114,7 +130,7 @@ export function transitionGroups(catalog: readonly CatalogItem[]): TransitionGro
       options.length === 1 ? { k: "same" }
       : real.length === 1 && options.length > 1 ? { k: "real" }
       : top.length === 1 && most > 1 ? { k: "most", n: most, of: all.length }
-      : inGroup(pick) ? { k: "same" }
+      : inGroup(pick) && inside.length < all.length ? { k: "same" } // all of them inside (#5182): that says nothing — the last changed one
       : { k: "last", at: byId.get(pick.sourceId)!.updatedAt };
     const src = byId.get(pick.sourceId)!;
     out.push({ key, items: [src, ...all.filter((x) => x.id !== src.id)], options, suggested, why, ...(inside.length ? { insideId: [...inside].sort(newer)[0]!.id } : {}) });

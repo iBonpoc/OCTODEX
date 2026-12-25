@@ -99,6 +99,7 @@ vi.mock("@/data/outboxOwner", async (orig) => {
 
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
+import { supplierWrites } from "../src/modules/gutters/prices/suppliers";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB } from "../src/data/types";
 
@@ -106,6 +107,7 @@ type Value = {
   db: DB;
   setOnline: (v: boolean) => number;
   saveCatalogItem: (it: CatalogItem) => () => void;
+  saveCatalogItems: (items: CatalogItem[]) => () => void;
   saveGroupPrice: (itemId: string, v: { priceCents: number; placeholder?: boolean; costCents?: number; vendorTaxBps?: number; markupBps?: number }) => () => void;
   rejectedOps: { labelKey?: string; kind?: string; href?: string; groupPrice?: { group: string; mineCents: number } }[];
 };
@@ -164,6 +166,24 @@ describe("unit:groupPriceStore — #1913 PR2 (spec 33-gutters-price-key §4.6)",
     await settle();
     const gp = sentOps("catalog.groupPrice")[0];
     expect(gp).toMatchObject({ itemId: "w", group: G, priceCents: 1000, expectedPriceCents: 800, costCents: 500, expectedCostCents: 400 });
+  });
+
+  it("#5182 С3: a supplier set without the network, then the part's price: the group write names the price the server has by then (red before)", async () => {
+    const o = { costCents: 144, priceCents: 288 };
+    const { v } = await start({ catalog: [mat("w", "white", o), mat("b", "brown", o)] });
+    v().setOnline(false);
+    await settle();
+    v().saveCatalogItems(supplierWrites(v().db.catalog, { id: "s1", name: "S (test)", active: true, taxBps: 1025 } as never).write);
+    await settle();
+    v().saveCatalogItem({ ...v().db.catalog.find((c) => c.id === "w")!, costCents: 200, priceCents: 442 });
+    await settle();
+    v().setOnline(true);
+    for (let i = 0; i < 6; i++) {
+      await settle();
+      server.sends.forEach((x) => x.d.resolve());
+    }
+    // the server: $1.31 with 10.25 % — $1.44… × 2 = $2.89 (T813)
+    expect(sentOps("catalog.groupPrice")[0]).toMatchObject({ itemId: "w", priceCents: 442, expectedPriceCents: 289, expectedCostCents: 131 });
   });
 
   it("an item outside a group, or a group item's rename: catalog.save as before, no group write", async () => {

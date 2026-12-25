@@ -183,6 +183,11 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
       expect(d, `${cost} + ${markup}`).toBeLessThanOrEqual(Math.ceil((1.1025 * (1 + markup / 10000)) / 2));
     }
   });
+  it("#5182 С3: the price kept on the phone is the one the server counts from the new cost — $1.44 × 2: $2.88 was, $2.89 there (red before)", () => {
+    const was = one({ costCents: 144, markupBps: 10000, priceCents: 288 });
+    const w = put([was]).write[0]!;
+    expect([w.costCents, w.priceCents, catalogUnitPrice(w)]).toEqual([131, 289, 289]);
+  });
   describe("colours of one part share a cost (price group)", () => {
     const g = { ...group("gutter")[0]!.attributes, priceGroup: "gg" };
     const white = one({ id: "white", attributes: g });
@@ -200,6 +205,16 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
       expect(ids(put([white, brown({ vendorTaxBps: 800 })], TAXED, true).held)).toEqual(["white", "brown"]);
       const r = put([white, brown({ supplierId: "taxed", vendorTaxBps: 1025 })]);
       expect([ids(r.write), ids(r.held)]).toEqual([[], ["white"]]);
+    });
+    it("#5182 С1: their costs or markups differ already ($100 and $120): the server would put one cost on both — left as they are, «one price» first (red before)", () => {
+      for (const x of [{ costCents: 12000, priceCents: 12000 }, { markupBps: 2000, priceCents: 12000 }, { costCents: undefined }]) {
+        const r = put([white, brown({ supplierId: undefined, ...x })]);
+        expect([ids(r.write), ids(r.held), ids(r.uneven)]).toEqual([[], ["white", "brown"], ["white", "brown"]]);
+      }
+      // the tax does not change: nothing is written to the cost — the link alone
+      expect(ids(put([white, brown({ supplierId: undefined, costCents: 12000 })], FAST).write)).toEqual(["white", "brown"]);
+      // one cost, another supplier's tax: not «uneven» — «one price» would not help
+      expect(put([white, brown({ vendorTaxBps: 800 })], TAXED, true).uneven).toEqual([]);
     });
     it("«Создать позиции»: a new colour takes the supplier of the part that is there, its cost and tax untouched", () => {
       const fresh = one({ id: "new", attributes: g, supplierId: "taxed", vendorTaxBps: 0 });

@@ -4734,6 +4734,8 @@ export const ru = {
   "mod.gutters.sup.askAll": "Поставить всем",
   "mod.gutters.sup.askRest": "Только остальным",
   "mod.gutters.sup.held": "Без изменений: {n} — общая цена с деталью другого поставщика или налога",
+  "mod.gutters.sup.setOwn": "Только новым деталям: у нынешних свой поставщик",
+  "mod.gutters.sup.heldUneven": "{n} без изменений: сначала одна цена на все цвета",
   "mod.gutters.pr.bound": "Позиция привязана",
   "mod.gutters.pr.labor": "Цены работы",
   "mod.gutters.pr.laborHint": "Работа — отдельными позициями сметы: монтаж gutter за фут по этажам, downspout за штуку по этажам, вырезка угла, демонтаж старого, черепица.",

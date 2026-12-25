@@ -4734,6 +4734,8 @@ export const es: Dict = {
   "mod.gutters.sup.askAll": "Poner a todas",
   "mod.gutters.sup.askRest": "Solo al resto",
   "mod.gutters.sup.held": "Sin cambios: {n} — comparten el precio con una pieza de otro proveedor o impuesto",
+  "mod.gutters.sup.setOwn": "Solo los nuevos: los actuales ya tienen proveedor",
+  "mod.gutters.sup.heldUneven": "{n} sin cambios: primero un precio para todos los colores",
   "mod.gutters.pr.bound": "Artículo vinculado",
   "mod.gutters.pr.labor": "Precios de mano de obra",
   "mod.gutters.pr.laborHint": "La mano de obra va en líneas propias: instalación de gutter por pie según el piso, downspout por unidad según el piso, esquina cortada, retiro de la vieja, techo de teja.",

@@ -44,7 +44,10 @@ export function TransitionSheet({ visible, groups, onClose, onDone }: { visible:
     return `${money(catalogUnitPrice(src))} / ${src.unit}`;
   };
   const colours = (g: TransitionGroup, i: number) =>
-    g.options[i]!.itemIds.map((id) => colorLabel(g.items.find((x) => x.id === id)?.attributes?.color ?? "")).join(", ");
+    g.options[i]!.itemIds.map((id) => {
+      const colour = g.items.find((x) => x.id === id)?.attributes?.color?.trim();
+      return colour ? colorLabel(colour) : t("ui.arcPicker.all"); // #5182: the one item for every colour
+    }).join(", ");
   const whyText = (w: Why) => (w.k === "most" ? t(k("whyMost"), { n: w.n, of: w.of }) : w.k === "real" ? t(k("whyReal")) : w.k === "last" ? (w.at ? t(k("whyLast"), { d: day(w.at) }) : t(k("whyFirst"))) : "");
   return (
     <Sheet
