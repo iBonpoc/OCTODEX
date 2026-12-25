@@ -60,6 +60,26 @@ exports.run = async (h) => {
   h.expect(/^Total\s*\+\$/.test(await tid("chg-sign-total").innerText()), "the signature: «Total +$X» over the pad — the CLIENT's language (en), not the app's (#3744, rule 7)");
   await tid("chg-sign").scrollIntoViewIfNeeded();
   await h.shot("sheet-sign");
+  // #5161: E-SIGN consent first — before it no field and no button; the way changed and back — the consent is off again
+  const noPad = async () => (await p.getByTestId("signature-pad").locator("visible=true").count()) === 0 && (await p.getByTestId("signature-confirm").locator("visible=true").count()) === 0;
+  h.expect(await noPad(), "before the consent: no signature field, no button");
+  await tid("chg-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
+  await tid("signature-confirm").scrollIntoViewIfNeeded();
+  await h.shot("sheet-sign-consent");
+  await tid("chg-way-manual").click();
+  await tid("chg-way-on_site").click();
+  await tid("chg-consent").waitFor({ timeout: 4000 });
+  h.expect(await noPad(), "another way and back: the consent is off, no field");
+  // …and another sum: what the client agreed to is not what they would sign
+  const total = await tid("chg-sign-total").innerText();
+  await tid("chg-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
+  await tid("chg-from-catalog").click();
+  await tid("chg-catalog").waitFor({ timeout: 4000 });
+  await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+  await p.waitForFunction((was) => [...document.querySelectorAll('[data-testid="chg-sign-total"]')].some((e) => e.innerText !== was), total, { timeout: 4000 });
+  h.expect(await noPad(), "another sum: the consent is off, no field");
   await tid("chg-way-manual").click();
   await tid("chg-add").click();
   await sheetGone(p);
