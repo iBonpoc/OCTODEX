@@ -51,10 +51,26 @@ exports.run = async (h) => {
   // «Подпись клиента»: the whole sheet in the client's language (en) — the lines and «Total +$X» (#3744, rule 7)
   await tid("co-main").click();
   await tid("co-sign").waitFor({ timeout: 4000 });
+  await tid("co-sign").click({ trial: true }); // the sheet has come up and stands still (nothing is pressed)
   const signText = await tid("co-sign").innerText();
   h.expect(signText.includes("Change order #2") && signText.includes("Trim touch-up") && /Total\s*\+\$90\.00/.test(signText), `the signature sheet: what, the lines, «Total +$90.00» in the client's language (${signText})`);
   h.expect(!/Подписать|Клиент расписывается/.test(signText), "nothing of the app's language on the client's sheet (rule 7)");
   await h.shot("sign");
+  // #5161: E-SIGN consent first here too — before it no field and no button; closed and opened again, it is off again
+  const seen = (id) => p.getByTestId(id).locator("visible=true").count();
+  h.expect((await seen("signature-pad")) === 0 && (await seen("signature-confirm")) === 0, "before the consent: no signature field, no button");
+  h.expect(/Turn on the consent/.test(signText), "before the consent: the line says to turn it on, in the client's language (en)");
+  await tid("co-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
+  await tid("signature-confirm").scrollIntoViewIfNeeded();
+  await h.shot("sign-consent");
+  await tid("sheet-close").click();
+  await p.getByTestId("co-sign").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 });
+  await tid("co-main").click();
+  await tid("co-consent").waitFor({ timeout: 4000 });
+  h.expect((await seen("signature-pad")) === 0, "opened again: the consent is off, no field");
+  await tid("co-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
   const pad = p.getByLabel(/расписывается|signs here/i).last();
   await pad.scrollIntoViewIfNeeded();
   const bb = await pad.boundingBox();

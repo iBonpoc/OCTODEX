@@ -44,14 +44,31 @@ export function matrix4(g: H): number[] {
 /** the photo's four corners (0..1) in the layout box, the order the straightening takes */
 export const boxCorners = (c: readonly [Pt, Pt, Pt, Pt]): [Pt, Pt, Pt, Pt] => c.map((p) => [p[0] * UNDERLAY_BOX, p[1] * UNDERLAY_BOX] as Pt) as [Pt, Pt, Pt, Pt];
 
-/** the plan's sheet on the canvas — its four corners, inches of the house (top-left, top-right, bottom-right, bottom-left; the canvas's y runs UP, the sheet hangs
+/**
+ * The part of the picture that is the plan, inches of paper from the sheet's top-left corner: the sheet itself — or the WHOLE picture for a screenshot
+ * (`planCorners.shotSheet`: an ARCH C rectangle in the picture's middle, from edge to edge one way): the house may stand outside that rectangle.
+ */
+export function planArea(u: { corners: readonly [Pt, Pt, Pt, Pt]; paper: Paper }, size: Pt): { x: number; y: number; w: number; h: number } {
+  const [a, b, c, d] = u.corners;
+  const same = (p: number, q: number) => Math.abs(p - q) < 1e-6;
+  const straight = same(a[0], d[0]) && same(b[0], c[0]) && same(a[1], b[1]) && same(d[1], c[1]);
+  const middle = same(a[0], 1 - b[0]) && same(a[1], 1 - d[1]);
+  if (u.paper !== "archC" || !straight || !middle || !(same(a[0], 0) || same(a[1], 0))) return { x: 0, y: 0, w: size[0], h: size[1] };
+  const w = size[0] / (b[0] - a[0]);
+  const h = size[1] / (d[1] - a[1]);
+  return { x: -a[0] * w, y: -a[1] * h, w, h };
+}
+
+/** the plan's sheet (a screenshot — the whole of it, `planArea`) on the canvas — its four corners, inches of the house (top-left, top-right, bottom-right, bottom-left; the canvas's y runs UP, the sheet hangs
  *  down from `at`) — for the view to take in (the canvas opens on the plan, not on empty ground beside it); none while the sheet or its scale is not there */
 export function planBounds(u: { corners: readonly [Pt, Pt, Pt, Pt]; paper: Paper; landscape: boolean; scale: { a: Pt; b: Pt; lengthIn: number } | null; at?: Pt }): Pt[] {
   const sc = u.scale ? calibrate(u.scale.a, u.scale.b, u.scale.lengthIn) : null;
   const sheet = sc ? straighten(boxCorners(u.corners), u.paper, u.landscape) : null;
   if (!sc || !sheet) return [];
-  const [x, y] = u.at ?? [0, 0];
-  const w = sheet.size[0] * sc;
-  const h = sheet.size[1] * sc;
+  const r = planArea(u, sheet.size);
+  const x = (u.at?.[0] ?? 0) + r.x * sc;
+  const y = (u.at?.[1] ?? 0) - r.y * sc;
+  const w = r.w * sc;
+  const h = r.h * sc;
   return [[x, y], [x + w, y], [x + w, y - h], [x, y - h]];
 }

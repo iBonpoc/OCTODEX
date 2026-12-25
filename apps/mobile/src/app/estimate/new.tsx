@@ -11,7 +11,7 @@ import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } f
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { lineOpen, unsummed, zeroQty, MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { lineOpen, unsummed, zeroQty, MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, costComplete, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -1141,7 +1141,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const was = drafts.list.find((x) => x.ctx === ctx);
     // Р8: the copy is a NEW estimate — the company's Terms in its client's language (termsForNew), not the signed one's
     const doc2: EstimateDoc = { ...clean, terms: store.estimateTerms({ customerId: cust.id }).text };
-    const undo = store.saveEstimate({ id, customerId: cust.id, propertyId: prop.id, doc: doc2, title: title.trim() || estimateTitle(doc2, t("ue.title")) });
+    const undo = store.saveEstimate({ id, customerId: cust.id, propertyId: prop.id, doc: doc2, title: titleToSave(title, doc2, t("ue.title"), existing?.doc) });
     if (undo === NO_UNDO) return void toast.show(t("k1.refused"));
     dropDraft();
     // the editor is closed by the time «Отменить» is pressed: the edit goes back to the device straight (not through this screen's list)
@@ -1301,7 +1301,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             id: estimateId, customerId: made?.customerId ?? customer.id, propertyId: made?.propertyId ?? property.id, doc: clean, leadId: params.leadId, templateId,
             // #795: the version this edit began from (none for a new estimate — then the store has none either)
             ...(existing ? { base: baseOfSave({ base: baseServer, mark: baseSavedAt, live: existing, mine: gate === "mine" }) ?? null, ...(clientFrom ? { clientFrom } : {}) } : {}),
-            title: title.trim() || estimateTitle(clean, t("ue.title")),
+            title: titleToSave(title, clean, t("ue.title"), existing?.doc),
           });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
     if (undo === NO_UNDO) {
