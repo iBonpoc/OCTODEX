@@ -17,7 +17,7 @@ export interface PlateBox {
 }
 
 /** the storey cell's width before it is measured (the row stretched at 390 never shows it natural): «Эт 1» as the app says it, measured e2e 4794 */
-export const STORY_CELL_FALLBACK = 48;
+export const STORY_CELL_FALLBACK = 44;
 
 /** the tools of the plate (line, downspout, storey, undo, redo, bin) before the grip; the storey's cell is the wide one (its word «Эт 1») */
 const TOOLS = 6;

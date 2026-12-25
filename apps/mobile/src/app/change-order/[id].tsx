@@ -35,6 +35,7 @@ import { ObjectScreen } from "@/ui/templates";
 import { useState } from "react";
 import { View } from "react-native";
 import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
+import type { ConsentShown } from "@/data/esign";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
@@ -148,8 +149,8 @@ function ChangeOrderView() {
     said(t("chg.declined"), r.undo);
   };
   // «Подпись клиента» of a sent one: the client signs on this phone, over «Total +$X» in THEIR language (#3744, rule 7)
-  const sign = (svg: string) => {
-    const r = store.approveChangeOrder(co.id, "on_site", svg);
+  const sign = (svg: string, shown: ConsentShown) => {
+    const r = store.approveChangeOrder(co.id, "on_site", svg, shown);
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
     haptics.success();
     setSigning(false);
