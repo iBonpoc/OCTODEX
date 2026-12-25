@@ -5,10 +5,10 @@ import { estimateWaitOf } from "./estimateRemind";
 import { leadSettingsOf } from "./leadSettings";
 import { type StatusName } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import type { DB, Estimate, EstimateStatus } from "@/data/types";
+import type { DB, Estimate } from "@/data/types";
 import { ESTIMATE_GROUPS, estimateGroup, type EstimateFilter } from "@/features/listGroups";
 import { useI18n, type DictKey } from "@/i18n";
-import { estimateStatusView } from "@/features/estimateStatus";
+import { estimateStatusView, isClientSigned } from "@/features/estimateStatus";
 import { canSeeEstimate } from "@/features/access";
 import { estimateSigns } from "@/features/listSigns";
 import { estimateListAmount } from "@/features/estimateDoc";
@@ -19,14 +19,8 @@ import { telHref } from "@/features/contactLinks";
 import { openContact } from "@/ui/listCard";
 import type { GroupRowProps } from "@/ui/groupedList";
 
-/** status chip of an estimate — the one place for it (lists, client and property documents) */
-export const estView: Record<EstimateStatus, { s: StatusName; l: DictKey; d?: true }> = {
-  draft: estimateStatusView("draft"),
-  sent: estimateStatusView("sent"),
-  awaiting_countersign: estimateStatusView("awaiting_countersign"),
-  approved: estimateStatusView("approved"),
-  declined: estimateStatusView("declined"),
-};
+/** status chip of an estimate — the one place for it (lists, client and property documents); #5332: «Подписана» by the signature */
+export const estView = (e: Estimate): { s: StatusName; l: DictKey; d?: true } => estimateStatusView(e.status, isClientSigned(e));
 
 /** the lane of «Сметы» (spec 31 §7): the open ones first, then the closed, «Все» last */
 
@@ -76,21 +70,21 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
     // what is with it now, once: the sign («Без ответа 6 дн»), else the last event, else its status word
     // an estimate waiting for OUR signature says so first: it is in «Нужно действие» for that, not for how long it was silent
     const what = e.status === "awaiting_countersign"
-      ? t(estView[e.status].l)
+      ? t(estView(e).l)
       : sign
       ? t(sign.key, sign.params)
       : e.approval
-        ? `${t(estView[e.status].l)} ${day(e.approval.at)}`
+        ? `${t(estView(e).l)} ${day(e.approval.at)}`
         : e.viewedAt
           ? t("ue.viewed", { date: day(e.viewedAt) })
           : e.sentAt
             ? `${t("st.sent")} ${day(e.sentAt)}`
             : e.status === "draft"
               ? undefined // the group «Черновики» says it (review #3038)
-              : t(estView[e.status].l);
+              : t(estView(e).l);
     // #4589 (audit v5 «статус без значка», DS §3.1 п.10): the state goes first in line 3 as its icon and the coloured word, the work
     // after it in `mut` — the same as the invoices' rows; the sign's own tone («Без ответа 6 дн» bad), else the status's
-    const tone: StatusName = sign && e.status !== "awaiting_countersign" ? sign.tone : estView[e.status].s;
+    const tone: StatusName = sign && e.status !== "awaiting_countersign" ? sign.tone : estView(e).s;
     return {
       key: e.id,
       testID: `est-row-${e.id}`,
