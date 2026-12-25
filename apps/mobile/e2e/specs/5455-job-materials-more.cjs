@@ -44,7 +44,7 @@ exports.run = async (h) => {
   };
   await plan();
   await tid(`mat-group-${sup.id}`).waitFor({ timeout: 5000 }).catch(() => h.expect(false, "listed under the supplier of the order that went"));
-  await press("mat-make");
+  await tid("mat-make").click();
   await drafts(`${sup.id}:5`, "the draft is made for the supplier it is listed under");
 
   // «do not order»: only these five
@@ -78,6 +78,6 @@ exports.run = async (h) => {
   await plan();
   await tid("mat-back-cat-bracket").click();
   await tid("mat-make").waitFor({ timeout: 5000 });
-  await press("mat-make");
+  await tid("mat-make").click();
   await drafts(`${sup.id}:5`, "put back: his draft again, one");
 };
