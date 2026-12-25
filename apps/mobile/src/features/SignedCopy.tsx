@@ -5,7 +5,7 @@
  * The sheet stands at the screen's level (`SignedCopyHost`): the card with the button goes when the signature is undone, the open
  * sheet stays and says the document is not signed.
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { rhythm, space } from "@octo/design-tokens";
@@ -23,6 +23,7 @@ import { canOpen } from "@/nav/roles";
 import { useDevice } from "@/theme/ThemeProvider";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { GroupHead } from "@/ui/groupedList";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -58,7 +59,8 @@ export function SignedCopyHost({ children }: { children: ReactNode }) {
   );
 }
 
-export function SignedCopy(props: Props) {
+/** `main` — the card's own button («Подписать договор», «PDF клиенту»): the two stand in ONE row (#5372, `ButtonPair keepRow`) */
+export function SignedCopy({ main, ...props }: Props & { main?: ComponentProps<typeof Button> }) {
   const store = useStore();
   const { t } = useI18n();
   const openSheet = useContext(OpenCopy);
@@ -66,13 +68,14 @@ export function SignedCopy(props: Props) {
   const { device } = useDevice();
   const full = props.doc.kind === "estimate" && device === "phone";
   const customer = store.db.customers.find((c) => c.id === props.customerId);
-  if (!customer) return null;
+  if (!customer) return main ? <ButtonPair main={main} /> : null;
   const to = `/client/${customer.id}`;
   const open = () => openSheet(props);
+  const button = (b: ComponentProps<typeof Button>) => (main ? <ButtonPair keepRow fill main={main} second={b} /> : <Button {...b} full={full} />);
   if (customer.phone || customer.email)
     return (
       <View testID="signed-copy" style={{ gap: space[2] }}>
-        <Button testID="signed-copy-send" label={t("copy5330.send")} icon="send" variant="secondary" full={full} onPress={open} />
+        {button({ testID: "signed-copy-send", label: t(main ? "copy5330.sendShort" : "copy5330.send"), accessibilityLabel: t("copy5330.send"), icon: "send", variant: "secondary", onPress: open })}
       </View>
     );
   // rule 33: nobody to send to — what is wrong, what to do, the way there; the link itself can still be copied
@@ -81,7 +84,7 @@ export function SignedCopy(props: Props) {
       <StatusNote testID="signed-copy-nocontact" tone="warn" action={canOpen(store.role, to) ? { label: t("client.addContact"), onPress: () => router.push(to as never), testID: "signed-copy-add-contact" } : undefined}>
         {t("copy5330.noContact")}
       </StatusNote>
-      <Button testID="signed-copy-link" label={t("est.menu.copyLink")} icon="link" variant="secondary" full={full} onPress={open} />
+      {button({ testID: "signed-copy-link", label: t("est.menu.copyLink"), icon: "link", variant: "secondary", onPress: open })}
     </View>
   );
 }

@@ -7660,6 +7660,7 @@ export const es: Dict = {
   "c5280.support": "Aquí puede escribirnos y leer los documentos de la app. «Escribir a soporte» y «Informar un problema» abren un mensaje en su correo: complételo y envíelo. El segundo ya lleva la versión de la app y la plataforma (web, iOS o Android). Abajo están los términos de uso y la política de privacidad.",
   // #5330 — the client's copy of a signed estimate / change order
   "copy5330.send": "Enviar copia al cliente",
+  "copy5330.sendShort": "Enviar copia",
   "copy5330.noContact": "Sin teléfono ni email",
   "copy5330.none.estimate": "Aún no hay enlace: en el servidor el presupuesto no figura como firmado.",
   "copy5330.none.changeOrder": "No hay enlace: el trabajo se canceló, se acordó de palabra o la oficina cerró el enlace.",

@@ -23,13 +23,16 @@ const isMain = (b: ButtonProps) => b.variant === undefined || b.variant === "pri
  * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then at the end of the second's row). One button
  * (no `second`) — the whole width. The screen does not choose: the rule is here.
  */
-export function ButtonPair({ main, second, icon, equal = false, fill = false, layoutLabels, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+export function ButtonPair({ main, second, icon, equal = false, fill = false, layoutLabels, keepRow = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
   /** the whole width on any width — halves (or the column when the labels do not fit them), never «by words» from 560 (DS §12.13.0
    *  п.4 «парой во всю ширину», #4020: the object's summary) */
   fill?: boolean;
   /** more labels the pair is laid out by (halves or a column), as if they stood in it: a pair whose second changes with the place
    *  (the estimate's «Подписать здесь» → «Смета» on «Подпись на месте», #4015 PR 5) keeps one layout, so nothing under it moves */
   layoutLabels?: string[];
+  /** #5372 (founder 25.12, DS §7.3): never a column — where the labels do not fit one line: halves, both 44, the words in two lines
+   *  (`Button size="bar"`) and no icons, nothing cut down to 320. For the signed document's buttons */
+  keepRow?: boolean;
   /** two equal ones, no preferred (two «secondary», an outline main): the reading order stays (pairOrder, DS §7.4). Said by the place,
    *  not guessed from the variants (#3780, code-review #3666: a NowCard with an outline main would flip) */
   equal?: boolean;
@@ -39,7 +42,11 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   // the round icon takes its 40 and a gap out of the row first
   const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
   const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
-  const how = buttonPairLayout(pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels), w ? w - reserve : w, { fill });
+  const fits = buttonPairLayout(pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels), w ? w - reserve : w, { fill });
+  const wrapped = keepRow && !!second && fits === "column";
+  const how = wrapped ? "row" : fits;
+  // in a wrapped row the words need the whole half: the icons go and the side padding is the small one
+  const half = wrapped ? { size: "bar" as const, icon: undefined, style: { paddingHorizontal: space[2], flexGrow: 1 } } : null;
   // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
   const box = useRef<ComponentRef<typeof View>>(null);
   useLayoutEffect(() => {
@@ -67,12 +74,12 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   const halves = {
     main: (
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button size={big ? "bar" : undefined} {...main} full />
+        <Button size={big ? "bar" : undefined} {...main} {...half} full />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} full />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} {...half} full />
       </View>
     ) : null,
   };

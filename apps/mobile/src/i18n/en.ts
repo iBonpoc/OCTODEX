@@ -7660,6 +7660,7 @@ export const en: Dict = {
   "c5280.support": "Write to us and read the app’s documents here. “Write to support” and “Report a problem” open a message in your mail app: finish it and send it. The second one already has the app version and platform (web, iOS or Android). The terms of use and privacy policy are below.",
   // #5330 — the client's copy of a signed estimate / change order
   "copy5330.send": "Send client a copy",
+  "copy5330.sendShort": "Send copy",
   "copy5330.noContact": "No phone or email",
   "copy5330.none.estimate": "No link yet: the server doesn’t show this estimate as signed.",
   "copy5330.none.changeOrder": "No link: the job was cancelled, it was agreed by word, or the office closed the link.",
