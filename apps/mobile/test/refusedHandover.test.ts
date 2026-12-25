@@ -420,7 +420,7 @@ describe("unit:refusedHandover — what was typed is on the card", () => {
     calls(r).addExpense({ jobId: null, vendor: "Depot", category: "fuel", amountCents: 4550 }, { preparing: { uri: "file:///keep/orig.heic", way: "manipulator", why: "x" } });
     const cards = await refusedThenRestart(r);
     expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ receiptUri: "file:///keep/orig.heic", form: { k: "expense.new", expense: { vendor: "Depot", category: "fuel", amountCents: 4550, receiptRaw: true } } });
+    expect(cards[0]).toMatchObject({ receiptRaw: "file:///keep/orig.heic", form: { k: "expense.new", expense: { vendor: "Depot", category: "fuel", amountCents: 4550 } } });
   });
   it("С4: another person on this phone does not see it; the first one back — sees it", { timeout: 40_000 }, async () => {
     put(last("a", lead(1, "Ann")));
@@ -432,6 +432,24 @@ describe("unit:refusedHandover — what was typed is on the card", () => {
     expect(valueOf(other).rejectedOps).toEqual([]);
     kill();
     expect(valueOf(await open()).rejectedOps[0]!.form).toMatchObject({ lead: { name: "Ann" } });
+  });
+  it("a full device and a receipt not prepared: the change held back still names its file", { timeout: 40_000 }, async () => {
+    put(last("e", { k: "expense.add", id: L(9), jobId: null, vendor: "HD", category: "fuel", amountCents: 4550, receiptFileId: L(10), receiptRaw: "file:///keep/orig.heic" }));
+    await open();
+    room = used();
+    await tick();
+    kill();
+    const again = await open();
+    await tick();
+    expect(valueOf(again).rejectedOps).toMatchObject([{ receiptRaw: "file:///keep/orig.heic", form: { expense: { vendor: "HD" } } }]);
+  });
+  it("an edit of a lead through the store: the changed field and what it was", { timeout: 40_000 }, async () => {
+    const r = await open();
+    await tick();
+    const l = valueOf(r).db.leads[0]!;
+    calls(r).updateLead(l.id, { message: "typed", city: l.city });
+    const cards = await refusedThenRestart(r);
+    expect(cards[0]!.form).toEqual({ k: "lead.edit", id: l.id, lead: { message: "typed" }, was: { message: l.message || null } });
   });
   it("a full device: the lead held back carries its edits; the card after a restart has them", { timeout: 40_000 }, async () => {
     put(last("a", lead(1, "Ann")), { ...last("b", { k: "lead.update", id: L(1), cols: { message: "gutters too" } }), tries: 0 });

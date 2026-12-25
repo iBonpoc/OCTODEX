@@ -5,18 +5,16 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "@/cloud/ops";
 import { leadCols, leadFields } from "../src/cloud/leadCols";
-import { keepRejected, rejectedOf } from "../src/data/outboxRejected";
+import { freshRejected, keepRejected, rejectedOf } from "../src/data/outboxRejected";
 import { heldBack, cardsWaiting, withWaiting } from "../src/data/refusedHandover";
 import { withLaterEdits } from "../src/data/rejectedForm";
 import type { OwnedItem } from "../src/data/outboxOwner";
-import type { DB } from "../src/data/types";
 
 const who = { userId: "u1", companyId: "c1" };
 const L = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const it_ = (id: string, op: object, owner = who): OwnedItem => ({ id, op: op as Op, at: "2026-12-20T00:00:00Z", tries: 0, owner });
 const card = (item: OwnedItem, at = 0) => rejectedOf(item, "no", at, who)!;
-const noDb = { expenses: [] } as unknown as DB;
-const later = (items: OwnedItem[], db: DB = noDb) => withLaterEdits(items, items[0]!, who, db);
+const later = (items: OwnedItem[]) => withLaterEdits(items, items[0]!, who);
 
 const leadAdd = { k: "lead.add", id: L(1), name: "Ann", phone: "5555550100", city: "Reno", address: "1 A St", sourceId: L(9), message: "roof", costCents: 900,
   cols: { email: "a@x.co", address_state: "NV", address_zip: "89501", budget_cents: 0, assigned_to: L(8), address_text: "1 A St, Reno" } };
@@ -29,6 +27,8 @@ describe("unit:rejectedForm — a lead", () => {
     expect(leadFields(leadCols(p))).toEqual(p);
     expect(leadFields(leadCols({ service: undefined, budgetCents: undefined }))).toEqual({ service: null, budgetCents: null });
     expect(leadFields({ address_text: "x", what: 1 })).toEqual({});
+    // an older build sends null on every save: «leave the budget», never «cleared» (#4994)
+    expect(leadFields({ budget_cents: null, message: "m" })).toEqual({ message: "m" });
   });
   it("С1: a new one — every field typed and its id; not the cost nor the assignee", () => {
     expect(card(it_("a", leadAdd)).form).toEqual({ k: "lead.new", id: L(1), lead: { name: "Ann", phone: "5555550100", city: "Reno", address: "1 A St", sourceId: L(9), message: "roof", email: "a@x.co", state: "NV", zip: "89501" } });
@@ -42,6 +42,20 @@ describe("unit:rejectedForm — a lead", () => {
     expect(form).toMatchObject({ k: "lead.new", id: L(1), lead: { message: "gutters too", name: "Ann" } });
     expect(JSON.stringify(form)).not.toContain("a@x.co");
   });
+  it("its phones and emails, changed on its card while it waited, are in it too", () => {
+    const people = [{ id: L(2), name: "Ann", role: "main", phones: [{ number: "1", label: "mobile" }, { number: "2", label: "work" }], emails: [] }];
+    const r = later([it_("a", leadAdd), it_("b", { k: "lead.people", id: L(1), people })]);
+    expect(r.gone.map((x) => x.id)).toEqual(["b"]);
+    expect(card(r.item).form).toMatchObject({ k: "lead.new", people });
+  });
+  it("an edit keeps only what the person changed, and what it was; the sheet sends all its fields", () => {
+    const op = { k: "lead.update", id: L(1), cols: { address_line1: "1 A St", address_city: "Reno", address_zip: "89502" }, was: { address_line1: "1 A St", address_city: "Reno", address_zip: null } };
+    expect(card(it_("a", op)).form).toEqual({ k: "lead.edit", id: L(1), lead: { zip: "89502" }, was: { zip: null } });
+    // the next one was made from my own refused value: what it was at first is the server's
+    const next = { k: "lead.update", id: L(1), cols: { address_zip: "89503" }, was: { address_zip: "89502" } };
+    expect(keepRejected([card(it_("a", op))], card(it_("b", next), 1), 1)[0]!.form).toEqual({ k: "lead.edit", id: L(1), lead: { zip: "89503" }, was: { zip: null } });
+    expect(card(it_("c", { ...op, cols: op.was }))).not.toHaveProperty("form");
+  });
   it("two refused edits of one lead — one card with both; a refused call on it does not take the typed away", () => {
     const a = card(it_("a", { k: "lead.update", id: L(1), cols: { message: "one", email: "a@x.co" } }));
     const b = card(it_("b", { k: "lead.update", id: L(1), cols: { message: "two" } }), 1);
@@ -49,6 +63,18 @@ describe("unit:rejectedForm — a lead", () => {
     const list = [b, call].reduce((l, c) => keepRejected(l, c, 2), keepRejected([], a, 0));
     expect(list).toHaveLength(1);
     expect(list[0]!.form).toEqual({ k: "lead.edit", id: L(1), lead: { message: "two", email: "a@x.co" } });
+  });
+  it("30 days are counted from what was typed: a call refused later does not make it longer, another edit does", () => {
+    const day = 24 * 3600_000;
+    const call = (at: number) => card(it_("c", { k: "lead.close", leadId: L(1), status: "lost", reason: "price", activityId: L(5), from: "new" }), at);
+    const kept = keepRejected([], card(it_("a", { k: "lead.update", id: L(1), cols: { message: "one" } })), 0);
+    const called = keepRejected(kept, call(20 * day), 20 * day);
+    expect(freshRejected(called, 29 * day)[0]!.form).toBeDefined();
+    const late = freshRejected(called, 31 * day);
+    expect(late).toHaveLength(1);
+    expect(JSON.stringify(late)).not.toContain("one");
+    const edited = keepRejected(called, card(it_("b", { k: "lead.update", id: L(1), cols: { message: "two" } }), 25 * day), 25 * day);
+    expect(freshRejected(edited, 40 * day)[0]!.form).toMatchObject({ lead: { message: "two" } });
   });
   it("an edit the person typed nothing in (a reminder's date) keeps no form", () => {
     expect(card(it_("a", { k: "lead.update", id: L(1), cols: { ask_again_at: "2027-01-01", assigned_to: L(8) } }))).not.toHaveProperty("form");
@@ -80,16 +106,17 @@ describe("unit:rejectedForm — an expense", () => {
   });
   it("a receipt this phone could not prepare is named too, and said to be the original (it never goes to the cloud as it is)", () => {
     const { receiptUri: _u, ...bare } = expense;
-    const db = { expenses: [{ id: L(1), receiptUri: "file:///orig.heic", receiptFailed: "preparing" }] } as unknown as DB;
-    expect(card(later([it_("a", bare)], db).item)).toMatchObject({ receiptUri: "file:///orig.heic", form: { expense: { receiptRaw: true } } });
+    const c = card(it_("a", { ...bare, receiptRaw: "file:///orig.heic" }));
+    expect(c.receiptRaw).toBe("file:///orig.heic");
+    expect(c).not.toHaveProperty("receiptUri");
   });
   it("a receipt prepared while the expense waited: its file leaves with it", () => {
     const { receiptUri: _u, ...bare } = expense;
-    const r = later([it_("a", bare), it_("b", { k: "file.send", id: L(4), expenseId: L(1), uri: "file:///made.jpg" })]);
+    const r = later([it_("a", { ...bare, receiptRaw: "file:///orig.heic" }), it_("b", { k: "file.send", id: L(4), expenseId: L(1), uri: "file:///made.jpg" })]);
     expect(r.gone.map((x) => x.id)).toEqual(["b"]);
     const c = card(r.item);
     expect(c.receiptUri).toBe("file:///made.jpg");
-    expect(JSON.stringify(c.form)).not.toContain("receiptRaw");
+    expect(c).not.toHaveProperty("receiptRaw");
   });
 });
 
@@ -103,6 +130,23 @@ describe("unit:rejectedForm — nothing else is kept", () => {
       expect(c).not.toHaveProperty("form");
       expect(JSON.stringify(c)).not.toContain("SECRET");
     }
+  });
+  it("a field not named is not kept, whatever the op brings", () => {
+    const more = { signature: "SECRET", taxId: "SECRET", gateCode: "SECRET", taxExemptNote: "SECRET" };
+    for (const op of [{ ...leadAdd, ...more, cols: { ...leadAdd.cols, ...more } }, { k: "lead.update", id: L(1), cols: { message: "m", ...more } }, { ...client, ...more }, { ...expense, ...more }]) {
+      const c = card(it_("a", op));
+      expect(c.form).toBeDefined();
+      expect(JSON.stringify(c)).not.toContain("SECRET");
+    }
+  });
+  it.each([
+    ["a lead", { k: "Lead.update", id: L(1), cols: { email: "a@x.co" } }, { k: "Lead.update", id: L(1), cols: { message: "two" } }, { form: { lead: { email: "a@x.co", message: "two" } } }],
+    ["an expense", { k: "Expense.update", id: L(1), set: { vendor: "Depot" }, was: {} }, { k: "Expense.update", id: L(1), set: { amountCents: 5 }, was: {} }, { expenseEdit: { vendor: "Depot", amountCents: 5 } }],
+  ])("two edits of one record held back, a restart: one card with both (%s)", (n, a, b, want) => {
+    const cards = cardsWaiting([it_(`${n}-1`, a), it_(`${n}-2`, b)]);
+    const list = withWaiting([], cards);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject(want);
   });
   it("held back on a full device, then made again after a restart: the same typed fields, also over an earlier card of the record", () => {
     const first = card(it_("a", { k: "lead.update", id: L(1), cols: { email: "a@x.co" } }));

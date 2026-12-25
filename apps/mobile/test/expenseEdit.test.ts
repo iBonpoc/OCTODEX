@@ -222,9 +222,9 @@ describe("the card of a refused edit names everything that was changed", () => {
   it("the expense itself refused — its waiting edits leave with it, the others stay", () => {
     const add = { id: "a", op: { k: "expense.add", id: "x1", jobId: "j1", vendor: "Depot", category: "materials", amountCents: 12000 } as Op, at: "2026-12-20T00:00:00Z", tries: 4, owner: who };
     const other = { ...upd("o", { amountCents: 5 }), op: { k: "expense.update", id: "x9", set: { amountCents: 5 }, was: {} } as Op };
-    const r = withLaterEdits([add, upd("q1", { amountCents: 1200 }), other, upd("q2", { jobId: "j2" })], add, who, db);
+    const r = withLaterEdits([add, upd("q1", { amountCents: 1200 }), other, upd("q2", { jobId: "j2" })], add, who);
     expect(r.gone.map((x) => x.id)).toEqual(["q1", "q2"]);
     expect(r.item.op).toMatchObject({ k: "expense.add", amountCents: 1200, jobId: "j2", vendor: "Depot" });
-    expect(withLaterEdits([other], other, who, db).gone).toEqual([]);
+    expect(withLaterEdits([other], other, who).gone).toEqual([]);
   });
 });

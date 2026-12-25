@@ -67,13 +67,19 @@ type LeadField = Exclude<keyof LeadPatch, "assigneeId" | "snoozedUntil" | "snooz
 export type LeadTyped = { [K in LeadField]?: LeadPatch[K] | null };
 const NOT_TYPED: ReadonlySet<string> = new Set<Exclude<keyof LeadPatch, LeadField>>(["assigneeId", "snoozedUntil", "snoozeReason", "remindedAt", "askAgainAt"]);
 
+/** #5387: what the columns of this edit hold now, before it */
+export const leadWas = (patch: LeadPatch, l: Lead): Record<string, unknown> =>
+  leadCols(Object.fromEntries(Object.keys(patch).map((k) => [k, l[k as keyof LeadPatch]])) as LeadPatch, undefined, true);
+
 /** #5387: the columns of a queued op back to the fields they were made from (leadCols the other way) */
 export function leadFields(cols: Record<string, unknown>): LeadTyped {
   const out: Record<string, unknown> = {};
   for (const [k, col] of Object.entries(COLS)) {
     if (!(col in cols) || NOT_TYPED.has(k)) continue;
     const v = cols[col];
-    out[k] = v === undefined || (k === "budgetCents" && v === 0) ? null : v; // 0 — «no budget» (#4994)
+    // #4994: the budget's 0 is «none», its null (an older build, on every save) is «leave it»
+    if (k === "budgetCents" && v == null) continue;
+    out[k] = v === undefined || (k === "budgetCents" && v === 0) ? null : v;
   }
   return out as LeadTyped;
 }

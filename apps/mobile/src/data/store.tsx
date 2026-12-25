@@ -36,7 +36,7 @@ import { canArchive, canServe, sameClient } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
-import { leadCols, type LeadPatch } from "@/cloud/leadCols";
+import { leadCols, leadWas, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
 import { changeOrderWriter, coBillInvoices } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
@@ -1767,7 +1767,7 @@ export function StoreProvider({
             // Will never succeed: drop it and reload the truth from the server. A money change is not dropped
             // silently: it stays as «не записано на сервере» until the person says «Понятно» (docs/specs/23 §3)
             // #2009, #5387: a new expense, lead or client refused takes its waiting edits with it — one card, the record as it was left
-            const all = withLaterEdits(outboxRef.current, item, w, dbRef.current);
+            const all = withLaterEdits(outboxRef.current, item, w);
             for (const g of all.gone) {
               opPause.current.delete(g.id);
               deadOps.current.add(g.id);
@@ -2481,7 +2481,7 @@ export function StoreProvider({
     return mutate(
       "lead.update",
       (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-      { k: "lead.update", id, cols: leadCols(patch, l0) },
+      { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
     );
   };
 
@@ -3005,7 +3005,7 @@ export function StoreProvider({
         return mutate(
           "lead.update",
           (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-          { k: "lead.update", id, cols: leadCols(patch, l0) },
+          { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
         );
       },
       closeLead: (id, close, reason, text) => {
@@ -3357,7 +3357,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, ...(prep ? { receiptRaw: prep.uri } : {}), at },
         );
       },
       updateExpense: (id, edit, was) => {
