@@ -6,6 +6,7 @@
  */
 import { CaptionField } from "@/features/fields";
 import { keepCosts } from "@/features/access";
+import { useHelp } from "@/features/help/useHelp";
 import { hidesPrices } from "@/features/techPrices";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -30,6 +31,7 @@ import { withAfter } from "@/data/undo";
 export default function EstimateTemplates() {
   const store = useStore();
   const { t, money } = useI18n();
+  const help = useHelp("estimateTemplates");
   const toast = useToast();
   const [showArchived, setShowArchived] = useState(false);
   const [open, setOpen] = useState<EstimateTemplate | null>(null);
@@ -110,7 +112,7 @@ export default function EstimateTemplates() {
   );
 
   return (
-    <Screen title={t("est.tpl.title")} back={back} subtitle={t("est.tpl.who")}>
+    <Screen title={t("est.tpl.title")} help={help} back={back} subtitle={t("est.tpl.who")}>
       {live.length === 0 ? (
         <Empty icon="copy" title={t("est.tpl.empty")} hint={t("est.tpl.emptyHint")} />
       ) : (

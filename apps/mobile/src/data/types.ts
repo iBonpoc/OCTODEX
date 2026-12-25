@@ -210,7 +210,8 @@ export interface Job {
   /** #5146: the server gave it without its sum (a technician). `amountCents` is then only what is still to take on its contract (the server's
    *  visit_dues): what a visit takes is counted from it as before, also after an extra signed on site; never shown as the job's sum */
   amountHidden?: true;
-  /** with amountHidden: by how much the job is billed above its sum — nothing to take until an extra covers it */
+  /** a tech's phone only: with amountHidden — by how much the job is billed above its sum, nothing to take until an extra covers it; #5161: also
+   *  how much a refund takes off the final he makes (visit_dues is already less by it) */
   overbilledCents?: number;
   /** wave П-2a: tax of a job without an estimate (server: jobs.tax_enabled / tax_rate_bps); an exempt client → off */
   taxEnabled?: boolean;
@@ -1112,6 +1113,9 @@ export interface Company {
     terms?: string;
     /** #1304: the default «Terms & conditions» of a new estimate by the client's language — en is the fallback, es / ru optional */
     termsByLang?: Partial<Record<import("@/i18n/translate").DocLang, string>>;
+    /** #5154: the company charges its clients sales tax — the tax a NEW estimate starts with, on the whole amount; absent — never set
+     *  (off); off keeps the rate. A saved estimate keeps its own. Server: companies.estimate_settings.sales_tax { enabled, rate_ppm } */
+    salesTax?: SalesTaxSetting;
   };
   /** invoiceDueDays (#3866, spec 82 §6, §14.3): «Срок оплаты счетов» — days from the invoice to its due date: 0 «при получении»
    *  (absent — 0), 15, 30; server: companies.payment_settings.invoice_due_days. A change order's new invoice is due by it. */
@@ -1127,6 +1131,12 @@ export interface Company {
   contacts: CompanyContact[];
   /** onboarding steps the owner chose to skip */
   skipped: string[];
+}
+
+export interface SalesTaxSetting {
+  enabled: boolean;
+  /** 8.875 % = 88750; 1 … 1 000 000 */
+  ratePpm: number;
 }
 
 export type NoteSubject = "lead" | "customer" | "property" | "job" | "estimate";
@@ -1156,6 +1166,9 @@ export interface Invoice {
   onItsWay?: true;
   /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
   creditedCents?: number;
+  /** #5161 part 4, the cloud's phone only: of creditedCents — the refund this phone counted off an invoice it has just issued; its notes and
+   *  rows are the server's, and the server's copy of the invoice comes without this mark */
+  creditHereCents?: number;
   dueDate: string;
   paidAt?: string;
   method?: PaymentMethod;

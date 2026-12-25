@@ -12,7 +12,8 @@ import { computeGutterParts, ENGINE_VERSION, GUTTER_PARTS_VERSION, type PartQty 
 import type { DocAttachPage } from "@/features/docPages";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
-import { estimateTitle, namesHidden, newDoc, titleToSave, uid } from "@/features/estimateDoc";
+import { estimateTitle, exemptDoc, namesHidden, newDoc, titleToSave, uid } from "@/features/estimateDoc";
+import { companyTax } from "@/features/estimateTax";
 import { SECTIONS_MAX, SECTION_TITLE_MAX } from "@octo/estimating-engine";
 import { moduleActive, type ModuleEstimateStore } from "../registry";
 import { leadEstimatePropertyId } from "@/features/access";
@@ -540,7 +541,11 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
   const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
-  const withLines = docWithLines(e?.doc, lines, x.m.id, () => newDoc(db.company?.estimate?.depositBps), x.catalog, x.section);
+  // #5154: a NEW estimate takes the company's sales tax (a tax-exempt client — none); one already saved without a document (an old
+  // quick estimate) comes here too and gets no tax it did not have
+  const taxFree = db.customers.find((c) => c.id === target?.customerId)?.taxExempt;
+  const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, e ? undefined : companyTax(db.company)), taxFree);
+  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
   const doc = x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined);

@@ -16,10 +16,10 @@ exports.run = async (h) => {
     h.expect(hits.every(Boolean), `${what}: the zone of «?» reaches ${left} px left, 20 right and up of its middle (${hits})`);
   };
   const cases = [
-    ["/today", "Главная", /Ваш рабочий день: самое срочное дело/, "Открыть «Календарь»", "/plan"],
-    ["/clients", "Клиенты", /Человек становится клиентом, когда подписал смету/, "Открыть «Лиды»", "/leads"],
-    ["/leads", "Лиды", /«Нужно действие» — ход за вами/, "Настроить приём заявок", "/company/intake"],
-    ["/plan", "", /расписание команды по дням и мастерам/, "Рабочие часы и окно прибытия", "/company/schedule"],
+    ["/today", "Главная", /Это главный экран на сегодня/, "Открыть «Календарь»", "/plan"],
+    ["/clients", "Клиенты", /кто подписал смету и кого вы добавили сами/, "Открыть «Лиды»", "/leads"],
+    ["/leads", "Лиды", /человек, который обратился, но смету ещё не подписал/, "Настроить приём заявок", "/company/intake"],
+    ["/plan", "", /кто и когда куда едет/, "Рабочие часы и окно прибытия", "/company/schedule"],
   ];
   for (const [path, title, words, way, to] of cases) {
     await h.go(path);
@@ -33,10 +33,10 @@ exports.run = async (h) => {
   }
   // groups inside the screen: «?» right after the title of the group (DS Б7), the words say by what rule a record gets in
   const groups = [
-    ["/leads", "Нужно действие", /ход за вами/],
-    ["/leads", "В работе", /теперь ход за клиентом/],
-    ["/today", "Требует действия", /Дела, где ждут ваш шаг/],
-    ["/today", "Сегодня у бригад", /Выезды на сегодня по бригадам/],
+    ["/leads", "Нужно действие", /сейчас должны ответить или напомнить вы/],
+    ["/leads", "В работе", /теперь ждём их/],
+    ["/today", "Требует действия", /дела, которые ждут вас/],
+    ["/today", "Сегодня у бригад", /кто куда едет сегодня/],
   ];
   for (const [path, title, words] of groups) {
     await h.go(path);
@@ -50,25 +50,25 @@ exports.run = async (h) => {
   await h.go("/visits");
   await help("").waitFor({ timeout: 8000 });
   await help("").click();
-  await h.sheet().getByText(/Ваш день: ближайший выезд/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/ваши выезды на сегодня, ближайший сверху/).waitFor({ timeout: 5000 });
   await h.go("/visits");
   await help("Ещё сегодня").waitFor({ timeout: 8000 });
   await help("Ещё сегодня").click();
-  await h.sheet().getByText(/Остальные выезды на сегодня по порядку/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/ваши следующие выезды на сегодня/).waitFor({ timeout: 5000 });
   // the object cards (wave B): a lead, a client, an invoice, a property — «?» after the name; the way leads where it says
   await h.seed("octo.role.v1", "director");
   const objects = [
-    ["/lead/l1", /Обращение, из которого ещё не вышел клиент/, "Открыть настройку: кто ведёт лиды", "/company/leads"],
-    ["/client/c1", /Всё о человеке или компании/, "Открыть «Работы»", "/jobs"],
-    ["/invoice/i1", /Счёт клиенту/, "Открыть «Деньги»", "/money"],
-    ["/property/p1", /Адрес, где вы работаете/, "Открыть «Работы»", "/jobs"],
+    ["/lead/l1", /один человек, который обратился/, "Открыть настройку: кто ведёт лиды", "/company/leads"],
+    ["/client/c1", /всё об одном клиенте/, "Открыть «Работы»", "/jobs"],
+    ["/invoice/i1", /Это счёт клиенту/, "Открыть «Деньги»", "/money"],
+    ["/property/p1", /Это один адрес/, "Открыть «Работы»", "/jobs"],
     // wave C: estimate, job, visit and the lists of «Деньги»
-    ["/estimate/e6", /Смета: что делаем/, "Открыть «Работы»", "/jobs"],
-    ["/job/j1", /Работа — всё по одному заказу/, "Открыть «Календарь»", "/plan"],
-    ["/visit/v1", /Выезд — один визит на объект/, "Открыть «Календарь»", "/plan"],
-    ["/estimates", /Все сметы компании/, "Открыть «Счета»", "/invoice"],
-    ["/invoice", /Счета по группам: «Просрочено»/, "Открыть «Оплаты»", "/payments"],
-    ["/payments", /Принятые оплаты по времени/, "Открыть «Счета»", "/invoice"],
+    ["/estimate/e6", /ваше предложение клиенту/, "Открыть «Работы»", "/jobs"],
+    ["/job/j1", /всё об одном заказе/, "Открыть «Календарь»", "/plan"],
+    ["/visit/v1", /один приезд к клиенту/, "Открыть «Календарь»", "/plan"],
+    ["/estimates", /все сметы компании/, "Открыть «Счета»", "/invoice"],
+    ["/invoice", /все счета клиентам/, "Открыть «Оплаты»", "/payments"],
+    ["/payments", /клиенты уже заплатили/, "Открыть «Счета»", "/invoice"],
   ];
   for (const [path, words, way, to] of objects) {
     await h.go(path);
