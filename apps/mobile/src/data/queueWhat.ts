@@ -25,7 +25,27 @@ function hrefOf(op: Op, db: DB): string | undefined {
   return screen && list[screen]?.some((x) => x.id === id) ? href : undefined;
 }
 
-export function queueWhat(op: Op, db: DB): { of?: string; amountCents?: number; href?: string } {
+/**
+ * Records `find` does not reach: an expense (the client of its job, else whom it was paid to), a note (whom it is on), a job's line
+ * (the client). `tech`: a sum taken from a record is shown to a technician only for his own expense — never a line's price.
+ */
+function other(op: Op, db: DB, tech: boolean): { on?: string; vendor?: string; amountCents?: number } {
+  const o = op as unknown as { id?: string; set?: { vendor?: string; amountCents?: number }; line?: { id: string; jobId: string }; subjectId?: string };
+  if (op.k === "expense.update") {
+    const e = db.expenses?.find((x) => x.id === o.id);
+    const own = !tech || e?.memberId === db.me;
+    return { on: e?.jobId ?? undefined, vendor: o.set?.vendor ?? e?.vendor, amountCents: own ? (o.set?.amountCents ?? e?.amountCents) : undefined };
+  }
+  if (op.k === "jobLine.save" || op.k === "jobLine.remove" || op.k === "jobLine.restore") {
+    const l = db.jobLines?.find((x) => x.id === (o.line?.id ?? o.id));
+    return { on: o.line?.jobId ?? l?.jobId, amountCents: tech || !l || l.priceHidden ? undefined : l.totalCents };
+  }
+  if (op.k === "note.update") return { on: db.notes?.find((x) => x.id === o.id)?.subjectId };
+  if (op.k === "note.add") return { on: o.subjectId };
+  return {};
+}
+
+export function queueWhat(op: Op, db: DB, tech = false): { of?: string; amountCents?: number; href?: string } {
   const o = op as unknown as Record<string, unknown>;
   const lists = [db.customers, db.leads, db.jobs, db.visits, db.estimates, db.invoices, db.properties] as unknown as (Rec[] | undefined)[];
   const find = (id: unknown): Rec | undefined => {
@@ -45,8 +65,11 @@ export function queueWhat(op: Op, db: DB): { of?: string; amountCents?: number; 
     return r.jobId ? nameOf(find(r.jobId) as Rec | undefined) : undefined;
   };
   const own = typeof o.name === "string" && o.name ? o.name : undefined;
-  const named = own ?? ID_FIELDS.map((f) => nameOf(find(o[f]))).find(Boolean) ?? (typeof o.title === "string" && o.title ? o.title : undefined);
-  const amount = AMOUNT_FIELDS.map((f) => o[f]).find((v): v is number => typeof v === "number" && v > 0);
+  const more = other(op, db, tech);
+  const vendor = more.vendor ?? (typeof o.vendor === "string" ? o.vendor : undefined);
+  const named =
+    own ?? ID_FIELDS.map((f) => nameOf(find(o[f]))).find(Boolean) ?? nameOf(find(more.on)) ?? (vendor || undefined) ?? (typeof o.title === "string" && o.title ? o.title : undefined);
+  const amount = [...AMOUNT_FIELDS.map((f) => o[f]), more.amountCents].find((v): v is number => typeof v === "number" && v > 0);
   const href = hrefOf(op, db);
   return { ...(named ? { of: named } : {}), ...(amount != null ? { amountCents: amount } : {}), ...(href ? { href } : {}) };
 }

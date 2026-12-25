@@ -13,7 +13,7 @@ import { openSyncSheet, useSyncStalled } from "./syncState";
 export function useQueueLine(): QueueLineSay | null {
   const { online, link, queue, stuckOps, rejectedOps, notSavedOnDevice } = useStore();
   const stalled = useSyncStalled();
-  return queueLine({ online, link, queued: queue.length, stuck: stuckOps.length, rejected: rejectedOps.length, notSaved: notSavedOnDevice, stalled });
+  return queueLine({ online, link, queued: queue.filter((q) => !q.afterPay).length, stuck: stuckOps.length, rejected: rejectedOps.length, notSaved: notSavedOnDevice, stalled });
 }
 
 /**

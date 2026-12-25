@@ -9,9 +9,9 @@ import { visitContext } from "@/data/selectors";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { QueueCard, type QueueItem } from "@/ui/queueCard";
-import { openSyncSheet } from "@/ui/syncState";
 import type { TemplateHelp } from "@/ui/templates/types";
-import { attentionHref, type AttentionItem } from "./attention";
+import { type AttentionItem } from "./attention";
+import { openAttention } from "./openAttention";
 import { remindHref } from "./attentionRemind";
 import { useAttentionVerbs, useEnRoute } from "./AttentionCards";
 import { subjectOf, withoutName } from "./attentionPeople";
@@ -73,11 +73,11 @@ export function useHomeQueue(items: AttentionItem[]) {
     const address = visit ? visitContext(db, visit).property?.address : s.leadId && it.kind === "lead" ? db.leads.find((l) => l.id === s.leadId)?.address : undefined;
     // a credit note's words already carry its exact sum
     const amount = role !== "tech" && it.kind !== "creditNote" && it.amountCents ? moneyWhole(it.amountCents) : undefined;
-    const open = () => router.push(attentionHref(it) as Href);
+    const open = () => openAttention(it);
     let step: { label: string; onPress: () => void } | undefined;
     let note: string | undefined;
     if (it === mineLate) step = { label: t("proto.visit.enRoute"), onPress: enRoute.go };
-    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: openSyncSheet };
+    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: open };
     // another own late visit (or one already on the way): open it — never «call the client» as the step of my own day
     else if (visit && isAssigned(visit, db.me)) step = undefined;
     else if (it.kind === "estimate" || it.kind === "overdue") {

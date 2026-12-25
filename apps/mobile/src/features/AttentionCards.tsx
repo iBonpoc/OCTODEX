@@ -11,7 +11,8 @@ import { useStore } from "@/data/store";
 import { visitContext } from "@/data/selectors";
 import { canRetry } from "@/data/photoUpload";
 import { useI18n } from "@/i18n";
-import { attentionHref, type AttentionItem } from "./attention";
+import { type AttentionItem } from "./attention";
+import { openAttention } from "./openAttention";
 import { attentionPeople, subjectOf } from "./attentionPeople";
 import { AssignSheet, ReplySheet } from "./sheets";
 import { cleanPhone, telHref } from "./contactLinks";
@@ -52,7 +53,7 @@ export function useAttentionVerbs() {
         return { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${it.refId}`) };
       // #2066 «Клиента не было дома»: plan it again (a job — its planning; an inspection — its lead)
       case "visitNoShow":
-        return { label: t("sch.title"), onPress: () => router.push(attentionHref(it)) };
+        return { label: t("sch.title"), onPress: () => openAttention(it) };
       case "late": {
         const v = db.visits.find((x) => x.id === it.refId);
         const phone = v ? visitContext(db, v).customer?.phone?.replace(/[^\d+]/g, "") : undefined;
@@ -145,7 +146,7 @@ export function useAttentionNow(items: AttentionItem[]) {
       debt: office && p.debtCents > 0 ? moneyWhole(p.debtCents) : undefined,
       lead: !!l,
       verb: verb(worst),
-      open: () => router.push(c ? `/client/${c.id}` : l ? `/lead/${l.id}` : attentionHref(worst)),
+      open: () => (c ? router.push(`/client/${c.id}`) : l ? router.push(`/lead/${l.id}`) : openAttention(worst)),
     };
   });
   const iconOf = (k: string) => VERB_ICON[attentionPeople(db, items).find((p) => p.key === k)?.items[0]?.kind ?? "overdue"];
@@ -292,7 +293,7 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
                 // DS §5.5: a row that only opens its screen shows «›»
                 chevron={!v && !actions.length}
                 wrap
-                onPress={() => router.push(attentionHref(it))}
+                onPress={() => openAttention(it)}
               />
             </View>
           );

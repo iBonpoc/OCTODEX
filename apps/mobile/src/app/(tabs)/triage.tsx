@@ -5,7 +5,8 @@ import { router, type Href } from "expo-router";
 import { Linking } from "react-native";
 import { useStore, visitContext } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { attentionHref, buildAttention, NO_RECORD_HREF, type AttentionItem } from "@/features/attention";
+import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
+import { openAttention } from "@/features/openAttention";
 import { canOpen } from "@/nav/roles";
 import { AttentionRows } from "@/features/AttentionCards";
 import { remindHref } from "@/features/attentionRemind";
@@ -18,7 +19,6 @@ import { Button, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, Empty, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { openSyncSheet } from "@/ui/syncState";
 import { View } from "react-native";
 import { SNOOZE_DAYS, canSnoozeTo, snoozeDay, snoozeUntil } from "@/features/attentionSnooze";
 import { PickDaySheet } from "@/features/PickDaySheet";
@@ -67,19 +67,19 @@ export default function Triage() {
       case "leadIdle":
         return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(`/lead/${it.refId}`)} />;
       case "leadOrphan":
-        return <Button label={t("fr7.handOver")} icon="user" onPress={() => router.push(attentionHref(it))} />;
+        return <Button label={t("fr7.handOver")} icon="user" onPress={() => openAttention(it)} />;
       case "taskOrphan":
       // #3867: a credit note waits — open it, where «Вернуть или зачесть» is
       case "creditNote":
-        return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(attentionHref(it))} />;
+        return <Button label={t("lead.open")} icon="chevronRight" onPress={() => openAttention(it)} />;
       // #2048: the job done with money not invoiced — open the job, where its «Выставить остаток» is
       case "jobNotInvoiced":
-        return <Button label={t("att.notInvoicedOpen")} icon="invoice" onPress={() => router.push(attentionHref(it))} />;
+        return <Button label={t("att.notInvoicedOpen")} icon="invoice" onPress={() => openAttention(it)} />;
       case "schedule":
         return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(`/job/schedule?jobId=${it.refId}`)} />;
       // #2066 «Клиента не было дома»: plan the visit again (a job — its planning; an inspection — its lead)
       case "visitNoShow":
-        return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(attentionHref(it) as Href)} />;
+        return <Button label={t("sch.title")} icon="calendar" onPress={() => openAttention(it)} />;
       case "unassigned":
         return <Button label={t("triage.assign")} icon="userCheck" onPress={() => setAssign(it.refId)} />;
       // a money change the server refused (docs/specs/23 §3): open the record it was about
@@ -111,7 +111,7 @@ export default function Triage() {
       case "visitMissed":
         return (
           <>
-            <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(attentionHref(it) as Href)} />
+            <Button label={t("lead.open")} icon="chevronRight" onPress={() => openAttention(it)} />
             <Button label={t("chk2b.reviewed")} icon="check" variant="secondary" onPress={() => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId))} />
           </>
         );
@@ -127,9 +127,8 @@ export default function Triage() {
       // #5126: «Напомнить» opens the send window of the record (nothing is said «sent» until it is); nothing to send — «Открыть»
       default: {
         const remind = remindHref(db, role, it);
-        const href = remind ?? attentionHref(it);
-        if (!remind && !canOpen(role, href)) return null;
-        return <Button testID={remind ? "triage-remind" : "triage-open"} label={t(remind ? "triage.remind" : "lead.open")} icon={remind ? "bell" : "chevronRight"} onPress={() => router.push(href as Href)} />;
+        if (!remind && !canOpen(role, attentionHref(it))) return null;
+        return <Button testID={remind ? "triage-remind" : "triage-open"} label={t(remind ? "triage.remind" : "lead.open")} icon={remind ? "bell" : "chevronRight"} onPress={() => (remind ? router.push(remind as Href) : openAttention(it))} />;
       }
     }
   };
@@ -170,7 +169,7 @@ export default function Triage() {
           {/* #3064/#3065 (DS §7.5): a refused change opens its record by a row «›», the buttons keep one main + «Сбросить» */}
           {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
             <View testID={`rejected-open-${cur.refId}`}>
-              <ListRow title={t("sync.rejected.open")} onPress={() => (attentionHref(cur) === NO_RECORD_HREF ? openSyncSheet() : router.push(attentionHref(cur) as Href))} />
+              <ListRow title={t("sync.rejected.open")} onPress={() => openAttention(cur)} />
             </View>
           ) : null}
           <RowView style={{ flexWrap: "wrap" }}>

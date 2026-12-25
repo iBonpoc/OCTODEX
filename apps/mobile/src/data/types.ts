@@ -1389,6 +1389,8 @@ export interface QueuedAction {
   /** #5362: the record it opens, when it is on this device */
   href?: string;
   amountCents?: number;
+  /** #5362: waits for the plan or a module (data/outboxParked), not for the network */
+  afterPay?: true;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

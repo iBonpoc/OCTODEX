@@ -60,7 +60,8 @@ function Shell() {
               <RootStack />
               {/* the phone's bottom bar over every screen but forms (docs/specs/28); 820/1280: SideNav instead */}
               <TabBar />
-              {/* #5362: the one sheet of the sync line */}
+              {/* #5362: the one sheet of the sync line. Keep it inside this shell — a change of the frame (#5376, the «Обновить» strip)
+                  must not take it out */}
               <SyncSheet />
               <RouteGuard />
               <LegalGate />

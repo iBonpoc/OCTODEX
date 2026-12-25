@@ -191,6 +191,8 @@ import { withSignedOption } from "./signedOption";
 import type { ConsentShown } from "./esign";
 import { canAddItem, canAttachPhoto, canEditTemplates, canEditVisitItems, canEditVisitSettings, canRemoveItem, canReview, canSetRequired, canSkip, canTick, checklistFor, cleanTemplate, cleanText, itemKind, itemRequired, itemsFromTemplate, jobServices, moveItem, PHOTOS_PER_ITEM_MAX, photoStageOf, snapshotPhotoMins, templatesOfActiveModules, visitSettingsOf } from "@/features/checklist";
 
+/** why `refresh` did not read the server (the person's «Обновить данные» says it) */
+export type RefreshSkip = { why: "offline" } | { why: "waits"; n: number } | { why: "failed"; error: string };
 /** every action's «Отменить» is a GuardedUndo (#1261): true — back, false — too late, undefined — nothing to take back */
 type Undo = GuardedUndo;
 export type { GuardedUndo };
@@ -368,7 +370,7 @@ interface StoreCtx {
    * «Отменить» windows waited out); the answer is how many of mine are still on the phone for it (0 — all sent).
    */
   sendBeforeSwitch: (ms?: number) => Promise<number>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<RefreshSkip | undefined>;
   /**
    * #4557 (pull to refresh, DS §14.6): my waiting changes go now — a round already on its way is waited out, the pause after a failed
    * try is skipped (as when the network is back); resolves when the round is done. Nothing waiting — nothing sent. Another web window
@@ -1055,7 +1057,8 @@ export function StoreProvider({
     for (const [id] of gone) runTouched.current.delete(id);
     return gone.map(([, t]) => t);
   };
-  const pendingLive = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).some((o) => !o.stuck);
+  const liveCount = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).filter((o) => !o.stuck).length;
+  const pendingLive = () => liveCount() > 0;
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -1112,11 +1115,13 @@ export function StoreProvider({
   };
   /** #4725: when the changes waiting for the plan were last let go (0 — not since the app opened: the first read may probe) */
   const tariffProbeAt = useRef(0);
-  const refresh = useCallback(async () => {
-    if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
+  const refresh = useCallback(async (): Promise<RefreshSkip | undefined> => {
+    if (modeRef.current !== "cloud" || !company || !auth.userId) return;
+    if (!onlineRef.current) return { why: "offline" };
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
     // do not hold the reload (else the phone would never see the server again, docs/specs/23 §3)
-    if (pendingLive()) return;
+    const waits = liveCount();
+    if (waits) return { why: "waits", n: waits };
     const gen = deviceGeneration();
     if (stale(gen)) return;
     setLoading(true);
@@ -1192,7 +1197,9 @@ export function StoreProvider({
     } catch (e) {
       if (stale(gen)) return;
       if (classify(e) !== "refusal") setLink(failedAs(e));
-      setSyncError(e instanceof Error ? e.message : String(e));
+      const error = e instanceof Error ? e.message : String(e);
+      setSyncError(error);
+      return { why: "failed", error };
     } finally {
       setLoading(false);
     }
@@ -1336,7 +1343,7 @@ export function StoreProvider({
     setRejected((prev) => describedRejected(prev, add(prev), of));
   }, [setRejected]);
 
-  const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
+  const sendRound = useCallback(async (): Promise<(() => Promise<unknown>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
     // time an answer comes (review #240 №1); another person or company signs in meanwhile → the loop stops
     const w = whoRef.current;
@@ -1725,11 +1732,11 @@ export function StoreProvider({
   const flushRun = useRef<Promise<void> | null>(null);
   const flush = useCallback(() => {
     const run = (async () => {
-      let reload: (() => Promise<void>) | null | undefined = null;
+      let reload: (() => Promise<unknown>) | null | undefined = null;
       await withSendLock(async () => {
         reload = await sendRound();
       });
-      if (reload) await (reload as () => Promise<void>)();
+      if (reload) await (reload as () => Promise<unknown>)();
     })();
     flushRun.current = run;
     const done = () => {
@@ -2179,8 +2186,11 @@ export function StoreProvider({
     gone.forEach((x) => opPause.current.delete(x));
     return true;
   };
-  const pendingQueue: QueuedAction[] =
-    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...queueWhat(o.op, db) })) : queue;
+  // #5362: what waits for the plan or a module does not go when the network is back — the line and the sheet say it apart
+  const going = mode === "cloud" ? new Set(sendableOf(outbox, who).map((o) => o.id)) : null;
+  const pendingQueue: QueuedAction[] = going
+    ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...queueWhat(o.op, db, role === "tech"), ...(going.has(o.id) ? {} : { afterPay: true as const }) }))
+    : queue;
   const queuedPhotos = useMemo(
     () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],

@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { useAuth } from "@/cloud/auth";
+import { syncErrorKey } from "@/data/syncErrorText";
 import type { Role } from "@/data/types";
 import { roleLabelKey } from "@/features/team";
 import { useI18n } from "@/i18n";
@@ -27,7 +28,7 @@ import { useSignOutAsk } from "@/features/SignOutAskView";
  */
 export default function Profile() {
   const { t } = useI18n();
-  const { role, setRole, mode, companyName, availableRoles, queue, syncError, refresh, loading, online, db, setMyName } = useStore();
+  const { role, setRole, mode, companyName, availableRoles, queue, syncError, refresh, loading, db, setMyName } = useStore();
   const say = useQueueLine();
   const auth = useAuth();
   const help = useHelp("profileSettings");
@@ -45,12 +46,14 @@ export default function Profile() {
   };
   // the profile sits above the tabs: go DOWN to the new role's home (dismissTo), navigate would leave this card on top
   // (lesson of #274; goTo = dismissTo when it can, else replace)
-  // the store's refresh reads nothing while something of mine waits or there is no network — say so, not silence (#5362)
-  const refreshNow = () => {
+  // the store says why it did not read (no network, my live changes go first, the read failed) — say it, not silence (#5362)
+  const refreshNow = async () => {
     if (loading) return;
-    if (!online) toast.show(t("account.refreshOffline"));
-    else if (queue.length) toast.show(t("account.refreshWaits", { n: queue.length }));
-    else void refresh();
+    const no = await refresh();
+    if (!no) return;
+    if (no.why === "offline") toast.show(t("account.refreshOffline"));
+    else if (no.why === "waits") toast.show(t("account.refreshWaits", { n: no.n }));
+    else toast.show(t(syncErrorKey(no.error) === "account.syncErr.network" ? "account.refreshFailed.network" : "account.refreshFailed.server"));
   };
   const changeRole = (r: Role) => {
     setRole(r);
@@ -63,7 +66,7 @@ export default function Profile() {
       help={help}
       testID="profile"
       more={mode === "cloud" ? [{ key: "refresh", label: t("account.refresh"), icon: "sync", testID: "profile-refresh" }] : undefined}
-      onMore={refreshNow}
+      onMore={() => void refreshNow()}
     >
       {db.members.some((m) => m.id === db.me) ? (
         <FieldGroup title={t("profile.name.title")} testID="profile-name-group">
@@ -84,8 +87,9 @@ export default function Profile() {
             <T v="caption" tone="mut">
               {auth.email}
             </T>
-            {/* #5362: what has not gone is said by the sync line alone; here — only «all is well» (an icon + a word, rule 2) */}
-            {!say && !queue.length && !syncError ? <StatusChip status="ok" label={t("account.synced")} soft /> : null}
+            {/* #5362: what has not gone is said by the sync line alone; here — «all is well», or that the server's data did not come
+                (an icon + a word, rule 2) */}
+            {say ? null : syncError ? <StatusChip status="bad" label={t("account.syncErr.network")} soft /> : !queue.length ? <StatusChip status="ok" label={t("account.synced")} soft /> : null}
           </>
         ) : auth.session ? (
           <>

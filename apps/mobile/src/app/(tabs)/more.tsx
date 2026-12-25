@@ -35,7 +35,7 @@ export default function More() {
   const help = useHelp("more");
   const { wide } = useDevice();
   useTick();
-  const { db, role, mode, companyName, queue } = useStore();
+  const { db, role, mode, companyName, queue, syncError } = useStore();
   const say = useQueueLine();
   const auth = useAuth();
   const me = db.members.find((m) => m.id === db.me);
@@ -120,8 +120,13 @@ export default function More() {
             </View>
             <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
           </Press>
-          {/* #5362: what has not reached the server is said by the sync line alone; here — only «all is well», quiet (rule 2) */}
-          {!say && !queue.length ? (
+          {/* #5362: what has not reached the server is said by the sync line alone; here — only «all is well», quiet (rule 2), or that
+              the server's data did not come */}
+          {!say && syncError ? (
+            <View testID="more-sync" style={{ marginTop: space[2] }}>
+              <StatusChip status="bad" label={t("account.syncErr.network")} soft />
+            </View>
+          ) : !say && !queue.length ? (
             <View testID="more-sync" style={{ marginTop: space[2] }}>
               <View testID="more-sync-ok" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessible accessibilityLabel={t("nav.more.online")}>
                 <Icon name="check" s={size.iconSm} color={c.mut} />

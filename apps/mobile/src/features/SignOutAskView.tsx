@@ -13,7 +13,7 @@ import { useAuth } from "@/cloud/auth";
 import { countRejected, countUnsentDrafts } from "@/cloud/signOutWipe";
 import { useStore } from "@/data/store";
 import { draftsKey } from "@/features/estimateDraft";
-import { signOutPlan, type SignOutPlan } from "@/features/signOutAsk";
+import { queueWords, signOutPlan, type SignOutPlan } from "@/features/signOutAsk";
 import { useI18n } from "@/i18n";
 import { ButtonPair } from "@/ui/pairs";
 import { Sheet } from "@/ui/overlays";
@@ -22,7 +22,7 @@ import { T } from "@/ui/primitives";
 export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
   const auth = useAuth();
   const { t } = useI18n();
-  const { db, unsentAll, unsentPhotos, mode, companyLoaded } = useStore();
+  const { db, unsentAll, unsentPhotos, mode, companyLoaded, notSavedOnDevice } = useStore();
   const [plan, setPlan] = useState<SignOutPlan | null>(null);
   const askedAt = useRef(0);
   const [open, setOpen] = useState(false);
@@ -47,7 +47,7 @@ export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
       <View testID="signout-ask" style={{ gap: space[3] }}>
         {plan && plan.queue > 0 ? (
           <View testID="signout-queue">
-            <T v="body">{plan.photos > 0 ? t("signout.queuePhotos", { n: plan.queue, k: plan.photos }) : t("signout.queue", { n: plan.queue })}</T>
+            <T v="body">{t(queueWords(plan, notSavedOnDevice), { n: plan.queue, k: plan.photos })}</T>
           </View>
         ) : null}
         {plan && plan.drafts > 0 ? (

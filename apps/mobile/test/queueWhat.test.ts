@@ -53,3 +53,33 @@ describe("#5362: what a refused change's card is about", () => {
     expect(describedRejected([m], [{ ...m }])[0]!.kinds).toBeUndefined();
   });
 });
+
+describe("#5362 review: an expense edit, a note, a job's line — the record's name and sum from this device", () => {
+  const full = {
+    ...db,
+    me: "m1",
+    expenses: [{ id: "e1", jobId: "j1", vendor: "ABC Supply", amountCents: 4500, memberId: "m1" }, { id: "e2", jobId: null, vendor: "Home Depot", amountCents: 900, memberId: "other" }],
+    notes: [{ id: "n1", subjectType: "lead", subjectId: "l1" }],
+    jobLines: [{ id: "ln1", jobId: "j1", totalCents: 25000 }, { id: "ln2", jobId: "j1", totalCents: 0, priceHidden: true }],
+  } as unknown as DB;
+  const of = (op: object, tech = false) => queueWhat(op as Op, full, tech);
+  it("an expense edit", () => {
+    expect(of({ k: "expense.update", id: "e1", set: { vendor: "X" }, was: {} })).toMatchObject({ of: "Sarah Mitchell", amountCents: 4500 });
+    expect(of({ k: "expense.update", id: "e1", set: { amountCents: 5000 }, was: {} })).toMatchObject({ amountCents: 5000 });
+    expect(of({ k: "expense.update", id: "e2", set: {}, was: {} })).toMatchObject({ of: "Home Depot", amountCents: 900 });
+  });
+  it("a note: whom it is on", () => {
+    expect(of({ k: "note.update", id: "n1", body: "x" })).toMatchObject({ of: "John Doe" });
+    expect(of({ k: "note.add", id: "n2", subjectType: "lead", subjectId: "l1", body: "x", visibility: "team" })).toMatchObject({ of: "John Doe" });
+  });
+  it("a job's line: the client and the line's sum", () => {
+    expect(of({ k: "jobLine.save", line: { id: "ln1", jobId: "j1" }, isNew: false })).toMatchObject({ of: "Sarah Mitchell", amountCents: 25000 });
+    expect(of({ k: "jobLine.remove", id: "ln1" })).toMatchObject({ of: "Sarah Mitchell" });
+  });
+  it("a technician is not shown sums that are not his", () => {
+    expect(of({ k: "expense.update", id: "e1", set: {}, was: {} }, true).amountCents).toBe(4500);
+    expect(of({ k: "expense.update", id: "e2", set: {}, was: {} }, true).amountCents).toBeUndefined();
+    expect(of({ k: "jobLine.save", line: { id: "ln1", jobId: "j1" }, isNew: false }, true).amountCents).toBeUndefined();
+    expect(of({ k: "jobLine.save", line: { id: "ln2", jobId: "j1" }, isNew: false }).amountCents).toBeUndefined();
+  });
+});

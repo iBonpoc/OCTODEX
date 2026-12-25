@@ -66,7 +66,7 @@ type Value = {
   syncError: string | null;
   rejectedOps: RejectedOp[];
   queue: { id: string; op: { k: string }; parked?: boolean }[];
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
   updateCustomer: (id: string, patch: { name: string }) => unknown;
   recordPayment: (invoiceId: string, amountCents: number, method: string) => unknown;
   [k: string]: unknown;
@@ -122,6 +122,27 @@ afterEach(() => {
 });
 
 describe("unit:tariffStore — #4722", () => {
+  it("#5362 review: what waits for the plan is marked «after the payment»; a parked change does not hold «Обновить данные»", async () => {
+    const r = await signedIn(READ_ONLY);
+    const id = valueOf(r).db.customers[0]!.id;
+    valueOf(r).updateCustomer(id, { name: "New Name" });
+    await settle();
+    expect(await valueOf(r).refresh()).toEqual({ why: "waits", n: 1 });
+    await tick();
+    server.sends[0]!.d.reject(await tariffError());
+    await settle();
+    expect((valueOf(r).queue as { afterPay?: true }[]).map((q) => q.afterPay)).toEqual([true]);
+    server.loads.length = 0;
+    const p = valueOf(r).refresh();
+    await settle();
+    expect(server.loads.length).toBe(1);
+    server.loads.splice(0).forEach((d) => d.reject(new Error("Failed to fetch")));
+    expect(await p).toEqual({ why: "failed", error: "Failed to fetch" });
+    (valueOf(r).setOnline as (v: boolean) => unknown)(false);
+    await settle();
+    expect(await valueOf(r).refresh()).toEqual({ why: "offline" });
+  });
+
   it("«tariff»: the change waits parked (not erased, no sync error), one card; a payment goes on; a later change waits too", async () => {
     const r = await signedIn();
     const c = valueOf(r).db.customers[0]!;

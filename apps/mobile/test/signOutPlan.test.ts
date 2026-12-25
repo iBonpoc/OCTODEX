@@ -34,3 +34,13 @@ describe("unit:signOutPlan — what the sign-out window says", () => {
     expect(signOutPlan(0, 0, 0, -3).ask).toBe(false);
   });
 });
+
+describe("#5362 review: a device that cannot write the queue is not promised to keep it", () => {
+  it("the queue's words", async () => {
+    const { queueWords } = await import("../src/features/signOutAsk");
+    expect(queueWords(signOutPlan(2, 0), false)).toBe("signout.queue");
+    expect(queueWords(signOutPlan(2, 0, 1), false)).toBe("signout.queuePhotos");
+    expect(queueWords(signOutPlan(2, 0), true)).toBe("signout.queueUnsaved");
+    expect(queueWords(signOutPlan(2, 0, 1), true)).toBe("signout.queuePhotosUnsaved");
+  });
+});

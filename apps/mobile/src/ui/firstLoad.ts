@@ -13,7 +13,7 @@ import type { SkeletonPhase } from "./skeletonRules";
 export type LoadPhase = SkeletonPhase | "failed";
 
 /** what stands in the content's place; `retry` reads the company again. `preview` — a showcase frame: always the content */
-export function useFirstLoad(preview?: boolean): { phase: LoadPhase; retry: () => Promise<void> } {
+export function useFirstLoad(preview?: boolean): { phase: LoadPhase; retry: () => Promise<unknown> } {
   const { mode, online, syncError, db, refresh } = useStore();
   const since = useRef<number | null>(null);
   const [, again] = useReducer((n: number) => n + 1, 0);
