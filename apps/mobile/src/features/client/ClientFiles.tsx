@@ -53,7 +53,7 @@ export function ClientFiles({ c }: { c: Customer }) {
               testID="client-files-property"
               label={t("c3076.property")}
               value={propertyId ?? ALL}
-              items={[{ key: ALL, label: t("c3076.allProperties"), top: true }, ...choices.properties.map((p) => ({ key: p.id, label: p.address, subtitle: p.city }))]}
+              items={[{ key: ALL, label: t("c3076.allProperties"), top: true }, ...choices.properties.map((p) => ({ key: p.id, label: p.address || p.city || t("lead.noAddress"), subtitle: p.address ? p.city : undefined }))]}
               onChange={(k) => {
                 setProperty(k === ALL ? null : k);
                 setJob(null);

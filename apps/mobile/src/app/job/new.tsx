@@ -84,7 +84,7 @@ export default function NewJob() {
   const newAddress = newClient || propertyId === NEW;
   const client = newClient ? undefined : db.customers.find((c) => c.id === customerId);
   const props = client ? db.properties.filter((p) => p.customerId === client.id) : [];
-  const addressItems = [...props.map((p) => ({ key: p.id as string, label: p.address })), { key: NEW as string, label: t("job3.new.newAddress") }];
+  const addressItems = [...props.map((p) => ({ key: p.id as string, label: p.address || p.city || t("lead.noAddress") })), { key: NEW as string, label: t("job3.new.newAddress") }];
   const rows = useMemo(
     () =>
       db.customers
