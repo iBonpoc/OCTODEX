@@ -69,7 +69,7 @@ exports.run = async (h) => {
   await line.menu(h, id);
   await tid(`est-act-catalog-${id}`).click();
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.catalog ?? []).length === n + 1, cat0, { timeout: 5000 });
-  // (a phone scrolled down: the bar is the capsule «˄ $…» — a tap brings «Готово» back, #2363 q72; the 2×2 add buttons make the page longer)
+  // (a phone scrolled down: the total is folded into one line, #2363 q72, #5146 А3; the 2×2 add buttons make the page longer)
   await line.wholeBar(h);
   // two presses in ONE tick (a fast double tap before the screen has redrawn)
   await tid("ue-save").evaluate((el) => { el.click(); el.click(); });

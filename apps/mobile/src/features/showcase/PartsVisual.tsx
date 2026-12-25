@@ -223,6 +223,7 @@ function ShowEstimateGroup() {
   const [open, setOpen] = useState(true);
   return (
     <View testID="showcase-vis-estimate-group" style={{ gap: rhythm.headGap }}>
+      <GroupHead sub title={t("est.sec.material")} />
       <GroupHead title={t("est.sec.material")} icon="box" count={2} value="$152.84" fold={{ open, onToggle: () => setOpen(!open), label: t("est.sec.toggle") }} actions={<IconButton bare icon="more" label={t("est.sec.menu")} />} />
       {open ? (
         <View style={{ gap: rhythm.cardGap }}>

@@ -40,6 +40,7 @@ export function FoldRow({
   figureMark,
   figureTestID,
   quiet,
+  whole,
   open,
   onToggle,
   aside,
@@ -62,6 +63,8 @@ export function FoldRow({
   figureTestID?: string;
   /** a line that counts for nothing now (an add-on not chosen): the name and the sum `mut` */
   quiet?: boolean;
+  /** the name read whole, never «…» — the client's own document (#5146 Б1: he signs what he reads) */
+  whole?: boolean;
   open: boolean;
   onToggle: () => void;
   aside?: ReactNode;
@@ -83,7 +86,8 @@ export function FoldRow({
   const [blockW, setBlockW] = useState(0);
   const wide = wideWindow && !(flush && blockW > 0 && blockW <= layout.sidePanel);
   const said = [title, qtyNote, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
-  const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join(" · ") || undefined;
+  // #5146 Б1: on a phone the note and «кол-во × цена» stand on their own lines — «120 LF × $4.00» is not broken in two
+  const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join("\n") || undefined;
   const sum = figure ? (
     <View testID={figureTestID} style={{ flexShrink: 0, alignItems: "flex-end" }}>
       {figureMark ? (
@@ -114,7 +118,7 @@ export function FoldRow({
               {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
               {/* #5146 А11 (founder 23.12: «в свернутом виде… все троеточием заканчивается»), #5105 (est1): an add-on — and every line
                   inside a block — is read whole: its words take the lines they need, never «…» */}
-              <GroupRowBody title={title} subtitle={under} whole={flush || !!qtyNote} wrap quiet={quiet} padRight={0} />
+              <GroupRowBody title={title} subtitle={under} whole={whole || flush || !!qtyNote} wrap quiet={quiet} padRight={0} />
             </View>
             {wide && qty ? (
               <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>
