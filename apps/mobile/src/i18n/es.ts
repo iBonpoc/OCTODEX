@@ -7596,6 +7596,14 @@ export const es: Dict = {
   "tr5126.callClient": "Llamar al cliente",
   // #5142
   "s5142.copy": "Copiar el texto",
+  // #5381: a sent estimate edited and left without «Готово»
+  "uns5381.title": "Hay cambios sin enviar",
+  "uns5381.continue": "Continuar",
+  "uns5381.onPhone": "guardado en el teléfono",
+  "uns5381.canSign": "Los cambios están solo en este teléfono. El cliente aún puede firmar con el precio anterior.",
+  "uns5381.signed": "Los cambios están solo en este teléfono. El cliente ya firmó el presupuesto anterior.",
+  "uns5381.notSent": "Los cambios están solo en este teléfono; no se enviaron al cliente.",
+  "uns5381.until": "Hasta que pulse «Listo», el cliente puede firmar con el precio anterior.",
   // #5146: the approved look of the estimate editor
   "est5146.noPrice": "Sin precio: {n}",
   "est5146.noCost": "Sin costo: {n}",

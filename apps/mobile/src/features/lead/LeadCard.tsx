@@ -68,6 +68,7 @@ import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { CloseSheet, LeadEditSheets, LeadFacts, LeadHistory, LeadRequestCard, type LeadEdit } from "./LeadParts";
 import { matchReason, reasonText } from "./matchReason";
+import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
@@ -439,6 +440,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       <View style={{ gap: rhythm.blockGap }}>
         {/* the list's panel at 1280 has no head: the request stands first in its body */}
         {frame ? <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} /> : null}
+        {/* #5381: this lead's estimate edited after the send and left without «Готово» — the client may sign the old price */}
+        <UnsentEdits list={estimates.filter((e) => e.leadId === l.id)} named />
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
