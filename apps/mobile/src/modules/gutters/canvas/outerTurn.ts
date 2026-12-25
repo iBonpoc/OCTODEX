@@ -117,6 +117,10 @@ export interface FitLabel {
   h: number;
 }
 
+/** #5149 (the founder 24.12: «всё читалось нормально»): the labels' room takes at most this much from the drawing. Two storeys with long words on both
+ *  sides («№ 8 · 40′ · эт 2») left the house a sixth of its size, its marks one on another; past this the words find their places by the layout
+ *  (the house side, shorter), as on any zoomed drawing. A house with a word on each side is below it: its fit is as before */
+export const LABELS_LEAVE = 0.6;
 /**
  * #4161: the view that fits the whole drawing into the free part of the canvas when the canvas layer is turned by θ about its centre C
  * (the compass turns it by 90°: about C the drawing would leave the screen — both reviewers, 11.12). The points are plan points (y up, as
@@ -149,10 +153,10 @@ export function fitTurned(pts: readonly (readonly [number, number])[], vp: { w: 
   const fits = (k: number) => { const s = span(k); return s.b - s.a <= fw && s.q - s.p <= fh; };
   let k = k0;
   if (!fits(k0)) {
-    // the span grows with k (a max of lines less a min of lines): the largest k that fits, by halving; never less than a tenth of the points' fit
+    // the span grows with k (a max of lines less a min of lines): the largest k that fits, by halving; never less than `LABELS_LEAVE` of the points' fit
     let lo = 0, hi = k0;
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-    k = Math.max(lo, k0 / 10);
+    k = Math.max(lo, k0 * LABELS_LEAVE);
   }
   const b = span(k);
   const T = { x: m.l + fw / 2 - (b.a + b.b) / 2, y: m.t + fh / 2 + (b.p + b.q) / 2 };

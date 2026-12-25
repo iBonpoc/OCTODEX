@@ -155,6 +155,23 @@ describe.each(names)("%s drawing canvas (founder О3: storeys by colour + «эт
       expect(ratio(parse(c.drawing.node), s)).toBeGreaterThanOrEqual(3);
     });
   }
+  // #5149: a downspout's length is written inside its mark, `surf` on the storey's colour — a word, so 4.5
+  it("a downspout's number and length inside its mark", () => c.drawing.story.forEach((st, i) => expect(ratio(parse(c.surf), parse(st)), `story${i + 1}`).toBeGreaterThanOrEqual(4.5)));
+  it("the parts (#5149, 24.12): ≥ 3:1 to the canvas; words in their colour ≥ 4.5:1; apart from each other and from the alarms", () => {
+    const p = c.drawing.part;
+    for (const [k, x] of Object.entries(p)) for (const s of Object.values(canvas)) expect(ratio(parse(x), s), k).toBeGreaterThanOrEqual(3);
+    expect(ratio(parse(c.surf), parse(p.ds))).toBeGreaterThanOrEqual(4.5);
+    // the plate's words («gutter 220′»)
+    for (const [k, x] of [["ds", p.ds], ["guard", p.guard], ...c.drawing.story.map((x, i) => [`story${i + 1}`, x])] as [string, string][]) expect(ratio(parse(x), canvas.card), k).toBeGreaterThanOrEqual(4.5);
+    // a guard is told by its ticks, in the neutral of the fittings (the coordinator 24.12)
+    expect(p.guard).toBe(p.fitting);
+    const { guard: _, ...own } = p;
+    const all = [...Object.entries(own), ...c.drawing.story.map((x, i) => [`story${i + 1}`, x] as const)];
+    all.forEach(([a, x], i) => {
+      for (const [b, y] of all.slice(i + 1)) expect(deltaE(x, y), `${a} vs ${b}`).toBeGreaterThanOrEqual(8);
+      for (const sn of ["warn", "bad"] as const) for (const part of ["fill", "text"] as const) expect(deltaE(x, c.status[sn][part]), `${a} vs ${sn}`).toBeGreaterThanOrEqual(8);
+    });
+  });
   it("four different storeys", () => expect(new Set(c.drawing.story.map((x) => x.toLowerCase())).size).toBe(4));
   // #1628: a storey is told from the alarms on the same canvas (the «Нет водостока» sign is warn) and from the other
   // storeys by colour — ΔE (OKLab × 100) ≥ 8; storey 2 was #8A4F00 against warn text #944600: ΔE 2.7, one colour to the eye
