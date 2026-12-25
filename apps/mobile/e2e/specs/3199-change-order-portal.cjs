@@ -11,6 +11,8 @@
  * - #5330, the server's page (page.route: rpc portal_change_order, portal_estimate; no network): signed with `signature` — the day of
  *   the signature on the company's clock (New York) and «Скачать подписанный PDF»; it opens the document (the drawing, the name, the
  *   job's address) in the client's language (es); no `signature` (agreed by word, or an older server) — no button.
+ * - #5330: the server kept what was signed (`signed_copy`) — the document prints it, the page stays of today; signing on the server's
+ *   page sends the consent that was on the screen: its version and the block's language (es, the app is in another one).
  */
 const { objMore, objMoreHas } = require("../objectScreen.cjs");
 const { waited } = require("../sheet.cjs");
@@ -163,6 +165,42 @@ exports.run = async (h) => {
   h.expect((await printCount(p)) === 0, "nothing prints by itself");
   await h.shot("signed-copy-doc");
   await closeDoc(p);
+
+  // С1: the company, the job and its place are called otherwise today — the document says what was signed, the page is of today
+  const { status: _s, signed: _d, approval_method: _m, approved_at: _a, signature: _g, ...signedThen } = signedAnswer;
+  answer = { ...signedAnswer, company: { ...signedAnswer.company, name: "Renamed Gutters" }, job_title: "Other title", property: { ...signedAnswer.property, address: "99 New Rd" }, signed_copy: signedThen };
+  await h.go("/p/tok_e2e3199_kept_0123456789012");
+  await tid("cop-pdf").waitFor({ timeout: 10000 });
+  h.expect(await waited(p.getByText("Renamed Gutters").locator("visible=true").first().waitFor({ timeout: 4000 })), "the page: the company as it is called today");
+  await watchPrint(p);
+  await tid("cop-pdf").getByRole("button").click();
+  const keptDoc = await openedDoc(p, "<svg");
+  h.expect(keptDoc.includes("Acme Gutters") && keptDoc.includes("12 Oak St"), "the document: the company and the place as they were signed");
+  h.expect(!/Renamed Gutters|Other title|99 New Rd/.test(keptDoc), "the document: nothing of today's cards");
+  await closeDoc(p);
+
+  // the client signs on the server's page: the consent that was on the screen goes with the signature
+  const ACCEPT = "**/rest/v1/rpc/portal_accept_change_order*";
+  const { signature: _none, approved_at: _when, ...waiting } = signedAnswer;
+  answer = { ...waiting, status: "sent", signed: false, approval_method: null };
+  const sent = [];
+  await p.route(ACCEPT, (route) => {
+    sent.push(route.request().postDataJSON());
+    answer = signedAnswer;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "approved" }) });
+  });
+  await h.go("/p/tok_e2e3199_signs_012345678901");
+  await tid("cop-consent").click();
+  await tid("signature-pad").scrollIntoViewIfNeeded();
+  const box = await tid("signature-pad").boundingBox();
+  await p.mouse.move(box.x + 30, box.y + 60);
+  await p.mouse.down();
+  for (let i = 0; i < 20; i++) await p.mouse.move(box.x + 30 + i * 10, box.y + 60 - Math.sin(i / 2) * 30);
+  await p.mouse.up();
+  await tid("signature-confirm").click();
+  await tid("cop-signed").waitFor({ timeout: 10000 });
+  h.expect(sent.length === 1 && /^\d{4}-\d{2}-\d{2}$/.test(sent[0].p_consent_version) && sent[0].p_consent_lang === "es" && sent[0].p_consent === true, `one signature, with the consent's version and language (${JSON.stringify(sent.map(({ p_svg, ...x }) => x))})`);
+  await p.unroute(ACCEPT);
 
   // an older server: signed, but no `signature` — the card stands, no button
   answer = { ...signedAnswer, signature: undefined };

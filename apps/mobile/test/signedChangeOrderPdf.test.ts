@@ -4,8 +4,8 @@
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/cloud/client", () => ({ supabase: { rpc: vi.fn() } }));
-import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
-import { portalJobTotal } from "../src/features/changeOrder/portalJobTotal";
+import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal, signedPaper } from "../src/cloud/changeOrderPortal";
+import { portalJobTotal, signedJobTotal } from "../src/features/changeOrder/portalJobTotal";
 import { signedChangeOrderHtml } from "../src/features/docPdf";
 import { tFor, type DocLang } from "../src/i18n/translate";
 import type { DB } from "../src/data/types";
@@ -28,10 +28,64 @@ const answer = (over: Record<string, unknown> = {}) => ({
 });
 const pdf = (over: Record<string, unknown> = {}) => {
   const d = fromServer(answer(over))!;
-  return signedChangeOrderHtml(d, d.signedCopy!, portalJobTotal(d, tFor(d.lang)), { lang: d.lang });
+  const paper = signedPaper(d);
+  return signedChangeOrderHtml(paper, d.signedCopy!, signedJobTotal(d, tFor(paper.lang)), { lang: paper.lang });
+};
+
+/** what the server kept in the moment of the signature (T807): everything differs from today's page */
+const kept = {
+  number: "CO-0002", reason: "Kept reason", lines: [{ id: "k", name: "Kept board", quantity: "1", unit: "ea", unitPriceCents: 13500 }],
+  amount_cents: 14850, tax_cents: 1350, estimate_number: "EST-0012", job_title: "Kept title", doc_language: "en",
+  company: { name: "Kept Company", phone: "5550199999", address: "9 Old St", timezone: "America/New_York", logo: "data:image/png;base64,TODAY", licenses: [{ kind: "cslb", number: "7654321", classes: [] }] },
+  property: { address: "7 Kept Ave", city: "Troy", state: "NY", zip: "12180" },
+  job_total: { contract_total_cents: 114850, this_seq: 2, change_orders: [{ seq: 2, number: "CO-0002", cents: 14850, approved_at: "2026-12-05T20:00:00Z" }] },
 };
 
 describe("unit:signedChangeOrderPdf", () => {
+  it("С1 сервер сохранил подписанное — лист печатает его, а не сегодняшние карточки; логотип сегодняшний", () => {
+    const h = pdf({ signed_copy: kept, doc_language: "es" });
+    for (const x of ["Kept Company", "9 Old St", "7654321", "7 Kept Ave", "Kept title", "Kept reason", "Kept board", "base64,TODAY", "$148.50", '<html lang="en">']) expect(h, x).toContain(x);
+    for (const x of ["Acme Gutters", "1 Main St", "1234567", "12 Oak St", ">Gutters<", "Rotten fascia", "Fascia board", "hi@acme.test"]) expect(h, x).not.toContain(x);
+    // the page itself is of today
+    const d = fromServer(answer({ signed_copy: kept }))!;
+    expect([d.company.name, d.jobTitle, d.lines[0]!.name]).toEqual(["Acme Gutters", "Gutters", "Fascia board"]);
+    // no reason then — today's is not put in its place
+    expect(pdf({ signed_copy: { ...kept, reason: null } })).not.toContain("Rotten fascia");
+  });
+  it("С4 копии нет или она не целая — как раньше, никогда половина", () => {
+    for (const bad of [undefined, null, "x", {}, { ...kept, lines: null }, { ...kept, lines: [null] }, { ...kept, lines: [{ ...kept.lines[0]!, quantity: { toString: 1 } }] }, { ...kept, lines: [{ ...kept.lines[0]!, quantity: "abc" }] }, { ...kept, lines: [{ ...kept.lines[0]!, unitPriceCents: "1" }] }, { ...kept, amount_cents: "14850" }, { ...kept, tax_cents: null }, { ...kept, company: null }, { ...kept, property: undefined }]) expect(pdf({ signed_copy: bad }), JSON.stringify(bad)).toBe(pdf());
+  });
+  it("цена работы: та же — с нынешними оплатами; с тех пор одобрили изменение с меньшим номером — цена подписанная, оплат рядом нет", () => {
+    expect(pdf({ signed_copy: kept })).toContain("Payments as of 12/20/2026");
+    const now = answer().job_total;
+    const moved = { ...now, contract_total_cents: 124850, change_orders: [{ seq: 1, number: "CO-0001", cents: 10000, approved_at: "2026-12-15T20:00:00Z" }, ...now.change_orders] };
+    const h = pdf({ job_total: moved, signed_copy: kept });
+    expect(h).toContain("$1,148.50");
+    for (const x of ["$1,248.50", "CO-0001", "Payments as of"]) expect(h, x).not.toContain(x);
+    // no kept price — as the page says it
+    expect(pdf({ job_total: moved, signed_copy: { ...kept, job_total: undefined } })).toContain("$1,248.50");
+    // a later one: the price is the same, the payments were not beside it before either
+    const later = { ...now, contract_total_cents: 114950, change_orders: [...now.change_orders, { seq: 3, number: "CO-0003", cents: 100, approved_at: "2026-12-15T20:00:00Z" }] };
+    expect(pdf({ job_total: later, signed_copy: kept })).toContain("$1,148.50");
+    expect(pdf({ job_total: later, signed_copy: kept })).not.toContain("Payments as of");
+  });
+  it("минус подписан, потом одобрили плюс с меньшим номером, финал оплачен — о возврате, которого нет, лист не говорит", () => {
+    const co2 = { seq: 2, number: "CO-0002", cents: -10000, approved_at: "2026-12-05T20:00:00Z" };
+    const minus = { amount_cents: -10000, tax_cents: 0, lines: [{ id: "m", name: "Board off", quantity: "1", unit: "ea", unitPriceCents: -10000 }] };
+    const now = {
+      contract_total_cents: 140000, this_seq: 2, company_today: "2026-12-20", credit_notes_cents: 0, billed_separately: false,
+      change_orders: [{ seq: 1, number: "CO-0001", cents: 50000, approved_at: "2026-12-15T20:00:00Z" }, co2],
+      invoices: [{ number: "INV-1", kind: "final", total_cents: 140000, paid_cents: 140000, credited_cents: 0, pending_cents: 0, sent: true, paid_at: "2026-12-18T20:00:00Z" }],
+    };
+    const signed = { ...kept, ...minus, job_total: { contract_total_cents: 90000, this_seq: 2, change_orders: [co2] } };
+    const way = (h: string) => /[^<>]*taken off[^<>]*/.exec(h)?.[0];
+    const today = pdf({ ...minus, job_total: now });
+    const h = pdf({ ...minus, job_total: now, signed_copy: signed });
+    expect(way(today)).toContain("taken off the final invoice");
+    expect(way(h)).toBe(way(today));
+    expect(h).not.toContain("refunded to you");
+    expect(h).toContain("$900.00");
+  });
   it("подпись, имя, день и час подписи по часам компании (не день устного «да» и не часы клиента)", () => {
     const h = pdf();
     expect(h).toContain("<svg viewBox=\"0 0 400 160\"");
