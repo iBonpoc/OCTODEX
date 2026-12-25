@@ -8,7 +8,7 @@
 import { sumCents } from "@octo/estimating-engine";
 import type { DB, Estimate, Invoice, Payment } from "@/data/types";
 import type { DayKey } from "@/features/calendar";
-import { estimateListAmount } from "@/features/estimateDoc";
+import { estimateListAmount, unsummed } from "@/features/estimateDoc";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { estimateGroup } from "@/features/listGroups";
 import { periodRange } from "@/features/metrics";
@@ -25,7 +25,7 @@ export interface MoneyOverview {
   /** «Должны · счета»: what is left on the live invoices; `overdue` — how many of them are past due */
   owed: Fig & { overdue: number };
   /** «Сметы открыты»: the estimates still in work (not approved, declined or closed); `waiting` — sent, the client's turn */
-  estimates: Fig & { waiting: number };
+  estimates: Fig & { waiting: number; /** #5314: of them — with no sum yet (a choice of the client holds the price) */ noSum: number };
   /** «Сегодня»: what came in on the company's day */
   today: Fig;
   /** «Расходы, нед.»: the expenses of the company's week */
@@ -60,7 +60,7 @@ export function moneyOverview(
   });
   return {
     owed: { cents: sumCents(toPay.map((x) => x.owesCents)), n: toPay.length, overdue: toPay.filter((x) => x.dueIn < 0).length },
-    estimates: { cents: sumCents(open.map((e) => estimateListAmount(e).cents)), n: open.length, waiting: open.filter((e) => e.status === "sent").length },
+    estimates: { cents: sumCents(open.map((e) => estimateListAmount(e).cents)), n: open.length, noSum: open.filter(unsummed).length, waiting: open.filter((e) => e.status === "sent").length },
     today: { cents: today.totalCents, n: today.items.length },
     expensesWeek: { cents: sumCents(spent.map((x) => x.amountCents)), n: spent.length },
     deposits: { cents: sumCents(deposits.map((x) => x.amountCents)), n: deposits.length },

@@ -12,6 +12,7 @@ import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
 import { elbowCounts } from "../canvas/attrs";
+import { openForCount } from "../canvas/undecided";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { BOTTOM_HAS_LEN } from "../settings";
 import { partQty, partView } from "../prices";
@@ -99,7 +100,8 @@ export interface MeasureSpec {
  * `rules` — the company's rules (a downspout's length: its storey × the storey height + the extension); `m` — the
  * measurement the parts were counted from (the screen has it; else it is made here the same way).
  */
-export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules?: GutterRulesOverride; m?: MeasurementInput } = {}): MeasureSpec {
+export function measureSpec(drawn: Drawing, parts: readonly PartQty[], opts: { rules?: GutterRulesOverride; m?: MeasurementInput } = {}): MeasureSpec {
+  const d = openForCount(drawn); // #5314: what is not chosen is never said as the working value
   const all = findCorners(d);
   const rules = resolveGutterRules(opts.rules);
   const mm = opts.m ?? (d.runs.length ? toMeasurement(d) : undefined);

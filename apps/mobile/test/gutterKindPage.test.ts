@@ -15,7 +15,7 @@ describe("the gutter's window — kind as the title, the kind on a page (#4154, 
     expect(en["mod.gutters.win.runKind"].replace("{p}", en["mod.gutters.attr.p.fascia"]).replace("{s}", "6")).toBe("Fascia 6″");
     // #4159: the kind's words are one helper — the window's title and the downspout's «Gutter № 2 · K-Style 5″ · …» say it alike
     // #4177: the helper is one function for the window and the drawing's checks (`draw/kindText.ts`), the screen calls it
-    expect(kindText).toContain('return attrs.size ? t("mod.gutters.win.runKind" as DictKey, { p, s: attrs.size }) : p;');
+    expect(kindText).toContain('return attrs.size && !open.includes("size") ? t("mod.gutters.win.runKind" as DictKey, { p, s: attrs.size }) : p;');
     expect(screen).toContain("const runKindText = (r: DrawnRun) => kindTextOf(t, r.attrs);");
     expect(screen).toContain('const selTitle = sel && "a" in sel ? runKindText(sel)');
   });

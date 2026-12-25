@@ -6,6 +6,7 @@
  */
 import { bendOf, defaultElbowsFor, dsStoryOf, defaultOffsetsFor, fieldBendOf, resolveGutterRules, typedHeightIn, type GutterRulesOverride } from "@octo/estimating-engine";
 import { capSide, cornerChoiceOf, findCorners, houseSides, runEnds, runLengthIn, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../../geometry";
+import { openForCount } from "../../canvas/undecided";
 import { deg1 } from "../../canvas/cornerAngle";
 
 export interface ShopEnd {
@@ -104,11 +105,11 @@ function walk(runs: DrawnRun[]): { run: DrawnRun; forward: boolean }[][] {
   return out;
 }
 
-export function shopModel(d0: Drawing, storyFt?: number, corner: CornerChoice["method"] = "cut", engine?: GutterRulesOverride): ShopModel {
+export function shopModel(drawn: Drawing, storyFt?: number, corner: CornerChoice["method"] = "cut", engine?: GutterRulesOverride): ShopModel {
   // the downspout's elbows and offsets as the engine counts them (#1973): its own, else the engine's default by its kind
   const rules = resolveGutterRules(engine);
   // as the estimate reads the drawing: a gutter lying on another is counted once (#1256)
-  const d = withoutDuplicates(d0);
+  const d = withoutDuplicates(openForCount(drawn));
   const side = houseSides(d);
   const corners = findCorners(d);
   const ends = runEnds(d, corners);
