@@ -7,31 +7,31 @@ import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused, usePreventRemove } from "expo-router";
-import { component, layout, radius, space } from "@octo/design-tokens";
+import { layout, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
-import { useTheme } from "@/theme/ThemeProvider";
 import { FullscreenOverlay } from "../overlays";
-import { Background } from "../surfaces";
+import { Background, Card } from "../surfaces";
 import { SheetHead } from "./screenHeader";
 
-export function ViewScreen({ visible, title, sub, onClose, testID, preview, children }: { visible: boolean; title: string; sub?: string; onClose: () => void; testID: string; /** the showcase frame instead of the full screen */ preview?: boolean; children: ReactNode }) {
+export function ViewScreen({ visible, title, sub, onClose, testID, preview, children }: { /** not said in the showcase frame */ visible?: boolean; title: string; sub?: string; onClose: () => void; testID: string; /** the showcase frame instead of the full screen */ preview?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { c } = useTheme();
   // the screen under the window is not removed while it is open: that «back» closes the window (the same hold as a form's, ./useLeaveGuard)
   const focused = useIsFocused();
-  usePreventRemove(visible && focused && !preview, () => onClose());
+  usePreventRemove(!!visible && focused && !preview, () => onClose());
   const column = { width: "100%" as const, maxWidth: layout.formMax, alignSelf: "center" as const };
   const head = <SheetHead title={title} sub={sub} onClose={onClose} closeLabel={t("common.close")} />;
   if (preview)
     return (
-      <View testID={testID} style={{ borderRadius: radius.card, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.bg, padding: space[4], gap: space[3] }}>
-        {head}
-        {children}
+      <View testID={testID}>
+        <Card>
+          {head}
+          {children}
+        </Card>
       </View>
     );
   return (
-    <FullscreenOverlay visible={visible} onClose={onClose}>
+    <FullscreenOverlay visible={!!visible} onClose={onClose}>
       <Background />
       <View testID={testID} style={{ flex: 1, paddingTop: insets.top }}>
         {/* the side padding outside the column, as under the scroll: from 820 the header stands on the cards' edges */}

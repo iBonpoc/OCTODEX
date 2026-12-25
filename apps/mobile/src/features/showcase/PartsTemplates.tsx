@@ -210,7 +210,7 @@ export function PartsTemplates() {
       </EditorScreen>
 
       <Heading title={t("ds.tpl.view")} hint={t("ds.tpl.viewHint")} />
-      <ViewScreen preview visible testID="tpl-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t("est.sheet.lang.en") })} onClose={said(t("common.close"))}>
+      <ViewScreen preview testID="tpl-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t("est.sheet.lang.en") })} onClose={said(t("common.close"))}>
         <T v="body" tone="mut">
           {t("ds.tpl.viewText")}
         </T>
