@@ -18,6 +18,8 @@ exports.run = async (h) => {
     await blur();
   };
 
+  const totals = require("../estimateTotals.cjs");
+  await totals.companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
@@ -29,7 +31,7 @@ exports.run = async (h) => {
   await pressEdges(price.locator("input").locator(".."), "«$» price of the line");
 
   for (const row of ["discount", "tax", "deposit"]) {
-    await tid(`est-${row}-row-mode-pct`).click();
+    await totals.mode(h, `est-${row}-row`, "pct");
     const f = tid(row === "tax" ? "est-tax-rate" : `est-${row}-pct`);
     await f.locator("input").fill("10");
     await f.locator("input").press("Enter");

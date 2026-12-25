@@ -109,7 +109,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await count(DS_MARK)) === 1, "a downspout on the run");
   await waitFor(async () => (await tid("draw-hint").count()) === 0, "the hint is gone once the downspout is there");
   h.expect((await tid("draw-next").count()) === 0, "a downspout is there: the next step is the estimate, no line");
-  h.expect((await labels()).includes("D1"), "the downspout is «D1» on the canvas");
+  h.expect((await labels()).some((w) => /^D1( ·|$)/.test(w)), "the downspout is «D1» on the canvas");
   await h.shot("drawn");
 
   // pick the first run; «Этаж» moves it to storey 2 (#4156, founder 10.12; it replaces #1608) — its colour changes, the toast says it,
@@ -189,7 +189,7 @@ exports.run = async (h) => {
   // the chip says what is picked while the new gutter is; the hint «Дальше: водостоки» is for nothing picked (#1274): a tap on the empty canvas
   await p.mouse.click(b2.x + b2.width * 0.5, b2.y + b2.height * 0.65);
   await tid("draw-next").waitFor({ timeout: 3000 });
-  h.expect(/^\d+′/.test((await tid("draw-summary").innerText()).trim()), "what next: the downspouts (in the summary chip)");
+  h.expect(/^gutter \d+′/.test((await tid("draw-summary").innerText()).trim()), "what next: the downspouts (in the summary chip)");
   await h.shot("next");
   await tid("draw-next").click(); // the hint is the chip: a tap puts the downspout tool on
   await tid("draw-hint").waitFor({ timeout: 3000 });

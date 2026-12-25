@@ -256,6 +256,7 @@ export function ChangeOrderSheet({
       onClose={close}
       title={page === "catalog" ? t("ue.fromCatalog") : t("chg.title")}
       height="large"
+      help={page === "form" ? { body: t(showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") } : undefined}
       dirty={lines.length > 0}
       onBack={page === "catalog" ? () => setPage("form") : undefined}
       footer={footer}

@@ -10,6 +10,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const whole = () => p.evaluate(() => (document.body.innerText.match(/[−-]?\$\d[\d,]*(?![\d,.])/g) || []));
+  await totals.companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 12, 3);

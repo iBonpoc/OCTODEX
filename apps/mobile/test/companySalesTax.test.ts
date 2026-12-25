@@ -8,8 +8,8 @@ import { DEFAULT_TAX, taxRatePpm, type CustomLine } from "@octo/estimating-engin
 import { companyFromDb, companyToDb } from "../src/cloud/companyMap";
 import { copyOfRejectedEstimate } from "../src/data/rejectedEstimateCopy";
 import { exemptDoc, newDoc, optionTotals } from "../src/features/estimateDoc";
-import { fromTemplate } from "../src/features/estimateTemplate";
-import { companyTax, salesTaxDiffers, salesTaxOf } from "../src/features/estimateTax";
+import { fromTemplate, templateForEdit } from "../src/features/estimateTemplate";
+import { companyTax, salesTaxDiffers, salesTaxForSave, salesTaxOf } from "../src/features/estimateTax";
 import type { EstimateDoc } from "../src/data/types";
 
 const row = (sales_tax?: unknown) => ({ id: "co-1", name: "Co", estimate_settings: { valid_days: 15, ...(sales_tax === undefined ? {} : { sales_tax }) } });
@@ -103,5 +103,32 @@ describe("unit:companySalesTax — an estimate already saved", () => {
     expect(totals(copyOfRejectedEstimate(edit, id, companyTax({ estimate: { salesTax: on } })).doc)).toMatchObject({ tax: 2958, total: 36291 });
     expect(totals(copyOfRejectedEstimate(edit, id).doc)).toMatchObject({ tax: 950, total: 34283 });
     expect(JSON.stringify(old)).toBe(before);
+  });
+});
+
+describe("unit:companySalesTax — the editor of a template (#5154)", () => {
+  it("a tax an older template kept is neither shown nor counted there; the template itself is not touched", () => {
+    const doc = withLines(newDoc(1000, companyTax({ estimate: { salesTax: { enabled: true, ratePpm: 88750 } } })));
+    const tpl = { id: "t", name: "T", doc } as unknown as Parameters<typeof templateForEdit>[0];
+    expect(totals(templateForEdit(tpl, false))).toMatchObject({ tax: 0, total: 33333 });
+    expect(totals(tpl.doc).tax).toBeGreaterThan(0);
+  });
+});
+
+describe("unit:companySalesTax — a company screen saves the tax only when it was changed there (#5154)", () => {
+  const ON = { enabled: true, ratePpm: 88750 };
+  const OFF = { enabled: false, ratePpm: 88750 };
+  it("opened before another director's change, something else saved: the company's setting of now stays, both ways", () => {
+    expect(salesTaxForSave({ validDays: 30, salesTax: ON }, ON, OFF)).toEqual({ validDays: 30, salesTax: OFF });
+    expect(salesTaxForSave({ validDays: 30, salesTax: OFF }, OFF, ON)).toEqual({ validDays: 30, salesTax: ON });
+    expect(salesTaxForSave<{ validDays: number; salesTax?: typeof ON }>({ validDays: 30 }, undefined, ON)).toEqual({ validDays: 30, salesTax: ON });
+    expect(salesTaxForSave({ validDays: 30, salesTax: ON }, ON, undefined)).toEqual({ validDays: 30 });
+  });
+  it("…so nothing about the tax is sent", () => {
+    expect(salesTaxDiffers(OFF, salesTaxForSave<{ salesTax?: typeof ON }>({ salesTax: ON }, ON, OFF).salesTax)).toBe(false);
+  });
+  it("changed on this screen: the screen's own is saved", () => {
+    expect(salesTaxForSave({ salesTax: OFF }, ON, ON)).toEqual({ salesTax: OFF });
+    expect(salesTaxForSave({ salesTax: ON }, undefined, undefined)).toEqual({ salesTax: ON });
   });
 });

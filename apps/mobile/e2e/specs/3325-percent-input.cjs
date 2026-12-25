@@ -22,9 +22,11 @@ exports.run = async (h) => {
     await input(id).pressSequentially(text, { delay: 30 });
   };
 
+  await totals.companyCharges(h, 102500);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 200);
+  await totals.mode(h, "est-tax-row", "off"); // #5154: the company charges — the estimate starts with its tax; this spec starts without it
 
   for (const [row, field, bad, sum10, sum100, sum50] of [
     ["est-discount-row", "est-discount", "est-discount-bad", "−$20.00", "−$200.00", "−$50.00"],

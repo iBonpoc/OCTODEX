@@ -11,6 +11,7 @@
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
+  const totals = require("../estimateTotals.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const checked = async (row, k) => (await tid(`${row}-mode-${k}`).getAttribute("aria-checked")) === "true";
   const waitChecked = (row, k) =>
@@ -27,9 +28,11 @@ exports.run = async (h) => {
     await p.mouse.click(b.x + Math.min(b.width - 1, Math.max(1, b.width * fx)), b.y + Math.min(b.height - 1, Math.max(1, b.height * fy)));
   };
 
+  await totals.companyCharges(h, 102500);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter clean", 100);
+  await totals.mode(h, "est-tax-row", "off"); // #5154: the company charges — the estimate starts with its tax; this spec starts without it
 
   // the discount: three positions, off at first
   const d = "est-discount-row";

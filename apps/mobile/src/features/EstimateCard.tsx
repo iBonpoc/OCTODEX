@@ -52,7 +52,7 @@ import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
-import { Menu, Sheet, useToast } from "@/ui/overlays";
+import { HelpButton, Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
@@ -63,6 +63,7 @@ import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCate
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
@@ -305,6 +306,8 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         ) : null}
       </Card>
 
+      {/* #5381: edited after the send and left without «Готово» — the edits are on this phone only */}
+      <UnsentEdits list={[e]} />
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
       {notes.map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} readOnly={hidden} />
@@ -343,9 +346,12 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 
       {!foreign && !job && e.status === "approved" && e.depositCents ? (
         <Card status={e.depositPaidAt ? "ok" : "warn"}>
-          <T v="caption" tone="mut">
-            {e.depositPaidAt ? t("est.depositPaid") : t("est.depositDue")}
-          </T>
+          <RowView style={{ gap: space[2] }}>
+            <T v="caption" tone="mut">
+              {e.depositPaidAt ? t("est.depositPaid") : t("est.depositDue")}
+            </T>
+            {e.depositPaidAt || store.role === "tech" ? null : <HelpButton title={t("est.depositDue")} text={t("c5280.deposit")} testID="est-deposit-help" />}
+          </RowView>
           <T v="title" tabular>
             {money0(e.depositCents)}
           </T>
@@ -711,6 +717,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     <>
       {off && footerOn && !!customer && !signing && shownStep ? <MainStep placement="top" fit main={shownStep} /> : null}
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
+      {/* #5381: not while the client signs — the phone is in their hands */}
+      {signing ? null : <UnsentEdits list={[e]} quiet={held} />}
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
@@ -1170,7 +1178,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
   const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${link.token}`) }] : [];
   return (
-    <Sheet visible={visible} onClose={close} title={t("ue.send")}>
+    <Sheet visible={visible} onClose={close} title={t("ue.send")} help={{ body: t("c5280.sheet.sendEstimate") }}>
       <View style={{ gap: space[3] }}>
         <T v="caption" tone="mut">
           {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
