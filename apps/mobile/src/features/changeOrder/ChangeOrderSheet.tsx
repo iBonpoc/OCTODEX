@@ -45,6 +45,7 @@ import {
   overWholeJob,
 } from "./changeOrderSheetRule";
 import { ChangeOrderSign } from "./ChangeOrderSign";
+import type { ConsentShown } from "@/data/esign";
 
 export function ChangeOrderSheet({
   jobId,
@@ -180,20 +181,20 @@ export function ChangeOrderSheet({
   };
 
   /** false — refused, nothing is left behind: the next press may try again */
-  const add = (svg?: string) => {
+  const add = (svg?: string, shown?: ConsentShown) => {
     if (!ready || taken.current) return;
     taken.current = true;
-    if (!put(svg)) taken.current = false;
+    if (!put(svg, shown)) taken.current = false;
   };
   const refused = (key: DictKey) => {
     toast.show(t(key));
     return false;
   };
-  const put = (svg?: string): boolean => {
+  const put = (svg?: string, shown?: ConsentShown): boolean => {
     const saved = store.saveChangeOrder({ jobId, lines: coLines });
     if (!saved.ok) return refused(`chg.err.${saved.reason}`);
     if (way === "link") return sendLink(saved.id, saved.undo);
-    const ok = store.approveChangeOrder(saved.id, way, svg);
+    const ok = store.approveChangeOrder(saved.id, way, svg, shown);
     if (!ok.ok) {
       // the client's yes cannot be kept (below what is billed, the job closed): the draft just saved goes too — no draft
       // left behind with no way to it, and the next «Добавить» makes no second one (crm review п.1)
@@ -452,7 +453,7 @@ export function ChangeOrderSheet({
               ) : null}
               {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
               <I18nOverride lang={docLanguageFor(db, { customerId })}>
-                <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
+                <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg, shown) => form.submit([...wrongNumbers(), ...problems], () => add(svg, shown))} />
               </I18nOverride>
             </View>
           ) : null}
