@@ -1348,6 +1348,8 @@ export interface Payment {
   feeCents?: number;
   /** refunds on their way that are not in refundedCents yet (as app.refund_available): not refundable twice (spec 35 §4г) */
   refundPendingCents?: number;
+  /** #5406: the bank holds the money (open) or took it back (lost; payments.dispute_status): it is not refunded and pays nothing else */
+  disputed?: "open" | "lost";
   /** a refund of it is still «pending», or went less than 30 days ago (the bank may send it back): an advance is not applied
    *  meanwhile (t41: advance_refund_in_progress / advance_refund_settling) */
   refundOpen?: boolean;

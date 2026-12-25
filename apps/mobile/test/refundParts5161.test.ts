@@ -213,7 +213,10 @@ describe("unit:refundParts5161 — the words do not argue with the office's choi
     const n = note({ payBack: true });
     expect(creditChoiceOf(db, n, { canCredit: true, canRefund: true })).toMatchObject({ main: "refund", menu: "INV-0009", chooses: true });
     expect(creditChoiceOf(db, n, { canCredit: true, canRefund: false })).toMatchObject({ main: null, why: "cn.refundWho", menu: "INV-0009", chooses: true });
-    expect(creditChoiceOf({ ...db, payments: [] }, n, { canCredit: true, canRefund: true })).toMatchObject({ main: null, why: "c5161.noSource", menu: "INV-0009" });
+    // the job costs more than it brought: no payment to refund by, its money may still be credited
+    expect(creditChoiceOf({ ...db, jobs: [{ ...job, amountCents: 1_000_000 }] }, n, { canCredit: true, canRefund: true })).toMatchObject({ main: null, why: "c5161.noSource", menu: "INV-0009" });
+    // #5406: no money on the job — the server credits nothing to another job's invoice
+    expect(creditChoiceOf({ ...db, payments: [] }, n, { canCredit: true, canRefund: true })).toMatchObject({ main: null, why: "c5161.noSource", menu: "next" });
     expect(creditChoiceOf(db, note(), { canCredit: true, canRefund: true })).toMatchObject({ main: "INV-0009" });
     expect(creditChoiceOf(db, note(), { canCredit: true, canRefund: true }).menu).toBeUndefined();
   });
