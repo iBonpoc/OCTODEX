@@ -56,7 +56,9 @@ exports.run = async (h) => {
     }, null, { timeout: 4000 })
     .then(() => true, () => false);
   h.expect(seen, "«Добавить вариант» brings the variants into view");
-  h.expect(/Итого · Better/.test(await flat("est-bar-total")), `the panel names the variant (${await flat("est-bar-total")})`);
+  // the bottom panel with «Итого» is the phone's; from 820 the totals stand beside the list
+  const phone = h.layout.width < 820;
+  if (phone) h.expect(/Итого · Better/.test(await flat("est-bar-total")), `the panel names the variant (${await flat("est-bar-total")})`);
 
   const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
   const [good, better] = ids;
@@ -116,6 +118,7 @@ exports.run = async (h) => {
   await tid("est-var-rename").locator("input").fill("Premium with leaf guards and heat cable");
   await tid("est-var-rename-done").getByRole("button").click();
   await sheetGone(p);
+  if (!phone) return;
   await line.wholeBar(h);
   h.expect(/Итого · Premium with…/.test(await flat("est-bar-total")), `a long name is cut (${await flat("est-bar-total")})`);
 };

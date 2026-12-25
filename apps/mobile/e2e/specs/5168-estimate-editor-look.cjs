@@ -91,6 +91,18 @@ exports.run = async (h) => {
   h.expect((await count('[data-testid^="est-var-total-"]')) === 2, "a row for each option");
   h.expect((await count('[data-testid^="est-var-more-"]')) === 2, "each row has its «⋯»");
   h.expect((await count('[data-testid="est-var-seg"]')) === 0, "no segments");
+  // the page glides to the new variants: the boxes are measured once it stands
+  await p.waitForFunction(() => new Promise((r) => {
+    let last = null, same = 0;
+    const tick = () => {
+      const e = [...document.querySelectorAll('[data-testid="est-variants"]')].find((x) => x.offsetParent);
+      const y = e && Math.round(e.getBoundingClientRect().y);
+      same = y === last ? same + 1 : 0;
+      last = y;
+      same >= 15 ? r(true) : requestAnimationFrame(tick);
+    };
+    tick();
+  }), null, { timeout: 6000 });
   const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
   const rows = await Promise.all(ids.map((id) => box(tid(`est-var-row-${id}`))));
   h.expect(rows[1].y >= rows[0].y + rows[0].height, "the options stand one under another");
