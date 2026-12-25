@@ -15,6 +15,7 @@ import {
   type CustomTotals,
   type LineGroup,
   type LineSource,
+  type TaxSettings,
   type EstimateSection,
   SECTIONS_MAX,
   SECTION_TITLE_MAX,
@@ -58,10 +59,10 @@ export const newLine = (group: LineGroup, over: Partial<CustomLine> = {}): Custo
 
 export const newOption = (i: number, lines: CustomLine[] = []): CustomOption => ({ id: uid(), name: OPTION_NAMES[i] ?? `Option ${i + 1}`, lines });
 
-/** New estimate; the company's default deposit applies (Company → Documents). */
-export function newDoc(defaultDepositBps?: number | null): EstimateDoc {
+/** New estimate; the company's default deposit applies (Company → Documents), and its sales tax (#5154: `companyTax`; not given — none). */
+export function newDoc(defaultDepositBps?: number | null, tax: TaxSettings = DEFAULT_TAX): EstimateDoc {
   const deposit = defaultDepositBps === undefined ? DEFAULT_SETTINGS.deposit : defaultDepositBps === null ? ({ kind: "none" } as const) : ({ kind: "pct", bps: defaultDepositBps } as const);
-  return { options: [newOption(0)], settings: { ...DEFAULT_SETTINGS, deposit } };
+  return { options: [newOption(0)], settings: { ...DEFAULT_SETTINGS, tax: { ...tax, groups: { ...tax.groups } }, deposit } };
 }
 
 /** The name a new option takes: the first of Good / Better / Best no other option has, else «Option N». */

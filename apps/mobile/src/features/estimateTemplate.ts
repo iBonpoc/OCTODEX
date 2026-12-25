@@ -3,7 +3,7 @@
  * Core, trade-agnostic. All money math goes through @octo/estimating-engine (rule 8): this file only picks prices
  * (current catalog, else the template's) and never sums anything itself.
  */
-import { DEFAULT_TAX, parseQty, sectionIdOk, type CustomLine, type CustomOption } from "@octo/estimating-engine";
+import { DEFAULT_TAX, parseQty, sectionIdOk, type CustomLine, type CustomOption, type TaxSettings } from "@octo/estimating-engine";
 import type { CatalogItem, DB, Estimate, EstimateDoc, EstimateTemplate } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { madeUpCostOf, type StarterEstimate } from "@/modules/registry";
@@ -162,7 +162,7 @@ export interface FromTemplate {
  * side table, empty for who does not see costs). Costs never reach a phone that may not see them.
  * `hidden` (#5146, a technician) — the template's lines whose price the server did not give: 0 is «not known», the price is to be checked.
  */
-export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = []): FromTemplate {
+export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = [], tax: TaxSettings = DEFAULT_TAX): FromTemplate {
   const checkPrice: string[] = [];
   const options: CustomOption[] = tpl.options.map((o) => ({
     ...o,
@@ -191,9 +191,9 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
     }),
   }));
   // a hidden line takes the catalog price → it is priced, so it is shown again (Р3 п.2: normalizeDoc on every entrance of a document)
-  // the tax never comes from a template: a new estimate has it off, always (founder 12.11; spec 39 §11.9 п.3, DS §8.7) — the
-  // client's total is the sum of the lines until the tax is switched on in this estimate
-  const made = normalizeDoc({ options, settings: { ...tpl.settings, tax: { ...DEFAULT_TAX, groups: { ...DEFAULT_TAX.groups } } }, ...(tpl.note ? { note: tpl.note } : {}) });
+  // the tax never comes from a template (founder 12.11; spec 39 §11.9 п.3, DS §8.7): it is the company's setting (`tax`, #5154), off
+  // while it is not given — the client's total is then the sum of the lines
+  const made = normalizeDoc({ options, settings: { ...tpl.settings, tax: { ...tax, groups: { ...tax.groups } } }, ...(tpl.note ? { note: tpl.note } : {}) });
   return { doc: made.doc, checkPrice, unhidden: made.unhidden };
 }
 

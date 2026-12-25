@@ -63,7 +63,7 @@ const gutters: ModuleDef = {
       // #4443: the address's measurement is there — «Чертёж» opens it; none or several — «Замер gutter» (a new one / a choice)
       if (to.kind === "go") return [{ ...base, ...(to.href.startsWith(view) ? { labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const } : {}), href: to.href }];
       if (to.kind === "none") return [{ ...base, href: start, noteKey: "mod.gutters.start.noPlace" as const }];
-      return [{ ...base, href: start, pick: { titleKey: "mod.gutters.start.pick" as const, items: to.places.map((p) => ({ id: p.id, title: p.address, ...(p.city ? { subtitle: p.city } : {}), href: p.href })) } }];
+      return [{ ...base, href: start, pick: { titleKey: "mod.gutters.start.pick" as const, items: to.places.map((p) => ({ id: p.id, title: p.address || "—", ...(p.city ? { subtitle: p.city } : {}), href: p.href })) } }];
     },
     // П24 А7: a visit — the measurement of its lead, else of its address
     visit: (ctx, data) => (ctx.leadId || ctx.propertyId ? measure(data, ctx.leadId ? { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) } : { propertyId: ctx.propertyId, leadIds: ctx.leadIds }) : []),
