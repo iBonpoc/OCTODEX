@@ -707,9 +707,11 @@ interface StoreCtx {
   /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
    *  whole, the decision is taken out; the open drafts follow at once; the office only. ok: false — nothing happened, and why */
   setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
-  /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order). #5318: a material of the job
-   *  taken out of its draft is decided «do not order» (spec 90 §3.1); one undo for both */
-  savePurchaseOrder: (o: PurchaseOrder) => Undo;
+  /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order). #5318: `basket` —
+   *  the lines the person took out of the draft: a material of the job among them is decided «do not order» (spec 90 §3.1), one undo for
+   *  both; a stored line that is neither in the order nor in the basket came while the form was open — kept. Not given: as before, a
+   *  missing line goes and nothing is decided */
+  savePurchaseOrder: (o: PurchaseOrder, basket?: ID[]) => Undo;
   /** spec 37: sent — the supplier's snapshot, a new revision; false — not allowed (no supplier, no lines, a closed order) */
   sendPurchaseOrder: (id: ID) => boolean;
   /** spec 37: cancelled (the screen asks first: it cannot be undone) */
@@ -4165,15 +4167,17 @@ export function StoreProvider({
       },
       answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (d) => answerEarlier(d, jobId, modulePurchaseLines(d, jobId), what, qty)),
       setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (d) => decide(d, jobId, modulePurchaseLines(d, jobId), what, decision)),
-      savePurchaseOrder: (o) => {
+      savePurchaseOrder: (form, basket) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
-        const prev = (d0.purchaseOrders ?? []).find((x) => x.id === o.id);
+        const prev = (d0.purchaseOrders ?? []).find((x) => x.id === form.id);
+        const came = basket ? (prev?.lines ?? []).filter((l) => !basket.includes(l.id) && !form.lines.some((x) => x.id === l.id)) : [];
+        const o = came.length ? { ...form, lines: [...form.lines, ...came] } : form;
         if (prev && !linesEditable(prev) && JSON.stringify(prev.lines) !== JSON.stringify(o.lines)) return noop;
         const removed = (prev?.lines ?? []).filter((l) => !o.lines.some((x) => x.id === l.id)).map((l) => l.id);
         // spec 90 §3.1: the basket in a draft is «do not order» — else the next «Order» would bring the line back
         const jobId = o.jobId;
-        const dropped = prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && removed.length && !d0.jobMaterialsLegacy && !draftsRefused(jobId)
+        const dropped = basket?.length && prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && !d0.jobMaterialsLegacy && !draftsRefused(jobId)
           ? droppedNeeds(d0, jobId, modulePurchaseLines(d0, jobId), prev, o) : [];
         const undos = [putOrder({ ...o, lines: o.lines.map((l, i) => ({ ...l, position: i })) }, removed)];
         for (const what of dropped) {

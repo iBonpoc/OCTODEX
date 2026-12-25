@@ -68,7 +68,7 @@ type Value = {
   settleDraftLine: (orderId: string, lineId: string, how: "update" | "keep") => { ok: boolean; reason?: string };
   answerEarlierOrders: (jobId: string, what: { catalogItemId: string }, qty: string) => { ok: boolean; reason?: string };
   jobOrderPlan: (jobId: string) => { behind: { orderId: string; lineId: string; now: string }[]; rows: { ready: boolean; order: string }[] };
-  savePurchaseOrder: (o: PurchaseOrder) => () => void;
+  savePurchaseOrder: (o: PurchaseOrder, basket?: string[]) => () => void;
   setJobMaterial: (jobId: string, what: { catalogItemId: string }, d: { ownQty?: string; skipped?: boolean }) => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   sendPurchaseOrder: (id: string) => boolean;
   cancelPurchaseOrder: (id: string) => void;
@@ -402,7 +402,7 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     valueOf(r).makeJobOrders(JOB);
     await settle();
     const o = orders(r)[0]!;
-    const undo = valueOf(r).savePurchaseOrder({ ...o, lines: [] }) as () => boolean | undefined;
+    const undo = valueOf(r).savePurchaseOrder({ ...o, lines: [] }, [o.lines[0]!.id]) as () => boolean | undefined;
     await settle();
     expect(mats(r)).toEqual([[ITEM, "0", true]]);
     expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [], made: 0, updated: 0 });
@@ -411,11 +411,29 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     expect(mats(r)).toEqual([]);
     expect(qtyOf(r)).toEqual([["draft", "2"]]);
     // …and later, from the list: «order it» — the line is in the draft again
-    valueOf(r).savePurchaseOrder({ ...orders(r)[0]!, lines: [] });
+    valueOf(r).savePurchaseOrder({ ...orders(r)[0]!, lines: [] }, orders(r)[0]!.lines.map((l) => l.id));
     valueOf(r).setJobMaterial(JOB, { catalogItemId: ITEM }, { skipped: false });
     await settle();
     expect(qtyOf(r)).toEqual([["draft", "2"]]);
   });
+  it("PR 90-3: a line that came while the form was open is not the basket: kept, nothing is decided", async () => {
+    const r = await signedIn();
+    valueOf(r).makeJobOrders(JOB);
+    await drain();
+    const form = orders(r)[0]!;
+    const extra = { ...form.lines[0]!, id: "00000000-0000-4000-8000-0000000007f6", catalogItemId: undefined, name: "Sealant (test)", bomQty: undefined, position: 1 };
+    // the form holds only the sealant it was opened with; the hanger line came after that
+    await readNow(r, { purchaseOrders: [{ ...form, lines: [...form.lines, extra] }] });
+    valueOf(r).savePurchaseOrder({ ...form, note: "gate 4", lines: [extra] }, []);
+    await settle();
+    expect(orders(r)[0]!.lines.map((l) => l.name)).toEqual(["Sealant (test)", form.lines[0]!.name]);
+    expect(mats(r)).toEqual([]);
+    // a screen that does not say what the basket took (as now): the line goes, as before, and nothing is decided
+    valueOf(r).savePurchaseOrder({ ...orders(r)[0]!, lines: [extra] });
+    await settle();
+    expect(orders(r)[0]!.lines).toHaveLength(1);
+    expect(mats(r)).toEqual([]);
+  }, 30000);
   it("PR 90-3: the other phone's draft of the same (both without a network): one stays, one goes, nothing twice", async () => {
     const r = await signedIn();
     valueOf(r).makeJobOrders(JOB);

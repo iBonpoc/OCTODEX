@@ -8,53 +8,58 @@ const { openedDoc, closeDoc } = require("../docView.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
-  const orders = async () => (((await h.db()).purchaseOrders) ?? []).filter((o) => o.jobId === "j2" && o.status !== "cancelled");
-  const when = async (ok, what) => {
-    let list = await orders();
-    for (let i = 0; i < 40 && !ok(list); i++) { await p.waitForTimeout(150); list = await orders(); }
-    h.expect(ok(list), `${what}: ${JSON.stringify(list.map((o) => [o.status, o.lines.map((l) => [l.catalogItemId, l.qty])]))}`);
-    return list;
+  /** the job's orders once the phone's store holds what is expected: `want` — [status, quantity of the bracket] of each (it is written a
+   *  moment after the tap) */
+  const when = async (want, what) => {
+    const read = (w) => {
+      const list = (JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders ?? []).filter((o) => o.jobId === "j2" && o.status !== "cancelled");
+      const have = list.map((o) => [o.status, o.lines.find((l) => l.catalogItemId === "cat-bracket")?.qty]).sort();
+      return w === null || JSON.stringify(have) === JSON.stringify(w) ? { list, have } : null;
+    };
+    const got = await p.waitForFunction(read, want, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
+    if (!got) h.expect(false, `${what}: ${JSON.stringify((await p.evaluate(read, null)).have)}`);
+    return got.list;
   };
   const tap = (id) => p.getByTestId(id).locator("visible=true").first().locator('[role="button"]').first().click();
-  const need = (quantity) => p.evaluate((q) => {
-    const k = "octo.db.v5";
-    const s = JSON.parse(localStorage.getItem(k));
-    s.db.jobs = s.db.jobs.map((j) => (j.id === "j2" ? { ...j, estimateId: "e6" } : j));
-    if (q) s.db.estimates = s.db.estimates.map((e) => (e.id !== "e6" ? e : {
-      ...e, doc: { ...e.doc, options: e.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.catalogItemId === "cat-bracket" ? { ...l, quantity: q } : l)) })) },
-    }));
-    localStorage.setItem(k, JSON.stringify(s));
-  }, quantity);
+  const need = async (quantity) => {
+    const box = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    box.db.jobs.find((j) => j.id === "j2").estimateId = "e6";
+    const doc = box.db.estimates.find((e) => e.id === "e6").doc;
+    if (quantity) for (const o of doc.options) for (const l of o.lines) if (l.catalogItemId === "cat-bracket") l.quantity = quantity;
+    // a pack of one: without a pack size a sent line does not say how much it is of (spec 90 §4.1 — asked, not counted)
+    box.db.catalog.find((c) => c.id === "cat-bracket").packSize = "1";
+    await h.seed("octo.db.v5", box);
+  };
   const order = async () => {
     await h.go("/job/j2");
     await objSection(p, "job-screen", "money");
     await tap("job-orders-make");
   };
-  const qty = (o, item) => o.lines.find((l) => l.catalogItemId === item)?.qty;
 
   await h.go("/today");
   await need("");
   await order();
   await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
-  const [first] = await when((l) => l.length === 1 && qty(l[0], "cat-bracket") === "12", "the draft with the job's materials");
+  const [first] = await when([["draft", "12"]], "the draft with the job's materials");
 
   await need("20");
   await order();
   await p.waitForURL(new RegExp(`/purchase-order/${first.id}`), { timeout: 5000 });
-  await when((l) => l.length === 1 && l[0].id === first.id && qty(l[0], "cat-bracket") === "20", "the estimate grew: the same draft, the new number");
+  const [same] = await when([["draft", "20"]], "the estimate grew: the new number");
+  h.expect(same.id === first.id, "…in the same draft");
   await p.getByTestId("po-qty-0").locator("visible=true").first().waitFor({ timeout: 5000 });
   await h.shot("followed");
 
   // sent: 20 of it are ordered; 26 are needed — 6 more in a new draft
   await tap("po-send");
-  await when((l) => l.length === 1 && l[0].status === "sent", "sent");
+  await when([["sent", "20"]], "sent");
   await openedDoc(p);
   await closeDoc(p);
   await need("26");
   await order();
   await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
-  const after = await when((l) => l.length === 2, "a new draft beside the sent order");
+  const after = await when([["draft", "6"], ["sent", "20"]], "only what is missing, in a new draft; the sent order as it was");
   const draft = after.find((o) => o.status === "draft");
-  h.expect(draft.lines.length === 1 && qty(draft, "cat-bracket") === "6", "only what is missing");
-  h.expect(qty(after.find((o) => o.id === first.id), "cat-bracket") === "20", "the sent order is as it was");
+  h.expect(draft.lines.length === 1, "nothing else is ordered again");
+  h.expect(after.find((o) => o.status === "sent").id === first.id, "the sent order is the first one");
 };
