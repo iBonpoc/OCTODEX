@@ -2,9 +2,10 @@
  * Purchase orders (docs/specs/37, SUP2): what a job needs to buy, grouped by supplier, in packs of the purchase unit;
  * the moves of an order; who may do what. Pure (no React). Quantities only through the engine (purchasePacks, sumQty).
  */
-import { orderCostCents, packCostCents, purchasePacks, sumQty } from "@octo/estimating-engine";
+import { orderCostCents, orderNeed, packCostCents, packsToUnits, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
+import { decisionsOf, needKey, normVariant } from "./jobMaterialRecord";
 
 /** a line a trade module adds to the order of a job (registry slot S11g, spec 37 §3) */
 export interface ModulePurchaseLine {
@@ -29,7 +30,7 @@ export interface OrderWords {
 const PLAIN_WORDS: OrderWords = { variantNotSet: (a) => `${a} not set`, variantSkuNotSet: (a) => `${a} code not set` };
 
 /** what a job needs, before packs: item (+ variant) → quantity in its own unit (and a module's note / packs) */
-interface Need {
+export interface Need {
   item: CatalogItem;
   variant?: { attr: string; value: string };
   qty: string;
@@ -41,11 +42,6 @@ interface Need {
 export const canEditOrders = (role: Role) => role === "director" || role === "dispatcher";
 /** the tech of the job and the office mark what came (public.po_receive) */
 export const canReceive = (role: Role) => role !== "sales";
-
-/** the key of a need: the item, and its variant when it has one */
-const needKey = (itemId: ID, v?: { attr: string; value: string }) => (v ? `${itemId}|${v.attr}=${v.value}` : itemId);
-const normVariant = (v: { attr: string; value: string } | undefined) =>
-  v && v.attr && v.value?.trim() ? { attr: v.attr, value: v.value.trim().toLowerCase() } : undefined;
 
 /**
  * The materials of a job: the approved option of its estimate (the recommended one when there is one option), else its job
@@ -96,14 +92,10 @@ export interface DraftGroup {
 }
 
 /**
- * The drafts of a job (spec 37 §3): the core's material needs, a module's lines replacing the core's for the same item
- * (the module knows better), packs of the purchase unit, grouped by the item's supplier. `withCosts` — the expected
- * cost a pack (cost × pack size, without tax) for who sees costs.
- * #2227: a line of an item with variants — the variant's supplier, purchase unit and pack (else the item's) and ONLY the
- * variant's code: none — «code not set», never the item's or another colour's (spec 33-price-key §11.4, audit 19.11 №2);
- * a line naming no variant of such an item — «not set», no code.
+ * What a job needs, before our own and packs (spec 37 §3): the core's material needs, a module's lines replacing the core's for the
+ * same item (the module knows better); by name, then variant.
  */
-export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], withCosts: boolean, words: OrderWords = PLAIN_WORDS): DraftGroup[] {
+export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]): Need[] {
   const needs = new Map<string, Need>();
   for (const n of jobMaterialNeeds(db, jobId)) {
     const item = db.catalog.find((c) => c.id === n.catalogItemId)!;
@@ -131,17 +123,42 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
       // a bad quantity of a module: the line is left out, the rest of the order is made
     }
   }
+  return [...needs.values()].sort((a, b) => a.item.name.localeCompare(b.item.name) || (a.variant?.value ?? "").localeCompare(b.variant?.value ?? ""));
+}
+/** the variant's own data in the price list */
+const variantDataOf = (n: Need) => n.variant && n.item.variants?.[n.variant.attr]?.[n.variant.value];
+/** the item's unit in one purchase unit: the variant's, else the item's */
+export const needPackSize = (n: Need): string | null => variantDataOf(n)?.packSize ?? n.item.packSize ?? null;
+/** the need in the item's own unit; a module's packs — whole packs × the pack size (none: a pack is the unit) */
+export const needUnits = (n: Need): string =>
+  n.packed === undefined ? sumQty([n.qty]) : packsToUnits(purchasePacks(n.packed, "1").packs, needPackSize(n));
+
+/**
+ * The drafts of a job (spec 37 §3): the core's material needs, a module's lines replacing the core's for the same item
+ * (the module knows better), packs of the purchase unit, grouped by the item's supplier. `withCosts` — the expected
+ * cost a pack (cost × pack size, without tax) for who sees costs.
+ * #2227: a line of an item with variants — the variant's supplier, purchase unit and pack (else the item's) and ONLY the
+ * variant's code: none — «code not set», never the item's or another colour's (spec 33-price-key §11.4, audit 19.11 №2);
+ * a line naming no variant of such an item — «not set», no code.
+ * #5318 (spec 90): our own is taken off, a material «not to order» is left out. No decision about it — the line is exactly as before.
+ */
+export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], withCosts: boolean, words: OrderWords = PLAIN_WORDS): DraftGroup[] {
+  const decisions = decisionsOf(db, jobId);
   const groups = new Map<string, DraftGroup>();
-  const sorted = [...needs.values()].sort((a, b) => a.item.name.localeCompare(b.item.name) || (a.variant?.value ?? "").localeCompare(b.variant?.value ?? ""));
-  for (const n of sorted) {
+  for (const n of needsOfJob(db, jobId, moduleLines)) {
+    const decision = decisions.get(needKey(n.item.id, n.variant));
+    if (decision?.skipped) continue;
     const attrs = n.item.variants ? Object.keys(n.item.variants) : [];
     const vAttr = attrs[0];
-    const vd = n.variant && n.item.variants?.[n.variant.attr]?.[n.variant.value];
-    const packSize = vd?.packSize ?? n.item.packSize ?? null;
+    const vd = variantDataOf(n);
+    const packSize = needPackSize(n);
     let p: { packs: string; checkPack: boolean };
     try {
       // a module's packs are whole packs too (director's check of #461 №7): rounded up, at least 0.001
-      p = n.packed !== undefined ? (Number(n.packed) >= 0.001 ? purchasePacks(n.packed, "1") : { packs: "0", checkPack: false }) : purchasePacks(n.qty, packSize);
+      if (decision && Number(decision.ownQty) > 0) {
+        const left = orderNeed({ need: needUnits(n), own: decision.ownQty, packSize });
+        p = { packs: left.packs, checkPack: n.packed === undefined && left.checkPack };
+      } else p = n.packed !== undefined ? (Number(n.packed) >= 0.001 ? purchasePacks(n.packed, "1") : { packs: "0", checkPack: false }) : purchasePacks(n.qty, packSize);
     } catch {
       // a bad quantity (negative, empty) of one line does not stop the whole order (review SUP2-а №6)
       continue;
@@ -164,6 +181,9 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
       name: n.variant ? `${n.item.name} · ${n.variant.value}` : n.item.name,
       qty: p.packs, unit: (vd?.purchaseUnit ?? n.item.purchaseUnit)?.trim() || n.item.unit,
       receivedQty: "0", checkPack: p.checkPack,
+      // #5318: the variant and the pack as they are now — what was ordered stays known when the price list changes
+      ...(n.variant ? { variant: n.variant } : {}),
+      ...(p.checkPack ? {} : { packSize: packSize ?? "1" }),
       ...(n.packed === undefined ? { bomQty: n.qty } : {}),
       ...(sku ? { supplierSku: sku } : {}),
       ...(note ? { note } : {}),

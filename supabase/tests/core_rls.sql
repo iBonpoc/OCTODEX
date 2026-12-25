@@ -29170,4 +29170,110 @@ select tst.ok(tst.t798_said(format('update public.invoices set subtotal_cents = 
 rollback;
 \echo 'T798 the money of a reduced order given back in parts ok'
 
+-- ---------------------------------------------------------------- T801: what is decided about a job's materials (spec 90 §3.11, §4.1, #5318)
+-- the office writes, the job's tech reads, sales / subcontractors / another tech / another company — nothing; one row per job, item and
+-- variant whatever is repeated and from how many phones; an order's line keeps its variant and pack through an older phone's save.
+begin;
+select tst.co_fix('801', false, 100000);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values
+  (tst.co_id('801', 'c1'), tst.co_id('801', '01'), 'material', 'T801 coil', 'ft', 0),
+  (tst.co_id('801', 'c2'), tst.co_id('801', '01'), 'material', 'T801 screw', 'ea', 0);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents)
+values (tst.co_id('801', 'cb'), 'cb000000-0000-0000-0000-000000000000', 'material', 'T801 B item', 'ea', 0);
+-- the save as PostgREST writes it: every column sent, on the key
+create function tst.t801_save(p_item text, p_value text, p_own numeric, p_skipped boolean default false, p_gone timestamptz default null, p_need numeric default 10)
+returns void language sql as $$
+  insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen, deleted_at)
+  values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', p_item), case when p_value = '' then '' else 'color' end, p_value, p_own, p_skipped, p_need, p_gone)
+  on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set
+    company_id = excluded.company_id, job_id = excluded.job_id, item_id = excluded.item_id, variant_attr = excluded.variant_attr, variant_value = excluded.variant_value,
+    own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at;
+$$;
+grant execute on function tst.t801_save(text, text, numeric, boolean, timestamptz, numeric) to authenticated;
+
+select tst.co_as('801', '11'); set role authenticated;
+select tst.t801_save('c1', 'white', 7);
+select tst.t801_save('c1', 'white', 7);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 1, 'T801 the save repeated (a lost answer): one row');
+-- another phone, another person, the same material: the same row, the last one wins
+reset role; select tst.co_as('801', '12'); set role authenticated;
+select tst.t801_save('c1', 'white', 4);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 1
+          and (select own_qty = 4 and row_version = 3 and created_by = tst.co_id('801', '11') and updated_by = tst.co_id('801', '12') from public.job_materials),
+  'T801 two phones: one row, the last decision');
+-- no variant is a key too (null would let two in); another colour is another row
+select tst.t801_save('c2', '', 0, true);
+select tst.t801_save('c2', '', 0, true);
+select tst.t801_save('c1', 'bronze', 1);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 no variant twice — one row; another variant — its own');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id, own_qty) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'c2'), 1)$q$,
+  'T801 a plain second insert is refused');
+select tst.fails($q$select tst.t801_save('c1', 'White', 1)$q$, 'T801 «White» beside «white» is refused');
+select tst.fails($q$select tst.t801_save('c1', 'white', -1)$q$, 'T801 our own is never negative');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id, variant_attr) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'c2'), 'color')$q$,
+  'T801 a property without its value is refused');
+-- taken out and decided again: the same row back
+select tst.t801_save('c1', 'bronze', 1, false, now());
+select tst.ok(tst.cnt($q$select 1 from public.job_materials where deleted_at is null$q$) = 2, 'T801 taken out');
+select tst.t801_save('c1', 'bronze', 2);
+select tst.ok(tst.cnt($q$select 1 from public.job_materials where deleted_at is null and variant_value = 'bronze' and own_qty = 2$q$) = 1
+          and tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 …and back, not a second row');
+-- a decision stays where it was made
+update public.job_materials set variant_value = 'black', item_id = tst.co_id('801', 'c2') where variant_value = 'bronze';
+select tst.ok(tst.cnt($q$select 1 from public.job_materials where variant_value = 'bronze'$q$) = 1, 'T801 a decision never moves to another material');
+select tst.blocked($q$delete from public.job_materials$q$, 'T801 no DELETE for the app');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values (tst.co_id('801', '01'), 'e1a00000-0000-0000-0000-000000000001', tst.co_id('801', 'c2'))$q$,
+  'T801 another company''s job');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values (tst.co_id('801', '01'), tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
+  'T801 another company''s item');
+
+-- the tech: his job — reads, writes nothing
+reset role; select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 3, 'T801 the job''s tech reads the decisions');
+select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 the tech decides nothing');
+select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
+-- not his job, sales: nothing
+reset role; select tst.co_as('801', '14'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a tech who is not on the job reads nothing');
+select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …and writes nothing');
+reset role; select tst.co_as('801', '15'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 sales reads nothing');
+select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …and writes nothing');
+select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …and changes nothing');
+reset role;
+-- the same person on the job as a subcontractor: nothing
+set session_replication_role = replica;
+update public.memberships set role = 'subcontractor' where company_id = tst.co_id('801', '01') and user_id = tst.co_id('801', '13');
+set session_replication_role = origin;
+select tst.co_as('801', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 a subcontractor on the job reads nothing');
+reset role;
+-- another company's owner
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.job_materials$q$) = 0, 'T801 another company reads nothing');
+select tst.fails($q$select tst.t801_save('c1', 'white', 9)$q$, 'T801 …cannot write into it');
+select tst.blocked($q$update public.job_materials set own_qty = 9$q$, 'T801 …cannot change it');
+select tst.fails($q$insert into public.job_materials (company_id, job_id, item_id) values ('cb000000-0000-0000-0000-000000000000', tst.co_id('801', '31'), tst.co_id('801', 'cb'))$q$,
+  'T801 …nor point its own row at that job');
+reset role;
+select tst.ok((select own_qty = 4 from public.job_materials where company_id = tst.co_id('801', '01') and variant_value = 'white'), 'T801 the decision is untouched after all of them');
+select tst.ok(not has_table_privilege('anon', 'public.job_materials', 'select, insert, update, delete')
+          and (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.job_materials'::regclass), 'T801 closed to anon, RLS forced');
+
+-- the lines of an order: the snapshot, and an older phone's save that does not name it
+select tst.co_as('801', '12'); set role authenticated;
+insert into public.purchase_orders (id, company_id, job_id) values (tst.co_id('801', '71'), tst.co_id('801', '01'), tst.co_id('801', '31'));
+insert into public.purchase_order_lines (id, company_id, po_id, catalog_item_id, name, qty, unit, variant_attr, variant_value, pack_size)
+values (tst.co_id('801', '72'), tst.co_id('801', '01'), tst.co_id('801', '71'), tst.co_id('801', 'c1'), 'T801 coil · white', 2, 'roll', 'color', 'white', 50);
+insert into public.purchase_order_lines (id, company_id, po_id, position, catalog_item_id, name, qty, unit)
+values (tst.co_id('801', '72'), tst.co_id('801', '01'), tst.co_id('801', '71'), 0, tst.co_id('801', 'c1'), 'T801 coil · white', 3, 'roll')
+on conflict (id) do update set company_id = excluded.company_id, po_id = excluded.po_id, position = excluded.position, catalog_item_id = excluded.catalog_item_id,
+  name = excluded.name, qty = excluded.qty, unit = excluded.unit;
+select tst.ok((select qty = 3 and variant_attr = 'color' and variant_value = 'white' and pack_size = 50 from public.purchase_order_lines where id = tst.co_id('801', '72')),
+  'T801 an older phone''s save changes the quantity and keeps the variant and the pack');
+select tst.fails($q$update public.purchase_order_lines set pack_size = 0 where id = tst.co_id('801', '72')$q$, 'T801 a pack is more than nothing');
+reset role;
+rollback;
+\echo 'T801 decisions about a job''s materials: one row, who reads and writes; the order line keeps its variant ok'
+
 \echo 'ALL TESTS PASSED'

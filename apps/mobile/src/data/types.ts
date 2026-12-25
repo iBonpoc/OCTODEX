@@ -924,6 +924,26 @@ export interface PurchaseOrderLine {
   checkPack: boolean;
   /** our expected cost a pack without tax — only who sees costs (purchase_order_line_costs) */
   costCents?: number;
+  /** #5318 (spec 90 §4.1): the item's variant ordered; absent — none, or a line made before it was kept */
+  variant?: { attr: string; value: string };
+  /** #5318: the item's unit in one pack WHEN ORDERED (the price list may change after); absent — not known («check the pack», an older line) */
+  packSize?: string;
+}
+/**
+ * #5318 (spec 90 §4.1): what a person decided about a material of a job. One per job + item + variant — `id` is that key
+ * (features/jobMaterialRecord.ts jobMaterialId), the server's own id is not kept. What the job needs is not here: it is counted.
+ */
+export interface JobMaterial {
+  id: string;
+  jobId: ID;
+  catalogItemId: ID;
+  variant?: { attr: string; value: string };
+  /** our own, in the item's unit, decimal text */
+  ownQty: string;
+  /** «do not order» */
+  skipped: boolean;
+  /** how much the job needed when it was decided */
+  needSeen: string;
 }
 export interface PurchaseOrder {
   id: ID;
@@ -1504,6 +1524,10 @@ export interface DB {
   purchaseOrders?: PurchaseOrder[];
   /** the server has no purchase_orders yet (before 20261110090000): orders are not written */
   purchaseOrdersLegacy?: boolean;
+  /** #5318 (spec 90): what was decided about the materials of the jobs (the office all; a tech those of his jobs; absent → []) */
+  jobMaterials?: JobMaterial[];
+  /** the server has no job_materials yet (before 20261226290000): decisions are not written */
+  jobMaterialsLegacy?: boolean;
   /** the server has no suppliers table yet (before 20261110000000): suppliers are not written */
   suppliersLegacy?: boolean;
   /**
