@@ -5,6 +5,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { useStore } from "@/data/store";
 import { canSeeEstimate } from "@/features/access";
 import { EstimateCardBody, estimateSubtitle } from "@/features/EstimateCard";
+import { SignedCopyHost } from "@/features/SignedCopy";
 import { useEstimateList } from "@/features/boards";
 import { useListPanel } from "@/nav/listPanel";
 import { ListPanel } from "@/ui/listPanel";
@@ -33,16 +34,17 @@ export default function Estimates() {
   const openE = panel.openId && mayOpen(panel.openId) ? db.estimates.find((x) => x.id === panel.openId) : undefined;
   // #1412: as the estimate's screen — «⋯» in the panel's header row, the main button at the top of the card
   const aside = openE ? (
-    <EstimateCardBody
-      key={openE.id}
-      e={openE}
-      frame={({ more, main, body }) => (
-        <ListPanel title={[openE.number, openE.title].filter(Boolean).join(" · ") || t("est.detail")} subtitle={estimateSubtitle(db, openE)} outside={panel.outside} more={more} onOpen={panel.full} onClose={panel.close}>
-          {main}
-          {body}
-        </ListPanel>
-      )}
-    />
+    <SignedCopyHost key={openE.id}>
+      <EstimateCardBody
+        e={openE}
+        frame={({ more, main, body }) => (
+          <ListPanel title={[openE.number, openE.title].filter(Boolean).join(" · ") || t("est.detail")} subtitle={estimateSubtitle(db, openE)} outside={panel.outside} more={more} onOpen={panel.full} onClose={panel.close}>
+            {main}
+            {body}
+          </ListPanel>
+        )}
+      />
+    </SignedCopyHost>
   ) : undefined;
   return (
     <ListScreen

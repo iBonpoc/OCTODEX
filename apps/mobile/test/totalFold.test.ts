@@ -1,4 +1,4 @@
-/** unit:totalFold — #2363 q72 (founder 21.11.2026, вариант А): when the estimate's «Итого» folds into the capsule and opens again */
+/** unit:totalFold — #2363 q72 (founder 21.11.2026, вариант А): when the estimate's «Итого» folds and opens again */
 import { describe, expect, it } from "vitest";
 import { foldByTap, foldStart, foldStep, type FoldState } from "../src/ui/totalFold";
 

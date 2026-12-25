@@ -73,8 +73,8 @@ export const radius = {
   card: 16,
   /** a sheet's top corners */
   sheet: 24,
-  /** round only — a circle at any side (DS §6.1): avatar, status dot, unread count, radio, the done circle, the switch 51 × 31 */
-  round: { avatar: 999, dot: 999, count: 999, radio: 999, done: 999, switch: 999 },
+  /** round only — a circle at any side (DS §6.1): avatar, status dot, unread count, radio, the done circle (the switches are rounded squares, #5349) */
+  round: { avatar: 999, dot: 999, count: 999, radio: 999, done: 999 },
   /** a legacy capsule — only the niche module's own canvas and `src/nav/**` until their own PRs (#4694; the guard `radiusRoles.test.ts`) */
   pill: 999,
   /** legacy — the same: the niche module moves to `filter` in its PR (7857753905) */
@@ -155,10 +155,6 @@ export const motion = {
   menuScale: 0.96,
   /** DS §14 (Н-11): a dialog shrinks from this scale to 1 when it opens */
   alertScale: 1.06,
-  /** #2405 (founder 22.11: «коллапсирует без анимации, просто прыгает»): the estimate's «Итого» folding to the capsule and back —
-   *  the capsule slides in by `foldShift` from the right growing from `foldScale`, the card comes up by `foldShift` (durBase, easeOut) */
-  foldShift: 12,
-  foldScale: 0.92,
   /** DS §14.2 (Н-26): one pulse of a skeleton, ms */
   skeletonCycle: 1800,
   /** DS §13 (#5132): a skeleton once shown stays at least this long, ms — data that comes right after does not blink it */
