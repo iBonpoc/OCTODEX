@@ -7,11 +7,11 @@
  * truth for the order (§14.2 №3). The module's settings keep the choice so the items made later get it (С4); those settings
  * are the owner's and the admin's (server: module_save_settings), so the block is theirs to change.
  */
-import { costAtTax, type PartQty } from "@octo/estimating-engine";
+import { type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, ID, Supplier } from "@/data/types";
 import { mergedInto } from "@/features/catalogMatch";
 import { priceGroupOf } from "@/data/priceGroup";
-import { catalogUnitPrice } from "@/features/estimateDoc";
+import { atTax, unevenGroup } from "./groups";
 
 /** the groups in the order the estimate shows its sections; labor has no supplier (§14.3) */
 export const SUPPLIER_GROUPS = ["gutter", "downspouts", "corners_caps", "fasteners", "guards", "consumables", "adapters"] as const;
@@ -98,11 +98,7 @@ export function groupSupplier(items: readonly CatalogItem[], chosen: ID | undefi
 export function withItemSupplier(it: CatalogItem, s: Supplier | null): CatalogItem {
   if (!s) return it.supplierId ? { ...it, supplierId: "" } : it;
   const next: CatalogItem = { ...it, supplierId: s.id, vendor: s.name, ...(s.taxBps !== undefined ? { vendorTaxBps: s.taxBps } : {}) };
-  const was = it.vendorTaxBps ?? 0;
-  if (it.kind !== "material" || !it.costCents || s.taxBps === undefined || s.taxBps === was) return next;
-  const net = costAtTax(it.costCents, was, s.taxBps);
-  const off = (c: number) => Math.abs(catalogUnitPrice({ ...next, costCents: c }) - catalogUnitPrice(it));
-  return { ...next, costCents: [net, net + 1, net - 1].filter((c) => c > 0).reduce((a, b) => (off(b) < off(a) ? b : a)) };
+  return s.taxBps === undefined || !it.costCents ? next : { ...atTax(it, s.taxBps), supplierId: s.id, vendor: s.name };
 }
 
 /** the items of one price group (#1913: the same part in other colours) — the server keeps ONE cost for them, each with its own supplier's tax */
@@ -116,9 +112,11 @@ const peersOf = (items: readonly CatalogItem[], it: CatalogItem): CatalogItem[] 
  * take it; an item with ANOTHER supplier is never moved silently — it is in `own` (С3), and only `all` («Поставить и им») moves
  * it. `s` null takes the supplier off the items that had the group's one, never off an item with its own.
  * `held` (#5157) — the items that would take it but share one cost with a colour that stays, or that has another tax now: one cost cannot keep
- * both prices, so they stay as they are, and the screen says so.
+ * both prices, so they stay as they are, and the screen says so. `uneven` (#5182) — those of them whose colours can be brought to one
+ * price first (`onePrice` — the groups «Одна цена на все цвета» offers); `costs` — those whose price is one and the cost under it is not:
+ * there is no price to choose, the cost is made one in the part's card.
  */
-export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean } = {}): { write: CatalogItem[]; own: CatalogItem[]; held: CatalogItem[] } {
+export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean; onePrice?: ReadonlySet<string> } = {}): { write: CatalogItem[]; own: CatalogItem[]; held: CatalogItem[]; uneven: CatalogItem[]; costs: CatalogItem[] } {
   const take: CatalogItem[] = [];
   const own: CatalogItem[] = [];
   for (const it of items) {
@@ -131,17 +129,20 @@ export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null
     if (!cur || cur === opts.was || opts.all) take.push(it);
     else own.push(it);
   }
-  if (!s) return { write: take.map((it) => withItemSupplier(it, null)), own, held: [] };
+  if (!s) return { write: take.map((it) => withItemSupplier(it, null)), own, held: [], uneven: [], costs: [] };
   const ids = new Set(take.map((it) => it.id));
   const tax = (it: CatalogItem) => it.vendorTaxBps ?? 0;
-  // the tax does not change on any of them — nothing to keep; else they move whole, from one and the same tax
+  // the tax does not change on any of them — nothing to keep; else they move whole, from one and the same tax. «Not set» is not 0 %: the server writes
+  // the 0 % there, and that write takes its cost to the other colours (#5182)
   const moves = (it: CatalogItem) => {
     const taken = peersOf(items, it).filter((x) => ids.has(x.id));
-    if (s.taxBps === undefined || taken.every((x) => tax(x) === s.taxBps)) return true;
-    return peersOf(items, it).every((x) => ids.has(x.id) && tax(x) === tax(it));
+    if (s.taxBps === undefined || taken.every((x) => x.vendorTaxBps === s.taxBps)) return true;
+    const peers = peersOf(items, it);
+    return !unevenGroup(peers) && peers.every((x) => ids.has(x.id) && tax(x) === tax(it));
   };
   const held = take.filter((it) => !moves(it));
-  return { write: take.filter((it) => !held.includes(it)).map((it) => withItemSupplier(it, s)), own, held };
+  const offered = (it: CatalogItem) => !!opts.onePrice?.has(priceGroupOf(it) ?? "");
+  return { write: take.filter((it) => !held.includes(it)).map((it) => withItemSupplier(it, s)), own, held, uneven: held.filter(offered), costs: held.filter((it) => !offered(it) && unevenGroup(peersOf(items, it))) };
 }
 
 /** the items of a group whose supplier is another one than the group's (the group's sheet lists them, С3) */

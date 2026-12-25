@@ -43,6 +43,20 @@ exports.run = async (h) => {
   await savedOnce(p);
   await p.waitForFunction(() => new URL(location.href).searchParams.has("m"), null, { timeout: 9000 });
   const mid = new URL(p.url()).searchParams.get("m");
+  // the house in 3D of a gutter with nothing chosen (#5149 came in beside this): it is there, as long as drawn, said by its number
+  const press3 = () => tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
+  await press3();
+  await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
+  h.expect((await p.evaluate(() => new Set([...document.querySelectorAll('[id^="three-gutter:"]')].map((e) => e.id)).size)) === 1, "3D: the one gutter with nothing chosen is drawn");
+  const at3 = await p.evaluate(() => { const r = [...document.querySelectorAll('[id^="three-gutter:"]')].pop().getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await p.mouse.click(at3.x, at3.y);
+  await p.waitForFunction(() => (document.getElementById("three-word")?.textContent ?? "").length > 0, null, { timeout: 3000 }).catch(() => {});
+  const word3 = await p.evaluate(() => document.getElementById("three-word")?.textContent ?? "");
+  const feet3 = await p.evaluate(([k, m]) => { const g = JSON.parse(localStorage.getItem(k)).db.moduleData.gutters; const e = g.elements.find((x) => x.measurementId === m && x.kind === "run"); return Math.hypot(e.geom.b[0] - e.geom.a[0], e.geom.b[1] - e.geom.a[1]) / 12; }, [KEY, mid]);
+  const m3 = /^№\s*1\D+(\d+)′(?:\s*(\d+)″)?$/.exec(word3.trim());
+  h.expect(!!m3 && Math.abs(Number(m3[1]) + Number(m3[2] ?? 0) / 12 - feet3) < 0.1, `3D: its number and its feet (${word3}; drawn ${feet3.toFixed(1)}′)`);
+  await press3();
+  await tid("draw-surface").first().waitFor({ timeout: 5000 });
   await openView(p);
   const eid = await autoEstimateOf(p, mid);
   h.expect((await lines(eid)).some((l) => l.source?.open?.length), "the estimate's lines wait for the choice");

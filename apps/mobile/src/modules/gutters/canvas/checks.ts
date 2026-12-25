@@ -8,7 +8,7 @@
  *  - `far_ds`      downspouts enough, but the water's path from the farthest point to the nearest one is longer than `runPerDsFt`: the
  *                  number is right, the PLACE is not. The fix: «Передвинуть»;
  *  - `near_corner` two free ends of different gutters almost meet (closer than max(12″, ¼ of the shorter one)) and are not
- *                  joined: a corner the contractor forgot to close;
+ *                  joined: a corner the contractor forgot to close. Not two parallel gutters one beside the other (`besideParallel`);
  *  - `ds_off_run`  a downspout on no gutter (its gutter deleted);
  *  (`corner_mixed`, a corner of two kinds (#4177), is gone: founder 12.12, #4257 — different profiles or sizes on a corner do not
  *  happen, they are repairs; not counted. A stored «Оставить так» of it is never read.)
@@ -96,6 +96,17 @@ export const dsNeed = (lengthIn: number, spacingIn: number): number => (spacingI
 const JOIN_IN = 1;
 /** how close two free ends must be for «Концы почти сходятся»: max(12″, ¼ of the shorter DRAWN gutter) — spec 79 §5.1 */
 export const nearCornerLimIn = (A: DrawnRun, B: DrawnRun) => Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
+/** two gutters this near to parallel are two edges of the roof, not a corner: a drawn line is a few degrees off, a corner of a house is not this flat */
+export const PARALLEL_DEG = 15;
+/** the jump from the end `p` of A to the end `q` of B goes SIDEWAYS off parallel lines (founder 25.12: a gutter ends, the next begins 26″ lower) — more
+ *  than 30° off the line; along the line it is one straight gutter with a gap in it, and that is said */
+export function besideParallel(A: DrawnRun, B: DrawnRun, p: P, q: P): boolean {
+  const [ax, ay, bx, by] = [A.b[0] - A.a[0], A.b[1] - A.a[1], B.b[0] - B.a[0], B.b[1] - B.a[1]];
+  const [la, lb, gap] = [Math.hypot(ax, ay), Math.hypot(bx, by), dist(p, q)];
+  if (!la || !lb || !gap) return false;
+  if (Math.abs(ax * by - ay * bx) / (la * lb) > Math.sin((PARALLEL_DEG * Math.PI) / 180)) return false;
+  return Math.abs(ax * (q[1] - p[1]) - ay * (q[0] - p[0])) / (la * gap) > 0.5;
+}
 
 const dist = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
@@ -313,8 +324,8 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
       for (const ea of [0, 1] as const) {
         for (const eb of [0, 1] as const) {
           if (!free(A, ea) || !free(B, eb)) continue;
-          const gap = dist(ea ? A.b : A.a, eb ? B.b : B.a);
-          if (gap > JOIN_IN && gap <= lim && (!pick || gap < pick.gap)) pick = { ea, eb, gap };
+          const p = ea ? A.b : A.a, q = eb ? B.b : B.a, gap = dist(p, q);
+          if (gap > JOIN_IN && gap <= lim && (!pick || gap < pick.gap) && !besideParallel(A, B, p, q)) pick = { ea, eb, gap };
         }
       }
       if (pick) {
