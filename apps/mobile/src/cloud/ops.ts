@@ -263,7 +263,8 @@ export type Op =
       language?: DocLang;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
-  | { k: "lead.update"; id: string; cols: Record<string, unknown> }
+  /** #5387 `was`: the same columns before the edit — only for the card of a refusal (data/rejectedForm.ts), never sent */
+  | { k: "lead.update"; id: string; cols: Record<string, unknown>; was?: Record<string, unknown> }
   // wave 6-2: a call carries its outcome, and may carry the person, minutes and a note (the app never sends a call without an outcome)
   | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
@@ -437,7 +438,9 @@ export type Op =
   /** #2009: a corrected expense — only the fields that change (`set`) and what each held when the screen opened (`was`): a field
    *  another phone changed meanwhile → refused (row_version_conflict), never written over (as job.update, #795) */
   | { k: "expense.update"; id: string; set: ExpenseEdit; was: ExpenseEdit }
-  | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string };
+  | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string;
+      /** #5387: the receipt's original while the phone has not prepared it (#1558) — named for the card of a refusal, never sent */
+      receiptRaw?: string };
 
 export interface OutboxItem {
   id: string;

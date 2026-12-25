@@ -16,6 +16,7 @@ import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
 import { isUnreadOrder, laterOrderOps, type PoOp } from "./purchaseOrderVersion";
 import type { ExpenseEdit, PurchaseOrder } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
+import { formOf, mergeForm, type RejectedForm } from "./rejectedForm";
 
 export { REJECTED_KEY };
 /** a refused change older than this leaves the list by itself (review #263 №10) */
@@ -160,8 +161,14 @@ export interface RejectedOp {
   orderUndone?: OrderUndone;
   /** #5387: a refused new expense: its receipt's file on this phone. Named here, the sweep of files (localFiles.ts) leaves it */
   receiptUri?: string;
+  /** #5387: …its original instead, not prepared yet: the cloud never gets it as it is (#1558) */
+  receiptRaw?: string;
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
+  /** #5387: what was typed — a new lead or its edit, a new client, a new expense (rejectedForm.ts): the form opens with it */
+  form?: RejectedForm;
+  /** when it was typed and refused, if the card is newer (a call refused later): its own 30 days */
+  formAt?: string;
 }
 
 /** "" — nothing in the field; a field not here (a card kept by an older build) — not known */
@@ -229,6 +236,11 @@ const CO_REJ_TITLE = {
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
  */
 export function rejectedOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
+  const card = cardOf(item, error, now, who, hint);
+  const form = card && formOf(item.op);
+  return form ? { ...card, form } : card;
+}
+function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
   const op = item.op;
   const owner = item.owner ?? who ?? undefined;
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
@@ -316,7 +328,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the money in the tech's hand the server did not take (more than due, the visit cancelled meanwhile…): say it in
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
-    case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents, ...(op.receiptUri ? { receiptUri: op.receiptUri } : {}) };
+    case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents, ...(op.receiptUri ? { receiptUri: op.receiptUri } : op.receiptRaw ? { receiptRaw: op.receiptRaw } : {}) };
     // #2009: one card per expense (a later edit of it waited too and is refused the same way) — the store replaces by id
     case "expense.update": {
       const rej = { ...base, id: `exp-${owner?.userId ?? "x"}-${op.id}`, what: "expense" as const, href: `/expense/${op.id}`, labelKey: "exp.rej.edit", expenseEdit: op.set };
@@ -402,19 +414,24 @@ function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): Reject
   return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${key}`, what: "change", href };
 }
 
+const old = (at: string, now: number) => now - Date.parse(at) >= REJECTED_KEEP_MS;
 /** not older than REJECTED_KEEP_MS (a record without a readable time stays: never drop what cannot be dated) */
 export const freshRejected = (list: readonly RejectedOp[], now: number): RejectedOp[] =>
-  list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
+  list.filter((r) => !old(r.at, now)).map((r) => (r.formAt && old(r.formAt, now) ? { ...r, form: undefined, formAt: undefined } : r));
 
-/** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009), an order's —
+/** a card in the place of an earlier one of the same record: what was typed and refused before is still not saved (#2009, #5387) */
+export function overCard(was: RejectedOp | undefined, rej: RejectedOp): RejectedOp {
+  const form = mergeForm(was?.form, rej.form);
+  return { ...rej, ...(was?.expenseEdit && rej.expenseEdit ? { expenseEdit: { ...was.expenseEdit, ...rej.expenseEdit } } : {}), ...(form ? { form } : {}), ...(was?.form && !rej.form ? { formAt: was.formAt ?? was.at } : {}) };
+}
+/** a refused change kept: one card per id, the newest, over what an earlier one held (overCard); an order's —
  *  what the same refusal left not done (#5318). Another refusal of the order takes the place of a card that has only his form; one that
  *  says what is not done (material that came, a cancel) stays, on its own, until he puts it away */
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
-  const was = rej.expenseEdit && old?.expenseEdit;
   const replaced = (x: RejectedOp) => x.id === rej.id || (isOrderCard(rej) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
-  return [...list.filter((x) => !replaced(x)), was ? { ...rej, expenseEdit: { ...was, ...rej.expenseEdit } } : old && isOrderCard(old) ? withOrderBefore(old, rej) : rej];
+  return [...list.filter((x) => !replaced(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
   const [a, b] = [old.orderUndone, rej.orderUndone];
@@ -423,18 +440,6 @@ function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
   const orderUndone = cancel || received.length ? { ...(cancel ? { cancel } : {}), ...(received.length ? { received } : {}) } : undefined;
   const orderEdit = rej.orderEdit ?? old.orderEdit;
   return { ...rej, ...(orderEdit ? { orderEdit } : {}), ...(orderUndone ? { orderUndone, labelKey: orderTitle({ orderUndone }, rej.labelKey ?? "po.rej.title") } : {}) };
-}
-
-/**
- * #2009: the server refused the expense itself — its waiting edits go with it (sent, each would be refused as «changed or not
- * yours», with a card that opens nothing), and its card tells the expense as the person left it
- */
-export function withExpenseEdits(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): { item: OwnedItem; gone: OwnedItem[] } {
-  const op = item.op;
-  if (op.k !== "expense.add") return { item, gone: [] };
-  const gone = mineOf(items, who).filter((x) => x.op.k === "expense.update" && x.op.id === op.id);
-  const last = gone.reduce((a, x) => (x.op.k === "expense.update" ? { ...a, ...x.op.set } : a), op);
-  return { item: { ...item, op: last }, gone };
 }
 
 /** the signed-in person's, in this company, not older than 30 days (one without an owner — the person's, as in the outbox) */
