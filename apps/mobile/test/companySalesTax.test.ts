@@ -8,7 +8,7 @@ import { DEFAULT_TAX, taxRatePpm, type CustomLine } from "@octo/estimating-engin
 import { companyFromDb, companyToDb } from "../src/cloud/companyMap";
 import { copyOfRejectedEstimate } from "../src/data/rejectedEstimateCopy";
 import { exemptDoc, newDoc, optionTotals } from "../src/features/estimateDoc";
-import { fromTemplate } from "../src/features/estimateTemplate";
+import { fromTemplate, templateForEdit } from "../src/features/estimateTemplate";
 import { companyTax, salesTaxDiffers, salesTaxOf } from "../src/features/estimateTax";
 import type { EstimateDoc } from "../src/data/types";
 
@@ -103,5 +103,14 @@ describe("unit:companySalesTax — an estimate already saved", () => {
     expect(totals(copyOfRejectedEstimate(edit, id, companyTax({ estimate: { salesTax: on } })).doc)).toMatchObject({ tax: 2958, total: 36291 });
     expect(totals(copyOfRejectedEstimate(edit, id).doc)).toMatchObject({ tax: 950, total: 34283 });
     expect(JSON.stringify(old)).toBe(before);
+  });
+});
+
+describe("unit:companySalesTax — the editor of a template (#5154)", () => {
+  it("a tax an older template kept is neither shown nor counted there; the template itself is not touched", () => {
+    const doc = withLines(newDoc(1000, companyTax({ estimate: { salesTax: { enabled: true, ratePpm: 88750 } } })));
+    const tpl = { id: "t", name: "T", doc } as unknown as Parameters<typeof templateForEdit>[0];
+    expect(totals(templateForEdit(tpl, false))).toMatchObject({ tax: 0, total: 33333 });
+    expect(totals(tpl.doc).tax).toBeGreaterThan(0);
   });
 });
