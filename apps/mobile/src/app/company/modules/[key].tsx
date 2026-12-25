@@ -9,6 +9,7 @@ import { router, useLocalSearchParams, type Href } from "expo-router";
 import { View } from "react-native";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { moduleDef, modulePageGroups, type ModuleAction } from "@/modules/registry";
 import { moduleView } from "@/modules/moduleView";
 import { trialEndBanner } from "@/features/trialEnd";
@@ -24,6 +25,7 @@ export default function CompanyModulePage() {
   const store = useStore();
   const { t, money } = useI18n();
   const toast = useToast();
+  const help = useHelp("module");
   const [dialog, ask] = useConfirm();
   const write = useTrialEndWrite(key ?? "");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
@@ -81,6 +83,7 @@ export default function CompanyModulePage() {
       <ModulePage
         testID={`module-${d.key}`}
         title={name}
+        help={help}
         subtitle={t("mod.title")}
         back={back}
         icon={d.icon ?? "settings"}
