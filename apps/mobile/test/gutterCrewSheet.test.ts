@@ -452,9 +452,14 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
     expect(s.byEstimate).toBeUndefined();
     expect(JSON.stringify(s.houses[0]!.strip)).toContain("новый не ставим");
     // … and with a line of his own it may be that very gutter: nothing is said for him
-    const own1 = by((ls) => [...drop(/part=(gutter|end_cap|splash_guard|downspout|outlet|elbow|splash_block|extension)\b|work=(install|corner_cut|downspout)/)(ls), own("New seamless, from the list", "1")]);
-    expect(own1.byEstimate).toBeDefined();
-    expect(JSON.stringify(own1)).not.toContain("новый не ставим");
+    const GONE = [/part=(gutter|end_cap|splash_guard|downspout|outlet|elbow|splash_block|extension)\b|work=(install|corner_cut|downspout)/, /work=(tearoff|tearoff_ds|haul)/, /part=end_cap/, /part=downspout\b|work=(downspout|tearoff_ds)/];
+    for (const name of ["5″ K-Style Aluminum White, 140 ft", "6 inch white, front and back", "New seamless, from the list", "From the list", "City permit", "Ladder 24′"])
+      for (const re of GONE) for (const [group, unit] of [["material", "ft"], ["labor", "ea"]] as const) for (const role of ["office", "tech"]) {
+        const x = by((ls) => { const e = [...drop(re)(real(ls)), own(name, "1", group, unit)]; return role === "tech" ? asTech()(e) : e; }, re.source.includes("cap") ? complex() : simple()), what = `${name} ${re} ${group} ${unit} ${role}`;
+        expect(x.byEstimate, what).toBeDefined();
+        expect(JSON.stringify(x) + crewSheetHtml(x, company, "ru"), what).not.toMatch(/новый не ставим|не трогаем/);
+        expect([...x.byEstimate!.map((r) => r.mark), ...(x.take[0]?.rows ?? []).map((r) => r.title)], what).toContain(name);
+      }
   });
   /** the lines as a technician's phone gets them: `source` by the server's white list (app.estimate_doc_no_prices), no price, no catalog item */
   const KEYS = ["module", "key", "measurementId", "revisionId", "at", "engineVersion", "variant", "section", "qty", "unit", "gone", "keepName", "name"];
@@ -508,7 +513,6 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
       ["as it was made", (l) => l], ["a permit, a dumpster, a ladder", permit], ["one price for all", allIn], ["one price and a permit", (l) => permit(allIn(l))],
       ["renamed gutter", rename(/part=gutter\b/, "White gutters, front and back 140 ft")], ["renamed in Russian", rename(/part=gutter\b/, "Жёлоб белый 5″ по всему дому")], ["renamed install", rename(/work=install/, "Hang new gutters")],
       ["renamed tear-off", rename(/work=tearoff(\||$)/, "Remove old gutters")], ["renamed downspout", rename(/part=downspout/, "Downspout 2x3 white, 2nd story")],
-      ["no tear-off, a permit", (l) => permit(drop(/work=(tearoff|tearoff_ds|haul)/)(l))],
     ];
     for (const d of [simple(), complex()]) for (const [what, edit] of honest) for (const role of ["office", "tech"]) {
       const s = by((ls) => { const x = edit(real(ls)); return role === "tech" ? asTech()(x) : x; }, d);
@@ -533,7 +537,6 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
   it("a person's own line: one word about the gutters is enough, whatever else it says", () => {
     expect(["City permit", "Dumpster", "Ladder", "Разрешение города", "Контейнер", "Permit fee", "40 feet lift", "Contenedor", "Skylight installation"].filter((x) => likeGutters(x))).toEqual([]);
     expect(["Extra gutters, lifetime warranty", "Gutter permit", "Tear off", "New downspout", "Leaf guard", "Монтаж желобов", "Водосток, гарантия", "Вывоз", "Bajante nuevo", "Quitar canalón"].filter((x) => !likeGutters(x))).toEqual([]);
-    expect(likeGutters("Skylight installation", true)).toBe(true);
   });
   it("2: told by the estimate, the plan is only the place: all of it, nothing on it «not touched»", () => {
     const s = by(unmark(/part=gutter\b|work=install/));
@@ -601,7 +604,11 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
       (ls) => { const l = pick(ls); return ls.map((x) => (x === l ? { ...x, name: `${x.name} (front)` } : x)); },
       (ls) => [...ls, own(`Permit ${"abcdefgh"[Math.floor(rnd() * 8)]}${Math.floor(rnd() * 1e6)}`, "1", pick(["labor", "service"])) as unknown as Any],
       (ls) => ls.filter((x) => !/work=(install|corner_cut|downspout|haul|guard_install)/.test(keyOf(x))),
+      // the gutters taken out and sold by a line of his own, called anything
+      (ls) => [...ls.filter((x) => !/part=(gutter|end_cap|splash_guard|downspout|outlet|elbow|splash_block|extension)\b|work=(install|corner_cut|downspout)/.test(keyOf(x))), own(`${pick(["5″ K-Style Aluminum White, 140 ft", "6 inch white, front and back", "From the list", "City permit", "Всё по списку"])} ${Math.floor(rnd() * 1e6)}`, "1", pick(["material", "labor", "service"]), pick(["ea", "ft"])) as unknown as Any],
     ];
+    /** what the drawing itself only takes off, all of it sold */
+    const onlyOff = new Map(houses.map((h) => [h, short(see(withEstimate(h.db, h.d), "tech").houses[0]!.strip).filter((x) => x.includes("новый не ставим"))]));
     const num = (v: string) => v.split("/").reduce((n, x) => n + (Number.parseFloat(x.replace(/[^\d.]/g, "")) || 0), 0);
     let plain = 0, banner = 0;
     for (let i = 0; i < 400; i++) {
@@ -623,6 +630,14 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
       }
       plain++;
       const { strip, put } = s.houses[0]!;
+      // «no new one goes up», «not touched»: never by our guess beside a line of a person's own
+      if (sold.some((l) => !l.source)) {
+        expect(short(strip).filter((x) => x.includes("новый не ставим")).every((x) => onlyOff.get(h)!.includes(x)), what).toBe(true);
+        expect(s.houses[0]!.idle.size, what).toBe(0);
+        const paper = crewSheetHtml(s, company, "ru");
+        if (!onlyOff.get(h)!.length) expect(paper, what).not.toContain("новый не ставим");
+        expect(paper, what).not.toContain("не трогаем");
+      }
       const told = (rs: typeof put, re: RegExp, word?: RegExp) => rs.filter((x) => re.test(x.id) && (!word || word.test(x.text))).reduce((a, x) => a + num(x.value), 0);
       const says = (re: RegExp) => sold.filter((l) => re.test(keyOf(l))).reduce((a, l) => a + Number(l.quantity), 0);
       const same = (a: number, b: number, tol: number, w: string) => expect(Math.abs(a - b), `${w}: the sheet ${a}, the estimate ${b} — ${what}`).toBeLessThanOrEqual(tol);

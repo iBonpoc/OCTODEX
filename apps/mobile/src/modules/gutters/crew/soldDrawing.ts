@@ -8,7 +8,7 @@
  *   signature — `differs`: the sheet then says the estimate's own lines and uses the drawing for the place only;
  * - what is NO difference (the coordinator 25.12: a banner on an honest estimate is not read any more): a work with no line at all beside its
  *   sold part — the price is for all of it; a line by another name — its words stand instead of the sheet's (`words`);
- * - `cut` — something drawn is not sold: true only while no line of a person's own could be it (crewSheet.ts asks);
+ * - `cut` — something drawn is not sold: said only while the estimate has no line of a person's own at all (crewSheet.ts asks);
  * - nothing is lost silently: a sold material line with no part in the drawing is kept as it is written (`kept`).
  * The lines are found by the module's own key, never by name; a key of an older version (no colour, no storey) still finds its part.
  * Pure; no price is read here.

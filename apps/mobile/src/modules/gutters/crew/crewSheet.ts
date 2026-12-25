@@ -357,11 +357,11 @@ function sheetOf(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID; visit
     return { id, d, over, house, nos: partNos(d), label: ids.length > 1 ? m.m.label?.trim() || t("mod.gutters.crew.house", { n: i + 1 }) : undefined };
   });
 
-  // gutters work a person wrote himself has no place on the drawing: the estimate says it all then. So it does when his line may be the very
-  // thing the drawing would leave out as «not sold» (a copy of a module's line keeps no mark), or is a second one of a thing the sheet counts.
-  // A permit, a dumpster, a ladder is none of these: it stands in `also`
+  // gutters work a person wrote himself has no place on the drawing: the estimate says it all then. So it does when his line is a second one of
+  // a thing the sheet counts, and — by any name, a permit too — when something drawn is not sold: his line may be that very thing, and a needless
+  // banner is safer than a false «no new one goes up». With all of it sold a permit, a dumpster, a ladder stands in `also`
   const own = took.filter((l) => !ofGutters(l)), told = new Set(took.filter((l) => ofGutters(l) && toldLine(l)).map((l) => l.name));
-  const his = own.some((l) => told.has(l.name) || (likeGutters(l.name) && (l.group !== "material" || l.unit === "ft"))) || (found.some((x) => x.house.cut) && own.some((l) => likeGutters(l.name, true)));
+  const his = own.some((l) => told.has(l.name) || (likeGutters(l.name) && (l.group !== "material" || l.unit === "ft"))) || (own.length > 0 && found.some((x) => x.house.cut));
   // a house of the estimate whose drawing is not on this phone: never silent about it
   const absent = took.some((l) => ofGutters(l) && !ids.includes(String((l.source as { measurementId?: unknown }).measurementId)));
   const differs = absent || (signed && (his || found.some((x) => x.house.differs)));
