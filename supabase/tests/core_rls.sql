@@ -29235,11 +29235,51 @@ reset role; set session_replication_role = replica; update public.customers set 
 select tst.co_as('802', '12'); set role authenticated;
 select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '29')) = :'t802_tok2', 'T802 the client merged into this one: the link');
 reset role; set session_replication_role = replica; update public.customers set merged_into_customer_id = null, deleted_at = null where id = tst.co_id('802', '29'); set session_replication_role = origin;
+select tst.ok((select count(*) = 2 and bool_and(position(:'t802_tok' in body || meta::text) = 0 and position(:'t802_tok2' in body || meta::text) = 0)
+                 from public.activities where subject_id = tst.co_id('802', '31') and body = 'change_order_copy_link'),
+              'T802 the journal: a line for each new link, never the link itself');
+-- agreed by word, the link closed, THEN signed on site: closed before the signature — the salesman gets the copy
+select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('802', 'a3'), tst.co_id('802', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
+select public.send_change_order(tst.co_id('802', 'a3')) ->> 'token' as t802_a3 \gset
+select public.change_order_approve(tst.co_id('802', 'a3'), 'manual', null, false, 900);
+select public.revoke_change_order_link(tst.co_id('802', 'a3'));
+reset role; set session_replication_role = replica;   -- one transaction has one now(): the hours apart are set by hand
+update public.change_orders set approved_at = now() - interval '2 hours' where id = tst.co_id('802', 'a3');
+update app.change_order_tokens set revoked_at = now() - interval '1 hour' where change_order_id = tst.co_id('802', 'a3');
+set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('802', 'a3'), 'on_site', '<svg>s</svg>', true, 900);
+reset role; select tst.co_as('802', '15'); set role authenticated;
+select tst.ok(char_length(public.signed_change_order_link(tst.co_id('802', 'a3'), tst.co_id('802', '21'))) = 48, 'T802 the link closed before the signature: the salesman gets a new one');
+-- sent, then signed: the link the client already has, nothing new
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('802', 'a4'), tst.co_id('802', '31'), tst.co_doc(tst.co_line('a', '1', 300)), null, 300);
+select public.send_change_order(tst.co_id('802', 'a4')) ->> 'token' as t802_a4 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t802_a4', '<svg>s</svg>', true, 300);
+reset role; select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a4'), tst.co_id('802', '21')) = :'t802_a4', 'T802 signed by the link: the same link');
+-- a deleted change order: 42501; a deleted job: neither a link
+reset role; set session_replication_role = replica;
+update public.change_orders set deleted_at = now() where id = tst.co_id('802', 'a4');
+update public.jobs set deleted_at = now() where id = tst.co_id('802', '31');
+set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_change_order_link(%L, %L)$q$, tst.co_id('802', 'a4'), tst.co_id('802', '21'))) = '42501 ', 'T802 a deleted change order: 42501');
+select tst.ok(public.signed_change_order_link(tst.co_id('802', 'a1'), tst.co_id('802', '21')) is null, 'T802 a deleted job: no link');
+reset role; set session_replication_role = replica; update public.jobs set deleted_at = null where id = tst.co_id('802', '31'); set session_replication_role = origin;
 -- the estimate
 select tst.co_as('802', '12'); set role authenticated;
 select tst.ok(public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21')) is null, 'T802 an estimate not signed: no signed copy');
 reset role;
--- signed on site after the office had revoked its link: the mark is still there
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, null)$q$, tst.co_id('802', '51'))) = '22023 estimate_client_changed', 'T802 an estimate: no client named — refused');
+reset role; set session_replication_role = replica; update public.estimates set status = 'sent' where id = tst.co_id('802', '51'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21')) is null, 'T802 an estimate sent, not signed: no signed copy');
+reset role;
+-- no door makes this state (a signature is refused on a revoked link): the guard for a mark left behind, set here by hand
 set session_replication_role = replica;
 update public.estimates set status = 'awaiting_countersign', link_revoked_at = now() where id = tst.co_id('802', '51');
 set session_replication_role = origin;
@@ -29262,6 +29302,24 @@ select tst.ok(char_length(:'t802_e') = 48 and public.signed_estimate_link(tst.co
 reset role;
 select tst.ok((select status = 'awaiting_countersign' and app.estimate_link_open(e) from public.estimates e where e.id = tst.co_id('802', '51')),
               'T802 the page is open by it, the status stays');
+select tst.ok((select count(*) = 1 and bool_and(position(:'t802_e' in body || meta::text) = 0) from public.activities where subject_id = tst.co_id('802', '51') and body = 'signed copy link'),
+              'T802 the journal: one line for the new link, never the link itself');
+-- both signed; a new link in place of the old one; the client merged into this one; a deleted estimate
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('802', '51');
+update public.customers set merged_into_customer_id = tst.co_id('802', '21'), deleted_at = now() where id = tst.co_id('802', '29');
+set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select public.reissue_estimate_link(tst.co_id('802', '51')) as t802_e2 \gset
+select tst.ok(:'t802_e2' <> :'t802_e' and public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '29')) = :'t802_e2',
+              'T802 an approved estimate: the reissued link, also for the client merged into this one');
+reset role; delete from app.estimate_tokens where estimate_id = tst.co_id('802', '51');
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(char_length(public.signed_estimate_link(tst.co_id('802', '51'), tst.co_id('802', '21'))) = 48, 'T802 an approved estimate without a link: its first one');
+reset role; set session_replication_role = replica; update public.estimates set deleted_at = now() where id = tst.co_id('802', '51'); set session_replication_role = origin;
+select tst.co_as('802', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.signed_estimate_link(%L, %L)$q$, tst.co_id('802', '51'), tst.co_id('802', '21'))) = '42501 ', 'T802 a deleted estimate: the same refusal');
+reset role;
 select tst.ok(not has_function_privilege('anon', 'public.signed_estimate_link(uuid,uuid)', 'execute')
               and not has_function_privilege('anon', 'public.signed_change_order_link(uuid,uuid)', 'execute'), 'T802 anon calls neither (rule 18)');
 rollback;

@@ -8,6 +8,7 @@
 --   A cancelled or deleted job — null, as its page (portal_change_order) shows nothing; a closed one — the link: the page is open.
 -- * The phone names the client it will send the copy to; the server compares under the lock (#5243, #5245): another client now —
 --   22023, never a link to the document of one client for another. A client merged into this one is the same person.
+-- * A new link is written to the journal (who, when), never the link itself.
 -- * How a link ends. An estimate: reissue_estimate_link (the old one dies). A change order: revoke_change_order_link; what the office
 --   closed AFTER the signature only the office opens again — a salesman gets null — and always by a new link.
 -- Rule 18: revoke from public, anon, then the explicit grant. Tests: core_rls.sql T802.
@@ -30,12 +31,14 @@ begin
   if v_token is not null then return v_token; end if;
   v_token := encode(extensions.gen_random_bytes(24), 'hex');
   insert into app.estimate_tokens (token, estimate_id, company_id) values (v_token, e.id, e.company_id);
-  -- a link revoked before the signature: the mark would keep the page closed (app.estimate_link_open)
+  -- a guard: no door signs an estimate whose link is revoked, but a mark left would keep the page closed (app.estimate_link_open)
   if e.link_revoked_at is not null then
     perform set_config('app.signing_estimate', e.id::text, true);
     update public.estimates set link_revoked_at = null where id = e.id;
     perform set_config('app.signing_estimate', '', true);
   end if;
+  insert into public.activities (company_id, subject_type, subject_id, kind, body, meta)
+  values (e.company_id, 'estimate', e.id, 'edited', 'signed copy link', jsonb_build_object('action', 'signed_copy_link'));
   return v_token;
 end;
 $$;
@@ -44,7 +47,7 @@ grant execute on function public.signed_estimate_link(uuid, uuid) to authenticat
 
 create function public.signed_change_order_link(p_id uuid, p_customer_id uuid)
 returns text language plpgsql security definer set search_path = '' as $$
-declare co public.change_orders; j public.jobs; v_token text;
+declare co public.change_orders; j public.jobs; v_token text; v_signed timestamptz;
 begin
   if auth.uid() is null then raise exception 'change order: sign in' using errcode = '42501'; end if;
   select * into co from public.change_orders where id = p_id;
@@ -61,19 +64,22 @@ begin
   if p_customer_id is null or j.customer_id is null or j.customer_id not in (select app.merged_chain(p_customer_id)) then
     raise exception 'change order: the job has another client now' using errcode = '22023', hint = 'change_order_client_changed';
   end if;
-  if j.deleted_at is not null or j.status = 'cancelled' or co.status <> 'approved'
-     or not exists (select 1 from public.change_order_approvals a
-                     where a.change_order_id = co.id and a.company_id = co.company_id and a.decision = 'approved' and a.signature_svg is not null) then
+  -- when the client signed — not approved_at: the office's «yes» by word may be earlier, the signature added after it
+  select min(a.signed_at) into v_signed from public.change_order_approvals a
+   where a.change_order_id = co.id and a.company_id = co.company_id and a.decision = 'approved' and a.signature_svg is not null;
+  if j.deleted_at is not null or j.status = 'cancelled' or co.status <> 'approved' or v_signed is null then
     return null;
   end if;
   v_token := app.change_order_live_token(co.id);
   if v_token is not null then return v_token; end if;
   if not app.has_role(co.company_id, array['owner', 'admin', 'office'])
-     and exists (select 1 from app.change_order_tokens k where k.change_order_id = co.id and k.revoked_at >= co.approved_at) then
+     and exists (select 1 from app.change_order_tokens k where k.change_order_id = co.id and k.revoked_at >= v_signed) then
     return null;
   end if;
   v_token := encode(extensions.gen_random_bytes(24), 'hex');
   insert into app.change_order_tokens (token, change_order_id, company_id) values (v_token, co.id, co.company_id);
+  insert into public.activities (company_id, subject_type, subject_id, kind, body, meta)
+  values (co.company_id, 'job', j.id, 'edited', 'change_order_copy_link', jsonb_build_object('change_order_id', co.id, 'number', co.number));
   return v_token;
 end;
 $$;
