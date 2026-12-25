@@ -110,7 +110,7 @@ export default function EstimateBuilderScreen() {
   return <EstimateBuilder key={key} drafts={drafts} />;
 }
 
-type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its place («Изменить Better») */ option?: string };
+type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string };
 
 function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDrafts> }) {
   // #2381 review 4: while an editor is open it owns the drafts list — a draft put back by an undo waits until it closes
@@ -214,8 +214,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         : withNewTerms(draft?.doc ?? fromTpl?.doc ?? newDoc(db.company?.estimate.depositBps), draft?.customerId ?? params.customerId),
   );
   const [title, setTitle] = useState(fromEdit ? fromEdit.title : existing?.doc ? existing.title : draft?.title ?? tplEdit?.name ?? given?.name ?? "");
-  // «Изменить Better» of the send sheet opens on that variant (`option` — its place)
-  const [cur, setCur] = useState(() => (doc.options[Number(params.option)] ? Number(params.option) : Math.max(0, doc.options.findIndex((o) => o.recommended))));
+  // «Изменить Better» of the send sheet opens on that variant (`option` — its id: an unsaved edit may have deleted one before it)
+  const [cur, setCur] = useState(() => {
+    const asked = doc.options.findIndex((o) => o.id === params.option);
+    return asked >= 0 ? asked : Math.max(0, doc.options.findIndex((o) => o.recommended));
+  });
   /** «Добавить вариант» was pressed: the variants scroll into view */
   const [varAdded, setVarAdded] = useState(0);
   // the open row of the list (DS §8.3: one open; it closes and keeps what is typed when another opens, «Новая позиция»,
