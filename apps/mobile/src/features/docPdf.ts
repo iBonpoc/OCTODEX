@@ -316,7 +316,8 @@ export function signedChangeOrderHtml(d: ChangeOrderPortalData, copy: ChangeOrde
       amountCents: d.amountCents,
       taxCents: d.taxCents,
       estimateNumber: d.estimateNumber,
-      how: t("doc.signedBy", { date: day, name: copy.signerName }),
+      // the day is in the header and by the drawing — not here too (DS §19.2б)
+      how: t("doc.co.signedBy", { name: copy.signerName }),
       who: parties([[t("doc.billTo"), esc(copy.signerName)], ...(place ? ([[t("doc.job"), place]] as [string, string][]) : [])]),
       jobTotal,
       end,
@@ -386,7 +387,7 @@ function jobTotalBlock(v: JobTotalView | null, t: ReturnType<typeof tFor>, asOf?
   if (!v) return "";
   const money = docMoney;
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
-  const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : {}) }));
+  const rows = v.rows.map((r) => ({ label: r.label, value: r.kind === "co" || r.kind === "this" ? signed(r.cents) : money(r.cents), ...(r.kind === "total" ? { grand: true } : { nw: true }) }));
   const pay = v.pay
     ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
       // #5093, #5161: what became of the credit, then what is left (waiting — «if you approve», as the total above it): the card's lines

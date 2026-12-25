@@ -260,9 +260,9 @@ export function sheetTable({ cols, head, rows, num, numCols, cls }: { cols: stri
   const thead = head.some(Boolean) ? `<thead><tr>${th}</tr></thead>` : "";
   return `<table class="t${cls ? ` ${cls}` : ""}"><colgroup>${cols.map((c) => (c ? `<col class="${c}">` : "<col>")).join("")}</colgroup>${thead}<tbody>${tr}</tbody></table>`;
 }
-/** 5 · totals on the right: label and figure; the last `grand` — bigger, a line above */
-export function sumsList(rows: { label: string; value: string; grand?: boolean }[], left = ""): string {
-  const dl = rows.map((r) => `<dt${r.grand ? ` class="g"` : ""}>${esc(r.label)}</dt><dd${r.grand ? ` class="g"` : ""}>${esc(r.value)}</dd>`).join("");
+/** 5 · totals on the right: label and figure; the last `grand` — bigger, a line above; `nw` — the document number at the end of the label never breaks at its hyphen */
+export function sumsList(rows: { label: string; value: string; grand?: boolean; nw?: boolean }[], left = ""): string {
+  const dl = rows.map((r) => `<dt${r.grand ? ` class="g"` : ""}>${r.nw ? esc(r.label).replace(/\S+-\S+$/, `<span class="nw">$&</span>`) : esc(r.label)}</dt><dd${r.grand ? ` class="g"` : ""}>${esc(r.value)}</dd>`).join("");
   return `<div class="sums"><div>${left}</div><dl>${dl}</dl></div>`;
 }
 /** 6 · how to pay: the QR of the pay link on the left (only when there is a link), every other way as a row on the right */

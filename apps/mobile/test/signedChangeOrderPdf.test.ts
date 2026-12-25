@@ -36,8 +36,9 @@ describe("unit:signedChangeOrderPdf", () => {
     const h = pdf();
     expect(h).toContain("<svg viewBox=\"0 0 400 160\"");
     // 04:30 UTC on the 10th is still the 9th in New York
-    expect(h).toContain("Signed 12/09/2026 by Ann &lt;b&gt;Client&lt;/b&gt;");
+    expect(h).toContain("Signed by Ann &lt;b&gt;Client&lt;/b&gt;");
     expect(h).toMatch(/>12\/09\/2026<.*Electronic signature<.*Date · 11:30\sPM</);
+    expect(h).toContain("Signed 12/09/2026");
     expect(h).not.toContain("12/05/2026");
     expect(h).not.toContain("<b>Client</b>");
     expect(h).not.toContain("12/10/2026");
@@ -54,7 +55,7 @@ describe("unit:signedChangeOrderPdf", () => {
   });
   it("слова согласия — только те, что сохранил сервер; иначе лишь то, что согласие дано; не дано — ни слова", () => {
     expect(pdf({ signature: { ...signature, consent_text: "I agree & sign\nPaper copy from Acme" } })).toContain("I agree &amp; sign\nPaper copy from Acme");
-    expect(pdf()).toContain("The client agreed to sign electronically.");
+    expect(pdf()).toContain("You agreed to sign electronically.");
     expect(pdf()).not.toContain(tFor("en")("portal.consent"));
     expect(pdf({ signature: { ...signature, esign_consent: false } })).not.toContain("agreed to sign electronically");
   });
