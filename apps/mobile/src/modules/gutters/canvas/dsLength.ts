@@ -29,3 +29,8 @@ export function dsLengthLine(ds: Pick<DsAttrs, "story" | "heightIn" | "bottom">,
   const stories = dsStoriesDown(ds, dsStoryOf(ds, runStory));
   return { own: false, ft: r1((stories * rules.storyHeightIn) / 12), stories, orderFt, noRoof: rules.dsPerStory && roofFromFirst(ds, runStory) };
 }
+
+/** the feet said beside a downspout on the drawing («D5 · 20′»): the estimate's own (`orderFt`), so the drawing and the estimate never say two
+ *  numbers. 0 — not said: one that only comes off (itself or with its gutter), an outlet only (no pipe), a Rain Chain (its length is not this rule's), an estimate sent before 10 ft a storey */
+export const dsLabelFt = (ds: Pick<DsAttrs, "story" | "heightIn" | "bottom"> & { outletOnly?: boolean; chain?: boolean; install?: boolean }, run: { story?: unknown; install?: boolean }, over?: GutterRulesOverride): number =>
+  ds.outletOnly || ds.chain || ds.install === false || run.install === false ? 0 : dsLengthLine(ds, Number(run.story) || 1, over).orderFt;

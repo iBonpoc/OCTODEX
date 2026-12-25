@@ -50,9 +50,19 @@ describe("the mark of a downspout by its kind (#4157)", () => {
     d.forEach((v, i) => (i % 2 ? expect(v).toBeLessThan(10) : expect(v).toBeGreaterThan(10)));
     expect(Math.max(...d)).toBeLessThanOrEqual(10.81);
   });
+  it("made wider for its length (#5149): the same mark, its ends moved apart — every kind, inside its box; none — as it was", () => {
+    for (const k of ["rectPlain", "rectRibbed", "roundPlain", "roundRibbed"] as const) for (const along of [false, true]) {
+      expect(dsMarkPath(k, 100, 50, 10, along, [0, 0])).toBe(dsMarkPath(k, 100, 50, 10, along));
+      expect(dsMarkPath(k, 100, 50, 10, along, [5, 30])).not.toMatch(/NaN|undefined/);
+    }
+    expect(dsMarkPath("roundPlain", 100, 50, 10, false, [5, 30])).toBe("M95 40H130a10 10 0 0 1 0 20H95a10 10 0 0 1 0 -20Z");
+    expect(dsMarkPath("rectPlain", 100, 50, 10, false, [0, 30])).toMatch(/H136\.65Q139\.5 /);
+    const xs = [...dsMarkPath("roundRibbed", 100, 50, 10, false, [5, 30]).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => +m[1]!);
+    expect([Math.min(...xs) < 86, Math.max(...xs) > 139, xs.length]).toEqual([true, true, TEETH * 2 + 2]);
+  });
   it("С3. the canvas draws the mark by the scene's kind, findable by id `ds-<id>`; the PDF drawing marks the kind as well", () => {
     const painter = src("src/modules/gutters/canvas/SvgPainter.tsx");
-    expect(painter).toContain("dsMarkPath(d.kind, x, y, r, d.alongX)");
+    expect(painter).toContain("dsMarkPath(d.kind, x, y, r, d.alongX, p?.more)");
     expect(painter).toMatch(/id=\{`ds-\$\{d\.id\}`\}/);
     const scene = src("src/modules/gutters/canvas/scene.ts");
     expect(scene).toContain("kind: dsMarkKind(s.shape, s.dsStyle, s.chain)");

@@ -38,7 +38,7 @@ exports.run = async (h) => {
   };
   await open();
   await tid("draw-next-press").waitFor({ timeout: 3000 });
-  h.expect(/^\d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the gutters' feet");
+  h.expect(/^gutter \d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the gutters' feet");
   // the reader hears what each zone does: the figures — the review, the «＋» — the tool
   h.expect(/просмотр/i.test((await tid("draw-summary").getAttribute("aria-label")) || ""), "the figures say «открыть просмотр замера»");
   h.expect((await tid("draw-next-press").getAttribute("aria-label")) === "Поставить downspout", "the «＋» cell says «Поставить downspout»");

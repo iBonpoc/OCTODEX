@@ -18,7 +18,7 @@ import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P
 const attrs = { profile: "k" as const, size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden" as const };
 const run = (id: string, a: P, b: P, over: Partial<DrawnRun["attrs"]> = {}): DrawnRun => ({ id, a, b, attrs: { ...attrs, ...over } });
 const ds = (id: string, runId: string, atIn: number, extra: Partial<DrawnDownspout> = {}): DrawnDownspout => ({ ...DEFAULT_DS_ATTRS, id, runId, atIn, ...extra }) as DrawnDownspout;
-/** Gutter № 1 on the 2nd storey with Outlet № 1 at 20 ft, over Gutter № 2 (1st storey, 6″) */
+/** Gutter № 1 on the 2nd storey with Outlet O1 at 20 ft, over Gutter № 2 (1st storey, 6″) */
 const drawing = (outlet: Partial<DrawnDownspout> = {}, lower: Partial<DrawnRun["attrs"]> = {}): Drawing => ({
   runs: [run("up", [0, 0], [360, 0], { story: 2 }), run("low", [0, 120], [480, 120], { size: "6", ...lower })],
   downspouts: [ds("p1", "up", 0), ds("o1", "up", 240, { outletOnly: true, ...outlet }), ds("p2", "low", 0)],
