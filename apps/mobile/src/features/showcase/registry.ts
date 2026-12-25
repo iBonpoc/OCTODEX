@@ -126,6 +126,7 @@ export const UI_NOT_SHOWN: Record<string, string> = {
   "ScreenScrollCtx": "context that lets a form scroll its screen to a wrong field; nothing to see",
   "FieldAnchor": "the place of a required field the screen draws itself (the scroll goes to it); nothing to see — its frame and words are FieldError / Anchored",
   "Scrim": "the dim layer of a sheet; seen in the sheet sample",
+  "FitText": "the one-line fit inside MainStep (the total) and GroupHead (a group's word beside its sum, #5381); seen in their samples",
 };
 
 /**

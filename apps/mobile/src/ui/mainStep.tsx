@@ -280,8 +280,9 @@ function TotalPart({ total, onNeed }: { total: MainStepTotal; onNeed?: (need: nu
 /**
  * One line, the same on every platform (as `FitTitle`; no `adjustsFontSizeToFit` — the web has none): its natural width is measured
  * once (`onNat`), then it is drawn scaled from its left into the room it has, down to `floor` (the sum: 22 → 18; the caption: 1).
+ * `wrapPast` (#5381, a group's title beside its sum): words that do not fit even at `floor` wrap in 2 lines instead of being cut.
  */
-function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void }) {
+export function FitText({ v, tone, text, floor, testID, onNat, wrapPast }: { v: "title" | "heading" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void; wrapPast?: boolean }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   const fontScale = useFontScale();
@@ -293,27 +294,36 @@ function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "captio
   const room = roomFor(fit, boxW);
   const s = fitScale(nat, room, floor);
   const measuring = nat <= 0;
+  const wraps = !!wrapPast && nat > 0 && room > 0 && room < nat * floor - 0.5;
   return (
     // #3004: the measuring layer (ten thousand wide) is clipped here, or the page scrolls sideways (the editor's «Итого · налог» on 390)
     <View testID={testID} onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })} style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%", overflow: "hidden" }}>
-      {/* the line's height (a space: no second copy of the words for the tests and the screen reader) */}
-      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
-        <T v={v}> </T>
-      </View>
-      <View
-        pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, alignItems: "flex-start", width: measuring ? 10000 : s < 1 ? room / s : 10000, transform: [{ scale: s }], transformOrigin: "left center" }}
-      >
-        <View
-          key={key}
-          onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setMeasured({ key, w }); onNat?.(w); } : undefined}
-          style={{ maxWidth: "100%" }}
-        >
-          <T v={v} tone={tone} numberOfLines={1} tabular>
-            {text}
-          </T>
-        </View>
-      </View>
+      {wraps ? (
+        <T v={v} tone={tone} numberOfLines={2} tabular>
+          {text}
+        </T>
+      ) : (
+        <>
+          {/* the line's height (a space: no second copy of the words for the tests and the screen reader) */}
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
+            <T v={v}> </T>
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0, alignItems: "flex-start", width: measuring ? 10000 : s < 1 ? room / s : 10000, transform: [{ scale: s }], transformOrigin: "left center" }}
+          >
+            <View
+              key={key}
+              onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setMeasured({ key, w }); onNat?.(w); } : undefined}
+              style={{ maxWidth: "100%" }}
+            >
+              <T v={v} tone={tone} numberOfLines={1} tabular>
+                {text}
+              </T>
+            </View>
+          </View>
+        </>
+      )}
     </View>
   );
 }
