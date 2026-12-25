@@ -421,7 +421,9 @@ export function clearedCosts(x: EstimateTemplate, doc: EstimateDoc, costsVisible
 
 /** the template's doc for editing in the builder: its own ids; costs into the lines for who sees them */
 export function templateForEdit(x: EstimateTemplate, costsVisible: boolean): EstimateDoc {
-  const doc = JSON.parse(JSON.stringify(x.doc)) as EstimateDoc;
+  const kept = JSON.parse(JSON.stringify(x.doc)) as EstimateDoc;
+  // #5154: a template has no tax of its own (`fromTemplate`) — its editor neither shows nor counts one an older template kept
+  const doc: EstimateDoc = { ...kept, settings: { ...kept.settings, tax: { ...DEFAULT_TAX, groups: { ...DEFAULT_TAX.groups } } } };
   if (!costsVisible || !x.costs) return doc;
   return { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (x.costs![l.id] !== undefined ? { ...l, unitCostCents: x.costs![l.id] } : l)) })) };
 }
