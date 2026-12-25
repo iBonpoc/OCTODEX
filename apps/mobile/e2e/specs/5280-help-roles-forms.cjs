@@ -1,5 +1,5 @@
 /**
- * e2e 5280 (PR 1–2; DS Б7, rule 33) — «?» says only what the role sees; the forms of the order path and the every-day screens have a «?».
+ * e2e 5280 (PR 1–4; DS Б7, rule 33) — «?» says only what the role sees; the forms of the order path, the every-day and the settings screens, the cards and lists have a «?».
  * Technician: «Работы» — no profit, expenses or sums. Director: the full text. Each form: «?» opens a text, the form stays.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -50,6 +50,33 @@ exports.run = async (h) => {
   await check("/figures/leads?period=month", /^Здесь то, что стоит за цифрой/, "help-figures");
   await check("/help", /^Здесь можно написать нам/, "help-help");
 
+  // PR 3: the settings screens (the profile keeps its own «?»)
+  await check("/settings/profile", /^Здесь ваше имя/, "help-profile");
+  await check("/settings/delete-account", /^Здесь можно навсегда удалить/, "help-delete-account");
+  await check("/company/checklists", /^Чек-лист — это список/, "help-checklists");
+  await check("/company/checklist/new", /^Это один шаблон чек-листа/, "help-checklist");
+  await check("/company/intake", /^Здесь приём заявок/, "help-intake");
+  await check("/company/leads", /^Здесь решают, кому достаются/, "help-leads-who");
+  await check("/company/schedule", /^Здесь часы работы компании/, "help-schedule");
+  await check("/company/modules", /^Модуль — это дополнение/, "help-modules");
+  await check("/company/modules/gutters", /^Здесь один модуль/, "help-module");
+
+  // PR 4: cards and lists (the credit note — one waiting for a choice, put into the demo's data)
+  await check("/catalog/cat-bracket", /^Здесь одна позиция каталога/, "help-catalog-item");
+  await check("/client/files/c1", /^Здесь фото с выездов этого клиента/, "help-client-files");
+  await check("/client/import", /^Здесь переносят клиентов/, "help-client-import");
+  await check("/client/imports", /^Здесь прошлые загрузки/, "help-client-imports");
+  await check("/suppliers/sup-hd", /^Здесь один поставщик/, "help-supplier");
+  await check("/reports/owed", /^Здесь один отчёт/, "help-report");
+  const KEY = "octo.db.v5";
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  raw.db.creditNotes = [{ id: "cn-5280", number: "CN-0080", customerId: "c1", jobId: "j1", amountCents: 5000, taxCents: 0, refundedCents: 0, appliedCents: 0, autoCredit: false, status: "open", createdAt: new Date().toISOString() }];
+  await h.seed(KEY, raw);
+  await check("/credit-note/cn-5280", /^Здесь деньги, которые после уменьшения заказа/, "help-credit-note");
+  // Gutters puts its own «?»
+  await check("/module/gutters/start?customer=none", /^Здесь выбирают адрес для замера gutter/, "help-gutters-start");
+  await check("/module/gutters/settings-more", /^Здесь один раздел настроек Gutters/, "help-gutters-settings-page");
+
   await h.seed("octo.role.v1", "tech");
   await h.go("/jobs");
   await openHelp();
@@ -59,4 +86,5 @@ exports.run = async (h) => {
   await h.shot("help-jobs-tech");
   await check("/search", /^Здесь поиск по вашим клиентам/, "help-search-tech");
   await check("/notifications", /^Этот список пока только для офиса/, "help-notifications-tech");
+  await check("/settings/delete-account", /^Здесь можно навсегда удалить/, "help-delete-account-tech");
 };
