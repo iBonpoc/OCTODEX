@@ -177,7 +177,8 @@ export function Press({
       {...rest}
       disabled={disabled}
       style={containerStyle}
-      hitSlop={slop}
+      // no `visibleHeight` — the caller's own zone, if it has one (#5305: the sides of the card's bar)
+      hitSlop={slop ?? rest.hitSlop}
       onPressIn={(e) => {
         if (!reduce) s.value = withTiming(motion.pressScale, { duration: motion.durPress });
         rest.onPressIn?.(e);
