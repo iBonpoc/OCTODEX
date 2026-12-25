@@ -1,3 +1,4 @@
+import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Platform, View } from "react-native";
@@ -10,7 +11,7 @@ import { canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } f
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, estimateTitle, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -21,15 +22,16 @@ import { swipeHintDue, useSwipeHint } from "@/features/estimate/swipeHint";
 import { SortableList, type DropResult } from "@/features/SortableList";
 import { withLooseTarget, type Drop } from "@/features/sortable";
 import { swipes } from "@/features/estimate/swipeState";
-import { SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
+import { LooseHeader, SectionHeader, type SectionAction, type SectionApi } from "@/features/estimate/SectionHeader";
 import { OptionsCard } from "@/features/estimate/OptionsCard";
+import { ClientView } from "@/features/estimate/ClientView";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
 import { ownProfit } from "@/features/estimate/ownProfit";
 import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
 import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
-import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
+import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
 import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
@@ -91,7 +93,9 @@ export default function EstimateBuilderScreen() {
   const key = draftsKey(mode === "cloud", auth.company?.companyId, auth.userId);
   const drafts = useEstimateDrafts(key ?? `${"octo.drafts.v1."}unknown`);
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
-  if (id && db.estimates.some((e) => e.id === id) && !canSeeEstimate(db, { role, mode, me: db.me }, id))
+  // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
+  const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
+  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me })))
     return (
       <Screen title={t("ue.newTitle")}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
@@ -166,7 +170,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // §12 №10: the builder edits a template's lines (no client; «Сохранить шаблон») — the director and the office only
   // fixed when the screen opens: a template archived meanwhile (a sync) must not turn this into a new estimate (security check №2)
   const [tplEdit] = useState(() => (!existing && !given && params.editTemplate && canEditEstimateTemplates(store.role) ? templates.find((x) => x.id === params.editTemplate) : undefined));
-  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module) : null));
+  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices) : null));
   const [templateId, setTemplateId] = useState<string | undefined>(draft ? draft.templateId : given?.id);
   const [checkPrice, setCheckPrice] = useState<string[]>(draft?.checkPrice ?? fromTpl?.checkPrice ?? []);
   // lines that were hidden and came priced (a template line took the catalog price): shown to the client again — the mark stays until the row is opened
@@ -316,7 +320,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // typed before stay (DS §8.13 «набранное не теряется»; code review: the empty editor replaced them)
     if (x && (inEditor || hasContent(doc))) return void addTemplate(x, hasContent(doc));
     if (x) {
-      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module);
+      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
       const ci = Math.max(0, r.doc.options.findIndex((o) => o.recommended));
       // the estimate's Terms stay: a template never carries them (spec 40 §7)
       setDoc(doc.terms !== undefined ? { ...r.doc, terms: doc.terms } : r.doc);
@@ -887,7 +891,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
    * number; «Добавлено позиций: N · Вернуть» takes out only what came (the edits since stay); «Кол-во» of the first that came
    */
   const addTemplate = (x: EstimateTemplate, typed: boolean) => {
-    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module);
+    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices);
     const a = appendTemplate(doc, r.doc, cur);
     const before = doc.options.length;
     setDoc(a.doc);
@@ -928,7 +932,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   const setRecommended = (id: string, on: boolean) => setDoc((d) => ({ ...d, options: recommend(d.options, id, on) }));
   const renameOption = (id: string, name: string) => setDoc((d) => ({ ...d, options: d.options.map((o) => (o.id === id ? { ...o, name } : o)) }));
-  /** «Экран для клиента» (DS §8.3): cost, profit, the spend of hidden lines and «Только для вас» go from the screen */
+  /** «Как увидит клиент» is open (#5146: the client's page full screen, features/estimate/ClientView); under it nothing of ours is drawn */
   const [clientScreen, setClientScreen] = useState(false);
   /** «Итого ˅» of the phone's panel: open or folded (the screen's own state, not remembered) */
   // #2387 С2 — the lead's call (22.11: «А, капсула», as the founder chose in q72): scrolled down, «Итого» folds into the capsule;
@@ -960,7 +964,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** #5146: «Далее» in the last field to fill of a line that line opened — the next one */
   latest.current.toNextProblem = (id: string) => goProblem(queue.filter((x) => x.lineId !== id));
   const ifAllRows = totalsRows({ totals, allOptional }).filter((r) => r.key === "ifAll");
-  // «Только для вас» (#5146): counted only for who sees costs, never on «Экран для клиента»; the sections as they are shown (`layoutOpt`)
+  // «Только для вас» (#5146): counted only for who sees costs, never under «Как увидит клиент»; the sections as they are shown (`layoutOpt`)
   const own = ownProfit({ option: layoutOpt, settings: counted.settings, show: seeCosts && !clientScreen, title: secTitle, loose: t("est.sec.loose") });
   const toggleClientScreen = (on: boolean) => {
     setClientScreen(on);
@@ -1134,7 +1138,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const was = drafts.list.find((x) => x.ctx === ctx);
     // Р8: the copy is a NEW estimate — the company's Terms in its client's language (termsForNew), not the signed one's
     const doc2: EstimateDoc = { ...clean, terms: store.estimateTerms({ customerId: cust.id }).text };
-    const undo = store.saveEstimate({ id, customerId: cust.id, propertyId: prop.id, doc: doc2, title: title.trim() || estimateTitle(doc2, t("ue.title")) });
+    const undo = store.saveEstimate({ id, customerId: cust.id, propertyId: prop.id, doc: doc2, title: titleToSave(title, doc2, t("ue.title"), existing?.doc) });
     if (undo === NO_UNDO) return void toast.show(t("k1.refused"));
     dropDraft();
     // the editor is closed by the time «Отменить» is pressed: the edit goes back to the device straight (not through this screen's list)
@@ -1189,16 +1193,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (send) return "go";
     const loss = lossCheck(clean, seeCosts);
     if (!loss || !lossGrew(existing?.doc ? lossCheck(existing.doc, seeCosts) : null, loss)) return "go";
-    // #5146: the client looks at this screen — not a word and not a figure of the loss: first out of the mode, then the usual question
-    if (clientScreen) {
-      const out = await ask({
-        title: t("est5146.exit.q"),
-        actions: [{ key: "back", label: t("k1.back"), tone: "cancel", testID: "est-client-exit-back" }, { key: "exit", label: t("est5146.exit.go"), tone: "primary", testID: "est-client-exit-go" }],
-        testID: "est-client-exit-ask",
-      });
-      if (out !== "exit") return "stop";
-      toggleClientScreen(false);
-    }
     const k = await ask({
       title: t("est.loss.saveQ"),
       text: lossWords(loss, t, docMoney),
@@ -1293,7 +1287,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             id: estimateId, customerId: made?.customerId ?? customer.id, propertyId: made?.propertyId ?? property.id, doc: clean, leadId: params.leadId, templateId,
             // #795: the version this edit began from (none for a new estimate — then the store has none either)
             ...(existing ? { base: baseOfSave({ base: baseServer, mark: baseSavedAt, live: existing, mine: gate === "mine" }) ?? null, ...(clientFrom ? { clientFrom } : {}) } : {}),
-            title: title.trim() || estimateTitle(clean, t("ue.title")),
+            title: titleToSave(title, clean, t("ue.title"), existing?.doc),
           });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
     if (undo === NO_UNDO) {
@@ -1540,7 +1534,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     ...(option.lines.length ? [{ key: "rows", label: t("proto.est.rowsFull"), icon: "list" as const, selected: rowLook === "full", testID: "est-row-view" }] : []),
     // #4499 (#4414 «А»): changing the client — a draft with a client chosen; the row itself opens the client's card
     ...(customer && !clientLocked && !tplEdit ? [{ key: "changeClient", label: t("est.client.change"), icon: "user" as const, testID: "est-change-client" }] : []),
-    { key: "client", label: t("est.client.on"), icon: "eye" as const, selected: clientScreen, testID: "est-menu-client" },
+    { key: "client", label: t("est.client.on"), icon: "eye" as const, testID: "est-menu-client" },
     // #2935: the bar holds «Итого · Готово · Отправить» — «Отменить» (only with edits, #2381) is the last item here, after a line (round 2 Ж3; not red: it asks, nothing is lost without the answer)
     ...(bar.cancel === "more" ? [{ key: "cancel", label: t("k1.cancel"), icon: "undo" as const, group: true, testID: "k1-cancel" }] : []),
   ];
@@ -1550,7 +1544,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     else if (k === "rows") setRowLook(rowLook === "full" ? "brief" : "full");
     else if (k === "changeClient") setClientPicker(true);
     else if (k === "option") addOption();
-    else toggleClientScreen(!clientScreen);
+    else setClientScreen(true);
   };
 
   return (
@@ -1580,11 +1574,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       footer={barShown && stepRow ? stepRow : undefined}
     >
       <RevealOnTick tick={revealTick} target={missing === "client" ? clientRef : linesRef} />
-      {clientScreen ? (
-        <View testID="est-client-off" style={{ alignSelf: "flex-start" }}>
-          <Button label={t("est.client.off")} icon="eye" variant="secondary" onPress={() => toggleClientScreen(false)} />
-        </View>
-      ) : null}
+      <ClientView visible={clientScreen} estimateId={estimateId} existing={existing} doc={doc} title={title} customer={customer} property={property} leadId={leadOf} onClose={() => setClientScreen(false)} />
       {/* #2363 F33: no line over the estimate that pushes everything down — the header line says «изменена после отправки» */}
       {/* #2381: the phone refused to keep the edits (full storage) — said, with the way out («Готово» saves them) */}
       {drafts.writeFailed ? (
@@ -1661,7 +1651,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <View testID="ue-title">
             {/* the label over the field (LAYOUT-RULES «Редактор»): «Название» */}
             <Labeled label={tplEdit ? t("est.tpl.name") : t("proto.est.titleLabel")}>
-              <TextField plate type="title" value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
+              <TextField plate type="title" required={!!tplEdit} value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
             </Labeled>
           </View>
 
@@ -1750,9 +1740,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               ) : r.type === "unsectioned" ? (
                 <View key="unsectioned" testID="est-sec-loose" style={hasGroups && i > 0 ? { paddingTop: space[3] } : undefined}>
                   {i > 0 && !hasGroups ? <Divider /> : null}
-                  <T v="caption" tone="mut" w="semibold">
-                    {t("est.sec.loose")}
-                  </T>
+                  <LooseHeader canName={!signed && canAddSection(option) && looseOwnLines(option).length > 0} onName={(title) => setOption((o) => nameLoose(o, title))} />
                 </View>
               ) : (
                 <View key={r.line.id} style={{ paddingLeft: r.depth === 1 ? space[4] : 0 }}>
@@ -2055,7 +2043,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               {pickOnly && i === 0 ? null : <Divider />}
               <ListRow
                 title={x.name}
-                subtitle={`${t("est.tpl.options", { n: x.doc.options.length })} · ${t("est.tpl.from", { sum: money(templateFromCents(x.doc, db.catalog)) })}`}
+                // #5146: no sum of the company's prices for the technician
+                subtitle={[t("est.tpl.options", { n: x.doc.options.length }), hidesPrices(store.role) || x.hiddenPrices ? null : t("est.tpl.from", { sum: money(templateFromCents(x.doc, db.catalog)) })].filter(Boolean).join(" · ")}
                 left={<Icon name="doc" />}
                 onPress={() => start(x)}
               />

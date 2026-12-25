@@ -42,8 +42,8 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
 /** half steps (foundation.css --space-hair / --space-tight): label↔value inside a tile, gap in a chip */
 export const spaceHalf = { hair: 2, tight: 6 } as const;
 /** the rhythm of a screen (DS §12.12, founder 21.11): the screen's side padding 16, between cards 8, inside a card 16 (its rows 12),
- *  between blocks 20, a block's title → its content 10 */
-export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 20, headGap: 10 } as const;
+ *  between blocks 12, a block's title → its content 8 (#5113: less than between blocks, so a title stays with its own block) */
+export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 12, headGap: 8 } as const;
 
 /** #4694, #4710 (founder 18–19.12.2026: «одна форма», «весь дизайн в токенах по ролям, меняется в одном месте»): a corner is the
  *  token of its ROLE, never a number, a pill or a height / 2 in a component — the shape changes here, once. One radius per role,

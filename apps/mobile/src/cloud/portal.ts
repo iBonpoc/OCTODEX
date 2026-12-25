@@ -5,6 +5,7 @@
  */
 import { addressRest, joinAddress } from "@/features/addressLine";
 import { contractParts } from "@/features/changeOrder/contractParts";
+import { jobCreditCents } from "@/features/contractKind";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { clientDoc } from "@/features/estimateDoc";
 import { termsByLangFrom, termsForClient } from "@/features/estimateTerms";
@@ -45,7 +46,12 @@ export interface PortalData {
   invoices: { id: string; number?: string; title?: string; kind: string; totalCents: number; paidCents: number; dueDate?: string; pendingCents: number }[];
   /** #3852 (spec 82 §14.4): the job's sum and the approved change orders in it, by number — the server's
    *  portal_estimate.contract_total / change_orders (20261117970000); absent before the job, or without a change order */
-  contract?: { totalCents: number; changeOrders: { seq?: number; number?: string; cents: number }[] };
+  contract?: {
+    totalCents: number;
+    changeOrders: { seq?: number; number?: string; cents: number }[];
+    /** #5161: Σ the job's credit notes (portal_estimate.credit_notes_total, #5139) — absent when there are none or the server is older */
+    creditCents?: number;
+  };
   /** the client's language for this page and its PDF (rule 7); from the server: portal_estimate.doc_language */
   lang: DocLang;
   /** #1304: the «Terms & conditions» the client reads above the signature — the estimate's own text, or (an estimate made
@@ -78,6 +84,7 @@ type Raw = {
   invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string }[];
   contract_total?: number | null;
   change_orders?: { seq?: number; number?: string; cents: number }[] | null;
+  credit_notes_total?: number | null;
   doc_language?: string;
   simulated_pay?: boolean;
   online_pay?: boolean;
@@ -88,10 +95,15 @@ type Raw = {
 };
 
 /** #3852: only a job with an approved change order shows its parts; a bad row (no sum) is left out, never a crash */
-export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders">): PortalData["contract"] {
+export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" | "credit_notes_total">): PortalData["contract"] {
   const cos = Array.isArray(r.change_orders) ? r.change_orders.filter((c) => c && Number.isFinite(Number(c.cents))) : [];
   if (r.contract_total == null || !Number.isFinite(Number(r.contract_total)) || !cos.length) return undefined;
-  return { totalCents: Number(r.contract_total), changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents) })) };
+  const credit = r.credit_notes_total;
+  return {
+    totalCents: Number(r.contract_total),
+    changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents) })),
+    ...(typeof credit === "number" && Number.isSafeInteger(credit) && credit > 0 ? { creditCents: credit } : {}),
+  };
 }
 
 export function fromRaw(r: Raw): PortalData {
@@ -196,7 +208,8 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
       const job = db.jobs.find((x) => x.estimateId === e.id && !x.cancelledAt);
       const parts = job ? contractParts(db, job.id) : [];
       const cos = parts.flatMap((p) => (p.kind === "co" ? [{ seq: p.seq, number: p.number, cents: p.cents }] : []));
-      return job && cos.length ? { totalCents: job.amountCents, changeOrders: cos } : undefined;
+      const credit = job ? jobCreditCents(db, job.id) : 0;
+      return job && cos.length ? { totalCents: job.amountCents, changeOrders: cos, ...(credit > 0 ? { creditCents: credit } : {}) } : undefined;
     })(),
     invoices: (() => {
       const job = db.jobs.find((x) => x.estimateId === e.id);

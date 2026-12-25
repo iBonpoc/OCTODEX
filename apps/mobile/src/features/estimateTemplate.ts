@@ -4,9 +4,10 @@
  * (current catalog, else the template's) and never sums anything itself.
  */
 import { DEFAULT_TAX, parseQty, sectionIdOk, type CustomLine, type CustomOption } from "@octo/estimating-engine";
-import type { CatalogItem, EstimateDoc, EstimateTemplate } from "@/data/types";
+import type { CatalogItem, DB, Estimate, EstimateDoc, EstimateTemplate } from "@/data/types";
 import type { DictKey } from "@/i18n";
-import type { StarterEstimate } from "@/modules/registry";
+import { madeUpCostOf, type StarterEstimate } from "@/modules/registry";
+import { keepCosts } from "./access";
 import { catalogMatch, propertyCount } from "./catalogMatch";
 import { canEditTemplates, stableUuid } from "./checklist";
 import { MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
@@ -62,6 +63,24 @@ export function toTemplateDoc(doc: EstimateDoc, costsVisible: boolean, taxExempt
     settings: taxExempt ? { ...doc.settings, tax: DEFAULT_TAX } : { ...doc.settings },
     ...(doc.note ? { note: Array.from(doc.note).slice(0, 5000).join("") } : {}),
   };
+}
+
+/**
+ * «Сохранить как шаблон» of an estimate, as the screen saves it. #1837: the costs the phone holds go along unless the server said «no» (a
+ * write, not a view). #5288: a cost a module's older build made up stays behind — a sent estimate still holds it (it is never rewritten).
+ */
+export function templateOfEstimate(db: Pick<DB, "catalog" | "customers" | "costsVisible">, e: Pick<Estimate, "customerId"> & { doc?: EstimateDoc | null }, name: string): { id: string; name: string; doc: EstimateDoc } | null {
+  if (!e.doc) return null;
+  const exempt = !!db.customers.find((c) => c.id === e.customerId)?.taxExempt;
+  const options = e.doc.options.map((o) => ({
+    ...o,
+    lines: o.lines.map((l) => {
+      if (!madeUpCostOf(db.catalog, l)) return l;
+      const { unitCostCents: _c, ...rest } = l;
+      return rest;
+    }),
+  }));
+  return { id: uid(), name, doc: toTemplateDoc({ ...e.doc, options }, keepCosts(db), exempt) };
 }
 
 /** the doc without our costs + the costs by line id (DB keeps them apart: EstimateTemplate.costs) */
@@ -135,8 +154,9 @@ export interface FromTemplate {
  * A new estimate's document from a template (S5t): fresh ids; a line linked to the catalog takes the CURRENT catalog
  * price (PRD 05 EST-02) and cost; a line without a link keeps the template's price and cost (`costs`: the template's
  * side table, empty for who does not see costs). Costs never reach a phone that may not see them.
+ * `hidden` (#5146, a technician) — the template's lines whose price the server did not give: 0 is «not known», the price is to be checked.
  */
-export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false): FromTemplate {
+export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = []): FromTemplate {
   const checkPrice: string[] = [];
   const options: CustomOption[] = tpl.options.map((o) => ({
     ...o,
@@ -154,7 +174,7 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
           return line;
         }
         checkPrice.push(id);
-      } else if (fromModule && !l.unitPriceCents) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
+      } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id)) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
       const cost = costs[l.id];
       if (costsVisible && cost !== undefined) line.unitCostCents = cost;
       return line;

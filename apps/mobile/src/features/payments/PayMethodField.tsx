@@ -76,7 +76,7 @@ export function PayMethodField({ picks, value, onChange, otherName, onOtherName,
   const { t } = useI18n();
   return (
     <View style={{ gap: space[3] }}>
-      <SelectField<string> testID={testID} label={label} value={picks.some((p) => p.key === value) ? value : null} onChange={onChange} items={picks.map((p) => ({ key: p.key, label: p.name, ...(p.own ? { own: true } : {}) }))} field={wayField} />
+      <SelectField<string> testID={testID} label={label} value={picks.some((p) => p.key === value) ? value : null} onChange={onChange} items={picks.map((p) => ({ key: p.key, label: p.name, ...(p.own ? { own: true } : {}) }))} field={wayField} required />
       {value === "card" ? (
         <View testID={`${testID}-card-note`}>
           <T v="caption" tone="mut">
@@ -86,7 +86,7 @@ export function PayMethodField({ picks, value, onChange, otherName, onOtherName,
       ) : null}
       {value === PICK_OTHER ? (
         <View testID={`${testID}-other`} style={{ gap: space[1] }}>
-          <TextField type="title" label={t("pay.otherName")} placeholder={t("pay.otherName")} value={otherName} onChangeText={(v) => onOtherName(v.slice(0, PAY_LABEL_MAX))} field={nameField} testID={`${testID}-name`} />
+          <TextField type="title" label={t("pay.otherName")} placeholder={t("pay.otherName")} value={otherName} onChangeText={(v) => onOtherName(v.slice(0, PAY_LABEL_MAX))} field={nameField} testID={`${testID}-name`} required />
           {/* rule 33 (design review): why nothing is recorded yet — right where it is fixed */}
           {otherName.trim() || nameField.error ? null : <T v="caption" tone="mut">{t("pay.otherNameWhy")}</T>}
         </View>

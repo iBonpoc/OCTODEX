@@ -143,6 +143,24 @@ export function renameSection<T extends Opt>(o: T, id: string, title: string): T
   );
 }
 
+/** the lines of «Без раздела» a person may put into a section of their own (a module's lines stay where the drawing put them) */
+export function looseOwnLines(o: Pick<CustomOption, "lines" | "sections">): CustomLine[] {
+  const known = new Set(countedSections(o).map((s) => s.id));
+  return o.lines.filter((l) => !l.source && !(l.sectionId && known.has(l.sectionId)));
+}
+
+/**
+ * #5146 А13 «Назвать раздел»: «Без раздела» becomes a section of the person's own with this title, its lines in it. An empty title,
+ * no such line or the limit of sections — nothing changes.
+ */
+export function nameLoose<T extends Opt>(o: T, title: string, newId: () => string = uid): T {
+  const loose = new Set(looseOwnLines(o).map((l) => l.id));
+  if (!cleanSectionTitle(title) || !loose.size) return o;
+  const made = addSection(o, { title }, newId);
+  if (!made) return o;
+  return { ...made.option, lines: made.option.lines.map((l) => (loose.has(l.id) ? { ...l, sectionId: made.id } : l)) };
+}
+
 /**
  * «Удалить раздел»: nothing is lost. Its lines go one level up (a subsection's — to its section, a top section's — to «без
  * раздела»); its subsections become top sections with their lines.

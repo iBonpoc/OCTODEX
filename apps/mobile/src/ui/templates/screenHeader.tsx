@@ -373,7 +373,8 @@ export function HeaderBar({
                     {parent.label}
                   </T>
                 </Press>
-                <DemoPlate />
+                {/* #5230: a root with a way back (the calendar from «Ещё») has its plate in the big block's small line — one, not two */}
+                {kind === "root" ? null : <DemoPlate />}
               </Animated.View>
             ) : null}
             <Animated.View
@@ -635,7 +636,8 @@ export function HeaderBig({
         {kicker || kickerStatus ? (
           <Animated.View style={kickLook}>
             {/* #4822: «Смета · EST-0001 · ◷ Отправлена» — the kind, the number and the status in one line (no status line under the name) */}
-            <View testID="screen-head-kicker-line" style={{ flexDirection: "row", alignItems: "center", columnGap: space[1], flexWrap: "wrap" }}>
+            {/* #5305 №5: as high as the status's menu badge on every card — a pressable status (client, lead) does not move the name down */}
+            <View testID="screen-head-kicker-line" style={{ flexDirection: "row", alignItems: "center", columnGap: space[1], flexWrap: "wrap", minHeight: kickerStatus ? component.statusPill.hMenu : undefined }}>
               {kicker ? (
                 <View testID="screen-head-kicker" style={{ flexShrink: 1 }}>
                   {kickerPress ? (

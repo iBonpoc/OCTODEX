@@ -1,7 +1,7 @@
 /** The client card's one main button — the next step along the chain (redesign 20.11.2026, features/client/nextStep.ts). */
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
-import { clientCurrent, clientNextStep } from "../src/features/client/nextStep";
+import { billTripOf, clientCurrent, clientMainStep, clientNextStep } from "../src/features/client/nextStep";
 
 const est = (id: string, status: Estimate["status"], o: Partial<Estimate> = {}): Estimate =>
   ({ id, status, customerId: "c", propertyId: "p", title: id, totalCents: 100_000, ...o }) as Estimate;
@@ -18,7 +18,15 @@ describe("the next step along the chain", () => {
   });
   it("approved with something left to bill → «Выставить счёт» on the job's statement", () => {
     const s = clientNextStep({ ...base, estimates: [est("e1", "approved")], jobs: [job("j1", { estimateId: "e1" })], invoices: [inv("i1", { totalCents: 30_000, paidCents: 30_000 })] });
-    expect(s).toMatchObject({ kind: "bill", href: "/job/j1", toInvoiceCents: 70_000 });
+    expect(s).toMatchObject({ kind: "bill", href: "/job/j1?tab=money", toInvoiceCents: 70_000 });
+  });
+  it("#5305: the bill step knows whether the contract has an invoice already (a void or a standalone one is not it)", () => {
+    const of = (invoices: ReturnType<typeof inv>[]) => clientNextStep({ ...base, estimates: [est("e1", "approved")], jobs: [job("j1", { estimateId: "e1" })], invoices });
+    const paid = { totalCents: 30_000, paidCents: 30_000 };
+    expect(of([])).toMatchObject({ kind: "bill", invoiced: false });
+    expect(of([inv("i1", { ...paid, kind: "standalone" })])).toMatchObject({ invoiced: false });
+    expect(of([inv("i1", { ...paid, status: "void" })])).toMatchObject({ invoiced: false });
+    expect(of([inv("i1", { ...paid, kind: "deposit" })])).toMatchObject({ invoiced: true });
   });
   it("approved and billed in full and paid → back to «Новая смета»", () => {
     const s = clientNextStep({ ...base, estimates: [est("e1", "approved")], jobs: [job("j1", { estimateId: "e1" })], invoices: [inv("i1", { totalCents: 100_000, paidCents: 100_000 })] });
@@ -45,5 +53,26 @@ describe("«Сейчас»", () => {
   it("no step document — the estimate waiting for the client's answer", () => {
     const list = [est("e1", "declined"), est("e2", "sent")];
     expect(clientCurrent({ kind: "estimate", href: "x" }, list, []).doc).toMatchObject({ e: { id: "e2" } });
+  });
+});
+
+describe("#5305 №4: today's visit of the billed job is not done", () => {
+  const bill = { kind: "bill", estimate: est("e1", "approved"), job: job("j1", { estimateId: "e1" }), toInvoiceCents: 100, invoiced: true, href: "/job/j1?tab=money" } as const;
+  it("«Выезжаю» stands instead of «Выставить остаток», as on the job's card", () =>
+    expect(clientMainStep({ role: "director", state: "active", step: bill, now: null, billTrip: { visitId: "v1", go: true } })).toEqual({ kind: "trip", visitId: "v1", go: true }));
+  it("no such visit — the bill step", () => expect(clientMainStep({ role: "director", state: "active", step: bill, now: null })).toBe(bill));
+});
+
+describe("#5305 №4: which visit counts", () => {
+  const step = { kind: "bill", estimate: est("e1", "approved"), job: job("j1", { estimateId: "e1" }), toInvoiceCents: 100, invoiced: true, href: "/job/j1?tab=money" } as const;
+  const v = (over: object) => ({ id: "v1", jobId: "j1", start: "2026-12-24T17:00:00Z", step: "scheduled", techId: "me", ...over });
+  const of = (x: ReturnType<typeof v>, days = 0) => billTripOf([x], step, "me", () => days);
+  it("today's, mine, not done — it counts", () => expect(of(v({}))).toEqual({ visitId: "v1", go: true }));
+  it("tomorrow's, another's, another job's, closed or done — «Выставить остаток» stays", () => {
+    expect(of(v({}), 1)).toBeUndefined();
+    expect(of(v({ techId: "other" }))).toBeUndefined();
+    expect(of(v({ jobId: "j2" }))).toBeUndefined();
+    expect(of(v({ closed: true }))).toBeUndefined();
+    expect(of(v({ step: "done" }))).toBeUndefined();
   });
 });

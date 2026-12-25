@@ -1,11 +1,11 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { joinAddress } from "@/features/addressLine";
-import { visitDueCents } from "@/features/visitDue";
+import { techPayVisit, visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
-import { space } from "@octo/design-tokens";
+import { rhythm, space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
 import type { Estimate, Visit } from "@/data/types";
@@ -35,7 +35,7 @@ import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
-import { contractToInvoiceCents, creditText, creditWord, restInvoiceKind } from "@/features/contractKind";
+import { contractStarted, contractToInvoiceCents, creditAside, moneyBack, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -81,10 +81,11 @@ import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep"
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
-import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { dueUnknown } from "@/features/invoiceStatus";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditLeft, creditState } from "@/features/payments/creditNote";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
@@ -314,7 +315,9 @@ export default function JobScreen() {
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
   // where «Оплата» leads: the open invoice, else the visit that takes money on site
-  const payTo = foreign ? null : openInvoice ? `/invoice/${openInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
+  // #5303: a technician — an invoice he may take money into now (his visit on site or done), else his visit
+  const payInvoice = store.role === "tech" ? invoices.find((i) => i.totalCents > i.paidCents && !!techPayVisit(db, i)) : openInvoice;
+  const payTo = foreign ? null : payInvoice ? `/invoice/${payInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
   const payCents = dueCents || (next ? visitDueCents(db, next) : 0);
   const restShown = office && j.status === "done" && rest > 0 && !restSent;
   const mine = !!next && isAssigned(next, db.me);
@@ -337,6 +340,7 @@ export default function JobScreen() {
     visitToday: todayVisit,
     payableCents: payTo ? payCents : 0,
     unbilled: restShown,
+    invoiced: contractStarted(db, j.id),
     foreign,
   });
   const todayV = todayVisit ? visits.find((v) => v.id === todayVisit.id) : undefined;
@@ -423,7 +427,7 @@ export default function JobScreen() {
     ...(footerOn && step?.second ? [{ key: "stepSecond", label: step.second.label, icon: "calendar" as const, testID: step.second.testID }] : []),
     ...(next && todayVisit?.id === next.id && next.step === "scheduled" && (office || mine) && main0?.key !== "on_my_way" ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     // the rest is billed from here when «Принять оплату» (the template: a balance first) is the main step — no dead end
-    ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t("w2b.job.rest"), icon: "invoice" as const, testID: "job-act-rest" }] : []),
+    ...(restShown && step?.main.testID !== "job-next-rest" ? [{ key: "invoiceRest", label: t(contractStarted(db, j.id) ? "w2b.job.rest" : "card.main.create_invoice"), icon: "invoice" as const, testID: "job-act-rest" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
@@ -508,7 +512,7 @@ export default function JobScreen() {
   /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
   const exact = showMoney ? jobFigures(j, { ...db, invoices }) : null;
   // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
-  const figs = exact ? wholeFigures(exact) : null;
+  const figs = exact ? wholeFigures(exact, moneyBack(db, j)) : null;
   const figMoney = figs?.exact ? money : moneyWhole;
   const owed = owedByJob(db, j);
   const e0 = estimates[0];
@@ -521,7 +525,7 @@ export default function JobScreen() {
       label={figs ? t("c5105.toGet") : undefined}
       figure={figs ? (figs.remaining === 0 ? "$0" : figMoney(figs.remaining)) : undefined}
       // #5093: the sum − paid − credit = left
-      aside={figs ? [sumWord(figMoney(figs.contract)), t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }), ...(figs.credit ? [`${t(creditWord(figs.credit, "office"))} ${creditText(figs.credit, figMoney)}`] : [])] : undefined}
+      aside={figs ? [sumWord(figMoney(figs.contract)), t("c5105.paid", { sum: figs.paid === 0 ? "$0" : figMoney(figs.paid) }), ...creditAside(db, j, figs.credit, t, figMoney)] : undefined}
       // #3867: what the client is owed stands beside the rest, never instead of it
       note={figs && owed.cents > 0 ? `${t(owed.word)} ${figMoney(owed.cents)}` : undefined}
       open={figs ? { onPress: () => open("money"), testID: "job-now-open" } : null}
@@ -556,10 +560,12 @@ export default function JobScreen() {
         testID={place === "overview" ? `job-ov-co-${co.id}` : `job-co-${co.id}`}
         lead={{ icon: "hammer" }}
         title={t("chg.row", { n: co.seq ?? i + 1 })}
+        // the number of the change is never cut off («Изменение заказа …», #5161)
+        wrap
         titleNote={co.number}
         figureRight
         // on «Обзор» a declined one has no sum (it is not in the job's — design review: it read as counted in the title's sum)
-        value={showMoney && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
+        value={showMoney && !co.amountHidden && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
         status={{ status: v.s, label: t(v.l), draft: v.d }}
         onPress={() => router.push(`/change-order/${co.id}`)}
       />
@@ -581,7 +587,7 @@ export default function JobScreen() {
     ) : coView.kind === "list" ? (
       <View testID="job-ov-co" style={{ gap: space[2] }}>
         <SectionTitle
-          title={t("chg.title")}
+          title={t(coView.rows.length > 1 ? "chg.titleMany" : "chg.title")}
           right={
             coView.sum !== null ? (
               <View testID="job-ov-co-sum">
@@ -611,7 +617,7 @@ export default function JobScreen() {
                   lead={{ icon: "receipt" }}
                   title={`${t("cn.title")} ${n.number}`}
                   value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
-                  status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                  status={((c) => ({ status: c.name, label: t(c.label) }))(creditState(db, n))}
                   statusBelow
                   chevron
                   onPress={() => router.push(`/credit-note/${n.id}`)}
@@ -658,7 +664,7 @@ export default function JobScreen() {
       {access}
       {/* «Впереди» — every visit still to do, the nearest first */}
       {ahead.length ? (
-        <View style={{ gap: space[2] }} testID="job-ov-next">
+        <View style={{ gap: rhythm.headGap }} testID="job-ov-next">
           <SectionTitle title={t("c5105.ahead")} />
           <ListGroup separate>{ahead.map((v) => visitLine(v, `job-ov-next-${v.id}`))}</ListGroup>
         </View>
@@ -717,29 +723,31 @@ export default function JobScreen() {
     <>
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}
       {showMoney ? (
-        <View style={{ gap: space[2] }} testID="job-money">
-          {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
-          {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
-            <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
-          ) : null}
-          {estimates.length || changeOrders.length ? (
-            <ListGroup separate testID="job-estimates">
-              {estimates.map(estimateCard)}
-              {changeOrders.map((co, i) => changeOrderCard(co, i))}
-            </ListGroup>
-          ) : invoices.length === 0 ? (
-            // #5124 п.14: a job with no estimate says so
-            <View testID="job-money-no-estimate">
-              <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
-            </View>
-          ) : null}
+        <View style={{ gap: rhythm.blockGap }} testID="job-money">
+          <View style={{ gap: rhythm.headGap }}>
+            {/* #5124 п.14: with an invoice and no estimate there is nothing to say about estimates */}
+            {estimates.length || changeOrders.length || newEstimate || !invoices.length ? (
+              <SectionTitle title={t("cl6.tab.estimates")} right={newEstimate ? titleAdd("job-rel-new-estimate", t("cc.kind.estimate"), newEstimate) : undefined} />
+            ) : null}
+            {estimates.length || changeOrders.length ? (
+              <ListGroup separate testID="job-estimates">
+                {estimates.map(estimateCard)}
+                {changeOrders.map((co, i) => changeOrderCard(co, i))}
+              </ListGroup>
+            ) : invoices.length === 0 ? (
+              // #5124 п.14: a job with no estimate says so
+              <View testID="job-money-no-estimate">
+                <Empty icon="invoice" title={t("visitP2.att.noEstimateChip")} />
+              </View>
+            ) : null}
+          </View>
           {j.amountCents > 0 || invoices.length ? (
             <ContractStatement jobId={j.id} hideContract quiet split />
           ) : (
-            <>
+            <View style={{ gap: rhythm.headGap }}>
               <SectionTitle title={t("client.invoices")} />
               <Empty icon="invoice" title={t("job6.noInvoices")} />
-            </>
+            </View>
           )}
         </View>
       ) : !foreign ? (
@@ -755,7 +763,8 @@ export default function JobScreen() {
                 testID={`job-invoice-${i.id}`}
                 title={(i.title && invoiceTitle(i, t)) || i.number || t("inv.title")}
                 subtitle={i.title ? i.number : undefined}
-                value={moneyWhole(invoiceOwes(i))}
+                // #5146: nothing to take of an invoice whose sums did not come: «Оплачен» by the server's word, else (money on its way, a recurring one) «—»
+                value={dueUnknown(i) ? NO_MONEY : i.amountHidden && invoiceOwes(i) === 0 ? t("money.paid") : moneyWhole(invoiceOwes(i))}
                 onPress={() => router.push(`/invoice/${i.id}`)}
               />
             ))}
@@ -936,7 +945,7 @@ export default function JobScreen() {
         {look === "line" ? (
           <JobLine jobId={j.id} showMoney={showMoney} main={footerOn ? undefined : step?.main} add={create?.items ?? []} onAdd={onCreate} />
         ) : (
-          <View testID={`job-section-${current}`} style={{ gap: space[2] }}>
+          <View testID={`job-section-${current}`} style={{ gap: rhythm.blockGap }}>
             {body}
           </View>
         )}

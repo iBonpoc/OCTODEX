@@ -16,7 +16,7 @@ import { isSnoozed } from "@/features/attentionSnooze";
 import { jobAwaitingClose } from "@/features/jobDone";
 import { jobOfEstimate } from "@/data/jobs";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditLastMove, creditLeft, creditState } from "@/features/payments/creditNote";
 import { goneId } from "./team";
 import { foreignJob } from "./foreignDeal";
 import type { DictKey } from "@/i18n";
@@ -405,7 +405,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // the client signed → «sign the contract», only for those who may sign for the company
     if (e.status === "awaiting_countersign") {
       if (canCountersign(db, db.me))
-        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.approval?.totalCents ?? e.totalCents, score: 960 });
+        out.push({ id: `sign-${e.id}`, kind: "estimateSign", refId: e.id, name: who, label: "att.awaitingSign", params: { name: who }, chip: "att.awaitingSignChip", status: "warn", amountCents: e.pricesHidden ? undefined : e.approval?.totalCents ?? e.totalCents, score: 960 });
       continue;
     }
     // declined by the company after the client signed: change it or close the lead (the lead itself does not change)
@@ -443,25 +443,25 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
   // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first
   if (office) {
-    const failed = new Set((db.notices ?? []).filter((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId).map((x) => x.creditNoteId!));
     for (const n of db.creditNotes ?? []) {
       if (n.status !== "open") continue;
       const left = creditLeft(n);
       if (!(left > 0)) continue;
       const c = db.customers.find((x) => x.id === n.customerId);
       const who = c?.name ?? "";
-      // days without a move: from its last credit, else from its birth (code review К1 Ж1)
-      const last = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id).reduce((m, a) => (a.createdAt > m ? a.createdAt : m), n.createdAt);
-      const days = daysSince(last);
+      // days without a move: from its last refund or credit, else from its birth (code review К1 Ж1, #5161)
+      const days = daysSince(creditLastMove(db, n));
+      const state = creditState(db, n);
       // «в следующий счёт» waits by itself — until it has waited 30 days with no invoice to take it (never a forever credit)
-      if (n.autoCredit && days < CREDIT_STALE_DAYS && !failed.has(n.id)) continue;
+      if (n.autoCredit && days < CREDIT_STALE_DAYS && !state.failed) continue;
       const params = { name: who, number: n.number, amount: moneyText(left), d: days };
-      if (failed.has(n.id))
-        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.failed", params, chip: "cn.st.refundFailed", status: "bad", amountCents: left, score: 850 });
-      else if (days >= CREDIT_STALE_DAYS)
-        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.stale", params, chip: "cn.st.waiting", status: "warn", amountCents: left, score: 780 + Math.min(days, 99) });
-      else
-        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.open", params, chip: "cn.st.waiting", status: "warn", amountCents: left, score: 740 });
+      const item = { id: `cn-${n.id}`, kind: "creditNote" as const, refId: n.id, name: who, params, chip: state.label, status: state.name, amountCents: left };
+      // #5161: «вернём деньгами» — the step is the refund, not the choice
+      const stale = days >= CREDIT_STALE_DAYS;
+      if (state.failed) out.push({ ...item, label: "cn.att.failed", score: 850 });
+      else if (n.payBack) out.push({ ...item, label: "c5161.att.payBack", score: stale ? 780 + Math.min(days, 99) : 740 });
+      else if (stale) out.push({ ...item, label: "cn.att.stale", score: 780 + Math.min(days, 99) });
+      else out.push({ ...item, label: "cn.att.open", score: 740 });
     }
   }
   // #1431: one reason per visit whose photos the cloud did not take (they are only on the phone that made them)

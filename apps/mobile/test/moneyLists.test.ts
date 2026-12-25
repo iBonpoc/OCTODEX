@@ -153,6 +153,10 @@ describe("unit:moneyLists — who takes a payment on an invoice (#868, 13 §4, 1
       expect(paymentRight(role, { kind: "deposit" }, { fromEstimate: true, pendingCents: 2500 })).toBe("any");
     }
   });
+  it("#5303 the tech: any part with his visit of the job on site or done, none without it (the database refuses, T797)", () => {
+    expect(paymentRight("tech", { kind: "final" }, { fromEstimate: false, onVisit: true })).toBe("any");
+    expect(paymentRight("tech", { kind: "deposit" }, { fromEstimate: true })).toBe("none");
+  });
   it("sales: none on an invoice (the database refuses, T191) — only the whole deposit of a deposit invoice", () => {
     const est = { fromEstimate: true };
     expect(paymentRight("sales", { kind: "final" }, est)).toBe("none");

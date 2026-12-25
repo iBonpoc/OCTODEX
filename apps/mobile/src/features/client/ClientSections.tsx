@@ -11,7 +11,7 @@ import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal"
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { propertySub } from "@/features/addressLine";
-import { creditLeft } from "@/features/payments/creditNote";
+import { creditIdleDays, creditLeft, creditState } from "@/features/payments/creditNote";
 import { useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -48,6 +48,7 @@ import { companyTz } from "@/features/scheduleSettings";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { mailtoHref } from "@/features/contactLinks";
 import {
+  billTripOf,
   clientMainStep,
   clientNextStep,
   clientNowOf,
@@ -72,7 +73,7 @@ import { NumberTrio } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
 import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
-import { creditText, creditWord } from "@/features/contractKind";
+import { creditAside, moneyBack } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
@@ -82,6 +83,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { Icon } from "@/ui/primitives";
 import { clientMediaOf } from "@/features/client/clientMedia";
 import type { MainAction } from "@/ui/templates";
+import { techPayVisit } from "@/features/visitDue";
 
 /** #5105: the words of the detailed rows (features/recordRows) */
 export function useRowWords(): RowWords {
@@ -127,8 +129,9 @@ export type ClientFacts = ReturnType<typeof useClientFacts>;
 
 /** the main step of the client (the chain + the card's own steps) */
 export function clientStepOf(f: ClientFacts, newEstimateHref: string | undefined) {
-  const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
-  return clientMainStep({ role: f.role, state: f.state, step, now: f.now, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
+  const step = clientNextStep({ estimates: f.r.estimates, jobs: f.r.jobs, invoices: f.r.invoices, creditNotes: f.db.creditNotes, role: f.role, onVisit: (i) => !!techPayVisit(f.db, i), newEstimateHref, maySend: (e) => canSeeClientLinkOf(f.db, f.role, e) });
+  const billTrip = billTripOf(f.visits, step, f.db.me, (v) => dayOffsetOf(isoDayKey(v.start)));
+  return clientMainStep({ role: f.role, state: f.state, step, now: f.now, billTrip, techVisitId: f.techVisit?.id, techVisitGo: !!f.techVisit && tripGo(f.techVisit, dayOffsetOf(isoDayKey(f.techVisit.start))) });
 }
 
 /** «2 дн. назад», «сегодня», «вчера»; older than a week — the date (LAYOUT-RULES §8 п.13) */
@@ -340,7 +343,7 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
   let label: string | undefined, figure: string | undefined, aside: string[] | undefined, note: string | undefined;
   const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
   const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: r.invoices }) : null;
-  const x = exact ? wholeFigures(exact) : null;
+  const x = exact ? wholeFigures(exact, moneyBack({ ...db, invoices: r.invoices }, job!)) : null;
   const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
   // what the client is owed by the job's credit notes: said whether the card shows the job's figure or the debt (#5093, #5122)
   const owedWords = () => {
@@ -360,7 +363,7 @@ export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: Mai
       ? `${t("chg.estimatePlus")} ${m(x.contract)}`
       : t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: m(x.contract) });
     // #5093: with a credit — the sum − paid − credit = left; what the client is owed — a line under the figures
-    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...(x.credit ? [`${t(creditWord(x.credit, "office"))} ${creditText(x.credit, m)}`] : [])];
+    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...creditAside({ ...db, invoices: r.invoices }, job!, x.credit, t, m)];
     note = owedWords();
   } else if (office && f.m.owesCents > 0) {
     const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));
@@ -581,14 +584,11 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
                 testID={`client-cn-${n.id}`}
                 lead={{ icon: "receipt" }}
                 title={`${t("cn.title")} ${n.number}`}
-                subtitle={
-                  n.status === "open"
-                    ? t("cn.clientCredit", { amount: moneyWhole(creditLeft(n)), n: Math.max(0, Math.floor((Date.now() - Date.parse(n.createdAt)) / 86_400_000)) })
-                    : day(n.createdAt)
-                }
+                // #5161: the title and the sum are not said again; a note that moved today says no days
+                subtitle={n.status !== "open" ? day(n.createdAt) : ((d) => (d > 0 ? t(n.autoCredit ? "cn.age" : "cn.clientCredit", { n: d }) : undefined))(creditIdleDays(db, n))}
                 figureRight
                 value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
-                status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                status={((c) => ({ status: c.name, label: t(c.label) }))(creditState(db, n))}
                 onPress={() => router.push(`/credit-note/${n.id}`)}
               />
             ))}
@@ -600,7 +600,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
               <GroupRow
                 key={inv.id}
                 testID={`client-invoice-${inv.id}`}
-                {...invoiceRow(inv, [inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · "), moneyWhole(inv.totalCents), { status: ic.s, label: t(ic.l, ic.p) }, words)}
+                {...invoiceRow(inv, [inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · "), cashOr(!!inv.amountHidden, inv.totalCents, moneyWhole), { status: ic.s, label: t(ic.l, ic.p) }, words)}
                 onPress={() => router.push(`/invoice/${inv.id}`)}
               />
             );

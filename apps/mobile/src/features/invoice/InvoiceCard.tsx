@@ -5,6 +5,7 @@ import { findJob } from "@/data/jobs";
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { hidesPrices } from "@/features/techPrices";
 import { canOpen } from "@/nav/roles";
 import { rhythm, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -17,7 +18,7 @@ import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/fea
 import { invoiceLanguage, invoiceRemindLanguage, peopleOf } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
-import { invoiceBalance } from "@/features/invoiceStatus";
+import { invoiceBalance, invoiceState } from "@/features/invoiceStatus";
 import { remindersOf } from "@/features/invoiceRemind";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
@@ -45,10 +46,13 @@ import { HeadSummary } from "@/ui/headSummary";
 import type { StatusName } from "@octo/design-tokens";
 import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { paymentRight } from "@/features/moneyLists";
+import { techNextVisit, techPayVisit } from "@/features/visitDue";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
 import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "@/features/changeOrder/contractParts";
+import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
+import { creditText, finalLess } from "@/features/contractKind";
 import { tFor } from "@/i18n/translate";
 import { docMoney } from "@/features/docPdf";
 
@@ -90,7 +94,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // 20в: ACH on its way (Stripe has not settled it): shown, never counted as paid
   const pendingCents = (db.pendingPayments ?? []).filter((p) => p.invoiceId === inv.id).reduce((a, p) => a + p.amountCents, 0);
   // sales: only the whole deposit of an estimate, none while a payment of it is on its way (#868, 17; review of #1061 Б1)
-  const right = paymentRight(store.role, inv, { fromEstimate: !!job?.estimateId, pendingCents });
+  // #5303: a technician — only with his visit of the job, on site or done; before that the step leads to his visit
+  const isTech = store.role === "tech";
+  const right = paymentRight(store.role, inv, { fromEstimate: !!job?.estimateId, pendingCents, onVisit: isTech && !!techPayVisit(db, inv) });
   const payCents = right === "wholeDeposit" ? balance : Math.max(0, balance - pendingCents);
   const canPay = balance > 0 && right !== "none";
   const chip = invoiceChip(inv);
@@ -141,7 +147,13 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   // заново» — while the client has not heard of a change (after the sending and the last message about it, `remindersOf`);
   // the message is the client's language (rule 7) and is logged in their feed as a message about this invoice
   const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
-  const showParts = hasChangeOrderParts(parts);
+  // #5146: the technician — what to take and what is paid, not the sums of the parts
+  const noPrice = hidesPrices(store.role) || !!inv.amountHidden;
+  const showParts = !noPrice && hasChangeOrderParts(parts);
+  // #5161: a final is the rest of the job — the invoices before it and the credit, so the rows add up to this invoice (as its PDF, #5140).
+  // Whoever does not read the job's money (sales on another's deal) keeps the parts alone: his rows would not add up
+  const less = job && showParts && seesJobMoney(db, store.role, job.id) ? finalLess(db, inv, job) : null;
+  const hasLess = !!less?.adds && (less.prior.length > 0 || less.creditCents > 0);
   const changes = invoiceChanges(db, inv);
   const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
@@ -170,7 +182,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const remindStep: MainAction | undefined = canRemind ? { label: t("proto.money.main.remind"), onPress: () => setRemindOpen(true), testID: "invoice-remind-main" } : undefined;
   // #3012 (founder 27.11 «сделай как надо», вариант А): «Принять оплату» is THE step of an unpaid invoice whoever may take it;
   // sending and the reminder go into «⋯» (they write to the client by their sheet / the phone's app — never by one tap here)
-  const main: MainAction | undefined = canPay ? payStep : (sendStep ?? remindStep);
+  const ahead = isTech && !canPay && balance > 0 && inv.kind !== "recurring" ? techNextVisit(db, inv) : undefined;
+  const visitStep: MainAction | undefined = ahead ? { label: t("proto.job.openVisit"), onPress: () => router.push(`/visit/${ahead.id}`), testID: "invoice-open-visit" } : undefined;
+  const main: MainAction | undefined = canPay ? payStep : (sendStep ?? remindStep ?? visitStep);
   // #5105: an overdue invoice has «Напомнить» in its own row in the body — not in the pair and not in «⋯» (one step — one place)
   const overdue = chip.s === "bad";
   const rowRemind = overdue && canRemind && main?.testID !== "invoice-remind-main";
@@ -239,13 +253,13 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const number = inv.number ?? "";
   const statusLabel = t(chip.l, chip.p);
   const lastPayment = [...pays].sort((a, b) => a.at.localeCompare(b.at)).pop();
-  // the due day, once (rule 34: the bar on a phone, the summary's step from 820): late — «Просрочен · срок был …»; never sent — said too
+  // the due day, once (rule 34: the bar on a phone, the summary's step from 820): late — «Срок был …» in `bad` (the word «Просрочен» stands once, in the head, #5305); never sent — said too
   const due = day(inv.dueDate);
   const hint: { strong?: string; text?: string; tone: StatusName } | undefined =
     !main || paid
       ? undefined
       : overdue
-        ? { strong: t("c5105.invLate"), text: t("c5105.dueWas", { date: due }), tone: "bad" }
+        ? { strong: t("c5105.dueWas", { date: due }), tone: "bad" }
         : !inv.sentAt
           ? { strong: t("c5105.invNotSent"), text: t("card.hint.due", { date: due }), tone: chip.s }
           : { strong: t("card.hint.due", { date: due }), tone: chip.s };
@@ -256,9 +270,10 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const summary = (
     <HeadSummary
       testID="invoice-balance"
-      label={paid ? t("proto.money.paidFull") : `${t("inv.balance")} · ${whatInLine}`}
-      figure={money(paid ? inv.paidCents : balance)}
-      aside={paid ? undefined : [t("c5105.billSum", { sum: money(inv.totalCents) }), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
+      // #5146: its sums did not come: what is left to take is known, the total and what came in — not; nothing to take is not always «paid»
+      label={paid ? (inv.amountHidden && invoiceState(inv) !== "paid" ? t("inv.balance") : t("proto.money.paidFull")) : `${t("inv.balance")} · ${whatInLine}`}
+      figure={paid && inv.amountHidden ? t("foreign.hidden") : money(paid ? inv.paidCents : balance)}
+      aside={paid || inv.amountHidden ? undefined : [...(noPrice ? [] : [t("c5105.billSum", { sum: money(inv.totalCents) })]), t("c5105.paid", { sum: inv.paidCents ? money(inv.paidCents) : "$0" })]}
       note={
         [
           // paid: how it came in and the day it was paid in full — a credit closes an invoice later than its last money (#5190)
@@ -266,7 +281,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
           paid && inv.paidAt ? t("c5105.paidOn", { when: day(inv.paidAt) }) : undefined,
           // no step (sales with no way to write) — no bar and no line under a step: the due day stands here
           !paid && !main ? t("card.hint.due", { date: due }) : undefined,
-          !paid && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
+          !paid && !noPrice && inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
         ]
           .filter(Boolean)
           .join(" · ") || undefined
@@ -276,7 +291,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       reasonTone={!barMode && hint && (hint.tone === "warn" || hint.tone === "bad") ? hint.tone : undefined}
       second={second && !barMode ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
       // the list panel has no head for «PDF» under the name (#4093 п.б: the square at the pair's end)
-      square={frame ? pdfSquare : null}
+      square={frame && !noPrice ? pdfSquare : null}
     />
   );
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -327,9 +342,17 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         {howHint(false)}
       </Card>
     ) : null;
+  // #5303 (rule 33): owed, and the technician can not take it now — why, beside the step to his visit; no visit takes it — who does
+  const techNote =
+    isTech && balance > 0 && !canPay ? (
+      <View testID={ahead ? "invoice-pay-on-visit" : "invoice-office-pays"}>
+        <StatusNote tone="info">{ahead ? t("inv.techPayOnVisit", { date: day(ahead.start) }) : t("inv.techOfficePays")}</StatusNote>
+      </View>
+    ) : null;
   const underSum =
-    remindCard || howCard ? (
+    remindCard || howCard || techNote ? (
       <View style={{ gap: rhythm.cardGap }}>
+        {techNote}
         {remindCard}
         {howCard}
       </View>
@@ -337,7 +360,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const body = (
     <GroupedList>
       {barMode ? null : underSum}
-      {changes.length ? (
+      {changes.length && !noPrice ? (
         // #3852 (design review): the change, why it matters and «Отправить заново» — one message in one card (DS §17); once the
         // client has been told, the change stays as a plain fact line, no status tone
         <Card>
@@ -364,14 +387,20 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         </Card>
       ) : null}
       {showParts ? (
-        <ListGroup separate title={t("inv.parts.title")} testID="invoice-parts">
+        <ListGroup separate title={t(hasLess ? "inv.parts.titleFinal" : "inv.parts.title")} testID="invoice-parts">
           {parts.map((p) =>
             p.kind === "base" ? (
               <GroupRow key="base" testID="invoice-part-base" lead={{ icon: "estimate" }} title={p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")} value={money(p.cents)} />
             ) : (
-              <GroupRow key={p.id} testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
+              <GroupRow key={p.id} wrap testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
             ),
           )}
+          {(hasLess ? less!.prior : []).map((i) => (
+            <GroupRow key={i.id} wrap testID={`invoice-less-${i.id}`} lead={{ icon: "invoice" }} title={`${t("inv.less")} ${i.number ?? ""}`.trim()} subtitle={invoiceTitle(i, t)} value={signedMoney(-i.totalCents)} chevron onPress={() => router.push(`/invoice/${i.id}`)} />
+          ))}
+          {hasLess && less!.creditCents > 0 ? <GroupRow wrap testID="invoice-credit" lead={{ icon: "receipt" }} title={t(less!.word)} value={creditText(-less!.creditCents, money)} /> : null}
+          {/* the total of the rows: «К оплате» above is what is left, not this, once a part is paid (design review) */}
+          {hasLess ? <GroupRow testID="invoice-parts-total" lead={{ icon: "dollar" }} title={t("doc.invoiceTotal")} value={money(inv.totalCents)} /> : null}
         </ListGroup>
       ) : null}
       {pays.length ? (
@@ -485,7 +514,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         }}
         subtitle={job?.title ? who : what}
         statusLine
-        subtitleAside={<Button testID="invoice-pdf" label={t("c5105.pdf")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} />}
+        subtitleAside={noPrice ? undefined : <Button testID="invoice-pdf" label={t("c5105.pdf")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} />}
         contact={barMode ? undefined : contact}
         cardBar={cardBar}
         summary={barMode ? (

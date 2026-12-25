@@ -76,7 +76,7 @@ exports.run = async (h) => {
   // the page's clock (E2E_NOW may move it), the company's day
   const today = dayKey(await p.evaluate(() => Date.now()));
   h.expect(inv.dueDate === addDays(today, 15), `С17: due the day of approval + 15 (${inv.dueDate})`);
-  h.expect(/(Extra work #|Доп\. работы №|Trabajo adicional n\.º )\d+/.test(inv.title) && !/CO-\d/.test(inv.title), `the title in the client's language (${inv.title})`);
+  h.expect(/(Change order #|Изменение заказа №|Orden de cambio n\.º )\d+/.test(inv.title) && !/CO-\d/.test(inv.title), `the title in the client's language (${inv.title})`);
   // the client's page of the change order (spec 82 §14.3: the yes by the link — the new invoice with it): its title, sum,
   // due date and «Pay» — the estimate's page, where invoices are paid
   const estToken = db1.estimates.find((e) => e.id === "e6").token;

@@ -2,6 +2,7 @@
  * Read the company's data from the OCTODEX database and map it to the app's view model (src/data/types.ts).
  * Tables follow docs/04-domain-model.md v0.3.1 (supabase/migrations). RLS decides what each role sees.
  */
+import { viaStripe } from "@/features/payments/refund";
 import { invoicePaidAt } from "@/features/invoicePaidAt";
 import { estimateSavedAt } from "@/features/estimateTax";
 import { normalizeDoc } from "@/features/estimateDoc";
@@ -12,14 +13,15 @@ import { planFromRow } from "@/data/plan";
 import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentDated, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
 import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
+import { TECH_PRICES } from "@/data/techCache";
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
 import { legacyForEstimate } from "./legacyTotals";
-import { sumCents } from "@octo/estimating-engine";
+import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { posFromRows } from "@/features/purchaseOrderRows";
-import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, Photo, PriceHistoryEntry } from "@/data/types";
+import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
 import { noticeRead } from "./noticeRead";
@@ -156,6 +158,34 @@ export const creditNoteFromRow = (r: Row): CreditNote => ({
   status: creditNoteStatus[s(r.status)] ?? (n(r.amount_cents) - n(r.refunded_cents) - n(r.applied_cents) > 0 ? "open" : "closed"),
   createdAt: s(r.created_at),
 });
+/** #5161: refund_sent_cents and pay_back laid over the notes — read apart: a server before the migration has no such columns, and the
+ *  notes themselves must still load. No row — not known */
+export function withRefundParts(notes: CreditNote[], rows: readonly Row[]): CreditNote[] {
+  const of = new Map(rows.map((r) => [s(r.id), r]));
+  return notes.map((x) => {
+    const r = of.get(x.id);
+    if (!r) return x;
+    // the second read may see a refund the first one did not — then what went by Stripe is not known
+    return { ...x, ...(n(r.refunded_cents) === x.refundedCents ? { refundSentCents: n(r.refund_sent_cents) } : {}), payBack: r.pay_back === true };
+  });
+}
+/** #5161: the refunds of the credit notes (pending or succeeded). `sent` — Stripe took the payment (features/payments/refund viaStripe),
+ *  told by the raw payment rows: one refunded in full is not in the phone's list. No payment row — the refund is left out (the card then
+ *  says the note's sums) */
+export function creditRefundsFromRows(refundRows: readonly Row[], payments: readonly Row[]): CreditRefund[] {
+  const pays = new Map(payments.map((p) => [s(p.id), p]));
+  return refundRows.flatMap((r) => {
+    const p = pays.get(s(r.payment_id));
+    if (!p || !r.credit_note_id || !["pending", "succeeded"].includes(s(r.status))) return [];
+    const method = paymentMethodFromDb(s(r.method ?? p.method));
+    return [{
+      id: s(r.id), creditNoteId: s(r.credit_note_id), amountCents: n(r.amount_cents), method,
+      ...(method === "other" && typeof p.method_label === "string" && p.method_label.trim() ? { methodLabel: p.method_label.trim() } : {}),
+      sent: viaStripe({ method: paymentMethodFromDb(s(p.method)), reference: (p.reference as string | null) ?? undefined }),
+      at: s(r.created_at), ...(r.created_by ? { createdBy: s(r.created_by) } : {}),
+    }];
+  });
+}
 export const creditApplicationFromRow = (r: Row): CreditApplication => ({
   id: s(r.id),
   creditNoteId: s(r.credit_note_id),
@@ -196,6 +226,32 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
     ...(r.declined_at ? { declinedAt: s(r.declined_at) } : {}), ...(r.declined_reason ? { declinedReason: s(r.declined_reason) } : {}),
     ...(typeof r.row_version === "number" ? { rowVersion: r.row_version } : {}),
   };
+}
+
+/** #5146: a technician's change order (public.tech_change_orders): no price of a line, no tax; the sum only while the client can
+ *  sign it — absent is «not known», never 0. Where the client signed comes with it (he reads no approvals).
+ *  `own` — his own draft nobody else has saved: it comes whole, with his prices */
+export function techChangeOrderFromRow(r: Row): ChangeOrder {
+  const sigs = coSignaturesOf(r.signed_via ? [{ change_order_id: r.id, channel: r.signed_via }] : []);
+  const co = changeOrderFromRow(r, [], sigs);
+  return r.own === true ? co : { ...co, priceHidden: true, ...(typeof r.amount_cents === "number" ? {} : { amountHidden: true as const }) };
+}
+
+/** #5146: a document that came without prices (public.tech_estimate_versions, tech_estimate_templates), in the app's shape: 0 for a price that
+ *  did not come — the record is marked (`pricesHidden`, `hiddenPrices`) and 0 is never shown or counted — and the settings a new estimate has */
+export function docWithoutPrices(raw: unknown): { doc: unknown; hidden: string[] } {
+  const d = raw as { options?: { lines?: Record<string, unknown>[] }[]; settings?: Partial<EstimateDoc["settings"]> } | null;
+  if (!d || !Array.isArray(d.options)) return { doc: raw ?? undefined, hidden: [] };
+  const hidden: string[] = [];
+  const options = d.options.map((o) => ({
+    ...o,
+    lines: (o.lines ?? []).map((l) => {
+      if (typeof l.unitPriceCents === "number") return l;
+      hidden.push(s(l.id));
+      return { ...l, unitPriceCents: 0 };
+    }),
+  }));
+  return { doc: { ...d, options, settings: { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" }, ...d.settings } }, hidden };
 }
 
 const activityRowsOf = (companyId: string, cols: string) =>
@@ -278,6 +334,22 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       });
   const salesman = mems.find((m) => m.user_id === userId)?.role === "sales";
   const none = Promise.resolve([] as Row[]);
+  // #5146: a technician reads the lines of his jobs without prices, and the journal's rows with a sum without it, from
+  // readers of his own (public.tech_*: (id, doc)). null — not a technician, or a server before the migration: the tables
+  const technician = mems.find((m) => m.user_id === userId)?.role === "tech";
+  // …and the office's estimates and the templates (tech_estimate_*): the tables give him his own, and what the client signs on his phone
+  const priced = new Set(versions.map((v) => s(v.id)));
+  const [techVersions, techOptions, techEstLines, techApprovals, techTemplates] = await Promise.all(
+    ["tech_estimate_versions", "tech_estimate_options", "tech_estimate_line_items", "tech_estimate_approvals", "tech_estimate_templates"].map((fn) => (technician ? foreign(fn) : null)));
+  mergeForeign(versions, (techVersions ?? []).map((v) => ({ ...v, calc_inputs: docWithoutPrices(v.calc_inputs).doc })));
+  mergeForeign(options, techOptions ?? []);
+  mergeForeign(lines, techEstLines ?? []);
+  mergeForeign(approvals, techApprovals ?? []);
+  // …and his jobs and their invoices without sums (tech_jobs, tech_invoices): what a visit takes comes from visit_dues (withVisitDues)
+  const [techJobs, techInvoices] = await Promise.all(["tech_jobs", "tech_invoices"].map((fn) => (technician ? foreign(fn) : null)));
+  mergeForeign(jobs, techJobs ?? []);
+  mergeForeign(invoices, techInvoices ?? []);
+  const [techLines, techActivities, techOrders] = await Promise.all(["tech_job_line_items", "tech_activities", "tech_change_orders"].map((fn) => (technician ? foreign(fn) : null)));
   // the server has the readers (a salesman and a migrated base): only then is another's estimate «without money» here
   const [fJobs, fVersions, fOptions, fLines, fApprovals, fJobLines, fJobTags, fValues, fActivities] = await Promise.all(
     ["sales_foreign_jobs", "sales_foreign_estimate_versions", "sales_foreign_estimate_options", "sales_foreign_estimate_line_items",
@@ -307,7 +379,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // #1807 (53-0б): the prices the server replaced with the one from the cost (only who sees our costs gets rows — RLS; a
   // night job keeps 90 days); «Требует внимания» takes the last 7 days. A server before the migration has no table — none
   const recalcRows = await every<Row>("catalog_price_recalc", "id, item_id, sent_price_cents, server_price_cents, by, at").catch(() => [] as Row[]);
-  const refundRows = await every<Row>("refunds", "id, payment_id, amount_cents, status, created_at").catch(() => [] as Row[]);
+  const refundRows = await every<Row>("refunds", "id, payment_id, amount_cents, status, created_at, credit_note_id, method, created_by").catch(() => [] as Row[]);
   const signatureRows = await every<Row>("member_signatures", "id, user_id, svg, name, title, created_at, revoked_at").catch(() => [] as Row[]);
   // wave П-1: the company's job types (no deleted_at, archived ones stay); empty before the migration
   const jobTypeRows = await every<Row>("job_types", "id, seed_key, name, position, archived_at").catch(() => [] as Row[]);
@@ -366,7 +438,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // E3 (migration 20261108230000): templates, their costs (only who sees costs gets rows), their uses. A server before
   // the migration: no templates, and the store saves none (estimateTemplatesMissing)
   const [etRows, etCosts, etUses] = await Promise.all([
-    live<Row>("estimate_templates", "id, name, doc, module_key, archived_at, row_version").then((r) => r as Row[] | null, (e) => {
+    // #5146: a technician's — from his reader, without prices (above)
+    techTemplates ? Promise.resolve(techTemplates) : live<Row>("estimate_templates", "id, name, doc, module_key, archived_at, row_version").then((r) => r as Row[] | null, (e) => {
       if (isMissingTable(e)) return null;
       throw e;
     }),
@@ -394,17 +467,18 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     throw e;
   });
   // spec 82 (#3131, migration 20261117830000): «Доп. работы» of the jobs this person sees (RLS); costs stay on the server.
-  // A server before the migration has no table: none on the phone
-  const coRows = await live<Row>("change_orders", CHANGE_ORDER_COLS)
+  // A server before the migration has no table: none on the phone. #5146: a technician's — from his reader, without prices
+  const coRows = techOrders ?? await live<Row>("change_orders", CHANGE_ORDER_COLS)
     .then((r) => r as Row[], (e) => {
       if (isMissingTable(e)) return [] as Row[];
       throw e;
     });
   // spec 82 §15 (#3867, migration 20261118020000): the credit notes and their live credits — the office side by RLS (a tech
   // reads none). A server before the migration has no table: none on the phone
-  const [cnRows, caRows] = await Promise.all([
+  const [cnRows, caRows, cnPartRows] = await Promise.all([
     every<Row>("credit_notes", CREDIT_NOTE_COLS).catch(orNoTable),
     pages<Row>(() => supabase.from("credit_applications").select(CREDIT_APPLICATION_COLS).eq("company_id", companyId).is("voided_at", null), byId).catch(orNoTable),
+    every<Row>("credit_notes", "id, refunded_cents, refund_sent_cents, pay_back").catch(() => [] as Row[]),
   ]);
   // #5095: a tech reads no credit note and no payment taken by others — the server gives the ready sums of his jobs («К оплате» on a
   // visit). A server before the migration has no function (PGRST202): counted from what the phone has, as before
@@ -416,12 +490,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       });
   // the office's costs of the lines (change_order_line_costs, only who sees costs — RLS): never lost on the phone, so a save
   // of the editor sends them back as they are (review of PR-B п.13)
-  const coCosts = coRows.length
+  const coCosts = coRows.length && !techOrders
     ? await every<Row>("change_order_line_costs", "change_order_id, line_id, unit_cost_cents", key("change_order_id", "line_id")).catch(orNoTable)
     : [];
   // #3828: which approved change orders carry the client's signature — the row's id, change order and channel only (never
   // the signature, the name or the IP). RLS shows them to the office only: for others the answer is empty, not an error
-  const coSigRows = coRows.some((r) => r.status === "approved")
+  const coSigRows = !techOrders && coRows.some((r) => r.status === "approved")
     ? await pages<Row>(
         () => supabase.from("change_order_approvals").select("id, change_order_id, channel").eq("company_id", companyId)
           .eq("decision", "approved").not("signature_svg", "is", null),
@@ -478,7 +552,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const customFieldValues: CustomFieldValue[] = valueRows.map((r) => ({
     id: s(r.id), fieldId: s(r.field_id), entityId: s(r.entity_id), value: r.value as CustomFieldValue["value"],
   }));
-  const jobLineRows = await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
+  const jobLineRows = techLines ?? await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
   mergeForeign(jobLineRows, fJobLines!);
   const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadBudgets, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
     q<Row>(supabase.from("companies").select("*").eq("id", companyId)),
@@ -514,8 +588,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     q<Row>(supabase.from("company_cost_settings").select("material_markup_bps").eq("company_id", companyId)).catch(orNoTable),
   ]);
   // #4986: the journal of other people's deals without the sums (the reader); newest first, as the table's read
-  if (fActivities!.length) {
-    mergeForeign(activityRows, fActivities!);
+  // #5146: and the technician's, cleaned the same
+  const cleaned = techActivities ?? fActivities!;
+  if (cleaned.length) {
+    mergeForeign(activityRows, cleaned);
     activityRows.sort((a, b) => s(b.at).localeCompare(s(a.at)) || s(b.id).localeCompare(s(a.id)));
   }
   const people = peopleByCustomer(contacts, phoneRows, emailRows);
@@ -592,9 +668,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   for (const a of byTime) assignee.set(s(a.visit_id), [...(assignee.get(s(a.visit_id)) ?? []), s(a.user_id)]);
 
   const visitStep = (v: Row): VisitStep => {
-    // an inspection ends with "done" (no signature, no payment)
-    if (v.status === "completed" && v.kind === "inspection" && !paidVisit.has(s(v.id))) return "done";
-    if (paidVisit.has(s(v.id)) || v.status === "completed") return "paid";
+    // an inspection ends with "done" (no signature, no payment). Finished — by the server's word only: a payment into an invoice of the job
+    // (a technician's, from the invoice's card) goes with an open visit and does not end it (#5303)
+    if (v.status === "completed") return v.kind === "inspection" && !paidVisit.has(s(v.id)) ? "done" : "paid";
     if (v.signed_at) return "signed";
     if (v.work_started_at) return "working";
     if (v.status === "on_site") return "on_site";
@@ -680,6 +756,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     return {
       id: s(e.id),
       ...(foreignEstimate(e) ? { moneyHidden: true } : {}),
+      ...(techVersions && s(e.created_by) !== userId && !priced.has(s(e.current_version_id)) ? { pricesHidden: true as const } : {}),
       // #795: the version a save from this phone is checked against (row_version exists since the core migration)
       ...(ver && typeof ver.row_version === "number" ? { serverVersion: { versionId: s(ver.id), rowVersion: ver.row_version } } : {}),
       serviceCategoryId: (e.service_category_id as string | null) ?? undefined,
@@ -712,7 +789,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
               ...(typeof sel?.tax === "number" ? { taxCents: n(sel.tax) } : {}),
             }
           : undefined,
-      depositPaidAt: depInv && n(depInv.paid_cents) > 0 ? s(depInv.updated_at) : undefined,
+      depositPaidAt: depInv && (techInvoices ? depInv.payment_status !== "unpaid" : n(depInv.paid_cents) > 0) ? s(depInv.updated_at) : undefined,
       countersign: csig
         ? {
             userId: s(csig.signer_user_id), signerName: s(csig.signer_name), signerTitle: (csig.signer_title as string | null) ?? undefined, his: (csig.signer_his as string | null) ?? undefined,
@@ -749,11 +826,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       jobId: s(i.job_id),
       totalCents: n(i.total_cents),
       paidCents: n(i.paid_cents),
+      ...(techInvoices ? { amountHidden: true as const, ...(i.on_its_way === true ? { onItsWay: true as const } : {}), payState: i.payment_status === "paid" ? ("paid" as const) : i.payment_status === "partially_paid" ? ("partial" as const) : ("unpaid" as const) } : {}),
       ...(n(i.credited_cents) > 0 ? { creditedCents: n(i.credited_cents) } : {}),
       // no due date = due on receipt: from the day it was sent
       dueDate: s(i.due_date) || s(i.sent_at) || s(i.created_at),
       // a tech is given his own payments only: money of others he does not see — no day rather than his own payment's
-      paidAt: n(i.credited_cents) + (grossOf.get(s(i.id)) ?? 0) < n(i.paid_cents) ? undefined : invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
+      paidAt: techInvoices || n(i.credited_cents) + (grossOf.get(s(i.id)) ?? 0) < n(i.paid_cents) ? undefined : invoicePaidAt({ totalCents: n(i.total_cents), paidCents: n(i.paid_cents), creditedCents: n(i.credited_cents) }, moneyAt.get(s(i.id)) ?? [], creditsOf.get(s(i.id)) ?? []),
       method: lastPayment.has(s(i.id)) ? paymentMethodFromDb(s(lastPayment.get(s(i.id))?.method)) : undefined,
       // the exact kind (review of #865 З3): a standalone / recurring invoice of a job is outside its contract, as on the server
       kind: i.kind === "deposit" || i.kind === "progress" || i.kind === "standalone" || i.kind === "recurring" ? i.kind : "final",
@@ -827,6 +905,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       id: s(r.id), jobId: s(r.job_id), position: n(r.position), name: s(r.name), description: (r.description as string | null) ?? undefined,
       catalogItemId: (r.catalog_item_id as string | null) ?? undefined, quantity: s(Number(r.quantity)), unitPriceCents: n(r.unit_price_cents),
       taxable: !!r.taxable, totalCents: n(r.line_total_cents),
+      ...(techLines ? { priceHidden: true as const, unit: (r.unit as string | null) ?? undefined, ...(r.material ? { material: true as const } : {}) } : {}),
     }))
     .sort((a, b) => a.jobId.localeCompare(b.jobId) || a.position - b.position);
   // #865 З5: the contract's tax as the server reads it (app.job_contract_tax): the client's approval of the job's approved
@@ -859,6 +938,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     ...(s(j.status) === "closed" ? { closed: true } : {}),
     ...(jobDbCancelled.includes(s(j.status)) ? { cancelReason: s(j.cancel_reason) || undefined, cancelledAt: s(j.cancelled_at) || s(j.updated_at) || undefined } : {}),
     amountCents: n(j.contract_total_cents),
+    ...(techJobs ? { amountHidden: true as const } : {}),
     ...contractTaxOfRow(j),
     estimateId: (j.estimate_id as string | null) ?? undefined,
     serviceCategoryId: (j.service_category_id as string | null) ?? undefined,
@@ -1021,16 +1101,21 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         }
       : null,
     checklistTemplates: templateRows.map(templateFromDb),
-    estimateTemplates: (etRows ?? []).map((r) => estimateTemplateFromDb(r, etCosts, etUses)),
+    estimateTemplates: (etRows ?? []).map((r) => {
+      const tpl = techTemplates ? docWithoutPrices(r.doc) : null;
+      return { ...estimateTemplateFromDb(tpl ? { ...r, doc: tpl.doc } : r, etCosts, etUses), ...(tpl?.hidden.length ? { hiddenPrices: tpl.hidden } : {}) };
+    }),
     ...(etRows ? {} : { estimateTemplatesMissing: true }),
     // a server before the checklist migration: the store writes the old whole list (rule 16)
     ...(chkByVisit ? {} : { checklistLegacy: true }),
     moduleData,
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
-    changeOrders: coRows.map((r) => ({ ...changeOrderFromRow(r, coCosts, coSigs), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
-    creditNotes: cnRows.map(creditNoteFromRow),
+    changeOrders: coRows.map((r) => ({ ...(techOrders ? techChangeOrderFromRow(r) : changeOrderFromRow(r, coCosts, coSigs)), ...(r.billed_invoice_id && finals.has(s(r.billed_invoice_id)) ? { billedFinal: true } : {}) })),
+    creditNotes: withRefundParts(cnRows.map(creditNoteFromRow), cnPartRows),
+    creditRefunds: creditRefundsFromRows(refundRows, payments),
     creditApplications: caRows.map(creditApplicationFromRow),
+    ...(techTemplates ? { techPrices: techJobs && techInvoices ? TECH_PRICES : 1 } : {}),
     ...(["owner", "admin", "office"].includes(s(mems.find((m) => m.user_id === userId)?.role)) ? {} : { creditNotesPartial: true }),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],

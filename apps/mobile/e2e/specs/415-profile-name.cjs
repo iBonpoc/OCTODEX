@@ -1,5 +1,5 @@
 /**
- * e2e 415 — «Имя» in the profile (#1606): my name is a field on «Профиль и аккаунт», saved at once (offline through the queue),
+ * e2e 415 — «Имя» in the profile (#1606): my name is a field on «Профиль и настройки», saved at once (offline through the queue),
  * with «Отменить»; the colleagues' lists show it. Every view, by testID.
  * - the field shows my current name; «Сохранить» appears only when the name was changed to something else (and is not empty);
  * - after «Сохранить» the new name is in `members` for me, and the field shows it;

@@ -11,7 +11,7 @@
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
-import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
+import { bendOf, catalogPrice, computeGutterParts, DEFAULT_GUTTER_RULES, type CustomLine, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
@@ -329,10 +329,49 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: 
  * price (or $0) as its cost, and anything a person types takes the mark off. Labor and services — as the core counts them.
  */
 export const knownUnitCost = (it: CatalogItem): number | undefined => (it.kind === "material" && it.placeholder ? undefined : catalogUnitCost(it));
-/** #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line */
-export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number }): boolean => {
+/**
+ * #5146: the cost of a line is the made-up one an older build took from its sample item — not one a person typed into the line. The item may
+ * have lost it already (migration 20261226180000): then the part's own sample price tells it, with the item's supplier tax. $0 on such an
+ * item stays: a person may have typed it, and it can not be told from the made-up one.
+ * A typed cost that is exactly the part's sample price is taken for the made-up one: the line says «нет себестоимости» again, never a wrong sum.
+ */
+export const madeUpCost = (catalog: readonly CatalogItem[], l: { catalogItemId?: string; unitCostCents?: number; unit: string; source?: object }): boolean => {
   const it = catalog.find((c) => c.id === l.catalogItemId);
-  return !!it && l.unitCostCents !== undefined && knownUnitCost(it) === undefined && catalogUnitCost(it) === l.unitCostCents;
+  if (!it || l.unitCostCents === undefined || knownUnitCost(it) !== undefined || it.kind !== "material") return false;
+  if (it.costCents !== undefined) return catalogUnitCost(it) === l.unitCostCents;
+  const sample = testPriceCents({ section: (l.source as { section?: PartQty["section"] } | undefined)?.section ?? ("" as PartQty["section"]), unit: it.unit as PartQty["unit"], attrs: it.attributes });
+  return sample > 0 && catalogPrice(sample, it.vendorTaxBps ?? 0, 0) === l.unitCostCents;
+};
+
+/** #5288: the section of a part with a sample price — for a line that lost its `source` (one made from a template); as migration 20261226190000 */
+const SAMPLE_SECTION: Readonly<Record<string, PartQty["section"]>> = Object.fromEntries(
+  (
+    [
+      ["gutter", ["gutter"]],
+      ["corners_caps", ["end_cap", "miter", "strip_miter", "slip_joint", "expansion_joint"]],
+      ["downspouts", ["downspout", "rain_chain", "elbow", "offset"]],
+      ["adapters", ["splash_guard", "end_outlet", "outlet", "reducer", "funnel", "conductor_head", "y_funnel", "leader_head", "diverter", "eave_box", "wye", "rain_chain_adapter"]],
+      ["guards", ["guard_run", "guard"]],
+      ["ds_bottom", ["drain", "extension", "splash_block", "flex", "drain_adapter", "splash_pan"]],
+    ] as [PartQty["section"], string[]][]
+  ).flatMap(([section, parts]) => parts.map((p) => [p, section])),
+);
+
+/**
+ * #5288: «Сохранить как шаблон» — the line's cost is an older build's sample price, by the rule of migration 20261226190000 (what it cleared from
+ * the templates must not come back from a sent estimate). Only a line that was on a sample: its own mark (`source.testPrice` — the item may have
+ * got a real cost since, or be gone from the price list) or the item still marked. The sum is the part's sample, as it is or with the supplier's
+ * tax of now; $0 only where the part's sample is $0 (hangers, screws, sealant). Accepted as there: a typed cost that is exactly the sample goes too.
+ */
+export const sampleCostInLine = (catalog: readonly CatalogItem[], l: Pick<CustomLine, "group" | "unit" | "unitCostCents" | "catalogItemId" | "source">): boolean => {
+  if (l.group !== "material" || l.unitCostCents === undefined) return false;
+  const src = l.source?.module === "gutters" ? (l.source as { section?: PartQty["section"]; testPrice?: true }) : undefined;
+  const it = catalog.find((c) => c.id === l.catalogItemId);
+  const part = it?.attributes?.part;
+  if (!src?.testPrice && !(it?.placeholder && it.kind === "material" && part)) return false;
+  const section = src?.section ?? SAMPLE_SECTION[part ?? ""] ?? ("" as PartQty["section"]);
+  const sample = testPriceCents({ section, unit: (it?.unit ?? l.unit) as PartQty["unit"], attrs: it?.attributes });
+  return l.unitCostCents === sample || l.unitCostCents === catalogPrice(sample, it?.vendorTaxBps ?? 0, 0) || (part === "anchor" && l.unitCostCents === 0); // an anchor was $0 before #4704
 };
 
 /**

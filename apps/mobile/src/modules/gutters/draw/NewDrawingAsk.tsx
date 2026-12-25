@@ -17,7 +17,7 @@ import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { dsFor, hasAny, newDirty, patchDs, patchRun, resetKind, runFor, type NewDefaults } from "../canvas/toolDefaults";
 import type { Choices } from "../settings";
-import { SIZES_BY_PROFILE } from "../canvas/attrs";
+import { dsOnGutter, SIZES_BY_PROFILE } from "../canvas/attrs";
 import { AttrBody, DsAttrsView, RunAttrsView } from "./AttrPanel";
 import { askSizes, keptAnswer } from "./newAsk";
 
@@ -59,6 +59,7 @@ export function NewDrawingAsk({ visible, draft, was, ch, story, onDraft, onStart
           <View testID="draw-ask-size" style={{ gap: space[2] }}>
             <SelectField
               labelAbove
+              required
               label={t("mod.gutters.draw.ask.size")}
               testID="draw-ask-size-pick"
               placeholder={t("mod.gutters.draw.ask.sizePick")}
@@ -74,7 +75,7 @@ export function NewDrawingAsk({ visible, draft, was, ch, story, onDraft, onStart
           </View>
           <View testID="draw-ask-ds" style={{ gap: space[3] }}>
             <T v="heading" w="semibold">{t("mod.gutters.draw.ask.ds")}</T>
-            <DsAttrsView forNew brief ds={{ ...dsFor(ch, draft), id: "ask-ds", runId: "", atIn: 0 }} onAttrs={(p) => onDraft(patchDs(ch, draft, p))} ch={ch} run={run} />
+            <DsAttrsView forNew brief ds={{ ...dsOnGutter(dsFor(ch, draft), run, ch), chosen: dsFor(ch, draft).chosen, id: "ask-ds", runId: "", atIn: 0 }} onAttrs={(p) => onDraft(patchDs(ch, draft, p))} ch={ch} run={run} />
           </View>
           {hasAny(draft) ? (
             <View testID="draw-ask-reset" style={{ alignItems: "flex-start" }}>

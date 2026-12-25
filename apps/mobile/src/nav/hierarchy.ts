@@ -66,9 +66,9 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
     case "estimates":
       return { section: "estimates" };
     case "estimate": {
-      // «Моя подпись» lives under «Мои настройки», it is not an estimate with the id «signature» (LOG п.15)
-      // «Моя подпись для договоров» is a row of «Профиль и аккаунт» (spec 26): back goes there
-      if (id === "signature") return { section: "settings", kind: "est.sig.title", up: { href: "/settings/profile", label: K("fix.settings.profile") } };
+      // «Моя подпись» lives under «Профиль и настройки», it is not an estimate with the id «signature» (LOG п.15)
+      // «Моя подпись для договоров» is a row of «Профиль и настройки» (spec 87): back goes there
+      if (id === "signature") return { section: "settings", kind: "est.sig.title", up: { href: "/settings/profile", label: K("nav.profile") } };
       // estimate templates (spec 07 §11, §12): the list, and the builder editing one (?editTemplate=) — under the list
       if (id === "templates") return { section: "estimates", kind: "est.tpl.title", up: estList };
       // the template mode only where new.tsx opens it: the office (canEditTemplates), not over an estimate or a template given
@@ -191,23 +191,25 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       // «Ещё» since v2 (the tab is gone, sections.ts) — a ☰ root like Jobs: from «Ещё» it has «‹ Ещё» and the back swipe
       return id ? { section: "messages", kind: "w6.msg.thread", up: { href: "/messages", label: K("nav.messages") } } : { section: "messages" };
     case "settings":
-      // «Профиль и аккаунт» (spec 26): opened from the profile card of «Ещё» / the menus — a page of its own
-      if (id === "profile") return { section: "settings", kind: "fix.settings.profile" };
+      // «Профиль и настройки» (spec 87): opened from the profile card of «Ещё» / the menus — a page of its own
+      if (id === "profile") return { section: "settings", kind: "nav.profile" };
       // «Дизайн-система» (#1093, #1150): its list goes back to the settings, a section — to the list
       if (id === "design-system") {
         // a section's last link is its own name, not «Дизайн-система» again (audit #2004 С-07, DS §12.2; #2040)
         return seg[2]
           ? { section: "settings", kind: SCREENS.find((x) => x.id === seg[2])?.title ?? "ds.title", up: { href: "/settings/design-system", label: K("ds.title") } }
-          : { section: "settings", kind: "ds.title", up: { href: "/settings", label: K("settings.title") } };
+          : { section: "settings", kind: "ds.title", up: { href: "/settings/profile", label: K("nav.profile") } };
       }
-      // «Удалить аккаунт» lives in the profile now: back goes to «Профиль и аккаунт» (LOG п.17, spec 26)
-      if (id) return { section: "settings", kind: "acct.title", up: { href: "/settings/profile", label: K("fix.settings.profile") } };
+      // «Удалить аккаунт» lives in the profile: back goes to «Профиль и настройки» (LOG п.17, spec 26)
+      if (id) return { section: "settings", kind: "acct.title", up: { href: "/settings/profile", label: K("nav.profile") } };
       return { section: a };
     case "legal":
       // opened from sign-in, the consent gate or an invitation: back to it, not to «Помощь» (review #274)
       if (opts.appOpen === false) return {};
       // the legal texts are opened from «Помощь и поддержка» (LOG п.17)
       return { section: "help", kind: id === "privacy" ? "legal.privacy.title" : id === "terms" ? "legal.terms.title" : "support.documents", up: { href: "/help", label: K("support.title") } };
+    case "plan":
+      // #5230: with a module in the bar «Календарь» is a row of «Ещё» — a root like the others there, so it has «‹ Ещё»
     case "jobs":
     case "calls":
     case "tasks":
@@ -227,7 +229,7 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       // the Sales lists: a ☰ root (sales: its home)
       return a === roleHome[role] ? {} : { section: sectionOfRoute(a) };
     default:
-      // tabs (plan, messages, clients), the client page /p, auth: no "up"
+      // tabs (messages, clients), the client page /p, auth: no "up"
       return {};
   }
 }

@@ -1,5 +1,5 @@
 /**
- * e2e 3197 — the card «Доп. работы №N» (#3131 В3б; spec 82 §7), every view, by testID:
+ * e2e 3197 — the card «Изменение заказа №N» (#3131 В3б; spec 82 §7), every view, by testID:
  * - the row in the job's «Сметы» opens the card; the card says its status (icon + word), CO-number and how the client agreed,
  *   its lines and «Итого +$X»; «Связано» — the main estimate (none on a job without one);
  * - approved: the main step «PDF клиенту»; a draft: «Подпись клиента» (the whole sheet in the client's language: what, the lines,
@@ -23,12 +23,12 @@ exports.run = async (h) => {
   await tid("job-co-co-demo-1").click();
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");
-  // #4822 (DS §12.13.0 п.2): «Доп. работы · CO-0001 · ✓ Одобрены» over the name; under it the facts — the sum first, how
+  // #4822 (DS §12.13.0 п.2): «Изменение заказа · CO-0001 · ✓ Одобрено» over the name; under it the facts — the sum first, how
   const head = await objHead(p, "co-screen", "co-head");
-  h.expect(/Одобрены/.test(head.status) && head.row && head.sep && head.above && !head.statusUnder, `the status in the kind line over the name (${JSON.stringify(head)})`);
+  h.expect(/Одобрено/.test(head.status) && head.row && head.sep && head.above && !head.statusUnder, `the status in the kind line over the name (${JSON.stringify(head)})`);
   h.expect(head.kicker.includes("CO-0001"), `the number over the name (${head.kicker})`);
   // #3975: the number is in the line over the name, not twice; the status not repeated under the name
-  h.expect(/^\+\$180\.00/.test(head.fact) && !head.fact.includes("CO-0001") && !/Одобрены/.test(head.fact) && /Согласовано устно/i.test(head.fact) && head.factUnder, `the line under the name: the sum first, how (${head.fact})`);
+  h.expect(/^\+\$180\.00/.test(head.fact) && !head.fact.includes("CO-0001") && !/Одобрено/.test(head.fact) && /Согласовано устно/i.test(head.fact) && head.factUnder, `the line under the name: the sum first, how (${head.fact})`);
   h.expect((await tid("co-lines").innerText()).includes("Ceiling paint, 1 room"), "the lines");
   h.expect((await p.getByText("+$180.00", { exact: true }).locator("visible=true").count()) >= 1, "«Итого +$180.00»");
   h.expect((await tid("co-main").innerText()).includes("PDF клиенту"), "approved: the main step «PDF клиенту»");
@@ -51,10 +51,26 @@ exports.run = async (h) => {
   // «Подпись клиента»: the whole sheet in the client's language (en) — the lines and «Total +$X» (#3744, rule 7)
   await tid("co-main").click();
   await tid("co-sign").waitFor({ timeout: 4000 });
+  await tid("co-sign").click({ trial: true }); // the sheet has come up and stands still (nothing is pressed)
   const signText = await tid("co-sign").innerText();
-  h.expect(signText.includes("Extra work #2") && signText.includes("Trim touch-up") && /Total\s*\+\$90\.00/.test(signText), `the signature sheet: what, the lines, «Total +$90.00» in the client's language (${signText})`);
+  h.expect(signText.includes("Change order #2") && signText.includes("Trim touch-up") && /Total\s*\+\$90\.00/.test(signText), `the signature sheet: what, the lines, «Total +$90.00» in the client's language (${signText})`);
   h.expect(!/Подписать|Клиент расписывается/.test(signText), "nothing of the app's language on the client's sheet (rule 7)");
   await h.shot("sign");
+  // #5161: E-SIGN consent first here too — before it no field and no button; closed and opened again, it is off again
+  const seen = (id) => p.getByTestId(id).locator("visible=true").count();
+  h.expect((await seen("signature-pad")) === 0 && (await seen("signature-confirm")) === 0, "before the consent: no signature field, no button");
+  h.expect(/Turn on the consent/.test(signText), "before the consent: the line says to turn it on, in the client's language (en)");
+  await tid("co-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
+  await tid("signature-confirm").scrollIntoViewIfNeeded();
+  await h.shot("sign-consent");
+  await tid("sheet-close").click();
+  await p.getByTestId("co-sign").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 });
+  await tid("co-main").click();
+  await tid("co-consent").waitFor({ timeout: 4000 });
+  h.expect((await seen("signature-pad")) === 0, "opened again: the consent is off, no field");
+  await tid("co-consent").click();
+  await tid("signature-pad").waitFor({ timeout: 4000 });
   const pad = p.getByLabel(/расписывается|signs here/i).last();
   await pad.scrollIntoViewIfNeeded();
   const bb = await pad.boundingBox();

@@ -32,6 +32,12 @@ function serverJson(raw: NonNullable<ReturnType<typeof localChangeOrderPortal>>[
     credit_notes_cents: raw!.creditNotesCents,
     billed_invoice_number: raw!.billedInvoiceNumber ?? null,
     billed_separately: raw!.billedSeparately,
+    credit_notes_refunded_cents: raw!.creditNotesWas?.refundedCents,
+    credit_notes_sent_cents: raw!.creditNotesWas?.sentCents,
+    credit_notes_applied_cents: raw!.creditNotesWas?.appliedCents,
+    credit_notes_applied_out_cents: raw!.creditNotesWas?.appliedOutCents,
+    credit_notes_left_next: raw!.creditNotesWas?.leftNext,
+    credit_notes_left_pay_back: raw!.creditNotesWas?.leftPayBack,
   };
 }
 
@@ -63,7 +69,7 @@ describe("unit:portalJobTotal", () => {
     expect(b.rows.map((r) => [r.label, r.cents])).toEqual(a.rows.map((r) => [r.label, r.cents]));
     // #5093: the credit applied ($50.00, another job's) has its own figure and is not left to pay
     const sum = b.rows.at(-1)!.cents;
-    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false });
+    expect(b.pay).toEqual({ paidCents: 15000, creditCents: 5000, leftCents: sum - 20000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, sentCents: 0, outCents: 0, inCents: 5000, openCents: 0, next: false } });
     // and the PDF's model on the whole data says the same — rows, payments, how (code review)
     const pdf = changeOrderJobTotal(db, sent, en)!;
     expect(b.rows.map((r) => [r.kind, r.label, r.cents])).toEqual(pdf.rows.map((r) => [r.kind, r.label, r.cents]));
@@ -103,7 +109,7 @@ describe("unit:portalJobTotal", () => {
     })!;
     const v = portalJobTotal(page, en)!;
     expect(v.rows.map((r) => [r.kind, r.label, r.cents])).toEqual([
-      ["base", "Estimate EST-0001", 120000], ["co", "Extra work #1 · CO-0001", 45000], ["this", "This extra work #2 · CO-0002", 10000], ["total", "New job total, if approved", 175000],
+      ["base", "Estimate EST-0001", 120000], ["co", "Change order #1 · CO-0001", 45000], ["this", "This change order #2 · CO-0002", 10000], ["total", "New price, if approved", 175000],
     ]);
     // the draft final is not the app's (never loaded): paid — the deposit; how — «with the final invoice», no number yet
     // #5093: the earlier note of $50.00 (the sum is lower by it already) — the credit −$50.00, left $1,500.00

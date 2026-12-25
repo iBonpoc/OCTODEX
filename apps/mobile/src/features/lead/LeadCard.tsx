@@ -19,7 +19,7 @@ import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
 import { Image, Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
-import { component, radius, size, space } from "@octo/design-tokens";
+import { component, radius, rhythm, size, space } from "@octo/design-tokens";
 import { visitPropertyId } from "@/data/selectors";
 import { peopleForLead } from "@/data/people";
 import { useStore } from "@/data/store";
@@ -434,23 +434,21 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ) : section === "files" ? (
       <LeadFiles photos={photos} />
     ) : (
-      // the headings bring their own room above (`SectionTitle`); the cards of one section stand `space[2]` apart
-      <View style={{ gap: space[1] }}>
+      // #5113: the blocks of «Обзор» stand `rhythm.blockGap` apart, as on every card
+      <View style={{ gap: rhythm.blockGap }}>
         {/* the list's panel at 1280 has no head: the request stands first in its body */}
         {frame ? <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} /> : null}
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
         <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits} />
-        <View style={{ gap: space[2] }}>
         <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: m === "email" ? "email" : "phone" } : { kind: k, zip: m === "zip" })} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on (#2990, founder 27.11: seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
-        </View>
         {waits ? null : <LeadDups l={l} />}
         {/* the list's panel at 1280 has no head, so no «⌄»: the same panel stands in its body — every person, the address, «Сведения» */}
         {frame ? fold : null}
-        <View style={{ gap: space[2] }} testID="lead-recent">
+        <View style={{ gap: rhythm.headGap }} testID="lead-recent">
           <SectionTitle title={t("lead.recent")} right={events.length > 3 ? <Button testID="lead-recent-all" label={t("lead.recent.all")} size="sm" variant="ghost" tone="acc" onPress={() => onSection("history")} /> : undefined} />
           <ListGroup separate>
             {events.slice(0, 3).map((e) => (
@@ -716,7 +714,7 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew, first }: { tasks: Task[]; v
   return (
     <GroupedList testID="lead-tasks">
       {/* #5105 (lead1): «Задачи · ＋ Задача», each task its own card; no open task — one quiet row (#4763) */}
-      <View style={{ gap: space[2] }}>
+      <View style={{ gap: rhythm.headGap }}>
         <SectionTitle under={first} title={t("task.title")} right={<Button testID="lead-task-new" label={t("c5105.lead.task")} accessibilityLabel={t("task.new")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onNew} />} />
         <ListGroup separate testID="lead-tasks-open">
           {open.length ? open.map(row) : <GroupRow testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />}

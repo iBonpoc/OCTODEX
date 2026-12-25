@@ -24,7 +24,7 @@ exports.run = async (h) => {
   await sheet.getByText("Не ответил", { exact: true }).last().click();
   await sheet.getByRole("button", { name: "Длительность +1" }).click();
   await sheet.getByRole("button", { name: "Длительность +1" }).click();
-  await sheet.getByPlaceholder("О чём договорились (необязательно)").fill("Left no message");
+  await sheet.getByPlaceholder("О чём договорились").fill("Left no message");
   await h.shot("sheet");
   await sheet.getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   await h.expectText(/Звонок записан: не дозвонились/, "the toast");

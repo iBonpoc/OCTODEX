@@ -39,6 +39,7 @@ import { TaskSheet } from "@/features/tasks/TaskSheet";
 import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
+import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const tel = (p?: string) => (p ?? "").replace(/[^\d+]/g, "");
@@ -243,7 +244,7 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
     <Sheet visible={visible} onClose={onClose} title={t("lead.sec.contact")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={ok ? save : undefined}>
       {named ? (
         <Labeled label={t("lead.name")}>
-          <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" />
+          <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" required />
         </Labeled>
       ) : null}
       <Labeled label={t("lead.prefersLabel")}>
@@ -433,7 +434,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
-  const form = useRequiredForm();
+  const form = useRequiredForm(SHEET_REQUIRED.leadClose);
   const [close, setClose] = useState<"lost" | "declined">("lost");
   // #3603 (DS §9в, А1в; «Одна ДС» №4 02.12): the reason is chosen in a ChoiceList, none chosen at first; the red button stays
   // pressable and says what is missing under the group (§11 п.3); «своими словами» stands under the list only for «Другое» (§11 п.19)
@@ -457,7 +458,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
         ]}
       />
       <T v="caption" tone="mut">{close === "lost" ? t("lead.lostHint") : t("lead.declinedHint")}</T>
-      <Anchored field={form.field("closeReason")}>
+      <Anchored field={form.field("closeReason")} label={t("lead.closeReason")}>
         <ChoiceList<LostReason>
           testID="lead-close-reason"
           label={t("lead.closeReason")}

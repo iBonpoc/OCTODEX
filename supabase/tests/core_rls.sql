@@ -371,14 +371,18 @@ end $$;
 do $$ begin
   perform tst.ok(tst.cnt('select 1 from public.visits') = 2, 'tech sees 2 own visits');
   perform tst.ok(tst.cnt($q$select 1 from public.visits where id = 'f1a00000-0000-0000-0000-000000000002'$q$) = 0, 'tech does not see other tech visit');
-  perform tst.ok(tst.cnt('select 1 from public.jobs') = 1, 'tech sees 1 job');
+  perform tst.ok(tst.cnt($q$select 1 from public.tech_jobs('ca000000-0000-0000-0000-000000000000')$q$) = 1, 'tech sees 1 job');
   perform tst.ok(tst.cnt('select 1 from public.customers') = 1, 'tech sees only customer of own job');
   perform tst.ok(tst.cnt('select 1 from public.contacts') = 1, 'tech sees contact of own customer');
   perform tst.ok(tst.cnt('select 1 from public.properties') = 1, 'tech sees 1 property');
   perform tst.ok(tst.cnt('select 1 from public.leads') = 0, 'tech sees no leads (cost_cents)');
-  perform tst.ok(tst.cnt('select 1 from public.invoices') = 1, 'tech sees invoice of own job');
+  -- #5146: the job and its invoice — without sums, through his readers (T796)
+  perform tst.ok(tst.cnt('select 1 from public.invoices') = 0 and tst.cnt('select 1 from public.jobs') = 0, 'tech: no job or invoice from the tables');
+  perform tst.ok(tst.cnt($q$select 1 from public.tech_invoices('ca000000-0000-0000-0000-000000000000')$q$) = 1, 'tech sees invoice of own job');
   perform tst.ok(tst.cnt('select 1 from public.estimates') = 1, 'tech sees estimate of own property');
-  perform tst.ok(tst.cnt('select 1 from public.estimate_line_items') = 1, 'tech sees client lines');
+  -- #5146: the office's estimate — its lines without prices, through his reader (T795)
+  perform tst.ok(tst.cnt('select 1 from public.estimate_line_items') = 0, 'tech: no line of an office estimate from the table');
+  perform tst.ok(tst.cnt($q$select 1 from public.tech_estimate_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 1, 'tech sees client lines without prices');
   perform tst.ok(tst.cnt('select 1 from public.estimate_line_costs') = 0, 'tech does not see costs');
   perform tst.ok(tst.cnt('select 1 from public.audit_log') = 0, 'tech does not see audit log');
   perform tst.ok(tst.cnt('select 1 from public.memberships') = 4, 'tech sees team');
@@ -1705,8 +1709,8 @@ end $$;
 do $$ begin
   perform tst.ok(
     (select array_agg(k order by k) from jsonb_object_keys(public.portal_estimate('tok_lang_0123456789abcdef')) k)
-    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways') x),
-    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858), nothing else');
+    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways' union all select 'credit_notes_total') x),
+    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858) + credit_notes_total (T798), nothing else');
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
@@ -2706,7 +2710,8 @@ begin
   insert into public.member_signatures (company_id, user_id, svg, name, title)
   values ('ca000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000003', 'M5 5 L6 6', 'Tech A', 'President') returning id into v_sig;
   perform tst.ok(public.countersign_estimate(e, null, v_sig) = 'approved', 'the tech signs with their saved signature');
-  perform tst.ok((select signer_title from public.estimate_approvals where estimate_id = e and party = 'contractor') = 'Technician',
+  -- (#5146: signed by both — the office's estimate comes to him through his reader)
+  perform tst.ok((select doc ->> 'signer_title' from public.tech_estimate_approvals('ca000000-0000-0000-0000-000000000000') where doc ->> 'estimate_id' = e::text and doc ->> 'party' = 'contractor') = 'Technician',
                  'the contract shows the profile title, not «President» typed with the signature');
 end $$;
 :as_owner_a
@@ -3452,7 +3457,9 @@ select tst.blocked($q$update public.job_line_items set unit_price_cents = 1 wher
 select tst.fails($q$insert into public.job_tags (company_id, job_id, tag_id) values ('ca000000-0000-0000-0000-000000000000', 'e4100000-0000-4000-8000-000000000001', (select id from public.tags where company_id = 'cb000000-0000-0000-0000-000000000000' limit 1))$q$, 'a tag of another company does not go on our job');
 -- the tech: reads lines and tags of the job of his visit, changes nothing
 :as_tech_a
-select tst.ok(tst.cnt($q$select 1 from public.job_line_items where job_id = 'e4100000-0000-4000-8000-000000000001' and deleted_at is null$q$) = 3, 'the tech reads the lines of the job of his visit');
+-- #5146: without prices — through his reader, not the table (T793)
+select tst.ok(tst.cnt($q$select 1 from public.job_line_items$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000') where doc ->> 'job_id' = 'e4100000-0000-4000-8000-000000000001'$q$) = 3, 'the tech reads the lines of the job of his visit');
 select tst.ok(tst.cnt($q$select 1 from public.job_line_items where job_id = 'e4100000-0000-4000-8000-000000000002'$q$) = 0, 'the tech does not see lines of another job');
 select tst.ok(tst.cnt($q$select 1 from public.job_tags where job_id = 'e4100000-0000-4000-8000-000000000001'$q$) = 1, 'the tech reads the tags of his job');
 select tst.fails($q$insert into public.job_line_items (company_id, job_id, name, quantity, unit_price_cents) values ('ca000000-0000-0000-0000-000000000000', 'e4100000-0000-4000-8000-000000000001', 'T41 tech', 1, 100)$q$, 'the tech does not add lines');
@@ -3762,7 +3769,7 @@ select tst.ok((select status from public.jobs where id = 'e4600000-0000-4000-800
 -- the technician (who may not update jobs) gets on site: the job starts anyway
 :as_tech_a
 update public.visits set status = 'en_route' where id = 'f4600000-0000-4000-8000-000000000001';
-select tst.ok((select status from public.jobs where id = 'e4600000-0000-4000-8000-000000000001') = 'scheduled', 'on the way does not start the job');
+select tst.ok((select doc ->> 'status' from public.tech_jobs('ca000000-0000-0000-0000-000000000000') where id = 'e4600000-0000-4000-8000-000000000001') = 'scheduled', 'on the way does not start the job');
 update public.visits set status = 'on_site' where id = 'f4600000-0000-4000-8000-000000000001';
 :as_owner_a
 select tst.ok((select status from public.jobs where id = 'e4600000-0000-4000-8000-000000000001') = 'in_progress', '«on site» starts the job, even when the tech moves the visit');
@@ -4092,11 +4099,14 @@ begin
                         'sales_foreign_activities(uuid)', 'sales_foreign_estimate_approvals(uuid)', 'sales_foreign_estimate_line_items(uuid)',  -- #4986
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
                         'sales_foreign_job_line_items(uuid)', 'sales_foreign_job_tags(uuid)', 'sales_foreign_jobs(uuid)',  -- #4986
+                        'tech_activities(uuid)', 'tech_change_orders(uuid)', 'tech_job_line_items(uuid)',  -- #5146
+                        'tech_estimate_approvals(uuid)', 'tech_estimate_line_items(uuid)', 'tech_estimate_options(uuid)',
+                        'tech_estimate_templates(uuid)', 'tech_estimate_versions(uuid)', 'tech_invoices(uuid)', 'tech_jobs(uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
                         'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
                         'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'credit_note_apply(uuid,uuid,bigint)',
-                        'credit_note_auto(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
+                        'credit_note_auto(uuid,boolean)', 'credit_note_pay_back(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
                         'portal_decline_change_order(text,text)', 'revoke_change_order_link(uuid)', 'send_change_order(uuid)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
@@ -9620,6 +9630,48 @@ select tst.ok((select count(*) from public.activities a join public.leads l on l
 select tst.ok((select contact_name = 'Ann Lee' and status = 'new' from public.leads where phone = '(626) 555-0113'), 'T114 the name and status of the lead stay');
 select tst.ok((select reason = 'repeat_cap' from public.intake_events where event_key = 'k114d'), 'T114 the capped one is in the journal');
 
+-- T792 (#5290): a repeat request keeps where and what; another address is marked and comes through past the three a day (≤ 10); by the
+-- webhook: the form's own limits are T116's
+:as_service
+select tst.intake('webhook', 'hook', 'k792', '{"name":"Rita Moss","phone":"(626) 555-0792","address":"12 Oak St","city":"Pasadena","zip":"91101","message":"first"}');
+select tst.intake('webhook', 'hook', 'k792a', '{"phone":"6265550792","address":"12 oak street","city":"Pasadena","zip":"91101","service":"Gutter cleaning","message":"same place"}');
+select tst.intake('webhook', 'hook', 'k792b', '{"phone":"6265550792","address":"900 Pine Ave","city":"Glendale","state":"ca","zip":"91203","service":"New gutters"}');
+select tst.intake('webhook', 'hook', 'k792c', '{"phone":"6265550792","message":"no address"}');
+select tst.ok(tst.intake('webhook', 'hook', 'k792d', '{"phone":"6265550792","address":"900 Pine Ave","city":"Glendale","zip":"91203"}') ->> 'status' = 'merged', 'T792 the 4th at an address heard today is merged');
+select tst.ok(tst.intake('webhook', 'hook', 'k792e', '{"phone":"6265550792","address":"12 Oak St","city":"Burbank","zip":"91502"}') ->> 'status' = 'merged', 'T792 the 5th at a new address is merged');
+:as_super
+create temporary table t792 as select a.body, a.meta, e.event_key from public.activities a join public.leads l on l.id = a.subject_id
+  join public.intake_events e on e.id::text = a.meta ->> 'event' where l.phone = '(626) 555-0792' and a.kind = 'intake';
+select tst.ok((select meta ->> 'service' = 'Gutter cleaning' and meta ->> 'address' = '12 oak street' and not meta ? 'other_address' and body = 'same place' from t792 where event_key = 'k792a'),
+  'T792 the same address, written another way: kept, not «another»');
+select tst.ok((select meta ->> 'address' = '900 Pine Ave' and meta ->> 'city' = 'Glendale' and meta ->> 'state' = 'CA' and meta ->> 'zip' = '91203' and meta ->> 'service' = 'New gutters'
+                  and meta ->> 'other_address' = '1' and meta ->> 'unconfirmed' = '1' from t792 where event_key = 'k792b'), 'T792 another address and service are in the feed');
+select tst.ok((select not meta ?| array['address', 'city', 'service', 'other_address'] from t792 where event_key = 'k792c'), 'T792 no address — nothing about it');
+select tst.ok((select string_agg(event_key, ',' order by event_key) from t792) = 'k792a,k792b,k792c,k792e', 'T792 past three a day only a new address comes through (the same street in another city)');
+select tst.ok((select address_line1 = '12 Oak St' and address_city = 'Pasadena' and service_requested is null from public.leads where phone = '(626) 555-0792'), 'T792 the lead itself does not change');
+select tst.ok(not app.meta_has_money((select meta from t792 where event_key = 'k792b')), 'T792 no key of it reads as money');
+drop table t792;
+select tst.ok(bool_and(app.same_place(sa, ca, za, sb, cb, zb) = want), 'T792 one place or two: ' || coalesce(string_agg(n::text, ',') filter (where app.same_place(sa, ca, za, sb, cb, zb) <> want), '-'))
+  from (values (1, '12 Oak St', 'Pasadena', '91101', '12 oak street', 'Pasadena', null, true), (2, '12 Oak St', 'Pasadena', '91101', '12 Oak St Apt 4', null, null, true),
+               (3, '12 Oak St', 'Pasadena', '91101', '12 Oak St, Pasadena, CA 91101', null, null, true), (4, '12 Oak St', null, '91101', '12 Oak St', null, '91502', false),
+               (5, '12 Oak St', 'Pasadena', null, '12 Oak St', 'Burbank', '91502', false), (6, '12 Oak', null, null, '12 Oak Grove Ave', null, null, false),
+               (7, '12 Oak St', 'Pasadena', null, '14 Oak St', 'Pasadena', null, false), (8, null, null, null, '12 Oak St', null, null, false)) v(n, sa, ca, za, sb, cb, zb, want);
+-- a lead without an address: the first one named is not «another», and is heard past three a day too; the form's kind of work by its name; ≤ 10
+select tst.ok(not has_function_privilege('authenticated', 'app.same_place(text, text, text, text, text, text)', 'execute'), 'T792 nobody calls it (rule 18)');
+insert into public.service_categories (id, company_id, name) values ('79200000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T792 Kind') on conflict do nothing;
+:as_service
+select tst.intake('webhook', 'hook', 'n792', '{"phone":"(626) 555-0793","message":"no address"}');
+do $$ begin
+  for i in 1..3 loop perform tst.intake('webhook', 'hook', 'n792-' || i, '{"phone":"6265550793","message":"again"}'); end loop;
+  perform tst.intake('webhook', 'hook', 'n792-a', '{"phone":"6265550793","address":"7 Elm St","city":"Pasadena","category_id":"79200000-0000-4000-8000-000000000001"}');
+  for i in 1..9 loop perform tst.intake('webhook', 'hook', 'n792-m' || i, jsonb_build_object('phone', '6265550793', 'address', (100 + i) || ' Fir Ave', 'city', 'Pasadena')); end loop;
+end $$;
+:as_super
+select tst.ok((select meta ->> 'address' = '7 Elm St' and meta ->> 'service' = 'T792 Kind' and not meta ? 'other_address' from public.activities where meta ->> 'address' = '7 Elm St' and kind = 'intake'),
+  'T792 the lead had no address: the first one named comes through, not «another»; the kind of work by its name');
+select tst.ok((select count(*) from public.activities a join public.leads l on l.id = a.subject_id where l.phone = '(626) 555-0793' and a.kind = 'intake') = 10, 'T792 ten a day at most');
+\echo 'T792 a repeat request keeps its address and service ok'
+
 -- T115: a client's phone → a new lead linked to the client; a provider's price; a provider's lead once
 :as_service
 select tst.ok(tst.intake('webhook', 'hook', 'z115', '{"name":"Yuri","phone":"+1 323 555 0101","provider":"thumbtack","provider_ref":"tt-115","cost_cents":"3200"}') ->> 'status' = 'accepted',
@@ -10055,7 +10107,8 @@ do $$ begin
     '{"options":[{"id":"o","name":"A","lines":[]}],"settings":{"tax":{"enabled":false,"rateBps":0,"groups":{}},"deposit":{"kind":"none"}}}')$q$, 'T122 sales does not make templates');
 end $$;
 :as_tech_a
-select tst.ok(tst.cnt($q$select 1 from public.estimate_templates where id = 'e3a00000-0000-4000-8000-000000000001'$q$) = 1, 'T122 a tech reads templates (makes an estimate from one)');
+-- #5146: without the prices — through his reader, not the table (T795)
+select tst.ok(tst.cnt($q$select 1 from public.tech_estimate_templates('ca000000-0000-0000-0000-000000000000') where id = 'e3a00000-0000-4000-8000-000000000001'$q$) = 1, 'T122 a tech reads templates (makes an estimate from one)');
 select tst.ok(tst.cnt('select 1 from public.estimate_template_line_costs') = 0, 'T122 a tech reads no cost');
 select tst.blocked($q$update public.estimate_templates set archived_at = now() where id = 'e3a00000-0000-4000-8000-000000000001'$q$, 'T122 a tech does not archive templates');
 do $$ begin
@@ -20885,6 +20938,10 @@ $$;
 create function tst.co_ver(p_id uuid) returns bigint language sql stable security definer set search_path = '' as $$
   select row_version from public.change_orders where id = p_id;
 $$;
+-- the client's link of a change order a technician sent: his own answer has none (#5146)
+create function tst.co_tok(p_id uuid) returns text language sql stable security definer set search_path = '' as $$
+  select app.change_order_live_token(p_id);
+$$;
 create function tst.co_err(p_sql text) returns text language plpgsql as $$
 declare v_hint text; v_state text;
 begin
@@ -21093,9 +21150,9 @@ select public.change_order_approve(tst.co_id('508', 'a2'), 'manual', null, false
 reset role;
 select billed_invoice_id as t505_co1 from public.change_orders where id = tst.co_id('508', 'a1') \gset
 select billed_invoice_id as t505_co2 from public.change_orders where id = tst.co_id('508', 'a2') \gset
--- #3866: titled «Extra work #1 to estimate EST-…» in the client's language (the company's en here), not «CO-0001»
-select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'Extra work #1 to estimate ' || (select number from public.estimates where id = tst.co_id('508', '51'))) from public.invoices where id = :'t505_co1'),
-              'T505 С7а the change order''s own invoice: progress, sent, $450.00, «Extra work #1 to estimate EST-…»');
+-- #3866: titled «Change order #1 to estimate EST-…» in the client's language (the company's en here), not «CO-0001»
+select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'Change order #1 to estimate ' || (select number from public.estimates where id = tst.co_id('508', '51'))) from public.invoices where id = :'t505_co1'),
+              'T505 С7а the change order''s own invoice: progress, sent, $450.00, «Change order #1 to estimate EST-…»');
 select tst.ok((select (total_cents, revision, payment_status) = (108000::bigint, 1, 'paid') from public.invoices where id = :'t505_fin'),
               'T505 С7а the paid final is not changed');
 select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('508', '31')) = 163000, 'T505 the contract $1,630.00');
@@ -21122,7 +21179,9 @@ select tst.co_fix('509', true, 120000);
 reset role; select tst.co_as('509', '13'); set role authenticated;
 select public.change_order_save(tst.co_id('509', 'a1'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '2', 5000, false, 3000)), null, 10000);
 select tst.ok((public.change_order_approve(tst.co_id('509', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('509', 'a1')), tst.co_ver(tst.co_id('509', 'a1'))) ->> 'status') = 'approved', 'T506 С5 the tech on his visit: created and approved');
-select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 1, 'T506 С5 the tech reads the change order of his job');
+-- #5146: without prices — through his reader, not the table (T794)
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0
+          and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('509', '01'))) = 1, 'T506 С5 the tech reads the change order of his job');
 select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0 and tst.cnt($q$select 1 from public.change_order_line_costs$q$) = 0,
               'T506 the tech reads no approval and no cost');
 -- his visit cancelled: not «on his visit» any more (security-check of PR-2a п.2, app.tech_visit_counts) — refused, reads nothing
@@ -21133,7 +21192,7 @@ set session_replication_role = origin;
 select tst.co_as('509', '13'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a5'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
               = '42501 ', 'T506 a tech whose visit was cancelled: refused');
-select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing of the job');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('509', '01'))) = 0, 'T506 …and he reads nothing of the job');
 reset role;
 set session_replication_role = replica;
 update public.visits set status = 'scheduled' where job_id = tst.co_id('509', '31');
@@ -21142,7 +21201,7 @@ select tst.co_as('509', '14'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a2'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
               = '42501 ', 'T506 С5 a tech with no visit on the job: refused');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('509', 'a1'))) = '42501 ', 'T506 …approve refused the same');
-select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('509', '01'))) = 0, 'T506 …and he reads nothing');
 reset role; select tst.co_as('509', '15'); set role authenticated;
 select public.change_order_save(tst.co_id('509', 'a3'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 2000, false, 900)), null, 2000);
 select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 2, 'T506 sales on his deal: saves and reads');
@@ -21524,7 +21583,7 @@ select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), 
          tst.co_ver(tst.co_id('532', 'a1')));
 select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = 0,
               'T516 a line gone from the document takes its cost with it');
--- a tech (no costs) removes a line: its cost goes too, never sticks to a later line of the same id; his cost keys are dropped
+-- a tech's (no costs) cost keys are dropped; a line removed by who sees no costs: its cost goes too, never sticks to a later line of the same id
 select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('d', '1', 300, false, 50)), null, 300,
          tst.co_ver(tst.co_id('532', 'a1')));
 reset role; select tst.co_as('532', '13'); set role authenticated;
@@ -21533,12 +21592,16 @@ select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), 
 reset role;
 select tst.ok((select array_agg(unit_cost_cents) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = array[50::bigint],
               'T516 a tech''s cost keys change nothing');
+-- #5146: a tech does not change what the office saved last; who sees no costs but may write it — a salesman of the deal
 reset role; select tst.co_as('532', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 300, %s)$q$, tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('e', '1', 300)),
+                                tst.co_ver(tst.co_id('532', 'a1')))) = '22023 change_order_conflict', 'T516 a tech removes no line of the office''s');
+reset role; select tst.co_as('532', '15'); set role authenticated;
 select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('e', '1', 300)), null, 300,
          tst.co_ver(tst.co_id('532', 'a1')));
 reset role;
 select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = 0,
-              'T516 a tech removing a line: its cost goes with it');
+              'T516 who sees no costs removes a line: its cost goes with it');
 rollback;
 \echo 'T516 a change order''s costs survive a save without them ok'
 
@@ -21882,9 +21945,12 @@ reset role; select tst.co_as('547', '13'); set role authenticated;
 select public.change_order_save(tst.co_id('547', 'a1'), tst.co_id('547', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
 select public.change_order_save(tst.co_id('547', 'a2'), tst.co_id('547', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
 select public.change_order_save(tst.co_id('547', 'a3'), tst.co_id('547', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
-select public.send_change_order(tst.co_id('547', 'a1')) ->> 'token' as t541_tok \gset
-select public.send_change_order(tst.co_id('547', 'a2')) ->> 'token' as t541_tok2 \gset
-select public.send_change_order(tst.co_id('547', 'a3')) ->> 'token' as t541_tok3 \gset
+select public.send_change_order(tst.co_id('547', 'a1'));
+select tst.co_tok(tst.co_id('547', 'a1')) as t541_tok \gset
+select public.send_change_order(tst.co_id('547', 'a2'));
+select tst.co_tok(tst.co_id('547', 'a2')) as t541_tok2 \gset
+select public.send_change_order(tst.co_id('547', 'a3'));
+select tst.co_tok(tst.co_id('547', 'a3')) as t541_tok3 \gset
 select tst.ok(tst.co_err(format($q$select public.revoke_change_order_link(%L)$q$, tst.co_id('547', 'a1'))) = '42501 ',
               'T541 a tech cannot revoke a link (the office does)');
 reset role; select tst.co_as('547', '12'); set role authenticated;
@@ -21902,7 +21968,8 @@ select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, 
               and tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t541_tok')) = '22023 change_order_link',
               'T543 an ended link: no sign, no decline');
 reset role; select tst.co_as('547', '13'); set role authenticated;
-select tst.ok((public.send_change_order(tst.co_id('547', 'a1')) ->> 'token') <> :'t541_tok', 'T544 sent again after a revoke: a new link');
+select public.send_change_order(tst.co_id('547', 'a1'));
+select tst.ok(tst.co_tok(tst.co_id('547', 'a1')) <> :'t541_tok', 'T544 sent again after a revoke: a new link');
 -- the office declines by the client's word (sent → declined), the reason on one line
 select tst.ok((public.decline_change_order(tst.co_id('547', 'a2'), E'too\nmuch') ->> 'status') = 'declined', 'T545 the office declines: declined');
 select tst.ok((public.decline_change_order(tst.co_id('547', 'a2'), 'again') ->> 'status') = 'replay', 'T545 decline again: replay');
@@ -22027,7 +22094,7 @@ reset role;
 select row_version as t560_ver, (select count(*) from public.activities where subject_id = tst.co_id('560', '31')) as t560_acts
   from public.change_orders where id = tst.co_id('560', 'a1') \gset
 reset role; select tst.co_as('560', '13'); set role authenticated;
-select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) = :'t560_tok', 'T560 the tech on the job: the live link, the same as the send gave');
+select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) is null, 'T560 the tech on the job: no link — the page behind it shows the prices (#5146)');
 reset role; select tst.co_as('560', '12'); set role authenticated;
 select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) = :'t560_tok', 'T560 the office: the same link');
 reset role;
@@ -22582,7 +22649,7 @@ reset role;
 select tst.ok((select total_cents from public.invoices where id = :'t597_fin') = 108000, 'T597 the final the client is paying is not changed');
 rollback;
 -- T598 (С17): the company's terms Net 15, the client speaks Spanish and has an email; the final paid in full → the new
--- invoice is due the day of approval + 15, titled «Trabajo adicional n.º 1 del presupuesto EST-…», its letter queued in es.
+-- invoice is due the day of approval + 15, titled «Orden de cambio n.º 1 del presupuesto EST-…», its letter queued in es.
 begin;
 select tst.co_fix('598', true, 120000);
 update public.companies set payment_settings = coalesce(payment_settings, '{}') || '{"invoice_due_days": 15}', timezone = 'America/Los_Angeles'
@@ -22599,7 +22666,7 @@ select tst.ok((select i.due_date from public.invoices i join public.change_order
               = (now() at time zone 'America/Los_Angeles')::date + 15,
               'T598 Net 15: due the day of approval + 15 days');
 select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('598', 'a1'))
-              = 'Trabajo adicional n.º 1 del presupuesto ' || (select number from public.estimates where id = tst.co_id('598', '51')),
+              = 'Orden de cambio n.º 1 del presupuesto ' || (select number from public.estimates where id = tst.co_id('598', '51')),
               'T598 the title in the client''s language, not «CO-0001»');
 select tst.ok((select (o.kind, o.lang, o.status, o.estimate_id is null and o.requested_by is null)::text from public.email_outbox o
                 where o.change_order_id = tst.co_id('598', 'a1')
@@ -22619,7 +22686,7 @@ select public.change_order_save(tst.co_id('599', 'a1'), tst.co_id('599', '31'), 
 select public.change_order_approve(tst.co_id('599', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('599', 'a1')), tst.co_ver(tst.co_id('599', 'a1')));
 reset role;
 select tst.ok((select (i.due_date = (now() at time zone 'America/Los_Angeles')::date, i.status, i.sent_at is not null,
-                       i.title = 'Extra work #1 to estimate ' || (select number from public.estimates where id = tst.co_id('599', '51')))::text
+                       i.title = 'Change order #1 to estimate ' || (select number from public.estimates where id = tst.co_id('599', '51')))::text
                  from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('599', 'a1'))
               = '(t,sent,t,t)',
               'T599 junk terms: due the same day; sent; titled in English');
@@ -22628,6 +22695,7 @@ select tst.ok((select status from public.email_outbox where change_order_id = ts
 rollback;
 -- T600 (Р2 + Ф5): a job of its own lines (no estimate), the final paid in full: the new invoice «Extra work #1» (no
 -- estimate number), the outbox row without an estimate; the office sees the row, a tech does not (as the signed copy).
+-- (#5161: titled «Change order #1» since 20261226260000)
 begin;
 select tst.co_fix('600', false, 100000);
 select tst.co_inv('600', 'final', 100000, 100000);
@@ -22639,8 +22707,8 @@ select tst.ok((select count(*) from public.email_outbox where change_order_id = 
 reset role; select tst.co_as('600', '13'); set role authenticated;
 select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1')) = 0, 'T600 a tech does not see the outbox');
 reset role;
-select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('600', 'a1')) = 'Extra work #1',
-              'T600 a job without an estimate: «Extra work #1»');
+select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('600', 'a1')) = 'Change order #1',
+              'T600 a job without an estimate: «Change order #1»');
 rollback;
 -- T601 (security-check): the client signs on /p/ (anon) — the final paid in full: a new invoice and one letter, no employee
 -- in it (requested_by null); the page's answer carries no invoice id or mail status; a second change order of the same
@@ -22661,7 +22729,7 @@ reset role; set role anon;
 select public.portal_change_order(:'t601_tok') -> 'invoice' as t601_inv \gset
 reset role;
 select tst.ok((:'t601_inv'::jsonb ->> 'total_cents')::bigint = 45000 and (:'t601_inv'::jsonb ->> 'paid')::boolean = false
-              and (:'t601_inv'::jsonb ->> 'title') like 'Extra work #1 to estimate %'
+              and (:'t601_inv'::jsonb ->> 'title') like 'Change order #1 to estimate %'
               and (:'t601_inv'::jsonb ->> 'pay_token') = repeat('k', 40),
               'T601 /p/ of the change order: its new invoice and where to pay it');
 -- the estimate's link revoked: the invoice is shown, no way to pay it there; paid: paid, no link; void: no invoice at all
@@ -25610,8 +25678,8 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select coalesce(public.portal_change_order(:'t4918_tok') -> 'job_total', 'null'::jsonb) as t4918_jt \gset
 reset role;
 select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t4918_jt'::jsonb) k)
-              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_cents', 'invoices', 'this_seq'],
-  'T4918 job_total has exactly its eight keys');
+              = array['billed_invoice_number', 'billed_separately', 'change_orders', 'company_today', 'contract_total_cents', 'credit_notes_applied_cents', 'credit_notes_applied_out_cents', 'credit_notes_cents', 'credit_notes_left_next', 'credit_notes_left_pay_back', 'credit_notes_refunded_cents', 'credit_notes_sent_cents', 'invoices', 'this_seq'],
+  'T4918 job_total has exactly its fourteen keys');
 -- the company's day, not the server's (a company in Los Angeles; the test does not depend on the hour)
 select tst.ok((:'t4918_jt'::jsonb ->> 'company_today')::date = (now() at time zone (select timezone from public.companies where id = tst.co_id('918', '01')))::date,
   'T4918 company_today is the company''s day');
@@ -28303,5 +28371,803 @@ select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T791 anon has n
 select tst.ok((select not prosecdef from pg_proc where proname = 'save_estimate_for_client'), 'T791 it runs with the person''s own rights');
 rollback;
 \echo 'T791 a save that changes the client: the client and the lines together, or nothing ok'
+
+-- ---------------------------------------------------------------- T793 (20261226210000, #5146): a technician — the lines of his jobs
+-- without prices, the journal without sums. The table and an entry with a sum are not his; the readers give the rest, by a list.
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7930000-0000-4000-8000-000000000001', 'tech793@a.test', '{"full_name":"T793 Tech"}'),
+  ('a7930000-0000-4000-8000-000000000002', 'tech793b@a.test', '{"full_name":"T793 Tech 2"}'),
+  ('a7930000-0000-4000-8000-000000000003', 'office793@a.test', '{"full_name":"T793 Office"}'),
+  ('a7930000-0000-4000-8000-000000000004', 'sales793@a.test', '{"full_name":"T793 Sales"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000001', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000002', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000003', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000004', 'sales', 'active');
+set session_replication_role = replica;
+-- two companies: a technician of B only; an office person of A who is a technician of B
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7930000-0000-4000-8000-000000000005', 'techb793@a.test', '{"full_name":"T793 Tech of B"}'),
+  ('a7930000-0000-4000-8000-000000000006', 'both793@a.test', '{"full_name":"T793 Both"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('cb000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000005', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000006', 'office', 'active'),
+  ('cb000000-0000-0000-0000-000000000000', 'a7930000-0000-4000-8000-000000000006', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values ('c7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'T793 Client of B');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'c7930000-0000-4000-8000-0000000000b1', '2 T793 St', 'Pasadena');
+insert into public.jobs (id, company_id, number, customer_id, property_id, status, title) values
+  ('e7930000-0000-4000-8000-0000000000fb', 'cb000000-0000-0000-0000-000000000000', 'T793-B', 'c7930000-0000-4000-8000-0000000000b1', 'd7930000-0000-4000-8000-0000000000b1', 'scheduled', 'T793 job of B');
+insert into public.visits (id, company_id, job_id, property_id, kind, starts_at) values
+  ('e7930000-0000-4000-8000-0000000000eb', 'cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000fb', 'd7930000-0000-4000-8000-0000000000b1', 'install', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000eb', 'a7930000-0000-4000-8000-000000000005'),
+  ('cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000eb', 'a7930000-0000-4000-8000-000000000006');
+insert into public.job_line_items (id, company_id, job_id, name, quantity, unit_price_cents) values
+  ('f7930000-0000-4000-8000-0000000000b1', 'cb000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000fb', 'T793 line of B', 1, 900);
+insert into public.customers (id, company_id, display_name) values
+  ('c7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T793 Client'), ('c7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T793 Other client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c7930000-0000-4000-8000-000000000001', '1 T793 St', 'Pasadena');
+-- f1 — his; f2 — the other technician's; f3 — his, deleted; f4 — his visit deleted; f5 — he was taken off the visit; f6 — his visit 20 days ago (its lines — as the job, its journal — not any more)
+insert into public.jobs (id, company_id, number, customer_id, property_id, status, title, contract_total_cents, created_by, deleted_at)
+select ('e7930000-0000-4000-8000-0000000000f' || n)::uuid, 'ca000000-0000-0000-0000-000000000000', 'T793-J' || n, 'c7930000-0000-4000-8000-000000000001',
+       'd7930000-0000-4000-8000-000000000001', 'scheduled', 'T793 job ' || n, 98765, 'a7930000-0000-4000-8000-000000000004', case when n = 3 then now() end
+  from generate_series(1, 6) n;
+insert into public.visits (id, company_id, job_id, property_id, kind, starts_at, deleted_at)
+select ('e7930000-0000-4000-8000-0000000000e' || n)::uuid, 'ca000000-0000-0000-0000-000000000000', ('e7930000-0000-4000-8000-0000000000f' || n)::uuid,
+       'd7930000-0000-4000-8000-000000000001', 'install', now() - case when n = 6 then interval '20 days' else interval '0' end, case when n = 4 then now() end
+  from generate_series(1, 6) n;
+insert into public.visit_assignees (company_id, visit_id, user_id, deleted_at)
+select 'ca000000-0000-0000-0000-000000000000', ('e7930000-0000-4000-8000-0000000000e' || n)::uuid,
+       case when n = 2 then 'a7930000-0000-4000-8000-000000000002' else 'a7930000-0000-4000-8000-000000000001' end::uuid, case when n = 5 then now() end
+  from generate_series(1, 6) n;
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, deleted_at) values
+  ('b7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'material', 'T793 item', 'ft', 1234, null),
+  ('b7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'service', 'T793 old item', 'hr', 4321, now());
+insert into public.job_line_items (id, company_id, job_id, position, name, description, quantity, unit_price_cents, taxable, catalog_item_id, deleted_at) values
+  ('f7930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 0, 'T793 gutter', 'white', 12.5, 1234, true, 'b7930000-0000-4000-8000-000000000001', null),
+  ('f7930000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 1, 'T793 cleaning', null, 1, 4321, false, 'b7930000-0000-4000-8000-000000000002', null),
+  ('f7930000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 2, 'T793 by hand', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f1', 3, 'T793 removed', null, 2, 777, false, null, now()),
+  ('f7930000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f2', 0, 'T793 not his', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f3', 0, 'T793 deleted job', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f4', 0, 'T793 deleted visit', null, 2, 777, false, null, null),
+  ('f7930000-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', 'e7930000-0000-4000-8000-0000000000f5', 0, 'T793 taken off', null, 2, 777, false, null, null);
+insert into public.activities (id, company_id, subject_type, subject_id, kind, body, meta) values
+  ('ac793000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_approved', '{"number": "CO-1", "amount_cents": 5555, "nested": {"total": 5555, "by": "client"}}'),
+  ('ac793000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'edited', 'change_order_declined', '{"number": "CO-1"}'),
+  ('ac793000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f2', 'edited', 'change_order_approved', '{"number": "CO-2", "amount_cents": 5555}'),
+  ('ac793000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c7930000-0000-4000-8000-000000000001', 'edited', 'T793 client', '{"number": "R-1", "paid": 5555}'),
+  ('ac793000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c7930000-0000-4000-8000-000000000002', 'edited', 'T793 not his client', '{"paid": 5555}'),
+  ('ac793000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f6', 'edited', 'T793 old visit', '{"amount_cents": 5555}');
+set session_replication_role = default;
+\set as_tech793   'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_office793 'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000003''; set role authenticated;'
+\set as_sales793  'reset role; set request.jwt.claim.sub = ''a7930000-0000-4000-8000-000000000004''; set role authenticated;'
+
+:as_tech793
+select tst.ok(tst.cnt($q$select 1 from public.job_line_items$q$) = 0, 'T793 the table gives a technician no line (its price, its catalog item)');
+select tst.ok((select array_agg(doc ->> 'name' order by (doc ->> 'position')::int) from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000'))
+              = array['T793 gutter', 'T793 cleaning', 'T793 by hand'],
+  'T793 the reader: his job''s live lines — not a removed line, another''s job, a deleted job or visit, a visit he was taken off');
+select tst.ok((select doc = '{"id": "f7930000-0000-4000-8000-000000000001", "job_id": "e7930000-0000-4000-8000-0000000000f1", "position": 0, "name": "T793 gutter", "description": "white", "quantity": 12.5, "unit": "ft", "material": true}'::jsonb
+                 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000') where id = 'f7930000-0000-4000-8000-000000000001'),
+  'T793 exactly these keys: no price, no sum, no catalog item, no tax');
+select tst.ok((select array_agg(coalesce(doc ->> 'unit', '-') || ' ' || (doc ->> 'material') order by id) from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000'))
+              = array['ft true', 'hr false', '- false'], 'T793 the unit of a deleted item too; a line typed by hand has none');
+select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'e7930000-0000-4000-8000-0000000000f1'$q$) = 1, 'T793 the journal table: only the entry without a sum');
+select tst.ok((select array_agg(id || ' ' || (doc ->> 'body') || ' ' || (doc -> 'meta')::text order by id) from public.tech_activities('ca000000-0000-0000-0000-000000000000'))
+              = array['ac793000-0000-4000-8000-000000000001 change_order_approved {"nested": {"by": "client"}, "number": "CO-1"}',
+                      'ac793000-0000-4000-8000-000000000004 T793 client {"number": "R-1"}'],
+  'T793 the reader: the entries of his job and its client without a sum at any depth; another''s job, another client, an old visit — not');
+select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'c7930000-0000-4000-8000-000000000001'$q$) = 0, 'T793 …nor does the table give the client''s entry with a sum');
+-- his own writes to the journal go on (on conflict do nothing asks the select policy too)
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
+  ('ac793000-0000-4000-8000-000000000009', 'ca000000-0000-0000-0000-000000000000', 'job', 'e7930000-0000-4000-8000-0000000000f1', 'call', 'out', 'a7930000-0000-4000-8000-000000000001', '{"outcome": "answered", "duration_min": 3}')
+  on conflict (id) do nothing;
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'ac793000-0000-4000-8000-000000000009'$q$) = 1, 'T793 a call of his is written and read');
+-- the jobs and what he takes: as before
+select tst.ok((select amount from (select (x ->> 'amount_cents')::int amount from jsonb_array_elements(public.visit_dues('ca000000-0000-0000-0000-000000000000')) x
+                                    where x ->> 'job_id' = 'e7930000-0000-4000-8000-0000000000f1') s) = 98765, 'T793 what the visit takes is as before');
+-- the office and the salesman of the job: the table as before, the readers give them nothing
+:as_office793
+select tst.ok((select array_agg(unit_price_cents order by position) from public.job_line_items where job_id = 'e7930000-0000-4000-8000-0000000000f1' and deleted_at is null) = array[1234, 4321, 777]::bigint[]
+          and tst.cnt($q$select 1 from public.activities where id = 'ac793000-0000-4000-8000-000000000001' and (meta ->> 'amount_cents')::int = 5555$q$) = 1, 'T793 the office: prices and sums as before');
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 the readers are a technician''s only: the office — nothing');
+:as_sales793
+select tst.ok(tst.cnt($q$select 1 from public.job_line_items where job_id = 'e7930000-0000-4000-8000-0000000000f1' and unit_price_cents = 1234$q$) = 1, 'T793 a salesman''s own job: prices as before');
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …sales — nothing');
+-- another company; a technician who was switched off
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …another company — nothing');
+-- a technician of B asks for A — nothing; the office of A who is a technician of B: A's table as the office, B's lines without prices
+reset role; set request.jwt.claim.sub = 'a7930000-0000-4000-8000-000000000005'; set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_job_line_items('cb000000-0000-0000-0000-000000000000')$q$) = 1, 'T793 …a technician of another company — only his own');
+reset role; set request.jwt.claim.sub = 'a7930000-0000-4000-8000-000000000006'; set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_job_line_items('cb000000-0000-0000-0000-000000000000')$q$) = 1
+          and tst.cnt($q$select 1 from public.job_line_items where company_id = 'ca000000-0000-0000-0000-000000000000' and job_id = 'e7930000-0000-4000-8000-0000000000f1'$q$) = 4
+          and tst.cnt($q$select 1 from public.job_line_items where company_id = 'cb000000-0000-0000-0000-000000000000'$q$) = 0, 'T793 office in A, technician in B: each company by its own role');
+:as_super
+set session_replication_role = replica;
+update public.memberships set status = 'disabled' where user_id = 'a7930000-0000-4000-8000-000000000001';
+set session_replication_role = default;
+:as_tech793
+select tst.ok(tst.cnt($q$select 1 from public.tech_job_line_items('ca000000-0000-0000-0000-000000000000')$q$) = 0
+          and tst.cnt($q$select 1 from public.tech_activities('ca000000-0000-0000-0000-000000000000')$q$) = 0, 'T793 …switched off — nothing');
+:as_super
+select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T793 anon has no ' || f)
+  from unnest(array['public.tech_job_line_items(uuid)', 'public.tech_activities(uuid)']) f;
+-- a new column of the line is decided here: does a technician see it (the reader's list)?
+select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'job_line_items')
+              = 'catalog_item_id,company_id,created_at,created_at_device,created_by,deleted_at,description,id,job_id,line_total_cents,name,origin_device_id,position,quantity,row_version,synced_at,taxable,unit_price_cents,updated_at,updated_by',
+  'T793 the columns of job_line_items');
+-- the journal's reader gives the whole entry but the money of meta: a new column is decided here too
+select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'activities')
+              = 'actor_id,at,body,company_id,contact_id,created_at,created_by,deleted_at,direction,id,kind,meta,row_version,subject_id,subject_type,updated_at,updated_by', 'T793 the columns of activities: ' || (select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'activities'));
+rollback;
+\echo 'T793 a technician reads the lines of his jobs without prices and the journal without sums ok'
+
+-- ---------------------------------------------------------------- T794 (20261226220000, #5146): a technician — the change orders of his
+-- jobs without prices. The table is not his; the reader gives a white list, the whole sum only while the client can sign it on
+-- his phone; his save never changes what the office priced; the client's link is not given to him.
+begin;
+select tst.co_fix('794', true, 120000, 9600, 80000);
+select tst.co_as('794', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('794', 'a' || n), tst.co_id('794', '31'),
+         tst.co_doc(tst.co_line('a', '2', 5000, true, 3000) || '{"unit": "ea", "description": "at $50 each", "priceNote": 5000}'::jsonb,
+                    tst.co_line('b', '1', 700) || '{"isOptional": true, "selected": false}'::jsonb), 'Reason ' || n, 10800)
+  from unnest(array[1, 2, 3, 4, 5, 6]) n;
+select public.send_change_order(tst.co_id('794', 'a' || n)) from unnest(array[2, 5]) n;
+select public.change_order_approve(tst.co_id('794', 'a3'), 'manual', null, false, 10800, null);
+select public.change_order_approve(tst.co_id('794', 'a4'), 'on_site', '<svg>s</svg>', true, 10800, null);
+select public.decline_change_order(tst.co_id('794', 'a5'), 'too much');
+select public.change_order_delete(tst.co_id('794', 'a6'));
+select tst.ok((select array_agg(amount_cents) from public.change_orders where deleted_at is null) = array[10800, 10800, 10800, 10800, 10800]::bigint[],
+              'T794 the office reads the sums as before');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 the reader is a technician''s only: the office — nothing');
+
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T794 the table gives a technician no change order');
+select tst.ok((select array_agg((doc ->> 'status') || ' ' || coalesce(doc ->> 'amount_cents', 'hidden') || ' ' || coalesce(doc ->> 'signed_via', '-') order by id)
+                 from public.tech_change_orders(tst.co_id('794', '01')))
+              = array['draft 10800 -', 'sent 10800 -', 'approved 10800 -', 'approved hidden on_site', 'declined hidden -'],
+  'T794 the sum only while the client can sign it: a draft, a sent one, one agreed by word; signed and declined — no key; a deleted one is not there');
+select tst.ok((select doc - 'row_version' - 'amount_cents' = jsonb_build_object('id', tst.co_id('794', 'a1'), 'job_id', tst.co_id('794', '31'), 'number', 'CO-0001', 'seq', 1, 'reason', 'Reason 1', 'status', 'draft',
+                 'doc', '{"lines": [{"id": "a", "name": "Item a", "quantity": 2, "unit": "ea"}, {"id": "b", "name": "Item b", "quantity": 1, "isOptional": true, "selected": false}]}'::jsonb)
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text),
+  'T794 exactly these keys: no price, no tax, no note of the line');
+-- his phone's save: the office's prices stay, whatever sum and version he names
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, 'Reason 1', 2, %s)$q$, tst.co_id('794', 'a1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '2', 1)), v)) = '22023 change_order_conflict', 'T794 his save of the office''s draft is refused (version ' || v || ')')
+  from (select unnest(array[tst.co_ver(tst.co_id('794', 'a1'))::text, 'null']) v) x;
+select tst.ok(tst.co_amt(tst.co_id('794', 'a1')) = 10800, 'T794 …and its sum is as the office left it');
+-- his own: made, changed again, sent; after the office saved it — not his to change
+select public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
+select tst.ok((public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '3', 1000)), null, 3000) ->> 'amount_cents')::bigint = 3000,
+              'T794 a change order of his own is saved again');
+select tst.ok((select doc -> 'own' = 'true' and (doc ->> 'amount_cents')::bigint = 3000 and doc -> 'tax_cents' = '0' and doc -> 'doc' -> 'lines' -> 0 -> 'unitPriceCents' = '1000'
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'b1')::text), 'T794 his own draft nobody else saved comes with his prices');
+select public.change_order_save(tst.co_id('794', 'b2'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
+select tst.ok(public.send_change_order(tst.co_id('794', 'b2')) -> 'token' = 'null'::jsonb, 'T794 he sends it; the link (its page shows the prices) is not in the answer');
+select tst.ok(public.change_order_link(tst.co_id('794', 'b2')) is null, 'T794 …nor given when asked for');
+reset role; select tst.co_as('794', '12'); set role authenticated;
+select tst.ok((select status from public.change_orders where id = tst.co_id('794', 'b2')) = 'sent' and char_length(public.change_order_link(tst.co_id('794', 'b2'))) = 48, 'T794 …it is sent, the office has its link');
+select public.change_order_save(tst.co_id('794', 'b1'), tst.co_id('794', '31'), tst.co_doc(tst.co_line('a', '3', 2000)), null, 6000, tst.co_ver(tst.co_id('794', 'b1')));
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3000, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '3', 1000)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict'
+          and (select not doc ? 'own' and not doc ? 'tax_cents' and doc::text !~ 'unitPriceCents|taxable' and (doc ->> 'amount_cents')::bigint = 6000
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'b1')::text)
+          and tst.co_amt(tst.co_id('794', 'b1')) = 6000, 'T794 the office priced his change order: his save does not take that back');
+-- the office priced it, he sent it, the office took the link back: a draft again — still not his to change
+select public.send_change_order(tst.co_id('794', 'b1'));
+reset role; select tst.co_as('794', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('794', 'b1'));
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 3, %s)$q$, tst.co_id('794', 'b1'), tst.co_id('794', '31'),
+                                tst.co_doc(tst.co_line('a', '3', 1)), tst.co_ver(tst.co_id('794', 'b1')))) = '22023 change_order_conflict', 'T794 …sent by him and taken back by the office: the same');
+-- nothing left to sign: the answer is the same whatever sum is named
+select tst.ok((select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a4'), c))) from unnest(array[1, 10800]) c)
+              = array['22023 change_order_conflict']
+          and (select array_agg(distinct tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, %s, null)$q$, tst.co_id('794', 'a5'), c))) from unnest(array[1, 10800]) c)
+              = array['22023 change_order_locked'], 'T794 a signed and a declined one: answered by the status, not by the sum');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, 1, null)$q$, tst.co_id('794', 'a2'))) = '22023 change_order_conflict',
+              'T794 one the client can still sign: another sum is refused as before');
+-- the client signs on his phone the sum the reader gave
+select tst.ok(public.change_order_approve(tst.co_id('794', 'a1'), 'on_site', '<svg>s</svg>', true,
+                (select (doc ->> 'amount_cents')::bigint from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text),
+                (select (doc ->> 'row_version')::bigint from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a1')::text)) ->> 'status' = 'approved',
+              'T794 the client signs the office''s change order on his phone');
+select tst.ok((public.change_order_approve(tst.co_id('794', 'a3'), 'on_site', '<svg>s</svg>', true, 10800, null) ->> 'signature_added')::boolean, 'T794 agreed by word, the client signs on his phone');
+select tst.ok((select not doc ? 'amount_cents' and doc ->> 'approval_method' = 'manual' and doc ->> 'signed_via' = 'on_site'
+                 from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a3')::text), 'T794 …then its sum is not given any more');
+select tst.ok(public.change_order_approve(tst.co_id('794', 'a3'), 'on_site', '<svg>s</svg>', true, 10800, null) ->> 'status' = 'replay', 'T794 the queue sends his signature again: a replay');
+-- the client signed by the link first: his signature is not kept, and he is told so (not a silent replay)
+reset role; select tst.co_tok(tst.co_id('794', 'b2')) as t794_tok \gset
+reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t794_tok', '<svg>s</svg>', true, 1000);
+reset role; select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>t</svg>', true, 1000, null)$q$, tst.co_id('794', 'b2'))) = '22023 change_order_conflict',
+              'T794 signed by the link meanwhile: a conflict');
+-- a completed job
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'completed' where id = tst.co_id('794', '31');
+set session_replication_role = origin;
+select tst.co_as('794', '13'); set role authenticated;
+select tst.ok((select doc ->> 'amount_cents' from public.tech_change_orders(tst.co_id('794', '01')) where id = tst.co_id('794', 'a2')::text) = '10800', 'T794 a completed job still takes a signature: the sum is there');
+-- the other people: a technician without a visit, both salesmen, another company, anon
+reset role; select tst.co_as('794', '14'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 a technician without a visit on the job — nothing');
+reset role; select tst.co_as('794', '15'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 7 and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0
+          and char_length(public.change_order_link(tst.co_id('794', 'a2'))) = 48, 'T794 the salesman of the deal: the table and the link as before');
+reset role; select tst.co_as('794', '16'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0 and tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 another salesman — nothing');
+reset role; reset request.jwt.claim.sub;
+select tst.co_fix('795', true, 120000);
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 a technician of another company — nothing');
+-- his visit is cancelled, or he is switched off: nothing
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'cancelled' where job_id = tst.co_id('794', '31');
+set session_replication_role = origin;
+select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 his visit cancelled — nothing, as before');
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'on_site' where job_id = tst.co_id('794', '31');
+update public.memberships set status = 'disabled' where user_id = tst.co_id('794', '13');
+set session_replication_role = origin;
+select tst.co_as('794', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('794', '01'))) = 0, 'T794 switched off — nothing');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.tech_change_orders(uuid)', 'execute'), 'T794 anon has no tech_change_orders');
+-- a new column of a change order is decided here: does a technician see it (the reader's list)?
+select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'change_orders')
+              = 'amount_cents,approval_method,approved_at,approved_by,billed_invoice_id,company_id,created_at,created_by,declined_at,declined_reason,deleted_at,doc,id,job_id,number,reason,row_version,seq,signer_name,status,tax_cents,updated_at,updated_by',
+  'T794 the columns of change_orders');
+rollback;
+\echo 'T794 a technician reads the change orders of his jobs without prices, his save keeps the office''s ok'
+
+
+-- ---------------------------------------------------------------- T795 (20261226230000, #5146): a technician — an estimate the office made and
+-- the templates without prices. The tables give him his own estimates, and the one the client signs on his phone now; the rest comes from
+-- his readers by a white list. He deletes only a change order of his own.
+begin;
+create function tst.t795_doc(p_note text) returns jsonb language sql immutable as $$
+  select jsonb_build_object('note', p_note, 'terms', 'Pay on time', 'savedAt', '2026-12-20T20:00:00Z', 'marginNote', 7,
+    'settings', '{"tax": {"enabled": true, "rateBps": 1000, "groups": {}}, "deposit": {"kind": "pct", "bps": 5000}, "discount": {"kind": "fixed", "cents": 500}}'::jsonb,
+    'options', jsonb_build_array(jsonb_build_object('id', 'o1', 'name', 'Good', 'recommended', true, 'totalCents', 9000,
+      'sections', '[{"id": "s1", "title": "Front", "sumCents": 9000}]'::jsonb,
+      'lines', '[{"id": "l1", "name": "Gutter", "description": "6 in", "group": "material", "quantity": "40", "unit": "ft", "unitPriceCents": 200, "unitCostCents": 90,
+                  "catalogItemId": "cat-1", "sectionId": "s1", "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "engineVersion": "16", "at": "2026-12-20", "section": "gutter", "qty": "40", "unit": "ft",
+                             "name": "Gutter", "priceCents": 200, "testPrice": true}},
+                 {"id": "l2", "name": "Clean up", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "clientVisible": false}]'::jsonb)))
+$$;
+-- an estimate of the office at the address of his visit: x — its id's last pair (the version x+1, the option x+2)
+create function tst.t795_est(p_x int, p_by text, p_status text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.estimates (id, company_id, customer_id, property_id, number, title, status, current_version_id, sent_version_id, created_by, declined_reason)
+  values (tst.co_id('795', p_x::text), tst.co_id('795', '01'), tst.co_id('795', '21'), tst.co_id('795', '22'), 'EST-' || p_x, 'E' || p_x, p_status, null, null, tst.co_id('795', p_by), case when p_status = 'declined' then 'price' end);
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs, totals, deposit_rule, tax_enabled, tax_rate_bps, locked_at, sent_at)
+  values (tst.co_id('795', (p_x + 1)::text), tst.co_id('795', '01'), tst.co_id('795', p_x::text), 1, tst.t795_doc('Note ' || p_x), '{"total": 9000, "deposit": 4500}', '{"kind": "pct", "bps": 5000}', true, 1000,
+          case when p_status <> 'draft' then now() end, case when p_status <> 'draft' then now() end);
+  insert into public.estimate_options (id, company_id, version_id, name, discount_mode, discount_value)
+  values (tst.co_id('795', (p_x + 2)::text), tst.co_id('795', '01'), tst.co_id('795', (p_x + 1)::text), 'Good', 'fixed', 500);
+  insert into public.estimate_line_items (id, company_id, option_id, position, name, quantity, unit_price_cents)
+  values (tst.co_id('795', (p_x + 3)::text), tst.co_id('795', '01'), tst.co_id('795', (p_x + 2)::text), 0, 'Gutter', 40, 200);
+  update public.estimates set current_version_id = tst.co_id('795', (p_x + 1)::text), sent_version_id = case when p_status <> 'draft' then tst.co_id('795', (p_x + 1)::text) end
+   where id = tst.co_id('795', p_x::text);
+  if p_status in ('awaiting_countersign', 'approved') then
+    insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, channel, party, signature_svg, selection)
+    values (tst.co_id('795', '01'), tst.co_id('795', p_x::text), tst.co_id('795', (p_x + 1)::text), tst.co_id('795', (p_x + 2)::text), 'approved', 'T795 Client', 'on_site', 'customer', '<svg>c</svg>',
+            '{"addon_ids": ["l9"], "subtotal": 8000, "discount": 500, "tax": 800, "total": 9000, "deposit": 4500}');
+  end if;
+end;
+$$;
+-- what a person reads of the four tables: the estimates whose version / option / line / approval the table gives him
+create function tst.t795_table() returns text language sql stable as $$
+  select concat_ws(' | ',
+    (select string_agg(right(estimate_id::text, 2), ',' order by estimate_id) from public.estimate_versions),
+    (select string_agg(right(version_id::text, 2), ',' order by version_id) from public.estimate_options),
+    (select string_agg(right(option_id::text, 2), ',' order by option_id) from public.estimate_line_items),
+    (select string_agg(right(estimate_id::text, 2), ',' order by estimate_id) from public.estimate_approvals))
+$$;
+create function tst.t795_reader(p_n text) returns text language sql stable as $$
+  select concat_ws(' | ',
+    (select string_agg(right(doc ->> 'estimate_id', 2), ',' order by doc ->> 'estimate_id') from public.tech_estimate_versions(tst.co_id(p_n, '01'))),
+    (select string_agg(right(doc ->> 'version_id', 2), ',' order by doc ->> 'version_id') from public.tech_estimate_options(tst.co_id(p_n, '01'))),
+    (select string_agg(right(doc ->> 'option_id', 2), ',' order by doc ->> 'option_id') from public.tech_estimate_line_items(tst.co_id(p_n, '01'))),
+    (select string_agg(right(doc ->> 'estimate_id', 2), ',' order by doc ->> 'estimate_id') from public.tech_estimate_approvals(tst.co_id(p_n, '01'))))
+$$;
+select tst.co_fix('795', false, 120000);
+set session_replication_role = replica;
+-- 60 a draft, 64 sent, 68 the client signed, 72 signed by both, 76 declined — the office's; 80 his own, signed by both
+select tst.t795_est(60, '12', 'draft'), tst.t795_est(64, '12', 'sent'), tst.t795_est(68, '12', 'awaiting_countersign'), tst.t795_est(72, '12', 'approved'),
+       tst.t795_est(76, '12', 'declined'), tst.t795_est(80, '13', 'approved');
+insert into public.estimate_templates (id, company_id, name, doc) values (tst.co_id('795', '90'), tst.co_id('795', '01'), 'Six inch',
+  tst.t795_doc('Tpl') - 'marginNote' - 'terms' - 'savedAt' #- '{options,0,totalCents}' #- '{options,0,sections,0,sumCents}' #- '{options,0,lines,0,unitCostCents}' #- '{options,0,lines,0,source}');
+set session_replication_role = origin;
+
+-- the office and the salesmen: as before
+select tst.co_as('795', '12'); set role authenticated;
+select tst.ok(tst.t795_table() = '60,64,68,72,76,80 | 61,65,69,73,77,81 | 62,66,70,74,78,82 | 68,72,80', 'T795 the office reads every estimate from the tables: ' || tst.t795_table());
+select tst.ok((select count(*) from public.estimate_versions where calc_inputs #>> '{options,0,lines,0,unitPriceCents}' = '200' and totals ->> 'total' = '9000') = 6
+          and (select doc #>> '{options,0,lines,0,unitPriceCents}' from public.estimate_templates) = '200', 'T795 …with the prices, the template too');
+select tst.ok(tst.t795_reader('795') = '' and tst.cnt(format($q$select 1 from public.tech_estimate_templates(%L)$q$, tst.co_id('795', '01'))) = 0, 'T795 the readers are a technician''s only');
+reset role; select tst.co_as('795', '15'); set role authenticated;
+select tst.ok(tst.t795_table() = '' and tst.t795_reader('795') = '' and tst.cnt('select 1 from public.estimate_templates') = 1, 'T795 a salesman: another''s estimates by his own readers as before; the templates');
+
+-- a technician who may not sign for the company: only his own from the tables
+reset role;
+set session_replication_role = replica;
+update public.memberships set can_sign_contracts = false where user_id = tst.co_id('795', '13');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '80 | 81 | 82 | 80', 'T795 without the right to sign: the tables give his own: ' || tst.t795_table());
+select tst.ok(tst.t795_reader('795') = '60,64,68,72,76 | 61,65,69,73,77 | 62,66,70,74,78 | 68,72', 'T795 the office''s come from the readers: ' || tst.t795_reader('795'));
+select tst.ok((select calc_inputs #>> '{options,0,lines,0,unitPriceCents}' = '200' and totals ->> 'total' = '9000' from public.estimate_versions), 'T795 his own keeps its prices');
+
+-- his own draft is written as before, the written row given back (a statement does not see its own row: the policy asks by its columns)
+insert into public.estimates (id, company_id, customer_id, property_id, title) values (tst.co_id('795', '92'), tst.co_id('795', '01'), tst.co_id('795', '21'), tst.co_id('795', '22'), 'His draft');
+with v as (insert into public.estimate_versions (id, company_id, estimate_id, version_no, totals) values (tst.co_id('795', '93'), tst.co_id('795', '01'), tst.co_id('795', '92'), 1, '{"total": 5}') returning totals)
+select tst.ok((select totals ->> 'total' from v) = '5', 'T795 a version of his own: written and given back');
+with o as (insert into public.estimate_options (id, company_id, version_id, name) values (tst.co_id('795', '94'), tst.co_id('795', '01'), tst.co_id('795', '93'), 'A') returning name)
+select tst.ok((select name from o) = 'A', 'T795 …its option');
+with l as (insert into public.estimate_line_items (company_id, option_id, position, name, quantity, unit_price_cents) values (tst.co_id('795', '01'), tst.co_id('795', '94'), 0, 'Mine', 1, 5) returning unit_price_cents)
+select tst.ok((select unit_price_cents from l) = 5, 'T795 …its line');
+delete from public.estimate_line_items where option_id = tst.co_id('795', '94');
+delete from public.estimate_options where id = tst.co_id('795', '94');
+reset role;
+set session_replication_role = replica;
+delete from public.estimate_versions where id = tst.co_id('795', '93'); delete from public.estimates where id = tst.co_id('795', '92');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+
+-- exactly these keys: no price, sum or discount; the tax's rate only
+select tst.ok((select doc - 'sent_at' - 'locked_at' - 'row_version' from public.tech_estimate_versions(tst.co_id('795', '01')) where id = tst.co_id('795', '73')::text)
+              = jsonb_build_object('id', tst.co_id('795', '73'), 'estimate_id', tst.co_id('795', '72'), 'template_id', null, 'calc_inputs',
+                  '{"note": "Note 72", "terms": "Pay on time", "savedAt": "2026-12-20T20:00:00Z", "settings": {"tax": {"enabled": true, "rateBps": 1000, "groups": {}}},
+                    "options": [{"id": "o1", "name": "Good", "recommended": true, "sections": [{"id": "s1", "title": "Front"}],
+                      "lines": [{"id": "l1", "name": "Gutter", "description": "6 in", "group": "material", "quantity": "40", "unit": "ft", "sectionId": "s1",
+                                 "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "engineVersion": "16", "at": "2026-12-20", "section": "gutter", "qty": "40", "unit": "ft"}},
+                                {"id": "l2", "name": "Clean up", "group": "labor", "quantity": "1", "unit": "ea", "clientVisible": false}]}]}'::jsonb), 'T795 the document: exactly these keys');
+select tst.ok((select array_agg(distinct k order by k) from public.tech_estimate_options(tst.co_id('795', '01')) r, jsonb_object_keys(r.doc) k) = array['created_at', 'id', 'name', 'position', 'version_id']
+          and (select array_agg(distinct k order by k) from public.tech_estimate_line_items(tst.co_id('795', '01')) r, jsonb_object_keys(r.doc) k)
+              = array['client_visible', 'id', 'is_optional', 'name', 'option_id', 'position', 'quantity'], 'T795 an option and a line: exactly these keys');
+select tst.ok((select doc -> 'selection' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '72')::text) = '{"addon_ids": ["l9"], "deposit": 4500}'
+          and (select doc ->> 'signature_svg' = '<svg>c</svg>' and doc ->> 'signer_name' = 'T795 Client' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '72')::text),
+              'T795 of the client''s choice: the add-ons and the deposit he takes');
+select tst.ok((select doc -> 'selection' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '68')::text) = '{"addon_ids": ["l9"]}',
+              'T795 not signed by the company yet: no deposit to take');
+select tst.ok(tst.cnt('select 1 from public.estimate_templates') = 0, 'T795 the table gives him no template');
+select tst.ok((select doc -> 'doc' #- '{options,0,sections}' from public.tech_estimate_templates(tst.co_id('795', '01')))
+              = '{"note": "Tpl",
+                  "settings": {"tax": {"enabled": true, "rateBps": 1000, "groups": {}}, "deposit": {"kind": "pct", "bps": 5000}, "discount": {"kind": "fixed", "cents": 500}},
+                  "options": [{"id": "o1", "name": "Good", "recommended": true,
+                    "lines": [{"id": "l1", "name": "Gutter", "description": "6 in", "group": "material", "quantity": "40", "unit": "ft", "catalogItemId": "cat-1", "sectionId": "s1"},
+                              {"id": "l2", "name": "Clean up", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "clientVisible": false}]}]}'::jsonb,
+              'T795 a template: a line without its price (a $0 one says so), the settings as they are');
+
+-- with the right to sign: what the client signs on his phone comes whole, nothing else
+reset role;
+set session_replication_role = replica;
+update public.memberships set can_sign_contracts = true where user_id = tst.co_id('795', '13');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '64,68,80 | 65,69,81 | 66,70,82 | 68,80', 'T795 may sign: a sent one and one waiting for the company, whole: ' || tst.t795_table());
+select tst.ok(tst.t795_reader('795') = '60,72,76 | 61,73,77 | 62,74,78 | 72', 'T795 …the others without prices: ' || tst.t795_reader('795'));
+-- the office made a new version after the sent one: the sent one is what the client signs; an earlier signature — without its sums
+reset role;
+set session_replication_role = replica;
+insert into public.estimate_approvals (company_id, estimate_id, version_id, decision, signer_name, channel, party, selection)
+values (tst.co_id('795', '01'), tst.co_id('795', '64'), tst.co_id('795', '91'), 'approved', 'T795 Client', 'on_site', 'customer', '{"addon_ids": [], "total": 7777, "deposit": 7}');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs, totals) values (tst.co_id('795', '91'), tst.co_id('795', '01'), tst.co_id('795', '64'), 2, tst.t795_doc('Next'), '{"total": 1}');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.cnt(format('select 1 from public.estimate_versions where id = %L', tst.co_id('795', '91'))) = 0 and tst.cnt(format('select 1 from public.estimate_versions where id = %L', tst.co_id('795', '65'))) = 1,
+              'T795 only the sent version, not the office''s next one');
+select tst.ok(tst.cnt(format('select 1 from public.estimate_approvals where estimate_id = %L', tst.co_id('795', '64'))) = 0
+          and (select doc -> 'selection' from public.tech_estimate_approvals(tst.co_id('795', '01')) where doc ->> 'estimate_id' = tst.co_id('795', '64')::text) = '{"addon_ids": []}',
+              'T795 a signature on another version: no sum, no deposit');
+-- the office took the link back: nobody signs it, so its prices are not given
+reset role;
+set session_replication_role = replica;
+update public.estimates set link_revoked_at = now() where id = tst.co_id('795', '64');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '68,80 | 69,81 | 70,82 | 68,80', 'T795 the link taken back: without prices: ' || tst.t795_table());
+
+-- other people: a technician without a visit, a technician whose visit is cancelled, another company, a switched-off one, a subcontractor, anon
+reset role; select tst.co_as('795', '14'); set role authenticated;
+select tst.ok(tst.t795_table() = '' and tst.t795_reader('795') = '', 'T795 a technician without a visit there: no estimate');
+reset role; reset request.jwt.claim.sub;
+select tst.co_fix('796', false, 1000);
+select tst.co_as('796', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '' and tst.t795_reader('795') = '' and tst.cnt(format($q$select 1 from public.tech_estimate_templates(%L)$q$, tst.co_id('795', '01'))) = 0, 'T795 a technician of another company: nothing');
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'cancelled' where company_id = tst.co_id('795', '01');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '80 | 81 | 82 | 80' and tst.t795_reader('795') = '', 'T795 his visit cancelled: only his own, as before');
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'on_site' where company_id = tst.co_id('795', '01');
+update public.memberships set role = 'subcontractor' where user_id = tst.co_id('795', '13');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '' and tst.t795_reader('795') = '' and tst.cnt('select 1 from public.estimate_templates') = 0, 'T795 a subcontractor: nothing');
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'tech', status = 'disabled' where user_id = tst.co_id('795', '13');
+set session_replication_role = origin;
+select tst.co_as('795', '13'); set role authenticated;
+select tst.ok(tst.t795_table() = '' and tst.t795_reader('795') = '' and tst.cnt(format($q$select 1 from public.tech_estimate_templates(%L)$q$, tst.co_id('795', '01'))) = 0, 'T795 switched off: nothing');
+reset role;
+set session_replication_role = replica;
+update public.memberships set status = 'active' where user_id = tst.co_id('795', '13');
+set session_replication_role = origin;
+select tst.ok(not exists (select 1 from unnest(array['tech_estimate_versions', 'tech_estimate_options', 'tech_estimate_line_items', 'tech_estimate_approvals', 'tech_estimate_templates']) f
+                           where has_function_privilege('anon', ('public.' || f || '(uuid)')::regprocedure, 'execute')), 'T795 anon has none of the readers');
+
+-- a change order: he deletes only his own that nobody saved after him; the answer of an agreement names no sum of the job
+select tst.co_as('795', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('795', 'a1'), tst.co_id('795', '31'), tst.co_doc(tst.co_line('a', '1', 5000)), null, 5000);
+reset role; select tst.co_as('795', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('795', 'b' || n), tst.co_id('795', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000) from unnest(array[1, 2, 3]) n;
+reset role; select tst.co_as('795', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('795', 'b2'), tst.co_id('795', '31'), tst.co_doc(tst.co_line('a', '1', 2000)), null, 2000, tst.co_ver(tst.co_id('795', 'b2')));
+reset role; select tst.co_as('795', '13'); set role authenticated;
+select tst.ok((select string_agg(right(id, 2) || coalesce(':' || (doc ->> 'own'), ''), ' ' order by id) from public.tech_change_orders(tst.co_id('795', '01'))) = 'a1 b1:true b2 b3:true',
+              'T795 which change orders are his to delete');
+select tst.ok(tst.co_err(format('select public.change_order_delete(%L)', tst.co_id('795', 'a1'))) = '22023 change_order_conflict'
+          and tst.co_err(format('select public.change_order_delete(%L)', tst.co_id('795', 'b2'))) = '22023 change_order_conflict', 'T795 the office''s, and his own the office priced: not deleted');
+select tst.ok(public.change_order_delete(tst.co_id('795', 'b1')) ->> 'status' = 'deleted' and public.change_order_delete(tst.co_id('795', 'b1')) ->> 'status' = 'replay', 'T795 his own: deleted, a repeat — a replay');
+select tst.ok(r ->> 'status' = 'approved' and r ->> 'number' is not null and not r ? 'contract_total_cents', 'T795 the client agreed on his phone: no sum of the job in the answer')
+  from public.change_order_approve(tst.co_id('795', 'b3'), 'on_site', '<svg>s</svg>', true, 1000, null) r;
+select tst.ok(r ->> 'status' = 'replay' and not r ? 'contract_total_cents', 'T795 …nor in a replay')
+  from public.change_order_approve(tst.co_id('795', 'b3'), 'on_site', '<svg>s</svg>', true, 1000, null) r;
+reset role; select tst.co_as('795', '12'); set role authenticated;
+select tst.ok((public.change_order_approve(tst.co_id('795', 'b2'), 'manual', null, false, 2000, null) ->> 'contract_total_cents')::bigint > 0, 'T795 the office gets it as before');
+select tst.ok(public.change_order_delete(tst.co_id('795', 'a1')) ->> 'status' = 'deleted', 'T795 the office deletes any draft as before');
+reset role; reset request.jwt.claim.sub;
+-- a new column is decided here: does a technician see it (the readers' lists)?
+select tst.ok(md5((select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns
+                    where table_schema = 'public' and table_name in ('estimate_versions', 'estimate_options', 'estimate_line_items', 'estimate_approvals', 'estimate_templates'))) = '4fd92ac91d71ff9ca8628690f769de6b',
+  'T795 a new column of an estimate''s tables: decide whether a technician reads it (the readers of 20261226230000), then this list''s hash');
+rollback;
+\echo 'T795 a technician reads the office''s estimates and the templates without prices ok'
+
+-- ---------------------------------------------------------------- T796 (20261226240000, #5146): a technician — his jobs and their invoices
+-- without sums. The tables are not his; the readers give a white list; what he takes on a visit and the payment are as before.
+begin;
+select tst.co_fix('796', true, 120000, 9600, 80000);
+reset role; select tst.co_inv('796', 'deposit', 30000, 10000) as t796_dep \gset
+select tst.co_inv('796', 'progress', 20000, 20000) as t796_paid \gset
+select tst.co_inv('796', 'progress', 5000, 0) as t796_void \gset
+set session_replication_role = replica;
+update public.invoices set status = 'void', voided_at = now(), void_reason = 'wrong sum $50' where id = :'t796_void';
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, total_cents) values (tst.co_id('796', '71'), tst.co_id('796', '01'), 'INV-D', tst.co_id('796', '21'), tst.co_id('796', '31'), 'progress', 'draft', 100);
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, total_cents, sent_at) values (tst.co_id('796', '79'), tst.co_id('796', '01'), 'INV-R', tst.co_id('796', '21'), tst.co_id('796', '31'), 'recurring', 'sent', 4321, now());
+insert into public.jobs (id, company_id, number, title, customer_id, property_id, status, contract_total_cents) values (tst.co_id('796', '32'), tst.co_id('796', '01'), 'JOB-X', 'Not his', tst.co_id('796', '21'), tst.co_id('796', '22'), 'scheduled', 777);
+insert into public.tags (id, company_id, name) values (tst.co_id('796', '72'), tst.co_id('796', '01'), 'Ladder');
+insert into public.job_tags (company_id, job_id, tag_id) select tst.co_id('796', '01'), tst.co_id('796', x), tst.co_id('796', '72') from unnest(array['31', '32']) x;
+insert into public.custom_fields (id, company_id, entity, label, type) values (tst.co_id('796', '73'), tst.co_id('796', '01'), 'job', 'Gate', 'text');
+insert into public.custom_field_values (company_id, field_id, entity_id, value) select tst.co_id('796', '01'), tst.co_id('796', '73'), tst.co_id('796', x), '"left"' from unnest(array['31', '32']) x;
+set session_replication_role = origin;
+
+select tst.co_as('796', '12'); set role authenticated;
+select tst.ok(tst.cnt('select 1 from public.jobs') = 2 and tst.cnt('select 1 from public.invoices') = 5 and tst.cnt('select 1 from public.job_tags') = 2 and tst.cnt('select 1 from public.custom_field_values') = 2
+          and (select contract_total_cents from public.jobs where id = tst.co_id('796', '31')) = 120000, 'T796 the office reads the tables as before');
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_jobs(%1$L) union all select 1 from public.tech_invoices(%1$L)$q$, tst.co_id('796', '01'))) = 0, 'T796 the readers are a technician''s only');
+reset role; select tst.co_as('796', '15'); set role authenticated;
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('796', '31')) = 120000 and tst.cnt('select 1 from public.invoices') = 5, 'T796 the salesman of the deal: as before');
+reset role; select tst.co_as('796', '16'); set role authenticated;
+select tst.ok(tst.cnt('select 1 from public.jobs') = 0 and tst.cnt('select 1 from public.invoices') = 0, 'T796 another salesman: nothing from the tables, as before');
+
+reset role; select tst.co_as('796', '13'); set role authenticated;
+select tst.ok(tst.cnt('select 1 from public.jobs') = 0 and tst.cnt('select 1 from public.invoices') = 0 and tst.cnt('select 1 from public.customer_balances') = 0, 'T796 the tables give a technician no job, invoice or balance');
+select tst.ok((select array_agg(id) from public.tech_jobs(tst.co_id('796', '01'))) = array[tst.co_id('796', '31')::text], 'T796 his job, not the other one');
+select tst.ok((select array_agg(k order by k) from public.tech_jobs(tst.co_id('796', '01')) r, jsonb_object_keys(r.doc) k)
+              = array['approved_version_id', 'cancel_reason', 'cancelled_at', 'closed_at', 'completed_at', 'created_at', 'customer_id', 'description', 'estimate_id', 'estimated_duration_min', 'id', 'job_type_id',
+                      'number', 'option_id', 'permit_number', 'property_id', 'requires_permit', 'row_version', 'service_category_id', 'status', 'tax_enabled', 'tax_rate_bps', 'tax_rate_ppm', 'title', 'type', 'updated_at'],
+  'T796 a job: exactly these keys');
+select tst.ok((select array_agg((doc ->> 'status') || ' ' || (doc ->> 'payment_status') order by doc ->> 'status', doc ->> 'payment_status' collate "C") from public.tech_invoices(tst.co_id('796', '01'))) = array['sent paid', 'sent partially_paid', 'sent unpaid', 'void unpaid'],
+              'T796 the sent and void invoices of his job, no draft');
+select tst.ok((select array_agg(distinct k order by k) from public.tech_invoices(tst.co_id('796', '01')) r, jsonb_object_keys(r.doc) k)
+              = array['created_at', 'customer_id', 'due_date', 'id', 'job_id', 'kind', 'number', 'on_its_way', 'payment_status', 'sent_at', 'status', 'title', 'updated_at', 'voided_at'], 'T796 an invoice: exactly these keys');
+select tst.ok(tst.cnt('select 1 from public.job_tags') = 1 and tst.cnt('select 1 from public.custom_field_values') = 1, 'T796 the tags and the fields of his job stay, of the other — not');
+-- what he takes, and the payment: as before
+select tst.ok((select jsonb_agg((x ->> 'amount_cents')::int order by (x ->> 'amount_cents')::int) from jsonb_array_elements(public.visit_dues(tst.co_id('796', '01'))) x) = '[20000, 70000]', 'T796 to take: the rest of the deposit and of the job');
+select tst.ok(tst.co_err(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, %L, 'cash', 100, 'succeeded', 'k1', %L)$q$,
+                         tst.co_id('796', '77'), tst.co_id('796', '01'), :'t796_void', tst.co_id('796', '21'), tst.co_id('796', '41'), tst.co_id('796', '13'))) = '23514 invoice_void', 'T796 no payment into a void invoice');
+-- …nor a word about its sum, or a draft's, or a recurring one's: the same answer to a small sum and to a big one, and nothing is written
+select tst.ok((select count(distinct tst.co_err(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, %L, 'cash', %s, %L, 'k3', %L)$q$,
+                         tst.co_id('796', '78'), tst.co_id('796', '01'), i, tst.co_id('796', '21'), tst.co_id('796', '41'), c, st, who))) = 1
+                 from unnest(array[1, 100000000]) c), 'T796 ' || what || ': the answer does not depend on the sum')
+  from (values ('a void one', :'t796_void'::uuid, 'succeeded', tst.co_id('796', '13')), ('a draft', tst.co_id('796', '71'), 'succeeded', tst.co_id('796', '13')),
+               ('a recurring one', tst.co_id('796', '79'), 'succeeded', tst.co_id('796', '13')), ('a sent one, the money on its way', :'t796_dep'::uuid, 'pending', tst.co_id('796', '13')),
+               ('a sent one, taken by another', :'t796_dep'::uuid, 'succeeded', tst.co_id('796', '12'))) x(what, i, st, who);
+-- an invoice closed by a credit: a payment that is refused later (no visit) tells nothing of its sum either
+reset role;
+set session_replication_role = replica;
+insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, payment_status, total_cents, paid_cents, credited_cents, sent_at)
+values (tst.co_id('796', '80'), tst.co_id('796', '01'), 'INV-C', tst.co_id('796', '21'), tst.co_id('796', '31'), 'standalone', 'sent', 'paid', 7000, 7000, 7000, now());
+set session_replication_role = origin;
+select tst.co_as('796', '13'); set role authenticated;
+select tst.ok((select count(distinct tst.co_err(format($q$insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, received_by) values (%L, %L, %L, %L, 'cash', %s, 'succeeded', 'k4', %L)$q$,
+                         tst.co_id('796', '78'), tst.co_id('796', '01'), tst.co_id('796', '80'), tst.co_id('796', '21'), c, tst.co_id('796', '13')))) = 1 from unnest(array[1, 7000, 7001, 100000000]) c), 'T796 a credited one: the answer does not depend on the sum');
+reset role;
+set session_replication_role = replica;
+delete from public.invoices where id = tst.co_id('796', '80');
+set session_replication_role = origin;
+select tst.co_as('796', '13'); set role authenticated;
+select tst.ok(tst.cnt(format('select 1 from public.payments where id = %L', tst.co_id('796', '78'))) = 0, 'T796 …no payment is left behind');
+select tst.ok(public.record_visit_payment(tst.co_id('796', '41'), tst.co_id('796', '74'), tst.co_id('796', '75'), 'cash', null, 90000, null,
+                jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('796', '75'), 'invoice_id', :'t796_dep', 'amount_cents', 20000), jsonb_build_object('payment_id', tst.co_id('796', '76'), 'amount_cents', 70000))) ->> 'status' = 'paid',
+              'T796 he takes the money on the visit');
+select tst.ok(coalesce((select sum((x ->> 'amount_cents')::int) from jsonb_array_elements(public.visit_dues(tst.co_id('796', '01'))) x), 0) = 0
+          and tst.cnt(format($q$select 1 from public.tech_invoices(%L) where doc ->> 'payment_status' = 'paid'$q$, tst.co_id('796', '01'))) = 3, 'T796 …nothing left to take, every invoice paid');
+-- the void check of a payment by itself (the policy lets a technician's insert in only on a live invoice): the owner's too
+reset role; select tst.co_as('796', '11'); set role authenticated;
+select tst.ok(tst.co_err(format($q$insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values (%L, %L, %L, 'cash', 100, 'succeeded', 'k2')$q$,
+                         tst.co_id('796', '01'), :'t796_void', tst.co_id('796', '21'))) <> 'ok', 'T796 the office: no payment into a void invoice, as before');
+-- other people
+reset role; select tst.co_as('796', '14'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_jobs(%1$L) union all select 1 from public.tech_invoices(%1$L)$q$, tst.co_id('796', '01'))) = 0 and tst.cnt('select 1 from public.job_tags') = 0, 'T796 a technician without a visit: nothing');
+reset role; reset request.jwt.claim.sub;
+select tst.co_fix('797', false, 1000);
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_jobs(%1$L) union all select 1 from public.tech_invoices(%1$L)$q$, tst.co_id('796', '01'))) = 0, 'T796 a technician of another company: nothing');
+reset role;
+set session_replication_role = replica;
+update public.memberships set status = 'disabled' where user_id = tst.co_id('796', '13');
+set session_replication_role = origin;
+select tst.co_as('796', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_jobs(%1$L) union all select 1 from public.tech_invoices(%1$L)$q$, tst.co_id('796', '01'))) = 0 and tst.cnt('select 1 from public.job_tags') = 0, 'T796 switched off: nothing');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not has_function_privilege('anon', 'public.tech_jobs(uuid)', 'execute') and not has_function_privilege('anon', 'public.tech_invoices(uuid)', 'execute'), 'T796 anon has neither');
+-- a new column is decided here: does a technician see it (the readers' lists)?
+select tst.ok(md5((select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns where table_schema = 'public' and table_name in ('jobs', 'invoices'))) = 'e8d624153a89cb869a3552be3bad6e2b',
+  'T796 a new column of jobs or invoices: decide whether a technician reads it (the readers of 20261226240000), then this list''s hash');
+rollback;
+\echo 'T796 a technician reads his jobs and invoices without sums, takes the money as before ok'
+
+-- ---------------------------------------------------------------- T797 (20261226250000, #5303): the refusal of a visit's payment is words;
+-- a technician's payment into an invoice of the job (from the invoice's card) goes with his visit, on site or done — never without one.
+begin;
+select tst.co_fix('797', true, 120000);
+reset role; select tst.co_inv('797', 'deposit', 30000, 10000) as t797_dep \gset
+create function tst.t797_said(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end; $$;
+grant execute on function tst.t797_said(text) to authenticated;
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.t797_said(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 987654321)', tst.co_id('797', '41'), tst.co_id('797', '74'), tst.co_id('797', '75')))
+              = '22023 visit payment: more in hand than due', 'T797 above the rest of the job: refused, the code as before, no number in the words');
+select tst.ok(tst.t797_said(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 987654321, null, %L)', tst.co_id('797', '41'), tst.co_id('797', '74'), tst.co_id('797', '75'),
+                                   jsonb_build_array(jsonb_build_object('payment_id', tst.co_id('797', '75'), 'invoice_id', :'t797_dep', 'amount_cents', 987654321))))
+              = '22023 visit payment: more in hand than due', 'T797 a part above its invoice: the same');
+select tst.ok(tst.cnt('select 1 from public.payments') = 0, 'T797 …nothing written');
+-- the phone's own insert (cloud/ops.ts payment.record)
+create temporary table t797 on commit drop as select format('insert into public.payments (id, company_id, invoice_id, customer_id, visit_id, method, amount_cents, status, idempotency_key, received_by) values (%%L, %L, %L, %L, %%L, ''cash'', 5000, ''succeeded'', %%L, %L)',
+  tst.co_id('797', '01'), :'t797_dep', tst.co_id('797', '21'), tst.co_id('797', '13')) as q;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '81'), null, 'k81')) like '42501%', 'T797 a payment into the invoice without a visit: refused');
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '82'), tst.co_id('797', '41'), 'k82')) = 'ok', 'T797 …with his visit on site: taken');
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select paid_cents = 15000 from public.invoices where id = :'t797_dep') and (select status = 'on_site' from public.visits where id = tst.co_id('797', '41')),
+              'T797 …the invoice has it, the visit stays as it was');
+update public.visits set status = 'completed' where id = tst.co_id('797', '41');
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '83'), tst.co_id('797', '41'), 'k83')) = 'ok', 'T797 …with the visit done: taken');
+reset role; reset request.jwt.claim.sub;
+insert into public.visits (id, company_id, job_id, starts_at) values (tst.co_id('797', '42'), tst.co_id('797', '01'), tst.co_id('797', '31'), now() + interval '1 day');
+insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('797', '01'), tst.co_id('797', '42'), tst.co_id('797', '13'));
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '84'), tst.co_id('797', '42'), 'k84')) like '42501%', 'T797 …with a visit not started: refused');
+-- not his visit (another technician), and his visit of another job
+select tst.co_as('797', '14');
+select tst.ok(tst.co_err(replace(format((select q from t797), tst.co_id('797', '85'), tst.co_id('797', '41'), 'k85'), tst.co_id('797', '13')::text, tst.co_id('797', '14')::text)) like '42501%', 'T797 …with a visit of another technician: refused');
+reset role; reset request.jwt.claim.sub;
+insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents) values (tst.co_id('797', '32'), tst.co_id('797', '01'), 'Other job', tst.co_id('797', '21'), tst.co_id('797', '22'), 'scheduled', 100);
+insert into public.visits (id, company_id, job_id, starts_at, status) values (tst.co_id('797', '43'), tst.co_id('797', '01'), tst.co_id('797', '32'), now(), 'on_site');
+insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('797', '01'), tst.co_id('797', '43'), tst.co_id('797', '13'));
+select tst.co_as('797', '13'); set role authenticated;
+select tst.ok(tst.co_err(format((select q from t797), tst.co_id('797', '86'), tst.co_id('797', '43'), 'k86')) like '42501%', 'T797 …with his visit of another job: refused');
+reset role; reset request.jwt.claim.sub;
+rollback;
+\echo 'T797 a visit''s payment is refused in words; a technician pays an invoice of the job with his visit ok'
+
+-- ================================================================ T798 (20261226260000, #5161 part 3; spec 82 §15.9а): the money given back in parts
+-- 1) handed over and sent by Stripe are told apart; a refund that did not go through asks for the money back; who sets the mark.
+begin;
+select tst.co_fix('798', true, 100000);
+select tst.co_inv('798', 'final', 100000, 40000) as t798_f \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key, stripe_payment_intent_id) values
+  (tst.co_id('798', 'd1'), tst.co_id('798', '01'), :'t798_f', tst.co_id('798', '21'), 'card', 60000, 'succeeded', 'stripe:pi_T798', 'pi_T798');
+insert into public.stripe_accounts (company_id, account_id) values (tst.co_id('798', '01'), 'acct_T798');
+select id as t798_cash from public.payments where invoice_id = :'t798_f' and method = 'cash' \gset
+create function tst.t798(p_cn uuid) returns text language sql stable security definer set search_path = '' as $$
+  select (refunded_cents, refund_sent_cents, amount_cents - refunded_cents - applied_cents, status, auto_credit, pay_back)::text from public.credit_notes where id = p_cn;
+$$;
+grant execute on function tst.t798(uuid) to anon, authenticated;
+select tst.co_as('798', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('798', 'a1'), tst.co_id('798', '31'), tst.co_doc(tst.co_line('a', '1', -30000)), 'Took off a line', -30000);
+select public.send_change_order(tst.co_id('798', 'a1')) ->> 'token' as t798_tok \gset
+select public.change_order_approve(tst.co_id('798', 'a1'), 'manual', null, false, -30000, tst.co_ver(tst.co_id('798', 'a1'))) ->> 'credit_note_id' as t798_cn \gset
+reset role;
+select tst.ok(tst.t798(:'t798_cn') = '(0,0,30000,open,f,f)', 'T798 a new note: nothing given back, no choice made');
+select tst.co_as('798', '11'); set role authenticated;
+select (public.credit_note_refund(:'t798_cn', :'t798_cash', 3000, 'x', 'key-t798-0001') -> 'credit_note')::text as t798_j \gset
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t798(:'t798_cn') = '(3000,0,27000,open,f,f)', 'T798 $30.00 in cash: handed over, nothing sent');
+select tst.ok((:'t798_j'::jsonb ->> 'refund_sent_cents', :'t798_j'::jsonb ->> 'pay_back') = ('0', 'false'), 'T798 …the answer of the door says both');
+set role service_role;
+select public.credit_note_stripe_refund_open(tst.co_id('798', '11'), :'t798_cn', tst.co_id('798', 'd1'), 12000, 'x', 'key-t798-0002') ->> 'id' as t798_r \gset
+reset role;
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 $120.00 to the card: sent as soon as it is asked of Stripe');
+set role anon;
+select tst.ok((select (c ->> 'refunded_cents', c ->> 'refund_sent_cents', c ->> 'remaining_cents', c ->> 'pay_back') = ('15000', '12000', '15000', 'false')
+                 from (select public.portal_change_order(:'t798_tok') -> 'credit_note' c) q), 'T798 the client''s page says the same');
+reset role;
+update public.refunds set status = 'succeeded' where id = :'t798_r';
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 Stripe took it: still «sent» — whether it arrived nobody tells');
+-- one that did not go through: its money is back in the rest and is meant to be given back as money
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('798', 'e3'), tst.co_id('798', '01'), tst.co_id('798', 'd1'), 15000, 'pending', 'k-t798-3', :'t798_cn');
+select tst.ok(tst.t798(:'t798_cn') = '(30000,27000,0,closed,f,f)', 'T798 the rest sent: closed');
+select tst.co_as('798', '12'); set role authenticated;
+select tst.fails_like(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn'), '%credit_note_closed%', 'T798 nothing left to give back: refused');
+reset role; reset request.jwt.claim.sub;
+update public.refunds set status = 'failed' where id = tst.co_id('798', 'e3');
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 it did not go through: open again, «give it back as money» set by itself');
+-- one more, canceled: beside a refund in part and a failed one the rest is the same to the cent
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, credit_note_id) values
+  (tst.co_id('798', 'e4'), tst.co_id('798', '01'), tst.co_id('798', 'd1'), 4000, 'pending', 'k-t798-4', :'t798_cn');
+select tst.ok(tst.t798(:'t798_cn') = '(19000,16000,11000,open,f,t)', 'T798 $40.00 more on the way to the card: $110.00 left');
+-- «to the next invoice» chosen meanwhile: the refund that did not go through takes it off, or the next invoice would take this money
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_auto(:'t798_cn', true);
+reset role; reset request.jwt.claim.sub;
+update public.refunds set status = 'canceled' where id = tst.co_id('798', 'e4');
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 canceled: $30.00 in cash, $120.00 sent, $150.00 left');
+-- an app before this migration reads the note by its own columns
+select tst.co_as('798', '12'); set role authenticated;
+select tst.ok((select (amount_cents, refunded_cents, applied_cents, auto_credit, status) = (30000::bigint, 15000::bigint, 0::bigint, false, 'open') from public.credit_notes where id = :'t798_cn'),
+              'T798 an older app reads the note as before');
+reset role; reset request.jwt.claim.sub;
+-- the office's choice: the two exclude each other, the last one stands
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_auto(:'t798_cn', true);
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,t,f)', 'T798 «to the next invoice» takes the mark off');
+select public.credit_note_pay_back(:'t798_cn', true);
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 «as money» takes «to the next invoice» off');
+select public.credit_note_auto(:'t798_cn', false);
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,t)', 'T798 «to the next invoice» off (it was off): the mark stays');
+select row_version as t798_v from public.credit_notes where id = :'t798_cn' \gset
+select public.credit_note_pay_back(:'t798_cn', true);
+select tst.ok((select row_version = :t798_v from public.credit_notes where id = :'t798_cn'), 'T798 the same again changes nothing');
+select tst.ok((public.credit_note_pay_back(:'t798_cn', false) -> 'credit_note' ->> 'pay_back') = 'false', 'T798 the office takes it off: it waits for the choice again');
+select tst.fails_like(format($q$select public.credit_note_pay_back(%L, null)$q$, :'t798_cn'), '%on or off%', 'T798 neither on nor off: refused');
+select tst.blocked(format($q$update public.credit_notes set pay_back = true, refund_sent_cents = 0 where id = %L$q$, :'t798_cn'), 'T798 nobody writes them by hand');
+-- not the office: the same words as for no such note
+select tst.co_as('798', '13');
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 a tech: refused');
+select tst.ok((select count(*) = 0 from public.credit_notes), 'T798 …and reads no note');
+select tst.co_as('798', '15');
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 sales: refused');
+reset role; reset request.jwt.claim.sub; select tst.co_fix('797', false, 100); select tst.co_as('797', '11'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 the owner of another company: refused');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t798(:'t798_cn') = '(15000,12000,15000,open,f,f)', 'T798 …nothing changed');
+select tst.ok(not has_function_privilege('anon', 'public.credit_note_pay_back(uuid,boolean)', 'execute'), 'T798 anon has no such door');
+set session_replication_role = replica;
+update public.companies set closed_at = now() where id = tst.co_id('798', '01');
+set session_replication_role = origin;
+select tst.co_as('798', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.credit_note_pay_back(%L, true)$q$, :'t798_cn')) = '42501 ', 'T798 a closed company: refused');
+reset role; reset request.jwt.claim.sub;
+rollback;
+
+-- 2) the client's pages: what became of the notes of the other change orders; Σ on the estimate's page.
+begin;
+select tst.co_fix('798', true, 200000);
+select tst.co_inv('798', 'progress', 100000, 100000);
+select tst.co_inv('798', 'final', 100000, 100000) as t798_f \gset
+select tst.co_as('798', '12'); set role authenticated;
+select tst.cn_approve('798', 'a1', -30000) ->> 'credit_note_id' as t798_cn \gset
+select public.change_order_save(tst.co_id('798', 'a2'), tst.co_id('798', '31'), tst.co_doc(tst.co_line('b', '1', -10000)), 'Took off more', -10000);
+select public.send_change_order(tst.co_id('798', 'a2')) ->> 'token' as t798_tok \gset
+select tst.co_as('798', '11');
+select public.credit_note_refund(:'t798_cn', tst.cn_pay(:'t798_f'), 5000, 'x', 'key-t798-0003');
+select tst.co_as('798', '12');
+-- a plus after the paid final: its own invoice of $300.00, in the job's sum
+select tst.cn_approve('798', 'a3', 30000);
+reset role;
+create function tst.t798p(p_tok text) returns text language sql stable security definer set search_path = '' as $$
+  select (x ->> 'credit_notes_cents', x ->> 'credit_notes_refunded_cents', x ->> 'credit_notes_sent_cents', x ->> 'credit_notes_applied_cents',
+          x ->> 'credit_notes_applied_out_cents', x ->> 'credit_notes_left_next', x ->> 'credit_notes_left_pay_back')::text from (select public.portal_change_order(p_tok) -> 'job_total' x) q;
+$$;
+grant execute on function tst.t798p(text) to anon;
+select billed_invoice_id as t798_i from public.change_orders where id = tst.co_id('798', 'a3') \gset
+select tst.ok((select title from public.invoices where id = :'t798_i') like 'Change order #3 to estimate %', 'T798 the change order''s own invoice is titled as the document');
+set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,0,0,false,false)', 'T798 the earlier note $300.00: $50.00 handed over, the rest waits');
+reset role;
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
+  (tst.co_id('798', 'b1'), tst.co_id('798', '01'), tst.co_id('798', '21'), null, 'standalone', 'sent', 4000, 4000, now());
+select tst.co_as('798', '11'); set role authenticated;
+select public.credit_note_apply(:'t798_cn', :'t798_i', 15000);
+select public.credit_note_apply(:'t798_cn', tst.co_id('798', 'b1'), 4000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,19000,4000,false,false)', 'T798 $190.00 credited, of it $40.00 to an invoice outside the job''s sum');
+reset role;
+select tst.co_as('798', '11'); set role authenticated;
+select tst.ok((public.credit_note_auto(:'t798_cn', true) ->> 'applied_cents') = '6000', 'T798 «to the next invoice»: the open one takes the rest');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,25000,4000,false,false)', 'T798 nothing is left: no «next» is promised');
+reset role;
+-- the invoice voided: its credits come back and wait for the next one
+update public.invoices set status = 'void', void_reason = 'T798', voided_at = now() where id = tst.co_id('798', 'b1');
+set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,true,false)', 'T798 the outside invoice voided: its $40.00 waits for the next');
+reset role;
+select tst.co_as('798', '12'); set role authenticated;
+select public.credit_note_pay_back(:'t798_cn', true);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t798p(:'t798_tok') = '(30000,5000,0,21000,0,false,true)', 'T798 «as money» chosen for what is left: said so');
+reset role;
+-- the estimate's page: only a signed estimate of a live job
+select tst.set_token(tst.co_id('798', '51'), 'tok_t798_0123456789abcdef');
+set role anon;
+select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 not signed yet: no sum of the notes');
+reset role;
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('798', '51');
+set session_replication_role = origin;
+set role anon;
+select public.portal_estimate('tok_t798_0123456789abcdef') as t798_e \gset
+reset role;
+select tst.ok(:'t798_e'::jsonb ->> 'status' = 'approved' and :'t798_e'::jsonb -> 'credit_notes_total' = to_jsonb(30000), 'T798 signed: Σ the job''s notes, whole cents');
+select tst.ok(position('CN-' in :'t798_e') = 0 and position(:'t798_cn' in :'t798_e') = 0, 'T798 …no number and no id of a note');
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('798', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 a cancelled job: none');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'scheduled', deleted_at = now() where id = tst.co_id('798', '31');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 a deleted job: none');
+reset role;
+rollback;
+
+-- 3) an invoice below what is paid on it: refused in words, the code as before.
+begin;
+select tst.co_fix('798', true, 100000);
+select tst.co_inv('798', 'progress', 50000, 0, 'draft') as t798_d \gset
+set session_replication_role = replica;
+update public.invoices set paid_cents = 20000 where id = :'t798_d';
+set session_replication_role = origin;
+create function tst.t798_said(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end; $$;
+select tst.ok(tst.t798_said(format('update public.invoices set subtotal_cents = 10000, total_cents = 10000 where id = %L', :'t798_d'))
+              = '23514 invoice ' || coalesce((select number from public.invoices where id = :'t798_d'), '<NULL>') || ' cannot be less than what is paid on it',
+              'T798 the refusal is words, no sums');
+rollback;
+\echo 'T798 the money of a reduced order given back in parts ok'
 
 \echo 'ALL TESTS PASSED'

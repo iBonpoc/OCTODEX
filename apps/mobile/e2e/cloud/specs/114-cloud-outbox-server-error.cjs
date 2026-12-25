@@ -4,7 +4,7 @@
  * 1. «Ждёт отправки»: every write gets 503 / PGRST002 → the header says «Ждёт отправки: 1», not
  *    «Без сети»; the answer is let through → the lead reaches the server.
  * 2. «Не отправлено»: one change keeps getting a statement timeout (500 / 57014) for over 10 minutes (seeded with its
- *    first failure 11 minutes ago, so the test does not wait) → it is a card in «Профиль и аккаунт» and «Не отправлено: 1»;
+ *    first failure 11 minutes ago, so the test does not wait) → it is a card in «Профиль и настройки» and «Не отправлено: 1»;
  *    a lead typed meanwhile does not wait for it and reaches the server; «Повторить сейчас» with the server well again
  *    sends it; another stuck change is discarded with «Отменить изменение…» → «Да, отменить» (rule 5).
  */
@@ -73,7 +73,7 @@ exports.run = async (h, { seed, admin }) => {
   const cards = async () => (await p.getByTestId("stuck-q-stuck").count()) > 0 && (await p.getByTestId("stuck-q-gone").count()) > 0;
   for (let i = 0; i < 40 && !(await cards()); i++) await p.waitForTimeout(500);
   t = await h.text();
-  h.expect(/Ждёт отправки: откройте изменение и проверьте/.test(t), "the stuck changes are a section in «Профиль и аккаунт»");
+  h.expect(/Ждёт отправки: откройте изменение и проверьте/.test(t), "the stuck changes are a section in «Профиль и настройки»");
   h.expect((await p.getByTestId("stuck-q-stuck").count()) > 0 && (await p.getByTestId("stuck-q-gone").count()) > 0, "each is its own card");
   h.expect(/С телефоном всё в порядке/.test(t) && !/canceling statement/.test(t), "our own words on the card, not the server's English text");
 

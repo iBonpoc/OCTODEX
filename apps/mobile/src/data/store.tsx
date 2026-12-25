@@ -11,7 +11,7 @@ import { leadMoveBlock, leadMoveNext, type LeadMovePlan, type LeadMoveTo } from 
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { paidAtIn } from "@/features/invoicePaidAt";
-import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
+import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, setPayBack, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder, DEFAULT_PO_TAX_PPM, changeOrderInvoiceDue } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
@@ -50,7 +50,7 @@ import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
-import { visitDueCents, visitDueParts } from "@/features/visitDue";
+import { techPayVisit, visitDueCents, visitDueParts } from "@/features/visitDue";
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
@@ -67,7 +67,7 @@ import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
+  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -108,6 +108,7 @@ import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
 import { opOnForeignDeal } from "@/data/salesForeign";
+import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
 import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
@@ -550,7 +551,7 @@ interface StoreCtx {
    *  (cloud/creditNote.ts), then refresh(). No undo (the sheet confirms first, rule 5). null — done, else our word. */
   creditNoteDemo: (
     creditNoteId: ID,
-    c: { kind: "refund"; paymentId: ID; amountCents: number } | { kind: "apply"; invoiceId: ID; amountCents: number } | { kind: "auto" },
+    c: { kind: "refund"; paymentId: ID; amountCents: number } | { kind: "apply"; invoiceId: ID; amountCents: number } | { kind: "auto" } | { kind: "payBack"; on: boolean },
   ) => CreditNoteError | null;
   /** progress (by stage) or final balance invoice for a job */
   /** #865: null — refused, nothing written or queued (above the contract: engine canIssue); the screen says so
@@ -851,9 +852,11 @@ export function StoreProvider({
       .catch(() => {}); // not removed now: the next sign-in tries again
   }, [dbReady, mode, auth.userId, cacheKey]);
   const db = useMemo(() => {
-    const d = withoutTermWhere(normalizeDB(saved.db, mode), mode);
+    // #5146: the prices a technician's copy still holds are not shown even before the clean copy is written (below)
+    const d = withoutTechPrices(withoutTermWhere(normalizeDB(saved.db, mode), mode), roleRef.current);
     return mode === "cloud" ? withGateCodes(d, gateCodes) : d;
-  }, [saved.db, mode, gateCodes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved.db, mode, gateCodes, company?.role]);
   // the company's time zone for the whole app (docs/specs/03 П4b): set during render, before any screen reads a day
   setZone(db.company?.timezone);
   const setDb = useCallback(
@@ -868,6 +871,11 @@ export function StoreProvider({
     },
     [setSaved, mode, cacheKey],
   );
+  // #5146: …and the copy on the device is cleaned at once, before any read (without the network too); what waits to be sent is another record
+  useEffect(() => {
+    if (mode !== "cloud" || !dbReady || (saved.db.techPrices ?? 0) === (db.techPrices ?? 0)) return;
+    setDb(db);
+  }, [mode, dbReady, saved.db, db, setDb]);
   // #4680: once per start, the demo's untouched records take today's dates (never in the middle of a day's work)
   const demoDated = useRef(false);
   useEffect(() => {
@@ -1972,6 +1980,8 @@ export function StoreProvider({
     const now = new Date().toISOString();
     // who took it (wave 8): the person recording it; a client paying on /p/ is nobody on the team
     const payment: Payment = { id: uid(), invoiceId, customerId: inv.customerId, amountCents: amount, method, ...(methodLabel ? { methodLabel } : {}), at: goesAt(d0, inv.customerId, now), reference: reference?.trim() || undefined, receivedBy: fromClient ? undefined : d0.me };
+    // #5303: the server takes a technician's payment only with his visit of the job
+    const visitId = role === "tech" && !fromClient ? techPayVisit(d0, inv)?.id : undefined;
     const job = findJob(d0, inv.jobId);
     const est = inv.kind === "deposit" && job?.estimateId ? d0.estimates.find((e) => e.id === job.estimateId) : undefined;
     const fullyPaid = inv.paidCents + amount >= inv.totalCents;
@@ -1979,6 +1989,8 @@ export function StoreProvider({
       "payment.record",
       (d) => {
         let next = withPayment(d, payment, modeRef.current === "demo");
+        // #5303: the money of a visit — all its payments together, as the server gives it (repo.ts visitMoneyOf); the visit goes on
+        if (visitId) next = patchVisit(next, visitId, (v) => ({ ...v, payment: { method, ...(methodLabel ? { methodLabel } : {}), amountCents: sumCents([v.payment?.amountCents ?? 0, amount]), at: now } }));
         if (fromClient && !est) {
           next = {
             ...next,
@@ -2008,7 +2020,7 @@ export function StoreProvider({
             k: "estimate.deposit", id: est.id, opId: uid(), jobId: job.id, invoiceId, paymentId: payment.id, method, customerId: est.customerId, propertyId: est.propertyId,
             title: est.title, totalCents: est.totalCents, depositCents: est.depositCents ?? inv.totalCents, dueDate: companyToday(Date.parse(now)), ...(methodLabel ? { methodLabel } : {}),
           }
-        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}) },
+        : { k: "payment.record", id: payment.id, invoiceId, customerId: inv.customerId, amountCents: amount, method, reference: payment.reference, ...(methodLabel ? { methodLabel } : {}), ...(visitId ? { visitId } : {}) },
     );
   };
 
@@ -2733,7 +2745,7 @@ export function StoreProvider({
         return mutate(
           "visit.pay",
           (d) => {
-            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents, at: now } }));
+            let next = patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: { ...paidBy, amountCents: sumCents([x.payment?.amountCents ?? 0, amountCents]), at: now } }));
             // paying does not close the job: «Работа выполнена?» goes to the office (S10, 17-job §4). The money is a
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
@@ -2752,8 +2764,9 @@ export function StoreProvider({
           },
         );
       },
-      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»)
-      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid", payment: undefined })), { k: "visit.step", visitId, to: "done" }),
+      // nothing to pay (#2018): the visit ends on the server too, with no payment and no way of one (#4573: it was «card»);
+      // money taken on it before, from the invoice's card, stays (#5303)
+      closeVisit: (visitId) => mutate("visit.step", (d) => patchVisit(d, visitId, (x) => ({ ...x, step: "paid" })), { k: "visit.step", visitId, to: "done" }),
       replyLead: (id) => touchLead(id, { kind: "reply" }),
       touchLead: (id, kind) => touchLead(id, { kind }),
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),
@@ -3175,9 +3188,15 @@ export function StoreProvider({
         const who = { mode: modeRef.current, appRole: role };
         const d0 = dbRef.current;
         if (c.kind === "refund") {
-          const r = applyCreditRefund(d0, creditNoteId, c.paymentId, c.amountCents, who);
+          const r = applyCreditRefund(d0, creditNoteId, c.paymentId, c.amountCents, who, { id: uid(), at: new Date().toISOString(), by: d0.me });
           if (!r.ok) return r.error;
-          mutate("creditNote.refundDemo", (d) => ({ ...d, payments: r.payments, creditNotes: r.creditNotes }));   // no op
+          mutate("creditNote.refundDemo", (d) => ({ ...d, payments: r.payments, creditNotes: r.creditNotes, creditRefunds: r.creditRefunds }));   // no op
+          return null;
+        }
+        if (c.kind === "payBack") {
+          const r = setPayBack(d0.creditNotes ?? [], creditNoteId, c.on, who);
+          if (!r.ok) return r.error;
+          mutate("creditNote.payBackDemo", (d) => ({ ...d, creditNotes: r.creditNotes }));   // no op
           return null;
         }
         const at = new Date().toISOString();
@@ -3205,7 +3224,7 @@ export function StoreProvider({
         mutate("creditNote.autoDemo", (d) => ({
           ...d,
           ...cur,
-          creditNotes: cur.creditNotes.map((x) => (x.id === creditNoteId ? { ...x, autoCredit: true } : x)),
+          creditNotes: cur.creditNotes.map((x) => (x.id === creditNoteId ? { ...x, autoCredit: true, payBack: false } : x)),
         }));
         return null;
       },
@@ -3309,7 +3328,14 @@ export function StoreProvider({
           pendingCents: sumCents((d0.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
         }));
         const priorCredit = sumCents((d0.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => n.amountCents));
-        const money = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        const counted = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
+        // #5146: the job's sum is not on this phone (a technician) — a minus larger than what is left to take is the server's to judge, never
+        // a refusal here: nothing is left to take, the final too
+        const finalOpen = invoices.find((i) => i.kind === "final" && i.paidCents < i.totalCents);
+        const money: typeof counted =
+          !counted.ok && job.amountHidden
+            ? { ok: true, contractCents: 0, bill: finalOpen ? { kind: "final", totalCents: sumCents([finalOpen.paidCents, finalOpen.pendingCents]) } : { kind: "none" }, creditCents: 0, autoApplied: [] }
+            : counted;
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
         // the credit note: the cloud's is the server's (change_order_approve_as — it comes with the next load); the demo makes
@@ -3326,6 +3352,8 @@ export function StoreProvider({
                 amountCents: money.creditCents,
                 taxCents: creditNoteTaxCents(money.creditCents, co!.amountCents, co!.taxCents),
                 refundedCents: 0,
+                refundSentCents: 0,
+                payBack: false,
                 appliedCents: sumCents(money.autoApplied.map((a) => a.cents)),
                 autoCredit: false,
                 status: sumCents(money.autoApplied.map((a) => a.cents)) < money.creditCents ? "open" : "closed",
@@ -3372,7 +3400,7 @@ export function StoreProvider({
       },
       deleteChangeOrder: (id) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (!co || co.status !== "draft") return NO_UNDO;
+        if (!co || co.status !== "draft" || changeOrderNotHis(co)) return NO_UNDO;
         // change_order_delete: only the right is checked (a draft of a closed job may go); without it — nothing queued
         if (!changeOrderWriter(dbRef.current, role, co.jobId)) return NO_UNDO;
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
@@ -4311,7 +4339,7 @@ export function StoreProvider({
               { id: uid(), kind: "deposit.paid", estimateId: id, invoiceId, customer: d.customers.find((c) => c.id === e.customerId)?.name ?? "", depositCents: e.depositCents, at: now, read: !fromClient },
               ...d.notices,
             ],
-            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", amountCents: e.totalCents, estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
+            jobs: existingJob ? d.jobs : [...d.jobs, { id: jobId, number: modeRef.current === "demo" ? nextJobNumber(d) : undefined, customerId: e.customerId, propertyId: e.propertyId, title: e.title, status: "unscheduled", ...(e.pricesHidden ? { amountCents: e.depositCents!, amountHidden: true as const } : { amountCents: e.totalCents }), estimateId: id, serviceCategoryId: inheritCategory(d, { kind: "job", estimateId: id }) }],
             invoices: [
               ...d.invoices,
               // В1-7б (rule 7): what goes to the client is named in the client's language, not the app's and not English

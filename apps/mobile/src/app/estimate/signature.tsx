@@ -26,7 +26,7 @@ export default function MySignatureScreen() {
   const current = mySignature(store.db, store.db.me);
   const [name, setName] = useState(current?.name ?? me?.name ?? "");
   const [title, setTitle] = useState(current?.title ?? me?.title ?? "");
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/settings"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/profile"));
   return (
     <Screen title={t("est.sig.title")} back={back} help={help}>
       {current ? (
@@ -44,7 +44,7 @@ export default function MySignatureScreen() {
       )}
       <FieldGroup title={current ? t("est.sig.redraw") : t("est.sig.draw")}>
         <View style={{ gap: space[3] }}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("est.sig.name")} icon="user" />
+          <TextField type="name" value={name} onChangeText={setName} placeholder={t("est.sig.name")} icon="user" required />
           {me?.title ? (
             // security-check #98: the title on contracts comes from the profile (owner / admin set it in «Команда»)
             <View>

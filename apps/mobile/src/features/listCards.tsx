@@ -3,6 +3,7 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/properties";
 import { estimateWaitOf } from "./estimateRemind";
@@ -23,6 +24,7 @@ import type { ContactAction, Density, FactKey } from "@/ui/listCardLayout";
 import type { DB } from "@/data/types";
 import { memberName } from "@/features/team";
 import { paymentRight } from "./moneyLists";
+import { techPayVisit } from "./visitDue";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { waitShort } from "@/features/shortTime";
 
@@ -103,7 +105,7 @@ export function LeadListCard({ l, density, showResp, onStatus, onContact, onRepl
 }
 
 export function EstimateListCard({ e, density, panel }: { e: Estimate; density: Density; panel?: PanelRow }) {
-  const { db } = useStore();
+  const { db, role } = useStore();
   const { t, money, day } = useI18n();
   const c = db.customers.find((x) => x.id === e.customerId);
   const prop = db.properties.find((x) => x.id === e.propertyId);
@@ -121,7 +123,7 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
       title={c?.name ?? "—"}
       when={when}
       lead={{ kind: "icon", icon: "doc" }}
-      value={e.moneyHidden ? t("foreign.hiddenShort") : amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
+      value={e.moneyHidden || officeEstimate(e, { role, me: db.me }) ? t("foreign.hiddenShort") : amount.from ? t("card.fromAmount", { amount: money(amount.cents) }) : money(amount.cents)}
       valueLabel={amount.option ?? t("card.val.total")}
       // read only: an estimate has no hand moves in the store (statusMoves); new statuses come from estimateStatusView
       status={{ tone: v.s, label: t(v.l), draft: v.d }}
@@ -165,7 +167,7 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       title={c?.name ?? "—"}
       when={!open && i.paidAt ? t("money.paidOn", { date: day(i.paidAt) }) : undefined}
       lead={{ kind: "icon", icon: "invoice" }}
-      value={money(open ? owesCents : i.paidCents)}
+      value={!open && i.amountHidden ? t("foreign.hiddenShort") : money(open ? owesCents : i.paidCents)}
       valueLabel={open ? t("card.val.toPay") : t("card.val.paid")}
       // read only: an invoice status is derived from the balance (map §5), the one place is invoiceStatusView
       status={{ tone: v.s, label: t(v.l) }}
@@ -173,13 +175,13 @@ export function InvoiceListCard({ i, density, panel }: { i: Invoice; density: De
       // #4591 (DS §12.12 «Рамка срочности»): no coloured edge in a list row — the sign's icon and word say it
       edge={null}
       facts={{ num: i.number, phone: c?.phone, email: c?.phone ? undefined : c?.email, addr, work: what || undefined, due: open ? day(i.dueDate) : undefined }}
-      figures={open ? [{ label: t("card.fig.total"), value: money(i.totalCents) }, { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
-      progress={open && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}
+      figures={open && !i.amountHidden ? [...(hidesPrices(role) ? [] : [{ label: t("card.fig.total"), value: money(i.totalCents) }]), { label: t("st.paid"), value: money(i.paidCents) }] : undefined}
+      progress={open && !i.amountHidden && i.paidCents > 0 ? { value: i.paidCents, max: i.totalCents, label: t("inv.paidPart", { amount: money(i.paidCents) }) } : undefined}
       // contact buttons only open the phone / map / mail: nothing is written for an invoice
       contact={{ phone: c?.phone, email: c?.email, addr }}
       // secondary: the one accent of the screen stays the main action of the screen
       // sales take no payment on an invoice (#868), only the whole deposit (paymentRight)
-      action={open && paymentRight(role, i, { fromEstimate: !!job?.estimateId, pendingCents: (db.pendingPayments ?? []).some((p) => p.invoiceId === i.id) ? 1 : 0 }) !== "none" ? { label: t("money.receive"), icon: "wallet", onPress: () => router.push(`/invoice/${i.id}`) } : undefined}
+      action={open && paymentRight(role, i, { fromEstimate: !!job?.estimateId, pendingCents: (db.pendingPayments ?? []).some((p) => p.invoiceId === i.id) ? 1 : 0, onVisit: role === "tech" && !!techPayVisit(db, i) }) !== "none" ? { label: t("money.receive"), icon: "wallet", onPress: () => router.push(`/invoice/${i.id}`) } : undefined}
       density={density}
       columns={panel?.narrow ? INV_COLUMNS_PANEL : INV_COLUMNS}
       selected={panel?.selected}

@@ -4,12 +4,13 @@ import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
 import { UpdateBar } from "@/features/UpdateBar";
 import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
+import { RequiredMark, useRequiredName } from "./requiredMark";
 import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { gridRows } from "./gridRules";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ColumnGapCtx, FORM_COLUMN_GAP, blockTop } from "./inBlock";
+import { ColumnGapCtx, FIELD_ROOM, FORM_COLUMN_GAP, blockTop } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
@@ -202,11 +203,19 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   );
 }
 
-/** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`) */
-export function SectionTitle({ title, right, under }: { title: string; right?: ReactNode; under?: boolean }) {
+/** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`).
+ * `required` (#5229) — the section's choice must be made and no field says it (two buttons «pick · new») */
+export function SectionTitle({ title, right, under, required }: { title: string; right?: ReactNode; under?: boolean; required?: boolean }) {
+  const columnGap = useContext(ColumnGapCtx);
+  const requiredName = useRequiredName();
   return (
-    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : space[3] }}>
-      <T v="heading">{title}</T>
+    <RowView style={{ justifyContent: "space-between", marginTop: under ? 0 : blockTop(columnGap) }}>
+      <View {...(required ? { accessible: true, role: "group" as const, "aria-label": requiredName(title, true, "button") } : null)}>
+        <T v="heading">
+          {title}
+          <RequiredMark on={required} />
+        </T>
+      </View>
       {right}
     </RowView>
   );
@@ -243,7 +252,7 @@ export function FieldGroup({
 }) {
   const { c } = useTheme();
   const columnGap = useContext(ColumnGapCtx);
-  // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
+  // a group without a title (a form not moved yet) keeps `space[3]` of its own above it: groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
   // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
   const node = useRef<ComponentRef<typeof View>>(null);
@@ -252,7 +261,7 @@ export function FieldGroup({
   return (
     <FieldColumnCtx.Provider value>
       <FieldGroupAnchorCtx.Provider value={anchor}>
-        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) : title || under ? 0 : space[3], flexShrink: 0 }}>
+        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) + FIELD_ROOM : title || under ? 0 : space[3], flexShrink: 0 }}>
           {ownHead ?? (title ? (
             <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + (block ? rhythm.headGap : space[3]))}>
               {block ? (
@@ -917,10 +926,13 @@ export function Screen({
       ) : backMore ? (
         <HeaderBack testID="back-more" onPress={toMore} label={t("nav.more")} />
       ) : null
+    ) : backMore ? (
+      // #5230: a root with its own head (the calendar) opened from «Ещё» goes back like every section, not to the avatar
+      <HeaderBack testID="back-more" onPress={toMore} label={t("nav.more")} />
     ) : avatar ? (
       <HeaderAvatar {...avatar} />
     ) : null;
-  const parent = kind === "object" ? (hasUp && upLabel ? { label: upLabel, onPress: goUp } : backMore ? { label: t("nav.more"), onPress: toMore } : undefined) : undefined;
+  const parent = kind === "object" && hasUp && upLabel ? { label: upLabel, onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
@@ -1366,7 +1378,7 @@ export function Screen({
                   // the glass only once the row has stuck (DS А1п «Прилипание»): in its place on the page it is a plain row, no band (#1416)
                   // #4831: the band reaches `stickOverlap` up under the pinned row — a 1–2 pt rounding gap (web zoom, a phone's safe-area
                   // fraction) never shows the page through; the row's own place is the same (the margin and the padding cancel)
-                  style={{ backgroundColor: stuck ? c.ov : undefined, overflow: "hidden", marginTop: -STICK_OVERLAP, paddingTop: space[2] + STICK_OVERLAP, paddingBottom: space[2], marginHorizontal: -space[4], paddingHorizontal: space[4] }}
+                  style={{ backgroundColor: stuck ? c.ov : undefined, overflow: "hidden", marginTop: -STICK_OVERLAP, paddingTop: space[2] + STICK_OVERLAP, paddingBottom: rhythm.blockGap - space[2], marginHorizontal: -space[4], paddingHorizontal: space[4] }}
                 >
                   {stuck ? <BlurView intensity={c.blur * 3} tint={c.blurTint} style={StyleSheet.absoluteFill} /> : null}
                   {/* the mini header appears at once when the tabs stick (no motion: it is the same name that scrolled away, §14.3) */}

@@ -1,7 +1,7 @@
 /**
  * 7а-3 «в» (S22b; docs/specs/22 §3.6): a person whose company its owner closed. Before, nothing told them: no company →
  * the app silently opened the demo. Now: a sheet once per company at the start, the card on «Создать компанию» and in
- * «Профиль и аккаунт», and the changes still waiting for that company with «Убрать…» (asked first, rule 5).
+ * «Профиль и настройки», and the changes still waiting for that company with «Убрать…» (asked first, rule 5).
  * The server is put in by the browser (page.route, no network): a signed-in session, no memberships, my_closed_companies
  * returns the company. The real server's side is T77.
  */
@@ -64,7 +64,7 @@ exports.run = async (h) => {
   await p.getByTestId(`closed-${CO}`).locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.expectText(/Закрыта/, "the status chip: icon and a word (rule 2)");
   await h.shot("company");
-  // «Профиль и аккаунт»: the card and what still waits for that company (only mine for it: 2, not the other company's)
+  // «Профиль и настройки»: the card and what still waits for that company (only mine for it: 2, not the other company's)
   await h.go("/settings/profile");
   const card = p.getByTestId(`closed-${CO}`).locator("visible=true").first();
   await card.waitFor({ timeout: 8000 });

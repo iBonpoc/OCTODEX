@@ -201,7 +201,7 @@ export type Op =
       totalCents?: number;
     }
   /** methodLabel (#4858): the name of an «Other» way — payments.method_label; an older queued op has none */
-  | { k: "payment.record"; id: string; invoiceId: string; customerId: string; amountCents: number; method: PaymentMethod; reference?: string; methodLabel?: string }
+  | { k: "payment.record"; id: string; invoiceId: string; customerId: string; amountCents: number; method: PaymentMethod; reference?: string; methodLabel?: string; /** #5303: a technician's — his visit of the job (payments_insert_tech) */ visitId?: string }
   | { k: "invoice.issue"; id: string; jobId: string; customerId: string; kind: "progress" | "final"; title: string; totalCents: number; dueDate?: string }
   /** В1-5 (#1107): void a sent invoice without payments, with the reason (owner / admin; the server checks the same) */
   | { k: "invoice.void"; id: string; jobId: string; reason: string; totalCents: number }
@@ -688,7 +688,8 @@ export async function uploadPhoto(companyId: string, fileId: string, uri: string
 }
 
 /** task.save → the time columns (wave П-2b); an end without a start is not sent (the server refuses it) */
-/** the columns of an outgoing event: the outcome and minutes of a call in meta, the person, the note as the body (20 §3) */
+/** the columns of an outgoing event: the outcome and minutes of a call in meta, the person, the note as the body (20 §3).
+ *  No key of money in meta: a technician does not read such an entry (#5146), so the server would refuse his insert */
 export function callCols(op: { at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }): Record<string, unknown> {
   const meta: Record<string, string> = {};
   if (op.outcome) meta.outcome = op.outcome;
@@ -1288,6 +1289,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         ins("payments", {
           id: op.id, company_id: c, invoice_id: op.invoiceId, customer_id: op.customerId, method: op.method, amount_cents: op.amountCents,
           status: "succeeded", idempotency_key: op.id, received_by: userId, reference: op.reference ?? null,
+          ...(op.visitId ? { visit_id: op.visitId } : {}),
           ...methodLabelToDb(op.method, op.methodLabel),
         }),
       );

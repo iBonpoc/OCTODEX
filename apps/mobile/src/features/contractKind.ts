@@ -3,7 +3,7 @@
  * contract's invoices (contractInvoice.ts) read the same rule without importing each other.
  */
 import { changeOrderFloorCents, contractStatement, sumCents } from "@octo/estimating-engine";
-import type { DB, ID, Invoice, Job } from "@/data/types";
+import type { CreditNote, DB, ID, Invoice, Job } from "@/data/types";
 import type { DictKey } from "@/i18n";
 
 /** #1193 п.1: an invoice of the contract — deposit, progress or final (no kind: an older final); a standalone or
@@ -12,6 +12,10 @@ export const isContractKind = (kind: string | undefined): boolean => kind === un
 
 /** what counts against the contract: its sent deposit / progress / final invoices (a standalone one is outside it) */
 export const contractInvoices = (d: Pick<DB, "invoices">, jobId: ID): Invoice[] => d.invoices.filter((i) => i.jobId === jobId && isContractKind(i.kind));
+
+/** #5305: the contract has an invoice already (a void one does not count) — what is left is «the rest»; before the first one it is
+ *  simply «Create invoice» */
+export const contractStarted = (d: Pick<DB, "invoices">, jobId: ID): boolean => contractInvoices(d, jobId).some((i) => i.status !== "void");
 
 /**
  * #2061 (rule А, the lead 18.11): what is still not invoiced on the contract — the price minus its own deposit /
@@ -44,7 +48,7 @@ export interface JobMoney {
 }
 
 /** what the job's money is read from; `pendingPayments` and `changeOrders` — for the credit note that has not come yet */
-export type JobMoneyDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "pendingPayments" | "changeOrders">;
+export type JobMoneyDb = Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes" | "creditApplications" | "pendingPayments" | "changeOrders">;
 
 /** credit notes on their way from the server: their sum and what of it pays the job's unpaid deposit / progress invoices at once */
 export interface MissingCredit {
@@ -79,7 +83,8 @@ export function missingCredit(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents"
   const paidAt = own.find((i) => i.kind === "final")?.paidAt;
   const tail: typeof cos = [];
   for (const c of [...cos].reverse()) {
-    if (noted.has(c.id) || c.billedInvoiceId) break;
+    // #5146: a hidden sum came from the server — its answer is in the job's sum already
+    if (noted.has(c.id) || c.billedInvoiceId || c.amountHidden) break;
     if (c.amountCents > 0 && !(paidAt && c.approvedAt && Date.parse(paidAt) < Date.parse(c.approvedAt))) break;
     tail.unshift(c);
   }
@@ -123,6 +128,61 @@ export function jobMoney(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, ex
   return { contract: job.amountCents, paid, credit: sumCents([job.amountCents, -paid, -remaining]), remaining, coming: sumCents([extra.noteCents, -extra.appliedCents]) };
 }
 
+/** what became of the job's credit (`moneyBack`): given back to the client (done or on its way), put on an invoice outside the job's sum, come from
+ *  another job's note, still to give back; `next` — for all of the last the office chose «в следующий счёт» */
+export type MoneyBack = { returnedCents: number; /** #5161: of `returnedCents` — sent by Stripe; absent — not known for some note */ sentCents?: number; outCents: number; inCents: number; openCents: number; next: boolean };
+
+/**
+ * #5161: the job's credit by what became of it: the sum − paid + returned + out − in = left to pay − left to give back. A note put on this job's own
+ * invoice is on both sides and says nothing. null — the caller keeps the one neutral line (`creditWord`), never a guessed word: the notes do not
+ * explain the figures (money above the sum with no note yet, a client page that knows only their total), or credits went both ways and the rows
+ * that say which (`creditApplications`) are not here.
+ */
+export function moneyBack(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, extra: MissingCredit = missingCredit(d, job)): MoneyBack | null {
+  const notes = (d.creditNotes ?? []).filter((n) => n.jobId === job.id);
+  const own = contractInvoices(d, job.id).filter((i) => i.status !== "void");
+  const onOwn = sumCents(own.map((i) => Math.min(i.creditedCents ?? 0, i.paidCents, i.totalCents)));
+  const applied = sumCents(notes.map((n) => n.appliedCents));
+  const noteIds = new Set(notes.map((n) => n.id));
+  const ownIds = new Set(own.map((i) => i.id));
+  const apps = (d.creditApplications ?? []).filter((a) => noteIds.has(a.creditNoteId));
+  const known = sumCents(apps.map((a) => a.amountCents)) === applied;
+  if (!known && applied > 0 && onOwn > 0) return null;
+  const outCents = known ? sumCents(apps.filter((a) => !ownIds.has(a.invoiceId)).map((a) => a.amountCents)) : applied;
+  const inCents = sumCents([onOwn, -applied, outCents]);
+  const returnedCents = sumCents(notes.map((n) => n.refundedCents));
+  const coming = sumCents([extra.noteCents, -extra.appliedCents]);
+  const open = notes.map((n) => ({ n, left: sumCents([n.amountCents, -n.refundedCents, -n.appliedCents]) })).filter((x) => x.left > 0);
+  const openCents = sumCents([coming, ...open.map((x) => x.left)]);
+  if (inCents < 0 || sumCents([returnedCents, outCents, -inCents, openCents]) !== -jobMoney(d, job, extra).credit) return null;
+  const sent = sentOf(notes);
+  return { returnedCents, ...(sent === undefined ? {} : { sentCents: sent }), outCents, inCents, openCents, next: coming === 0 && open.length > 0 && open.every((x) => x.n.autoCredit) };
+}
+
+/** #5161: Σ of the refunds sent by Stripe — only when it is known for every note that has a refund */
+const sentOf = (notes: readonly Pick<CreditNote, "refundedCents" | "refundSentCents">[]): number | undefined =>
+  notes.every((n) => n.refundedCents === 0 || n.refundSentCents !== undefined) ? sumCents(notes.map((n) => Math.min(n.refundSentCents ?? 0, n.refundedCents))) : undefined;
+
+/** #5161: one note's money as `moneyBack` says the job's — for its card, its document, its message */
+export function noteBack(n: Pick<CreditNote, "amountCents" | "refundedCents" | "appliedCents" | "autoCredit" | "refundSentCents">): MoneyBack {
+  const sent = sentOf([n]);
+  const openCents = Math.max(0, sumCents([n.amountCents, -n.refundedCents, -n.appliedCents]));
+  return { returnedCents: n.refundedCents, ...(sent === undefined ? {} : { sentCents: sent }), outCents: 0, inCents: 0, openCents, next: n.autoCredit };
+}
+
+/** the lines of what is already done with the credit, in the reader's words; what is still to give back is the caller's last line */
+export function backRows(b: MoneyBack, reader: "client" | "office"): { word: DictKey; cents: number }[] {
+  const rows: { word: DictKey; cents: number }[] = [
+    // #5161: known what went by Stripe — «отдали» and «отправили» apart (Stripe never tells the money arrived); else one line
+    ...(b.sentCents === undefined
+      ? [{ word: `c5161.back.${reader}` as const, cents: b.returnedCents }]
+      : [{ word: `c5161.gave.${reader}` as const, cents: sumCents([b.returnedCents, -b.sentCents]) }, { word: `c5161.sent.${reader}` as const, cents: b.sentCents }]),
+    { word: "c5161.movedOut", cents: b.outCents },
+    { word: "c5161.movedIn", cents: b.inCents },
+  ];
+  return rows.filter((x) => x.cents > 0);
+}
+
 /**
  * The credit's word: one in Russian, whatever became of the money — «Переплата клиента», to the client «Ваша переплата» (founder, 23.12:
  * «кредит» reads as a loan). The figures know only a balance; whether it waits, went back or was put on an invoice is said by the credit
@@ -133,6 +193,50 @@ export const creditWord = (cents: number, reader: "client" | "office", asked = f
   asked ? `c5093.if.${reader}` : reader === "client" ? (cents > 0 ? "c5093.yoursApplied" : "c5093.yours") : cents > 0 ? "c5093.applied" : "c5093.issued";
 /** its sum with the sign of what it does to the rest: «+$500» — more is left to collect, «−$500» — less */
 export const creditText = (cents: number, money: (c: number) => string): string => `${cents < 0 ? "+" : "−"}${money(Math.abs(cents))}`;
+
+/**
+ * #5140, #5161: what stands between the job's sum and a final invoice — one rule of the invoice's screen and its PDF: the job's sum −
+ * `prior` + `creditCents` = the invoice.
+ * - `prior` — the contract's invoices sent before it, and the ones change orders made for themselves (Ф4/Ф5) whenever sent: the change
+ *   order is in the job's sum, its money is on that invoice, not on this one;
+ * - the credit — the notes bill the job back, so that much was billed again; the ones on their way (`missingCredit`) too. Never more than
+ *   what the rows lack: a note may answer an invoice that is not among them.
+ * `adds` — the rows do give the invoice: a plus approved offline has no invoice of its own yet, a role that does not read the notes (the
+ * tech) lacks the credit; the screen then keeps the parts alone. Another kind of invoice is not «the rest of the job» — nothing.
+ */
+export function finalLess(d: JobMoneyDb, inv: Invoice, job: Pick<Job, "id" | "amountCents">): { prior: Invoice[]; creditCents: number; adds: boolean; word: DictKey } {
+  if (inv.kind !== "final" && inv.kind !== undefined) return { prior: [], creditCents: 0, adds: false, word: "c5161.takenAfter" };
+  const own = new Set((d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved" && c.billedInvoiceId).map((c) => c.billedInvoiceId));
+  const prior = contractInvoices(d, job.id).filter((i) => i.id !== inv.id && ((i.sentAt ?? "") <= (inv.sentAt ?? "~") || own.has(i.id)));
+  const creditCents = billedAgainCents(job.amountCents, [...prior, inv], sumCents([jobCreditCents(d, job.id), missingCredit(d, job).noteCents]));
+  // #5161: the reductions made before this invoice came off the invoices before it; one made after it is out may have lowered this very invoice
+  const before = (d.creditNotes ?? []).filter((n) => n.jobId === job.id).every((n) => !!inv.sentAt && n.createdAt < inv.sentAt) && missingCredit(d, job).noteCents === 0;
+  const word: DictKey = prior.length > 0 && before ? "c5161.takenOff" : "c5161.takenAfter";
+  return { prior, creditCents, adds: sumCents([job.amountCents, creditCents, ...prior.map((i) => -i.totalCents)]) === inv.totalCents, word };
+}
+
+/** #5161: how much of the credit notes the invoices billed again — by it Σ the contract's invoices is above the job's sum. The client's page
+ *  (/p/) says it under the job's sum: the sum + the credit = what was invoiced. Never more than the notes; a standalone invoice is outside */
+export function billedAgainCents(jobCents: number, invoices: readonly { kind?: string; totalCents: number }[], creditCents: number): number {
+  const over = sumCents([-jobCents, ...invoices.filter((i) => isContractKind(i.kind)).map((i) => i.totalCents)]);
+  return Math.max(0, Math.min(creditCents, over));
+}
+
+/** #5161: the total under the credit on /p/ — the job's sum + the credit, only when it is exactly the invoices listed below it (a standalone
+ *  one among them would make another sum); null — no total */
+export function invoicedInTotal(jobCents: number, invoices: readonly { kind?: string; totalCents: number }[], creditCents: number): number | null {
+  const credit = billedAgainCents(jobCents, invoices, creditCents);
+  const total = sumCents(invoices.map((i) => i.totalCents));
+  return credit > 0 && sumCents([jobCents, credit]) === total ? total : null;
+}
+
+/** #5161: the credit in a short summary (the job's head, the estimate, the client card) — by what became of it; what is still to give back the
+ *  summary says itself («Осталось вернуть»). Not known — the neutral line */
+export function creditAside(d: JobMoneyDb, job: Pick<Job, "id" | "amountCents">, creditCents: number, t: (k: DictKey) => string, money: (c: number) => string): string[] {
+  const back = moneyBack(d, job);
+  if (back) return backRows(back, "office").map((x) => `${t(x.word)} ${money(x.cents)}`);
+  return creditCents ? [`${t(creditWord(creditCents, "office"))} ${creditText(creditCents, money)}`] : [];
+}
 
 /** #5074: Σ the tax of the job's credit notes — a new invoice's tax counts what is left net of it (the server's app.invoice_tax_split) */
 export const jobCreditTaxCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>

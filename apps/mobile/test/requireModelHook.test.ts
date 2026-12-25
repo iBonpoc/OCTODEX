@@ -22,9 +22,23 @@ describe("модель помощника названа явно", () => {
 
   it("с моделью или ролью, у которой модель записана, — проходит", () => {
     expect(check({ tool_name: "Agent", tool_input: { model: "sonnet" } })).toBeNull();
-    expect(check({ tool_name: CREATE, tool_input: { model: "opus" } })).toBeNull();
+    expect(check({ tool_name: CREATE, tool_input: { model: "sonnet" } })).toBeNull();
     for (const role of ["design-reviewer", "crm-reviewer", "code-reviewer", "security-check"])
       expect(check({ tool_name: "Agent", tool_input: { subagent_type: role } }), role).toBeNull();
+  });
+
+  it("дорогая модель — только с причиной, поиск — на haiku", () => {
+    const run = (tool_input: Record<string, unknown>, tool_name = "Agent") => check({ tool_name, tool_input });
+    expect(run({ model: "opus", prompt: "экран" })).toContain("без причины");
+    expect(run({ model: "claude-opus-5-6", prompt: "экран" }, CREATE)).toContain("без причины");
+    expect(run({ model: "fable", prompt: "Модель: fable — хочется" })).toContain("без причины");
+    expect(run({ subagent_type: "fork", prompt: "x" })).toContain("без причины");
+    expect(run({ subagent_type: "crm-reviewer", model: "opus", prompt: "x" })).toContain("без причины");
+    for (const why of ["деньги", "миграция", "чертёж 3D", "этап 0", "не справился sonnet", "слово основателя"])
+      expect(run({ model: "opus", prompt: `Задача.\nМодель: opus — ${why}` }), why).toBeNull();
+    expect(run({ subagent_type: "security-check", model: "opus", prompt: "x" })).toBeNull();
+    expect(run({ subagent_type: "Explore", model: "sonnet", prompt: "x" })).toContain("haiku");
+    expect(run({ subagent_type: "Explore", model: "haiku", prompt: "x" })).toBeNull();
   });
 
   it("подключён в настройках и отвечает отказом при запуске", () => {

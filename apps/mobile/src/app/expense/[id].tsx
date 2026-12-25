@@ -20,6 +20,7 @@ import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { FieldGroup, Screen } from "@/ui/surfaces";
 import { EditorScreen } from "@/ui/templates";
+import { requiredIds } from "@/features/requiredFields";
 
 const CATS: ExpenseCategory[] = ["materials", "fuel", "dump", "tools", "other"];
 /** «Общий расход» and «Другое место…» in their lists (never the id of a job, never a store's name) */
@@ -53,7 +54,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
   const { db, role } = store;
   const help = useHelp("expense");
   const toast = useToast();
-  const form = useRequiredForm();
+  const form = useRequiredForm(requiredIds("expense/[id].tsx"));
   // what the person saw: the server takes the edit only over it (another phone's change meanwhile is never written over)
   const opened = useRef({ amountCents: x.amountCents, vendor: x.vendor, category: x.category, jobId: x.jobId }).current;
   const openedText = useRef(formatCents(x.amountCents)).current;

@@ -1,7 +1,7 @@
 /**
  * «Только для вас» under the estimate's totals (#5146 А1): what the office earns — by the engine (`optionProfit`, #5156): after the
  * discount, without tax, only the lines whose price and cost are known. Pure: test/ownProfit5146.test.ts. Never in the document: the
- * screen counts it only for who sees costs and not on «Экран для клиента» (`show`).
+ * screen counts it only for who sees costs and not on «Как увидит клиент» (`show`).
  */
 import { countedSections, isSubsection, optionProfit, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart } from "@octo/estimating-engine";
 import { profitFacts } from "./lineProfitWords";

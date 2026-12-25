@@ -34,7 +34,7 @@ export default function DesignSystemShowcase() {
       </Screen>
     );
   return (
-    <Screen title={t("ds.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings"))}>
+    <Screen title={t("ds.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings/profile"))}>
       <View testID="showcase-intro">
         <T v="caption" tone="mut">{t("ds.intro")}</T>
       </View>

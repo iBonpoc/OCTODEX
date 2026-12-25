@@ -12,17 +12,15 @@ import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
-import { SignaturePad } from "@/features/SignaturePad";
 import { shownLineQty } from "@/features/jobLines";
-import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
-import { creditDueKey, creditRows, creditThen, payWayText, showsPay } from "./jobTotal";
-import { creditText } from "@/features/contractKind";
+import { creditThen, creditThenKey, payRows, payWayText, showsPay } from "./jobTotal";
+import { backRows, noteBack } from "@/features/contractKind";
 import { portalJobTotal } from "./portalJobTotal";
-import { ToggleRow } from "@/ui/toggleRow";
+import { ChangeOrderSign } from "./ChangeOrderSign";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
 
@@ -39,7 +37,6 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     }
   })();
   const toast = useToast();
-  const [consent, setConsent] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [busy, setBusy] = useState(false);
   // a second press while the first one answers does nothing (a ref: the state of the press's own render may be stale)
@@ -66,7 +63,6 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       reload();
     } catch (e) {
       toast.show(changeOrderPortalFail(t, e));
-      setConsent(false);
       setRound((n) => n + 1);
       // the refusal may mean the change order moved on (signed elsewhere, link ended, job closed): show it as it is now
       reload();
@@ -94,7 +90,10 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     });
   };
 
-  const memoBelow = approved && !!data.creditNote;
+  // #5161: the card does not repeat the refunds the table above shows; with nothing to say it is not drawn
+  const memo = approved ? data.creditNote : undefined;
+  const memoRefunds = memo && !(jobTotal && showsPay(jobTotal) && jobTotal.pay.back) ? backRows(noteBack(memo), "client") : [];
+  const memoBelow = !!memo && (memo.remainingCents > 0 || memo.appliedCents > 0 || memoRefunds.length > 0);
   return (
     <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={t("chg.p.title")}>
       {/* the office opening the demo's link on its own phone: the same note as the estimate's page («так видит клиент») */}
@@ -211,35 +210,22 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                   <T v="body" style={{ flex: 1 }}>{t("chg.p.paid")}</T>
                   <T v="body" tabular>{money(jobTotal.pay.paidCents)}</T>
                 </RowView>
-                {/* #5093: total − paid − credit = left, on the client's page too */}
-                {creditRows(jobTotal, "client").map((x) => (
-                  <View key={x.word} testID="cop-job-credited">
+                {/* #5093, #5161: what became of the credit, then what is left; its credit memo's card below says the same sum owed — not twice */}
+                {payRows(jobTotal, "client", money, memoBelow).map((x) => (
+                  <View key={x.word} testID={x.key === "credit" ? "cop-job-credited" : x.key === "due" ? "cop-job-due" : "cop-job-left"}>
                     <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" style={{ flex: 1 }}>{t(x.word)}</T>
-                      <T v="body" tabular>{creditText(x.cents, money)}</T>
+                      <T v="body" w={x.key === "credit" ? undefined : "semibold"} style={{ flex: 1 }}>{t(x.word)}</T>
+                      <T v="body" w={x.key === "credit" ? undefined : "semibold"} tabular>{x.text}</T>
                     </RowView>
                   </View>
                 ))}
-                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                  <T v="body" w="semibold" style={{ flex: 1 }}>{t(jobTotal.pending ? "chg.p.leftIf" : "chg.p.left")}</T>
-                  <T v="body" w="semibold" tabular>{money(jobTotal.pay.leftCents)}</T>
-                </RowView>
-                {/* its credit memo's card below says the same sum — not twice */}
-                {jobTotal.pay.creditDueCents > 0 && !memoBelow ? (
-                  <View testID="cop-job-due">
-                    <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                      <T v="body" w="semibold" style={{ flex: 1 }}>{t(creditDueKey(jobTotal, "client"))}</T>
-                      <T v="body" w="semibold" tabular>{money(jobTotal.pay.creditDueCents)}</T>
-                    </RowView>
-                  </View>
-                ) : null}
               </View>
             ) : null}
           </Card>
           {/* what becomes of the credit; its own card below says it once it is there */}
           {creditThen(jobTotal) && !memoBelow ? (
             <View testID="cop-job-credit-then">
-              <T v="caption" tone="mut">{t("c5093.then.client")}</T>
+              <T v="caption" tone="mut">{t(creditThenKey(jobTotal, "client"))}</T>
             </View>
           ) : null}
           {/* the document's number never breaks at its hyphen (a word joiner after it, as the PDF's .nw) */}
@@ -273,20 +259,21 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         </View>
       ) : null}
       {/* #3867 (spec 82 §15.7): a minus past what the client paid — what is owed to them, then what became of it */}
-      {approved && data.creditNote ? (
+      {memoBelow && data.creditNote ? (
         <View testID="cop-credit">
           <Card status={data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? "info" : "ok"}>
-            <T v="caption" tone="mut">{`${t("cn.title")} ${data.creditNote.number}`}</T>
+            <T v="caption" tone="mut">{`${t("cn.doc.title")} ${data.creditNote.number}`}</T>
             {data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? (
               <View testID="cop-credit-owed">
-                <T v="body" w="semibold">{t("chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
+                <T v="body" w="semibold">{t(data.creditNote.payBack ? "c5161.p.payBack" : "chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
               </View>
             ) : null}
-            {data.creditNote.refundedCents > 0 ? (
-              <View testID="cop-credit-refunded">
-                <T v="body">{`${t("cn.doc.refunded")}: ${money(data.creditNote.refundedCents)}`}</T>
+            {/* #5161: handed over and sent apart, when the server tells it */}
+            {memoRefunds.map((x) => (
+              <View key={x.word} testID={`cop-credit-${x.word.split(".")[1] === "back" ? "refunded" : x.word.split(".")[1]}`}>
+                <T v="body">{`${t(x.word)}: ${money(x.cents)}`}</T>
               </View>
-            ) : null}
+            ))}
             {data.creditNote.appliedCents > 0 ? (
               <View testID="cop-credit-applied">
                 <T v="body">{`${t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") })}: ${money(data.creditNote.appliedCents)}`}</T>
@@ -303,14 +290,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       {data.status === "sent" || canSignAfter ? (
         <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
           <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>
-          {/* E-SIGN consent: off by default, the full text as its label (as the estimate's page, spec 56 §3 row 1) */}
-          <ToggleRow testID="cop-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
-          <T v="caption" tone="mut">
-            {t("chg.signConsent")}
-          </T>
-          {/* #2329: a finger drawing near the left edge must not swipe the page back */}
-          <StackBackGestureOff />
-          <SignaturePad consent={null} label={t("visit.signHere")} confirmLabel={t("chg.signBtn")} disabled={!consent || busy} onConfirm={sign} />
+          {/* E-SIGN consent first; the field and the button only after it (the estimate's page, #5146) */}
+          <ChangeOrderSign testID="cop-consent" busy={busy} onSign={sign} />
           {data.status === "sent" ? (
             <View testID="cop-decline">
               <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />

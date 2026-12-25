@@ -3,6 +3,8 @@
  * #3557 83-1б-2 B). A full-screen step (not a sheet: dragging a handle inside a sheet fights the sheet's swipe): «‹ Холст», «?», «⋯ → Сбросить углы»;
  * the photo in the column with the margin of half a touch zone (the handle at the sheet's edge is on screen whole), `caption` hint over it, under it
  * «Формат бумаги» (the nearest offered, «Предложено по пропорции листа») and «Книжный · Альбомный»; the one main step «Далее».
+ * On top — what the picture is (`kind`): «Скриншот» (straight already: no handles, no paper, «Далее» at once — `shotSheet` sets the corners so that nothing is
+ * stretched) or «Фото листа» (the corners and the paper); offered by the picture's proportion, a plan opened for a change — as it was set.
  * Errors — the way out next to them (rule 33): corners out of order → «Сбросить углы» beside the words, never a wrong sheet; the photo did not open →
  * «Выбрать фото». «Далее» sets the plan on the measurement: the photo (a file of the measurement) and its underlay in their own queue ops.
  * Leaving with moved corners asks «Выйти без сохранения?» (nothing here to save, DS Б3).
@@ -26,7 +28,7 @@ import { addPhoto, gutterData, removePhoto, setUnderlay, UNDERLAY_TOO_BIG } from
 import { liveUri } from "@/features/photoUri";
 import { underlayFits, underlayFromJson } from "../canvas/underlay";
 import { PAPERS, type Paper } from "../canvas/underlay";
-import { cornersError, defaultCorners, dragCorner, nudgeCorner, offered, PAPER_LIST, type Corners } from "../canvas/planCorners";
+import { cornersError, defaultCorners, dragCorner, guessKind, isShot, nudgeCorner, offered, PAPER_LIST, shotSheet, type Corners, type PlanKind } from "../canvas/planCorners";
 import { PlanHandle } from "./PlanHandle";
 import { getPlanDraft, setPlanDraft } from "./planDraft";
 import { pickPlanPhoto } from "./planPick";
@@ -50,6 +52,7 @@ export default function PlanScreen() {
   const [corners, setCorners] = useState<Corners>(() => (own ? (own.corners.map((p) => [...p]) as Corners) : defaultCorners()));
   const [paper, setPaper] = useState<Paper | null>(own?.paper ?? null); // the person's own choice; null — what is offered
   const [landscape, setLandscape] = useState<boolean | null>(own ? own.landscape : null);
+  const [picked, setPicked] = useState<PlanKind | null>(null); // the person's own choice of what the picture is; null — what is offered
   const [asked, setAsked] = useState(false); // «Далее» was pressed with a wrong sheet
   const [dirty, setDirty] = useState(false);
   const [width, setWidth] = useState(0);
@@ -71,7 +74,10 @@ export default function PlanScreen() {
   const offer = useMemo(() => offered(corners, aspect ?? 1), [corners, aspect]);
   const shownPaper: Paper = paper ?? offer?.paper ?? "letter";
   const shownLandscape = landscape ?? offer?.landscape ?? false;
-  const error = cornersError(corners);
+  // what the picture is: the person's choice, else a plan as it was set, else by the picture's proportion
+  const kind: PlanKind = picked ?? (aspect === null ? "sheet" : own ? (isShot(own, aspect) ? "shot" : "sheet") : guessKind(aspect));
+  const shot = kind === "shot" && aspect !== null ? shotSheet(aspect) : null;
+  const error = shot ? null : cornersError(corners);
 
   const boxW = Math.max(0, Math.min(width - 2 * MARGIN, aspect ? (win.height * 0.55) * aspect : 0));
   const boxH = aspect ? boxW / aspect : 0;
@@ -101,11 +107,20 @@ export default function PlanScreen() {
     setDirty(false);
     setAsked(false);
   };
+  const chooseKind = (k: PlanKind) => {
+    if (k === kind) return;
+    // a screenshot's corners are not the corners of a sheet: the handles start where they always do
+    if (k === "sheet" && own && aspect !== null && isShot({ corners, paper: shownPaper, landscape: shownLandscape }, aspect)) reset();
+    setPicked(k);
+    setDirty(true);
+    setAsked(false);
+  };
   const choose = async () => {
     const next = await pickPlanPhoto("library");
     if (!next || !m) return;
     setPlanDraft({ measurementId: m, uri: next });
     setUri(next);
+    setPicked(null);
     setFailed(false);
     going.current = false;
     reset();
@@ -116,18 +131,19 @@ export default function PlanScreen() {
     if (!uri || !m || broken || aspect === null || going.current) return;
     if (error) return setAsked(true);
     going.current = true;
+    const sheet = shot ?? { corners, paper: shownPaper, landscape: shownLandscape };
     const fail = () => {
       going.current = false;
       setFailed(true);
     };
     if (own) {
       // the corners changed: the scale's points were on the old sheet — it is set again on the next step
-      const r = setUnderlay(store, m, { ...own, corners, paper: shownPaper, landscape: shownLandscape, scale: null });
+      const r = setUnderlay(store, m, { ...own, ...sheet, scale: null });
       // null here is «nothing changed» (the same corners and paper again): the step goes on; only a sheet too big is a failure
       if (r === UNDERLAY_TOO_BIG) return fail();
     } else {
       const id = Crypto.randomUUID();
-      const u = { photoId: id, corners, paper: shownPaper, landscape: shownLandscape, scale: null };
+      const u = { photoId: id, ...sheet, scale: null };
       // said BEFORE the photo is added: a photo left with no plan is a file nobody sees
       const v = underlayFromJson(u);
       if (!v || !underlayFits(v)) return fail();
@@ -150,27 +166,41 @@ export default function PlanScreen() {
       testID="plan-straighten"
       title={t("mod.gutters.plan.straight.title")}
       save={{ label: t("mod.gutters.plan.next"), onPress: next, testID: "plan-next" }}
-      more={[{ key: "reset", label: t("mod.gutters.plan.reset"), icon: "undo" }]}
+      more={shot ? undefined : [{ key: "reset", label: t("mod.gutters.plan.reset"), icon: "undo" }]}
       onMore={(k) => k === "reset" && reset()}
       dirty={dirty}
       back={back}
     >
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap: space[3] }}>
-        <T v="caption" tone="mut">{t("mod.gutters.plan.straight.hint")}</T>
+        {!broken && aspect !== null ? (
+          <Segmented
+            label={t("mod.gutters.plan.kind")}
+            value={kind}
+            onChange={chooseKind}
+            items={[{ key: "shot", label: t("mod.gutters.plan.kind.shot") }, { key: "sheet", label: t("mod.gutters.plan.kind.sheet") }]}
+            radio
+            testID="plan-kind"
+          />
+        ) : null}
+        <T v="caption" tone="mut">{t(shot ? "mod.gutters.plan.kind.shotHint" : "mod.gutters.plan.straight.hint")}</T>
         {broken ? (
           <View testID="plan-broken"><Banner tone="warn" title={t("mod.gutters.plan.err.open")} action={{ label: t("mod.gutters.plan.err.pick"), onPress: () => void choose() }} /></View>
         ) : uri && aspect !== null && boxW > 0 ? (
           <View testID="plan-photo" style={{ width: boxW + 2 * MARGIN, height: boxH + 2 * MARGIN }}>
             <Image source={{ uri }} style={{ position: "absolute", left: MARGIN, top: MARGIN, width: boxW, height: boxH }} resizeMode="stretch" accessibilityIgnoresInvertColors />
-            {/* the sheet's frame: its edge (the theme's bg) outside, the selection line (drawing.node) in it */}
-            <Svg width={boxW + 2 * MARGIN} height={boxH + 2 * MARGIN} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
-              <Polygon points={poly} fill="none" stroke={c.bg} strokeWidth={drawing.runW / 2 + 2 * drawing.edgeW} strokeLinejoin="round" />
-              <Polygon points={poly} fill="none" stroke={c.drawing.node} strokeWidth={drawing.runW / 2} strokeLinejoin="round" />
-            </Svg>
-            {corners.map((p, i) => {
-              const [x, y] = px(p);
-              return <PlanHandle key={CORNER_KEYS[i]} testID={`plan-corner-${CORNER_KEYS[i]}`} x={x} y={y} label={t(`mod.gutters.plan.corner.${CORNER_KEYS[i]!}`)} onDrag={drag(i)} onNudge={nudge(i)} />;
-            })}
+            {shot ? null : (
+              <>
+                {/* the sheet's frame: its edge (the theme's bg) outside, the selection line (drawing.node) in it */}
+                <Svg width={boxW + 2 * MARGIN} height={boxH + 2 * MARGIN} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
+                  <Polygon points={poly} fill="none" stroke={c.bg} strokeWidth={drawing.runW / 2 + 2 * drawing.edgeW} strokeLinejoin="round" />
+                  <Polygon points={poly} fill="none" stroke={c.drawing.node} strokeWidth={drawing.runW / 2} strokeLinejoin="round" />
+                </Svg>
+                {corners.map((p, i) => {
+                  const [x, y] = px(p);
+                  return <PlanHandle key={CORNER_KEYS[i]} testID={`plan-corner-${CORNER_KEYS[i]}`} x={x} y={y} label={t(`mod.gutters.plan.corner.${CORNER_KEYS[i]!}`)} onDrag={drag(i)} onNudge={nudge(i)} />;
+                })}
+              </>
+            )}
           </View>
         ) : null}
         {failed ? (
@@ -179,20 +209,24 @@ export default function PlanScreen() {
         {asked && error ? (
           <View testID="plan-order-error"><Banner tone="warn" title={t("mod.gutters.plan.err.order")} action={{ label: t("mod.gutters.plan.reset"), onPress: reset }} /></View>
         ) : null}
-        <View testID="plan-paper">
-          <SelectField label={t("mod.gutters.plan.paper")} value={shownPaper} items={papers} onChange={(k) => setPaper(k)} />
-          {paper === null && offer ? <T v="caption" tone="mut">{t("mod.gutters.plan.paperHint")}</T> : null}
-        </View>
-        <View testID="plan-landscape">
-          <Segmented
-            label={t("mod.gutters.plan.paper")}
-            value={shownLandscape ? "land" : "port"}
-            onChange={(k) => setLandscape(k === "land")}
-            items={[{ key: "port", label: t("mod.gutters.plan.portrait") }, { key: "land", label: t("mod.gutters.plan.landscape") }]}
-            radio
-            testID="plan-landscape-seg"
-          />
-        </View>
+        {shot ? null : (
+          <>
+            <View testID="plan-paper">
+              <SelectField label={t("mod.gutters.plan.paper")} value={shownPaper} items={papers} onChange={(k) => setPaper(k)} />
+              {paper === null && offer ? <T v="caption" tone="mut">{t("mod.gutters.plan.paperHint")}</T> : null}
+            </View>
+            <View testID="plan-landscape">
+              <Segmented
+                label={t("mod.gutters.plan.paper")}
+                value={shownLandscape ? "land" : "port"}
+                onChange={(k) => setLandscape(k === "land")}
+                items={[{ key: "port", label: t("mod.gutters.plan.portrait") }, { key: "land", label: t("mod.gutters.plan.landscape") }]}
+                radio
+                testID="plan-landscape-seg"
+              />
+            </View>
+          </>
+        )}
       </View>
     </EditorScreen>
   );

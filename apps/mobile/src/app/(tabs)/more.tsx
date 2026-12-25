@@ -95,7 +95,7 @@ export default function More() {
         <Card>
           <Press
             testID="more-profile"
-            // spec 26: the profile card opens «Профиль и аккаунт»; «Настройки приложения» is its own row below
+            // spec 87 §3: the profile card opens «Профиль и настройки», the one screen of both
             onPress={() => openSection("/settings/profile")}
             visibleHeight={size.rowMax}
             accessibilityRole="button"
@@ -109,6 +109,10 @@ export default function More() {
               </T>
               <T v="caption" tone="mut" numberOfLines={1}>
                 {who}
+              </T>
+              {/* spec 87 §2, #5230: the card says where it leads — the theme and the language live there */}
+              <T v="caption" tone="mut" numberOfLines={1}>
+                {t("nav.profile")}
               </T>
             </View>
             <Icon name="chevronRight" s={size.iconSm} color={c.mut} />

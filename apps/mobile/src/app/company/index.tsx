@@ -59,7 +59,7 @@ export default function CompanyScreen() {
                     {t(stepHint(s))}
                   </T>
                 </View>
-                <StatusChip status={done ? "ok" : c.skipped.includes(s) || isOptionalStep(s) ? "neutral" : "warn"} label={done ? t("co.done") : isOptionalStep(s) ? t("co.optional") : c.skipped.includes(s) ? t("co.skipped") : t("co.todo")} />
+                {!done && isOptionalStep(s) ? null : <StatusChip status={done ? "ok" : c.skipped.includes(s) ? "neutral" : "warn"} label={done ? t("co.done") : c.skipped.includes(s) ? t("co.skipped") : t("co.todo")} />}
               </RowView>
             </Card>
           );

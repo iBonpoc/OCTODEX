@@ -16,11 +16,11 @@ exports.run = async (h) => {
     }
   }
   await h.page.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
-  // the version line (rule 11; a local build: «dev», #733) — at the bottom of «Ещё» and in «Настройки → О приложении»
+  // the version line (rule 11; a local build: «dev», #733) — at the bottom of «Ещё»; «Профиль и настройки → О приложении» says it once (#5230)
   await h.go("/more");
   await h.expectText(/GoRix v1\.0\.0 · (\d+|dev)\b/, "«Ещё» ends with the version line");
   await h.go("/settings");
-  await h.expectText(/GoRix v1\.0\.0 · (\d+|dev)\b/, "«О приложении» has the version line");
+  await h.expectText(/Версия 1\.0\.0 · сборка (\d+|dev)\b/, "«О приложении» has the version");
   // Estimates and Invoices are sections of their own (spec 31 §7а): no switch on /leads
   await h.go("/estimates");
   // DS: the estimates list is grouped (ListGroup) — a group's title carries its count

@@ -228,7 +228,8 @@ export function catalogUnitPrice(it: CatalogItem): number {
 /** Our cost per unit incl. supplier tax (hidden from the client). */
 export function catalogUnitCost(it: CatalogItem): number | undefined {
   if (it.costCents === undefined) return undefined;
-  return catalogPrice(it.costCents, it.vendorTaxBps ?? 0, 0);
+  // #5146: the supplier's tax is a material's — one left on an item that became a labour or a service is not added
+  return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
 /** Lines from a catalog item; a kit expands into its components (each lands in its own group). */
@@ -502,11 +503,32 @@ export function newToken(): string {
   return uid().replace(/-/g, "") + uid().replace(/-/g, "").slice(0, 8);
 }
 
-export function estimateTitle(doc: EstimateDoc, fallback: string): string {
-  const names = mainOption(doc).lines.filter((l) => l.name.trim() && !l.optional).map((l) => l.name.trim());
+const titleLines = (doc: EstimateDoc) => mainOption(doc).lines.filter((l) => l.name.trim() && !l.optional);
+const nameOf = (names: string[], fallback: string): string => {
   if (!names.length) return fallback;
   const s = names.slice(0, 3).join(", ");
   return names.length > 3 ? `${s} +${names.length - 3}` : s;
+};
+
+/** The client reads the title (/p/, PDF, the job and the invoice after it): a line hidden from the client never names it. */
+export const estimateTitle = (doc: EstimateDoc, fallback: string): string => nameOf(titleLines(doc).filter((l) => !markedHidden(l)).map((l) => l.name.trim()), fallback);
+
+/**
+ * Does the title name a line hidden from the client? Every option of this document and of the saved one (`before`) counts: the name
+ * the app once made of the lines stays after lines are added, moved or another option recommended. A name a visible line carries
+ * too is no secret.
+ */
+export function namesHidden(title: string, doc: EstimateDoc, before?: EstimateDoc): boolean {
+  const lines = [doc, ...(before ? [before] : [])].flatMap((d) => d.options.flatMap((o) => o.lines));
+  const shown = new Set(doc.options.flatMap((o) => o.lines).filter((l) => !markedHidden(l)).map((l) => l.name.trim()));
+  const list = `, ${title.trim().replace(/ \+\d+$/, "")}, `;
+  return lines.some((l) => markedHidden(l) && l.name.trim() !== "" && !shown.has(l.name.trim()) && list.includes(`, ${l.name.trim()}, `));
+}
+
+/** The title to save: typed words stay, unless they name a hidden line — then the name is made anew of what the client sees. */
+export function titleToSave(title: string, doc: EstimateDoc, fallback: string, before?: EstimateDoc): string {
+  const t = title.trim();
+  return t && !namesHidden(t, doc, before) ? t : estimateTitle(doc, fallback);
 }
 
 export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } => !!e.doc?.options?.length;
@@ -517,9 +539,10 @@ export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } =
  * not signed, several options → «from» the cheapest option; otherwise → the estimate total. Money through the engine.
  * Another person's deal of a salesman (moneyHidden) — 0: no sum of it counts anywhere.
  */
-export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden">>): { cents: number; from: boolean; option?: string } {
+export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden" | "pricesHidden">>): { cents: number; from: boolean; option?: string } {
   // #4986 PR-3: another person's deal of a salesman — its sums are not real here: nothing in any total (the list shows «—»)
-  if (e.moneyHidden) return { cents: 0, from: false };
+  // (#5146: the same with one that came without prices)
+  if (e.moneyHidden || e.pricesHidden) return { cents: 0, from: false };
   if ((e.status === "awaiting_countersign" || e.status === "approved") && e.approval) {
     return { cents: e.approval.totalCents, from: false, option: e.doc?.options.find((o) => o.id === e.approval!.optionId)?.name };
   }

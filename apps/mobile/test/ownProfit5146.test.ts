@@ -1,7 +1,7 @@
 /**
  * «Только для вас» under the estimate's totals (#5146 А1, founder 23.12: «сколько у меня наценка… по каждому разделу. Себестоимость,
  * прибыль»): the engine's figures (`optionProfit`, #5156) — the whole estimate and each section; «по N из M» while some lines have no
- * price or cost. Only for who sees costs, never on «Экран для клиента».
+ * price or cost. Only for who sees costs, never on «Как увидит клиент».
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, computeCustomOption, type CustomLine, type CustomOption, type CustomSettings } from "@octo/estimating-engine";
@@ -19,7 +19,7 @@ const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 describe("«Только для вас»: whose it is", () => {
   const o = O([L("a", 10000, { unitCostCents: 6000 })]);
-  it("not for who does not see costs, nor on «Экран для клиента» (`show` false)", () => {
+  it("not for who does not see costs, nor on «Как увидит клиент» (`show` false)", () => {
     expect(of(o)).not.toBeNull();
     expect(of(o, S(), false)).toBeNull();
   });

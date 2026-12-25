@@ -59,7 +59,7 @@ describe("bottomFacts — one text for the eye and the screen reader (code revie
     expect(all(line(), own)).toEqual(["Прибыль $30.00", "наценка 30%", "маржа 23.1%"]);
     expect(all(line({ unitPriceCents: 0, unitCostCents: undefined }), own)).toEqual(["Нет цены", "Нет себестоимости"]);
   });
-  it("no costs, or «Экран для клиента»: not a word of the profit or the cost", () => {
+  it("no costs, or «Как увидит клиент»: not a word of the profit or the cost", () => {
     for (const o of [{ costsVisible: false }, { costsVisible: true, clientScreen: true }]) {
       expect(all(line(), o)).toBeNull();
       expect(all(line({ unitCostCents: undefined }), o)).toBeNull();
