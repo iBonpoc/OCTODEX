@@ -33,7 +33,7 @@ exports.run = async (h) => {
   }
   // groups inside the screen: «?» right after the title of the group (DS Б7), the words say by what rule a record gets in
   const groups = [
-    ["/leads", "Нужно действие", /сейчас должны ответить или напомнить вы/],
+    ["/leads", "Нужно действие", /вам пора ответить или напомнить о себе/],
     ["/leads", "В работе", /теперь ждём их/],
     ["/today", "Требует действия", /дела, которые ждут вас/],
     ["/today", "Сегодня у бригад", /кто куда едет сегодня/],
