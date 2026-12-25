@@ -2507,6 +2507,16 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
   let now: PoOnServer | null = null;
   if (o.status === "draft") return saveDraft(op, c, userId, later, isThere);
+  // #5318: a cancel made on a draft (it was never sent here): only while it is one there — an order another phone sent is not cancelled by it.
+  // Cancelled there already (this very cancel, its answer lost, too) — done. A sent order cancelled knowingly goes below, as before
+  if (o.status === "cancelled" && !o.sentAt && !o.revision) {
+    const { data } = await read(write().eq("status", "draft").select("id"));
+    if (data?.length) return;
+    const st = String((await read(supabase.from("purchase_orders").select("status").eq("id", o.id).eq("company_id", c).maybeSingle())).data?.status ?? "");
+    if (st === "cancelled") return;
+    if (!st) throw new PermanentError("the order is not there", 404);
+    throw new PermanentError(`the order is ${st}, not a draft`, 400, "P0001", st === "sent" ? "po_sent" : "po_receiving");
+  }
   if (o.status === "sent") {
     // a save queued by an older build says nothing of sending: a draft there becomes sent only by it
     const sends = op.send || (await read(supabase.from("purchase_orders").select("status").eq("id", o.id).eq("company_id", c).maybeSingle())).data?.status === "draft";

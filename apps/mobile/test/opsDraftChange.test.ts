@@ -337,6 +337,43 @@ describe("unit:opsDraftChange", () => {
         expect([db.orders, db.lines], status).toEqual(was);
       }
     });
+    it("review 6: a cancel made on a draft: the order was sent (being received) meanwhile — it stays, and it is said; a sent one is cancelled as before", async () => {
+      const cancelOf = (d: DB): Op => { const o = d.purchaseOrders![0]!; return { k: "po.save", removedLineIds: [], order: { ...o, status: "cancelled", rowVersion: o.rowVersion! + 1 } }; };
+      for (const [status, hint] of [["sent", "po_sent"], ["partially_received", "po_receiving"], ["received", "po_receiving"]] as const) {
+        await fresh();
+        const old = read(company(TWO));
+        await send([sendOp(read(company(TWO)))]);
+        db.orders[0]!.status = status;
+        const was = structuredClone([db.orders, db.lines]);
+        await expect(send([cancelOf(old)], "u-b"), status).rejects.toEqual(refusedAs(hint));
+        expect([db.orders, db.lines], status).toEqual(was);
+      }
+      // the sending in any gap of the cancel
+      for (let at = 1; at <= 4; at++) {
+        await fresh();
+        const [old, sent] = [read(company(TWO)), sendOp(read(company(TWO)))];
+        let told: unknown = "no";
+        gap = { at, run: () => send([sent]) };
+        n = 0;
+        await send([cancelOf(old)], "u-b").catch((e: unknown) => { told = e; });
+        const ran = !gap;
+        gap = null;
+        // cancelled before the sending came: the sending is the one refused, not this
+        if (ran && db.orders[0]!.status === "sent") expect(told, `gap ${at}`).toEqual(refusedAs("po_sent"));
+      }
+      // still a draft: cancelled, one step; its answer lost — the same again moves nothing
+      await fresh();
+      const old = read(company(TWO));
+      await send([cancelOf(old)], "u-b");
+      const v = db.orders[0]!.row_version;
+      await send([cancelOf(old)], "u-b");
+      expect(db.orders[0]).toMatchObject({ status: "cancelled", row_version: v });
+      // knowingly: the order he cancels is the sent one
+      await fresh();
+      await send([sendOp(read(company(TWO)))]);
+      await send([cancelOf(read(company(TWO)))], "u-b");
+      expect(db.orders[0]!.status).toBe("cancelled");
+    });
     it("in every gap of the save the sending, in every gap of the sending the save: exactly the PDF, and the person is told", async () => {
       for (const inside of ["save", "sending"]) for (let at = 1; at <= 20; at++) {
         await fresh();

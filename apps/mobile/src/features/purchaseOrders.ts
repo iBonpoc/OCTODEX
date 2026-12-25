@@ -338,7 +338,7 @@ export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEd
 }
 /** #5318: …and what he did after that and is not done: the cancel, the material that came — until the order says it is */
 export function orderUndoneLines(now: PurchaseOrder | undefined, undone: OrderUndone, t: OrderRejectedSay): string[] {
-  const left = (undone.received ?? []).filter((l) => !(Number(now?.lines.find((x) => x.id === l.id)?.receivedQty ?? 0) >= Number(l.qty)));
+  const left = (undone.received ?? []).filter((l) => !now || Number(now.lines.find((x) => x.id === l.id)?.receivedQty ?? 0) !== Number(l.qty));
   return [
     ...(undone.cancel && now?.status !== "cancelled" ? [t("po.rej.undoneCancel", {})] : []),
     ...(left.length ? [t("po.rej.undoneReceive", {}), ...left.map((l) => t("po.rej.line", { name: l.name, qty: l.qty, unit: l.unit }))] : []),
