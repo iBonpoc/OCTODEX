@@ -91,7 +91,7 @@ export interface PortalInvoiceMoney {
   refundedNoteCents: number;
   /** the money that came, the oldest first; amountCents — net of refundedCents (0 — all of it given back) */
   payments: { at: string; method: PaymentMethod; methodLabel?: string; receiptNumber?: string; amountCents: number; refundedCents: number;
-    /** of refundedCents — Stripe took it, the bank has not settled it yet */ refundOnWayCents: number;
+    /** of refundedCents — Stripe took it, the bank has not settled it yet (may overlap refundedNoteCents: never add the two) */ refundOnWayCents: number;
     /** the simulated card of a demo company: no money moved (#885) */ demo: boolean }[];
   credits: { at: string; amountCents: number }[];
 }
@@ -151,7 +151,7 @@ function invoiceMoneyLocal(db: DB, inv: Invoice): PortalInvoiceMoney {
   const beyond = inv.paidCents - credited - sumCents(pays.map((p) => p.amountCents));
   return {
     sentAt: inv.sentAt,
-    closedAt: inv.totalCents > 0 && inv.paidCents >= inv.totalCents && beyond <= sumCents(pays.map((p) => p.refundedCents ?? 0)) ? (inv.paidAt ?? paidAtIn(db, inv)) : undefined,
+    closedAt: inv.totalCents > 0 && inv.paidCents >= inv.totalCents ? (inv.paidAt ?? (beyond <= sumCents(pays.map((p) => p.refundedCents ?? 0)) ? paidAtIn(db, inv) : undefined)) : undefined,
     creditedCents: credited,
     refundedNoteCents: Math.max(0, Math.min(beyond, sumCents(pays.map((p) => p.refundedCents ?? 0)))),
     payments: pays.map((p) => ({ at: p.at, method: p.method, methodLabel: p.methodLabel, receiptNumber: p.receiptNumber, amountCents: p.amountCents, refundedCents: p.refundedCents ?? 0, refundOnWayCents: 0, demo: p.reference === "stripe-simulated" })),

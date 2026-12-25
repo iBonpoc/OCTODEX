@@ -63,6 +63,9 @@ describe("unit:portalInvoiceMoney — #5205", () => {
     // not closed; marked paid by hand (more than the records give): no day
     expect(of(db({ paidCents: 90000 })).money!.closedAt).toBeUndefined();
     expect(of({ ...db(), payments: [] }).money!.closedAt).toBeUndefined();
+    // …but the day the server gave stands, though its payment (given back in full through a credit note) is not on the phone
+    const known = db();
+    expect(of({ ...known, payments: [], invoices: known.invoices.map((i) => ({ ...i, paidAt: "2026-12-05T10:00:00Z" })) }).money!.closedAt).toBe("2026-12-05T10:00:00Z");
     expect(localPortal(db(), "tok_5205", "Co", true)!.companyToday).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(of(db({ status: "sent" })).money).toBeUndefined();
     expect(of(db({ customerId: "someone" })).money).toBeUndefined();
