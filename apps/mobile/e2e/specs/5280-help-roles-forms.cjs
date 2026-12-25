@@ -15,15 +15,15 @@ exports.run = async (h) => {
 
   await h.go("/jobs");
   await openHelp();
-  await h.sheet().getByText(/деньги по работе/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/увидеть клиента, выезды и деньги/).waitFor({ timeout: 5000 });
   await closeHelp();
 
   const forms = [
-    ["/lead/new", /^Запишите звонок или обращение/],
-    ["/client/edit", /^Кто клиент, как с ним связаться/],
-    ["/job/new", /^Когда смета не нужна/],
-    ["/estimate/templates", /^Заготовки для частых работ/],
-    ["/expense/new", /^Запишите, что и где купили/],
+    ["/lead/new", /^Запишите сюда человека/],
+    ["/client/edit", /^Здесь вы записываете клиента/],
+    ["/job/new", /^Здесь вы заводите работу/],
+    ["/estimate/templates", /^Шаблон — это готовая смета/],
+    ["/expense/new", /^Запишите покупку/],
   ];
   for (const [path, text] of forms) {
     await h.go(path);
@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/jobs");
   await openHelp();
-  await h.sheet().getByText(/^Ваши работы по стадиям/).waitFor({ timeout: 5000 });
+  await h.sheet().getByText(/^Здесь ваши работы/).waitFor({ timeout: 5000 });
   const words = await h.sheet().innerText();
   h.expect(!/прибыл|расход|сумм/i.test(words), `tech: «?» of «Работы» promises nothing hidden (${words})`);
   await h.shot("help-jobs-tech");

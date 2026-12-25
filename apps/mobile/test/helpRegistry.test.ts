@@ -251,3 +251,21 @@ describe("«?» по роли (#5280): мастеру не обещают тог
     expect(body(true)).not.toBe(ru["jobs.help"]);
   });
 });
+
+describe("«?» понятна с первого раза (#5280, основатель 24.12: «должны быть понятны», DS Б7)", () => {
+  const dicts = { ru, en, es } as unknown as Record<string, Record<string, string>>;
+  const keys = [...new Set(Object.values(HELP).flatMap((e) => [e.body, ...((e as { tech?: string }).tech ? [(e as { tech?: string }).tech!] : [])]))];
+
+  it.each(["ru", "en", "es"])("%s: без стрелок, не больше 4 предложений и одного абзаца", (lang) => {
+    const bad: string[] = [];
+    for (const k of keys) {
+      const text = dicts[lang]![k]!;
+      // a full stop inside «…» (a button's own «…») is not the end of a sentence
+      const sentences = text.replace(/«[^»]*»|“[^”]*”/g, "x").split(/[.!?…]+(?:\s|$)/).filter(Boolean).length;
+      if (/→(?![^«“]*[»”])/.test(text)) bad.push(`${k}: стрелка`);
+      if (sentences > 4) bad.push(`${k}: ${sentences} предложений`);
+      if (text.includes("\n")) bad.push(`${k}: абзацы`);
+    }
+    expect(bad).toEqual([]);
+  });
+});
