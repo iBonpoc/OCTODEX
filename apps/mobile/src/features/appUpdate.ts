@@ -13,6 +13,7 @@ import { flushAllWriters } from "@/data/persist";
 import { settleDirtySheets } from "@/ui/dirtySheets";
 import {
   applyUpdate,
+  type ApplyResult,
   needsNewBuild,
   parseCompat,
   parseWebVersion,
@@ -45,6 +46,10 @@ let state: UpdateState = { checking: false, checkedOnce: false, lastAt: null, do
 /** not an animation: the wait for the compatibility file, and the pause that lets pending writes settle before a reload, ms */
 const COMPAT_TIMEOUT_MS = 8000;
 const SETTLE_MS = 150;
+/** the look right before a web reload: short, the person is waiting */
+const REACH_TIMEOUT_MS = 3000;
+/** the page is still here this long after `reload()` — it did not go: the button is given back */
+const RELOAD_WAIT_MS = 10_000;
 const subs = new Set<() => void>();
 const set = (p: Partial<UpdateState>) => {
   state = { ...state, ...p };
@@ -65,10 +70,10 @@ export const updatesSupported = (): boolean => isWeb || Updates.isEnabled;
 /** the version the open tab runs (#3227): the build's own; a local build (BUILD 0) takes the site's first answer */
 let webRunning: WebVersion | null = runningWebVersion(BUILD, BUILT_AT);
 
-async function readWebVersion(): Promise<WebVersion | null> {
+async function readWebVersion(timeoutMs = COMPAT_TIMEOUT_MS): Promise<WebVersion | null> {
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), COMPAT_TIMEOUT_MS);
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
     const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store", signal: ctl.signal });
     clearTimeout(timer);
     return r.ok ? parseWebVersion(await r.json()) : null;
@@ -77,17 +82,15 @@ async function readWebVersion(): Promise<WebVersion | null> {
   }
 }
 
-/** the web: the build the site served last, and what was on it (and when) as the person pressed «×» */
-let webServed: WebVersion | null = null;
-let webHidden: { at: number; version: WebVersion | null } | null = null;
+/** the web: when the person pressed «✕» */
+let webHiddenAt = 0;
 
 /** the web look: the site serves another build → the strip. It goes on looking: a closed strip comes back (`stripReturns`, #5358) */
 async function checkWeb(): Promise<void> {
   const served = await readWebVersion();
   if (served && !webRunning) webRunning = served;
-  if (served) webServed = served;
   if (!state.downloaded && webVersionChanged(webRunning, served)) set({ downloaded: true, hidden: false });
-  else if (state.hidden && webHidden && stripReturns({ hiddenAt: webHidden.at, hidden: webHidden.version, served, now: Date.now() })) set({ hidden: false });
+  else if (state.hidden && stripReturns({ hiddenAt: webHiddenAt, now: Date.now() })) set({ hidden: false });
   set({ needsBuild: false, checkedOnce: served !== null || state.checkedOnce });
 }
 
@@ -134,12 +137,26 @@ export const noteDownloaded = (downloaded: boolean) => {
 };
 
 export const hideStrip = () => {
-  webHidden = { at: Date.now(), version: webServed };
+  webHiddenAt = Date.now();
   set({ hidden: true });
 };
 
-/** «Обновить»: unsaved sheets are asked first, the waiting writes go to the disk, then the app reloads */
-export async function applyDownloadedUpdate(): Promise<"reloaded" | "cancelled"> {
+/**
+ * The page's reload once every question is answered (#5358): the browser's own «Leave site?» (expo-router raises it while a form holds
+ * its screen) is not asked again — ours has been. Ours runs first (capture) and stops the rest.
+ */
+async function reloadPage(): Promise<void> {
+  const ours = (e: Event) => e.stopImmediatePropagation();
+  window.addEventListener("beforeunload", ours, { capture: true });
+  window.location.reload();
+  setTimeout(() => {
+    window.removeEventListener("beforeunload", ours, { capture: true });
+    set({ applying: false });
+  }, RELOAD_WAIT_MS);
+}
+
+/** «Обновить»: unsaved work is asked first, the waiting writes go to the disk, the web looks that the site answers, then the app reloads */
+export async function applyDownloadedUpdate(): Promise<ApplyResult> {
   if (state.applying) return "cancelled";
   set({ applying: true });
   try {
@@ -147,9 +164,10 @@ export async function applyDownloadedUpdate(): Promise<"reloaded" | "cancelled">
       settleUnsaved: () => settleDirtySheets(),
       flush: () => flushAllWriters(),
       settle: () => new Promise((done) => setTimeout(done, SETTLE_MS)),
-      reload: isWeb ? async () => window.location.reload() : () => Updates.reloadAsync(),
+      reachable: isWeb ? async () => (await readWebVersion(REACH_TIMEOUT_MS)) !== null : undefined,
+      reload: isWeb ? reloadPage : () => Updates.reloadAsync(),
     });
-    if (r === "cancelled") set({ applying: false });
+    if (r !== "reloaded") set({ applying: false });
     return r;
   } catch {
     set({ applying: false });

@@ -18,6 +18,8 @@ import {
   runningWebVersion,
   shouldCheck,
   TIMER_SLACK_MS,
+  quiet,
+  QUIET_MS,
   stripView,
   updateView,
   WEB_CHECK_EVERY_MS,
@@ -226,7 +228,7 @@ describe("unit:update — the Gutters canvas holds the update until its drawing 
 });
 
 describe("the app's top strip (§15.3а, #5358)", () => {
-  const ready = { view: "ready" as const, hidden: false, held: false, path: "/today" };
+  const ready = { view: "ready" as const, hidden: false, hide: false, wait: false, calm: true, was: "none" as const, path: "/today" };
   it("shows over a screen, not over a client's page", () => {
     expect(stripView(ready)).toBe("ready");
     expect(stripView({ ...ready, path: "/p/abc" })).toBe("none");
@@ -234,12 +236,49 @@ describe("the app's top strip (§15.3а, #5358)", () => {
     expect(stripView({ ...ready, path: "/property/1" })).toBe("ready");
     expect(stripView({ ...ready, path: "/payments/new" })).toBe("ready");
   });
-  it("waits while a sheet, a signature or the drawing holds it", () => {
-    expect(stripView({ ...ready, held: true })).toBe("none");
-    expect(stripView({ ...ready, view: "needsBuild", held: true })).toBe("none");
+  it("a signature and the drawing hide it", () => {
+    expect(stripView({ ...ready, hide: true, was: "ready" })).toBe("none");
+    expect(stripView({ ...ready, view: "needsBuild", hide: true })).toBe("none");
+  });
+  it("does not appear under a sheet or a finger; one already there stays", () => {
+    expect(stripView({ ...ready, wait: true })).toBe("none");
+    expect(stripView({ ...ready, wait: true, was: "ready" })).toBe("ready");
+    expect(stripView({ ...ready, calm: false })).toBe("none");
+    expect(stripView({ ...ready, calm: false, was: "ready" })).toBe("ready");
   });
   it("«✕» hides the ready strip, never «a new build is needed»", () => {
     expect(stripView({ ...ready, hidden: true })).toBe("none");
     expect(stripView({ ...ready, view: "needsBuild", hidden: true })).toBe("needsBuild");
+  });
+  it("still: no finger down and nothing just touched", () => {
+    expect(quiet({ down: true, lastAt: 0, now: 10_000 })).toBe(false);
+    expect(quiet({ down: false, lastAt: 10_000, now: 10_000 + QUIET_MS - 1 })).toBe(false);
+    expect(quiet({ down: false, lastAt: 10_000, now: 10_000 + QUIET_MS })).toBe(true);
+  });
+});
+
+describe("what «Обновить» asks and when it reloads (#5358)", () => {
+  const offs: (() => void)[] = [];
+  afterEach(() => offs.splice(0).forEach((f) => f()));
+  it("a form answered «Не сохранять» stays on screen and the update goes on; the next one is asked only after", async () => {
+    const asked: string[] = [];
+    const discard: (() => void)[] = [];
+    const form = (n: string) => ({ ask: (d: () => void) => (asked.push(n), discard.push(d)) });
+    offs.push(registerDirtySheet(form("a")), registerDirtySheet(form("b")));
+    const p = settleDirtySheets();
+    expect(asked).toEqual(["b"]);
+    offs.push(registerDirtySheet(form("c")));
+    expect(asked).toEqual(["b"]);
+    discard[0]!();
+    discard[1]!();
+    discard[2]!();
+    expect(await p).toBe(true);
+    expect(asked).toEqual(["b", "c", "a"]);
+  });
+  it("no network — no reload", async () => {
+    const reload = vi.fn(async () => {});
+    const r = await applyUpdate({ settleUnsaved: async () => true, flush: () => {}, settle: async () => {}, reachable: async () => false, reload });
+    expect(r).toBe("offline");
+    expect(reload).not.toHaveBeenCalled();
   });
 });

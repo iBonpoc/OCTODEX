@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useUnsavedForm } from "@/ui/templates";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
@@ -35,6 +36,7 @@ export default function TradeStep() {
   /** something to save: a trade picked, or an own one that is not taken */
   const ready = picked.length > 0 || (!!ownName && !ownTaken);
   const [need, setNeed] = useState(false);
+  const unsaved = useUnsavedForm({ dirty: picked.length > 0 || !!ownName });
   const next = () => router.replace("/company/profile?wizard=1");
   const save = () => {
     const add = pickTrades(picked, ownTaken ? "" : ownName);
@@ -43,6 +45,7 @@ export default function TradeStep() {
   };
   return (
     <Screen title={t("first.trade.title")} subtitle={t("first.trade.hint")}>
+      {unsaved.sheet}
       <View testID="trade-step" style={{ gap: space[3] }}>
         <TextField type="search" value={q} onChangeText={setQ} placeholder={t("first.trade.search")} icon="search" />
         <Card>

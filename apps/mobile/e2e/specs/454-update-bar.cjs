@@ -1,6 +1,6 @@
 /**
  * e2e 454 — «Обновить» (#1912, DS §15.3а), every view. The web (#3227): an open tab reads the site's `/version.json`; when the site serves another
- * build, one row shows above the whole app (#5358) — «Доступна новая версия · Обновить» — and «Обновить» reloads the page; after the reload the tab
+ * build, one row shows above the whole app (#5358) — «Новая версия · Обновить» — and «Обновить» reloads the page; after the reload the tab
  * runs that build, so the strip does not come back. Settings → «О приложении» has the «Проверить обновление» row on the web too (a press looks
  * now). The showcase strip («Уведомления», `showcase-update-bar`) stays the demo. (Reload order, unsaved sheets and the queue are unit-tested:
  * test/updateRules.test.ts; the native part is checked on the iPhone — rule 27.)
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   const bar = vis("update-bar");
   await bar.waitFor({ timeout: 8000 });
   const text = (await bar.innerText()).replace(/\s+/g, " ");
-  h.expect(/Доступна новая версия/.test(text), `the strip says: ${text}`);
+  h.expect(/Новая версия/.test(text), `the strip says: ${text}`);
   await vis("update-row").getByText("Доступна новая версия — нажмите, чтобы обновить").waitFor({ timeout: 8000 });
   await h.shot("update-bar-web");
   // #5358: one row above the whole app, outside every scroll — once, at the top, still there after the page is scrolled; the screen
@@ -57,16 +57,79 @@ exports.run = async (h) => {
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
     await (await second).finished();
   };
+  // nothing comes: longer than the strip's quiet wait, by frames
+  h.expectStaysNone = async (loc) => {
+    await p.evaluate(() => new Promise((done) => { const end = performance.now() + 1500; const f = () => (performance.now() > end ? done() : requestAnimationFrame(f)); f(); }));
+    h.expect((await loc.count()) === 0, "no strip here");
+  };
   // a client's page says nothing of the app's own state
   await openThenPublish("/p/nothing");
-  h.expect((await p.getByTestId("update-bar").count()) === 0, "no strip on a client's page");
-  // a sheet (the showcase one): the strip waits, and comes back after
+  await h.expectStaysNone(p.getByTestId("update-bar"));
+  // the drawing shown to a client
+  await openThenPublish("/module/gutters/view?m=gm-demo-1");
+  await h.expectStaysNone(p.getByTestId("update-bar"));
+  // a sheet (the showcase one): a strip already there stays under it, nothing on the screen moves
   await openThenPublish("/settings/design-system/windows");
   await vis("update-bar").waitFor({ timeout: 8000 });
-  await vis("showcase-sheet-fit").getByRole("button", { name: "Шторка по содержимому" }).click();
-  await p.getByTestId("update-bar").waitFor({ state: "detached", timeout: 4000 });
+  const opener = vis("showcase-sheet-fit");
+  const y0 = (await opener.boundingBox()).y;
+  await opener.getByRole("button", { name: "Шторка по содержимому" }).click();
+  await h.sheet().waitFor({ timeout: 4000 });
+  h.expect((await p.getByTestId("update-bar").count()) === 1, "under a sheet the strip stays");
+  h.expect((await opener.boundingBox()).y === y0, "the screen under the scrim does not jump");
   await pressEscUntilClosed(p, h.sheet());
-  await vis("update-bar").waitFor({ timeout: 4000 });
+  // a narrow phone: the title is never cut
+  const size = p.viewportSize();
+  if (size.width < 400) {
+    for (const width of [375, 320]) {
+      await p.setViewportSize({ width, height: size.height });
+      const title = vis("update-bar").getByText("Новая версия", { exact: true });
+      h.expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), `the title is whole at ${width}`);
+    }
+    await p.setViewportSize(size);
+  }
+
+  // typed and not saved (#5358): «Обновить» asks our own question — never the browser's — and «Продолжить правку» keeps the data
+  // (the test's own next `goto` over a typed form does raise the browser's — that one is accepted and not counted)
+  let dialogs = 0;
+  let pressing = false;
+  p.on("dialog", (d) => (pressing ? ((dialogs += 1), d.dismiss()) : d.accept()).catch(() => {}));
+  const press = async () => {
+    pressing = true;
+    await vis("update-bar").getByRole("button", { name: "Обновить" }).click();
+  };
+  for (const [path, field, typed] of [
+    ["/client/edit", "Имя", "Тестовое имя"],
+    ["/expense/new", "Сумма, $", "125"],
+  ]) {
+    pressing = false;
+    await openThenPublish(path);
+    await vis("update-bar").waitFor({ timeout: 8000 });
+    const input = p.getByRole("textbox", { name: field }).locator("visible=true").first();
+    await input.fill(typed);
+    await p.evaluate(() => (window.__kept = true));
+    await press();
+    await h.sheet().getByText("Продолжить правку").click();
+    await vis("update-bar").getByRole("button", { name: "Обновить" }).waitFor({ timeout: 4000 });
+    h.expect((await input.inputValue()) === typed, `${path}: the typed value is kept`);
+    h.expect((await p.evaluate(() => window.__kept === true)) === true, `${path}: no reload`);
+  }
+  // no network: nothing reloads (a reload would leave the browser's error page), and it is said
+  await p.route("**/version.json*", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "" }));
+  await press();
+  await h.sheet().getByText("Не сохранять").click();
+  await p.getByText("Нет сети, обновим позже").first().waitFor({ timeout: 8000 });
+  h.expect((await p.evaluate(() => window.__kept === true)) === true, "offline: no reload");
+  await vis("update-bar").getByRole("button", { name: "Обновить" }).waitFor({ timeout: 4000 });
+  await p.unroute("**/version.json*");
+  await p.route("**/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(served) }));
+  // the network is back: «Не сохранять» reloads, without the browser's question
+  await Promise.all([
+    p.waitForEvent("load", { timeout: 15000 }),
+    press().then(() => h.sheet().getByText("Не сохранять").click()),
+  ]);
+  h.expect(dialogs === 0, `the browser asked ${dialogs} times`);
+  pressing = false;
   await openThenPublish("/settings");
   await vis("update-bar").waitFor({ timeout: 8000 });
 
@@ -81,7 +144,7 @@ exports.run = async (h) => {
   await h.go("/settings/design-system/notices");
   await vis("showcase-update-bar").waitFor({ timeout: 8000 });
   const demo = (await vis("showcase-update-bar").innerText()).replace(/\s+/g, " ");
-  h.expect(/Доступна новая версия/.test(demo), `the showcase strip says: ${demo}`);
+  h.expect(/Новая версия/.test(demo), `the showcase strip says: ${demo}`);
   h.expect(/сохранятся/.test(demo), `the strip says nothing is lost: ${demo}`);
   await vis("showcase-update-bar-action").getByRole("button", { name: "Обновить" }).click();
   const last = (await vis("showcase-state-pressed").innerText()).replace(/\s+/g, " ").trim();

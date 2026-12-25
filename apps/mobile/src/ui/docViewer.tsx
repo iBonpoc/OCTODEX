@@ -8,7 +8,7 @@
  */
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Platform, ScrollView, View, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useWindowInsets } from "./windowInsets";
 import { component, motion, print as P, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -45,7 +45,7 @@ function DocViewer({ doc, onClose }: { doc: ShownDoc; onClose: () => void }) {
   // #4962 (rule 7): the window is the person's — its buttons speak the app's language; the client's (crew's, supplier's) language is
   // only inside the document
   const { t } = useI18n();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { width } = useWindowDimensions();
   const frame = useRef<HTMLIFrameElement | null>(null);
   const paper = doc.page ?? P.page;

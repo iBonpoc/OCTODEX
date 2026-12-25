@@ -1,11 +1,15 @@
 /**
- * The open sheets with unsaved work (#1912): «Обновить» must never throw such work away. A `Sheet` with `dirty` registers itself here while it
- * is open; the update asks each one through the sheet's OWN question («Сохранить изменения?» — DS rule 10) and goes on only when none is left.
+ * Everything on screen with unsaved work (#1912, #5358): «Обновить» must never throw such work away. One list for all of it — a `Sheet`
+ * with `dirty`, a full-screen form (`useUnsavedForm`, also inside `useLeaveGuard`), the drawing under a stroke. The update asks each one
+ * through its OWN question («Сохранить изменения?» — DS rule 10) and goes on only when none is left unanswered.
  */
 export type DirtySheet = {
-  /** open the sheet's own question (Save / Don't save / Cancel) */
-  ask: () => void;
+  /** open the question (Save / Don't save / Cancel); `discard` — «Не сохранять» of one that stays on the screen (a form) */
+  ask: (discard: () => void) => void;
 };
+
+/** a «Сохранить» that leaves the thing dirty (a missing field, a second question of its own) calls the update off after this */
+export const SAVE_WAIT_MS = 1500;
 
 const open = new Set<DirtySheet>();
 const subs = new Set<() => void>();
@@ -40,14 +44,22 @@ export function settleDirtySheets(maxWaitMs = 10 * 60 * 1000): Promise<boolean> 
       resolve(ok);
     };
     const asked = new WeakSet<DirtySheet>();
+    const dropped = new WeakSet<DirtySheet>();
+    let pending: DirtySheet | null = null;
     function step() {
       if (done) return;
-      const left = [...open].filter((s) => !asked.has(s));
-      if (open.size === 0) return finish(true);
-      const next = left[left.length - 1];
+      const left = [...open].filter((s) => !dropped.has(s));
+      if (left.length === 0) return finish(true);
+      // one question at a time: the next one waits while the asked one is still unanswered
+      if (pending && open.has(pending) && !dropped.has(pending)) return;
+      const next = left.filter((s) => !asked.has(s)).pop();
       if (next) {
         asked.add(next);
-        next.ask();
+        pending = next;
+        next.ask(() => {
+          dropped.add(next);
+          step();
+        });
       }
     }
     const stop = () => finish(false);

@@ -45,7 +45,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   const { device } = useDevice();
   const [full, setFull] = useState(false);
   // #5358: nothing moves the field while a person signs — the app's top strip waits
-  useStripHold(useIsFocused());
+  useStripHold(useIsFocused(), "hide");
   // the stroke owns the finger: the screen does not scroll under it (iOS), the browser does not take it (web)
   const lockScroll = useScrollLock();
   const lockRef = useRef(lockScroll);

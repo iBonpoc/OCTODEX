@@ -126,6 +126,8 @@ export const UI_NOT_SHOWN: Record<string, string> = {
   "ScreenScrollCtx": "context that lets a form scroll its screen to a wrong field; nothing to see",
   "FieldAnchor": "the place of a required field the screen draws itself (the scroll goes to it); nothing to see — its frame and words are FieldError / Anchored",
   "Scrim": "the dim layer of a sheet; seen in the sheet sample",
+  "WindowInsets": "the window's safe area for what stands in a Modal under the app's top strip (#5358); nothing to see",
+  "WindowInsetsContext": "the same value, given by the shell; nothing to see",
 };
 
 /**

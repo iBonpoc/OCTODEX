@@ -6,10 +6,11 @@
  * canvas. Reads the store only (offline: the same). A technician sees the drawing and the list, never money (the
  * total, the estimates, the estimate action — canSeeClientMoney).
  */
+import { useStripHold } from "@/ui/stripHold";
 import { APP_NAME } from "@/config/product";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, type Href, useIsFocused } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import { layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -81,6 +82,8 @@ import { openPdfPreview, saveEstimatePdf } from "@/features/estimatePdf";
  * same body in its ListPanel (spec 33 П25.3 А).
  */
 export default function ViewScreen() {
+  // #5358: the drawing on this screen is shown to the client — the app's top strip stays out of it
+  useStripHold(useIsFocused(), "hide");
   const store = useStore();
   const { t } = useI18n();
   const params = useLocalSearchParams<{ m?: string; estimate?: string; from?: string; crew?: string }>();

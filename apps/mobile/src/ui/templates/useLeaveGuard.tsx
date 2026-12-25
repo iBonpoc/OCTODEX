@@ -7,6 +7,7 @@
  * that goes on to the new thing): a save is not a loss.
  */
 import { useState, type ReactNode } from "react";
+import { useUnsavedForm } from "./useUnsavedForm";
 import { useIsFocused, usePreventRemove } from "expo-router";
 import { useI18n } from "@/i18n";
 import { UnsavedAskSheet } from "../unsavedAskSheet";
@@ -24,13 +25,19 @@ export function useLeaveGuard(o: {
   // a «back» that is not the header's is held while there are edits — the same question; `held` goes on with it after «Не сохранять»
   const [held, setHeld] = useState<(() => void) | null>(null);
   const focused = useIsFocused();
-  const lift = usePreventRemove(
+  // #5358: «Обновить» asks the same question before it reloads — a form under another card too
+  const forUpdate = useUnsavedForm({ dirty: o.dirty, save: o.save, preview: o.preview });
+  const stepAside = usePreventRemove(
     guardOn(o.dirty, focused, !!o.preview),
     ({ repeat }) => {
       setHeld(() => repeat);
       setLeave(true);
     },
   );
+  const lift = () => {
+    forUpdate.release();
+    stepAside();
+  };
   const back = () => (o.dirty ? setLeave(true) : o.back());
   const close = () => {
     setLeave(false);
@@ -39,6 +46,8 @@ export function useLeaveGuard(o: {
   // #4661 PR-3 (DS Б1): the one question — «Сохранить изменения?» · «Сохранить» · «Не сохранять» · «Продолжить правку»
   const save = o.save;
   const sheet = (
+    <>
+    {forUpdate.sheet}
     <UnsavedAskSheet
       visible={leave}
       text={t("unsaved.screenText")}
@@ -50,6 +59,7 @@ export function useLeaveGuard(o: {
       }}
       onKeep={close}
     />
+    </>
   );
   return { back, lift, sheet };
 }

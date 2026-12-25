@@ -172,7 +172,7 @@ export default function DrawScreen() {
 }
 
 function DrawCanvas() {
-  useStripHold(useIsFocused()); // #5358: the canvas takes the whole height — the app's top strip waits
+  useStripHold(useIsFocused(), "hide"); // #5358: the canvas takes the whole height — the app's top strip waits
   const { t, money } = useI18n();
   const { c, name: themeName } = useTheme();
   const { wide: wideScreen, device } = useDevice();

@@ -277,7 +277,7 @@ export function Banner({
         >
           {unseen(toneWord)}
           <View style={{ flexShrink: 1 }} onLayout={(e) => setLineH(e.nativeEvent.layout.height)}>
-            <T v="body" w="semibold" numberOfLines={action ? 1 : undefined}>
+            <T v="body" w="semibold" numberOfLines={action ? 2 : undefined}>
               {title}
             </T>
           </View>
@@ -287,7 +287,11 @@ export function Banner({
             </T>
           ) : null}
         </View>
-        {action ? word("action") : null}
+        {action ? (
+          <View testID={testID ? `${testID}-action` : undefined}>
+            <Button label={action.label} variant="secondary" size="sm" onPress={action.onPress} />
+          </View>
+        ) : null}
         {close}
       </View>
     );

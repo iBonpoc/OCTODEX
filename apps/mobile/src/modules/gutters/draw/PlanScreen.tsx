@@ -38,7 +38,7 @@ const MARGIN = size.hitMin / 2;
 const CORNER_KEYS = ["tl", "tr", "br", "bl"] as const;
 
 export default function PlanScreen() {
-  useStripHold(useIsFocused()); // #5358: the plan's corners are set on the picture — the app's top strip waits
+  useStripHold(useIsFocused(), "hide"); // #5358: the plan's corners are set on the picture — the app's top strip waits
   const { m } = useLocalSearchParams<{ m?: string }>();
   const { t } = useI18n();
   const { c } = useTheme();

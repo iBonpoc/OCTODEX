@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useUnsavedForm } from "@/ui/templates";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
@@ -43,6 +44,7 @@ export default function Profile() {
     setName(null);
     toast.show(t("profile.name.saved"), undo);
   };
+  const unsaved = useUnsavedForm({ dirty: changed, save: saveName });
   // the profile sits above the tabs: go DOWN to the new role's home (dismissTo), navigate would leave this card on top
   // (lesson of #274; goTo = dismissTo when it can, else replace)
   const changeRole = (r: Role) => {
@@ -51,6 +53,7 @@ export default function Profile() {
   };
   return (
     <Screen form title={t("nav.profile")} help={help}>
+      {unsaved.sheet}
       {db.members.some((m) => m.id === db.me) ? (
         <FieldGroup title={t("profile.name.title")} testID="profile-name-group">
           <TextField type="name" label={t("profile.name.label")} value={shown} onChangeText={setName} onSubmit={changed ? saveName : undefined} testID="profile-name" />

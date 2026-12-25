@@ -1,4 +1,5 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { useUnsavedForm } from "@/ui/templates";
 import { joinAddress } from "@/features/addressLine";
 import { techPayVisit, visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -163,6 +164,9 @@ export default function JobScreen() {
   useEffect(() => setRestSent(false), [billed]);
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
   const [noteText, setNoteText] = useState("");
+  // #5358: a note typed and not added — «Обновить» asks before it reloads over it
+  const addNoteRef = useRef<() => void>(() => {});
+  const unsaved = useUnsavedForm({ dirty: !!noteText.trim(), save: () => addNoteRef.current() });
   const [focusNote, setFocusNote] = useState(false);
   const [restSent, setRestSent] = useState(false);
   // «⌄»: the contacts sheet (#5105); «＋ Добавить» closes it and opens the client's own form in its place (one sheet at a time)
@@ -271,6 +275,7 @@ export default function JobScreen() {
     toast.show(store.online ? t("notes.added") : t("offline.queued"), store.addNote({ subjectType: "job", subjectId: j.id, body, visibility: "team" }));
     setNoteText("");
   };
+  addNoteRef.current = addNote;
 
   // S10: «Да, выполнена» / «Завершить работу» — the office, no open visit (the server checks the same in complete_job)
   const awaiting = jobAwaitingClose(db, j);
@@ -825,6 +830,7 @@ export default function JobScreen() {
   const items = filterJobHistory(jobHistory(db, j.id, store.role), filter);
   const historySection = (
     <>
+      {unsaved.sheet}
       {/* the note composer on top, the job's history under it (one list, 17-job §7.1); the lane filters it (spec 56 §3.1) */}
       <TextField
         type="note"

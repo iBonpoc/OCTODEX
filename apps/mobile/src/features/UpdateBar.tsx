@@ -2,7 +2,7 @@
  * «Обновить» (#1912, DS §15.3а): the app's one row above every screen — «Доступна новая версия · Обновить» — and the driver that looks for
  * updates (the phone — over the air; the web — `/version.json` of the site, #3227). The strip is a state of the app, not a result of an action (so not a toast): one at a time, closable, comes back at the next launch.
  */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Platform, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePathname } from "expo-router";
@@ -11,7 +11,10 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Banner } from "@/ui/banner";
 import { useStripHeld } from "@/ui/stripHold";
-import { applyDownloadedUpdate, checkForUpdate, hideStrip, noteDownloaded, updatesSupported, useUpdateState } from "./appUpdate";
+import { WindowInsetsContext } from "@/ui/windowInsets";
+import { checkForUpdate, hideStrip, noteDownloaded, updatesSupported, useUpdateState } from "./appUpdate";
+import { useApplyUpdate } from "./useApplyUpdate";
+import { useCalm } from "./useCalm";
 import { CHECK_EVERY_MS, stripView, updateView, WEB_CHECK_EVERY_MS } from "./updateRules";
 
 /** mounted once in the shell: the first look, a look at every return to the app and one every `CHECK_EVERY_MS` while it is open */
@@ -71,17 +74,28 @@ export function UpdateFrame({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const st = useUpdateState();
-  const held = useStripHeld();
+  const hide = useStripHeld("hide");
+  const wait = useStripHeld("wait");
+  const [was, setWas] = useState<ReturnType<typeof updateView>>("none");
+  const apply = useApplyUpdate();
+  const asked = updateView({ supported: updatesSupported(), downloaded: st.downloaded, needsBuild: st.needsBuild });
+  const { calm, touch } = useCalm(asked !== "none");
   const view = stripView({
-    view: updateView({ supported: updatesSupported(), downloaded: st.downloaded, needsBuild: st.needsBuild }),
+    view: asked,
+    calm,
     hidden: st.hidden,
-    held,
+    hide,
+    wait,
+    was,
     path,
   });
+  if (view !== was) setWas(view);
   return (
-    <View style={{ flex: 1 }}>
+    <WindowInsetsContext.Provider value={insets}>
+    <View style={{ flex: 1 }} {...touch}>
       {view === "none" ? null : (
-        <View style={{ paddingTop: insets.top, backgroundColor: c.surf }}>
+        // the notch: on top upright, at a side on a phone laid flat
+        <View style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, backgroundColor: c.surf }}>
           {view === "needsBuild" ? (
             // a build too old for the published code: a button would never work — the words say where to get the new build
             <Banner strip tone="warn" testID="update-bar" title={t("upd.needsBuild.title")} hint={t("upd.needsBuild.hint")} />
@@ -92,7 +106,7 @@ export function UpdateFrame({ children }: { children: ReactNode }) {
               testID="update-bar"
               title={t(st.applying ? "upd.applying" : "upd.ready.title")}
               hint={st.applying ? undefined : t("upd.ready.hint")}
-              action={st.applying ? undefined : { label: t("upd.apply"), onPress: () => void applyDownloadedUpdate() }}
+              action={st.applying ? undefined : { label: t("upd.apply"), onPress: apply }}
               onClose={st.applying ? undefined : hideStrip}
             />
           )}
@@ -100,5 +114,6 @@ export function UpdateFrame({ children }: { children: ReactNode }) {
       )}
       <SafeAreaInsetsContext.Provider value={view === "none" ? insets : { ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>
     </View>
+    </WindowInsetsContext.Provider>
   );
 }
