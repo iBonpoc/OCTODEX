@@ -71,4 +71,17 @@ exports.run = async (h) => {
   await ordered(order, "the other number, one tap");
   const kept = (await store()).db.jobMaterials.find((m) => m.jobId === job && m.catalogItemId === gutter.id);
   h.expect(kept?.pick?.by === "order", "kept on the phone");
+
+  // the job is done: nothing is asked — there is nothing to choose with
+  const done = await store();
+  done.db.jobMaterials = done.db.jobMaterials.map((m) => { const { pick: _p, ...rest } = m; return m.jobId === job ? rest : m; });
+  await h.seed("octo.db.v5", done);
+  await list();
+  h.expect(/Два числа/.test(await tid(`mat-row-${gutter.id}`).innerText()), "open job: the row asks");
+  const closed = await store();
+  closed.db.jobs = closed.db.jobs.map((j) => (j.id === job ? { ...j, status: "done" } : j));
+  await h.seed("octo.db.v5", closed);
+  await list();
+  await tid("mat-job-closed").waitFor({ timeout: 5000 });
+  h.expect(!/Два числа/.test(await tid(`mat-row-${gutter.id}`).innerText()), "a finished job: «Два числа — выберите» is not said");
 };

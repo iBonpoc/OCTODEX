@@ -18,6 +18,7 @@ import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import { catalogUnitCost } from "@/features/estimateDoc";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
+import { OPEN_COLOR, openInPart } from "./canvas/undecided";
 import { SAMPLE_PART_CENTS, TEST_RATES } from "./canvas/testRates";
 import { asPlainDs, founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
@@ -170,6 +171,12 @@ export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "ke
     if (one) return { it: one, variant: { attr: VARIANT_ATTR, value } };
   }
   return {};
+}
+/** #5314: a part whose colour is not chosen has no price only because the company prices each colour apart (one of them has the price) */
+export function pricedByColour(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): boolean {
+  if (p.attrs.color !== OPEN_COLOR) return false;
+  const colours = new Set(catalog.map((it) => it.attributes?.color?.trim()).filter((c): c is string => !!c));
+  return [...colours].some((color) => (findPriced(catalog, { ...p, attrs: { ...p.attrs, color } }).it?.priceCents ?? 0) > 0);
 }
 /**
  * #495 (б): a downspout part (and its fittings) of a drawing made before the kind was asked (no `dsStyle` — the demo, an old drawing) is
@@ -385,6 +392,8 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
   for (const { key, part } of rows) {
     // a part priced only by another degree's item (§2.7) still gets its own: the price list shows it missing until there is one
     if (findPriced(catalog, part).it && !priceFromOtherDegree(catalog, part)) continue;
+    // #5314: a part not chosen yet is no item of the price list; its colour alone open — the one item for every colour is, one per colour is not
+    if (openInPart(part).length || (part.attrs.color === OPEN_COLOR && !oneForAll(catalog, part))) continue;
     // #2227 (§11.3.4.1, §11.8): a coloured part gets ONE item for every colour — its properties less the colour, «painted» when
     // it has a colour and no finish; its id from that key, so every colour and every build make the same id (no duplicates)
     const plain = oneForAll(catalog, part) ? colourlessPart(part) : undefined;
@@ -487,6 +496,9 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
     return { title: word, props: p.attrs.story ? [t("mod.gutters.story", { n: p.attrs.story })] : [] };
   }
   const { part, ...rest } = matchAttrs(p);
+  // #5314: a working profile, size or kind is never read as the choice: «Gutter · не выбрано: профиль»
+  const open = openInPart(p);
+  if (open.length) return { title: partWord(t, part, p.key), props: [t("mod.gutters.open.title", { what: open.map((x) => t(`mod.gutters.open.w.${x}` as DictKey)).join(", ") }).toLowerCase()] };
   // #1800 (founder 16.11): a part is named as the supplier names it — English trade words, the same in the Russian app
   // (`mod.gutters.pr.*` RU = EN; a guard checks it); its properties stay in the app's language
   const word = partWord(t, part, p.key);

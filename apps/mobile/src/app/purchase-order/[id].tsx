@@ -45,13 +45,22 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useHelp } from "@/features/help/useHelp";
 import { useSyncDrafts } from "@/features/useSyncDrafts";
 import { JobMaterialSheet } from "@/features/JobMaterialSheet";
+import { OrderHold } from "@/features/JobOrderNotices";
 import { materialsBlock, overWords, rowChoice, rowOfLine, rowOver } from "@/features/jobMaterialsView";
 import { lineKey } from "@/features/jobMaterials";
 import { variantWordOf } from "@/modules/registry";
 import type { CatalogItem, ID } from "@/data/types";
 
+/** #5314: a new order opened from a job: the job and its address are in it */
+function blankOf(db: { jobs: { id: string; propertyId?: string | null }[]; properties: { id: string; address: string; city?: string | null }[] }, jobId?: string): Partial<PurchaseOrder> {
+  const job = jobId ? db.jobs.find((j) => j.id === jobId) : undefined;
+  if (!job) return {};
+  const a = db.properties.find((x) => x.id === job.propertyId);
+  return { jobId: job.id, ...(a ? { deliverTo: [a.address, a.city].filter(Boolean).join(", ") } : {}) };
+}
+
 export default function PurchaseOrderScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, job: forJob } = useLocalSearchParams<{ id: string; job?: string }>();
   const store = useStore();
   const { db, role } = store;
   const { t, money } = useI18n();
@@ -59,7 +68,7 @@ export default function PurchaseOrderScreen() {
   // «new» — an order for stock made on the first «Сохранить» / «Отправить» (not on opening: no empty numbered orders —
   // review SUP2-б №4)
   const isNew = id === "new";
-  const [blank] = useState<PurchaseOrder>(() => ({ id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), lines: [] }));
+  const [blank] = useState<PurchaseOrder>(() => ({ ...blankOf(db, forJob), id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), lines: [] }));
   const stored = (db.purchaseOrders ?? []).find((x) => x.id === (isNew ? blank.id : id));
   const found = stored ?? (isNew ? blank : undefined);
   const [o, setO] = useState<PurchaseOrder | undefined>(found);
@@ -183,7 +192,7 @@ export default function PurchaseOrderScreen() {
     ? { label: t("stock90.openEstimate"), onPress: () => router.push(`/estimate/${job.estimateId}`) }
     : { label: t("stock90.openJob"), onPress: () => router.push(`/job/${o.jobId}`) };
   const waits = draftOfJob ? plan.rows.filter((r) => !r.ready && !r.skipped) : [];
-  const twoNumbers = draftOfJob && plan ? plan.rows.filter((r) => r.two && !r.two.by && !r.skipped && o.lines.some((l) => l.catalogItemId === r.item.id)) : [];
+  const twoNumbers = draftOfJob && plan && !block ? plan.rows.filter((r) => r.two && !r.two.by && !r.skipped && o.lines.some((l) => l.catalogItemId === r.item.id)) : [];
   // #5318: the draft is not what the job needs now (changed on another device, the server refused the app's own change — `recount`, or the
   // measurement moved while it is open): said, with «Пересчитать»; nothing is sent over it
   const stale = draftOfJob && !block && plan.change.some((x) => x.order.id === o.id);
@@ -484,7 +493,7 @@ export default function PurchaseOrderScreen() {
         {stale ? (
           <Banner tone="warn" testID="po-recount" title={t(dirty ? "stock90.saveRecount" : "stock90.stale")} hint={t("stock90.staleHint")} action={dirty ? { label: t("stock90.saveRecountDo"), onPress: saveAndRecount } : { label: t("stock90.recount"), onPress: () => void recount() }} />
         ) : null}
-        {draftOfJob && block ? (
+        {draftOfJob && job && block === "not_chosen" ? <OrderHold job={job} testID="po-hold" /> : draftOfJob && block ? (
           <Banner tone="warn" testID="po-need-unknown" title={t(block === "job_closed" ? "stock90.closed" : "stock90.unknown")} hint={t(block === "job_closed" ? "stock90.closedHint" : "stock90.unknownHint")} action={toSource} />
         ) : null}
         {draftOfJob && plan.spare.some((x) => x.orderId === o.id) ? (

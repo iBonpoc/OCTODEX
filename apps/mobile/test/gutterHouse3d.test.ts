@@ -4,6 +4,8 @@ import { chainOf, houseSides, runLengthIn, toMeasurement, type Drawing, type P }
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { DEMO_HOUSES, demoHouseOf, type DemoHouse } from "./fixtures/gutterHouses";
 import { drawingChecks } from "../src/modules/gutters/canvas/checks";
+import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
+import { fromStored, toStored } from "../src/modules/gutters/canvas/undecided";
 import { guardFeet, runWork } from "../src/modules/gutters/canvas/partKind";
 import { gutterFeet } from "../src/modules/gutters/draw/summary";
 import { hipRoof, roofOver, type P3 } from "../src/modules/gutters/three/roof";
@@ -84,6 +86,26 @@ describe("the house of a drawing", () => {
     expect(g[0]!.pts).toEqual([[-5, -5, STORY_IN], [677, -5, STORY_IN]]);
     expect(g[8]!.pts.every((p) => p[2] === 2 * STORY_IN)).toBe(true);
     expect(h).toMatchObject({ open: false, roof: true });
+  });
+  it("#5314: nothing chosen yet (profile, size, colour; a downspout's kind) — the same house: every gutter and pipe in its place, as long as drawn", () => {
+    const open: Drawing = {
+      runs: two.runs.map((r) => ({ ...r, attrs: { ...r.attrs, tbd: "profile size color" } })),
+      downspouts: two.downspouts.map((x) => ({ ...x, tbd: "kind size color" })) as never,
+    };
+    // on the phone the working values stay under the mark: the picture is the same to the inch
+    expect(houseOf(open)).toEqual(houseOf(two));
+    // as the base keeps it (the word «TBD» for the size and the colour), and read back
+    const stored: Drawing = { runs: open.runs.map((r) => ({ ...r, attrs: toStored(r.attrs) })), downspouts: open.downspouts.map((x) => toStored(x)) as never };
+    const back: Drawing = { runs: stored.runs.map((r) => ({ ...r, attrs: fromStored(r.attrs, "run") })), downspouts: stored.downspouts.map((x) => fromStored(x, "ds")) as never };
+    for (const d of [stored, back]) {
+      const h = houseOf(d), was = houseOf(two);
+      expect(h.parts.map((x) => [x.kind, "of" in x ? x.of : ""])).toEqual(was.parts.map((x) => [x.kind, "of" in x ? x.of : ""]));
+      expect(h.parts.every((x) => x.pts.flat().every(Number.isFinite))).toBe(true);
+      // a gutter of no chosen size hangs as a 5″ one: its length along the wall is the drawing's
+      expect(d.runs.map(runLengthIn)).toEqual(two.runs.map(runLengthIn));
+      expect(of(h, "gutter").map((x) => x.pts.map((q) => q[2]))).toEqual(of(was, "gutter").map((x) => x.pts.map((q) => q[2])));
+      expect(d.downspouts.map((x) => dsLabelFt(x, d.runs.find((r) => r.id === x.runId)!.attrs))).toEqual(two.downspouts.map((x) => dsLabelFt(x, two.runs.find((r) => r.id === x.runId)!.attrs)));
+    }
   });
   it("the lines meet at every corner: each gutter's end is the start of the next one, square, slanted and inside", () => {
     for (const ps of Object.values(SHAPES)) for (const o of [ps, [...ps].reverse()]) {

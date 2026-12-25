@@ -291,7 +291,7 @@ export function mergeForeign(to: Row[], more: Row[], keyOf: (r: Row) => string =
   for (const r of more) if (!have.has(keyOf(r))) to.push(r);
 }
 
-export async function loadCompanyDB(companyId: string, userId: string): Promise<DB> {
+export async function loadCompanyDB(companyId: string, userId: string, /** the modules' data on the phone (ModuleRead.had) */ hadModules?: DB["moduleData"]): Promise<DB> {
   // every read of the company goes page by page (a company can have more than 1000 clients, contacts, …)
   const live = <T,>(table: string, cols = "*", order = byId) =>
     pages<T>(() => supabase.from(table).select(cols).eq("company_id", companyId).is("deleted_at", null), order);
@@ -460,7 +460,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)).map((some) => pages<Row>(() => supabase.from(table).select(cols).eq("company_id", companyId).in("id", some), byId)),
     )).flat(),
     sources: versions.filter((v) => openEstimates.has(s(v.estimate_id))).flatMap((v) => lineSources(v.calc_inputs)),
-  });
+  }, hadModules);
   // step 14 (migration 20261108140000): the items of visits as rows, the templates. A server before it has no table:
   // the visits keep their old visits.checklist arrays (null), no templates (a tech reads none either: RLS)
   const [chkRows, templateRows] = await Promise.all([

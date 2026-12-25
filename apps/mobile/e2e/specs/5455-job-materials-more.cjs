@@ -74,6 +74,20 @@ exports.run = async (h) => {
   h.expect(/Всё уже заказано/.test(entry) && !/позиций: 0/.test(entry), `nothing to order, in words (${entry.replace(/\n/g, " | ")})`);
   await shot("5455-02-entry");
 
+  // more is needed since: the window says what is to order now, and «do not order» is kept again
+  const more = await read();
+  more.db.jobMaterials = more.db.jobMaterials.map((m) => (m.catalogItemId === "cat-bracket" && m.jobId === "j2" ? { ...m, skipQty: "2" } : m));
+  await h.seed("octo.db.v5", more);
+  await plan();
+  await tid("mat-row-cat-bracket").click();
+  await tid("mat-order").waitFor({ timeout: 5000 });
+  h.expect(/^3 ea$/.test((await tid("mat-order").innerText()).trim()), `to order now — 3, not 0 (${await tid("mat-order").innerText()})`);
+  await tid("mat-choice-skip").click();
+  await press("mat-save");
+  await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5")).db.jobMaterials.find((m) => m.jobId === "j2" && m.catalogItemId === "cat-bracket").skipQty === "5", null, { timeout: 5000 }).catch(() => h.expect(false, "«Не заказывать» a second time is kept"));
+  await drafts("", "still nothing in a draft");
+
   // put back: the draft of the same supplier, once
   await plan();
   await tid("mat-back-cat-bracket").click();

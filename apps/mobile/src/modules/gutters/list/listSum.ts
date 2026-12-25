@@ -7,10 +7,11 @@ import type { Estimate } from "@/data/types";
 import { estimateListAmount } from "@/features/estimateDoc";
 import { estimateNoPrice, totalShown } from "@/features/estimate/noPrice";
 
-export type ListSum = { kind: "noPrice" } | { kind: "sum"; cents: number };
+export type ListSum = { kind: "unsummed" } | { kind: "noPrice" } | { kind: "sum"; cents: number };
 
 export function listSum(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents">): ListSum {
   const amount = estimateListAmount(e);
+  if (amount.unsummed) return { kind: "unsummed" }; // #5314
   // the shown option's lines, as the estimate's own card counts them; a signed one is the client's choice — its sum stands
   if (e.doc && (e.status === "draft" || e.status === "sent")) {
     const np = estimateNoPrice(e.doc);

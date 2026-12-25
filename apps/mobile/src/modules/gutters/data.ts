@@ -31,11 +31,12 @@ import { type GuardedUndo, markOf, NO_UNDO, TOO_LATE } from "@/data/undo";
 import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
+import { KEY } from "./deletedLines";
 import { liveUri } from "@/features/photoUri";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
-import { hasAny, newDefaultsFit, newDefaultsFromJson, type NewDefaults } from "./canvas/toolDefaults";
+import { hasAny, newDefaultsFit, newDefaultsFromJson, storedDefaults, type NewDefaults } from "./canvas/toolDefaults";
 
-export const KEY = "gutters";
+export { KEY };
 export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add", mUnderlay: "measurement.underlay", mNewDefaults: "measurement.newDefaults" } as const;
 
 /** #5318: a drawing as it was when an estimate was made from it (gutter_measurement_revisions): never changed */
@@ -434,18 +435,23 @@ export function revisionFromRow(r: Record<string, unknown>): RevisionRow | null 
 }
 
 /** ModuleDef.load: the company's live measurements and their live elements (RLS: what this person sees), and the drawings the open jobs' estimates
- *  were made from (#5318) */
+ *  were made from (#5318). A snapshot never changes: one the phone has is not read again; when only this read fails, the drawings are new and the
+ *  phone's snapshots stay — the missing ones are asked for at the next read */
 export async function loadGutters(read: ModuleRead): Promise<GutterData> {
   const signed = [...new Set((read.sources ?? []).flatMap((x) => (isObj(x) && x.module === KEY && x.gone !== true && str(x.revisionId) ? [x.revisionId as string] : [])))];
+  const had = isObj(read.had) && Array.isArray(read.had.revisions) ? (read.had.revisions as RevisionRow[]) : [];
+  const have = new Set(had.map((r) => r.id));
+  const ask = signed.filter((id) => !have.has(id));
   const [ms, es, rs] = await Promise.all([
     read.live("gutter_measurements", "id, property_id, lead_id, label, status, accuracy, underlay, new_defaults, updated_at"),
     read.live("gutter_measurement_elements", "id, measurement_id, kind, geom, attrs, confidence"),
-    signed.length && read.byId ? read.byId("gutter_measurement_revisions", "id, measurement_id, elements, parts", signed) : Promise.resolve([]),
+    ask.length && read.byId ? read.byId("gutter_measurement_revisions", "id, measurement_id, elements, parts", ask).catch(() => null) : Promise.resolve([]),
   ]);
   const measurements = ms.map(measurementFromRow).filter((x): x is MeasurementRow => !!x);
   const ids = new Set(measurements.map((m) => m.id));
   const elements = es.map(elementFromRow).filter((x): x is ElementRow => !!x && ids.has(x.measurementId));
-  const revisions = rs.map(revisionFromRow).filter((x): x is RevisionRow => !!x);
+  const of = new Set(signed);
+  const revisions = [...(rs ? had.filter((r) => of.has(r.id)) : had), ...(rs ?? []).map(revisionFromRow).filter((x): x is RevisionRow => !!x)];
   return { measurements, elements, ...(revisions.length ? { revisions } : {}) };
 }
 
@@ -545,7 +551,7 @@ const putNewDefaults = (id: string, nd: NewDefaults | null) => (g: GutterData): 
  * window's choices are a few words, it never is).
  */
 export function setNewDefaults(store: ModuleStore, ref: string, nd: NewDefaults): GuardedUndo | null {
-  const v = hasAny(nd) ? newDefaultsFromJson(nd) ?? null : null;
+  const v = hasAny(nd) ? newDefaultsFromJson(storedDefaults(nd)) ?? null : null;
   if (v && !newDefaultsFit(v)) return null;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || JSON.stringify(m.newDefaults ?? null) === JSON.stringify(v)) return null;

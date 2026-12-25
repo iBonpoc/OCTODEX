@@ -4,13 +4,16 @@
  * no prices). The order itself — /purchase-order/[id].
  */
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Job, PurchaseOrder } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { canEditOrders, isEmptyDraft, ordersOfJob, PO_TONE, receivedCount } from "./purchaseOrders";
 import { rowChoice } from "./jobMaterialsView";
+import { modulePurchaseHold } from "@/modules/registry";
+import { useToast } from "@/ui/overlays";
+import { OrderHold } from "./JobOrderNotices";
 import { T } from "@/ui/primitives";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Button } from "@/ui/controls";
@@ -23,6 +26,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   const { db, role } = store;
   const { t, tn } = useI18n();
   const dayWord = useDayWord();
+  const toast = useToast();
   const all = ordersOfJob(db, job.id).filter((o) => !isEmptyDraft(o));
   const orders = all.filter((o) => o.status !== "cancelled");
   // cancelled ones stay to be seen, folded
@@ -31,7 +35,14 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   if (!office && !orders.length && !cancelled.length) return null;
   // #5318: what the job needs; «+ Заказ» and the row lead to the same list — orders are made there (one rule, spec 90 §3.10)
   const rows = office ? store.jobOrderPlan(job.id).rows : [];
+  // #5314 (founder: «не сформирован закупочный лист»): a choice is open — no order, what is missing and the way to choose
+  const hold = office && job.status !== "done" ? modulePurchaseHold(db, job.id) : null;
   const toList = () => router.push(`/job/plan?jobId=${job.id}`);
+  const order = () => {
+    if (!hold) return toList();
+    toast.show(t("po.heldOut", { what: hold.what(t) }));
+    router.push(hold.href as Href);
+  };
   const skipped = rows.filter((r) => rowChoice(r) === "skip").length;
   const toOrder = rows.filter((r) => !r.skipped && (Number(r.order) > 0 || !r.ready)).length;
   const row = (o: PurchaseOrder) => {
@@ -64,7 +75,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
     <View style={{ gap: space[2] }} testID="job-orders">
       <SectionTitle
         title={t("po.jobBlock")}
-        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={toList} /></View> : undefined}
+        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={order} /></View> : undefined}
       />
       {rows.length ? (
         <ListGroup separate>
@@ -78,11 +89,12 @@ export function JobOrdersBlock({ job }: { job: Job }) {
           />
         </ListGroup>
       ) : null}
+      {hold ? <OrderHold job={job} testID="job-orders-hold" /> : null}
       {orders.length ? (
         <ListGroup separate>
           {orders.map(row)}
         </ListGroup>
-      ) : (
+      ) : hold ? null : (
         <T v="caption" tone="mut">{t("c5105.noOrders")}</T>
       )}
       {cancelled.length ? (

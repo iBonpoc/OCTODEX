@@ -13,17 +13,20 @@
  * revision its lines name), both counted by the rules of now — a setting changed since recounts nothing that is signed (`boughtParts`). A part without an item is left out,
  * as the core does. Each line notes where its number comes from, in the supplier's language (en, rule 7): the runs, the waste, the corners.
  */
-import { computeGutterParts, GUTTER_PARTS_VERSION, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, dec, GUTTER_PARTS_VERSION, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, Job } from "@/data/types";
 import { needKey } from "@/features/jobMaterialRecord";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
-import { linesFromParts, type LineSource } from "./estimate";
-import { fromElements, type ElementRow } from "./canvas/model";
+import { anyOpen, countable, openInSize, openOf, openWord, withChoiceOf } from "./canvas/undecided";
+import { billQty, handChanges, kindOfKey, linesFromParts, openKey, settleLots, waitedForChoice, type DrawingCount, type LineSource, type LotMemo, type ModuleLine } from "./estimate";
+import { deletedOf, ofMeasurement, withLots } from "./deletedLines";
+import { countOfDrawing } from "./drawingCount";
+import { fromElements } from "./canvas/model";
 import type { GutterData, RevisionRow } from "./data";
-import { toMeasurement } from "./geometry";
-import { findPriced, partView } from "./prices";
+import { toMeasurement, type Drawing } from "./geometry";
+import { findPriced, matchKey, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
 import { readRules, rulesOfVersion } from "./settings";
 
@@ -103,13 +106,17 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
 
 type Src = Partial<LineSource>;
 /** the drawing the lines were made from: the revision they name (the one written last). None — it is not on the phone */
-function signedRevision(g: Pick<GutterData, "revisions">, est: Estimate | undefined, id: string): RevisionRow | undefined {
+function lastSource(est: Estimate | undefined, id: string): Src | undefined {
   let last: Src | undefined;
   for (const l of signedOption(est)?.lines ?? []) {
     const s = l.source as Src | undefined;
     if (s?.module === "gutters" && s.measurementId === id && s.revisionId && !s.gone && (!last || (s.at ?? "") > (last.at ?? ""))) last = s;
   }
-  return last && (Array.isArray(g.revisions) ? g.revisions : []).find((r) => r.id === last!.revisionId && r.measurementId === id);
+  return last;
+}
+function signedRevision(g: Pick<GutterData, "revisions">, est: Estimate | undefined, id: string): RevisionRow | undefined {
+  const last = lastSource(est, id);
+  return last && (Array.isArray(g.revisions) ? g.revisions : []).find((r) => r.id === last.revisionId && r.measurementId === id);
 }
 
 /** a line's key names its part (prices.ts matchKey). A gutter and a downspout are bought by the drawing's own number (coil, sections, sticks): their
@@ -167,11 +174,11 @@ function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQ
 /**
  * #5318: the parts bought by the drawing's number, for a signed job: what was counted at the signing (the revision keeps it) and the difference
  * the drawing made since, both of its counts by the rules of now. The drawing as signed — exactly as signed, whatever the settings are now.
- * Without the signed count (an older revision has no such part) — as the drawing is counted now.
+ * Without the signed count (an older revision has no such part) — as the drawing is counted now. `kept` — the signed count.
  */
-function boughtParts(now: readonly PartQty[], then: readonly PartQty[] | undefined, rev: RevisionRow | undefined, sameRule: boolean): PartQty[] {
+function boughtParts(now: readonly PartQty[], then: readonly PartQty[] | undefined, kept: readonly PartQty[] | undefined, sameRule: boolean): PartQty[] {
   const bought = (ps: readonly PartQty[]) => new Map(ps.filter((p) => p.use === "purchase").map((p) => [p.key, p]));
-  const signed = bought(rev?.parts ?? []);
+  const signed = bought(kept ?? []);
   if (!then || !signed.size) return [...now];
   const was = bought(then), is = bought(now);
   const head = (k: string) => k.split(".")[0];
@@ -189,15 +196,37 @@ function boughtParts(now: readonly PartQty[], then: readonly PartQty[] | undefin
 }
 
 type Counted = { m: MeasurementInput; parts: PartQty[] };
-/** a revision never changes: counted once for the rules there are (the order's screens ask for the lines many times) */
-const signedCounts = new WeakMap<RevisionRow, { rules: string; counted?: Counted }>();
-function countSigned(rev: RevisionRow, over: GutterRulesOverride, method: string, count: (els: readonly ElementRow[], over: GutterRulesOverride) => Counted | undefined): Counted | undefined {
-  const rules = JSON.stringify([method, over]);
+/** #5314: what waits for a choice is never bought (the order itself waits: `purchaseHold`) */
+const count = (d: Drawing, method: Method, over: GutterRulesOverride): Counted => {
+  const m = toMeasurement(d, { method });
+  return { m, parts: d.runs.length ? countable(computeGutterParts(m, over).parts).filter((p) => !openKey(matchKey(p))) : [] };
+};
+type Method = ReturnType<typeof readRules>["corner"];
+/**
+ * The drawing as signed, counted by the rules of now — with what was chosen since (#5318): both sides of every comparison have the same choice, so
+ * a colour picked after the signature is no change of the drawing. `kept` — the count the revision has; of what the choice touched it has
+ * none, there it is as chosen now. A revision never changes: counted once for the rules and the choices there are (the screens ask many times).
+ */
+type Signed = Counted & { kept: PartQty[] };
+const signedCounts = new WeakMap<RevisionRow, { of: string; signed: Signed }>();
+function countSigned(rev: RevisionRow, now: Drawing, over: GutterRulesOverride, method: Method): Signed | undefined {
+  const then = fromElements(rev.elements);
+  if (!then.runs.length) return undefined;
+  const d = withChoiceOf(then, now);
+  const of = JSON.stringify([method, over, d === then ? null : d]);
   const had = signedCounts.get(rev);
-  if (had?.rules === rules) return had.counted;
-  const counted = count(rev.elements, over);
-  signedCounts.set(rev, { rules, ...(counted ? { counted } : {}) });
-  return counted;
+  if (had?.of === of) return had.signed;
+  const x = count(d, method, over);
+  let kept = rev.parts;
+  if (d !== then) {
+    const qty = (ps: readonly PartQty[]) => new Map(ps.map((p) => [p.key, Number(p.qty)]));
+    const open = qty(count(then, method, over).parts), chosen = qty(x.parts);
+    const same = (k: string) => open.get(k) === chosen.get(k);
+    kept = [...rev.parts.filter((p) => same(p.key) && !openKey(matchKey(p))), ...x.parts.filter((p) => !same(p.key))];
+  }
+  const signed = { ...x, kept };
+  signedCounts.set(rev, { of, signed });
+  return signed;
 }
 
 /** S11g: the module's lines of a job's supplier order — every measurement in its estimate, the company's rules. `data` — the module's
@@ -209,25 +238,22 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const elements = Array.isArray(all.elements) ? all.elements : [];
   const settings = db.company?.modules?.gutters?.settings;
   const method = readRules(settings).corner;
-  const est = db.estimates.find((e) => e.id === job.estimateId);
-  const count = (els: readonly ElementRow[], over: GutterRulesOverride): Counted | undefined => {
-    const d = fromElements([...els]);
-    if (!d.runs.length) return undefined;
-    const m = toMeasurement(d, { method });
-    return { m, parts: computeGutterParts(m, over).parts };
-  };
+  const written = db.estimates.find((e) => e.id === job.estimateId);
+  // the estimate as its order reads it, whoever asks
+  const est = written && chosenEstimate(job, db, written);
   const drawings = ids.map((id) => {
-    const over = rulesOfVersion(settings, linesVersion(est, id));
-    return { id, over, now: count(elements.filter((e) => e.measurementId === id), over) };
+    const over = rulesOfVersion(settings, linesVersion(written, id));
+    const d = fromElements(elements.filter((e) => e.measurementId === id));
+    return { id, over, d, now: d.runs.length ? count(d, method, over) : undefined };
   });
   // no drawing of the job is left: nothing to count by — the estimate as signed
   if (!drawings.some((x) => x.now)) return [];
-  return drawings.flatMap(({ id, over, now }) => {
-    const rev = signedRevision(all, est, id);
-    const was = rev && countSigned(rev, over, method, count);
+  return drawings.flatMap(({ id, over, d, now }) => {
+    const rev = signedRevision(all, written, id);
+    const was = rev && countSigned(rev, d, over, method);
     const then = was?.parts;
-    const sameRule = String(linesVersion(est, id)) === GUTTER_PARTS_VERSION;
-    const bought = (x: Counted) => purchaseLinesOf(boughtParts(x.parts, then, rev, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0);
+    const sameRule = String(linesVersion(written, id)) === GUTTER_PARTS_VERSION;
+    const bought = (x: Counted) => purchaseLinesOf(boughtParts(x.parts, then, was?.kept, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0);
     const signed = new Map<string, number>();
     for (const l of was ? bought(was) : []) signed.set(needKey(l.catalogItemId, l.variant), (signed.get(needKey(l.catalogItemId, l.variant)) ?? 0) + Number(l.qty));
     const parts = now?.parts ?? [];
@@ -249,3 +275,117 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     })];
   });
 }
+
+/**
+ * #5314: the job's estimate as its order reads it: the lines written while a choice was open — as chosen in the drawing since, by the very
+ * count of «Обновить смету» (`settleLots`: from the drawing and the person's decisions, never a rule of its own). An extra the client took is
+ * an obligatory line here, one they did not take stays apart and is not ordered; a deleted part stays deleted; a hand quantity stays where one
+ * answer took the whole line. Every other line — as signed. The estimate itself is not changed.
+ * #5318: it is counted from the drawing that was SIGNED with the choices made since (`withChoiceOf`): what is drawn or erased after the signature
+ * comes on top of it (`grownSince`), once. The snapshot is not on the phone — from the drawing now. The pieces of what waited are counted
+ * whole (`withPieces`).
+ */
+export function chosenEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Estimate {
+  if (!e.doc || asOrdered.has(e) || !e.doc.options.some((o) => o.lines.some(waitedForChoice))) return e;
+  const data = db.moduleData?.gutters, settings = db.company?.modules?.gutters?.settings;
+  const had = orderReads.get(e);
+  if (had && had.data === data && had.settings === settings && had.catalog === db.catalog) return had.e;
+  const out = settledEstimate(job, db, e);
+  asOrdered.add(out);
+  orderReads.set(e, { data, settings, catalog: db.catalog, e: out });
+  return out;
+}
+/** the estimates made here: read again as they are */
+const asOrdered = new WeakSet<Estimate>();
+const orderReads = new WeakMap<Estimate, { data: unknown; settings: unknown; catalog: unknown; e: Estimate }>();
+
+function settledEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Estimate {
+  if (!e.doc) return e;
+  const ids = jobMeasurements({ estimates: [e] }, job);
+  const settings = db.company?.modules?.gutters?.settings;
+  const g = (db.moduleData?.gutters as Partial<GutterData> | undefined) ?? {};
+  const next = ids.map((id) => {
+    const now = fromElements((Array.isArray(g.elements) ? g.elements : []).filter((x) => x.measurementId === id));
+    const rev = signedRevision(g, e, id);
+    const then = rev && fromElements(rev.elements);
+    const signed = then && anyOpen(openOf(then)) ? then : undefined;
+    const d = signed ? withChoiceOf(signed, now) : now;
+    const src = lastSource(e, id);
+    const over = rulesOfVersion(settings, linesVersion(e, id));
+    const parts = d.runs.length ? computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), over).parts : [];
+    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", src?.revisionId, id, src?.at, src?.engineVersion) as Ours[], d, signed, drawing: countOfDrawing(d, settings, over), count: (x: Drawing) => countOfDrawing(x, settings, over) };
+  });
+  const added = new Set(e.approval?.addonIds ?? []);
+  const kept = (l: { source?: unknown }) => Array.isArray((l.source as LineSource | undefined)?.els);
+  const options = e.doc.options.map((o0) => {
+    const o = next.reduce((x, m) => withLots(x, m.id), o0);
+    // taken or not is the client's decision on the line: a taken extra joins the obligatory lines of its part, never one not taken
+    let lines = o.lines.map((l) => (l.optional && added.has(l.id) ? { ...l, optional: false } : l));
+    for (const m of next) {
+      const mine = lines.filter((l) => ofMeasurement(l, m.id)) as Ours[];
+      const { lines: to } = settleLots(mine, m.lines, m.drawing, db.catalog, deletedOf(o, m.id, o0), lines.map((l) => l.id), true);
+      // a line that never waited and took no other in is as signed (the drawing may have changed since: that is a change order's)
+      lines = lines.flatMap((l) => {
+        const now = to.get(l.id) as typeof lines | undefined;
+        return !now || (!kept(l) && !waitedForChoice(l) && now.length === 1 && !kept(now[0]!)) ? [l] : now;
+      });
+      lines = withPieces(lines, mine, m, deletedOf(o, m.id, o0)) as typeof lines;
+    }
+    // what still waits is not bought (the order itself waits: `purchaseHold`). A line that waited when nothing in its drawing waits any more,
+    // and that no gutter could be told to be its (an older build wrote the estimate and the drawing changed since), stays as signed: seen
+    // in the order, never dropped in silence
+    const settled = new Set(next.filter((m) => !m.drawing?.open?.length).map((m) => m.id));
+    return { ...o, lines: lines.filter((l) => !waitedForChoice(l) || settled.has(String((l.source as LineSource).measurementId))) };
+  });
+  return { ...e, doc: { ...e.doc, options } };
+}
+type Ours = ModuleLine & { source: LineSource };
+
+/**
+ * The pieces of the gutters and downspouts that waited (caps, brackets, screws, sealant). `settleLots` tells the feet of a line apart by its
+ * gutters, but a piece may belong to two of them (one corner has no caps of its own), and what depends on a size not chosen was in no line at all
+ * (`countable`: it comes with the choice). So a part of the job is counted here whole: what its lines had, and what the choice alone made more or less in
+ * the drawing (`now` − `then`). Where a person said something of it — an extra, a quantity, a line deleted — `settleLots` keeps to that.
+ */
+function withPieces(lines: readonly { id: string; source?: unknown }[], was: readonly Ours[], m: { id: string; lines: Ours[]; d: Drawing; signed?: Drawing; drawing: DrawingCount; count: (d: Drawing) => DrawingCount }, memo: LotMemo): typeof lines {
+  const live = was.filter((l) => !l.source.gone);
+  const waited = live.filter(waitedForChoice);
+  const feet = waited.filter((l) => isStock(l.source.key));
+  let before = m.signed;
+  if (!before) {
+    // the snapshot is not on the phone: the drawing now with open what the lines say was
+    const words = new Map<string, Set<string>>();
+    for (const l of waited) for (const e of l.source.els ?? []) words.set(e, new Set([...(words.get(e) ?? []), ...openInSize(/\|size=([^|]*)/.exec(l.source.key)?.[1]), ...(/\|color=TBD(\||$)/.test(l.source.key) ? ["color"] : [])]));
+    const open = <A extends { tbd?: string }>(id: string, a: A): A => (words.has(id) ? { ...a, tbd: openWord([...words.get(id)!]) } : a);
+    before = { ...m.d, runs: m.d.runs.map((r) => ({ ...r, attrs: open(r.id, r.attrs) })), downspouts: m.d.downspouts.map((x) => open(x.id, x)) };
+  }
+  // the gutters whose own feet the client did not take, or a person deleted: nothing comes for them
+  const not = [...feet.filter((l) => l.optional).flatMap((l) => l.source.els ?? []), ...memo.gone.filter((x) => isStock(x.k)).flatMap((x) => x.e)];
+  const now = m.drawing.without(not), then = m.count(before).without(not);
+  const kinds = new Map<string, Ours[]>();
+  for (const n of m.lines) if (!isStock(n.source.key)) kinds.set(kindOfKey(n.source.key), [...(kinds.get(kindOfKey(n.source.key)) ?? []), n]);
+  let out = [...lines] as Ours[];
+  const mine = (l: Ours) => ofMeasurement(l, m.id) && !l.source.gone;
+  for (const [kind, of] of kinds) {
+    const its = live.filter((l) => kindOfKey(l.source.key) === kind), its0 = its.filter(waitedForChoice);
+    const open = [...then.keys()].filter((k) => openKey(k) && kindOfKey(k) === kind);
+    if (its.some((l) => l.optional) || its0.some((l) => handChanges(l).qty) || open.some((k) => !its0.some((l) => l.source.key === k)) || its0.some((l) => !open.includes(l.source.key))) continue;
+    const sum = (ls: readonly Ours[], key: string) => ls.filter((l) => l.source.key === key).reduce((q, l) => q.plus(l.source.qty), dec(0));
+    for (const n of of) {
+      const key = n.source.key;
+      const had = sum(its, key), more = dec(now.get(key) ?? 0).minus(dec(then.get(key) ?? 0));
+      // a person took this part out: it stays out
+      if (openKey(key) || memo.is(key) || (had.isZero() && then.has(key))) continue;
+      const by = had.plus(more).minus(sum(out.filter(mine), key));
+      if (by.isZero()) continue;
+      const i = out.findIndex((l) => mine(l) && l.source.key === key);
+      const plus = (q: Parameters<typeof dec>[0]) => { const x = dec(q).plus(by); return billQty((x.lt(0) ? dec(0) : x).toString(), n.unit); };
+      if (i >= 0) out[i] = { ...out[i]!, quantity: plus(out[i]!.quantity), source: { ...out[i]!.source, qty: plus(out[i]!.source.qty) } };
+      else if (by.gt(0)) out.push({ ...n, id: `late:${m.id}:${key}`, quantity: plus(0), source: { ...n.source, qty: plus(0) } });
+    }
+    // counted whole: what still says «not chosen» of a gutter that is chosen is these very pieces
+    out = out.filter((l) => !(mine(l) && kindOfKey(l.source.key) === kind && waitedForChoice(l) && !now.has(l.source.key)));
+  }
+  return out;
+}
+const isStock = (key: string) => isPart(key, "gutter", "downspout");

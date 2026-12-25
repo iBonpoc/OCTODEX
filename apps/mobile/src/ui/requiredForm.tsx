@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { AccessibilityInfo, Platform, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { motion, radius, size, space } from "@octo/design-tokens";
+import { component, motion, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "./haptics";
 import { Icon, T } from "./primitives";
@@ -264,7 +264,8 @@ export function Anchored({ field, children, label, frame = true }: { field: Fiel
         </T>
       ) : null}
       {/* the frame of a wrong field is `status.bad.text` (Р10 п.2; ≥ 3:1, #3760), as on a text field */}
-      <View style={{ borderRadius: radius.field, borderWidth: field.error && frame ? 1 : 0, borderColor: c.status.bad.text }}>
+      {/* #5314: its outer edge is the column's, as every field's (approved para-1); a hair of a gap inside — it never touches the tiles' own borders */}
+      <View style={{ borderRadius: radius.field, borderColor: c.status.bad.text, ...(field.error && frame ? { borderWidth: component.hairline, padding: space[1] } : null) }}>
         <RequiredCtx.Provider value={!!field.required}>{children}</RequiredCtx.Provider>
       </View>
       <FieldError text={field.error} testID={`${field.testID}-error`} />

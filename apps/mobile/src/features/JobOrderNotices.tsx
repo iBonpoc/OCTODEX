@@ -2,14 +2,23 @@
  * What the drafts of a job do not say by themselves (docs/specs/90 §3.9, #5318 PR 90-2; rule 33: what is wrong, what to do, a button
  * there). The list of materials shows all of them; a draft — the ones about itself (its lines say theirs under the line).
  */
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n } from "@/i18n";
 import type { JobOrderPlan } from "@/features/jobOrderPlan";
 import { rowName, rowNoColor, type MaterialsBlock } from "@/features/jobMaterialsView";
+import { modulePurchaseHold } from "@/modules/registry";
 import { Banner } from "@/ui/banner";
 import { useDraftToast } from "@/features/useDraftToast";
+
+/** #5314: something in the job's drawing is not chosen (a colour) — nothing of it is ordered; what, and the way to choose it */
+export function OrderHold({ job, testID }: { job: Job; testID: string }) {
+  const { db } = useStore();
+  const { t } = useI18n();
+  const hold = modulePurchaseHold(db, job.id);
+  return hold ? <Banner tone="info" testID={testID} title={t(hold.titleKey, { what: hold.what(t) })} hint={t("po.holdHint")} action={{ label: t("po.holdChoose"), onPress: () => router.push(hold.href as Href) }} /> : null;
+}
 
 export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: JobOrderPlan; block: MaterialsBlock | null; onRow: (key: string) => void }) {
   const store = useStore();
@@ -22,6 +31,7 @@ export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: J
     : { label: t("stock90.openJob"), onPress: () => router.push(`/job/${job.id}`) };
   if (block === "job_closed") return <Banner tone="info" testID="mat-job-closed" title={t("stock90.closed")} hint={t("stock90.closedHint")} />;
   if (block === "need_unknown") return <Banner tone="warn" testID="mat-unknown" title={t("stock90.unknown")} hint={t("stock90.unknownHint")} action={toEstimate} />;
+  if (block === "not_chosen") return <OrderHold job={job} testID="mat-hold" />;
   const waits = plan.rows.filter((r) => !r.ready && !r.skipped);
   // #5318: an approved change order and the drawing do not agree, nobody said which counts
   const two = plan.rows.filter((r) => r.two && !r.two.by && !r.skipped);

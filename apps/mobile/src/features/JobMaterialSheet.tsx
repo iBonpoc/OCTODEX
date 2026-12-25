@@ -11,7 +11,7 @@ import { useStore } from "@/data/store";
 import type { Job } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { QtyField, useWrongNumbers } from "@/features/fields";
-import { orderAfter, rowChoice, rowName, rowNoColor, type RowChoice } from "@/features/jobMaterialsView";
+import { materialForm, openChoice, rowName, rowNoColor, type RowChoice } from "@/features/jobMaterialsView";
 import type { JobMaterialRow } from "@/features/jobMaterials";
 import { Banner } from "@/ui/banner";
 import { ChoiceList } from "@/ui/choiceList";
@@ -38,10 +38,11 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
   const { db } = store;
   const { t } = useI18n();
   const toast = useDraftToast();
-  const savedChoice = rowChoice(row);
+  const savedChoice = openChoice(row);
   const savedOwn = row.decision?.ownQty && Number(row.decision.ownQty) > 0 ? row.decision.ownQty : "";
   const [choice, setChoice] = useState<RowChoice>(savedChoice);
   const [own, setOwn] = useState(savedOwn);
+  const [touched, setTouched] = useState(false);
   const [earlier, setEarlier] = useState("");
   const [asked, setAsked] = useState<string | null>(null);
   // opened again: as it is kept now
@@ -49,6 +50,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
     if (!visible) return;
     setChoice(savedChoice);
     setOwn(savedOwn);
+    setTouched(false);
     setEarlier("");
     setAsked(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,7 +70,8 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
   const unit = row.item.unit;
   const what = { catalogItemId: row.item.id, ...(row.variant ? { variant: row.variant } : {}) };
   const over = choice === "own" && Number(own) > Number(row.need);
-  const dirty = visible && !readOnly && (choice !== savedChoice || (choice === "own" && own !== savedOwn));
+  const now = materialForm(row, choice, own, touched);
+  const dirty = visible && !readOnly && now.dirty;
   const refused = (reason: string) =>
     toast.show(t(reason === "too_many" ? "stock90.tooMany" : reason === "bad_quantity" ? "stock90.onlyNeed" : reason === "not_needed" ? "stock90.notNeeded" : "stock90.cannot", { n: row.need, unit }), undefined, "keep");
   const save = () => {
@@ -125,7 +128,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
             <RowView style={{ justifyContent: "space-between" }}>
               <T v="heading">{t("stock90.toOrder")}</T>
               <View testID="mat-order">
-                <T v="title" tabular>{`${orderAfter(row, choice, own)} ${unit}`}</T>
+                <T v="title" tabular>{`${now.order} ${unit}`}</T>
               </View>
             </RowView>
           ) : null}
@@ -174,7 +177,10 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
             testID="mat-choice"
             label={t("stock90.whatToDo")}
             value={choice}
-            onChange={(k) => setChoice(k)}
+            onChange={(k) => {
+              setTouched(true);
+              setChoice(k);
+            }}
             items={[
               { key: "order", title: t("stock90.choice.order") },
               { key: "own", title: t("stock90.choice.own"), subtitle: t("stock90.choice.ownSub") },

@@ -50,6 +50,26 @@ exports.run = async (h) => {
   const busy = new Set((raw.db.purchaseOrders || []).map((o) => o.jobId));
   const job = raw.db.jobs.find((j) => !busy.has(j.id) && j.status !== "done") || raw.db.jobs.find((j) => !busy.has(j.id));
   raw.db.jobs = raw.db.jobs.map((j) => (j.id === job.id ? { ...j, estimateId: est.id } : j));
+  // #5314: a colour not chosen — no order: the button says what to choose and leads there
+  const open = JSON.parse(JSON.stringify(raw));
+  for (const x of open.db.moduleData.gutters.elements) if (x.measurementId === "gm-demo-1" && x.kind === "run") Object.assign(x.attrs, { tbd: "color", tbdWork: `color=${x.attrs.color}`, color: "TBD" });
+  await h.seed("octo.db.v5", open);
+  await h.go(`/job/${job.id}`);
+  await objSection(p, "job-screen", "money");
+  await tid("job-orders-hold").waitFor({ timeout: 5000 });
+  await h.shot("order-hold");
+  await tid("job-orders-make").locator('[role="button"]').first().click();
+  await p.getByText(/^Чтобы заказать, выберите: /).locator("visible=true").first().waitFor({ timeout: 5000 });
+  await tid("open-sheet").waitFor({ timeout: 8000 });
+  h.expect(!((await h.db()).purchaseOrders || []).some((o) => o.jobId === job.id), "nothing ordered while the colour is open");
+  // …and the list of materials says the same: what is not chosen and the way to choose, no «Сделать заказы»
+  await h.go(`/job/plan?jobId=${job.id}`);
+  await tid("mat-hold").waitFor({ timeout: 6000 });
+  h.expect(!(await p.getByTestId("mat-make").count()), "no order from the list either");
+  await h.shot("plan-hold");
+  await tid("mat-hold-action").click();
+  await tid("open-sheet").waitFor({ timeout: 8000 });
+
   await h.seed("octo.db.v5", raw);
   await h.go(`/job/${job.id}`);
   await objSection(p, "job-screen", "money");

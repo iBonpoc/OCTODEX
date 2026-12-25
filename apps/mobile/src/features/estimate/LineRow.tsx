@@ -15,7 +15,7 @@ import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { FieldError, useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { Divider, RowView } from "@/ui/surfaces";
-import { lineMarks } from "@/features/estimateDoc";
+import { lineMarks, lineOpen } from "@/features/estimateDoc";
 import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
@@ -225,7 +225,8 @@ function LineRowView(p: LineRowProps) {
   const spend = hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen });
   // #4403: the problems of the line — a chip with the word on the folded row too (no figure of the cost, DS §8.3)
   const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen });
-  const noPriceNow = probs.includes("noPrice");
+  const waits = lineOpen(l); // #5314: not chosen — no sum, no «× $0.00», whatever stands in the price
+  const noPriceNow = probs.includes("noPrice") || waits;
   const noCostNow = probs.includes("noCost");
   // the line over the buttons opened this one: «Далее» walks on to what is left to fill, until the line closes
   const [walked, setWalked] = useState(false);

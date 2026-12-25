@@ -60,7 +60,7 @@ import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
 import { hasAddress } from "@/features/addressLine";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
-import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
+import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize, unsummed } from "@/features/estimateDoc";
 import { companyTax, salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
@@ -126,7 +126,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -318,7 +318,7 @@ const isOpenLeadStatus = (s: LeadStatus) => s !== "won" && s !== "lost" && s !==
 
 /** #5318: why the drafts are left as they are: not the office; an older server; the need cannot be told now (the estimate has no chosen
  *  option, a module's data is not here); the job is done */
-export type DraftsRefusal = "role" | "old_server" | "need_unknown" | "job_closed";
+export type DraftsRefusal = "role" | "old_server" | "need_unknown" | "job_closed" | "not_chosen";
 interface StoreCtx {
   db: DB;
   mode: Mode;
@@ -1187,7 +1187,7 @@ export function StoreProvider({
     const sentBefore = sentSeq.current;
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
-      const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId), dbRef.current);
+      const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId, staleRole.current?.key === cacheKeyRef.current ? undefined : dbRef.current.moduleData), dbRef.current);
       // signed out, another company or the device wiped while it loaded: the answer is not for this store (19 §6.12)
       if (stale(gen) || modeRef.current !== "cloud" || cacheKeyRef.current !== cloudCacheKey(company.companyId, auth.userId)) return;
       // #1633 A2: read with the role before (it changed meanwhile) — not this role's truth
@@ -1936,7 +1936,8 @@ export function StoreProvider({
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
     (id: ID, seen: ID): Promise<PublishLink> =>
-      publishFlow({
+      // #5314: no live link to an estimate whose price waits for a choice (the sheet shows why, in place of the ways to send)
+      dbRef.current.estimates.some((e) => e.id === id && unsummed(e)) ? Promise.resolve({ ok: false, reason: "server" }) : publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
         localToken: () => {
@@ -2644,7 +2645,12 @@ export function StoreProvider({
       },
     };
   };
-  const orderPlan = (jobId: ID, how: Pick<PlanOptions, "noNew" | "move"> = {}): JobOrderPlan => planJobOrders(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), { ...planOptions(), ...how });
+  /** what a job's needs are counted from, everywhere the same (#5314): the estimate with what was chosen after it was written, and the modules' lines by it */
+  const needOf = (jobId: ID): [DB, ID, ReturnType<typeof modulePurchaseLines>] => {
+    const d = withPurchaseEstimate(dbRef.current, jobId);
+    return [d, jobId, modulePurchaseLines(d, jobId)];
+  };
+  const orderPlan = (jobId: ID, how: Pick<PlanOptions, "noNew" | "move"> = {}): JobOrderPlan => planJobOrders(...needOf(jobId), { ...planOptions(), ...how });
   /** the plan on the phone and to the server: new drafts, then the ones there are (the cancelled last) */
   const applyPlan = (jobId: ID, plan: JobOrderPlan): { made: ID[]; undos: Undo[] } => {
     const d0 = dbRef.current;
@@ -2670,7 +2676,9 @@ export function StoreProvider({
     if (!canEditOrders(role)) return "role";
     if (d.purchaseOrdersLegacy) return "old_server";
     if (d.jobs.find((j) => j.id === jobId)?.status === "done") return "job_closed";
-    return needsKnown(d, jobId) && modulePurchaseKnown(d, jobId, modeRef.current === "cloud") ? null : "need_unknown";
+    if (!needsKnown(d, jobId) || !modulePurchaseKnown(d, jobId, modeRef.current === "cloud")) return "need_unknown";
+    // #5314: something in the drawing is not chosen — no order (the screens say what and lead to the choice)
+    return modulePurchaseHold(d, jobId) ? "not_chosen" : null;
   };
   const syncJobDrafts: StoreCtx["syncJobDrafts"] = (jobId) => {
     const no = draftsRefused(jobId);
@@ -2705,13 +2713,13 @@ export function StoreProvider({
     return { ok: true, undo };
   };
   /** an order's lines without the runs and the pieces of what is not all ordered here (a person made the number less) */
-  const honest = (o: PurchaseOrder) => (o.jobId ? honestNotes(dbRef.current, o.jobId, modulePurchaseLines(dbRef.current, o.jobId), o.lines, planOptions().words) : o.lines);
+  const honest = (o: PurchaseOrder) => (o.jobId ? honestNotes(...needOf(o.jobId), o.lines, planOptions().words) : o.lines);
   /** …and the open drafts follow it at once (one undo for both) */
-  const decideMaterial = (jobId: ID, make: (d: DB) => Decided): { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo } => {
+  const decideMaterial = (jobId: ID, make: (need: ReturnType<typeof needOf>) => Decided): { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo } => {
     const d0 = dbRef.current;
     if (!canEditOrders(role)) return { ok: false, reason: "role" };
     if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
-    const r = writeDecision(jobId, make(d0));
+    const r = writeDecision(jobId, make(needOf(jobId)));
     if (!r.ok || draftsRefused(jobId)) return r;
     const { undos } = applyPlan(jobId, orderPlan(jobId, { noNew: true }));
     return undos.length ? { ok: true, undo: undoTogether([r.undo, ...undos]) } : r;
@@ -3872,6 +3880,8 @@ export function StoreProvider({
         const cur = dbRef.current.estimates.find((e) => e.id === id);
         // #5243: the message went to `seen`; the estimate is another client's by now
         if (seen && cur && !sameClient(dbRef.current, seen, cur.customerId)) return NO_UNDO;
+        // #5314: a price that waits for the client's choice — never sent, sent again or queued, whoever asks (the buttons say why)
+        if (cur && unsummed(cur)) return NO_UNDO;
         const customerId = seen ?? cur?.customerId;
         // a revoked token never comes back (the server refuses it too and makes its own)
         const token = (cur?.linkRevokedAt ? undefined : cur?.token) ?? tk ?? newToken();
@@ -3994,6 +4004,7 @@ export function StoreProvider({
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
+        if (unsummed(e)) return NO_UNDO; // #5314: nothing to sign until the client has chosen
         // on site the client signs on an employee's device: only someone who may sign contracts (server: the same)
         if (a.channel === "on_site" && !canCountersign(dbRef.current, dbRef.current.me)) return NO_UNDO;
         if (a.channel === "on_site") a = { ...a, deviceUserId: dbRef.current.me };
@@ -4444,12 +4455,12 @@ export function StoreProvider({
           if (plan.elsewhere.some((x) => x.lineId === lineId)) return { ok: false, reason: "not_behind" };
           return { ok: true, undo: undoTogether(applyPlan(jobId, plan).undos) };
         }
-        const r = settledLine(dbRef.current, jobId, modulePurchaseLines(dbRef.current, jobId), planOptions(), orderId, lineId, how);
+        const r = settledLine(...needOf(jobId), planOptions(), orderId, lineId, how);
         return r ? { ok: true, undo: putOrder(r.order, r.removed, { jobId }) } : { ok: false, reason: "not_behind" };
       },
-      answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (d) => answerEarlier(d, jobId, modulePurchaseLines(d, jobId), what, qty)),
-      answerNeed: (jobId, what, by) => decideMaterial(jobId, (d) => answerNeed(d, jobId, modulePurchaseLines(d, jobId), what, by)),
-      setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (d) => decide(d, jobId, modulePurchaseLines(d, jobId), what, decision)),
+      answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (n) => answerEarlier(...n, what, qty)),
+      answerNeed: (jobId, what, by) => decideMaterial(jobId, (n) => answerNeed(...n, what, by)),
+      setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (n) => decide(...n, what, decision)),
       savePurchaseOrder: (form, basket) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
@@ -4475,10 +4486,10 @@ export function StoreProvider({
         // spec 90 §3.1: the basket in a draft is «do not order» — else the next «Order» would bring the line back
         const jobId = o.jobId;
         const dropped = basket?.length && prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && !d0.jobMaterialsLegacy && !draftsRefused(jobId)
-          ? droppedNeeds(d0, jobId, modulePurchaseLines(d0, jobId), prev, o) : [];
+          ? droppedNeeds(...needOf(jobId), prev, o) : [];
         const undos = [putOrder({ ...o, lines: honest(o).map((l, i) => ({ ...l, position: i })) }, removed)];
         for (const what of dropped) {
-          const r = writeDecision(jobId!, decide(dbRef.current, jobId!, modulePurchaseLines(dbRef.current, jobId!), what, { skipped: true }));
+          const r = writeDecision(jobId!, decide(...needOf(jobId!), what, { skipped: true }));
           if (r.ok) undos.push(r.undo);
         }
         return undos.length > 1 ? undoTogether(undos) : undos[0]!;
@@ -4724,6 +4735,8 @@ export function StoreProvider({
       signEstimate: (id, path, seen, shown) =>
         // #5243: another client's by now — the one who signed is not under it
         (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
+        // #5314: nothing to sign until the client has chosen
+        dbRef.current.estimates.some((x) => x.id === id && unsummed(x)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",

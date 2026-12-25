@@ -71,7 +71,7 @@ export default function JobMaterials() {
     ];
     const extraStatus = !r.ready
       ? { status: "warn" as const, label: t("stock90.checkShort") }
-      : r.two && !r.two.by && !r.skipped
+      : r.two && !r.two.by && !r.skipped && !readOnly
         ? { status: "warn" as const, label: t("stock90.twoShort") }
       : behind
         ? { status: "warn" as const, label: behind.now === "0" ? t("stock90.behindNone", { qty: `${behind.qty}` }) : t("stock90.behindShort", { qty: `${behind.qty}`, now: `${behind.now}` }) }

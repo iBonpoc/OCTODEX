@@ -30,7 +30,7 @@ vi.mock("@/cloud/client", () => ({
 import { applyOp, type Op } from "../src/cloud/ops";
 import { registerModule, keepModuleData, loadModuleData } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
-import { dropElement, dropMeasurement, elementFromRow, gutterData, guttersOps, K, loadGutters, measurementOf, putElement, putMeasurement, replayGutters, withGutterData } from "../src/modules/gutters/data";
+import { type GutterData, dropElement, dropMeasurement, elementFromRow, gutterData, guttersOps, K, loadGutters, measurementOf, putElement, putMeasurement, replayGutters, withGutterData } from "../src/modules/gutters/data";
 import { makeSeed } from "../src/data/seed";
 import type { ElementRow, MeasurementRow } from "../src/modules/gutters/canvas/model";
 import { markUndo } from "../src/data/undo";
@@ -110,6 +110,24 @@ describe("unit:gutterData — the drawing an estimate was made from (#5318)", ()
     const g = await loadGutters(read(byId));
     expect(byId.mock.calls).toEqual([["gutter_measurement_revisions", expect.any(String), ["r1"]]]);
     expect(g.revisions).toEqual([{ id: "r1", measurementId: "m1", elements: [E], parts: row.parts }]);
+  });
+  it("only this read fails: the drawings are new, the phone's snapshots stay; one the phone has is never read again", async () => {
+    const had = { measurements: [M], elements: [], revisions: [{ id: "r1", measurementId: "m1", elements: [E], parts: row.parts }] };
+    const live = async (table: string) => (table === "gutter_measurements" ? [{ id: "m9", status: "draft" }] : []);
+    const src = (...ids: string[]) => ids.map((revisionId) => ({ module: "gutters", revisionId }));
+    const mods = { gutters: { enabled: true, settings: {}, rowVersion: 1 } };
+    const load = async (byId: (t: string, c: string, ids: readonly string[]) => Promise<Record<string, unknown>[]>, ...ids: string[]) =>
+      (await loadModuleData(mods, { live, byId, sources: src(...ids) }, { gutters: had })).gutters as GutterData;
+    const down = await load(async () => Promise.reject(new Error("down")), "r1", "r2");
+    expect([down.measurements.map((m) => m.id), down.revisions!.map((r) => r.id)]).toEqual([["m9"], ["r1"]]);
+    const byId = vi.fn(async () => [{ ...row, id: "r2" }]);
+    expect((await load(byId, "r1", "r2")).revisions!.map((r) => r.id)).toEqual(["r1", "r2"]);
+    expect(byId.mock.calls).toEqual([["gutter_measurement_revisions", expect.any(String), ["r2"]]]);
+    byId.mockClear();
+    expect((await load(byId, "r1")).revisions).toEqual(had.revisions);
+    expect(byId).not.toHaveBeenCalled();
+    // of a job that is finished: not kept for ever
+    expect((await load(byId)).revisions).toBeUndefined();
   });
   it("the one this phone made waits in the queue: laid over what is read", () => {
     const g = replayGutters({ measurements: [M], elements: [] }, { kind: K.rAdd, payload: { r: { id: "r1", measurementId: "m1", elements: [E], parts: row.parts } } }) as { revisions: { id: string }[] };

@@ -4,16 +4,17 @@
  */
 import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
 import type { DB, ID, Job, PurchaseOrderLine } from "@/data/types";
-import { modulePurchaseKnown } from "@/modules/registry";
+import { modulePurchaseHold, modulePurchaseKnown } from "@/modules/registry";
 import { lineKey, supplierOf, type JobMaterialRow } from "./jobMaterials";
 import { linePack, needPackSize, variantAsk } from "./purchaseOrders";
 import { needsKnown } from "./jobOrderPlan";
 
 /** why the drafts of the job are left as they are now (the store says the same: DraftsRefusal) */
-export type MaterialsBlock = "job_closed" | "need_unknown";
+export type MaterialsBlock = "job_closed" | "need_unknown" | "not_chosen";
 export function materialsBlock(db: DB, job: Job, cloud: boolean): MaterialsBlock | null {
   if (job.status === "done") return "job_closed";
-  return needsKnown(db, job.id) && modulePurchaseKnown(db, job.id, cloud) ? null : "need_unknown";
+  if (!needsKnown(db, job.id) || !modulePurchaseKnown(db, job.id, cloud)) return "need_unknown";
+  return modulePurchaseHold(db, job.id) ? "not_chosen" : null;
 }
 
 /** as the order's line is named (draftsForJob) */
@@ -28,6 +29,21 @@ export const rowChoice = (r: Pick<JobMaterialRow, "skipped" | "dropped" | "decis
 export function orderAfter(r: JobMaterialRow, choice: RowChoice, own: string): string {
   const mine = choice === "own" && /^\d+(\.\d+)?$/.test(own) ? own : "0";
   return orderNeed({ need: r.need, own: mine, skipped: choice === "skip", ordered: [{ qty: r.ordered, packSize: "1" }], packSize: needPackSize({ item: r.item, ...(r.variant ? { variant: r.variant } : {}), qty: r.need }) }).order;
+}
+
+/**
+ * The window of a material (#5318). «Do not order» was about what was to order then; more is needed now — that is to be ordered, so the window
+ * opens on «Order» with that number, and «do not order» can be said again. `touched` — a person picked something in it.
+ */
+export const openChoice = (r: Pick<JobMaterialRow, "skipped" | "dropped" | "decision" | "order">): RowChoice => {
+  const c = rowChoice(r);
+  return c === "skip" && Number(r.order) > 0 ? (Number(r.decision?.ownQty ?? "0") > 0 ? "own" : "order") : c;
+};
+export function materialForm(r: JobMaterialRow, choice: RowChoice, own: string, touched: boolean): { dirty: boolean; order: string } {
+  const was = openChoice(r), wasOwn = Number(r.decision?.ownQty ?? "0") > 0 ? r.decision!.ownQty : "";
+  const again = touched && was !== rowChoice(r);
+  const dirty = choice !== was || (choice === "own" && own !== wasOwn) || again;
+  return { dirty, order: dirty ? orderAfter(r, choice, own) : r.order };
 }
 
 /** the material of the job a line of an order is of */

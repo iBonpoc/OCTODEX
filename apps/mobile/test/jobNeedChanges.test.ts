@@ -13,32 +13,36 @@ import { newLine } from "../src/features/estimateDoc";
 import { toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
 import { answerNeed, decide, jobMaterialRows, type Decided } from "../src/features/jobMaterials";
 import { decisionsOf, jobMaterialFromRow, jobMaterialToRow } from "../src/features/jobMaterialRecord";
+import { materialForm, openChoice } from "../src/features/jobMaterialsView";
 import { planJobOrders, type JobOrderPlan } from "../src/features/jobOrderPlan";
 import { honestNotes } from "../src/features/purchaseOrders";
 import { fromElements } from "../src/modules/gutters/canvas/model";
-import { linesFromParts } from "../src/modules/gutters/estimate";
+import { toStored } from "../src/modules/gutters/canvas/undecided";
+import { countOfDrawing } from "../src/modules/gutters/drawingCount";
+import { linesFromParts, resyncAll } from "../src/modules/gutters/estimate";
 import { toMeasurement } from "../src/modules/gutters/geometry";
 import { matchKey, missingItems, partName } from "../src/modules/gutters/prices";
-import { gutterPurchaseLines } from "../src/modules/gutters/purchase";
+import { chosenEstimate, gutterPurchaseLines } from "../src/modules/gutters/purchase";
 import { readRules, rulesOfVersion } from "../src/modules/gutters/settings";
 import { tFor } from "../src/i18n/translate";
 
 const en = tFor("en");
 /** runs one after another round outside corners, a downspout on the first */
-type Draw = { runs: number[]; color?: string; colors?: string[]; ds?: number };
-const elementsOf = ({ runs, colors, ds = 1 }: Draw, id = "m1") => {
+/** `tbd` — what is not chosen of each run (#5314), `dsTbd` — of the downspouts */
+type Draw = { runs: number[]; color?: string; colors?: string[]; sizes?: string[]; tbd?: (string | undefined)[]; ds?: number; dsSize?: string; dsTbd?: string };
+const elementsOf = ({ runs, colors, sizes, tbd, ds = 1, dsSize = "2x3", dsTbd }: Draw, id = "m1") => {
   let x = 0, y = 0;
   const rs = runs.map((ft, i) => {
     const a = [x, y];
     if (i % 2) y += ft * 12; else x += ft * 12;
-    return { id: `${id}r${i}`, measurementId: id, kind: "run", geom: { a, b: [x, y] }, attrs: { story: 1, finish: "painted", color: colors?.[i] ?? "white" } };
+    return { id: `${id}r${i}`, measurementId: id, kind: "run", geom: { a, b: [x, y] }, attrs: toStored({ story: 1, finish: "painted", color: colors?.[i] ?? "white", ...(sizes?.[i] ? { size: sizes[i] } : {}), ...(tbd?.[i] ? { tbd: tbd[i], size: sizes?.[i] ?? "5" } : {}) }) };
   });
-  return [...rs, ...Array.from({ length: ds }, (_, i) => ({ id: `${id}d${i}`, measurementId: id, kind: "downspout", geom: { runId: `${id}r0`, atIn: 24 + i * 60 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", finish: "painted", color: "white", bottom: { kind: "none" } } }))] as never[];
+  return [...rs, ...Array.from({ length: ds }, (_, i) => ({ id: `${id}d${i}`, measurementId: id, kind: "downspout", geom: { runId: `${id}r0`, atIn: 24 + i * 60 }, attrs: toStored({ shape: "rect", size: dsSize, dsStyle: "plain", material: "aluminum", finish: "painted", color: "white", bottom: { kind: "none" }, ...(dsTbd ? { tbd: dsTbd } : {}) }) }))] as never[];
 };
 const partsOf = (d: Draw, id = "m1") => computeGutterParts(toMeasurement(fromElements(elementsOf(d, id)), { method: readRules(undefined).corner }), rulesOfVersion(undefined, undefined)).parts;
 const billed = (d: Draw) => partsOf(d).filter((p) => p.kind !== "labor" && p.use !== "purchase");
 const START: Draw = { runs: [34, 22] };
-const catalog: CatalogItem[] = missingItems("co", [START, { runs: [34, 22, 10], ds: 2, colors: ["white", "brown", "white"] }].flatMap(billed).filter((p, i, a) => a.findIndex((q) => matchKey(q) === matchKey(p)) === i).map((part) => ({ key: matchKey(part), part })), [], (p) => partName(en, p))
+const catalog: CatalogItem[] = missingItems("co", [START, { runs: [34, 22, 10], ds: 2, colors: ["white", "brown", "white"] }, { runs: [34, 22], sizes: ["6", "6"], dsSize: "3x4" }].flatMap(billed).filter((p, i, a) => a.findIndex((q) => matchKey(q) === matchKey(p)) === i).map((part) => ({ key: matchKey(part), part })), [], (p) => partName(en, p))
   .map((c) => ({ ...c, priceCents: 100, supplierId: "s1" }));
 const itemOfPart = (part: string) => catalog.find((c) => c.attributes?.part === part)!;
 const GUTTER = itemOfPart("gutter"), HANGER = itemOfPart("hanger"), CAP = itemOfPart("end_cap");
@@ -62,7 +66,9 @@ function company(signed: Draw = START, over: { drawn?: Draw; lines?: Line[]; ele
 const drawnAll = (db: DB, elements: unknown[]): DB => ({ ...db, moduleData: { ...db.moduleData, gutters: { ...(db.moduleData!.gutters as object), elements } } }) as DB;
 const drawn = (db: DB, d: Draw): DB => drawnAll(db, elementsOf(d));
 const mod = (db: DB) => gutterPurchaseLines(db.jobs[0]!, db, db.moduleData?.gutters);
-const rows = (db: DB) => jobMaterialRows(db, "jM", mod(db));
+/** as the store reads the job for its order (withPurchaseEstimate) */
+const read = (db: DB): DB => ({ ...db, estimates: db.estimates.map((e) => chosenEstimate(db.jobs[0]!, db, e)) });
+const rows = (db0: DB) => { const db = read(db0); return jobMaterialRows(db, "jM", mod(db)); };
 const row = (db: DB, it: CatalogItem = GUTTER, color?: string) => rows(db).find((r) => r.item.id === it.id && (!color || r.variant?.value === color));
 const need = (db: DB, it: CatalogItem = GUTTER, color?: string) => Number(row(db, it, color)?.need ?? 0);
 const partQty = (d: Draw, it: CatalogItem) => lineOf(d).filter((l) => l.catalogItemId === it.id).reduce((a, l) => a + Number(l.quantity), 0);
@@ -70,7 +76,7 @@ const cl = (it: CatalogItem, quantity: string, over: Partial<ChangeOrderLine> = 
 const co = (lines: ChangeOrderLine[], status: ChangeOrder["status"] = "approved", over: Partial<ChangeOrder> = {}): ChangeOrder => ({ id: `co${n++}`, jobId: "jM", lines, amountCents: 1, taxCents: 0, status, ...over });
 const agreed = (db: DB, ...cos: ChangeOrder[]): DB => ({ ...db, changeOrders: [...(db.changeOrders ?? []), ...cos] });
 const O = { withCosts: false, newId: () => `new-${n++}` };
-const plan = (db: DB) => planJobOrders(db, "jM", mod(db), O);
+const plan = (db: DB) => planJobOrders(read(db), "jM", mod(db), O);
 const apply = (db: DB, p: JobOrderPlan): DB => {
   const by = new Map(p.change.map((c) => [c.order.id, c.order]));
   const made = p.make.map((g) => ({ id: O.newId(), jobId: "jM", status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, createdAt: "t", ...(g.supplierId ? { supplierId: g.supplierId } : {}), lines: g.lines.map((l, i) => ({ ...l, id: O.newId(), position: i })) }) as PurchaseOrder);
@@ -84,8 +90,8 @@ const put = (db: DB, d: Decided): DB => {
   return { ...db, jobMaterials: [...db.jobMaterials!.filter((m) => !gone.has(m.id)), ...(d.save ? [d.save] : [])] };
 };
 const what = (db: DB, it: CatalogItem = GUTTER) => { const r = row(db, it)!; return { catalogItemId: it.id, ...(r.variant ? { variant: r.variant } : {}) }; };
-const own = (db: DB, q: string) => put(db, decide(db, "jM", mod(db), what(db), { ownQty: q }));
-const pick = (db: DB, by: "order" | "measured", it: CatalogItem = GUTTER) => put(db, answerNeed(db, "jM", mod(db), what(db, it), by));
+const own = (db: DB, q: string) => put(db, decide(read(db), "jM", mod(db), what(db), { ownQty: q }));
+const pick = (db: DB, by: "order" | "measured", it: CatalogItem = GUTTER) => put(db, answerNeed(read(db), "jM", mod(db), what(db, it), by));
 const orderLines = (db: DB, it: CatalogItem = GUTTER) => (db.purchaseOrders ?? []).filter((o) => o.status !== "cancelled").flatMap((o) => o.lines.filter((l) => l.catalogItemId === it.id));
 
 /** as the walk saw it: 34′ + 22′ and the corner */
@@ -318,6 +324,13 @@ describe("unit:jobNeedChanges — against the drawing that was signed", () => {
     const cancelled = { ...skip, purchaseOrders: skip.purchaseOrders!.map((o) => ({ ...o, status: "cancelled" as const })) };
     expect(row(cancelled)).toMatchObject({ order: String(BASE), dropped: "20" });
     expect(row(put(skip, decide(skip, "jM", mod(skip), what(skip), { ownQty: "0" })))).toMatchObject({ order: "20", dropped: "0" });
+    // the window after «+5»: what is to order now is said, not «0»; «do not order» again is a change and is kept, «order» takes both back
+    const five = agreed(skip, co([cl(GUTTER, "5")])), r5 = row(five)!;
+    expect([openChoice(r5), materialForm(r5, "order", "", false)]).toEqual(["order", { dirty: false, order: "5" }]);
+    expect([materialForm(r5, "skip", "", true), materialForm(r5, "order", "", true)]).toEqual([{ dirty: true, order: "0" }, { dirty: true, order: "25" }]);
+    expect(row(put(five, decide(five, "jM", mod(five), what(five), { skipped: true })))).toMatchObject({ order: "0", dropped: "25" });
+    // …nothing more is needed: it opens on what was decided
+    expect([openChoice(row(skip)!), materialForm(row(skip)!, "skip", "", false)]).toEqual(["skip", { dirty: false, order: "0" }]);
     // none ordered: the whole material, as before
     const all = put(company(), decide(company(), "jM", mod(company()), what(company()), { skipped: true }));
     expect(row(all)).toMatchObject({ skipped: true, order: "0", over: "0" });
@@ -438,18 +451,30 @@ describe("unit:jobNeedChanges — any chain of them", () => {
   });
 });
 
+/** the estimate as «Смета» writes it: a line of what is not chosen keeps the gutters it is of (#5314) */
+const written = (d: Draw, id = "m1") => resyncAll([], lineOf(d, id), undefined, catalog, undefined, countOfDrawing(fromElements(elementsOf(d, id)), undefined, rulesOfVersion(undefined, undefined))).lines as Line[];
 describe("unit:jobNeedChanges — signed, changed, erased, ordered, came, cancelled in any order", () => {
   it("needed + our own + ordered + came: nothing is lost and nothing is counted twice", () => {
     let seed = 90;
     const rnd = (m: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * m); };
-    for (let run = 0; run < 15; run++) {
-      let db = company(START, { lines: [...lineOf(START), ...lineOf(START, "m2")], elements: [...elementsOf(START), ...elementsOf(START, "m2")] as never[] });
+    for (let run = 0; run < 24; run++) {
+      // two of three were signed with something of the walls not chosen (#5314); it is chosen after a few steps, whatever was drawn meanwhile
+      const open = [0, 1].map(() => [0, 1].map(() => (run % 3 ? [undefined, "color", "size", "size color"][rnd(4)] : undefined)));
+      const draw = (m: number, ft: number, chosen: boolean): Draw => ({ runs: [34, ft], ...(chosen ? {} : { tbd: open[m] }) });
+      let db = company(START, {
+        lines: [...written(draw(0, 22, false)), ...written(draw(1, 22, false), "m2")], elements: [...elementsOf(draw(0, 22, false)), ...elementsOf(draw(1, 22, false), "m2")] as never[],
+        revisions: [rev(draw(0, 22, false)), rev(draw(1, 22, false), "m2")],
+      });
+      const chosenAt = run % 3 ? rnd(4) : -1;
+      let chosen = chosenAt < 0;
       const len: [number, number] = [22, 22];
       let change = 0;
       const log: string[] = [];
-      const redraw = () => { db = drawnAll(db, [...elementsOf({ runs: [34, len[0]] }), ...(len[1] ? elementsOf({ runs: [34, len[1]] }, "m2") : [])]); };
+      const redraw = () => { db = drawnAll(db, [...elementsOf(draw(0, len[0], chosen)), ...(len[1] ? elementsOf(draw(1, len[1], chosen), "m2") : [])]); };
       for (let step = 0; step < 16; step++) {
-        const k = rnd(10);
+        if (step === chosenAt) { chosen = true; redraw(); log.push(`chosen ${JSON.stringify(open)}`); }
+        // nothing is ordered nor decided while something is open: only drawn
+        const k = chosen ? rnd(10) : rnd(2);
         if (k === 0) { len[0] = 2 + rnd(40); redraw(); log.push(`m1 ${len[0]}`); }
         else if (k === 1) { len[1] = rnd(2) ? 0 : 2 + rnd(40); redraw(); log.push(`m2 ${len[1]}`); }
         else if (k === 2) { const q = 1 + rnd(20); change += q; db = agreed(db, co([cl(GUTTER, String(q))])); log.push(`+${q}`); }
@@ -464,8 +489,9 @@ describe("unit:jobNeedChanges — signed, changed, erased, ordered, came, cancel
             log.push(`${status} ${came}`);
           }
         } else if (k === 7) { const q = rnd(Math.floor(need(db)) + 1); if (row(db)) db = own(db, String(q)); log.push(`own ${q}`); }
-        else if (k === 8) { const r = row(db); if (r && Number(r.order) > 0 && Number(r.ordered) > 0) { db = put(db, decide(db, "jM", mod(db), what(db), { skipped: true })); log.push("not more"); } }
+        else if (k === 8) { const r = row(db); if (r && Number(r.order) > 0 && Number(r.ordered) > 0) { db = put(db, decide(read(db), "jM", mod(db), what(db), { skipped: true })); log.push("not more"); } }
         else if (row(db)?.two) { db = pick(db, rnd(2) ? "order" : "measured"); log.push("pick"); }
+        if (!chosen) continue;
         const at = `${run}: ${log.join(" → ")}`;
         const byDrawing = 34 + len[0] + 2 + (len[1] ? 34 + len[1] + 2 : 0), g = byDrawing - 2 * BASE;
         const byOrder = Math.max(0, 2 * BASE + change);
@@ -486,6 +512,62 @@ describe("unit:jobNeedChanges — signed, changed, erased, ordered, came, cancel
         expect(made.purchaseOrders!.filter((o) => o.status === "draft").flatMap((o) => o.lines.filter((l) => l.catalogItemId === GUTTER.id)).reduce((a, l) => a + Number(l.qty), 0), at).toBe(Math.ceil(Number(r.order)));
         expect(plan(made), at).toMatchObject({ change: [], make: [] });
       }
+    }
+  });
+});
+
+describe("unit:jobNeedChanges — signed before the choice, chosen after (#5314)", () => {
+  const all = (db: DB) => rows(db).map((r) => [r.item.name, r.variant?.value, r.need, r.two]);
+  const W: Draw = { runs: [34, 22] };
+  const wait = (tbd: (string | undefined)[], over: Partial<Draw> = {}): Draw => ({ ...W, ...over, tbd });
+  const six: Draw = { ...W, sizes: ["6", "6"] }, halfSix: Draw = { ...W, sizes: ["5", "6"] };
+  const brown: Draw = { ...W, colors: ["brown", "brown"] }, halfBrown: Draw = { ...W, colors: ["white", "brown"] };
+  const CASES: [string, Draw, Draw][] = [
+    ["the colour of every wall: the working one", wait(["color", "color"]), W],
+    ["the colour of every wall: another", wait(["color", "color"]), brown],
+    ["the colour of one wall: another", wait([undefined, "color"]), halfBrown],
+    ["the colour of one wall: as the other's", wait([undefined, "color"]), W],
+    ["the size of every wall: another", wait(["size", "size"]), six],
+    ["the size of every wall: the working one", wait(["size", "size"]), W],
+    ["the size of one wall: another", wait([undefined, "size"]), halfSix],
+    ["the size of one wall: as the other's", wait([undefined, "size"]), W],
+    ["the size and the colour of one wall", wait([undefined, "size color"]), { ...halfSix, colors: ["white", "brown"] }],
+    ["the colour of one, the size of the other", wait(["color", "size"]), { ...halfSix, colors: ["brown", "white"] }],
+    ["the downspout's size and colour", { ...W, dsTbd: "size color" }, { ...W, dsSize: "3x4" }],
+    ["everything", { ...wait(["profile size color", "profile size color"]), dsTbd: "kind size color" }, { ...six, dsSize: "3x4" }],
+  ];
+  const signedOpen = (open: Draw, now: Draw, over: Parameters<typeof company>[1] = {}) => company(open, { drawn: now, lines: written(open), ...over });
+  it("the quantities are those of an estimate that had the choice from the start, and nothing is asked", () => {
+    for (const [name, open, now] of CASES) {
+      const from = company(now, { lines: written(now) });
+      expect(all(signedOpen(open, now)), name).toEqual(all(from));
+      expect(rows(signedOpen(open, now)).some((r) => r.two), name).toBe(false);
+      // the snapshot is not on the phone: the same
+      expect(all(signedOpen(open, now, { revisions: [] })), `${name}, no snapshot`).toEqual(all(from));
+    }
+  });
+  it("…and changed since: longer, a wall more, a wall erased — as if it had been chosen from the start", () => {
+    for (const [name, open, now] of CASES) for (const [what, f] of [
+      ["longer", (d: Draw): Draw => ({ ...d, runs: [34, 32] })],
+      ["more", (d: Draw): Draw => ({ ...d, runs: [34, 22, 10], ds: 2 })],
+      ["erased", (d: Draw): Draw => ({ ...d, runs: [34] })],
+    ] as const) expect(all(signedOpen(open, f(now))), `${name}, ${what}`).toEqual(all(company(now, { lines: written(now), drawn: f(now) })));
+  });
+  it("a part taken out by hand, an extra not taken, a quantity typed: as in the estimate chosen from the start", () => {
+    const of = (l: Line, part: string) => String(l.source?.key).includes(`part=${part}`);
+    const edits: [string, (ls: Line[]) => Line[]][] = [
+      ["no hangers", (ls) => ls.filter((l) => !of(l, "hanger"))],
+      ["the caps are an extra not taken", (ls) => ls.map((l) => (of(l, "end_cap") ? { ...l, optional: true } : l))],
+      ["40 hangers", (ls) => ls.map((l) => (of(l, "hanger") ? { ...l, quantity: "40" } : l))],
+    ];
+    for (const [name, open, now] of CASES.slice(0, 2)) for (const [what, f] of edits)
+      expect(all(signedOpen(open, now, { lines: f(written(open)) })), `${name}: ${what}`).toEqual(all(company(now, { lines: f(written(now)) })));
+  });
+  it("still open: nothing of that wall is in the need, whatever is drawn; the estimate itself is never changed", () => {
+    for (const [name, open] of CASES) {
+      const db = signedOpen(open, open), before = JSON.stringify(db.estimates);
+      expect(rows(db).some((r) => /TBD|~/.test(JSON.stringify([r.key, r.variant]))), name).toBe(false);
+      expect(JSON.stringify(db.estimates), name).toBe(before);
     }
   });
 });
