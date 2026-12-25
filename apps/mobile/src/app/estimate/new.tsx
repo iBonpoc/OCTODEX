@@ -1609,7 +1609,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" />}
       footer={barShown && stepRow ? stepRow : undefined}
     >
-      <RevealOnTick tick={revealTick} target={missing === "client" ? clientRef : linesRef} />
+      <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
       <ClientView visible={clientScreen} estimateId={estimateId} existing={existing} doc={doc} title={title} customer={customer} property={property} leadId={leadOf} onClose={() => setClientScreen(false)} />
       {/* #2363 F33: no line over the estimate that pushes everything down — the header line says «изменена после отправки» */}
       {/* #2381: the phone refused to keep the edits (full storage) — said, with the way out («Готово» saves them) */}

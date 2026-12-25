@@ -120,11 +120,16 @@ exports.run = async (h) => {
   h.expect((await sheetStreet().count()) === 0, "С7: the tech gets no address form");
   h.expect((await p.getByText(/составит офис/).locator("visible=true").count()) === 0, "С7: one message, not two");
   h.expect(/Попросите офис добавить адрес и выезд/.test(await tid("ue-tech-no-address").innerText()), "С7: what to do");
-  // the action stands under the words, not in a column beside them
-  const note = await tid("ue-tech-no-address-icon").boundingBox();
-  const words = await tid("ue-tech-no-address").getByText(/Попросите офис/).boundingBox();
+  // the press brings the words into sight (under the header, above the bottom bar)
+  await has(() => [...document.querySelectorAll('[data-testid="ue-tech-no-address"]')].some((e) => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top >= 0 && r.bottom <= window.innerHeight / 2; }));
+  // the action stands under the words, not in a column beside them (both measured in one frame: the page scrolls)
   const call = tid("ue-tech-call-office");
-  if (await call.count()) h.expect((await call.boundingBox()).y >= words.y + words.height - 1 && words.x > note.x, "С7: the action is under the words");
+  const at = await tid("ue-tech-no-address").evaluate((root) => {
+    const leaf = (re) => [...root.querySelectorAll("*")].find((e) => !e.children.length && re.test(e.textContent)).getBoundingClientRect();
+    const words = leaf(/Попросите офис/), label = leaf(/Позвонить в офис/);
+    return { under: label.top >= words.bottom - 1 };
+  });
+  h.expect(at.under, "С7: the action is under the words");
   h.expect((await call.count()) === 1, "С7: «Позвонить в офис»");
   await h.shot("tech-estimate");
   // the same with an empty address card he has no visit at
