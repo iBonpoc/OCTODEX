@@ -172,7 +172,6 @@
 | `radius.round.count` | 999 |
 | `radius.round.radio` | 999 |
 | `radius.round.done` | 999 |
-| `radius.round.switch` | 999 |
 | `radius.pill` | 999 |
 | `radius.chip` | 999 |
 | `radius.nestMin` | 4 |

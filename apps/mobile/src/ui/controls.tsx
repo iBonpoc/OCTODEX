@@ -34,6 +34,7 @@ import { offsetToShow } from "./segmentedScroll";
  * Off by default — every existing screen behaves as before. Buttons that save are hidden by the screen itself.
  */
 export { ReadOnly, useReadOnly } from "./readOnly";
+import { toggleShape } from "./toggleShape";
 import { useReadOnly } from "./readOnly";
 export { fieldSpec, type FieldType } from "./fieldTypes";
 
@@ -395,6 +396,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   const ro = useReadOnly();
   const reduce = useReducedMotion();
   const { w, h, knob } = component.switch;
+  const shape = toggleShape(component.switch);
   // inside the 1-px edge: (24 − 18) / 2 − 1 = 2 on each side; the knob travels the rest of the width
   const pad = (h - knob) / 2 - 1;
   const travel = w - knob - pad * 2 - 2;
@@ -407,7 +409,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   const track: ViewStyle = {
     width: w,
     height: h,
-    borderRadius: radius.round.switch,
+    borderRadius: shape.track,
     borderWidth: 1,
     borderColor: c.bd,
     // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): off — the light knob `knobOff` on the opaque `trackOff`; on — `onAcc` on `acc`.
@@ -416,7 +418,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
     padding: pad,
     justifyContent: "center",
   };
-  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: radius.round.switch, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
+  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: shape.knob, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
   if (part)
     return (
       <View testID="toggle-part" pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={track}>
