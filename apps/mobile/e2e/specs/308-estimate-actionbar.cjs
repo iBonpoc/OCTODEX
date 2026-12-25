@@ -91,6 +91,7 @@ exports.run = async (h) => {
 
   // review 27.11 (#2935 п.1): $114,311.83 + 8 % tax = $123,456.78, the tax $9,144.95 — neither is cut, on every view
   const totals = require("../estimateTotals.cjs");
+  await totals.companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   const SUM = "$123,456.78";
   const TAX = "$9,144.95";
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
