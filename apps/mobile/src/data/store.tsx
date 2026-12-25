@@ -2386,7 +2386,7 @@ export function StoreProvider({
   /** nothing to take back: the toast just closes */
   const noop = NO_UNDO;
   /** spec 37: an order on the phone and in the queue (header, lines, the lines taken out) */
-  const putOrder = (o0: PurchaseOrder, removedLineIds: ID[], auto?: { jobId: ID; after?: DraftChange["after"] }): Undo => {
+  const putOrder = (o0: PurchaseOrder, removedLineIds: ID[], auto?: { jobId: ID; after?: DraftChange["after"] }, send?: true): Undo => {
     // the server moves row_version by one per save (a new order: the insert, then the update → 2) — mirrored here so a
     // marking after it is not refused as stale (po_receive p_row_version); unknown stays unknown
     const prev = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === o0.id);
@@ -2398,7 +2398,7 @@ export function StoreProvider({
         return { ...d, purchaseOrders: list.some((x) => x.id === o.id) ? list.map((x) => (x.id === o.id ? o : x)) : [o, ...list] };
       },
       {
-        k: "po.save", order: o, removedLineIds,
+        k: "po.save", order: o, removedLineIds, ...(send ? { send } : {}),
         // #5318: the app's own change of a draft — only what it changed, only over what it was counted from
         ...(auto && prev ? { auto: draftChangeOf(auto.jobId, prev, o, auto.after) } : {}),
       },
@@ -4248,7 +4248,7 @@ export function StoreProvider({
         putOrder({
           ...o, status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
-        }, []);
+        }, [], undefined, true);
         return true;
       },
       cancelPurchaseOrder: (id) => {

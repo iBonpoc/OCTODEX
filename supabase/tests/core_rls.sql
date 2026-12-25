@@ -29774,6 +29774,13 @@ on conflict (id) do update set name = excluded.name, qty = excluded.qty, unit = 
 select tst.ok((select qty = 3 and item_unit = 'pc' from public.purchase_order_lines where id = tst.co_id('805', '71')), 'T805 an older phone''s order keeps the item''s unit');
 select tst.fails_like(format('update public.purchase_order_lines set item_unit = %L where id = tst.co_id(%L, %L)', u, '805', '71'), '%purchase_order_lines_item_unit_check%', 'T805 not a unit: «' || u || '»')
   from (values (' '), (repeat('x', 21)), (E'a\nb')) v(u);
+-- a line taken out by another phone comes back with the order that is sent: the save, then `deleted_at` alone (ops.ts sendOrder)
+update public.purchase_order_lines set deleted_at = now() where id = tst.co_id('805', '71');
+insert into public.purchase_order_lines (id, company_id, po_id, catalog_item_id, name, qty, unit)
+values (tst.co_id('805', '71'), tst.co_id('805', '01'), tst.co_id('805', '61'), tst.co_id('805', 'c1'), 'T805 coil', 4, 'box')
+on conflict (id) do update set name = excluded.name, qty = excluded.qty, unit = excluded.unit;
+update public.purchase_order_lines set deleted_at = null where id = tst.co_id('805', '71');
+select tst.ok((select qty = 4 and deleted_at is null and row_version = 5 from public.purchase_order_lines where id = tst.co_id('805', '71')), 'T805 a line taken out comes back, its version moved by each save');
 -- the job's tech reads, answers nothing
 reset role; select tst.co_as('805', '13'); set role authenticated;
 select tst.ok(tst.cnt($q$select ordered_qty, ordered_basis from public.job_materials$q$) = 1 and tst.cnt($q$select item_unit from public.purchase_order_lines$q$) = 1, 'T805 the job''s tech reads them');

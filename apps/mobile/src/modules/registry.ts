@@ -529,8 +529,9 @@ export function modulePurchaseKnown(db: import("@/data/types").DB, jobId: string
     if (!d.purchaseLines || !db.company?.modules?.[d.key]) return true;
     const data = db.moduleData?.[d.key];
     try {
-      if (!moduleActive(db.company, d.key, now)) return !d.purchaseLines(job, db, data).length;
+      // first: without its data a module that is off says «no parts» as well
       if (cloud && d.load && data === undefined) return false;
+      if (!moduleActive(db.company, d.key, now)) return !d.purchaseLines(job, db, data).length;
       d.purchaseLines(job, db, data);
       return true;
     } catch {

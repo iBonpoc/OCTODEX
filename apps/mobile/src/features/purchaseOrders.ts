@@ -285,11 +285,11 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
 }
 
 /** the line is as the app counted it: its packs are the ones its own quantity (bomQty) makes. Changed by hand, or added by hand — false.
- *  `packSize` — the item's now, for a line made before the pack was kept in it */
-export function lineIsCounted(l: Pick<PurchaseOrderLine, "qty" | "bomQty" | "packSize">, packSize: string | null): boolean {
+ *  `packSize` — the item's now, for a line made before the pack was kept in it; one with the item's unit and no pack was counted without one */
+export function lineIsCounted(l: Pick<PurchaseOrderLine, "qty" | "bomQty" | "packSize" | "itemUnit">, packSize: string | null): boolean {
   if (l.bomQty === undefined) return false;
   try {
-    return Number(purchasePacks(l.bomQty, l.packSize ?? packSize).packs) === Number(l.qty);
+    return Number(purchasePacks(l.bomQty, l.packSize ?? (l.itemUnit ? null : packSize)).packs) === Number(l.qty);
   } catch {
     return false;
   }

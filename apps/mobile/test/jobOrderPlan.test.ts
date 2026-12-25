@@ -312,6 +312,16 @@ describe("unit:jobOrderPlan — the review of #5351", () => {
     expect(sent({ checkPack: false })).toMatchObject({ ready: false });
   });
 
+  it("№5: rolls of no known size in a draft, then the size is put in: the line is still ours and is counted again", () => {
+    const db = cat(company([["hanger", "2"]]), "hanger", { packSize: undefined, purchaseUnit: "roll" });
+    const packed = [{ catalogItemId: "hanger", qty: "2", packed: true }];
+    const d = apply(db, planJobOrders(db, "jM", packed, O));
+    expect(d.purchaseOrders![0]!.lines[0]).toMatchObject({ qty: "2", unit: "roll", bomQty: "2" });
+    const p = planJobOrders(cat(d, "hanger", { packSize: "50" }), "jM", packed, O);
+    expect(p.behind).toEqual([]);
+    expect(p.change[0]!.order.lines[0]).toMatchObject({ qty: "2", packSize: "50", bomQty: "100" });
+  });
+
   it("№6: which draft stays goes by the id, not by a time each phone has its own", () => {
     const db = company([["hanger", "10"]]);
     const a = drafted(db).purchaseOrders![0]!;
