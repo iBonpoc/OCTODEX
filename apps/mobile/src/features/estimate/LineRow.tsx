@@ -30,6 +30,7 @@ import { swipes } from "./swipeState";
 import { docMoney, rowQtyLine, rowSum } from "./rowLine";
 import { dragEnd, holdStill } from "./rowGesture";
 import { finePointer } from "@/ui/pointer";
+import { spendRelease } from "@/ui/dragTouch";
 import { kindWidth, openClip } from "./rowOpen";
 
 /**
@@ -160,7 +161,10 @@ function LineRowView(p: LineRowProps) {
     onTouchEnd: (e: GestureResponderEvent) => {
       const d = down.current;
       down.current = null;
-      if (d && holdStill({ canceled: false, ms: Date.now() - d.at, dx: at(e).pageX - d.x, dy: at(e).pageY - d.y })) openMenuAt(rowRef);
+      if (!d || !holdStill({ canceled: false, ms: Date.now() - d.at, dx: at(e).pageX - d.x, dy: at(e).pageY - d.y })) return;
+      // the menu lands under the finger: without this the browser's tap of the release presses «Удалить» in it (web)
+      spendRelease(e);
+      openMenuAt(rowRef);
     },
     onTouchCancel: () => {
       down.current = null;
