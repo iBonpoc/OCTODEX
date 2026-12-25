@@ -5,7 +5,7 @@
  * colours and stripes of the plan. On 820/1280 the column says what to press, an open window is back with the plan
  * with what was typed; the plan's toolbar at any edge and its banner are out of reach in 3D; the arrows of the keyboard turn the house (#5399).
  */
-const { enableGutters, pressUndo } = require("../gutters.cjs");
+const { enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -165,14 +165,22 @@ exports.run = async (h) => {
   const marks = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((e) => e.id.slice(5)));
   const [one] = await marks();
   await tid("quick-length-ft").locator("input").fill("60"); // longer — the program puts one more, with «Вернуть»
+  // all of it within the toast's 5 s: the page's clock is stepped by hand, so neither a slow machine ends the toast nor a fast one presses
+  // «Вернуть» before it takes a press (`toastArmMs`, CHECKS §9 №211). Stopped before the toast is there, with room for a slow machine
+  await p.clock.pauseAt(await p.evaluate(() => Date.now() + 5000));
+  const step = async (ready, what) => { for (let i = 0; i < 20; i++) { if (await ready()) return; await p.clock.runFor(50); } h.expect(await ready(), what); };
   await tid("quick-length-apply").first().click();
-  await tid("toast").filter({ hasText: "Downspout стало" }).first().waitFor({ timeout: 5000 });
+  const toast = tid("toast").filter({ hasText: "Downspout стало" }).first();
+  await step(async () => (await toast.count()) > 0, "«Downspout стало 2 · Вернуть»");
   await press("draw-3d-toggle");
-  await p.waitForFunction(() => new Set([...document.querySelectorAll('[id^="three-ds:"]')].map((e) => e.id)).size > 1, null, { timeout: 5000 });
+  await step(async () => Object.keys(await pipes()).length > 1, "3D: both downspouts are there");
   const bright = await pipes(), added = Object.keys(bright).find((id) => id !== one), spot = await mid(added);
   await p.mouse.click(spot.x, spot.y);
-  h.expect(await said("^D\\d"), `the added downspout is picked (${await word()})`);
-  await pressUndo(p, /Downspout стало/); // (the word takes a press only `toastArmMs` after the toast showed — CHECKS §9 №211)
+  await step(async () => /^D\d/.test(await word()), "the added downspout is picked");
+  const undo = toast.getByTestId("toast-undo");
+  await step(async () => (await undo.getAttribute("aria-busy")) !== "true", "«Вернуть» takes a press");
+  await undo.click();
+  await p.clock.resume();
   h.expect(await waited(p.waitForFunction(([id, c]) => { const l = [...document.querySelectorAll('[id^="three-ds:"]')]; return l.length > 0 && l.every((e) => e.id === `three-ds:${id}` && e.getAttribute("stroke") === c); }, [one, bright[one]], { timeout: 4000 })), `«Вернуть»: what was picked is gone, the rest is bright (${JSON.stringify([bright, await pipes()])})`);
   await press("draw-3d-toggle");
 
