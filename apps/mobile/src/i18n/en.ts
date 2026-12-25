@@ -7572,4 +7572,6 @@ export const en: Dict = {
   "c5332.co.verbal": "Agreed verbally",
   "c5332.billWhy": "Estimate signed, the balance is not billed yet",
   "c5332.cancelBody": "This cannot be undone. Visits not started are cancelled and unpaid invoices are voided. The estimate stays signed.",
+  "c5332.tlApproved": "Estimate approved: {title}",
+  "c5332.hApproved": "Estimate approved",
 };

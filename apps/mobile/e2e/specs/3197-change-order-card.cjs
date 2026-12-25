@@ -28,7 +28,7 @@ exports.run = async (h) => {
   h.expect(/Согласовано устно/.test(head.status) && head.row && head.sep && head.above && !head.statusUnder, `the status in the kind line over the name (${JSON.stringify(head)})`);
   h.expect(head.kicker.includes("CO-0001"), `the number over the name (${head.kicker})`);
   // #3975: the number is in the line over the name, not twice; the status not repeated under the name
-  h.expect(/^\+\$180\.00/.test(head.fact) && !head.fact.includes("CO-0001") && !/Одобрено/.test(head.fact) && /Согласовано устно/i.test(head.fact) && head.factUnder, `the line under the name: the sum first, how (${head.fact})`);
+  h.expect(/^\+\$180\.00/.test(head.fact) && !head.fact.includes("CO-0001") && !/Одобрено/.test(head.fact) && !/Согласовано устно/i.test(head.fact) && /Robert Chen/.test(head.fact) && head.factUnder, `the line under the name: the sum first, how (${head.fact})`);
   h.expect((await tid("co-lines").innerText()).includes("Ceiling paint, 1 room"), "the lines");
   h.expect((await p.getByText("+$180.00", { exact: true }).locator("visible=true").count()) >= 1, "«Итого +$180.00»");
   h.expect((await tid("co-main").innerText()).includes("PDF клиенту"), "approved: the main step «PDF клиенту»");

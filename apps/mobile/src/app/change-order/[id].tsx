@@ -68,7 +68,8 @@ export default function ChangeOrderScreen() {
   const how =
     co.status === "approved"
       ? [
-          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          // #5332: «Согласовано устно» is the status word over the name already — here only who said it
+          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : co.approvalMethod === "manual" ? cust?.name : t("chg.how.verbal", { name: cust?.name ?? "" }),
           co.approvedAt ? day(co.approvedAt) : null,
         ]
           .filter(Boolean)

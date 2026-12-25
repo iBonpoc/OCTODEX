@@ -7572,4 +7572,6 @@ export const es: Dict = {
   "c5332.co.verbal": "Aceptada de palabra",
   "c5332.billWhy": "Presupuesto firmado, el saldo aún no está facturado",
   "c5332.cancelBody": "Esto no se puede deshacer. Las visitas sin empezar se cancelan y las facturas sin pagar se anulan. El presupuesto sigue firmado.",
+  "c5332.tlApproved": "Presupuesto aprobado: {title}",
+  "c5332.hApproved": "Presupuesto aprobado",
 };

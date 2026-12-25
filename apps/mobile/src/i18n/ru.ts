@@ -6533,7 +6533,7 @@ export const ru = {
   "w2b.client.left": "Остаток",
   "w2b.client.pay": "Взять оплату",
   "w2b.client.payWhy": "Счёт {n} ещё не оплачен",
-  "w2b.client.billWhy": "Смета принята, остаток ещё не выставлен",
+  "w2b.client.billWhy": "Смета одобрена, остаток ещё не выставлен",
   "w2b.client.debt": "Долг",
   "w2b.client.places": "Адреса · {n}",
   "w2b.client.files": "Фото и файлы · {n}",
@@ -7573,6 +7573,8 @@ export const ru = {
   "c5332.co.verbal": "Согласовано устно",
   "c5332.billWhy": "Смета подписана, остаток ещё не выставлен",
   "c5332.cancelBody": "Отмену нельзя вернуть. Невыехавшие выезды отменятся, неоплаченные счета будут аннулированы. Смета останется подписанной.",
+  "c5332.tlApproved": "Смета одобрена: {title}",
+  "c5332.hApproved": "Смета одобрена",
 } as const;
 
 export type DictKey = keyof typeof ru;
