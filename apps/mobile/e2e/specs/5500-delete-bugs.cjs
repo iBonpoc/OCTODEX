@@ -26,19 +26,18 @@ exports.run = async (h) => {
   await h.go("/");
   const seed = await h.db();
   const free = (i) => i.paidCents === 0 && !seed.payments.some((x) => x.invoiceId === i.id) && !(seed.creditNotes ?? []).some((n) => n.jobId === i.jobId);
-  const inv = seed.invoices.find(free);
+  const debtor = seed.customers.find((c) => c.phone && (c.status ?? "active") === "active" && seed.invoices.some((i) => i.customerId === c.id && i.totalCents > i.paidCents));
+  // not the debtor's: voiding it must leave him a debtor for step 8
+  const inv = seed.invoices.find((i) => free(i) && i.customerId !== debtor?.id);
   h.expect(!!inv, "the demo has an invoice without money on it");
   const openLead = seed.leads.find((l) => !["won", "lost", "declined"].includes(l.status));
   const doneJob = seed.jobs.find((j) => j.status === "done");
-  const debtor = seed.customers.find((c) => c.phone && (c.status ?? "active") === "active" && seed.invoices.some((i) => i.customerId === c.id && i.totalCents > i.paidCents));
   h.expect(!!openLead && !!doneJob && !!debtor, "the demo has an open lead, a done job and a debtor");
 
   // 1) «Закрыть лид»: its own sheet at once — no «…? Это нельзя отменить» before it
   await h.go(`/lead/${openLead.id}`);
-  await tid("lead-more").getByRole("button").first().click();
-  await tid("lead-act-close").click();
+  await objMore(p, "lead-screen", "lead-act-close", { confirm: false });
   await h.sheet().waitFor({ timeout: 5000 });
-  await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
   h.expect((await count("tpl-confirm-yes")) === 0 && !(await h.sheet().innerText()).includes("Это нельзя отменить"), "close a lead: one question, its own");
   await h.shot("lead-close");
   await pressEscUntilClosed(p);
@@ -78,10 +77,11 @@ exports.run = async (h) => {
   await tid("search-new-client").waitFor({ timeout: 8000 });
 
   // 5) the client keeps «Счета» though the only invoice is voided
-  const after = await h.db();
+  const whole = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const after = whole.db;
   const mine = (i) => i.customerId === inv.customerId;
   await h.seed("octo.db.v5", {
-    ...(await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")))),
+    ...whole,
     db: { ...after, invoices: after.invoices.filter((i) => !mine(i)), payments: after.payments.filter((x) => !mine(x)), estimates: after.estimates.filter((e) => !mine(e)), jobs: after.jobs.map((j) => (j.customerId === inv.customerId ? { ...j, amountCents: 0 } : j)), advances: [], creditNotes: [] },
   });
   await h.go(`/client/${inv.customerId}`);
@@ -89,6 +89,7 @@ exports.run = async (h) => {
   await tid(`client-void-${inv.id}`).waitFor({ timeout: 8000 });
   h.expect(true, "the client's «Счета» is there with the voided one");
   await h.shot("client-voided");
+  await h.seed("octo.db.v5", whole);
 
   // 6) a done job: «Отменить работу…» pale, the press says why
   await h.go(`/job/${doneJob.id}`);
@@ -125,6 +126,6 @@ exports.run = async (h) => {
   await p.mouse.up();
   await h.shot("debtor-menu");
   await tid(`client-row-swipe-archive-${debtor.id}-menu`).click();
-  await p.getByText(/Должен \$[\d,.]+ — неактивным после оплаты/).locator("visible=true").first().waitFor({ timeout: 5000 });
+  await h.expectText(/Должен \$[\d,.]+ — неактивным после оплаты/, "the reason is told");
   h.expect(((await h.db()).customers.find((c) => c.id === debtor.id).status ?? "active") === "active", "the debtor stays active");
 };
