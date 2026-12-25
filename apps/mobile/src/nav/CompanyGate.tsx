@@ -73,7 +73,7 @@ function NoConnection() {
   return (
     <View testID="no-connection" style={{ flex: 1, backgroundColor: c.page, justifyContent: "center", alignItems: "center", padding: space[4] }}>
       <StatusBar style={name === "dark" ? "light" : "dark"} />
-      <View style={{ width: "100%", maxWidth: layout.contentMax }}>
+      <View style={{ width: "100%", maxWidth: layout.formMax }}>
         <Empty
           icon="alert"
           title={t("off5370.title")}
@@ -88,6 +88,7 @@ function NoConnection() {
                 </View>
               ) : null}
               <ButtonPair
+                fill
                 main={{ label: t("brand.boot.retry"), onPress: retry, waits: true }}
                 second={{ label: t("account.signOut"), variant: "secondary", onPress: () => auth.signOut(), waits: true }}
                 ids={{ main: "no-connection-retry", second: "no-connection-sign-out" }}

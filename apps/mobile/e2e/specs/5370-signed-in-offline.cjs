@@ -100,6 +100,7 @@ exports.run = async (h) => {
   await notDemo("no network, no company known");
   const [a, b] = [await seen("no-connection-sign-out").boundingBox(), await seen("no-connection-retry").boundingBox()];
   h.expect(Math.abs(a.y - b.y) < 2 && a.x < b.x, `«Выйти» and «Повторить» in one row (${JSON.stringify([a, b])})`);
+  h.expect(Math.abs(a.width - b.width) < 2, `…two halves on any width (${JSON.stringify([a, b])})`);
   await h.shot("no-connection");
   await h.go("/auth/company");
   await seen("no-connection").waitFor({ timeout: 30000 });
