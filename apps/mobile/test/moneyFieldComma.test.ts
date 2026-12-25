@@ -81,7 +81,8 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("#5065: every quantity and settings number says when its text is wrong", () => {
     for (const p of ["app/catalog/[id].tsx", "app/purchase-order/[id].tsx", "app/company/[section].tsx", "app/auth/company.tsx"]) {
       const s = src(p);
-      const fields = s.match(/<(MoneyField|PctField|QtyField|WholeField|MarkupInput)\b/g)?.length ?? 0;
+      // #5154: a rate as a field of a form (`RatePctField` with its label) says it too; in a totals row it is told by `onTyped`
+      const fields = s.match(/<(MoneyField|PctField|QtyField|WholeField|MarkupInput)\b|<RatePctField\s+testID=[^>]*?\slabel=/g)?.length ?? 0;
       expect(fields, p).toBeGreaterThan(0);
       expect(s.match(/onBad=/g)?.length, p).toBe(fields);
     }

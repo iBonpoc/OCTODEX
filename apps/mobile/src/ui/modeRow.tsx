@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { ReadOnly } from "./controls";
-import { modeRowShape } from "./modeRowLayout";
+import { useFontScale } from "./fontScale";
+import { modeFieldScale, modeRowShape } from "./modeRowLayout";
 import { ModeToggle, modeToggleW } from "./modeToggle";
 import { T } from "./primitives";
 
@@ -43,7 +44,10 @@ export function ModeRow<K extends string>({
   // DS §8.7а (#2954, founder 26.11): «Депозит · маленький переключатель · поле 10 % · сумма» — one line; two only when nothing fits
   const [w, setW] = useState(0);
   const [tw, setTw] = useState(0);
-  const shape = modeRowShape(w, tw);
+  const scale = useFontScale();
+  const shape = modeRowShape(w, tw, scale);
+  const fieldW = Math.round((shape === "wide" ? component.modeRow.fieldW : component.modeToggle.fieldNarrowW) * modeFieldScale(scale));
+  const spare = modeToggleW(3) - modeToggleW(modes.length);
   const withField = !!field && mode !== off;
   const items = modes.map((m) => ({ ...m, sign: m.key !== off && m.label.length <= 2 ? m.label : undefined }));
   const word = (
@@ -52,9 +56,9 @@ export function ModeRow<K extends string>({
     </T>
   );
   const sw = (
-    // the toggle stands in a slot of the widest one (3 positions): a 2-position toggle (tax) starts there too and its field starts
-    // where the deposit's does — the fields stand in one column (design review of #2954)
-    <View onLayout={(e) => setTw(e.nativeEvent.layout.width)} style={{ width: modeToggleW(3) }}>
+    // the toggle stands in the block of the widest one (3 positions); the place a 2-position toggle (tax) leaves goes to its field: a
+    // rate has up to four decimals (#5154: «8.875» was cut to «8.87»). The fields end in one column, the block is as wide in every row
+    <View onLayout={(e) => setTw(e.nativeEvent.layout.width + spare)} style={{ width: modeToggleW(3) - spare }}>
       <ReadOnly value={!!locked}>
         {/* a press on the chosen position changes nothing (it never resets a value or asks a question again — code review of #2454) */}
         <ModeToggle items={items} value={mode} off={off} onChange={onMode} label={title} testID={testID ? `${testID}-mode` : undefined} />
@@ -63,7 +67,7 @@ export function ModeRow<K extends string>({
   );
   const fieldBox = withField ? (
     <ReadOnly value={!!locked}>
-      <View testID={testID ? `${testID}-field` : undefined} style={{ width: shape === "wide" ? component.modeRow.fieldW : component.modeToggle.fieldNarrowW }}>{field}</View>
+      <View testID={testID ? `${testID}-field` : undefined} style={{ width: spare + fieldW }}>{field}</View>
     </ReadOnly>
   ) : null;
   const total = (
@@ -80,7 +84,7 @@ export function ModeRow<K extends string>({
           {word}
           {/* the toggle and the field are a block of one width in every row: the toggles stand one under another, a row with no
               field (off, «Скидка —») keeps its toggle in the same column (design review of #2954) */}
-          <View style={{ width: modeToggleW(3) + space[2] + (shape === "wide" ? component.modeRow.fieldW : component.modeToggle.fieldNarrowW), flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
+          <View style={{ width: modeToggleW(3) + space[2] + fieldW, flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
             {sw}
             {fieldBox}
           </View>

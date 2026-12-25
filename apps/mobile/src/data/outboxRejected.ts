@@ -86,6 +86,9 @@ export const REJECT_REASONS = {
   invoice_over_contract: "inv.rej.overContract",
   // В1-5 (#1107): a void the server refused — a payment came in meanwhile, or the person may not void
   invoice_has_payments: "inv.void.rej.paid",
+  // #5161 (migration 20261226310000, t43): paid by another job's refund, and this job's own refund already paid another invoice with that
+  // money. Our own name: the server sends the hint above, for the released phones, and says the case in its message
+  invoice_paid_by_credit: "inv.void.rej.credit",
   invoice_void_forbidden: "inv.void.rej.role",
   // a payment into an invoice voided meanwhile (migration 20261112090000, t06_payment_not_void)
   invoice_void: "inv.void.rej.payment",
@@ -111,6 +114,8 @@ export const REJECT_REASONS = {
   tariff: "plan.rej.notPaid",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
+/** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
+export const PAID_BY_CREDIT = "was paid by another job's credit";
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
@@ -167,7 +172,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   const owner = item.owner ?? who ?? undefined;
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
-  const reason = rejectReasonOf(hint);
+  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)
   // estimate.approve (the client signs on site / by link) sends first too (review #415 №3)
   if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_lines_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
