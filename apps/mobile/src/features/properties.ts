@@ -7,6 +7,7 @@ import type { DB, Estimate, Job, Person, Property, Role, Visit } from "@/data/ty
 import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
 
+import { joinAddress } from "@/features/addressLine";
 export { addressRest, joinAddress } from "@/features/addressLine";
 
 /** "City, ST zip" */
@@ -25,7 +26,7 @@ export const propertyHead = (p: Property): { title: string; subtitle?: string } 
 });
 
 /** what a map app gets */
-export const propertyMapQuery = (p: Property) => [p.address, p.unit ? `#${p.unit.replace(/^#/, "")}` : "", p.city].filter(Boolean).join(", ");
+export const propertyMapQuery = (p: Property) => joinAddress(p.address, p.unit ? `#${p.unit.replace(/^#/, "")}` : "", p.city) ?? "";
 
 /** The place of an old property (only the shown line "City, ST zip" is known). */
 export function placeOf(p: Property): { city: string; state?: string; zip?: string } {

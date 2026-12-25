@@ -41,13 +41,19 @@ function watch() {
   // by more than a hair: line boxes of neighbours touch
   const meet = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 4;
   const shown = (sel) => [...document.querySelectorAll(sel)].filter((n) => n.getClientRects().length && opacity(n.parentElement) > 0.05);
-  // a jump by a script is drawn a frame or two before the header hears of it (the web's scroll events): the page under the row is
-  // looked at from then on — a finger moves the page a few points a frame
+  // a jump by a script: the header hears of it from the web's scroll event, and the page under the row is looked at from then on —
+  // two more frames; a finger moves the page a few points a frame. The specs' frames are a timer of the fake clock, not the browser's
+  // own: on a busy machine one runs between `scrollTop = to` and the scroll event, a frame no browser paints (CHECKS §9 №227)
   let jumped = 0;
-  document.addEventListener("scroll", () => (jumped = 2), true);
+  let waited = 0;
+  document.addEventListener("scroll", (e) => { e.target.__told = e.target.scrollTop; jumped = 2; }, true);
   const tick = () => {
-    const settling = jumped > 0;
-    if (settling) jumped--;
+    // the page stands where no scroll event has said yet; `state.box` — the scroller the spec moves
+    const untold = !!state.box && state.box.scrollTop !== (state.box.__told || 0);
+    waited = untold ? waited + 1 : 0;
+    if (waited === 120) state.bad.push(`no scroll event for ${waited} frames after the page moved to ${state.box.scrollTop}`);
+    const settling = untold || jumped > 0;
+    if (jumped > 0) jumped--;
     for (const title of shown('[data-testid="screen-title"]')) {
       let big = title;
       while (big && !big.querySelector('[aria-label^="Справка: "]')) big = big.parentElement;
@@ -103,6 +109,7 @@ exports.run = async (h) => {
       let box = title;
       while (box && !(box.scrollHeight > box.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
       // not `scrollTo`: react-native-web gives the node its own, with (y, x) the other way round
+      window.__head.box = box;
       if (box) box.scrollTop = to;
     }, y);
   // drawn frames, not a sleep: longer than the header's fade (`durFast`)
