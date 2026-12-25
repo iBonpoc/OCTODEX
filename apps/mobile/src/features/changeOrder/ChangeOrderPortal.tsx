@@ -98,7 +98,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     if (!copy) return;
     // the paper is built inside the try: a bad answer of the server says so too, never a press without an answer
     try {
-      await saveEstimatePdf(signedChangeOrderHtml(data, copy, jobTotal, { lang: data.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }));
+      await saveEstimatePdf(signedChangeOrderHtml(data, copy, jobTotal, { lang: data.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }), data.lang);
     } catch {
       toast.show(t("err.pdfSave"));
     }

@@ -276,7 +276,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   // the real Payment Element: the company's Stripe takes charges, in the client's browser; the simulation only otherwise
   const canOnline = data.onlinePay && data.source !== "local" && Platform.OS === "web";
   const pdf = () =>
-    saveEstimatePdf(estimateHtml(data, { lang: data.lang, choice: { optionId: base.id, addonIds: addons }, signUrl: token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined }), estimateFileName(data)).catch((e) => toast.show(portalFail(t, e)));
+    saveEstimatePdf(estimateHtml(data, { lang: data.lang, choice: { optionId: base.id, addonIds: addons }, signUrl: token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined }), estimateFileName(data), data.lang).catch((e) => toast.show(portalFail(t, e)));
 
   return (
     <>
