@@ -74,7 +74,7 @@ export function crewSheetHtml(x: CrewSheet, company: PortalData["company"], lang
     pageLabel: docPageLabel(t),
     family: "work",
     // two pages: the second begins with «Взять с собой», no part is torn in two
-    blocks: [`${CSS}<div class="cw"><div class="keep">${top}${sec(t("mod.gutters.crew.changes"), lines(x.changes))}${box}${houses}${sec(t("mod.gutters.crew.byEst"), lines(x.byEstimate ?? []))}${notes}</div><div class="keep">${take}</div></div>`],
+    blocks: [`${CSS}<div class="cw"><div class="keep">${top}${sec(t("mod.gutters.crew.changes"), lines(x.changes) + (x.changesAsk ? `<div class="s">${esc(t("mod.gutters.crew.changesAsk"))}</div>` : ""))}${box}${houses}${sec(t("mod.gutters.crew.byEst"), lines(x.byEstimate ?? []))}${notes}</div><div class="keep">${take}</div></div>`],
   });
 }
 

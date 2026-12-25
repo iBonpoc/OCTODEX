@@ -12,7 +12,7 @@ import { MODULE_DEMO_KEY, moduleActive, moduleDef, registerModule, withModuleDem
 import { gutterData } from "../src/modules/gutters/data";
 import { tFor } from "../src/i18n/translate";
 import { crewSheet } from "../src/modules/gutters/crew/crewSheet";
-import { DEMO_JOB_ID, DEMO_MEASUREMENT_ID } from "../src/modules/gutters/demo";
+import { DEMO_JOB_ID, DEMO_JOB_MEASUREMENT_ID, DEMO_MEASUREMENT_ID } from "../src/modules/gutters/demo";
 import { fromElements } from "../src/modules/gutters/canvas/model";
 import { findCorners } from "../src/modules/gutters/geometry";
 
@@ -32,19 +32,24 @@ describe("unit:seedModuleDemo — the demo with Gutters on (#3615)", () => {
     expect(g.trialEndsAt).toBeUndefined();
     expect(moduleActive(db.company, "gutters")).toBe(true);
   });
-  it("one example measurement at the first demo client's house: two gutters with a corner and a downspout, taped", () => {
+  it("an example measurement at the first demo client's house: two gutters with a corner and a downspout, taped — with no estimate yet; the job's own is another one", () => {
     const g = gutterData(makeSeed());
-    expect(g.measurements).toEqual([expect.objectContaining({ id: DEMO_MEASUREMENT_ID, propertyId: "p1", leadId: null, status: "draft", accuracy: "tape" })]);
+    expect(g.measurements).toEqual([
+      expect.objectContaining({ id: DEMO_MEASUREMENT_ID, propertyId: "p1", leadId: null, status: "draft", accuracy: "tape" }),
+      expect.objectContaining({ id: DEMO_JOB_MEASUREMENT_ID, propertyId: "p5" }),
+    ]);
+    // «Сделать смету» is there to be pressed: no estimate is made of the first example (4301, 53581)
+    expect(JSON.stringify(makeSeed().estimates)).not.toContain(`"${DEMO_MEASUREMENT_ID}"`);
     const d = fromElements(g.elements.filter((e) => e.measurementId === DEMO_MEASUREMENT_ID));
     expect(d.runs.map((r) => r.lengthIn)).toEqual([408, 264]);
     expect(d.downspouts).toHaveLength(1);
     expect(findCorners(d)).toHaveLength(1);
   });
-  it("#5173: the example's own gutters job, with a signed estimate made of the drawing — the crew's sheet opens there, never on the bathroom job of the same house", () => {
+  it("#5173: the example's own gutters job, with a signed estimate made of the drawing — the crew's sheet opens there, never on a job with no drawing", () => {
     const db = makeSeed(), who = { role: "director" as const, mode: "demo" as const, me: db.me }, t = tFor("en");
     const job = db.jobs.find((j) => j.id === DEMO_JOB_ID)!;
     const s = crewSheet(db, job.id, who, t)!;
-    expect(s).toMatchObject({ unsigned: false, houses: [{ put: expect.arrayContaining([expect.objectContaining({ value: "≈56′" })]) }] });
+    expect(s).toMatchObject({ unsigned: false, houses: [{ put: expect.arrayContaining([expect.objectContaining({ value: "≈80′" })]) }] });
     expect(s.byEstimate).toBeUndefined();
     expect(job.amountCents).toBe(db.estimates.find((e) => e.id === job.estimateId)!.totalCents);
     expect(job.amountCents).toBeGreaterThan(0);

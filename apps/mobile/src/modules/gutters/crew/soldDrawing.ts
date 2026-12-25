@@ -3,8 +3,10 @@
  * Here one drawing is held against its lines of the signed option:
  * - a part taken out of the estimate, or an add-on the client did not take, leaves the drawing too — with everything that hangs on it (a
  *   downspout's sticks, straps and screws): the crew is never told to do it;
- * - they cannot be told together — the quantity was changed by hand, the size or the colour is another one, the drawing was edited after
- *   the signature — `differs`: the sheet then says the estimate's own lines and uses the drawing for the place only;
+ * - what is left is counted again by the engine and held against the sold lines, every work and every part the sheet names: they cannot be
+ *   told together — a quantity, a work or an item was changed by hand, the size or the colour is another one, the drawing was edited after the
+ *   signature — `differs`: the sheet then says the estimate's own lines and uses the drawing for the place only;
+ * - `cut` — something drawn is not sold: true only while no line of a person's own could be it (crewSheet.ts asks);
  * - nothing is lost silently: a sold material line with no part in the drawing is kept as it is written (`kept`).
  * The lines are found by the module's own key, never by name; a key of an older version (no colour, no storey) still finds its part.
  * Pure; no price is read here.
@@ -22,13 +24,16 @@ export interface SoldDrawing {
   d: Drawing;
   /** gutters nobody works on: they stand on the plan as the house's outline, without a number */
   idle: ReadonlySet<string>;
-  splash: boolean;
-  caps: boolean;
+  /** how many the crew puts up — one number for the row and for the list to take */
+  splash: number;
+  caps: number;
   needs: Need[];
   kept: CustomLine[];
   /** what is only bought and stands for no line of the estimate (screws, rivets, paint) — in the sold colour; for a sheet that says the
    *  estimate's own lines */
   small: Need[];
+  /** something drawn was left out as not sold */
+  cut: boolean;
   differs: boolean;
 }
 
@@ -52,8 +57,20 @@ const num = (v: unknown) => Number(v) || 0;
 
 /** the things drawn by the person: their counts are the drawing's own, not a rule's */
 const DRAWN = new Set(["gutter", "downspout", "guard_run", "rain_chain", "end_cap", "outlet", "elbow", "splash_block", "extension", "drain_adapter"]);
-/** sold by the foot: a quantity changed by hand is another amount of work */
-const BY_FOOT = new Set(["gutter", "downspout", "guard_run", "rain_chain"]);
+/** the parts the sheet's rows name with their number: their lines must say the same (a hanger's quantity is only its own row) */
+const NAMED = new Set(["gutter", "downspout", "guard_run", "rain_chain", "splash_block", "extension"]);
+/** counted at the downspout, also at one hung on a gutter that is not sold */
+const AT_DS = new Set(["downspout", "rain_chain", "outlet", "splash_block", "extension", "outlet_cut", "bend", "tearoff_ds", "haul"]);
+/** a work the sheet does not name: with no line of its own nothing wrong is said */
+const UNSAID = new Set(["outlet_cut", "bend", "solder"]);
+/** a line whose thing has a number in the sheet's rows */
+const isTold = (props: Props) => !!props.work || NAMED.has(props.part ?? "") || ["end_cap", "splash_guard", "outlet"].includes(props.part ?? "");
+export const toldLine = (l: CustomLine) => isTold(propsOf(keyOf(l)));
+/** another item was picked into the module's line, or it was renamed or cleared: the module's mark no longer says what it is */
+const swapped = (l: CustomLine) => {
+  const s = l.source as { name?: unknown; unit?: unknown };
+  return (typeof s.name === "string" && s.name !== l.name) || (typeof s.unit === "string" && s.unit !== l.unit);
+};
 /** the sheet's own words are ±1′: a difference within it is none */
 const SAME_FT = 1;
 
@@ -88,10 +105,12 @@ function gather(parts: readonly PartQty[]): Map<string, Need> {
 /** a splash guard bent of the coil is in the coil */
 const inCoil = (p: PartQty, over: GutterRulesOverride) => p.attrs.part === "splash_guard" && num(over.splashCoilIn) > 0;
 
+const qtyOf = (parts: readonly PartQty[], part: string) => parts.reduce((s, p) => s + (p.kind === "material" && p.use !== "purchase" && p.attrs.part === part ? num(p.qty) : 0), 0);
+
 /** no signature yet: the drawing itself */
 export function drawnOnly(d: Drawing, over: GutterRulesOverride, corner: CornerChoice): SoldDrawing {
   const parts = computeGutterParts(toMeasurement(d, corner), over).parts;
-  return { d, idle: new Set(), splash: true, caps: true, kept: [], small: [], differs: false, needs: [...gather(parts).values()].filter((n) => n.qty > 0 && !inCoil(n.part, over)) };
+  return { d, idle: new Set(), splash: qtyOf(parts, "splash_guard"), caps: qtyOf(parts, "end_cap"), kept: [], small: [], cut: false, differs: false, needs: [...gather(parts).values()].filter((n) => n.qty > 0 && !inCoil(n.part, over)) };
 }
 
 /** `lines` — the module's lines of this drawing in the signed option, `sold` — the ones of them the client took */
@@ -121,6 +140,7 @@ export function soldDrawing(d0: Drawing, lines: readonly CustomLine[], sold: Rea
   };
 
   const idle = new Set<string>();
+  let cut = false;
   const runs = d0.runs.map((r) => {
     const off = work("tearoff", r.attrs.story);
     const attrs = {
@@ -130,6 +150,7 @@ export function soldDrawing(d0: Drawing, lines: readonly CustomLine[], sold: Rea
       ...((r.attrs.guardsIn ?? 0) > 0 && out(find("guard_run", r.attrs, { guard: "guardType" }), "guard_run") ? { guardsIn: 0 } : {}),
     };
     const unsold = r.attrs.install === false ? !off : out(find("gutter", r.attrs), "gutter");
+    if (unsold || (["tearOff", "tearOffGuard", "guardsIn"] as const).some((k) => attrs[k] !== r.attrs[k])) cut = true;
     if (!unsold) return { ...r, attrs };
     // only the old one is sold to come off — it only comes off; neither — the house's outline
     if (r.attrs.install !== false && attrs.tearOff) return { ...r, attrs: { ...attrs, install: false } };
@@ -137,13 +158,17 @@ export function soldDrawing(d0: Drawing, lines: readonly CustomLine[], sold: Rea
     return { ...r, attrs };
   }) as Drawing["runs"];
   const runOf = new Map(runs.map((r) => [r.id, r]));
+  /** the foot of a downspout nobody bought: not named (a drain is a place, it stays) */
+  const noFoot = new Set(["splash_block", "extension"].filter((k) => all.some((p) => partOf(p) === k) && !anySold(k)));
   const downspouts = d0.downspouts.flatMap((z) => {
     const r = runOf.get(z.runId);
     if (!r) return [];
     const off = work("tearoff_ds", r.attrs.story);
-    const x = z.tearOff && !off ? { ...z, tearOff: undefined } : z;
+    const bare = z.install !== false && !!z.bottom && noFoot.has(z.bottom.kind);
+    const x = { ...z, ...(z.tearOff && !off ? { tearOff: undefined } : {}), ...(bare ? { bottom: { kind: "none" as const } } : {}) };
     const kind = z.chain ? "rain_chain" : z.outletOnly ? "outlet" : "downspout";
     const unsold = z.install === false ? !off : out(find(kind, z), kind);
+    if (unsold || bare || x.tearOff !== z.tearOff) cut = true;
     if (!unsold) return [x];
     return z.install !== false && x.tearOff ? [{ ...x, install: false as const }] : [];
   }) as Drawing["downspouts"];
@@ -161,6 +186,8 @@ export function soldDrawing(d0: Drawing, lines: readonly CustomLine[], sold: Rea
       continue;
     }
     const of = soldOf(parent ?? matchKey(n.part));
+    // another item stands in the line: it is taken along by its own words (`kept`)
+    if (!parent && of.some((x) => swapped(x.l))) continue;
     of.forEach((x) => used.add(x.l));
     if (!of.length || inCoil(n.part, over)) continue;
     if (parent) {
@@ -178,33 +205,55 @@ export function soldDrawing(d0: Drawing, lines: readonly CustomLine[], sold: Rea
   for (const p of all) if (p.use !== "purchase") total.set(matchKey(p), (total.get(matchKey(p)) ?? 0) + num(p.qty));
   const near = (a: number, b: number, unit: string | undefined) => Math.abs(a - b) <= (unit === "ft" ? SAME_FT : 1e-6);
   const today = [...total.keys()];
-  let differs = today.some((k) => propsOf(k).part === "gutter" && !linesOf(k).length && anySold("gutter")) || today.some((k) => propsOf(k).part === "downspout" && !linesOf(k).length && anySold("downspout"));
+  /* 1. the lines against the drawing they were made of: it was edited after them */
+  let differs = false;
   for (const x of said) {
     const kind = kindOf(x), src = x.l.source as { gone?: unknown; qty?: unknown };
-    if (!DRAWN.has(kind) || src.gone) continue;
+    if ((!DRAWN.has(kind) && !x.props.work) || src.gone) continue;
     const mates = today.filter((k) => k === x.key || (!total.has(x.key) && older(x.props, propsOf(k))));
     if (!mates.length) {
       if (sold.has(x.l)) differs = true;
       continue;
     }
-    if (inCoil({ attrs: { part: kind } } as unknown as PartQty, over)) continue;
     const drawn = mates.reduce((s, k) => s + total.get(k)!, 0), same = said.filter((y) => y.key === x.key && !(y.l.source as { gone?: unknown }).gone);
-    // written by the module for another drawing than today's
     if (same.length === 1 && src.qty !== undefined && !near(num(src.qty), drawn, x.props.unit)) differs = true;
-    if (BY_FOOT.has(kind) && sold.has(x.l) && !near(same.reduce((s, y) => s + num(y.l.quantity), 0), drawn, x.props.unit)) differs = true;
   }
+  /* 2. what the sheet is about to say, counted by the engine, against what is sold */
+  const count = (of: typeof runs) => computeGutterParts(toMeasurement({ ...d, runs: of as Drawing["runs"], downspouts: downspouts.filter((z) => of.some((r) => r.id === z.runId)) as Drawing["downspouts"] }, corner), over).parts;
+  const busy = count(runs.filter((r) => !idle.has(r.id))), hung = [...idle].some((id) => held.has(id)) ? count(runs.filter((r) => !idle.has(r.id) || held.has(r.id))) : busy;
+  const outlets = downspouts.some((z) => z.outletOnly);
+  const named = (x: Props) => !!x.work || NAMED.has(x.part ?? "") || (outlets && x.part === "outlet");
+  const shown = new Map<string, number>();
+  for (const [parts, ds] of [[busy, false], [hung, true]] as const)
+    for (const p of parts) {
+      const key = matchKey(p), x = propsOf(key);
+      if (p.use !== "purchase" && named(x) && AT_DS.has(x.work ?? x.part ?? "") === ds && num(p.qty) > 0) shown.set(key, (shown.get(key) ?? 0) + num(p.qty));
+    }
+  for (const key of shown.keys()) if (!soldOf(key).length && !UNSAID.has(propsOf(key).work ?? "")) differs = true;
+  const taken = said.filter((x) => sold.has(x.l));
+  for (const x of taken) {
+    if (isTold(x.props) && swapped(x.l)) differs = true;
+    if (!named(x.props)) continue;
+    const says = taken.filter((y) => y.key === x.key).reduce((s, y) => s + num(y.l.quantity), 0);
+    const does = [...shown].reduce((s, [k, q]) => s + (linesOf(k).some((y) => y.key === x.key) ? q : 0), 0);
+    if (!near(says, does, x.props.unit)) differs = true;
+  }
+  // end caps and splash guards: the estimate's number — in the row and in the list to take alike
+  const soldQty = (kind: string) => taken.reduce((s, x) => s + (kindOf(x) === kind ? num(x.l.quantity) : 0), 0);
+  const caps = soldQty("end_cap"), splash = soldQty("splash_guard");
+  if ((caps > 0 && !qtyOf(busy, "end_cap")) || (splash > 0 && !qtyOf(hung, "splash_guard"))) differs = true;
+  if ((!caps && qtyOf(all, "end_cap")) || (!splash && qtyOf(all, "splash_guard"))) cut = true;
   const colors = new Set(said.filter((x) => sold.has(x.l) && x.props.color).map((x) => x.props.color!));
   const inSold = (n: Need): Need => {
     const { color, ...rest } = n.part.attrs;
     if (!color || !colors.size || colors.has(color)) return n;
     return { ...n, part: { ...n.part, attrs: colors.size === 1 ? { ...rest, color: [...colors][0]! } : rest } };
   };
-  const splash = all.find((p) => p.attrs.part === "splash_guard"), cap = all.find((p) => p.attrs.part === "end_cap");
   return {
-    d, idle, splash: !out(splash, "splash_guard"), caps: !out(cap, "end_cap"),
+    d, idle, splash, caps, cut,
     needs: needs.filter((n) => n.qty > 0),
     // a line of what is still drawn but hangs on a part nobody bought (the straps of a declined downspout) goes with it
-    kept: said.filter((x) => sold.has(x.l) && x.l.group === "material" && !used.has(x.l) && !today.some((k) => k === x.key || older(x.props, propsOf(k)))).map((x) => x.l),
+    kept: said.filter((x) => sold.has(x.l) && x.l.group === "material" && !used.has(x.l) && (swapped(x.l) || !today.some((k) => k === x.key || older(x.props, propsOf(k))))).map((x) => x.l),
     small: needs.filter((n) => n.part.use === "purchase" && !parentKey(n.part) && n.qty > 0).map(inSold),
     differs,
   };

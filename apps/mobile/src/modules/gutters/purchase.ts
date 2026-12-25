@@ -13,6 +13,7 @@
 import { computeGutterParts, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
+import { soldOption } from "@/features/soldLines";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
@@ -29,7 +30,7 @@ const len = (inches: number) => fmtLen(inches, "ftin");
 /** the measurements behind the job: the ones whose lines are in its estimate (the approved option, or the only one) */
 export function jobMeasurements(db: Pick<DB, "estimates">, job: Pick<Job, "estimateId">): string[] {
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
-  const opt = est?.doc ? (est.doc.options.find((o) => o.id === est.approval?.optionId) ?? (est.doc.options.length === 1 ? est.doc.options[0] : undefined)) : undefined;
+  const opt = soldOption(est);
   const ids = new Set<string>();
   for (const l of opt?.lines ?? []) {
     const s = l.source as { module?: unknown; measurementId?: unknown } | undefined;

@@ -6,7 +6,7 @@
  * С4 КОГДА значок документа; ТОГДА бумага: чертёж, без кода ворот и без «$»; в печати 1 страница (Letter и A4), сложный дом — не больше 2.
  * С5 ДАНО мастер этой работы; КОГДА открывает лист с выезда; ТОГДА тот же список материалов, что у офиса.
  * С6 ДАНО работа без сметы по чертежу; КОГДА лист открыт по ссылке; ТОГДА листа нет, сказано почему, и кнопка «Открыть работу»; у самой работы кнопки листа нет.
- * С7 ДАНО в подписанной смете половина gutter, есть согласованное изменение заказа; КОГДА открыть лист; ТОГДА плашка «делайте по смете», строки сметы вместо «Поставить», «Изменения заказа» без сумм.
+ * С7 ДАНО в подписанной смете половина gutter, есть согласованное изменение заказа; КОГДА открыть лист; ТОГДА плашка «делайте по смете», строки сметы вместо «Поставить», «Изменения заказа» без сумм, цены скрыты — «уточните в офисе».
  */
 const { enableGutters, stands } = require("../gutters.cjs");
 const { openedDoc, closeDoc, watchPrint } = require("../docView.cjs");
@@ -34,6 +34,8 @@ const linesOf = (mid, x) => [
   ["labor", x.ds, "ea", "story=1|work=downspout", "Install downspouts"],
   ["labor", x.ft, "ft", "story=1|work=tearoff", "Remove old gutters"],
   ["labor", x.ds * 10, "ft", "story=1|work=tearoff_ds", "Remove old downspouts"],
+  ["labor", x.miter, "ea", "work=corner_cut", "Miter corners"],
+  ["labor", 1, "ea", "work=haul", "Haul away"],
 ].map(([group, q, unit, key, name], i) => ({ id: `l5490-${i}`, group, name, quantity: String(q), unit, unitPriceCents: 98765, unitCostCents: 54321, source: { module: "gutters", measurementId: mid, key: `${unit}|${key}`, qty: String(q), unit, engineVersion: "16" } }));
 
 /** the drawing's rows as the module stores them, made from its own demo rows' shape */
@@ -70,7 +72,7 @@ exports.run = async (h) => {
     await h.seed(KEY, raw);
   };
   const house = [[0, 2, { kind: "splash_block" }], [0, 38, { kind: "splash_block" }], [2, 2, { kind: "extension", lengthIn: 48 }], [2, 38, { kind: "extension", lengthIn: 48 }]];
-  const plain = { ft: 140, ds: 4, hang: 74, block: 2, ext: 2 };
+  const plain = { ft: 140, ds: 4, hang: 74, block: 2, ext: 2, miter: 4 };
   await put(PLAIN, house, plain);
 
   // С1
@@ -147,7 +149,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "director");
 
   // a hard house: turned on the phone, its numbers in the card; the paper — two pages at most
-  await put(HARD, [[0, 2], [2, 11], [4, 32], [6, 16], [7, 32], [10, 11], [14, 12], [16, 24], [17, 23]].map(([r, a], i) => [r, a, { kind: i < 4 ? "drain" : "splash_block" }]), { ft: 360, ds: 9, hang: 200, block: 5, drain: 4, guard: 7 });
+  await put(HARD, [[0, 2], [2, 11], [4, 32], [6, 16], [7, 32], [10, 11], [14, 12], [16, 24], [17, 23]].map(([r, a], i) => [r, a, { kind: i < 4 ? "drain" : "splash_block" }]), { ft: 360, ds: 9, hang: 200, block: 5, drain: 4, guard: 7, miter: 18 });
   await h.go(`/module/gutters/crew?job=${job.id}`);
   await tid("crew-plan").waitFor({ timeout: 8000 });
   await p.getByText("D9").locator("visible=true").first().waitFor({ timeout: 5000 });
@@ -156,12 +158,14 @@ exports.run = async (h) => {
   await pages("a hard house", 2);
 
   // С7: half of the gutter is sold, a change order is approved
-  raw.db.changeOrders = [...(raw.db.changeOrders ?? []), { id: "co-5490", jobId: job.id, seq: 9, number: "CO-0009", status: "approved", approvalMethod: "manual", amountCents: 77700, taxCents: 0, lines: [{ id: "co-5490-1", name: "Extra downspout at the garage", quantity: "1", unitPriceCents: 77700 }] }];
+  raw.db.changeOrders = [...(raw.db.changeOrders ?? []), { id: "co-5490", jobId: job.id, seq: 9, number: "CO-0009", status: "approved", approvalMethod: "manual", amountCents: 0, taxCents: 0, priceHidden: true, amountHidden: true, lines: [{ id: "co-5490-1", name: "Extra downspout at the garage", quantity: "1", unitPriceCents: 0 }] }];
   await put(PLAIN, house, plain, (l) => (/part=gutter/.test(l.source.key) ? { ...l, quantity: "70" } : l));
   await h.go(`/module/gutters/crew?job=${job.id}`);
   await tid("crew-differs").waitFor({ timeout: 8000 });
   h.expect(/70′/.test(await tid("crew-by-estimate").innerText()) && (await tid("crew-put").count()) === 0, "С7 the estimate's own lines instead of the drawing's");
   h.expect(/Extra downspout/.test(await tid("crew-changes").innerText()), "С7 the approved change order");
+  // the prices are not given (as a technician gets them): add or take out — the office says
+  await tid("crew-changes-foot").waitFor({ timeout: 5000 });
   h.expect(!/\$|777/.test(await tid("crew-sheet").innerText()), "С7 no money");
   await h.shot("differs");
   await pages("by the estimate", 2);

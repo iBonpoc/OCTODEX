@@ -19,7 +19,7 @@ import type { Mode } from "@/data/store";
 import type { DictKey } from "@/i18n";
 import { findJob } from "@/data/jobs";
 import { changeOrdersOf } from "@/features/changeOrder/changeOrderSheetRule";
-import { linesOf } from "@/features/jobLines";
+import { linesOf, shownLineQty } from "@/features/jobLines";
 import { isSold, soldLines, soldOption } from "@/features/soldLines";
 import { workOrderData, type WorkOrder } from "@/features/workOrderPdf";
 import { gutterData, measurementOf } from "../data";
@@ -33,7 +33,7 @@ import { jobMeasurements } from "../purchase";
 import { readRules, rulesOfVersion, toRulesOverride } from "../settings";
 import { sizeText } from "../sizeText";
 import { wholeFt } from "./crewPlan";
-import { drawnOnly, OPEN_COLOR, openOf, soldDrawing, withOpenColors, type Need, type SoldDrawing } from "./soldDrawing";
+import { drawnOnly, OPEN_COLOR, openOf, soldDrawing, toldLine, withOpenColors, type Need, type SoldDrawing } from "./soldDrawing";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
@@ -79,6 +79,8 @@ export interface CrewSheet {
   unsigned: boolean;
   /** the approved change orders' lines */
   changes: CrewRow[];
+  /** a change order came without its prices (a technician's): whether a line is added or taken out is not known here — the office says */
+  changesAsk?: true;
   /** the signed estimate and the drawing do not tell the same: the estimate's own lines — what to do */
   byEstimate?: CrewRow[];
   houses: CrewHouse[];
@@ -198,10 +200,11 @@ export function crewHouse(t: Tr, sold: Pick<SoldDrawing, "d" | "idle" | "splash"
   if (outlets.length) put.push(row("outlet", spans(outlets.map((q) => q.n), "O"), t("mod.gutters.crew.outletOnly"), pcs(t, outlets.length)));
   const found = findCorners(d), ends = runEnds(d, found);
   const capped = up.map((q) => ({ n: q.n, caps: (ends[q.r.id] ?? []).filter((e) => e?.kind === "cap").length })).filter((q) => q.caps > 0);
-  const caps = sold.caps ? capped.reduce((n, q) => n + q.caps, 0) : 0;
+  // the number is the list's «to take» one: the two never tell two things
+  const caps = capped.length ? Math.ceil(sold.caps - 1e-6) : 0;
   if (caps) put.push(row("cap", "E", t("mod.gutters.crew.caps", { list: spans(capped.map((q) => q.n)) }), pcs(t, caps)));
   const corners = toMeasurement({ ...d, runs: d.runs.filter((r) => !idle.has(r.id)) }, { method: readRules(x.settings).corner }).corners;
-  const splash = sold.splash ? corners.filter((c) => c.splashGuard).length : 0;
+  const splash = Math.ceil(sold.splash - 1e-6);
   if (splash) put.push(row("splash", "G", t("mod.gutters.crew.splash"), pcs(t, splash)));
   for (const m of ["cut", "strip", "prefab"] as const) {
     const n = corners.filter((c) => c.method === m).length;
@@ -220,7 +223,7 @@ export function crewHouse(t: Tr, sold: Pick<SoldDrawing, "d" | "idle" | "splash"
     pipes.some((q) => gone(q) && isNew(q.r)) ? t("mod.gutters.crew.leg.dsOff") : "",
     idle.size ? t("mod.gutters.crew.leg.idle") : "",
   ].filter(Boolean).join(" · ");
-  return { id: x.id, ...(x.label ? { label: x.label } : {}), drawing: d, nos, idle, splash: sold.splash, caps: sold.caps, strip, put, legend };
+  return { id: x.id, ...(x.label ? { label: x.label } : {}), drawing: d, nos, idle, splash: splash > 0, caps: caps > 0, strip, put, legend };
 }
 
 /* ---------- what to take ---------- */
@@ -305,18 +308,23 @@ export function crewSheet(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: 
     const m = measurementOf(g, id)!, d = withOpenColors(withoutDuplicates(fromElements(m.elements)));
     const over = signed ? rulesOfVersion(settings, linesVersion(est, id)) : toRulesOverride(settings);
     const house = signed ? soldDrawing(d, option.filter((l) => ofGutters(l, id)), sold, over, corner) : drawnOnly(d, over, corner);
-    return { id, over, house, nos: partNos(d), label: ids.length > 1 ? m.m.label?.trim() || t("mod.gutters.crew.house", { n: i + 1 }) : undefined };
+    return { id, d, over, house, nos: partNos(d), label: ids.length > 1 ? m.m.label?.trim() || t("mod.gutters.crew.house", { n: i + 1 }) : undefined };
   });
 
-  // work a person wrote himself has no place on the drawing: the estimate says it all then
-  const own = took.filter((l) => !ofGutters(l));
-  const differs = signed && (found.some((x) => x.house.differs) || own.some((l) => l.group !== "material"));
+  // work a person wrote himself has no place on the drawing: the estimate says it all then. So it does when his line may be the very thing the
+  // drawing would leave out as «not sold» (a copy of a module's line keeps no mark), or is a second one of a thing the sheet counts
+  const own = took.filter((l) => !ofGutters(l)), told = new Set(took.filter((l) => ofGutters(l) && toldLine(l)).map((l) => l.name));
+  const his = own.some((l) => l.group !== "material" || l.unit === "ft" || told.has(l.name)) || (own.length > 0 && found.some((x) => x.house.cut));
+  // a house of the estimate whose drawing is not on this phone: never silent about it
+  const absent = took.some((l) => ofGutters(l) && !ids.includes(String((l.source as { measurementId?: unknown }).measurementId)));
+  const differs = absent || (signed && (his || found.some((x) => x.house.differs)));
   const houses = found.map((x) => {
-    const h = crewHouse(t, x.house, { id: x.id, ...(x.label ? { label: x.label } : {}), settings, over: x.over, nos: x.nos });
+    // told by the estimate, the drawing is only the place: all of it, nothing on it «not touched» or «only comes off» by our guess
+    const h = crewHouse(t, differs ? drawnOnly(x.d, x.over, corner) : x.house, { id: x.id, ...(x.label ? { label: x.label } : {}), settings, over: x.over, nos: x.nos });
     return differs ? { ...h, strip: [], put: [] } : h;
   });
   /** what is done, not only brought: work, and what the client buys by the foot */
-  const isWork = (l: CustomLine) => l.group !== "material" || (ofGutters(l) && l.unit === "ft");
+  const isWork = (l: CustomLine) => l.group !== "material" || l.unit === "ft";
   const byEstimate = differs ? took.filter(isWork).map((l): CrewRow => ({ id: l.id, mark: l.name, text: "", value: amount(t, qtyOf(l.quantity), l.unit) })) : undefined;
 
   const refOf = (l: CustomLine) => (ofGutters(l) ? String((l.source as { key?: unknown }).key ?? l.name) : l.name);
@@ -335,16 +343,18 @@ export function crewSheet(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: 
   ];
   const rows = takeRows(t, items.filter((x) => x.qty > 0));
   return {
-    head, unsigned: !signed, changes: changeRows(t, db, jobId), ...(byEstimate ? { byEstimate } : {}), houses,
+    head, unsigned: !signed, ...changesOf(t, db, jobId), ...(byEstimate ? { byEstimate } : {}), houses,
     take: rows.length ? [{ key: "own", kind: "own", title: t("mod.gutters.crew.take"), rows }] : [],
   };
 }
 
-/** the approved change orders of the job, line by line (a line the client may still add is not agreed); a line of a negative price is taken out */
-function changeRows(t: Tr, db: DB, jobId: ID): CrewRow[] {
-  return changeOrdersOf(db, jobId).filter((c) => c.status === "approved").flatMap((c) =>
-    c.lines.filter((l) => !l.isOptional || l.selected).map((l) => ({
-      id: `${c.id}:${l.id}`, mark: l.name, value: amount(t, qtyOf(l.quantity), l.unit),
-      text: [c.number, !c.priceHidden && l.unitPriceCents < 0 ? t("mod.gutters.crew.removed") : ""].filter(Boolean).join(" · "),
-    })));
+/** the approved change orders of the job, line by line (a line the client may still add is not agreed); a line of a negative price is taken out —
+ *  with the prices hidden nobody can tell, and it is said so. No unit — the quantity as the change order's own card says it */
+function changesOf(t: Tr, db: DB, jobId: ID): Pick<CrewSheet, "changes" | "changesAsk"> {
+  const of = changeOrdersOf(db, jobId).filter((c) => c.status === "approved").map((c) => ({ c, lines: c.lines.filter((l) => !l.isOptional || l.selected) })).filter((x) => x.lines.length);
+  const changes = of.flatMap(({ c, lines }) => lines.map((l) => ({
+    id: `${c.id}:${l.id}`, mark: l.name, value: l.unit ? amount(t, qtyOf(l.quantity), l.unit) : `${t("ue.qty")}: ${shownLineQty(l.quantity)}`,
+    text: [c.number, !c.priceHidden && l.unitPriceCents < 0 ? t("mod.gutters.crew.removed") : ""].filter(Boolean).join(" · "),
+  })));
+  return { changes, ...(of.some((x) => x.c.priceHidden) ? { changesAsk: true as const } : {}) };
 }

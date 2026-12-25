@@ -101,7 +101,7 @@ export default function CrewScreen() {
           {h.notes.map((n, i) => <GroupRow key={i} title={n} wrap compact />)}
         </ListGroup>
       ) : null}
-      {x.changes.length ? <Rows title={t("mod.gutters.crew.changes")} rows={x.changes} testID="crew-changes" /> : null}
+      {x.changes.length ? <Rows title={t("mod.gutters.crew.changes")} rows={x.changes} foot={x.changesAsk ? t("mod.gutters.crew.changesAsk") : undefined} testID="crew-changes" /> : null}
       {x.unsigned ? <Banner tone="info" title={t("mod.gutters.crew.unsigned")} hint={t("mod.gutters.crew.unsignedHint")} testID="crew-unsigned" /> : null}
       {x.byEstimate ? <Banner tone="warn" title={t("mod.gutters.crew.differs")} hint={t("mod.gutters.crew.differsHint")} action={settle} testID="crew-differs" /> : null}
       {x.houses.length ? (
@@ -126,10 +126,11 @@ export default function CrewScreen() {
   );
 }
 
-const Rows = ({ title, rows, testID }: { title: string; rows: CrewRow[]; testID: string }) =>
+const Rows = ({ title, rows, foot, testID }: { title: string; rows: CrewRow[]; /** one sentence under the rows */ foot?: string; testID: string }) =>
   rows.length ? (
     <ListGroup title={title} testID={testID} inset={space[4]}>
       {rows.map((r) => <GroupRow key={r.id} testID={`${testID}-${r.id}`} title={r.mark} whole lines={r.text ? [{ text: r.text, wrap: true }] : undefined} value={r.value} />)}
+      {foot ? <GroupRow testID={`${testID}-foot`} title={foot} wrap compact /> : null}
     </ListGroup>
   ) : null;
 
