@@ -114,8 +114,7 @@ export default function ScaleScreen() {
     if (!u || !m || !s) return;
     setWin2(false);
     setDirty(false);
-    const { by: _by, ...rest } = u; // the scale is these two points' now, not a side's (canvas/planSide.ts)
-    setUnderlay(store, m, { ...rest, scale: s });
+    setUnderlay(store, m, { ...u, scale: s });
     // back to the canvas the step came from; opened by its address (or after a reload) — a canvas in its place
     if (canvasBelow(nav.getState()) && router.canGoBack()) router.back();
     else router.replace(draw as Href);

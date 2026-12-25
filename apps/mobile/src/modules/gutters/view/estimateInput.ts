@@ -13,8 +13,10 @@ import { tFor } from "@/i18n/translate";
 import { companyForPortal } from "@/cloud/portal";
 import { docDay } from "@/features/docPdf";
 import type { ModuleEstimateStore } from "../../registry";
-import { fromElements, type ElementRow, type MeasurementRow } from "../canvas/model";
+import type { ElementRow, MeasurementRow } from "../canvas/model";
+import { drawnNow } from "../canvas/readDrawing";
 import { appendixIdOf, appendixPage } from "../docAppendix";
+import { gutterData } from "../data";
 import { docWho } from "../docWho";
 import { clientLangOf, makeEstimate, pageIdOf, type MakeInput, type MakeResult } from "../estimateLink";
 import { toMeasurement } from "../geometry";
@@ -28,8 +30,8 @@ import { blueprint, sheetPage } from "./blueprint";
 export type EstimateStore = ModuleEstimateStore & { db: DB; companyName?: string | null; role: import("@/data/types").Role };
 
 /** the drawing's parts as the engine counts them with the company's rules (the same the card shows) */
-export function partsOfElements(db: Pick<DB, "company">, elements: readonly ElementRow[]): PartQty[] {
-  const drawing = fromElements(elements);
+export function partsOfElements(db: Pick<DB, "company">, elements: readonly ElementRow[], m?: Pick<MeasurementRow, "underlay">): PartQty[] {
+  const drawing = drawnNow(m, elements);
   if (!drawing.runs.length) return [];
   const settings = db.company?.modules?.gutters?.settings;
   return computeGutterParts(toMeasurement(drawing, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
@@ -46,8 +48,9 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
   const db = store.db;
   const settings = db.company?.modules?.gutters?.settings;
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
-  const drawing = fromElements(elements);
-  const ps = parts ?? partsOfElements(db, elements);
+  const row = gutterData(db).measurements.find((x) => x.id === m.id); // the plan of now: the canvas's copy of the row does not carry it
+  const drawing = drawnNow(row ?? m, elements);
+  const ps = parts ?? partsOfElements(db, elements, row ?? m);
   const tc = tFor(clientLangOf(db, m));
   const company = companyForPortal(db, store.companyName ?? APP_NAME);
   const today = docDay(new Date().toISOString(), company.timezone);

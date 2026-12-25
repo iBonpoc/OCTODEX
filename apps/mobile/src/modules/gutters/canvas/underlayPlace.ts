@@ -13,10 +13,12 @@ import { calibrate, straighten, type H, type Paper, type Pt } from "./underlay";
 
 export const UNDERLAY_BOX = 1000;
 
-/** how pale the plan is when the person has not set it: the theme's default (DS §19а — by the contrast of the drawing's colours over it) */
-export function underlayOpacityOf(opacity: number | undefined, dark: boolean): number {
-  "worklet";
+/** how pale the plan is when the person has not set it: the theme's default (DS §19а — by the contrast of the drawing's colours over it); a photo or a
+ *  screenshot of a house (`shot`, #3557) — brighter: its roof has to be seen to be traced, the gutters over it have an edge */
+export function underlayOpacityOf(u: { opacity?: number; shot?: unknown }, dark: boolean): number {
+  const { opacity } = u;
   if (typeof opacity === "number" && opacity >= 0 && opacity <= 1) return opacity;
+  if (u.shot === true) return dark ? drawing.underlayShotDark : drawing.underlayShot;
   return dark ? drawing.underlayOpacityDark : drawing.underlayOpacity;
 }
 

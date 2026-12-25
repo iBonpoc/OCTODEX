@@ -22,7 +22,8 @@ import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { linesFromParts, resyncLines, type AutoNamed, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
-import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
+import type { ElementRow, MeasurementRow } from "./canvas/model";
+import { drawingOf } from "./canvas/readDrawing";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
 import { appendixIdOf } from "./docAppendix";
@@ -162,21 +163,22 @@ function writtenQty(lines: readonly { source?: unknown }[], measurementId: strin
  * the same `linesFromParts` («как будет»; prices are not part of it — a price change is not the engine's).
  */
 export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company">>, measurementId: string): Map<string, string> {
-  const all = gutterData(db).elements;
+  const g = gutterData(db);
+  const all = g.elements;
   const settings = db.company?.modules?.gutters?.settings;
   // the list of measurements asks this for every old draft on every render: one count per drawing and settings (review of #1776)
   let memo = nowMemo.get(all);
-  if (!memo || memo.settings !== settings) nowMemo.set(all, (memo = { settings, byM: new Map() }));
+  if (!memo || memo.settings !== settings || memo.ms !== g.measurements) nowMemo.set(all, (memo = { settings, ms: g.measurements, byM: new Map() }));
   const hit = memo.byM.get(measurementId);
   if (hit) return hit;
-  const d = fromElements(all.filter((x) => x.measurementId === measurementId));
+  const d = drawingOf(g, measurementId);
   const out = d.runs.length
     ? writtenQty(linesFromParts(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts, [], () => "", () => "", undefined, measurementId), measurementId)
     : new Map<string, string>();
   memo.byM.set(measurementId, out);
   return out;
 }
-const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map<string, Map<string, string>> }>();
+const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: unknown; byM: Map<string, Map<string, string>> }>();
 
 /**
  * #537 (founder 18.12, answer А: «Обновить цены. Да, надо делать»): the price list changed, the drawing did not — a DRAFT estimate of
@@ -185,15 +187,16 @@ const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map
  * list of now. An emptied drawing — none.
  */
 export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "catalog">>, measurementId: string): Map<string, ModuleLine & { source: LineSource }> {
-  const all = gutterData(db).elements;
+  const g = gutterData(db);
+  const all = g.elements;
   const settings = db.company?.modules?.gutters?.settings;
   const catalog = db.catalog ?? [];
   // the estimate's screen asks this on every render (three places): one count per drawing, rules and price list (code review #537 №4)
   let memo = pricesMemo.get(all);
-  if (!memo || memo.settings !== settings || memo.catalog !== catalog) pricesMemo.set(all, (memo = { settings, catalog, byM: new Map() }));
+  if (!memo || memo.settings !== settings || memo.catalog !== catalog || memo.ms !== g.measurements) pricesMemo.set(all, (memo = { settings, catalog, ms: g.measurements, byM: new Map() }));
   const hit = memo.byM.get(measurementId);
   if (hit) return hit;
-  const d = fromElements(all.filter((x) => x.measurementId === measurementId));
+  const d = drawingOf(g, measurementId);
   let out = new Map<string, ModuleLine & { source: LineSource }>();
   if (d.runs.length) {
     const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
@@ -203,7 +206,7 @@ export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "cat
   memo.byM.set(measurementId, out);
   return out;
 }
-const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; catalog: readonly CatalogItem[]; byM: Map<string, Map<string, ModuleLine & { source: LineSource }>> }>();
+const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: unknown; catalog: readonly CatalogItem[]; byM: Map<string, Map<string, ModuleLine & { source: LineSource }>> }>();
 
 /** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
  *  measurement (not «gone»), a price now that is another */
@@ -317,16 +320,11 @@ export type EstimateAction =
   | { kind: "update"; estimateId: string }
   | { kind: "open"; estimateId: string; signed?: true };
 
-/** #3557: gutters traced on a picture whose scale is not known yet — they have no length, so nothing is counted of them */
-export const waitsForLength = (elements: readonly Pick<ElementRow, "kind" | "geom">[]): boolean => elements.some((e) => e.kind === "run" && e.geom.noScale === true);
-
 /** what the estimate button does for a measurement now */
 export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): EstimateAction {
   if (!m || !hasElements) return { kind: "none" };
   const e = estimateOfMeasurement(db, m.id);
   if (e && SIGNED.has(e.status)) return { kind: "open", estimateId: e.id, signed: true };
-  // no length yet: its own estimate is only opened, none is made or changed
-  if (waitsForLength(gutterData(db).elements.filter((x) => x.measurementId === m.id))) return e ? { kind: "open", estimateId: e.id } : { kind: "none" };
   // an estimate the engine computed in an older version is updated too, though the drawing is as it was (#1165)
   if (e) return m.status === "ready" && !engineChangedFor(e, m.id, GUTTER_PARTS_VERSION, db) ? { kind: "open", estimateId: e.id } : { kind: "update", estimateId: e.id };
   if (!m.leadId && !m.propertyId) return { kind: "needLead" };
@@ -466,7 +464,7 @@ export interface MakeInput {
 export type MakeResult =
   | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true }
   /** off: the module is not active (О2); signed: never changed; noClient: no lead or property this person can make an estimate for */
-  | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" | "noLength" };
+  | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" };
 
 /** the namespace of the estimate ids made from a measurement (spec 70 §5, §8) — fixed, never change it */
 const ESTIMATE_NS = "3b8e6f2a-9c41-5d07-8e3a-2f6b0c9d4a17";
@@ -491,7 +489,6 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const db = store.db;
   // the module first: a lead's client is made only for an estimate that will be (review M8b №1, rule 5)
   if (!moduleActive(db.company, KEY)) return { ok: false, reason: "off" };
-  if (waitsForLength(x.elements)) return { ok: false, reason: "noLength" }; // #3557
   // #3027: one estimate for the job — its own, else the lead's / the address's open one (a section «Gutters» in it), else a new one
   const to = estimateTarget(db, x.m);
   const e = to.kind === "new" ? undefined : to.estimate;

@@ -4,7 +4,7 @@
  * of five at the title; the fields of the unit picked; the fraction typed by digits; one line under the fields for a wrong input (#3920);
  * the tape, its value red under the centre (rule 2, 5th exception). Kept in inches to 1/16″.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { component, font, size as sizes, space, spaceHalf } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
@@ -154,7 +154,7 @@ type LenEntry = ReturnType<typeof useLenEntry>;
  * The body: the title with the unit's menu, the fields, the line under them, the tape. `id` — the testIDs' start («quick-length»,
  * «attr-length»); `onLast` — the last field's return key; `autoFocus` — the first field takes the focus (the window, not the column).
  */
-function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEntry; id: string; title: React.ReactNode; onLast: () => void; autoFocus: boolean; barID: string; /** #4163: the quiet line under the fields when nothing else stands there — «Длина с чертежа — наберите замер рулеткой» */ note?: string }) {
+function LengthBody({ e, id, title, onLast, autoFocus, barID, note, noTape }: { /** #3557: no tape — the line asked about is seen under the window */ noTape?: boolean; e: LenEntry; id: string; title: React.ReactNode; onLast: () => void; autoFocus: boolean; barID: string; /** #4163: the quiet line under the fields when nothing else stands there — «Длина с чертежа — наберите замер рулеткой» */ note?: string }) {
   const { t } = useI18n();
   const short = useWindowDimensions().height < SHORT_WINDOW;
   const { unit, fields, hint, metric } = e;
@@ -210,7 +210,7 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEn
           <View testID={`${id}-note`}><T v="caption" tone="mut">{note}</T></View>
         ) : null}
       </View>
-      <TapeStrip
+      {noTape ? null : <TapeStrip
         marks={e.marks}
         max={metric ? Math.floor(MAX_RUN_IN * MM_PER_IN) : Math.round(MAX_RUN_IN * DENOM)}
         scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
@@ -222,7 +222,7 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEn
         testID={`${id}-tape`}
         short={short}
         label={t(k("pull"))}
-      />
+      />}
     </>
   );
 }
@@ -245,7 +245,7 @@ const barOf = (pre: string, runId: string) => `${pre}-${runId.replace(/[^a-zA-Z0
  * number pad, the last field's return key applies. A wrong part is named under the fields and «Применить» waits.
  * «Отменить» (or a tap outside) takes a new gutter away — the screen shows «Gutter удалён · Вернуть» (#3881).
  */
-export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3557: the window as a question of the plan's scale — its own title, the line under the fields, the word that closes it, `blank` — no length yet */ ask?: { title: string; note: string; cancel?: string; blank: boolean }; /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
+export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3557: the window asks the length of the picture's ruler — its own title, the line under the fields; `blank` — no length yet */ ask?: { title: string; note: string; blank: boolean }; /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
   const { t } = useI18n();
   const drawn = ask?.blank ? 0 : (start ?? drawnLengthIn(run));
   const e = useLenEntry({ start: drawn, unit0: fmt, firstOpen: start === undefined, onUnit, blank0: ask?.blank });
@@ -257,7 +257,7 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
   const keep = () => {
     const n = e.take();
     if (n === null) return false;
-    if (n !== drawn) onLength(n);
+    if (n !== drawn || (run.byPhoto && e.edited)) onLength(n); // the same number typed over a length read off the photo: measured, not «≈»
     return true;
   };
   const apply = () => {
@@ -268,7 +268,7 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
     // the body scrolls, the buttons stay under it in view (the input window gives it its room — InputWindow `scroll={false}`)
     <View testID="quick-length" style={{ gap: space[3], flexShrink: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
-        <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{ask?.title ?? t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} note={ask ? ask.note : fromDrawing ? t(k("drawnNote")) : undefined} />
+        <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{ask?.title ?? t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} noTape={!!ask} note={ask ? ask.note : fromDrawing ? t(k("drawnNote")) : undefined} />
         {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7).
             #4163 (founder 10.12: «надпись по рисунку — что она значит?»): no row «По рисунку 14′ 8″» repeating the fields — the line under them says it */}
         {onMore ? (
@@ -278,8 +278,8 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
         ) : null}
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
-        <View testID="quick-length-cancel"><Button label={ask?.cancel ?? t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
-        <View testID="quick-length-apply"><Button label={t(k("apply"))} onPress={apply} disabled={e.edited ? !!e.read.bad : e.good === null} /></View>
+        <View testID="quick-length-cancel"><Button label={ask ? t("common.cancel") : t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
+        <View testID="quick-length-apply"><Button label={ask ? t("mod.gutters.view.done") : t(k("apply"))} onPress={apply} disabled={(!!e.read.bad && e.edited) || (!!ask && e.good === null)} /></View>
       </RowView>
       <Bar e={e} barID={barID} onLast={apply} />
     </View>

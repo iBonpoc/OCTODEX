@@ -1,0 +1,36 @@
+/** the view while the length of a side is asked: the side in sight under the window (canvas/sidePeek.ts), and the view as it was once the window is closed (#4094) */
+import { useEffect, useRef, type MutableRefObject } from "react";
+import { peekView, type Band } from "../canvas/sidePeek";
+import type { View } from "../canvas/scene";
+import type { P } from "../geometry";
+
+export function usePeek({ side, band, view, setView, size, turn, touched }: { side: { a: P; b: P } | null; band: Band | null; view: View | null; setView: (f: (v: View | null) => View | null) => void; size: { w: number; h: number }; turn: number; touched: MutableRefObject<boolean> }) {
+  const base = useRef<{ v: View; touched: boolean } | null>(null);
+  const key = side && band ? JSON.stringify([side, band, size, turn]) : null;
+  useEffect(() => {
+    if (!side) {
+      const b = base.current;
+      base.current = null;
+      if (b) { touched.current = b.touched; setView(() => ({ ...b.v })); }
+      return;
+    }
+    if (!band || !view || size.w <= 0) return;
+    base.current ??= { v: view, touched: touched.current };
+    touched.current = true; // the canvas does not fit itself under the window
+    const next = peekView(base.current.v, side, band, size, turn);
+    setView(() => next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the side and the free band, not by the view it sets
+  }, [key, !side, !!view]);
+  return {
+    /** the plan's scale changed: the view changes with it — the one kept too */
+    zoom: (f: (v: View) => View) => {
+      if (base.current) base.current = { ...base.current, v: f(base.current.v) };
+      setView((v) => (v ? f(v) : v));
+    },
+    /** the view fits the whole again — once the window is closed */
+    refit: () => {
+      if (base.current) base.current = { ...base.current, touched: false };
+      else { touched.current = false; setView((v) => v && { ...v }); }
+    },
+  };
+}

@@ -7,7 +7,7 @@ import { drawing as DT, font } from "@octo/design-tokens";
 import { dsCode, type ElbowRules } from "./attrs";
 import { dsMarkKind, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type P } from "../geometry";
-import { fmtLen, type LenFormat } from "./format";
+import { ABOUT, fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
 import { partNos } from "./partNo";
 import { toInner, toOuter, turned } from "./outerTurn";
@@ -134,7 +134,7 @@ export interface SceneDs {
   /** picked up by a hold or being dragged (#1272) */
   lifted?: boolean;
 }
-export interface SceneLabel extends PlacedLabel { text: string; kind: "len" | "ds" | "story" | "corner" }
+export interface SceneLabel extends PlacedLabel { text: string; kind: "len" | "ds" | "story" | "corner" | "ruler" }
 export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corners: SceneCorner[]; labels: SceneLabel[] }
 /** the grid is not part of the scene (#1434): it is a screen-sized layer of its own that follows the live view — canvas/grid.ts, GridLayer */
 
@@ -169,8 +169,10 @@ export interface SceneOpts {
   cornerText?: (kind: SceneCorner["kind"], splash: boolean, angleDeg: number) => string;
   /** the company's format of lengths (#1092): every label is in it */
   fmt?: LenFormat;
-  /** the word in place of a length that is not known yet (`run.noScale`, #3557) */
-  noLen?: string;
+  /** the picture's ruler (#3557): its length in words, placed as any label; none — no ruler, or the plan is hidden */
+  ruler?: { a: P; b: P; text: string };
+  /** «≈» before a length read off the photo (`run.byPhoto`): the canvas only — a document's lengths are as the contractor lets them go */
+  approx?: boolean;
   /** how far the face line stands off the run, px */
   faceOff?: number;
   /** the gutters whose face was just flipped (#3830 п.4): their face line is lit for a moment */
@@ -317,7 +319,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const numbered = new Map<string, string>();
   d.runs.forEach((r, i) => {
     const s = runs[i]!;
-    const len0 = r.noScale && o.noLen ? o.noLen : fmtLen(runLengthIn(r), o.fmt);
+    const len0 = `${o.approx && r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), o.fmt)}`;
     // «· эт N» only when the drawing has more than one storey (founder 12.11: with one it is noise, #1275)
     const withStory = (x: string) => (o.lenWithStory && manyStories ? `${x} · ${o.storyText(s.story)}` : x);
     const bare = withStory(len0);
@@ -379,6 +381,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       return out;
     });
   }
+  if (o.ruler) { const a = toScreen(o.view, o.ruler.a), b = toScreen(o.view, o.ruler.b); add("ruler", a, b, o.ruler.text, "ruler", 2e6, undefined, true); }
   for (const x of o.extra ?? []) {
     const p = toScreen(o.view, x.at);
     add(`x:${x.id}`, p, p, x.text, x.kind, -2);

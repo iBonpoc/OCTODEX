@@ -858,8 +858,9 @@ export const print = {
  *  (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo `loupeZoom` times larger, `loupeGap` beyond the finger's
  *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
  *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
- *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
+ *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep`. A photo or a screenshot of a house (not a sheet of lines) needs more to
+ *  be traced: `underlayShot` / `underlayShotDark` by default, up to `underlayShotMax`; every line over it has the `edgeW` edge (test/underlay.test.ts) */
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05, underlayShot: 0.6, underlayShotDark: 0.6, underlayShotMax: 0.8 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

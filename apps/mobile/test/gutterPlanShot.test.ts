@@ -3,16 +3,16 @@
  * a wall of the OTHER direction must come out with its true length (±0.5 %) — red before: the default corners took the nearest paper's proportion.
  */
 import { describe, expect, it } from "vitest";
-import { defaultCorners, guessKind, isShot, offered, shotSheet } from "../src/modules/gutters/canvas/planCorners";
+import { defaultCorners, isShot, shotSheet } from "../src/modules/gutters/canvas/planCorners";
 import { defaultScalePoints, moveScalePoint } from "../src/modules/gutters/canvas/planScale";
 import { apply, calibrate, PAPERS, straighten, underlayFits, underlayFromJson, type Pt } from "../src/modules/gutters/canvas/underlay";
 import { boxCorners, planArea, planBounds, UNDERLAY_BOX } from "../src/modules/gutters/canvas/underlayPlace";
 
 const near = (got: number, want: number) => expect(Math.abs(got / want - 1)).toBeLessThan(0.005);
-/** the screen's own path: what the step offers for the picture, then a wall of `w`×`h` px of the picture measured after the scale is set on the 60 ft one */
+/** the canvas's own path: how the picture lies, then a wall of `w`×`h` px of the picture measured after the scale is set on the 60 ft one */
 function lengths(aspect: number, H = 1950) {
   const W = H * aspect;
-  const u = guessKind(aspect) === "shot" ? shotSheet(aspect)! : { corners: defaultCorners(), ...offered(defaultCorners(), aspect)! };
+  const u = shotSheet(aspect)!;
   const s = straighten(boxCorners(u.corners), u.paper, u.landscape)!;
   const at = (x: number, y: number) => apply(s.h, [(x / W) * UNDERLAY_BOX, (y / H) * UNDERLAY_BOX])!;
   const d = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -47,9 +47,7 @@ describe("unit:gutterPlanShot — the format is the one every phone and the serv
     expect(shotSheet(0)).toBeNull();
     expect(shotSheet(Number.NaN)).toBeNull();
   });
-  it("offered: the camera's 3:4 either way (±1 %) — a sheet, any other — a screenshot; a sheet's plan is not taken for a screenshot", () => {
-    for (const a of [0.75, 4 / 3, 0.756]) expect(guessKind(a)).toBe("sheet");
-    for (const a of [1, 9 / 19.5, 16 / 9, 0.77]) expect(guessKind(a)).toBe("shot");
+  it("a sheet's plan is not taken for a screenshot", () => {
     expect(isShot({ corners: defaultCorners(), paper: "archC", landscape: false }, 1)).toBe(false);
   });
 });

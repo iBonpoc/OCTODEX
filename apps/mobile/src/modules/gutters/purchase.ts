@@ -15,9 +15,8 @@ import type { DB, Job } from "@/data/types";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
 import { tFor } from "@/i18n/translate";
 import { fmtLen } from "./canvas/format";
-import { fromElements, type ElementRow } from "./canvas/model";
+import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { toMeasurement } from "./geometry";
-import { noScale } from "./canvas/planSide";
 import { findPriced, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
 import { readRules, rulesOfVersion } from "./settings";
@@ -97,14 +96,13 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
 export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurchaseLine[] {
   const ids = jobMeasurements(db, job);
   if (!ids.length) return [];
-  const all = (data as { elements?: unknown } | undefined)?.elements;
-  const g = { elements: (Array.isArray(all) ? all : []) as ElementRow[] };
+  const g = rowsIn(data);
   const settings = db.company?.modules?.gutters?.settings;
   const method = readRules(settings).corner;
   const est = db.estimates.find((e) => e.id === job.estimateId);
   return ids.flatMap((id) => {
-    const d = fromElements(g.elements.filter((e) => e.measurementId === id));
-    if (!d.runs.length || noScale(d)) return []; // #3557: no length yet — nothing to count
+    const d = drawingOf(g, id);
+    if (!d.runs.length) return [];
     const m = toMeasurement(d, { method });
     const over = rulesOfVersion(settings, linesVersion(est, id));
     return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, over.splashCoilIn ?? 0);

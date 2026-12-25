@@ -19,7 +19,7 @@ export function UnderlayLayer({ live, size, pad = 0, uri, underlay, testID }: { 
   const sheet = useMemo(() => straighten(boxCorners(underlay.corners), underlay.paper, underlay.landscape), [underlay.corners, underlay.paper, underlay.landscape]);
   const scale = (underlay.scale && calibrate(underlay.scale.a, underlay.scale.b, underlay.scale.lengthIn)) || 0;
   const at = underlay.at ?? ([0, 0] as [number, number]);
-  const opacity = underlayOpacityOf(underlay.opacity, name === "dark");
+  const opacity = underlayOpacityOf(underlay, name === "dark");
   const h = sheet?.h;
   const style = useAnimatedStyle(() => {
     if (!h || !(scale > 0) || vk.value === 0) return { opacity: 0 };

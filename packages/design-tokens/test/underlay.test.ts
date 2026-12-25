@@ -44,6 +44,16 @@ describe("drawing.edgeW — a mark over a photo (design review #4713 №2)", () 
       for (const x of photo) expect(Math.max(ratio(rgb(th.drawing.node), x), ratio(rgb(th.bg), x)), `${t} ${x}`).toBeGreaterThanOrEqual(3);
     }
   });
+  it("a gutter over a photo of a house (its storey's colour or the edge round it) is ≥ 3:1 at the default and at the brightest, both themes", () => {
+    for (const [t, o] of [["light", drawing.underlayShot], ["light", drawing.underlayShotMax], ["dark", drawing.underlayShotDark], ["dark", drawing.underlayShotMax]] as const) {
+      const th = themes[t];
+      const bg = rgb(th.bg);
+      for (const x of photo) {
+        const under = bg.map((c, i) => c * (1 - o) + x[i]! * o);
+        for (const c of [th.drawing.node, ...th.drawing.story]) expect(Math.max(ratio(rgb(c), under), ratio(rgb(c), bg)), `${t} ${o} ${x} ${c}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
   it("the default paleness is inside the person's range, on its steps", () => {
     for (const o of [drawing.underlayOpacity, drawing.underlayOpacityDark]) {
       expect(o).toBeGreaterThanOrEqual(drawing.underlayOpacityMin);

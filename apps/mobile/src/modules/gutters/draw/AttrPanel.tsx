@@ -188,8 +188,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends, noSize, scope, lengthField,
-}: { /** #3557: a gutter of a plan with no scale yet, or the one whose length sets it — this stands for its length (draw/usePlanSide.tsx) */ lengthField?: React.ReactNode; /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4402: the size is asked above (a new drawing's question «Какой размер, дюймов?») — no size field here */ noSize?: boolean; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends, noSize, scope,
+}: { /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4402: the size is asked above (a new drawing's question «Какой размер, дюймов?») — no size field here */ noSize?: boolean; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -202,12 +202,11 @@ export function RunAttrsView({
       {/* the length of the line in the company's format (and in feet when it is another): the window's title no longer carries it (v43: «линия · 3,810 мм · 12′ 6″») */}
       {forNew ? null : (
         <View style={{ gap: space[1] }}>
-          {lengthField && run.noScale ? null : <View testID="attr-line-len"><T v="caption" tone="mut">{t(no && isFacade(a.facade) ? "mod.gutters.side.lineNo" : no ? k("lineNo") : k("lineLen"), { n: no ?? 0, side: isFacade(a.facade) ? t(facadeKey(a.facade)) : "", len: lineLenText(run.lengthIn ?? drawnLengthIn(run), ch.lenFormat) })}</T></View>}
+          <View testID="attr-line-len"><T v="caption" tone="mut">{t(no && isFacade(a.facade) ? "mod.gutters.side.lineNo" : no ? k("lineNo") : k("lineLen"), { n: no ?? 0, side: isFacade(a.facade) ? t(facadeKey(a.facade)) : "", len: lineLenText(run.lengthIn ?? drawnLengthIn(run), ch.lenFormat) })}</T></View>
           {scope ? <View testID="attr-only-this"><T v="caption" tone="mut">{scope}</T></View> : null}
         </View>
       )}
-      {lengthField ?? null}
-      {forNew || lengthField ? null : <ColumnLength run={run} onLength={onLength} fmt={ch.lenFormat} unit={lenUnit} onUnit={onLenUnit} />}
+      {forNew ? null : <ColumnLength run={run} onLength={onLength} fmt={ch.lenFormat} unit={lenUnit} onUnit={onLenUnit} />}
       {/* the profile by its cross-section (#2986): tiles, the names of the supplier's chart; first —
           the sizes offered follow it, and under «Размер» it fell under the window's buttons (crm + design review #3007) */}
       {onKind && !forNew ? (

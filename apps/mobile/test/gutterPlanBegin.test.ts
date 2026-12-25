@@ -16,7 +16,7 @@ import type { NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
 import { calibrate, type Pt } from "../src/modules/gutters/canvas/underlay";
 import { planBounds } from "../src/modules/gutters/canvas/underlayPlace";
 import { gutterData, K, removePlan, setUnderlay } from "../src/modules/gutters/data";
-import { canvasBelow, drawnFor, putPlan } from "../src/modules/gutters/draw/planBegin";
+import { canvasBelow, putPlan } from "../src/modules/gutters/draw/planBegin";
 import type { ModuleStore } from "../src/modules/registry";
 import { runLengthIn, type DrawnRun } from "../src/modules/gutters/geometry";
 
@@ -62,17 +62,37 @@ describe("the plan of a drawing with no line", () => {
     const s = screenStore();
     await put(s, { fresh: { m: M, newDefaults: {} } });
     expect(s.ops.map((o) => o.kind)).toEqual([K.mSave, K.pAdd, K.mUnderlay]);
-    removePlan(s.render(), "m1");
+    setUnderlay(s.render(), "m1", null);
     s.ops.length = 0;
     expect(await put(s, { fresh: undefined })).toBe(true);
     expect(s.ops.map((o) => o.kind)).toEqual([K.pAdd, K.mUnderlay]);
+  });
+  it("«Убрать план» of a drawing with a line leaves the measurement", async () => {
+    const s = screenStore();
+    await put(s);
+    await makeSaver(makeModuleStore(() => s.render(), "m1")).flush(M, toElements({ runs: [{ id: "r", a: [0, 0], b: [100, 0], attrs: {} as never }], downspouts: [] }, "m1"));
+    removePlan(s.render(), "m1");
+    expect(gutterData(s.now()).measurements.map((m) => [m.id, m.underlay])).toEqual([["m1", undefined]]);
+  });
+  it("another photo: the one before goes, one «Вернуть» puts the plan and its photo back (review B5)", async () => {
+    const s = screenStore();
+    await put(s);
+    const full = s.now();
+    let undo: (() => unknown) | undefined;
+    const NEW = "1b6f1c2e-5d1a-4f6e-9b1a-2c3d4e5f6a7b";
+    expect(await put(s, { underlay: { ...U, photoId: NEW }, onReplaced: (u: () => unknown) => (undo = u) })).toBe(true);
+    expect(s.now().files!.map((f) => f.id)).toEqual([NEW]);
+    expect(gutterData(s.now()).measurements[0]!.underlay!.photoId).toBe(NEW);
+    undo!();
+    expect(s.now()).toEqual(full);
   });
   it("«Убрать план»: the plan and its photo go, «Вернуть» puts both back", async () => {
     const s = screenStore();
     await put(s);
     const full = s.now();
     const undo = removePlan(s.render(), "m1");
-    expect(gutterData(s.now()).measurements[0]!.underlay).toBeUndefined();
+    // nothing else was in it: no empty draft is left (review B7)
+    expect(gutterData(s.now()).measurements).toEqual([]);
     expect(s.now().files).toEqual([]);
     undo!();
     expect(s.now()).toEqual(full);
@@ -118,10 +138,5 @@ describe("where the steps lead", () => {
     expect(canvasBelow({ index: 1, routes: [r(), r("scale")] })).toBe(false);
     expect(canvasBelow({ index: 0, routes: [r("scale")] })).toBe(false);
     expect(canvasBelow(undefined)).toBe(false);
-  });
-  it("a new drawing keeps who it is for", () => {
-    expect(drawnFor({ leadId: "l 1", propertyId: null })).toBe("lead=l%201");
-    expect(drawnFor({ leadId: null, propertyId: "p1" })).toBe("property=p1");
-    expect(drawnFor({ leadId: null, propertyId: null })).toBe("");
   });
 });

@@ -54,7 +54,7 @@ export function endByKey(a: P, p: P, key: string | null): P {
 /** the angle between two directions, 0…π, across the cut at ±180° */
 const angDiff = (a: number, b: number): number => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
 
-export function drawSnap(d: Drawing, a: P, p: P, tolIn: number, except?: string, prev: string | null = null): string | null {
+export function drawSnap(d: Drawing, a: P, p: P, tolIn: number, except?: string, prev: string | null = null, stepDeg: number = SNAP_ANGLE_DEG): string | null {
   const ends = endsOf(d, except).filter((e) => e[0] !== a[0] || e[1] !== a[1]);
   let best: P | null = null, bd = Infinity;
   for (const e of ends) {
@@ -70,7 +70,7 @@ export function drawSnap(d: Drawing, a: P, p: P, tolIn: number, except?: string,
   const m = Math.round(raw / step) * step;
   const deg = Math.round((m * 180) / Math.PI);
   const key = `s:${deg === -180 ? 180 : deg}`; // west is one step: −180° and 180° are the same key (a wobble across the cut gave a tick every frame)
-  const win = ((prev === key ? SNAP_ANGLE_DEG + 2 : SNAP_ANGLE_DEG) * Math.PI) / 180;
+  const win = ((prev === key ? stepDeg + Math.min(2, stepDeg * 0.4) : stepDeg) * Math.PI) / 180;
   return angDiff(raw, m) <= win ? key : null;
 }
 
@@ -292,11 +292,19 @@ export const SNAP_LEAVE_RATIO = 1.5;
 /** the width of a window in plan inches when the caller gives none (tests, ≈ 7° at 400″; the screen passes its own: pixels ÷ scale) */
 export const SNAP_TOL_DEFAULT_IN = 50;
 
+/**
+ * The width of a magnet's window — and, over a photo (#3557), its narrower angle too: a house stands on the picture at any angle, and a side
+ * traced along its edge must keep to the edge, not to a step 5° off it.
+ */
+export type Tol = number | { in: number; deg: number };
+export const SNAP_PHOTO_DEG = 2.5;
+const widthOf = (t: Tol): number => (typeof t === "number" ? t : t.in);
+
 /** the finger `dist` from the standing end, `diff` rad off a magnet's direction: inside its window? (`leave`: it is held already) */
-export function inWindow(diff: number, dist: number, tolIn: number, leave = false): boolean {
+export function inWindow(diff: number, dist: number, tolIn: Tol, leave = false): boolean {
   if (diff > Math.PI / 2) return false;
   const k = leave ? SNAP_LEAVE_RATIO : 1;
-  return diff <= (SNAP_MAX_DEG * k * Math.PI) / 180 && dist * Math.sin(diff) <= tolIn * k;
+  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= widthOf(tolIn) * k;
 }
 
 /**
@@ -305,7 +313,8 @@ export function inWindow(diff: number, dist: number, tolIn: number, leave = fals
  * `skip` — gutters that move (their own ends are no magnet), `stand` — the standing ends of the moving gutters: no magnet themselves,
  * nor the other end of a gutter that touches one (spec 33 П35 review: an end lay on the neighbour's far end, a double count).
  */
-export function endNear(d: Drawing, story: DrawnRun, skip: Set<string>, p: P, tolIn: number, held: P | null, stand: P[] = []): P | null {
+export function endNear(d: Drawing, story: DrawnRun, skip: Set<string>, p: P, tol: Tol, held: P | null, stand: P[] = []): P | null {
+  const tolIn = widthOf(tol);
   let best: P | null = null, bd = Infinity;
   const at = (q: P, e: P) => Math.hypot(e[0] - q[0], e[1] - q[1]) <= 1.5;
   for (const x of d.runs) {
@@ -345,10 +354,10 @@ export function grabbedCorner(d: Drawing, cornerId: string, from: P | undefined,
  * direction) within ±SNAP_ANGLE_DEG. The length is kept as the finger's distance in whole inches (`lengthIn`): the point is rounded to an inch on the plan, a diagonal's hypotenuse would not be. Downspouts stay on the line.
  */
 /** #1330 (П48): swingEnd that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
-export function swingEnd(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null, why?: Refusal): Swing | null {
+export function swingEnd(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: Tol = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null, why?: Refusal): Swing | null {
   return alongRefused(d, swingEndFree(d, runId, end, p, held, tolIn, onEnd), why, tolIn);
 }
-function swingEndFree(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): Swing | null {
+function swingEndFree(d: Drawing, runId: string, end: 0 | 1, p: P, held: number | null = null, tolIn: Tol = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): Swing | null {
   const r = d.runs.find((x) => x.id === runId);
   if (!r) return null;
   const fixed = end === 0 ? r.b : r.a;
@@ -491,10 +500,10 @@ export function sameDirection(before: Pick<Drawing, "runs">, next: Pick<Drawing,
 }
 
 /** #1330 (П48): moveCorner that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
-export function moveCorner(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null, why?: Refusal): CornerMove | null {
+export function moveCorner(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: Tol = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null, why?: Refusal): CornerMove | null {
   return alongRefused(d, moveCornerFree(d, cornerId, p, held, tolIn, onEnd), why, tolIn);
 }
-function moveCornerFree(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): CornerMove | null {
+function moveCornerFree(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: Tol = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): CornerMove | null {
   const f = findCorners(d).find((c) => c.id === cornerId);
   if (!f) return null;
   const rs = f.runs.map((x) => ({ x, r: d.runs.find((r) => r.id === x.id)! }));
@@ -612,10 +621,10 @@ export interface JointMove {
  * keeps the last frame. `p` — where the joint is to be (the finger's move from the touch added to the joint, never a jump to the finger).
  */
 /** #1330 (П48): moveJoint that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
-export function moveJoint(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: number = SNAP_TOL_DEFAULT_IN, why?: Refusal): JointMove | null {
+export function moveJoint(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: Tol = SNAP_TOL_DEFAULT_IN, why?: Refusal): JointMove | null {
   return alongRefused(d, moveJointFree(d, at, p, held, tolIn), why, tolIn);
 }
-function moveJointFree(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: number = SNAP_TOL_DEFAULT_IN): JointMove | null {
+function moveJointFree(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: Tol = SNAP_TOL_DEFAULT_IN): JointMove | null {
   const first = d.runs.find((r) => [r.a, r.b].some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) <= SAME_POINT_IN));
   if (!first) return null;
   const ends = jointEnds(d, at, first);
@@ -706,10 +715,10 @@ export interface RunMove {
  * (a joint is made only by drawing) — the caller keeps the last frame.
  */
 /** #1330 (П48): moveRun that never lays a gutter along another — a frame that would is refused (null, the last frame stays), `why.overlap` says so */
-export function moveRun(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: number = SNAP_TOL_DEFAULT_IN, why?: Refusal): RunMove | null {
+export function moveRun(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: Tol = SNAP_TOL_DEFAULT_IN, why?: Refusal): RunMove | null {
   return alongRefused(d, moveRunFree(d, runId, delta, held, tolIn), why, tolIn);
 }
-function moveRunFree(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: number = SNAP_TOL_DEFAULT_IN): RunMove | null {
+function moveRunFree(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: Tol = SNAP_TOL_DEFAULT_IN): RunMove | null {
   const run = d.runs.find((r) => r.id === runId);
   if (!run) return null;
   // the magnet: the move's direction onto a step of 45° (a held one is left only past the wider window)
@@ -976,9 +985,10 @@ export function setLength(d: Drawing, id: string, lengthIn: number | null): Draw
   const r = d.runs.find((x) => x.id === id);
   if (!r) return d;
   const want = lengthIn === null ? undefined : Math.round(lengthIn * DENOM) / DENOM;
-  if (r.lengthIn === want) return d;
-  const { lengthIn: _was, ...rest } = r;
-  if (want === undefined) return { ...d, runs: d.runs.map((x) => (x.id === id ? rest : x)) };
+  if (r.lengthIn === want && !(want !== undefined && r.byPhoto)) return d;
+  // #3557: a length by hand is not the photo's any more; taken off — it is again
+  const { lengthIn: _was, byPhoto: _by, ...rest } = r;
+  if (want === undefined) return { ...d, runs: d.runs.map((x) => (x.id === id ? (r.ph ? { ...rest, byPhoto: true as const } : rest) : x)) };
   // the line takes the typed length on the drawing too (founder 08.11: 500 ft and 40 ft were the same size): its end
   // b moves along the line; what is joined beyond it moves along, so the corners hold
   const vx = r.b[0] - r.a[0], vy = r.b[1] - r.a[1];
@@ -1069,7 +1079,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number): Lift | null {
 }
 
 /** a one-finger stroke in progress */
-export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: number } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: number } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
+export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: Tol; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: Tol } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: Tol } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: Tol; onEnd?: P | null };
 
 /** a downspout dragged by the finger (founder 08.11): it slides along its own run only */
 export function moveDs(d: Drawing, id: string, p: P): Drawing {
@@ -1164,8 +1174,8 @@ export function grewAlong(before: Pick<Drawing, "runs">, next: Pick<Drawing, "ru
 }
 
 /** a gesture's result, unless it lays a gutter along another (`grewAlong`): then null and `why.overlap` */
-function alongRefused<T extends { drawing: Drawing }>(before: Drawing, mv: T | null, why?: Refusal, fingerIn = 1): T | null {
-  if (!mv || mv.drawing === before || !grewAlong(before, mv.drawing, fingerIn)) return mv;
+function alongRefused<T extends { drawing: Drawing }>(before: Drawing, mv: T | null, why?: Refusal, fingerIn: Tol = 1): T | null {
+  if (!mv || mv.drawing === before || !grewAlong(before, mv.drawing, widthOf(fingerIn))) return mv;
   if (why) why.overlap = true;
   return null;
 }

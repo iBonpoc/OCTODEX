@@ -6,7 +6,7 @@
  */
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { DB } from "@/data/types";
-import { fromElements } from "./canvas/model";
+import { drawnNow } from "./canvas/readDrawing";
 import { gutterData } from "./data";
 import { toMeasurement } from "./geometry";
 import { matchKey, materialRows, type PriceRow } from "./prices";
@@ -30,7 +30,7 @@ export function measuredRows(db: Pick<DB, "moduleData">, raw: unknown, onlyId?: 
   const seen = new Map<string, PriceRow>();
   for (const m of g.measurements) {
     if (onlyId && m.id !== onlyId) continue;
-    const drawing = fromElements(g.elements.filter((e) => e.measurementId === m.id));
+    const drawing = drawnNow(m, g.elements.filter((e) => e.measurementId === m.id));
     if (!drawing.runs.length) continue;
     rowsOfParts(computeGutterParts(toMeasurement(drawing, { method: corner }), over).parts, seen);
   }

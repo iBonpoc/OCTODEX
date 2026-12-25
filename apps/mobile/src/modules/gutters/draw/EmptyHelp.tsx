@@ -19,8 +19,8 @@ import { helpDevice, k, stepKey, stepsFor, type HelpDevice } from "./helpSteps";
 
 export { HELP_STEPS, helpDevice, helpText, stepKey } from "./helpSteps";
 
-/** the card on the empty canvas: never takes a touch — drawing starts through it; only its `action` («Чертёж по фото», #3557) is pressed */
-export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w: 0, h: 0, fine: finePointer() }), cols = 1, bare = false, action }: { lineIcon: IconKey; dsIcon: IconKey; /** whose words: a phone, the tablet app (one step more — its trackpad or mouse, #4097), a computer's mouse (#2195 п.3) */ device?: HelpDevice; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean; /** the other way to begin: a button under the steps (a phone on its side has it beside the toolbar: the card there is as high as fits) */ action?: ReactNode }) {
+/** the card on the empty canvas: never takes a touch — drawing starts through it; only its `action` («Обвести по фото», #3557) is pressed */
+export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w: 0, h: 0, fine: finePointer() }), cols = 1, bare = false, action }: { lineIcon: IconKey; dsIcon: IconKey; /** whose words: a phone, the tablet app (one step more — its trackpad or mouse, #4097), a computer's mouse (#2195 п.3) */ device?: HelpDevice; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean; /** the other way to begin: a button right under the title (a phone on its side has it beside the toolbar: the card there is as high as fits) */ action?: ReactNode }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const two = cols === 2;
@@ -32,6 +32,7 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
         <View pointerEvents="none" style={two ? { width: "100%" } : undefined}>
           <T v={bare ? "title" : "heading"} w="semibold">{t(k("title"))}</T>
         </View>
+        {action ? <View style={two ? { width: "100%" } : undefined}>{action}</View> : null}
         {stepsFor(device).map((s) => (
           <View key={s.key} pointerEvents="none" testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
@@ -45,7 +46,6 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
         <View pointerEvents="none" style={two ? { width: "100%" } : undefined}>
           <T v="caption" tone="mut">{t(k("more"))}</T>
         </View>
-        {action}
       </View>
     </View>
   );

@@ -54,10 +54,6 @@ export const PAPER_LIST = Object.keys(PAPERS) as Paper[];
 
 /** what the picture is: `shot` — a screenshot or a crop, straight already (nothing to straighten, its own proportion is right); `sheet` — paper shot by a camera */
 export type PlanKind = "shot" | "sheet";
-const near = (a: number, b: number, tol = 0.01) => Math.abs(a / b - 1) <= tol;
-
-/** offered by the picture's proportion (`aspect` = w/h): a camera's own 3:4 (either way) — a photo of a sheet; any other — a screenshot. The person can change it */
-export const guessKind = (aspect: number): PlanKind => (near(aspect, 3 / 4) || near(aspect, 4 / 3) ? "sheet" : "shot");
 
 /**
  * The «sheet» of a straight picture: the largest 3:4 or 4:3 (ARCH C) rectangle in its middle. The rectangle has the paper's own proportion, so

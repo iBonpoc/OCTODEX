@@ -1,19 +1,18 @@
 /**
- * «Выпрямить лист» — the sheet's four corners on the photo, its paper and how it lies (spec 83 §5.1 п.2, §7 С1/С7/С8; DS §19а «Чертёж по фото»;
+ * «Изменить углы и масштаб» of a plan kept before the ruler (#3557: a new picture lies on the canvas at once, canvas/planSide.ts) — «Выпрямить лист»: the sheet's four corners on the photo, its paper and how it lies (spec 83 §5.1 п.2, §7 С1/С7/С8; DS §19а «Чертёж по фото»;
  * #3557 83-1б-2 B). A full-screen step (not a sheet: dragging a handle inside a sheet fights the sheet's swipe): «‹ Холст», «?», «⋯ → Сбросить углы»;
  * the photo in the column with the margin of half a touch zone (the handle at the sheet's edge is on screen whole), `caption` hint over it, under it
  * «Формат бумаги» (the nearest offered, «Предложено по пропорции листа») and «Книжный · Альбомный»; the one main step «Далее».
  * On top — what the picture is (`kind`): «Скриншот» (straight already: no handles, no paper, «Далее» at once — `shotSheet` sets the corners so that nothing is
- * stretched) or «Фото листа» (the corners and the paper); offered by the picture's proportion, a plan opened for a change — as it was set.
+ * stretched) or «Фото листа» (the corners and the paper); as the plan was set.
  * Errors — the way out next to them (rule 33): corners out of order → «Сбросить углы» beside the words, never a wrong sheet; the photo did not open →
- * «Выбрать фото». «Далее» sets the plan on the measurement: the photo (a file of the measurement) and its underlay in their own queue ops.
+ * back to the canvas («Слои → Другое фото»). «Далее» keeps the corners.
  * Leaving with moved corners asks «Выйти без сохранения?» (nothing here to save, DS Б3).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, useWindowDimensions, View } from "react-native";
 import Svg, { Polygon } from "react-native-svg";
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import * as Crypto from "expo-crypto";
 import { drawing, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
@@ -27,26 +26,21 @@ import { moduleHref } from "../../registry";
 import { gutterData, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { liveUri } from "@/features/photoUri";
 import { PAPERS, type Paper } from "../canvas/underlay";
-import { cornersError, defaultCorners, dragCorner, guessKind, isShot, nudgeCorner, offered, PAPER_LIST, shotSheet, type Corners, type PlanKind } from "../canvas/planCorners";
+import { cornersError, defaultCorners, dragCorner, isShot, nudgeCorner, offered, PAPER_LIST, shotSheet, type Corners, type PlanKind } from "../canvas/planCorners";
 import { PlanHandle } from "./PlanHandle";
-import { getPlanDraft, setPlanDraft } from "./planDraft";
-import { pickPlanPhoto } from "./planPick";
-import { drawnFor, putPlan } from "./planBegin";
 
 const MARGIN = size.hitMin / 2;
 const CORNER_KEYS = ["tl", "tr", "br", "bl"] as const;
 
 export default function PlanScreen() {
-  const { m, lead, property } = useLocalSearchParams<{ m?: string; lead?: string; property?: string }>();
+  const { m } = useLocalSearchParams<{ m?: string }>();
   const { t } = useI18n();
   const { c } = useTheme();
   const store = useStore();
   const win = useWindowDimensions();
-  const draftIn = getPlanDraft(m);
-  // «Изменить углы и масштаб» of a plan that is set (Слои → Чертёж): no new photo — the plan's own, its corners and paper as kept
-  const own = !draftIn && m ? gutterData(store.db).measurements.find((x) => x.id === m)?.underlay : undefined;
-  const ownUri = own ? liveUri((store.db.files ?? []).find((f) => f.id === own.photoId)?.uri) : undefined;
-  const [uri, setUri] = useState<string | undefined>(draftIn?.uri ?? ownUri);
+  // the plan's own photo, its corners and paper as kept
+  const own = m ? gutterData(store.db).measurements.find((x) => x.id === m)?.underlay : undefined;
+  const uri = own ? liveUri((store.db.files ?? []).find((f) => f.id === own.photoId)?.uri) : undefined;
   const [aspect, setAspect] = useState<number | null>(null); // the photo's width / height; null — not read yet
   const [broken, setBroken] = useState(false);
   const [corners, setCorners] = useState<Corners>(() => (own ? (own.corners.map((p) => [...p]) as Corners) : defaultCorners()));
@@ -57,9 +51,7 @@ export default function PlanScreen() {
   const [dirty, setDirty] = useState(false);
   const [width, setWidth] = useState(0);
   const grab = useRef<{ i: number; start: [number, number] } | null>(null);
-  // a new drawing's step after a reload: nothing was written, there is no such measurement — a new canvas for the same lead or address
-  const isNew = !gutterData(store.db).measurements.some((x) => x.id === m);
-  const draw = `${moduleHref("gutters", "draw")}?${isNew ? drawnFor({ leadId: lead ?? null, propertyId: property ?? null }) : `m=${encodeURIComponent(m ?? "")}`}`;
+  const draw = `${moduleHref("gutters", "draw")}?m=${encodeURIComponent(m ?? "")}`;
   const back = () => (router.canGoBack() ? router.back() : router.replace(draw as Href));
 
   // the photo's size: the frame is the photo's own shape
@@ -77,7 +69,7 @@ export default function PlanScreen() {
   const shownPaper: Paper = paper ?? offer?.paper ?? "letter";
   const shownLandscape = landscape ?? offer?.landscape ?? false;
   // what the picture is: the person's choice, else a plan as it was set, else by the picture's proportion
-  const kind: PlanKind = picked ?? (aspect === null ? "sheet" : own ? (isShot(own, aspect) ? "shot" : "sheet") : guessKind(aspect));
+  const kind: PlanKind = picked ?? (aspect === null ? "sheet" : own && isShot(own, aspect) ? "shot" : "sheet");
   const shot = kind === "shot" && aspect !== null ? shotSheet(aspect) : null;
   const error = shot ? null : cornersError(corners);
 
@@ -117,20 +109,10 @@ export default function PlanScreen() {
     setDirty(true);
     setAsked(false);
   };
-  const choose = async () => {
-    const next = await pickPlanPhoto("library");
-    if (!next || !m) return;
-    setPlanDraft({ ...draftIn, measurementId: m, uri: next });
-    setUri(next);
-    setPicked(null);
-    setFailed(false);
-    going.current = false;
-    reset();
-  };
   const [failed, setFailed] = useState(false); // the plan could not be set (a sheet the server would refuse): the words and the way out beside them (rule 33)
   const going = useRef(false); // a second press while the first is being done adds no second photo
-  const next = async () => {
-    if (!uri || !m || broken || aspect === null || going.current) return;
+  const next = () => {
+    if (!own || !uri || !m || broken || aspect === null || going.current) return;
     if (error) return setAsked(true);
     going.current = true;
     const sheet = shot ?? { corners, paper: shownPaper, landscape: shownLandscape };
@@ -138,16 +120,10 @@ export default function PlanScreen() {
       going.current = false;
       setFailed(true);
     };
-    if (own) {
-      // the corners changed: the scale's points were on the old sheet — it is set again on the next step
-      const r = setUnderlay(store, m, { ...own, ...sheet, scale: null });
-      // null here is «nothing changed» (the same corners and paper again): the step goes on; only a sheet too big is a failure
-      if (r === UNDERLAY_TOO_BIG) return fail();
-    } else {
-      const ok = await putPlan(store, { measurementId: m, uri, at: new Date().toISOString(), underlay: { photoId: Crypto.randomUUID(), ...sheet, scale: null }, fresh: draftIn?.fresh });
-      if (!ok) return fail();
-    }
-    setPlanDraft(null);
+    // the corners changed: the scale's points were on the old sheet — it is set again on the next step
+    const r = setUnderlay(store, m, { ...own, ...sheet, scale: null });
+    // null here is «nothing changed» (the same corners and paper again): the step goes on; only a sheet too big is a failure
+    if (r === UNDERLAY_TOO_BIG) return fail();
     setDirty(false);
     router.replace(`${moduleHref("gutters", "scale")}?m=${encodeURIComponent(m)}` as Href);
   };
@@ -158,7 +134,7 @@ export default function PlanScreen() {
     <EditorScreen
       testID="plan-straighten"
       title={t("mod.gutters.plan.straight.title")}
-      save={{ label: t("mod.gutters.plan.next"), onPress: () => void next(), testID: "plan-next" }}
+      save={{ label: t("mod.gutters.plan.next"), onPress: () => next(), testID: "plan-next" }}
       more={shot ? undefined : [{ key: "reset", label: t("mod.gutters.plan.reset"), icon: "undo" }]}
       onMore={(k) => k === "reset" && reset()}
       dirty={dirty}
@@ -177,7 +153,7 @@ export default function PlanScreen() {
         ) : null}
         <T v="caption" tone="mut">{t(shot ? "mod.gutters.plan.kind.shotHint" : "mod.gutters.plan.straight.hint")}</T>
         {broken ? (
-          <View testID="plan-broken"><Banner tone="warn" title={t("mod.gutters.plan.err.open")} action={{ label: t("mod.gutters.plan.err.pick"), onPress: () => void choose() }} /></View>
+          <View testID="plan-broken"><Banner tone="warn" title={t("mod.gutters.plan.err.open")} action={{ label: t("mod.gutters.plan.scale.back"), onPress: back }} /></View>
         ) : uri && aspect !== null && boxW > 0 ? (
           <View testID="plan-photo" style={{ width: boxW + 2 * MARGIN, height: boxH + 2 * MARGIN }}>
             <Image source={{ uri }} style={{ position: "absolute", left: MARGIN, top: MARGIN, width: boxW, height: boxH }} resizeMode="stretch" accessibilityIgnoresInvertColors />
@@ -197,7 +173,7 @@ export default function PlanScreen() {
           </View>
         ) : null}
         {failed ? (
-          <View testID="plan-set-error"><Banner tone="warn" title={t("mod.gutters.plan.err.set")} action={{ label: t("mod.gutters.plan.err.pick"), onPress: () => void choose() }} /></View>
+          <View testID="plan-set-error"><Banner tone="warn" title={t("mod.gutters.plan.err.set")} action={{ label: t("mod.gutters.plan.scale.back"), onPress: back }} /></View>
         ) : null}
         {asked && error ? (
           <View testID="plan-order-error"><Banner tone="warn" title={t("mod.gutters.plan.err.order")} action={{ label: t("mod.gutters.plan.reset"), onPress: reset }} /></View>

@@ -9,7 +9,8 @@ import type { MeasurementRow } from "../canvas/model";
 import { makeModuleStore } from "../canvas/moduleStore";
 import type { NewDefaults } from "../canvas/toolDefaults";
 import { underlayFits, underlayFromJson, type Underlay } from "../canvas/underlay";
-import { addPhoto, gutterData, removePhoto, setNewDefaults, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
+import { addPhoto, gutterData, removePhoto, setNewDefaults, setUnderlay, undoAll, UNDERLAY_TOO_BIG } from "../data";
+import type { GuardedUndo } from "@/data/undo";
 import type { ModuleStore } from "../../registry";
 
 /** what the canvas knows of a drawing that is not written yet */
@@ -30,7 +31,7 @@ function inOneGo(store: ModuleStore): ModuleStore {
 }
 
 /** the plan set on its measurement (made here when the drawing is new); false — it could not be, and nothing is left behind */
-export async function putPlan(store: ModuleStore, x: { measurementId: string; uri: string; at: string; underlay: Underlay; fresh?: FreshDrawing }): Promise<boolean> {
+export async function putPlan(store: ModuleStore, x: { measurementId: string; uri: string; at: string; underlay: Underlay; fresh?: FreshDrawing; /** another picture lay there: its photo goes with it, one way back for both */ onReplaced?: (undo: GuardedUndo) => void }): Promise<boolean> {
   // said BEFORE anything is written: a photo left with no plan is a file nobody sees, a measurement with neither — an empty draft
   const v = underlayFromJson(x.underlay);
   if (!v || !underlayFits(v)) return false;
@@ -44,16 +45,20 @@ export async function putPlan(store: ModuleStore, x: { measurementId: string; ur
     }
     setNewDefaults(s, x.measurementId, x.fresh.newDefaults);
   }
-  addPhoto(s, { id: x.underlay.photoId, measurementId: x.measurementId, uri: x.uri, at: x.at });
+  const old = gutterData(s.db).measurements.find((r) => r.id === x.measurementId)?.underlay?.photoId;
+  const a = addPhoto(s, { id: x.underlay.photoId, measurementId: x.measurementId, uri: x.uri, at: x.at });
   const r = setUnderlay(s, x.measurementId, x.underlay);
-  if (r !== null && r !== UNDERLAY_TOO_BIG) return true;
+  if (r !== null && r !== UNDERLAY_TOO_BIG) {
+    // the picture before it: nobody sees a plan's photo without its plan — it goes too
+    if (old && old !== x.underlay.photoId) {
+      const c = (s.db.files ?? []).some((f) => f.id === old) ? removePhoto(s, old) : null;
+      x.onReplaced?.(undoAll(store, [a, r, c]));
+    }
+    return true;
+  }
   removePhoto(s, x.underlay.photoId);
   return false;
 }
-
-/** the address of a new drawing's canvas or step: the lead or the address it is drawn for goes along (a reload keeps the link) */
-export const drawnFor = (m: Pick<MeasurementRow, "leadId" | "propertyId">): string =>
-  m.leadId ? `lead=${encodeURIComponent(m.leadId)}` : m.propertyId ? `property=${encodeURIComponent(m.propertyId)}` : "";
 
 type Route = { params?: object };
 /** the canvas the step was opened from lies right under it: the step goes BACK to it — a second canvas over the first would leave the first

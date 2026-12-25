@@ -107,7 +107,10 @@ export function latestFor(g: GutterData, by: { leadId?: string; propertyId?: str
   const of = g.measurements.filter((m) =>
     by.leadId ? m.leadId === by.leadId : (!!by.propertyId && m.propertyId === by.propertyId) || (!!m.leadId && !!by.leadIds?.includes(m.leadId)),
   );
-  return of.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
+  of.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  // #3557: a picture nothing is traced on yet does not hide a drawing there is something to see in
+  const drawn = (m: MeasurementRow) => g.elements.some((e) => e.measurementId === m.id && e.kind === "run");
+  return !of[0]?.underlay || drawn(of[0]) ? of[0] : of.find(drawn) ?? of[0];
 }
 
 /** the module's two doors of a measurement: the canvas (a new one is drawn there) and its card («Просмотр замера») */
@@ -480,7 +483,10 @@ export function removePlan(store: ModuleStore, ref: string): GuardedUndo | null 
   if (!m || !photoId) return null;
   const a = setUnderlay(store, ref, null) as GuardedUndo | null; // null is never too big
   const b = (store.db.files ?? []).some((f) => f.id === photoId) ? removePhoto(store, photoId) : null;
-  return a || b ? undoAll(store, [a, b]) : null;
+  // nothing but the picture was in it: it is no measurement — no empty draft is left behind (#3557; the first line drawn makes it again)
+  const bare = !gutterData(store.db).elements.some((e) => e.measurementId === ref) && !(store.db.files ?? []).some((f) => f.measurementId === ref && f.id !== photoId);
+  const c = bare ? removeMeasurement(store, ref) : null;
+  return a || b ? undoAll(store, [a, b, c]) : null;
 }
 /** the underlay of the row as it is (absent — nothing) */
 const putUnderlay = (id: string, u: Underlay | null) => (g: GutterData): GutterData => {

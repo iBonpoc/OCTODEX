@@ -1,148 +1,229 @@
 /**
- * «Чертёж по фото» — the scale by the first side traced (#3557, founder 25.12: «просто… загрузить картинку. Открываешь картинку и все»;
- * DS §19а «Снимок сразу на холсте»). Pure.
- *  - A picture put on a drawing with no line lies on the canvas at once. Its size in feet is not known yet: it is drawn at a PROVISIONAL
- *    scale (`shownPlan`: its longer side is `PROVISIONAL_IN`), and the underlay says so — `scale: null` with `drawn`, the sheet the lines
- *    are traced on (the column's JSON grows without a migration, spec 83 §8 №5). A plan kept before with no scale has no `drawn`: as it was.
- *  - A gutter traced meanwhile carries `noScale` (geom, rule 16: optional): its drawn length is no length. Nothing shows or counts it.
- *  - The length of ONE side gives the scale: the whole drawing and the plan grow about the plan's corner by `length ÷ drawn` — the side is
- *    exactly that long, the others follow. The underlay keeps whose side it was (`by`): its length entered again sets the scale again.
- *  - «Изменить углы и масштаб» while the lines wait: they are carried over the photo from the old sheet to the new one (`ontoSheet`).
+ * «Обвести по фото» — the ruler gives the picture its scale (#3557, founder 25.12: «в одно все… объединить»; DS §19а «Снимок сразу на
+ * холсте»). Pure. One way, always the same: the picture lies on the canvas; the FIRST line drawn over it is a ruler along something of a known
+ * length; then the house is traced, each side with its length at once.
+ *  - The ruler is `underlay.scale` — the same two points of the sheet and the length between them the step «Масштаб» writes: an older app
+ *    understands it. It is never a gutter: no part, no estimate, no downspout. `trace` tells such a plan from one kept before (that one: as it was).
+ *  - A gutter traced over it remembers its two ends ON THE PHOTO (`ph`). Another length of the ruler moves every such gutter to where those ends
+ *    are now (`follow`) — always from the photo, never from the inches it had: any number of corrections ending in 40 ft is one entry of 40 ft.
+ *  - A length entered by hand is the gutter's own: it stays, what is joined moves with it — `setLength`, the rule of every drawing.
+ *  - The lines that were there before the picture (`own`) stay as they are: the picture is fitted to them, its middle on theirs.
+ *  - Nothing is traced while there is no scale: a gutter without a length does not exist.
  */
-import { DENOM } from "./format";
 import type { History } from "./edit";
-import { apply, calibrate, invert, quadTurn, PAPERS, straighten, type Paper, type Pt, type Underlay } from "./underlay";
+import { setLength } from "./edit";
+import { apply, calibrate, invert, straighten, type H, type Paper, type Pt, type Underlay } from "./underlay";
 import { boxCorners, planArea } from "./underlayPlace";
-import { runLengthIn, type Drawing, type DrawnRun, type P } from "../geometry";
+import { drawnLengthIn, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
-/** how long the longer side of a picture with no scale is drawn: long enough that the whole inches the points are kept in lose nothing */
+/** how long the longer side of a picture with no scale is drawn over an empty canvas */
 export const PROVISIONAL_IN = 2400;
-
-/** the sheet the lines are traced on */
 export type Sheet = { corners: [Pt, Pt, Pt, Pt]; paper: Paper; landscape: boolean };
-export const sheetOf = (u: Sheet): Sheet => ({ corners: u.corners, paper: u.paper, landscape: u.landscape });
+/** the lines the picture was put under: the start of their ids, the middle they lie about, how long the picture's longer side is drawn till it is measured */
+interface Own { ids: string[]; mid: Pt; span: number }
 
-/** the sheet of `drawn`, checked as the column's own (an unreadable one — none) */
-export function drawnSheet(u: Underlay | null | undefined): Sheet | null {
-  const d = u?.drawn as Partial<Sheet> | undefined;
-  if (!d || typeof d !== "object" || typeof d.paper !== "string" || !Object.prototype.hasOwnProperty.call(PAPERS, d.paper)) return null;
-  if (!Array.isArray(d.corners) || d.corners.length !== 4 || !d.corners.every((p) => Array.isArray(p) && p.length === 2) || !quadTurn(d.corners)) return null;
-  return { corners: d.corners, paper: d.paper, landscape: d.landscape === true };
+/** a picture put this way: the ruler is its scale, the gutters drawn over it follow it */
+export const traced = (u: Underlay | null | undefined): u is Underlay & { trace: true } => !!u && u.trace === true;
+/** the picture lies on the canvas, its ruler is not drawn yet */
+export const planWaits = (u: Underlay | null | undefined): boolean => traced(u) && !u.scale;
+
+const ID_LEN = 8;
+const ownOf = (u: Underlay): Own | null => {
+  const o = u.own as Partial<Own> | undefined;
+  return o && Array.isArray(o.ids) && Array.isArray(o.mid) && typeof o.span === "number" && o.span > 0 ? (o as Own) : null;
+};
+
+/** a new picture's underlay: on the canvas at once; `shot` — a photo or a screenshot, drawn brighter than a paper sheet. `lines` — what is drawn already */
+export function waitingPlan(photoId: string, s: Sheet, lines: readonly DrawnRun[] = []): Underlay {
+  const u: Underlay = { photoId, corners: s.corners, paper: s.paper, landscape: s.landscape, scale: null, trace: true, shot: true };
+  if (!lines.length) return u;
+  const xs = lines.flatMap((r) => [r.a[0], r.b[0]]), ys = lines.flatMap((r) => [r.a[1], r.b[1]]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const own: Own = { ids: lines.map((r) => r.id.slice(0, ID_LEN)), mid: [(x0 + x1) / 2, (y0 + y1) / 2], span: Math.max(120, Math.round(Math.max(x1 - x0, y1 - y0) * 1.6)) };
+  return { ...u, own };
 }
 
-/** the picture lies on the canvas and waits for the length of a side */
-export const planWaits = (u: Underlay | null | undefined): boolean => !!u && !u.scale && !!drawnSheet(u);
-
-/** the house's inches per inch of paper a sheet with no scale is drawn at */
-function provisional(s: Sheet): { per: number; w: number } | null {
-  const st = straighten(boxCorners(s.corners), s.paper, s.landscape);
-  if (!st) return null;
-  const a = planArea(s, st.size);
-  return { per: PROVISIONAL_IN / Math.max(a.w, a.h), w: st.size[0] };
+/** the sheet's top-left corner, so that a picture under lines keeps its middle on theirs at any scale; none of its own — where it was */
+function placeAt(u: Underlay, size: Pt, per: number): Pt | undefined {
+  const o = ownOf(u);
+  if (!o) return u.at;
+  const a = planArea(u, size);
+  return [o.mid[0] - (a.x + a.w / 2) * per, o.mid[1] + (a.y + a.h / 2) * per];
 }
-/** a scale written as the underlay keeps it: two points of the sheet and the length between them */
-const written = (per: number, w: number): NonNullable<Underlay["scale"]> => ({ a: [0, 0], b: [w, 0], lengthIn: per * w });
+const withAt = (u: Underlay, at: Pt | undefined): Underlay => (at ? { ...u, at } : u);
 
-/** the underlay as the canvas draws it: one that waits — at the provisional scale; any other — itself */
+/** the underlay as the canvas draws it: one that waits — at a provisional scale; any other — itself */
 export function shownPlan<U extends Underlay | undefined>(u: U): U {
   if (!u || !planWaits(u)) return u;
-  const p = provisional(u);
-  return p ? { ...u, scale: written(p.per, p.w) } : u;
+  const st = straighten(boxCorners(u.corners), u.paper, u.landscape);
+  if (!st) return u;
+  const a = planArea(u, st.size);
+  const per = (ownOf(u)?.span ?? PROVISIONAL_IN) / Math.max(a.w, a.h);
+  return withAt({ ...u, scale: { a: [0, 0], b: [st.size[0], 0], lengthIn: per * st.size[0] } }, placeAt(u, st.size, per)) as U;
 }
 
-/** a new picture's underlay: on the canvas at once, its scale to come */
-export const waitingPlan = (photoId: string, s: Sheet): Underlay => ({ photoId, ...sheetOf(s), scale: null, drawn: sheetOf(s) });
+/** how the plan lies now: the photo ↔ the sheet, the house's inches per inch of the sheet, where the sheet's corner is */
+interface Lie { h: H; inv: H; per: number; at: Pt; size: Pt }
+function lie(u0: Underlay | null | undefined): Lie | null {
+  if (!u0) return null;
+  const u = shownPlan(u0);
+  const st = straighten(boxCorners(u.corners), u.paper, u.landscape);
+  const inv = st && invert(st.h);
+  const per = u.scale && calibrate(u.scale.a, u.scale.b, u.scale.lengthIn);
+  return st && inv && per ? { h: st.h, inv, per, at: u.at ?? [0, 0], size: st.size } : null;
+}
+/** the house's inches per inch of the sheet, as drawn (0 — nothing drawn) */
+export const planPer = (u: Underlay | null | undefined): number => lie(u)?.per ?? 0;
+const sheetAt = (l: Lie, p: P): Pt => [(p[0] - l.at[0]) / l.per, (l.at[1] - p[1]) / l.per];
+const canvasAt = (l: Lie, s: Pt): P => [l.at[0] + s[0] * l.per, l.at[1] - s[1] * l.per];
 
-/** the lengths of the drawing are not known yet */
-export const noScale = (d: Pick<Drawing, "runs">): boolean => d.runs.some((r) => r.noScale);
-/** every gutter of a drawing that waits says so (a new one too) */
-export const markNoScale = (d: Drawing): Drawing => (d.runs.every((r) => r.noScale) ? d : { ...d, runs: d.runs.map((r) => (r.noScale ? r : { ...r, noScale: true as const })) });
-const cleared = ({ noScale: _n, ...r }: DrawnRun): DrawnRun => r;
+/** the ruler on the canvas; null — none (it is not drawn yet, or the plan is of the way before) */
+export function rulerOf(u: Underlay | null | undefined): { a: P; b: P; lengthIn: number } | null {
+  const l = traced(u) && u.scale ? lie(u) : null;
+  return l && u?.scale ? { a: canvasAt(l, u.scale.a), b: canvasAt(l, u.scale.b), lengthIn: u.scale.lengthIn } : null;
+}
 
-const dist = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** how far `p` is from the line `a`–`b`: the ruler pressed */
+export function nearLine(p: P, a: P, b: P): number {
+  const [vx, vy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)));
+  return Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t);
+}
+
+const fine = (p: Pt): Pt => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4];
+
+/** the plan with its ruler `lengthIn` long: `line` — just drawn on the canvas; none — the one it has. `k` — how many times bigger it is than it was, about `at` */
+export function setRuler(u: Underlay | null | undefined, lengthIn: number, line?: { a: P; b: P }): { underlay: Underlay; k: number; at: Pt } | null {
+  const l = traced(u) ? lie(u) : null;
+  if (!u || !l || !(lengthIn > 0) || !Number.isFinite(lengthIn)) return null;
+  const [a, b] = line ? [fine(sheetAt(l, line.a)), fine(sheetAt(l, line.b))] : [u.scale?.a, u.scale?.b];
+  const per = a && b && calibrate(a, b, lengthIn);
+  if (!a || !b || !per) return null;
+  return { underlay: withAt({ ...u, scale: { a, b, lengthIn } }, placeAt(u, l.size, per)), k: ownOf(u) ? 1 : per / l.per, at: l.at };
+}
+
 const whole = (p: P): P => [Math.round(p[0]), Math.round(p[1])];
+const eq = (p: P, q: P) => p[0] === q[0] && p[1] === q[1];
+/** a photo's point on the canvas; null — beyond the sheet's horizon */
+const toCanvas = (l: Lie, q: Pt): P | null => { const s = apply(l.h, q); return s && whole(canvasAt(l, s)); };
+const toPhoto = (l: Lie, p: P): Pt | null => { const q = apply(l.inv, sheetAt(l, p)); return q && fine(q); };
 
-/** the drawing with every point moved by `to`; a length by hand stays, a downspout keeps its place along its gutter */
-function moved(d: Drawing, to: (p: P) => P, run: (r: DrawnRun) => DrawnRun): Drawing {
-  const was = new Map(d.runs.map((r) => [r.id, r]));
-  const runs = d.runs.map((r) => run({ ...r, a: whole(to(r.a)), b: whole(to(r.b)) }));
-  const now = new Map(runs.map((r) => [r.id, r]));
-  return {
-    ...d,
-    runs,
-    downspouts: d.downspouts.map((x) => {
-      const w = was.get(x.runId), n = now.get(x.runId);
-      return w && n ? { ...x, atIn: Math.round((x.atIn * runLengthIn(n)) / (runLengthIn(w) || 1)) } : x;
-    }),
-  };
-}
-
-/** what a scale does to a drawing: the one on the canvas and each step of «Назад» go the same way (the plan has one scale) */
-export type Rescale = (d: Drawing) => Drawing;
-export const rescaleHistory = (h: History, f: Rescale): History => ({ past: h.past.map(f), future: h.future.map(f) });
-
-export interface SideSet { drawing: Drawing; map: Rescale; back: Rescale; underlay: Underlay | null }
+const onPhoto = (r: DrawnRun, u: Underlay): r is DrawnRun & { ph: NonNullable<DrawnRun["ph"]> } => r.ph?.p === u.photoId;
+/** a length entered by hand: the gutter's own, no ruler changes it */
+const typed = (r: DrawnRun): r is DrawnRun & { lengthIn: number } => r.lengthIn !== undefined && !r.byPhoto;
+const bare = ({ lengthIn: _l, byPhoto: _b, ...r }: DrawnRun): DrawnRun => r;
+const sameK = (k: number, per: number) => Math.abs(k - per) <= per * 1e-9;
 
 /**
- * The side `runId` is `lengthIn` long: the drawing, the plan's scale and the ways there and back. Null — no such side, no length, or a side
- * drawn as a dot. `underlay` null — there is no plan (taken off while its lines waited): the lines alone.
+ * The gutters of the photo (and those in `also`) remember where they stand now. An end that stands where its photo's point is keeps the point; ends
+ * that meet have one point, so no correction of the ruler parts them. `raw` — where the finger really was: finer than the canvas's whole inch.
  */
-export function setSide(d: Drawing, u: Underlay | null | undefined, runId: string, lengthIn: number): SideSet | null {
-  const side = d.runs.find((r) => r.id === runId);
-  const long = side ? dist(side.a, side.b) : 0;
-  const want = Math.round(lengthIn * DENOM) / DENOM;
-  if (!side || !(long >= 1) || !(want > 0) || !Number.isFinite(want)) return null;
-  const k = want / long;
-  const o: P = u ? (u.at ?? [0, 0]) : side.a;
-  const by = (f: number) => (p: P): P => [o[0] + (p[0] - o[0]) * f, o[1] + (p[1] - o[1]) * f];
-  const map: Rescale = (x) => moved(x, by(k), (r) => (r.id === runId ? { ...cleared(r), lengthIn: want } : cleared(r)));
-  const waited = !!side.noScale;
-  const back: Rescale = (x) => moved(x, by(1 / k), (r) => {
-    const { lengthIn: _l, ...bare } = r;
-    const one = r.id !== runId ? r : side.lengthIn === undefined ? bare : { ...bare, lengthIn: side.lengthIn };
-    return waited ? { ...one, noScale: true as const } : one;
+function hold(d: Drawing, u: Underlay, l: Lie, also: ReadonlySet<string> = new Set(), raw: readonly P[] = []): Drawing {
+  const at = new Map<string, Pt>();
+  const mine = d.runs.filter((r) => onPhoto(r, u));
+  for (const r of mine) for (const [p, q] of [[r.a, r.ph.a], [r.b, r.ph.b]] as [P, Pt][]) {
+    const c = toCanvas(l, q);
+    if (c && eq(c, p) && !at.has(p.join())) at.set(p.join(), q);
+  }
+  const point = (p: P): Pt | null => {
+    const had = at.get(p.join());
+    if (had) return had;
+    const f = raw.find((x) => eq(whole(x), p));
+    const q = toPhoto(l, f ?? p);
+    if (q) at.set(p.join(), q);
+    return q;
+  };
+  let any = false;
+  const runs = d.runs.map((r) => {
+    if (!onPhoto(r, u) && !also.has(r.id)) return r;
+    const a = point(r.a), b = point(r.b);
+    if (!a || !b || (onPhoto(r, u) && eq(a, r.ph.a) && eq(b, r.ph.b) && sameK(r.ph.k, l.per))) return r;
+    any = true;
+    return { ...r, ph: { p: u.photoId, a, b, k: l.per } };
   });
-  return { drawing: map(d), map, back, underlay: u ? scaledPlan(u, k, runId, [side.a, side.b]) : null };
+  return any ? { ...d, runs } : d;
 }
 
-/** the plan `k` times larger than it is drawn, its scale told by the side's own two ends on the sheet (a very short side — by the sheet's width) */
-function scaledPlan(u: Underlay, k: number, by: string, ends: [P, P]): Underlay | null {
-  const s = shownPlan(u).scale;
-  const per = s && calibrate(s.a, s.b, s.lengthIn);
-  const w = provisional(u)?.w;
-  if (!per || !w) return null;
-  const at = u.at ?? [0, 0];
-  const [a, b] = ends.map((p): Pt => [(p[0] - at[0]) / per, (at[1] - p[1]) / per]) as [Pt, Pt];
-  const lengthIn = per * k * Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const { drawn: _d, ...rest } = u;
-  return { ...rest, scale: calibrate(a, b, lengthIn) ? { a, b, lengthIn } : written(per * k, w), by };
+/** the drawing as the plan is now: every gutter of its photo where its ends on the photo are. The same drawing back when nothing moved */
+export function follow(d: Drawing, u: Underlay | null | undefined): Drawing {
+  const l = traced(u) && u.scale ? lie(u) : null;
+  if (!u || !l || !d.runs.some((r) => onPhoto(r, u))) return d;
+  // an end joined to a line that stays (one from before the picture) stays with it
+  const fixed = new Set(d.runs.filter((r) => !onPhoto(r, u)).flatMap((r) => [r.a.join(), r.b.join()]));
+  const put = d.runs.map((r): DrawnRun => {
+    if (!onPhoto(r, u)) return r;
+    const a = fixed.has(r.a.join()) ? r.a : toCanvas(l, r.ph.a), b = fixed.has(r.b.join()) ? r.b : toCanvas(l, r.ph.b);
+    if (!a || !b || (eq(a, r.a) && eq(b, r.b))) return r;
+    return typed(r) ? { ...r, a, b } : { ...bare(r), a, b, byPhoto: true };
+  });
+  let x: Drawing = { ...d, runs: put, downspouts: [] };
+  for (const r of put) {
+    // a length by hand, the scale not the one it was entered at: the same length on the drawing again, what is joined moves with it
+    if (!onPhoto(r, u) || !typed(r) || sameK(r.ph.k, l.per)) continue;
+    const now = x.runs.find((o) => o.id === r.id)!;
+    if (Math.abs(drawnLengthIn(now) - r.lengthIn) > 1) x = setLength({ ...x, runs: x.runs.map((o) => (o === now ? bare(o) : o)) }, r.id, r.lengthIn);
+  }
+  const was = new Map(d.runs.map((r) => [r.id, r]));
+  if (x.runs.every((r) => { const w = was.get(r.id)!; return eq(r.a, w.a) && eq(r.b, w.b); })) return d;
+  return { ...d, runs: x.runs, downspouts: ridden(d, x.runs) };
 }
 
-/** the side whose length set the plan's scale: its length entered again sets it again */
-export const scaleSide = (u: Underlay | null | undefined): string | null => (u?.scale && typeof u.by === "string" ? u.by : null);
+/** the downspouts at the same part of their gutters (`along`, kept from the first time: nothing adds up) */
+function ridden(d: Drawing, runs: readonly DrawnRun[]): DrawnDownspout[] {
+  const was = new Map(d.runs.map((r) => [r.id, r]));
+  const now = new Map(runs.map((r) => [r.id, r]));
+  return d.downspouts.map((s) => {
+    const w = was.get(s.runId), n = now.get(s.runId);
+    if (!w || !n || w === n) return s;
+    const L0 = runLengthIn(w) || 1;
+    const t = s.along !== undefined && Math.round(s.along * L0) === s.atIn ? s.along : Math.round((s.atIn / L0) * 1e6) / 1e6;
+    return { ...s, atIn: Math.round(t * runLengthIn(n)), along: t };
+  });
+}
 
-const sameSheet = (a: Sheet, b: Sheet) => JSON.stringify(sheetOf(a)) === JSON.stringify(sheetOf(b));
+/** what a person's edit made: a gutter of the photo that was moved is remembered where it is now. The same drawing back when none was */
+export function settle(d: Drawing, u: Underlay | null | undefined): Drawing {
+  const l = traced(u) && u.scale ? lie(u) : null;
+  return !u || !l || follow(d, u) === d ? d : hold(d, u, l);
+}
 
 /**
- * The plan was set anew under lines that wait («Изменить углы и масштаб»: other corners, or its two points): the lines go over the PHOTO from
- * the sheet they were traced on to the one it is now. With a scale the lengths are known from here. Null — nothing to do.
+ * A finished edit on a plan with its ruler. A new gutter is the photo's: «≈» until a length is entered by hand. `finger` — the edit was a drag:
+ * a side of the photo whose length it changed is «≈» again; `raw` — where the finger was.
  */
-export function ontoSheet(u: Underlay | null | undefined): { map: Rescale; underlay: Underlay } | null {
-  const was = drawnSheet(u);
-  if (!u || !was || (sameSheet(was, u) && !u.scale)) return null;
-  const from = straighten(boxCorners(was.corners), was.paper, was.landscape);
-  const to = straighten(boxCorners(u.corners), u.paper, u.landscape);
-  const inv = from && invert(from.h);
-  const p0 = provisional(was)?.per;
-  const s = shownPlan(u).scale;
-  const p1 = s && calibrate(s.a, s.b, s.lengthIn);
-  if (!inv || !to || !p0 || !p1) return null;
-  const at = u.at ?? [0, 0];
-  const go = (p: P): P => {
-    const photo = apply(inv, [(p[0] - at[0]) / p0, (at[1] - p[1]) / p0]);
-    const q = photo && apply(to.h, photo);
-    return q ? [at[0] + q[0] * p1, at[1] - q[1] * p1] : p;
-  };
-  const { drawn: _d, ...rest } = u;
-  return { map: (x) => moved(x, go, (r) => (u.scale ? cleared(r) : r)), underlay: u.scale ? rest : { ...rest, drawn: sheetOf(u) } };
+export function anchor(next: Drawing, prev: Drawing, u: Underlay | null | undefined, finger = false, raw: readonly P[] = []): Drawing {
+  const l = traced(u) && u.scale ? lie(u) : null;
+  if (!u || !l) return next;
+  const was = new Map(prev.runs.map((r) => [r.id, r]));
+  const own = new Set(ownOf(u)?.ids);
+  const fresh = new Set<string>();
+  let any = false;
+  const runs = next.runs.map((r) => {
+    const p = was.get(r.id);
+    let x = r;
+    if (!p && !r.ph && !own.has(r.id.slice(0, ID_LEN))) {
+      fresh.add(r.id);
+      if (r.lengthIn === undefined) x = { ...r, byPhoto: true };
+    } else if (p && p !== r && finger && onPhoto(r, u) && typed(r) && runLengthIn(p) !== runLengthIn(r)) x = { ...r, byPhoto: true };
+    if (x !== r) any = true;
+    return x;
+  });
+  const d = any ? { ...next, runs } : next;
+  return settle(fresh.size ? hold(d, u, l, fresh, raw) : d, u);
 }
+
+/**
+ * The scale went from `was` to `now` (the ruler corrected here or on another phone): the drawing as it is then. A gutter with no memory of the
+ * photo — an older app changed it and wrote it without one — goes from where it stands, by the same ratio: no side is left at the old scale.
+ */
+export function rescale(d: Drawing, was: Underlay | null | undefined, now: Underlay | null | undefined): Drawing {
+  const l = traced(was) && was.scale && was.photoId === now?.photoId ? lie(was) : null;
+  if (!was || !l) return follow(d, now);
+  const own = new Set(ownOf(was)?.ids);
+  const lost = new Set(d.runs.filter((r) => !r.ph && !own.has(r.id.slice(0, ID_LEN))).map((r) => r.id));
+  const x = lost.size ? hold({ ...d, runs: d.runs.map((r) => (lost.has(r.id) && r.lengthIn === undefined ? { ...r, byPhoto: true as const } : r)) }, was, l, lost) : d;
+  return follow(x, now);
+}
+
+/** each step of «Назад» goes the way the drawing on the canvas went: the plan has one scale */
+export const mapHistory = (h: History, f: (d: Drawing) => Drawing): History => ({ past: h.past.map(f), future: h.future.map(f) });

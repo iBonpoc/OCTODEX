@@ -19,4 +19,11 @@ function planPng(w = 240, h = 320) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 0;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
-module.exports = { planPng, planDataUri: (w, h) => "data:image/png;base64," + planPng(w, h).toString("base64") };
+/** a colour picture (8-bit RGB) */
+function rgbPng(w, h, px) {
+  const row = w * 3, raw = Buffer.alloc((row + 1) * h);
+  for (let y = 0; y < h; y++) px.copy(raw, y * (row + 1) + 1, y * row, (y + 1) * row);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+module.exports = { planPng, rgbPng, planDataUri: (w, h) => "data:image/png;base64," + planPng(w, h).toString("base64") };

@@ -15,10 +15,12 @@ import { capLabelAt, capZoneHalf, type Scene, type SceneCap, type SceneCorner, t
 const FS = font.size.caption;
 const NO_DASH: number[] = [];
 
-const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: string; halo: string }) {
+const RunLine = memo(function RunLine({ r, color, halo, edge }: { r: SceneRun; color: string; halo: string; /** over a photo (#3557): an `edgeW` edge of the canvas's ground — the line or its edge is seen over any roof */ edge?: string }) {
   const w = r.selected ? drawing.runWSel : drawing.runW;
   return (
     <G>
+      {/* a path, not a <line>: e2e count the gutters' lines */}
+      {edge ? <Path id={`edge-${r.id}`} d={`M${r.a[0]} ${r.a[1]}L${r.b[0]} ${r.b[1]}`} stroke={edge} strokeWidth={(r.selected || r.lifted ? w + drawing.labelGap : w) + 2 * drawing.edgeW} strokeLinecap="round" fill="none" /> : null}
       {/* picked up whole (#4099): the picked halo grows by the lift's scale, as a lifted end or downspout grows (#1272) */}
       {r.selected || r.lifted ? <Line id={`halo-${r.id}`} x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={halo} strokeWidth={(w + drawing.labelGap) * (r.lifted ? drawing.liftScale : 1)} strokeLinecap="round" /> : null}
       <Line x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={color} strokeWidth={w} strokeLinecap="round" />
@@ -122,7 +124,7 @@ const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: s
 
 export const LABEL_FONT = FS;
 
-export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the words are turned back by it */ turnDeg?: number }) {
+export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhoto = false }: { /** a photo lies under the drawing */ overPhoto?: boolean; scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the words are turned back by it */ turnDeg?: number }) {
   const { c } = useTheme();
   const story = c.drawing.story;
   const tr = turnDeg ? -turnDeg : 0;
@@ -131,7 +133,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
     // side and its coordinates the same (the viewBox starts at −pad): a turned canvas has no empty corners
     <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={pad ? { position: "absolute", left: -pad, top: -pad } : undefined} testID={testID}>
       {scene.runs.map((r) => (
-        <RunLine key={r.id} r={r} color={story[r.story - 1]!} halo={c.drawing.node} />
+        <RunLine key={r.id} r={r} color={story[r.story - 1]!} halo={c.drawing.node} edge={overPhoto ? c.bg : undefined} />
       ))}
       {scene.corners.map((k) => (
         <CornerMark key={k.id} k={k} color={c.drawing.node} fill={c.bg} halo={c.drawing.node} />
