@@ -22906,7 +22906,7 @@ select tst.ok((select count(*) = 2 and bool_and(kind = 'credit_note' and estimat
                  from public.email_outbox where credit_note_id = :'t603_cn'),
               'T603 wave 3: each «Зачесть» — the client''s letter (credit memo) in the outbox');
 reset role;
-select tst.ok((select (paid_cents, credited_cents, payment_status, balance_cents) = (20000::bigint, 20000::bigint, 'partially_paid', 30000::bigint)
+select tst.ok((select (paid_cents, credited_cents, payment_status, balance_cents) = (20000::bigint, 20000::bigint, 'unpaid', 30000::bigint)
                  from public.invoices where id = tst.co_id('603', 'b1')), 'T603 С19.c the invoice $500.00: $200.00 credited, owes $300.00');
 select tst.ok((select count(*) = 2 and bool_and(created_by = tst.co_id('603', '12')) from public.credit_applications where invoice_id = tst.co_id('603', 'b1')),
               'T603 two credits, the office''s');
@@ -29213,7 +29213,7 @@ insert into public.invoices (id, company_id, customer_id, job_id, kind, status, 
 select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,0,0,80000,unpaid,draft)' and tst.t799n('799') = '(0,50000,open)', 'T799 a draft takes nothing');
 update public.invoices set status = 'sent' where id = tst.co_id('799', 'b2');
 reset role; reset request.jwt.claim.sub;
-select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)', 'T799 sent: $800.00 − $500.00 = $300.00 to pay');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,unpaid,sent)', 'T799 sent: $800.00 − $500.00 = $300.00 to pay');
 select tst.ok(tst.t799n('799') = '(50000,0,closed)', 'T799 nothing is left to give back');
 select tst.ok((select count(*) from public.notifications where kind = 'credit_note.applied' and invoice_id = tst.co_id('799', 'b2')) = 1, 'T799 the office is told once');
 -- voided: the $500.00 waits again; the next one takes it once
@@ -29222,7 +29222,7 @@ update public.invoices set status = 'void', void_reason = 'T799' where id = tst.
 select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,0,0,80000,unpaid,void)' and tst.t799n('799') = '(0,50000,open)', 'T799 voided: $500.00 waits again');
 insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
   (tst.co_id('799', 'b3'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
-select tst.ok(tst.t799i(tst.co_id('799', 'b3')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 sent again: taken once');
+select tst.ok(tst.t799i(tst.co_id('799', 'b3')) = '(80000,50000,50000,30000,unpaid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 sent again: taken once');
 select tst.ok((select count(*) from public.credit_applications where credit_note_id = (tst.cn_of('799')).id and voided_at is null) = 1, 'T799 …one live credit');
 -- money on it too: the void is refused as before
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
@@ -29279,7 +29279,7 @@ select tst.co_as('799', '12'); set role authenticated;
 select tst.cn_approve('799', 'a2', 80000);
 insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
   (tst.co_id('799', 'b7'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
-select tst.ok(tst.t799i(tst.co_id('799', 'b7')) = '(80000,30000,30000,50000,partially_paid,sent)', 'T799 $200.00 given back or on its way: $500.00 to pay');
+select tst.ok(tst.t799i(tst.co_id('799', 'b7')) = '(80000,30000,30000,50000,unpaid,sent)', 'T799 $200.00 given back or on its way: $500.00 to pay');
 reset role;
 rollback to savepoint s;
 select tst.co_as('799', '12'); set role authenticated;
@@ -29302,6 +29302,12 @@ select tst.cn_approve('799', 'a1', -50000);
 reset role; reset request.jwt.claim.sub;
 insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
   (tst.co_id('799', '32'), tst.co_id('799', '01'), 'T799 another', tst.co_id('799', '21'), tst.co_id('799', '22'), 'scheduled');
+-- the money of that note (T800)
+update public.jobs set contract_total_cents = 40000 where id = tst.co_id('799', '32');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'bb'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '32'), 'progress', 'sent', 40000, 40000);
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('799', '01'), tst.co_id('799', 'bb'), tst.co_id('799', '21'), 'cash', 40000, 'succeeded', 'k-t799-7');
 insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
   (tst.co_id('799', 'a9'), tst.co_id('799', '01'), tst.co_id('799', '32'), 1, 'T799-9', -40000, 'approved', 'manual', now());
 insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, auto_credit, created_at) values
@@ -29363,7 +29369,7 @@ select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,80000,50000,0,paid,sen
 rollback to savepoint s;
 select tst.co_as('799', '13');
 select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 80000)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 $800.00 taken offline by the older sum: refused, the phone tells to hand it to the office');
-select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 …the credit stands meanwhile');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,unpaid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 …the credit stands meanwhile');
 select tst.co_as('799', '12');
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
   (tst.co_id('799', '01'), tst.co_id('799', 'b2'), tst.co_id('799', '21'), 'cash', 80000, 'succeeded', 'k-t799-8');
@@ -29380,7 +29386,7 @@ select tst.co_as('799', '12'); set role authenticated;
 select tst.cn_approve('799', 'a1', -50000);
 select tst.cn_approve('799', 'a2', 80000) ->> 'invoice_id' as t799_co \gset
 reset role;
-select tst.ok(tst.t799i(:'t799_co') = '(80000,50000,50000,30000,partially_paid,sent)', 'T799 the invoice of a change order: $300.00 to pay');
+select tst.ok(tst.t799i(:'t799_co') = '(80000,50000,50000,30000,unpaid,sent)', 'T799 the invoice of a change order: $300.00 to pay');
 select tst.ok(not has_function_privilege(r, 'app.credit_goes_to(public.credit_notes, uuid)', 'EXECUTE'), 'T799 credit_goes_to is closed to ' || r) from unnest(array['anon', 'authenticated']) r;
 rollback;
 \echo 'T799 what is not given back comes off the job''s next invoice ok'
@@ -29718,5 +29724,360 @@ select tst.ok(not has_function_privilege('anon', 'public.signed_estimate_link(uu
               and not has_function_privilege('anon', 'public.signed_change_order_link(uuid,uuid)', 'execute'), 'T802 anon calls neither (rule 18)');
 rollback;
 \echo 'T802 the client''s copy of what they signed ok'
+
+-- ================================================================ T800 (20261226310000, #5161; spec 82 §15.9а): a credit outside the job's own bill is never more than the money received on the job
+-- the job 31: $3,000.00 paid, −$500.00 → the note $500.00, +$800.00 not billed; the client's other jobs 32 and 33
+create function tst.t800_job(p_n text, p_x text, p_contract bigint) returns void language sql security definer set search_path = '' as $$
+  insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents) values
+    (tst.co_id(p_n, p_x), tst.co_id(p_n, '01'), 'T800 job ' || p_x, tst.co_id(p_n, '21'), tst.co_id(p_n, '22'), 'scheduled', p_contract);
+$$;
+create function tst.t800_inv(p_n text, p_x text, p_job text, p_kind text, p_cents bigint) returns void language sql security definer set search_path = '' as $$
+  insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+    (tst.co_id(p_n, p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), tst.co_id(p_n, p_job), p_kind, 'sent', p_cents, p_cents);
+$$;
+create function tst.t800_cash(p_n text, p_x text, p_inv text, p_cents bigint) returns void language sql security definer set search_path = '' as $$
+  insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+    (tst.co_id(p_n, p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, p_inv), tst.co_id(p_n, '21'), 'cash', p_cents, 'succeeded', 'k-t800-' || p_n || p_x);
+$$;
+-- a note of another job as its own change order would leave it
+create function tst.t800_note(p_n text, p_x text, p_job text, p_cents bigint, p_auto boolean default false) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
+    (tst.co_id(p_n, 'a' || p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, p_job), 9, 'T800-' || p_x, -p_cents, 'approved', 'manual', now());
+  insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, auto_credit) values
+    (tst.co_id(p_n, 'c' || p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), tst.co_id(p_n, p_job), tst.co_id(p_n, 'a' || p_x), 'CN-T800-' || p_x, p_cents, p_auto);
+end $$;
+create function tst.t800_fix(p_n text) returns void language plpgsql set search_path = '' as $$
+begin
+  perform set_config('request.jwt.claim.sub', '', false);
+  perform tst.t799_fix(p_n);
+  perform tst.t800_job(p_n, '32', 50000);
+  perform tst.t800_job(p_n, '33', 50000);
+  perform tst.co_as(p_n, '11');
+  perform tst.cn_approve(p_n, 'a1', -50000);
+  perform tst.cn_approve(p_n, 'a2', 80000);
+end $$;
+-- the money of a job (null — the rule is not there)
+create function tst.t800m(p_n text, p_job text default '31') returns bigint language plpgsql stable security definer set search_path = '' as $$
+declare v bigint;
+begin
+  execute 'select app.job_credit_balance($1, $2)' into v using tst.co_id(p_n, '01'), tst.co_id(p_n, p_job);
+  return v;
+exception when undefined_function then return null;
+end $$;
+-- ok, or the words of the refusal
+create function tst.t800_say(p_sql text) returns text language plpgsql as $$
+declare v_hint text;
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  get stacked diagnostics v_hint = pg_exception_hint;
+  return concat_ws(' ', sqlstate, sqlerrm, nullif(v_hint, ''));
+end $$;
+create function tst.t800_apply(p_n text, p_inv text, p_cents bigint, p_note uuid default null) returns text language sql as $$
+  select tst.t800_say(format('select public.credit_note_apply(%L, %L, %s)', coalesce(p_note, (tst.cn_of(p_n)).id), tst.co_id(p_n, p_inv), p_cents));
+$$;
+create function tst.t800_pay(p_n text) returns uuid language sql stable security definer set search_path = '' as $$
+  select p.id from public.payments p join public.invoices i on i.id = p.invoice_id where i.job_id = tst.co_id(p_n, '31') and i.kind = 'progress' limit 1;
+$$;
+create function tst.t800_refund(p_n text, p_cents bigint, p_key text, p_pay uuid default null) returns text language sql as $$
+  select tst.t800_say(format('select public.refund_record(%L, %s, ''other'', ''x'', %L)', coalesce(p_pay, tst.t800_pay(p_n)), p_cents, 'key-t800-' || p_key));
+$$;
+create function tst.t800_void(p_n text, p_inv text) returns text language sql as $$
+  select tst.t800_say(format('update public.invoices set status = ''void'', void_reason = ''x'' where id = %L', tst.co_id(p_n, p_inv)));
+$$;
+-- two notes of $500.00 on the job 31: the first taken by the final, a minus, the final voided; $500.00 not billed
+create function tst.t800_two(p_n text) returns void language plpgsql set search_path = '' as $$
+begin
+  perform tst.t800_fix(p_n);
+  perform tst.t799_past(p_n);
+  perform tst.t800_inv(p_n, 'b1', '31', 'final', 80000);
+  perform tst.cn_approve(p_n, 'a3', -80000);
+  perform tst.t800_void(p_n, 'b1');
+end $$;
+create function tst.t800_second(p_n text) returns uuid language sql stable security definer set search_path = '' as $$
+  select id from public.credit_notes where job_id = tst.co_id(p_n, '31') and id <> (tst.cn_of(p_n)).id;
+$$;
+grant execute on function tst.t800_inv(text, text, text, text, bigint), tst.t800_cash(text, text, text, bigint), tst.t800m(text, text), tst.t800_say(text),
+  tst.t800_apply(text, text, bigint, uuid), tst.t800_pay(text), tst.t800_refund(text, bigint, text, uuid), tst.t800_void(text, text), tst.t800_second(text) to authenticated;
+
+-- 1) the usual case: a plus not billed yet does not hold the credit; the refund after it — what is left of the job's money
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.ok(tst.t800m('800') = 300000, 'T800 the job''s money: $3,000.00');
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 a plus not billed: $500.00 goes to another job');
+select tst.ok(tst.t800m('800') = 250000 and tst.t800m('800', '32') = 0, 'T800 $2,500.00 is left (a separate invoice is not in the other job''s bill)');
+select tst.ok(tst.t800_refund('800', 250001, '0001') = '23514 refund_credited_elsewhere (refund_above_available)', 'T800 a refund: not a cent more than is left');
+savepoint s;
+select tst.ok(tst.t800_refund('800', 250000, '0002') = 'ok', 'T800 …$2,500.00 goes back');
+select tst.ok(tst.t800m('800') = 0, 'T800 …$2,500.00 goes back');
+rollback to savepoint s;
+-- the other invoice voided: the credit is back, and the whole sum may go
+select tst.ok(tst.t800_void('800', 'b3') = 'ok', 'T800 the credit taken off: $3,000.00 again');
+select tst.ok(tst.t800m('800') = 300000, 'T800 the credit taken off: $3,000.00 again');
+select tst.ok(tst.t800_refund('800', 300000, '0003') = 'ok', 'T800 …and all of it goes back');
+rollback;
+
+-- 2) all of it given back: nothing goes outside at any door; the job's own bill takes its note as before
+begin;
+select tst.t800_fix('800');
+set role authenticated;
+select tst.ok(tst.t800_refund('800', 300000, '0004') = 'ok', 'T800 all given back: $0.00');
+select tst.ok(tst.t800m('800') = 0, 'T800 all given back: $0.00');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+select tst.ok(tst.t800_apply('800', 'b3', 1) = '23514 credit_note_above_job_money (credit_note_above_remaining)', 'T800 by hand: refused');
+savepoint s;
+select tst.ok((public.credit_note_auto((tst.cn_of('800')).id, true) ->> 'applied_cents') = '50000', 'T800 «to the next invoice»: the job''s own invoice, open again, takes it');
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(50000,0,0,50000,unpaid,sent)', 'T800 …the other one nothing');
+rollback to savepoint s;
+update public.invoices set status = 'void', void_reason = 'x' where job_id = tst.co_id('800', '31');
+select tst.ok((public.credit_note_auto((tst.cn_of('800')).id, true) ->> 'applied_cents') = '0', 'T800 that one voided: the open one of another job takes nothing');
+select tst.t800_inv('800', 'b4', '33', 'progress', 50000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b4')) = '(50000,0,0,50000,unpaid,sent)', 'T800 the next invoice of another job takes nothing');
+select tst.t800_inv('800', 'b5', '31', 'standalone', 30000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b5')) = '(30000,0,0,30000,unpaid,sent)', 'T800 …nor a separate invoice of the job itself');
+select tst.t800_inv('800', 'b6', '31', 'final', 80000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b6')) = '(80000,50000,50000,30000,unpaid,sent)', 'T800 the job''s own bill takes its note');
+select tst.ok(tst.t800m('800') = 0, 'T800 …and that is not money received');
+rollback;
+
+-- 3) a part of it given back: up to what is left, a cent more is refused; by itself — exactly what is left
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.t800_refund('800', 270000, '0005');
+select tst.ok(tst.t800_apply('800', 'b3', 30001) like '%credit_note_above_job_money%', 'T800 $300.00 left: a cent more is refused');
+select tst.ok(tst.t800_apply('800', 'b3', 30000) = 'ok', 'T800 $300.00 goes');
+select tst.ok(tst.t800_apply('800', 'b3', 1) like '%credit_note_above_job_money%', 'T800 then nothing');
+rollback;
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key)
+select tst.co_id('800', 'e1'), tst.co_id('800', '01'), tst.t800_pay('800'), 270000, 'pending', 'k-t800-6';
+set role authenticated;
+select tst.ok((public.credit_note_auto((tst.cn_of('800')).id, true) ->> 'applied_cents') = '30000', 'T800 $2,700.00 on its way back: $300.00 by itself');
+select tst.ok( tst.t799n('800') = '(30000,20000,open)', 'T800 …$200.00 waits on');
+rollback;
+
+-- 4) two notes of one job share its money
+begin;
+select tst.t800_two('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000), tst.t800_inv('800', 'b4', '33', 'standalone', 50000);
+set role authenticated;
+select tst.ok(tst.t799n('800') = '(0,50000,open) (0,50000,open)' and tst.t800m('800') = 300000, 'T800 two notes of $500.00');
+savepoint s;
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 within the money the first goes');
+select tst.ok(tst.t800_apply('800', 'b4', 50000, tst.t800_second('800')) = 'ok', 'T800 …and the second');
+select tst.ok(tst.t800m('800') = 200000, 'T800 …$2,000.00 is left');
+rollback to savepoint s;
+select tst.cn_approve('800', 'a4', 80000);
+select tst.ok(tst.t800_refund('800', 240000, '0006') = 'ok', 'T800 $600.00 is left for both');
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 the first takes $500.00');
+select tst.ok(tst.t800_apply('800', 'b4', 10001, tst.t800_second('800')) like '%credit_note_above_job_money%', 'T800 the second: not $100.01');
+select tst.ok(tst.t800_apply('800', 'b4', 10000, tst.t800_second('800')) = 'ok', 'T800 …$100.00');
+rollback;
+
+-- 5) a bank payment on its way is not money yet: its own word; it came — the credit goes
+begin;
+select tst.co_fix('800', true, 100000);
+select tst.t800_job('800', '32', 50000);
+select tst.co_inv('800', 'final', 100000) as t800_f \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('800', 'd1'), tst.co_id('800', '01'), :'t800_f', tst.co_id('800', '21'), 'ach', 100000, 'pending', 'k-t800-1');
+select tst.co_as('800', '11');
+select tst.cn_approve('800', 'a1', -20000);
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b3', 20000) = '23514 credit_note_money_on_way (credit_note_above_remaining)', 'T800 the bank payment is on its way: said so');
+reset role; reset request.jwt.claim.sub;
+update public.payments set status = 'succeeded' where id = tst.co_id('800', 'd1');
+select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b3', 20000) = 'ok', 'T800 it came: the credit goes');
+select tst.ok(tst.t800m('800') = 80000, 'T800 …$800.00 is left');
+rollback;
+
+-- 6) a refund on its way counts, one that did not go through does not; money in dispute is not there until it is won
+begin;
+select tst.t800_fix('800');
+reset request.jwt.claim.sub;
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key)
+select tst.co_id('800', 'e1'), tst.co_id('800', '01'), tst.t800_pay('800'), 270000, 'pending', 'k-t800-2';
+select tst.ok(tst.t800m('800') = 30000, 'T800 $2,700.00 on its way back: $300.00');
+update public.refunds set status = 'failed' where id = tst.co_id('800', 'e1');
+select tst.ok(tst.t800m('800') = 300000, 'T800 it did not go through: $3,000.00');
+update public.payments set dispute_status = 'open' where id = tst.t800_pay('800');
+select tst.ok(tst.t800m('800') = 0, 'T800 in dispute: $0.00');
+update public.payments set dispute_status = 'won' where id = tst.t800_pay('800');
+select tst.ok(tst.t800m('800') = 300000, 'T800 won: $3,000.00');
+rollback;
+
+-- 7) the tech is told what the invoice takes: another job's note within its money
+begin;
+select tst.t799_fix('800');
+select tst.t800_job('800', '32', 40000);
+select tst.t800_inv('800', 'b2', '32', 'progress', 40000);
+select tst.t800_cash('800', 'd2', 'b2', 40000);
+select tst.co_as('800', '11');
+select tst.ok(tst.t800_refund('800', 30000, '0007', tst.co_id('800', 'd2')) = 'ok', 'T800 another job: $100.00 of its $400.00 is left');
+select tst.t800_note('800', '9', '32', 40000, true);
+select tst.cn_approve('800', 'a1', 60000);
+select tst.co_as('800', '13'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('800', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('800', '31'), 'invoice_id', null, 'amount_cents', 50000)), 'T800 the tech is told $600.00 − $100.00');
+reset role; select tst.co_as('800', '11');
+select tst.t800_inv('800', 'b6', '31', 'final', 60000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b6')) = '(60000,10000,10000,50000,unpaid,sent)', 'T800 …and the final takes $100.00');
+rollback;
+
+-- 8) the clients merged: the rule goes with the job
+begin;
+select tst.t800_fix('800');
+insert into public.customers (id, company_id, display_name) values (tst.co_id('800', 'c1'), tst.co_id('800', '01'), 'T800 Kept');
+insert into public.invoices (id, company_id, customer_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('800', 'b3'), tst.co_id('800', '01'), tst.co_id('800', 'c1'), 'standalone', 'sent', 50000, 50000);
+set role authenticated;
+select tst.t800_refund('800', 270000, '0008');
+select public.merge_customers(tst.co_id('800', 'c1'), tst.co_id('800', '21'));
+select tst.ok(tst.t800_apply('800', 'b3', 30001) like '%credit_note_above_job_money%', 'T800 merged: a cent above $300.00 is refused');
+select tst.ok(tst.t800_apply('800', 'b3', 30000) = 'ok', 'T800 merged: $300.00 goes');
+rollback;
+
+-- 9) money takes the credit's place: it is back in the job's money
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'progress', 50000);
+set role authenticated;
+select tst.t800_apply('800', 'b3', 50000);
+select tst.ok(tst.t800m('800') = 250000 and tst.t800m('800', '32') = 50000, 'T800 $500.00 moved from job to job');
+select tst.t800_cash('800', 'd3', 'b3', 50000);
+select tst.ok(tst.t800m('800') = 300000 and tst.t800m('800', '32') = 50000 and tst.t799n('800') = '(0,50000,open)', 'T800 paid in cash instead: each job has its own');
+rollback;
+
+-- 10) a job paid by another's note: its own note may go on; the first invoice is then not voided until the last one is
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b5', '32', 'progress', 50000), tst.t800_inv('800', 'b6', '33', 'progress', 40000);
+set role authenticated;
+select tst.t800_apply('800', 'b5', 50000);
+reset role;
+select tst.t800_note('800', '9', '32', 40000);
+set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b6', 40000, tst.co_id('800', 'c9')) = 'ok', 'T800 paid by a credit: its own note goes on');
+select tst.ok(tst.t800m('800', '32') = 10000, 'T800 …$100.00 is left');
+select tst.ok(tst.t800_void('800', 'b5') like '23514 invoice % was paid by another job''s credit%invoice_has_payments', 'T800 the credit has gone on: not voided');
+select tst.ok(tst.t799i(tst.co_id('800', 'b5')) = '(50000,50000,50000,0,paid,sent)' and tst.t799n('800') = '(50000,0,closed)', 'T800 …and nothing is written');
+select tst.ok(tst.t800_void('800', 'b6') = 'ok', 'T800 the last one first');
+select tst.ok(tst.t800_void('800', 'b5') = 'ok', 'T800 …then the first');
+select tst.ok(tst.t800m('800') = 300000 and tst.t800m('800', '32') = 0, 'T800 …each job has its own again');
+rollback;
+
+-- 11) a refund by a payment of a separate invoice is not held by the job's bill
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.t800_apply('800', 'b3', 50000);
+select tst.t800_refund('800', 250000, '0009');
+select tst.t800_inv('800', 'b5', '31', 'standalone', 30000);
+select tst.t800_cash('800', 'd5', 'b5', 30000);
+select tst.ok(tst.t800m('800') = 0 and tst.t800_refund('800', 30000, '0010', tst.co_id('800', 'd5')) = 'ok', 'T800 a separate invoice''s payment goes back whole');
+rollback;
+
+-- 12) «partially paid» — only when money came: a credit alone leaves less to pay; closed whole — paid; the money given back — refunded
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 80000);
+set role authenticated;
+select tst.t800_apply('800', 'b3', 50000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,50000,50000,30000,unpaid,sent)', 'T800 $500.00 of $800.00 credited: unpaid, $300.00 to pay');
+select tst.t800_cash('800', 'd3', 'b3', 10000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,60000,50000,20000,partially_paid,sent)', 'T800 $100.00 in cash: partially paid');
+savepoint s;
+select tst.t800_refund('800', 10000, '0011', tst.co_id('800', 'd3'));
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,50000,50000,30000,refunded,sent)', 'T800 the $100.00 given back: refunded');
+rollback to savepoint s;
+select tst.t800_cash('800', 'd4', 'b3', 20000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,80000,50000,0,paid,sent)', 'T800 the rest: paid');
+rollback;
+
+-- 13) a payment voided or marked returned by a person: not while the job's notes have paid with that money outside its bill
+create function tst.t800_pay_to(p_n text, p_status text) returns text language sql as $$
+  select tst.t800_say(format('update public.payments set status = %L, void_reason = ''x'' where id = %L', p_status, tst.t800_pay(p_n)));
+$$;
+grant execute on function tst.t800_pay_to(text, text) to authenticated;
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+-- nothing credited outside: as before
+savepoint s;
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 no credit outside: a payment is voided as before');
+select tst.ok(tst.t800m('800') = 0, 'T800 no credit outside: a payment is voided as before');
+rollback to savepoint s;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …and marked returned');
+select tst.ok(tst.t800m('800') = 0, 'T800 …and marked returned');
+rollback to savepoint s;
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 $500.00 credited to another job');
+select tst.ok(tst.t800_pay_to('800', 'voided') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 the payment is not voided meanwhile');
+select tst.ok(tst.t800_pay_to('800', 'returned') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 …nor marked returned by a person');
+select tst.ok(tst.t800m('800') = 250000 and (select status = 'succeeded' and voided_at is null from public.payments where id = tst.t800_pay('800')), 'T800 …and nothing is written');
+-- another payment of the job covers the credit to the cent
+savepoint s2;
+reset role;
+select tst.t800_inv('800', 'b6', '31', 'final', 50000);
+select tst.t800_cash('800', 'd6', 'b6', 49999);
+set role authenticated;
+select tst.ok(tst.t800_pay_to('800', 'voided') like '%payment_credited_elsewhere%', 'T800 a cent short of the credit: not voided');
+select tst.t800_cash('800', 'd7', 'b6', 1);
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 the rest of the job''s money covers the credit: voided');
+select tst.ok(tst.t800m('800') = 0, 'T800 the rest of the job''s money covers the credit: voided');
+rollback to savepoint s2;
+-- the bank's word is a fact: no person, nothing is held
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 returned by the bank: written as it is');
+select tst.ok(tst.t800m('800') = -50000, 'T800 returned by the bank: written as it is');
+-- …and what is on its way does not cover the credit beyond what is missing already
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+  select gen_random_uuid(), p.company_id, p.invoice_id, p.customer_id, 'ach', 50000, 'pending', 'k-t800-way' from public.payments p where p.id = tst.t800_pay('800');
+select tst.t800_inv('800', 'c9', '32', 'standalone', 50000);
+select tst.t800_note('800', '8', '31', 50000);
+select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_say(format('select public.credit_note_apply(%L, %L, 50000)', tst.co_id('800', 'c8'), tst.co_id('800', 'c9'))) = '23514 credit_note_above_job_money (credit_note_above_remaining)', 'T800 below zero: $500.00 on its way is not enough for $500.00');
+rollback to savepoint s2;
+-- a check that bounced: only a person tells of it, it is a fact too; to void it — as any other payment
+reset role; reset request.jwt.claim.sub; set session_replication_role = replica;
+update public.payments set method = 'check' where id = tst.t800_pay('800');
+set session_replication_role = origin; select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_pay_to('800', 'voided') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 a check: not voided');
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 a check that bounced: written as it is');
+rollback to savepoint s2;
+-- the credit taken off first
+select tst.ok(tst.t800_void('800', 'b3') = 'ok', 'T800 the credit taken off');
+savepoint s3;
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 …then the payment is voided');
+rollback to savepoint s3;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …or marked returned');
+select tst.ok(tst.t800m('800') = 0, 'T800 …or marked returned');
+rollback;
+
+-- the sums written out in job_credit_balance are those of the two helpers
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 40000), tst.t800_inv('800', 'b5', '31', 'standalone', 5000);
+select tst.t800_apply('800', 'b3', 40000), tst.t800_apply('800', 'b5', 5000);
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key)
+select tst.co_id('800', 'e1'), tst.co_id('800', '01'), tst.t800_pay('800'), 1000, 'pending', 'k-t800-7';
+reset role;
+select tst.ok(tst.t800m('800') = 254000 and tst.t800m('800') = app.refund_available(tst.t800_pay('800')) - app.credit_note_out_cents((tst.cn_of('800')).id), 'T800 the same as refund_available and credit_note_out_cents');
+rollback;
+
+select tst.ok(count(*) = 3 and not bool_or(has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE')),
+              'T800 the new functions are closed to the app')
+  from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('job_credit_balance', 'job_credit_money', 'credit_goes_out');
+\echo 'T800 a credit outside the job''s own bill is within the money received on the job ok'
 
 \echo 'ALL TESTS PASSED'

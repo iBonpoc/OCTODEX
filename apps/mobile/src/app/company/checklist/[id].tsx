@@ -10,6 +10,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import type { ChecklistItemKind, ChecklistTemplate, ChecklistVisitKind, TemplateItem } from "@/data/types";
 import { canEditTemplates, cleanTemplate, LABEL_MAX, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { uid as newId } from "@/features/estimateDoc";
@@ -51,6 +52,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
+  const help = useHelp("checklist");
   const [tpl, setTpl] = useState<ChecklistTemplate>(() => saved ?? blank());
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +104,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   };
 
   return (
-    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} back={guard.back}>
+    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} help={help} back={guard.back}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnlyOffice")} soft /> : null}
       {tpl.archivedAt ? <StatusChip status="neutral" label={t("chk2.archived")} /> : null}
       <ReadOnly value={ro}>

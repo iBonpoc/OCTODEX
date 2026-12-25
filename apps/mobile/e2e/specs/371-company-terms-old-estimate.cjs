@@ -71,8 +71,8 @@ exports.run = async (h) => {
   await tid("est-terms-field").waitFor({ timeout: 3000 });
   await tid("est-nt-done").getByRole("button").click();
   await sheetGone(p);
-  // optional: #2363 q72 — scrolled down, «Итого» is the capsule; a tap opens the bar with «Готово» (at the top it is the bar already)
-  if (await tid("ue-save-capsule").locator("visible=true").count()) await tid("ue-save-capsule").click();
+  // optional: #2363 q72 — scrolled down, «Итого» is folded; a tap opens the bar with «Готово» (at the top it is the bar already)
+  if (await tid("ue-save-total-folded").locator("visible=true").count()) await tid("ue-save-total-folded").click();
   // #2381 Р1: «Готово» with nothing changed only closes — nothing is written
   const read = () => p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((x) => x.id === id), [DB_KEY, old.id]);
   const before = await read();
@@ -86,7 +86,7 @@ exports.run = async (h) => {
   await tid("ue-title").waitFor({ timeout: 8000 });
   await tid("ue-title").locator("input, textarea").first().fill("Old estimate · edited");
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]").some((d) => d.ctx === `edit|${id}`), old.id, { timeout: 5000 });
-  if (await tid("ue-save-capsule").locator("visible=true").count()) await tid("ue-save-capsule").click();
+  if (await tid("ue-save-total-folded").locator("visible=true").count()) await tid("ue-save-total-folded").click();
   await tid("ue-save").click();
   await p.waitForFunction(([k, id]) => {
     const e = (JSON.parse(localStorage.getItem(k))?.db?.estimates ?? []).find((x) => x.id === id);

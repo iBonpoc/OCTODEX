@@ -28,7 +28,8 @@ import { deliverThenMark } from "./sendOrder";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { companyForPortal, portalFromEstimate } from "@/cloud/portal";
-import { EstimateView } from "@/features/EstimateView";
+import { ChosenVariant, EstimateView } from "@/features/EstimateView";
+import { ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock, SignConsent } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
@@ -38,6 +39,8 @@ import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME
 import { ContractStatement } from "@/features/ContractStatement";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
 import { companyToday } from "@/features/zone";
+import { SignedCopy } from "@/features/SignedCopy";
+import { offersEstimateCopy } from "@/features/signedCopyRule";
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
@@ -548,7 +551,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     // DS §12.13.0 part 3: the e-mail is not in the head — the phone's own mail app to the client, from «⋯»
     ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, place: "send" as const, testID: "est-client-mail" }] : []),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
-    ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, place: "send" as const, testID: "est-act-copy-link" }] : []),
+    ...(universal && maySend && !offersEstimateCopy(db, store.role, e) && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, place: "send" as const, testID: "est-act-copy-link" }] : []),
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && !foreignJob(db, job.id) && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
@@ -872,6 +875,7 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
           {signedBy(t("c5105.byClient"), a.signerName)}
           {e.countersign ? signedBy(t("c5105.byCompany"), e.countersign.signerName) : null}
         </View>
+        <EstimateCopy e={e} />
         {jobId && visits.length === 0 ? (
           <>
             <StatusChip status="warn" label={t("st.toSchedule")} />
@@ -901,6 +905,12 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
   );
 }
 
+/** #5330: the client's copy of the estimate they signed, by the signature */
+function EstimateCopy({ e }: { e: Estimate }) {
+  const { db, role } = useStore();
+  return offersEstimateCopy(db, role, e) ? <SignedCopy doc={{ kind: "estimate", id: e.id }} customerId={e.customerId} lang={estimateLanguage(db, e)} /> : null;
+}
+
 /** `noPlan` — the screen's main step is «Запланировать работу» already (the estimate's screen): the card does not repeat it */
 function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPlan?: boolean }) {
   const { t, day, time } = useI18n();
@@ -916,6 +926,7 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
         <StatusChip status="ok" label={t("portal.approved")} />
         <T v="body">{t("ue.approvedBy", { name: a.signerName, date: day(a.at) })}</T>
         {e.countersign ? <T v="body">{t("est.countersign.by", { name: e.countersign.signerName, date: day(e.countersign.at) })}</T> : null}
+        <EstimateCopy e={e} />
         {jobId && visits.length === 0 ? (
           <>
             <StatusChip status="warn" label={t("st.toSchedule")} />
@@ -1039,6 +1050,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
         ) : (
           <I18nOverride lang={clientLang}>
             {/* #5243: another client meanwhile — the name and the stroke of the first one go */}
+            <ChosenVariant testID="sign-chosen" doc={shown} optionId={optionId} addonIds={addonIds} />
             <SignBlock
               company={companyForPortal(store.db, store.companyName ?? "").name}
               key={e.customerId}
@@ -1048,7 +1060,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
                 haptics.success();
                 // #5243: another client at the very moment — never «signed»
                 if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
-                const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" }, e.customerId);
+                const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
             />
@@ -1493,6 +1505,8 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             {t("est.countersign.noRight")}
           </T>
         )}
+        {/* #5330: a secondary step — under the company's signature, never before it */}
+        <EstimateCopy e={e} />
         {/* director and office: change it (back to draft) or decline — both with a reason; a tech does not see these */}
         {manage && !onAsk ? (
           <RowView style={{ flexWrap: "wrap" }}>

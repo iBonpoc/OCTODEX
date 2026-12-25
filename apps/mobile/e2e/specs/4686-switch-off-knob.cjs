@@ -13,14 +13,13 @@ exports.run = async (h) => {
   const p = h.page;
   const theme = h.layout.theme;
   const vis = (id) => p.getByTestId(id).locator("visible=true").first();
-  // the switch picture: the track is the first box with a pill radius that holds a child, the knob — its 16–20 wide child
+  // the switch picture: the track is `toggle-part`, the knob — its 16–20 wide child
   const lookIn = () => {
     const el = [...document.querySelectorAll('[data-testid="showcase-toggle-allday-switch"]')].find((e) => e.offsetParent !== null);
     if (!el) return { track: "", knob: "" };
-    const boxes = [el, ...el.querySelectorAll("div")];
-    const track = boxes.find((d) => parseFloat(getComputedStyle(d).borderTopLeftRadius) >= 12 && d.firstElementChild);
+    const track = el.querySelector('[data-testid="toggle-part"]');
     const knob = track && [...track.querySelectorAll("div")].find((d) => parseFloat(getComputedStyle(d).width) <= 20 && parseFloat(getComputedStyle(d).width) >= 16);
-    return { track: track ? getComputedStyle(track).backgroundColor : "", knob: knob ? getComputedStyle(knob).backgroundColor : "" };
+    return { track: track ? getComputedStyle(track).backgroundColor : "", knob: knob ? getComputedStyle(knob).backgroundColor : "", corners: track && knob ? [getComputedStyle(track).borderTopLeftRadius, getComputedStyle(knob).borderTopLeftRadius].join(" ") : "" };
   };
   // waits on the very colours it checks (CHECKS §9 №3), then says what it saw
   const until = async (want, what) => {
@@ -32,6 +31,9 @@ exports.run = async (h) => {
   await h.go("/settings/design-system/choice");
   await vis("showcase-toggle-allday").waitFor({ timeout: 8000 });
   await until({ track: ACC, knob: ON_ACC }, "on («Весь день» starts on): the dark knob onAcc on the yellow acc");
+  // #5349 (founder 25.12): a rounded square, the knob concentric with the track
+  const { corners } = await p.evaluate((src) => new Function(`return (${src})()`)(), lookIn.toString());
+  h.expect(corners === "8px 5px", `the track and the knob are rounded squares (${corners})`);
   await h.shot("on");
 
   await vis("showcase-toggle-allday").click();

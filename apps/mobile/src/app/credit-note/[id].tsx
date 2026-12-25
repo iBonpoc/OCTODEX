@@ -14,6 +14,7 @@ import { useStore } from "@/data/store";
 import { companyForPortal } from "@/cloud/portal";
 import { docLanguageFor } from "@/data/people";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { creditIdleDays, creditLeft, creditState, noteMoves, refundRowTitle } from "@/features/payments/creditNote";
 import { paymentWayName } from "@/features/payments/payWays";
 import { CreditNoteChoice, useCreditChoice } from "@/features/payments/CreditNoteChoice";
@@ -34,6 +35,7 @@ export default function CreditNoteScreen() {
   const { db } = store;
   const { t, money, day } = useI18n();
   const toast = useToast();
+  const help = useHelp("creditNote");
   // the mode outlives the closing: the sheet keeps its title while it goes away
   const [choosing, setChoosing] = useState<{ open: boolean; mode: "main" | "apply" }>({ open: false, mode: "main" });
   const back = () => (router.canGoBack() ? router.back() : router.replace("/money"));
@@ -87,6 +89,7 @@ export default function CreditNoteScreen() {
     <ObjectScreen
       testID="cn-screen"
       back={back}
+      help={help}
       header={{
         testID: "cn-head",
         // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — who it is for (the client), «Кредит-нота · CN-0001» over it

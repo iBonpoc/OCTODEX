@@ -373,7 +373,15 @@ describe("#5314 the estimate", () => {
     expect(src("features/estimate/ClientView.tsx")).toMatch(/openMarks=\{openMarks\}/);
     expect(src("app/p/[token].tsx")).toMatch(/openMarks=\{openMarks\}/);
     // a variant's sum in the list of variants too
-    expect(src("features/EstimateView.tsx").match(/money\(optionTotals\(/g)).toHaveLength(1);
+    // a variant's sum in the list of variants and in its card (#5302): one place makes the text — the total, the button's label; «дороже на»
+    // and the price of a changed line are said only when there are sums to say
+    const view = src("features/EstimateView.tsx");
+    expect(view.match(/money\(variantTotal\(/g)).toHaveLength(1);
+    expect(view).not.toMatch(/money\(total\)|money\(optionTotals\(/);
+    expect(view.match(/variantText\(o\)/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(view).toMatch(/!noSum\(withAddons\(o, addonsFor\(o\)\)\) && !noSum\(withAddons\(first, addonsFor\(first\)\)\)/);
+    expect(view).toMatch(/!unpriced\(x\.price\.to\) && !unpriced\(x\.price\.from\)/);
+    expect(src("app/p/[token].tsx")).toMatch(/addonIds=\{approved \? addons : addonIds\}/);
   });
   it("the toast says what it was and what it is, in the reader's words", () => {
     expect(recountedText(tFor("ru"), [{ was: "90", now: "80", unit: "ft" }])).toBe("Количество взято из чертежа: было 90′, стало 80′");
