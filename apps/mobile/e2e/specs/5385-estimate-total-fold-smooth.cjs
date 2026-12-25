@@ -98,8 +98,15 @@ exports.run = async (h) => {
     await still();
     await down(9);
     await shown("est-fold-add").first().waitFor({ timeout: 3000 });
-    // the fold and the «＋» are in place
-    await p.waitForTimeout(600);
+    // the fold and the «＋» are in place: it stands still (a two-line bar brings it down with the card)
+    await p.evaluate(() => (window.__p5385 = { y: -1, since: 0 }));
+    await p.waitForFunction(() => {
+      const e = [...document.querySelectorAll('[data-testid="est-fold-add"]')].find((x) => x.offsetParent);
+      const y = e ? Math.round(e.getBoundingClientRect().top * 10) : -1;
+      const s = window.__p5385;
+      if (y !== s.y) Object.assign(s, { y, since: performance.now() });
+      return y >= 0 && performance.now() - s.since > 500;
+    }, null, { timeout: 4000 });
     const end = await p.evaluate(() => {
       const content = window.__sc5385.firstElementChild;
       return content.getBoundingClientRect().bottom - parseFloat(getComputedStyle(content).paddingBottom);
