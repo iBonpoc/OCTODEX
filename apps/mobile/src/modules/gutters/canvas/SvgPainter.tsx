@@ -63,9 +63,9 @@ const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, stripe,
   // picked up (#1272): the mark itself is bigger; an outlet only (#4160) — the same shape, small, its «O1» a label beside it
   const r = (d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R) * (d.outlet ? OUTLET : 1);
   // #5149: with its length inside («D9 · 20′») the mark is wider and level on the screen, as the words in it
-  const p = d.pill, tx = p ? x + (p.more[1] - p.more[0]) / 2 : x;
+  const p = d.pill ?? (d.bare ? { more: [d.bare, d.bare] as [number, number], text: d.text } : undefined), tx = p ? x + (p.more[1] - p.more[0]) / 2 : x;
   // «D12» fills the small mark: written small, inside its edge
-  const fs = !p && d.text.length > 2 ? font.size.micro : FS;
+  const fs = !d.pill && d.text.length > 2 ? font.size.micro : FS;
   const off = d.work === "remove";
   const hollow = d.dim || off, edge = d.selected || d.dim || d.lifted, dash = off && !edge ? REMOVE_DASH : NO_DASH;
   return (
@@ -121,6 +121,11 @@ const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap;
   );
 });
 
+/** the angle marked as in a drawing: a dash-dot arc across it (founder 12.11); its chip says the words and the degrees. Under the downspouts' marks: it crossed «D6» (#5149) */
+const CornerArc = memo(function CornerArc({ id, arc, color }: { id: string; arc: NonNullable<SceneCorner["arc"]>; color: string }) {
+  return <Path id={`arc-${id}`} d={`M${arc.from[0]} ${arc.from[1]}A${arc.r} ${arc.r} 0 0 ${arc.sweep} ${arc.to[0]} ${arc.to[1]}`} fill="none" stroke={color} strokeWidth={drawing.runW / 4} strokeDasharray={`${drawing.runW} ${drawing.runW / 2} ${drawing.runW / 4} ${drawing.runW / 2}`} />;
+});
+
 /** a corner: a diamond — filled inside, hollow outside (its chip says it in words) */
 const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: SceneCorner; color: string; fill: string; halo: string }) {
   const [x, y] = k.at;
@@ -131,8 +136,6 @@ const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: Scene
       {k.lifted ? <Rect id={`lift-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
       {/* a splash guard (founder 09.11: seen on the drawing): a dashed square round the corner's mark */}
       {k.splash ? <Path id={`splash-${k.id}`} d={`M${x} ${y - R}L${x + R} ${y}L${x} ${y + R}L${x - R} ${y}Z`} fill="none" stroke={color} strokeWidth={drawing.runW / 2} strokeDasharray={`${drawing.runW} ${drawing.runW}`} /> : null}
-      {/* the angle marked as in a drawing: a dash-dot arc across it (founder 12.11); its chip says the words and the degrees */}
-      {k.arc ? <Path id={`arc-${k.id}`} d={`M${k.arc.from[0]} ${k.arc.from[1]}A${k.arc.r} ${k.arc.r} 0 0 ${k.arc.sweep} ${k.arc.to[0]} ${k.arc.to[1]}`} fill="none" stroke={color} strokeWidth={drawing.runW / 4} strokeDasharray={`${drawing.runW} ${drawing.runW / 2} ${drawing.runW / 4} ${drawing.runW / 2}`} /> : null}
       {/* a picked gutter's joint is a handle (#818): a ring round the mark, a rect like the caps' */}
       {k.handle ? <Rect id={`handle-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
       {/* the corner itself picked (#3066, #3071 design №7): a ROUND ring a step wider — «picked», not the square ring of a handle to drag
@@ -173,6 +176,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
       {scene.runs.map((r) => (
         <RunLine key={r.id} r={r} color={of(ofStory(r.story), r)} halo={c.drawing.node} guard={part.guard} old={part.remove} />
       ))}
+      {scene.corners.map((k) => (k.arc ? <CornerArc key={k.id} id={k.id} arc={k.arc} color={of(part.fitting, k)} /> : null))}
       {/* the picked one last: its length lies over a neighbour's mark, not under it (#5234) */}
       {[...scene.ds].sort((a, b) => +a.selected - +b.selected).map((d) => (
         <DsMark key={d.id} d={d} color={of(d.outlet ? part.fitting : part.ds, d)} elbow={part.fitting} {...(d.story > 1 ? { stripe: ofStory(d.story) } : {})} fill={c.bg} word={c.surf} halo={c.drawing.node} tr={tr} />

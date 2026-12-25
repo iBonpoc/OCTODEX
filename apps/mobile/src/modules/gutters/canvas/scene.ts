@@ -5,7 +5,7 @@
  */
 import { drawing as DT, font } from "@octo/design-tokens";
 import { dsCode, dsFittings, type DsFitting, type ElbowRules } from "./attrs";
-import { dsMarkKind, isSquare, type DsMarkKind } from "./dsMark";
+import { dsMarkKind, NOTCH_DEPTH, SQUARE, isSquare, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
 import { dsWork, fittingsOf, guardShare, runWork, type PartWork } from "./partKind";
@@ -144,12 +144,18 @@ export interface SceneDs {
   /** #5149: its length inside the mark («D9 · 20′»): the mark is wider by `more` px to the left and to the right, level on the screen; none — no room
    *  for it (said when zoomed in or picked) or nothing to say */
   pill?: { text: string; more: [number, number] };
+  /** #5149: no length in it, and the notches of a ribbed square are on its left and right: so many px wider on each side, level on the screen — «D6» stands between them */
+  bare?: number;
 }
 /** `rows` — the words one under the other (a picked downspout's fittings, #5149); none — `text` in one line */
-export interface SceneLabel extends PlacedLabel { text: string; rows?: readonly string[]; kind: "len" | "ds" | "story" | "corner" }
+export interface SceneLabel extends PlacedLabel { text: string; rows?: readonly string[]; kind: "len" | "ds" | "story" | "corner"; /** a gutter's length with its «эт 2» (#5149) */ storey?: true }
 /** #5149: a drawing of more gutters keeps the short words all alike: one layout for each would cost a frame */
 const FULLER_MAX = 16;
-export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corners: SceneCorner[]; labels: SceneLabel[] }
+export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corners: SceneCorner[]; labels: SceneLabel[]; /** `brief`: how many words each gutter's label gave up (`SceneOpts.cuts`) */ cuts?: WordCuts }
+/** by a label's id: how many of its words are given up before the layout */
+export type WordCuts = ReadonlyMap<string, number>;
+/** in `WordCuts`: the lengths of the downspouts left no room by the walls' */
+const LATE = "ds";
 /** the grid is not part of the scene (#1434): it is a screen-sized layer of its own that follows the live view — canvas/grid.ts, GridLayer */
 
 export interface SceneOpts {
@@ -180,6 +186,11 @@ export interface SceneOpts {
    *  a downspout its length inside its mark («D9 · 20′») where there is room, its fittings only while picked; a corner its degrees and arc only when it is not
    *  90°, or while it, its gutter or its point is in the hand. Only what is SHOWN: the windows, the review and the paper say it all. None — every word (tests, the bench) */
   brief?: boolean;
+  /** `brief`, while a finger moves the drawing: the words given up as the last scene at rest had them (`Scene.cuts`) — ONE layout a frame, and no word
+   *  changes under the finger; none — the best words are looked for (several layouts) */
+  cuts?: WordCuts;
+  /** `brief`, for the fit: which lengths have a place, not the fullest words for each — fewer layouts */
+  rough?: boolean;
   /** `brief`: a downspout's length, the estimate's feet (`dsLabelFt`), «20′»; none — not said (a chain, an estimate of the rule before 10 ft a storey) */
   dsLenText?: (ds: DrawnDownspout, run: DrawnRun["attrs"]) => string | undefined;
   /** `brief`: a fitting of the picked downspout in words («3 elbow A», «1 offset 4″»); none — the code («AAA») */
@@ -313,8 +324,26 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       ...(lifted ? { lifted: true } : {}),
     };
   });
+  // #4246: the layout is in the SCREEN's frame — the layer turned by θ about the canvas's centre shows the screen rectangle (not the
+  // layer's own), and a word is drawn level on the screen: points go out by `toOuter`, directions by R(θ), placed centres come back by `toInner`
+  const th = o.turn ?? 0, isTurned = turned(th);
+  const tc = Math.cos(th), tn = Math.sin(th), cx = o.viewport.w / 2, cy = o.viewport.h / 2;
+  const outP = (q: [number, number]): [number, number] => { if (!isTurned) return q; const r = toOuter(th, cx, cy, q[0], q[1]); return [r.x, r.y]; };
+  const outV = (v: [number, number]): [number, number] => (isTurned ? [tc * v[0] - tn * v[1], tn * v[0] + tc * v[1]] : v);
   /** a gutter runs more across the screen than up it (the view may turn the plan) */
   const alongScreenX = (v: View, a: P, b: P) => { const [p, q] = [toScreen(v, a), toScreen(v, b)]; return Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]); };
+  /** #5149: a downspout 2 ft from a corner is under the corner's diamond on a phone: its mark is drawn along the gutter, just off it (`brief`; the drawing
+   *  only — its place in the data, on paper and zoomed in is its own; in the hand it is where the finger is) */
+  const offCorner = (r: DrawnRun, p: [number, number]): [number, number] => {
+    const pad = o.dsPad ?? DT.dsR, i = found.findIndex((f, n) => f.runs.some((x) => x.id === r.id) && Math.max(Math.abs(corners[n]!.at[0] - p[0]), Math.abs(corners[n]!.at[1] - p[1])) < pad + DT.dsR);
+    if (i < 0) return p;
+    const k = corners[i]!.at, end = found[i]!.runs.find((x) => x.id === r.id)!.end, far = toScreen(o.view, end ? r.a : r.b), L = Math.hypot(far[0] - k[0], far[1] - k[1]);
+    if (!(L > 0)) return p;
+    const u: [number, number] = [(far[0] - k[0]) / L, (far[1] - k[1]) / L], v = outV(u), now = Math.hypot(p[0] - k[0], p[1] - k[1]);
+    // two of them on the two walls of a corner stand apart too: each its own width away
+    const need = Math.min(Math.max(pad + DT.dsR + o.gap, 2 * pad) / Math.max(Math.abs(v[0]), Math.abs(v[1])), L / 2);
+    return need > now ? [k[0] + u[0] * need, k[1] + u[1] * need] : p;
+  };
   const ds: SceneDs[] = [];
   const nos = partNos(d); // #4159: the same numbers as the windows and the PDF
   for (const s of d.downspouts) {
@@ -322,11 +351,11 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     if (!r) continue;
     // atIn is along the run's length (typed wins over drawn, geometry.ts)
     const t = Math.min(1, Math.max(0, s.atIn / (runLengthIn(r) || 1)));
-    const at: P = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
+    const at: P = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t], lifted = o.lift?.kind === "ds" && o.lift.id === s.id;
     const outlet = !!s.outletOnly;
     const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) || 1, in1 = sideOf(r) === "L" ? 1 : -1;
     const { elbows, offsets } = fittingsOf(s, r, o.elbowRules);
-    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), work: dsWork(s, r), elbows, offsets, along: [((r.b[0] - r.a[0]) / L) * (t < 0.5 ? 1 : -1) || 0, (-(r.b[1] - r.a[1]) / L) * (t < 0.5 ? 1 : -1) || 0], out: [((r.b[1] - r.a[1]) / L) * in1 || 0, ((r.b[0] - r.a[0]) / L) * in1 || 0], selected: s.id === o.selected, text: outlet ? "" : o.dsText(nos.ds.get(s.id) ?? ds.length + 1), ...(outlet ? { outlet: true as const } : {}), kind: dsMarkKind(s.shape, s.dsStyle, s.chain), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
+    ds.push({ id: s.id, at: o.brief && !lifted ? offCorner(r, toScreen(o.view, at)) : toScreen(o.view, at), story: storyOf(r.attrs.story), work: dsWork(s, r), elbows, offsets, along: [((r.b[0] - r.a[0]) / L) * (t < 0.5 ? 1 : -1) || 0, (-(r.b[1] - r.a[1]) / L) * (t < 0.5 ? 1 : -1) || 0], out: [((r.b[1] - r.a[1]) / L) * in1 || 0, ((r.b[0] - r.a[0]) / L) * in1 || 0], selected: s.id === o.selected, text: outlet ? "" : o.dsText(nos.ds.get(s.id) ?? ds.length + 1), ...(outlet ? { outlet: true as const } : {}), kind: dsMarkKind(s.shape, s.dsStyle, s.chain), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(lifted ? { lifted: true } : {}) });
   }
   const h = Math.ceil(o.fontSize * 1.4);
   /** #5149: in the drawing being drawn a word stands close to its own thing or hides till the zoom (canvas/labels.ts, `close`) */
@@ -334,13 +363,9 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const texts = new Map<string, { text: string; rows?: readonly string[]; kind: SceneLabel["kind"] }>();
   /** `brief`: the words a gutter's length gives up one by one — its number, then its storey */
   const shorter = new Map<string, string[]>();
+  /** «эт 2» of the gutters above the 1st storey, by the label's id */
+  const upper = new Map<string, string>();
   const want: LabelWant[] = [];
-  // #4246: the layout is in the SCREEN's frame — the layer turned by θ about the canvas's centre shows the screen rectangle (not the
-  // layer's own), and a word is drawn level on the screen: points go out by `toOuter`, directions by R(θ), placed centres come back by `toInner`
-  const th = o.turn ?? 0, isTurned = turned(th);
-  const tc = Math.cos(th), tn = Math.sin(th), cx = o.viewport.w / 2, cy = o.viewport.h / 2;
-  const outP = (q: [number, number]): [number, number] => { if (!isTurned) return q; const r = toOuter(th, cx, cy, q[0], q[1]); return [r.x, r.y]; };
-  const outV = (v: [number, number]): [number, number] => (isTurned ? [tc * v[0] - tn * v[1], tn * v[0] + tc * v[1]] : v);
   const add = (id: string, a0: [number, number], b0: [number, number], text: string, kind: SceneLabel["kind"], priority: number, pad?: number, must?: boolean, side0?: [number, number], first?: (w: number) => [number, number][], sidePad?: number, rows?: readonly string[], others?: readonly [number, number][], close?: readonly string[]) => {
     const a = outP(a0), b = a0 === b0 ? a : outP(b0), side = side0 && outV(side0);
     texts.set(id, { text, kind, ...(rows ? { rows } : {}) });
@@ -372,15 +397,15 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const outBare = o.brief && ul > 0 && Math.abs(ux) > 2 * Math.abs(uy) && !room(full) && room(bare);
     const text = s.selected || (!outBare && onScreen >= width(full, o.fontSize, o.padX)) ? full : bare;
     // (`brief`: only the picked one, or the wall of the picked downspout, stands over a line — any other hides till the zoom, #5149)
-    // #5149: the colour says the part, so a storey above the first is always said: the length gives way, not «эт 2»
-    const up = !!o.brief && !!o.lenWithStory && s.story > 1;
-    const must = up || s.selected || (o.brief && pickedDs?.runId === r.id) || (!o.brief && onScreen >= labelWidth(text, o.fontSize, o.padX));
+    const must = s.selected || (o.brief && pickedDs?.runId === r.id) || (!o.brief && onScreen >= labelWidth(text, o.fontSize, o.padX));
+    if (bare !== len0) upper.set(`len:${r.id}`, o.storyText(s.story));
     if (text !== bare) numbered.set(`len:${r.id}`, bare);
-    if (o.brief && !s.selected) shorter.set(`len:${r.id}`, [...new Set([bare, up ? o.storyText(s.story) : len0])].filter((x) => x !== text));
+    // `brief` (#5149): what gives way, in this order — a downspout's length (placed after), the number, «эт 2» (its colour and the plate say the storey); the length is the last
+    if (o.brief && !s.selected) shorter.set(`len:${r.id}`, [...new Set([bare, len0])].filter((x) => x !== text));
     // the length stands OUTSIDE from the house: on the side of the face line (founder 12.11, #1275)
     const fx = s.face[0][0] - s.a[0], fy = s.face[0][1] - s.a[1], fl = Math.hypot(fx, fy);
-    add(`len:${r.id}`, s.a, s.b, text, "len", runLengthIn(r) + (must && !up && o.brief || s.selected ? 1e6 : 0), undefined, must, fl > 0 ? [fx / fl, fy / fl] : undefined, undefined, fl, undefined, undefined, [r.id]);
-    if (up && !s.selected && pickedDs?.runId !== r.id) want[want.length - 1]!.least = true;
+    add(`len:${r.id}`, s.a, s.b, text, "len", runLengthIn(r) + ((must && o.brief) || s.selected ? 1e6 : 0), undefined, must, fl > 0 ? [fx / fl, fy / fl] : undefined, undefined, fl, undefined, undefined, [r.id]);
+    if (o.brief && !must) want[want.length - 1]!.least = true;
   });
   // over the mark: its fittings in one word («AABO⁴», founder 08.11); the number is inside the mark
   const dsById = new Map(d.downspouts.map((x) => [x.id, x]));
@@ -465,16 +490,22 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   // back into the layer's frame: the painter draws a label at its centre there, turned back about it — level on the screen where it was placed
   const back = (p: PlacedLabel): PlacedLabel => { if (!isTurned) return p; const r = toInner(th, cx, cy, p.x, p.y); return { ...p, x: r.x, y: r.y }; };
   if (o.brief) {
-    const all = briefLabels();
+    const { all, cuts } = briefLabels();
     for (const s of ds) {
       const p = all.find((l) => l.id === `in:${s.id}`);
-      if (!p) continue;
+      if (!p) {
+        const g = runs.find((q) => q.id === dsById.get(s.id)!.runId)!, a = outP(g.a), b = outP(g.b);
+        if (s.kind !== "rectRibbed" || s.outlet || Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1])) continue;
+        const R = (o.dsPad ?? DT.dsR) * SQUARE, wide = textWidth(s.text, s.text.length > 2 ? font.size.micro : o.fontSize, 0) + 2 * (R * NOTCH_DEPTH + 1);
+        if (wide > 2 * R) { s.bare = (wide - 2 * R) / 2; s.alongX = false; }
+        continue;
+      }
       const r = o.dsPad ?? DT.dsR, off = p.x - outP(s.at)[0];
       s.pill = { text: inside.get(p.id)!, more: [p.w / 2 - r - off, p.w / 2 - r + off] };
       // the wider mark is level on the screen: a ribbed one's notches go by the gutter's way there
       if (isTurned) { const g = runs.find((q) => q.id === dsById.get(s.id)!.runId)!, a = outP(g.a), b = outP(g.b); s.alongX = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]); }
     }
-    return { runs, ds, caps, corners, labels: all.filter((l) => !inside.has(l.id)).map((l) => ({ ...back(l), ...texts.get(l.id)!, ...(l.said ? { text: l.said } : {}) })) };
+    return { runs, ds, caps, corners, cuts, labels: all.filter((l) => !inside.has(l.id)).map((l) => ({ ...back(l), ...texts.get(l.id)!, ...(l.said ? { text: l.said } : {}), ...(upper.get(l.id) && (l.said ?? texts.get(l.id)!.text).endsWith(upper.get(l.id)!) ? { storey: true as const } : {}) })) };
   }
   let placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
   // #4159: a number never costs another gutter its length — when lengths are left out, the numbers give way (the length is the
@@ -489,35 +520,42 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   }
   return { runs, ds, caps, corners, labels: placed.map((p) => ({ ...back(p), ...texts.get(p.id)! })) };
 
-  /** `brief`: a word gives way only where another would be lost for it — the most lengths of walls, then of downspouts, then the fullest words */
-  function briefLabels(): (PlacedLabel & { said?: string })[] {
-    const count = (ps: readonly PlacedLabel[], k: string) => ps.filter((p) => p.id.startsWith(k)).length;
-    const wanted = (k: string) => want.filter((w) => w.id.startsWith(k)).length;
-    let best: { ps: PlacedLabel[]; cut: (id: string) => number } | undefined;
-    const layout = (cut: (id: string) => number) => layoutLabels(want.map((w) => { const n = w.narrower ?? [], at = Math.min(cut(w.id), n.length); return at ? { ...w, w: n[at - 1]!, narrower: n.slice(at) } : w; }), { ...o.viewport, clear: o.clear }, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
-    for (const all of [0, 1, 2]) {
-      const cut = () => all, ps = layout(cut);
-      const more = best ? count(ps, "len:") - count(best.ps, "len:") || count(ps, "in:") - count(best.ps, "in:") : 1;
-      if (more > 0) best = { ps, cut };
-      if (count(ps, "len:") === wanted("len:") && count(ps, "in:") === wanted("in:")) break;
-    }
-    // what one wall had to give up the others need not: each takes its fuller word back where nothing is lost for it (h04: «36′ · эт 2»)
-    if (best!.cut("") && d.runs.length <= FULLER_MAX) {
-      const said = (ps: readonly PlacedLabel[], cut: (id: string) => number) => new Map(ps.map((p) => [p.id, Math.min(cut(p.id), shorter.get(p.id)?.length ?? 0) + (p.short ?? 0)]));
-      for (const id of shorter.keys()) {
-        const { ps, cut } = best!, now = said(ps, cut);
-        for (let to = 0; to < Math.min(cut(id), shorter.get(id)!.length); to++) {
-          const next = (x: string) => (x === id ? to : cut(x)), qs = layout(next), then = said(qs, next);
-          if ([...now].every(([k, n]) => then.has(k) && then.get(k)! <= n) && then.get(id)! < (now.get(id) ?? 9)) { best = { ps: qs, cut: next }; break; }
+  /** `brief`: a gutter gives a word up only where another gutter's LENGTH would be lost for it; a downspout's length never costs a gutter a word */
+  function briefLabels(): { all: (PlacedLabel & { said?: string })[]; cuts: WordCuts } {
+    const lensOf = (ps: readonly PlacedLabel[]) => ps.filter((p) => p.id.startsWith("len:")).length;
+    const wanted = want.filter((w) => w.id.startsWith("len:")).length;
+    // `late` — the walls' lengths leave no room for the downspouts' («D9 · 20′»), which come after them
+    const layout = (cut: (id: string) => number, late: boolean) => layoutLabels(want.map((w) => { if (w.inMark) return late ? { ...w, inMark: { ...w.inMark, late } } : w; const n = w.narrower ?? [], at = Math.min(cut(w.id), n.length); return at ? { ...w, w: n[at - 1]!, narrower: n.slice(at) } : w; }), { ...o.viewport, clear: o.clear }, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
+    const held = o.cuts, first = (id: string) => held?.get(id) ?? 0;
+    let best = { ps: layout(first, !!held?.get(LATE)), cut: first, late: !!held?.get(LATE) };
+    if (!held) {
+      for (const [all, late] of (o.rough ? [[2, true]] : [[0, true], [1, true], [2, true]]) as [number, boolean][]) {
+        if (lensOf(best.ps) === wanted) break;
+        const cut = () => all, ps = layout(cut, late);
+        if (lensOf(ps) > lensOf(best.ps)) best = { ps, cut, late };
+      }
+      // what one wall had to give up the others need not: each takes its fuller word back where no length is lost and no word shorter for it (h04: «36′ · эт 2»)
+      if (!o.rough && best.cut("") && d.runs.length <= FULLER_MAX) {
+        const said = (ps: readonly PlacedLabel[], cut: (id: string) => number) => new Map(ps.filter((p) => shorter.has(p.id)).map((p) => [p.id, Math.min(cut(p.id), shorter.get(p.id)!.length) + (p.short ?? 0)]));
+        for (const id of shorter.keys()) {
+          const { ps, cut, late } = best, now = said(ps, cut);
+          for (let to = 0; to < Math.min(cut(id), shorter.get(id)!.length); to++) {
+            const next = (x: string) => (x === id ? to : cut(x)), qs = layout(next, late), then = said(qs, next);
+            if ([...now].every(([k, n]) => then.has(k) && then.get(k)! <= n) && then.get(id)! < (now.get(id) ?? 9)) { best = { ps: qs, cut: next, late }; break; }
+          }
         }
       }
     }
-    return best!.ps.map((p) => {
-      const sh = shorter.get(p.id) ?? [];
-      // the words it took: `cut` words given up before the layout (as many as it has), `short` — in it
-      const n = Math.min(best!.cut(p.id), sh.length) + (p.short ?? 0);
-      return { ...p, ...(n ? { said: sh[n - 1]! } : {}) };
-    });
+    const { cut } = best;
+    return {
+      cuts: new Map([[LATE, +best.late], ...[...shorter.keys()].map((id) => [id, cut(id)] as const)]),
+      all: best.ps.map((p) => {
+        const sh = shorter.get(p.id) ?? [];
+        // the words it took: `cut` words given up before the layout (as many as it has), `short` — in it
+        const n = Math.min(cut(p.id), sh.length) + (p.short ?? 0);
+        return { ...p, ...(n ? { said: sh[n - 1]! } : {}) };
+      }),
+    };
   }
 }
 

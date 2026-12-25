@@ -121,10 +121,10 @@ describe("unit:gutterDsLenLabel5149", () => {
     expect(s.labels.length).toBeLessThan(was.labels.length);
     for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false);
     for (const x of s.ds) for (const q of added(x)) for (const r of s.runs) if (r.id !== d.downspouts.find((o) => o.id === x.id)!.runId) expect(segmentHitsBox(r.a, r.b, q), `${x.id} over ${r.id}`).toBe(false);
-    expect(Object.keys(dsSaid(s)).length).toBeGreaterThan(3);
+    // a downspout's length is the first to give way; zoomed in, it is there
+    expect(Object.keys(dsSaid(scene(d, {}, 4))).length).toBeGreaterThan(0);
     const lens = (x: typeof s) => x.labels.filter((l) => l.id.startsWith("len:")).length;
-    // (a length with no place by its own line hides till the zoom — one here, that stood by another gutter before)
-    expect(lens(s)).toBeGreaterThanOrEqual(lens(was) - 1);
+    expect(lens(s)).toBeGreaterThanOrEqual(lens(was));
   });
   describe("a word stands by its own thing or is not shown (the founder 24.12)", () => {
     // the house of the shots: two storeys one inside the other, a diagonal, 14 downspouts
@@ -142,12 +142,13 @@ describe("unit:gutterDsLenLabel5149", () => {
       for (const l of s.labels) {
         const id = l.id.slice(l.id.indexOf(":") + 1), k = l.id.split(":")[0], mark = s.ds.find((x) => x.id === id), c = s.corners.find((x) => x.id === id);
         const own = k === "len" ? s.runs.filter((r) => r.id === id) : k === "ds" ? s.runs.filter((r) => r.id === dense.downspouts.find((x) => x.id === id)!.runId) : [];
-        for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)), `${l.id} on ${r.id}`).toBe(false);
+        // (the last place of a wall's length — on its own line, as a road's name; never on another's)
+        for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)) && !(own.includes(r) && /^\d+′$/.test(l.text)), `${l.id} on ${r.id}`).toBe(false);
         for (const m of s.ds) expect(overlaps(box(l), markBox(m)), `${l.id} on ${m.id}`).toBe(false);
         if (c) continue;
         const [a, b] = mark ? [mark.at, mark.at] : [own[0]!.a, own[0]!.b];
         const d = boxToSegment(box(l), a, b);
-        expect(d, `${l.id} close`).toBeLessThanOrEqual(mark ? 12 * Math.SQRT2 + 8 : 8 + 4 + 1);
+        expect(d, `${l.id} close`).toBeLessThanOrEqual(mark ? 12 * Math.SQRT2 + 8 : 8 + 4 + 1 + l.h); // (right by it, or a row farther)
         for (const r of s.runs) if (!own.includes(r)) {
           expect(boxToSegment(box(l), r.a, r.b), `${l.id} by ${r.id}`).toBeGreaterThan(d - (mark ? 12 : 0));
           expect(crosses([l.x, l.y], onSegment([l.x, l.y], a, b), r.a, r.b), `${l.id} behind ${r.id}`).toBe(false);
@@ -196,9 +197,14 @@ describe("unit:gutterDsLenLabel5149", () => {
       }
       expect(n).toBeGreaterThan(20);
     });
-    it("two downspouts one on another at a corner keep their numbers: no length over the neighbour's «D2»; picked — it is said", () => {
+    it("two downspouts by one corner stand along their own gutters, off its diamond and off each other: both say their lengths", () => {
       const two: Drawing = { runs: box4.runs, downspouts: [ds("p", "w1", ft(28), { dsStyle: "plain" }), ds("q", "w2", ft(2), { dsStyle: "plain" }), ds("far", "w0", ft(20), { dsStyle: "plain" })] };
-      expect(Object.keys(dsSaid(scene(two)))).toEqual(["far"]);
+      const s = scene(two), c = s.corners.find((k) => Math.hypot(k.at[0] - s.ds[0]!.at[0], k.at[1] - s.ds[0]!.at[1]) < 40)!;
+      expect(Object.keys(dsSaid(s)).sort()).toEqual(["far", "p", "q"]);
+      for (const m of s.ds) expect(overlaps(markBox(m), { x0: c.at[0] - 8, x1: c.at[0] + 8, y0: c.at[1] - 8, y1: c.at[1] + 8 }), m.id).toBe(false);
+      expect(overlaps(markBox(s.ds[0]!), markBox(s.ds[1]!))).toBe(false);
+      // in the hand it is where the finger is
+      expect(scene(two, {}, 1, { lift: { kind: "ds", id: "q" } as never }).ds[1]!.at).toEqual(scene(two, {}, 1, { brief: false }).ds[1]!.at);
       expect(dsSaid(scene(two, {}, 1, { selected: "q" })).q).toBe("D2 · 10′");
       expect(Object.keys(dsSaid(scene(two, {}, 1, { viewport: { w: 1280, h: 900 }, view: fitView(two.runs.flatMap((r) => [r.a, r.b]), { w: 1280, h: 900 }, 60) }))).sort()).toEqual(["far", "p", "q"]);
     });

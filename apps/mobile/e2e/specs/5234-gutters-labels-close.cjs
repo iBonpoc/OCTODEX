@@ -39,7 +39,8 @@ exports.run = async (h) => {
     const m = e.querySelector('[id^="mark-"]').getBoundingClientRect(), t = e.querySelector("text").getBoundingClientRect();
     return { id: `ds:${e.id.slice(3)}`, text: e.textContent.replace(/\u00a0/g, " "), fits: t.left >= m.left && t.right <= m.right };
   }));
-  const said = async () => [...(await labels()).filter((l) => l.id.startsWith("len:")), ...(await pills())];
+  // (a wall says its length when the FEET are in its words: «эт 2» alone says nothing of it)
+  const said = async () => [...(await labels()).filter((l) => l.id.startsWith("len:") && /\d+′/.test(l.text)), ...(await pills())];
   const has = (id) => waited(p.waitForFunction((i) => [...document.querySelectorAll(`[id="ds-${i}"]`)].some((e) => e.getClientRects().length && / · \d+′/.test(e.textContent)), id.slice(3), { timeout: 4000 }));
   /** a downspout's length by a wall that does not say its own (the designer's review of #5234) */
   const stray = (ls) => ls.filter((l) => l.id.startsWith("ds:")).filter((l) => !ls.some((q) => q.id === `len:${M}-${ds[+l.id.split("-d")[1]][0]}`)).map((l) => l.id);
@@ -64,7 +65,7 @@ exports.run = async (h) => {
   h.expect(col.one !== col.two && col.ds1 === col.ds2 && ![col.one, col.two].includes(col.ds1), `a storey has its own colour, a downspout one of its own (${JSON.stringify(col)})`);
   h.expect(col.stripes1.every((x) => x === null) && col.stripes2.every((x) => x === col.two), `two stripes of the 2nd storey's colour by its downspout, none by the 1st's (${JSON.stringify(col)})`);
   const legend = (await tid("draw-legend").innerText()).replace(/\s+/g, " ");
-  h.expect(/эт 1 \d+′.*эт 2 \d+′.*downspout \d+′/.test(legend), `the plate names the colours (${legend})`);
+  h.expect(/всего 347′.*эт 1 · 227′.*эт 2 · 120′.*downspout \d+′/.test(legend), `the plate: the total, then each storey in its colour (${legend})`);
   await h.shot("two-storeys");
   // a small iPhone: the header's word is whole, the storey is on one line, every wall still says its length (the designer's review of #5234)
   if (p.viewportSize().width === 390) {
@@ -99,7 +100,7 @@ exports.run = async (h) => {
   // (the first click after Ctrl + wheel may be the end of the zoom: the second one picks)
   for (let i = 0; i < 2 && !(await tid("draw-selected").count()); i++) { await p.mouse.click(mk.x + mk.width / 2, mk.y + mk.height / 2); await waited(tid("draw-selected").first().waitFor({ timeout: 1500 })); }
   const own = `len:${M}-${ds[+gone.id.split("-d")[1]][0]}`;
-  h.expect(await waited(p.waitForFunction((i) => !!document.getElementById(`lbl-${i}`), own, { timeout: 4000 })), `…and its wall says its own (${own})`);
+  h.expect(await waited(p.waitForFunction((i) => /\d+′/.test(document.getElementById(`lbl-${i}`)?.textContent ?? ""), own, { timeout: 4000 })), `…and its wall says its own (${own})`);
   h.expect(await has(gone.id), `picked, it says its length (${gone.id})`);
   await h.shot("far-picked");
   await open(M);

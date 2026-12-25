@@ -44,7 +44,7 @@ import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { DrawLegend } from "./DrawLegend";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
-import { fitTurned, hitsBox, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
+import { fitTurned, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
 import { fitLabels } from "../canvas/fitLabels";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
@@ -84,6 +84,7 @@ import { MeasurePhotos } from "./Photos";
 import { dsLabelFt } from "../canvas/dsLength";
 import { fmtLen, type LenUnit } from "../canvas/format";
 import { textWidth } from "../canvas/labels";
+import { clearOfCompass, fitDrawing, frameView, keepFit } from "../canvas/fitDrawing";
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
@@ -108,7 +109,7 @@ import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
-import { autoFitView, buildScene, fitView, manyStories, showPlace, nextStoryOf, pillAt, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
+import { buildScene, manyStories, showPlace, nextStoryOf, pillAt, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
@@ -427,7 +428,7 @@ function DrawCanvas() {
       // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
       // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
       const pts = [...d.runs.flatMap((r) => [r.a, r.b]), ...planPtsRef.current], ls = scene ? fitLabels(scene, d, viewNow, { th: end, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
-      setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
+      setView(clearOf((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
     }
     if (moves) {
       live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
@@ -519,93 +520,19 @@ function DrawCanvas() {
   }, []);
   /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
   const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
-  /** a fit kept clear of the compass (#4244): done as always, and again with the top lower only when a line comes into its corner — the
-   *  corner has the margin the header has (a cover + space[4], + the labels' room space[8], `freeInsets`), so the labels by a line are
-   *  kept off it too; an empty corner costs nothing. The lines, not the labels' boxes: after a turn the labels are laid out again, and their
-   *  places from before the turn put «AAA» into an empty corner (design-review #4244, 390) */
-  const clearOfCompass = useCallback(
-    (made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], th: number, s: { w: number; h: number }): PlanView => {
-      const labels: readonly FitLabel[] = [];
-      const m = freeInsets();
-      const v = made(m);
-      if (!compassAt || !pts.length) return v;
-      const g = space[4] + space[8];
-      const corner = { x0: compassAt.x0 - g, y0: 0, x1: s.w, y1: compassAt.y1 + g };
-      if (!hitsBox(pts, labels, v, th, s, corner)) return v;
-      // the least top margin that leaves the corner empty (design-review #4244: all of the compass's height cost 820 a tenth of the size
-      // where the drawing reached in by 3 px) — by halving, below the compass at most
-      const top = Math.max(m.t, compassAt.y1 + g);
-      let lo = m.t, hi = top;
-      for (let i = 0; i < 12 && hi - lo > 1; i++) {
-        const mid = (lo + hi) / 2;
-        if (hitsBox(pts, labels, made({ ...m, t: mid }), th, s, corner)) lo = mid;
-        else hi = mid;
-      }
-      return made({ ...m, t: hi });
-    },
-    [freeInsets, compassAt],
-  );
+  /** the fit of a turned view clear of the compass too (#4244, canvas/fitDrawing.ts) */
+  const clearOf = useCallback((made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], th: number, s: { w: number; h: number }): PlanView => clearOfCompass(made, pts, th, s, freeInsets(), compassAt), [freeInsets, compassAt]);
   /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
   const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => Scene) | null>(null);
   /** the plan's sheet on the canvas (set below): the view takes it in with the drawing — the canvas opens on the plan (#3557) */
   const planPtsRef = useRef<[number, number][]>([]);
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }, th = 0) => {
-    const pts = [...d.runs.flatMap((r) => [r.a, r.b]), ...planPtsRef.current];
-    // room for each length and downspout word where it wants to stand — outside from the house (#4248: by the edge a vertical gutter's
-    // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
-    const v0 = fitView(pts, s, freeInsets());
-    const sc = d.runs.length ? fitSceneRef.current?.(d, v0, s) : undefined;
-    const long = new Map(d.runs.map((r) => [`len:${r.id}`, { w: textWidth(fmtLen(runLengthIn(r), ch.lenFormat), LABEL_FONT, space[1]), up: (Number(r.attrs.story) || 1) > 1 }]));
-    // #5149: a wall that runs up the screen counts its length alone — the number gives way to a bigger house; the wide marks («D5 · 10′») and the
-    // caps' letters are counted too, so all of it stands `space[3]` off the edge
-    const c0 = Math.cos(th), s0 = Math.sin(th), upright = (r: Drawing["runs"][number]) => { const x = r.b[0] - r.a[0], y = r.a[1] - r.b[1]; return Math.abs(s0 * x + c0 * y) > Math.abs(c0 * x - s0 * y); };
-    const alone = new Set(d.runs.filter(upright).map((r) => `len:${r.id}`));
-    const words: FitLabel[] = sc ? [
-      ...fitLabels({ ...sc, labels: sc.labels.map((l) => (alone.has(l.id) && !long.get(l.id)!.up ? { ...l, w: Math.min(l.w, long.get(l.id)!.w) } : l)) }, d, v0, { th, gap: dt.labelGap, dsPad: DS_MARK_R }),
-      ...sc.caps.map((x): FitLabel => ({ at: toPlan(v0, x.at), off: [x.dir[0] * LABEL_FONT, x.dir[1] * LABEL_FONT], w: LABEL_FONT, h: LABEL_FONT })),
-    ] : [];
-    const marks: FitLabel[] = sc ? [
-      // a mark as wide as its words, with its knee; by a corner of a wall up the screen it stands outside, beside the corner's sign
-      ...sc.ds.flatMap((x): FitLabel[] => {
-        const own = d.downspouts.find((q) => q.id === x.id), run = own && d.runs.find((r) => r.id === own.runId), len = run && dsLenText(own, run.attrs);
-        if (!len || x.outlet) return [];
-        const w = textWidth(`${x.text} · ${len}`, LABEL_FONT, dt.labelGap), knee = x.elbows + x.offsets ? DS_MARK_R + space[2] : 0, up = upright(run);
-        const byCorner = up && sc.corners.some((k) => Math.hypot(k.at[0] - x.at[0], k.at[1] - x.at[1]) < 2 * DS_MARK_R), out = byCorner ? (w + knee) / 2 + dt.dsR : 0;
-        return [{ at: toPlan(v0, x.at), off: [x.out[0] * out, x.out[1] * out], w: byCorner || !up ? w + (up ? knee : 0) : w + 2 * knee, h: 2 * DS_MARK_R + (up ? 0 : 2 * knee) }];
-      }),
-    ] : [];
-    // #5149: a wall by the edge whose length has no room there («40′» left of the house at 390): its length alone is counted too, and the
-    // margin (`space[8]`, the room of words nobody counted) gives way to it: the biggest house with the most lengths
-    const made = (more: number, ls: readonly FitLabel[], add: readonly FitLabel[] = []) => clearOfCompass((m0) => { const m = { ...m0, l: m0.l + more, r: m0.r + more }, all = [...ls, ...add]; return all.length ? fitTurned(pts, s, m, th, all) : fitView(pts, s, m); }, pts, th, s);
-    // a view is judged by what it says: the walls' lengths, then what stands closer than `space[3]` to the edge, then the downspouts' lengths, then the bigger house
-    const judge = (v: PlanView) => {
-      const x = fitSceneRef.current?.(d, v, s, th), off = space[3] - 1;
-      const have = new Set(x?.labels.filter((l) => l.id.startsWith("len:")).map((l) => l.id));
-      const xOf = (q: readonly [number, number]) => (th ? toOuter(th, s.w / 2, s.h / 2, q[0], q[1]).x : q[0]);
-      const inside = (at: number, l: number, r: number) => at - l >= off && at + r <= s.w - off;
-      const marked = x?.ds.filter((q) => q.pill && inside(xOf(q.at), DS_MARK_R + q.pill.more[0], DS_MARK_R + q.pill.more[1])).length ?? 0;
-      const kneeAt = (q: NonNullable<typeof x>["ds"][number], way: 1 | -1) => (q.elbows + q.offsets && Math.round(th ? toOuter(th, 0, 0, q.out[0], q.out[1]).x : q.out[0]) === way ? DS_MARK_R + dt.runW : 0);
-      const close = (x?.labels.filter((l) => !inside(xOf([l.x, l.y]), l.w / 2, l.w / 2)).length ?? 0) + (x?.ds.filter((q) => !inside(xOf(q.at), DS_MARK_R + (q.pill?.more[0] ?? 0) + kneeAt(q, -1), DS_MARK_R + (q.pill?.more[1] ?? 0) + kneeAt(q, 1))).length ?? 0);
-      return { v, have, marked, close };
-    };
-    const better = (a: ReturnType<typeof judge>, b: ReturnType<typeof judge>) => a.have.size - b.have.size || b.close - a.close || a.marked - b.marked || a.v.k - b.v.k * 1.001;
-    const tight = space[3] - space[8]; // the margin of words nobody counted: every word is counted now
-    let best = judge(made(tight, words));
-    const take = (v: PlanView) => { const x = judge(v); if (better(x, best) > 0) best = x; };
-    if (marks.length && fitSceneRef.current) take(made(tight, [...words, ...marks]));
-    // a mark still too near the edge: a little smaller, while every length said is still said
-    if (fitSceneRef.current) for (let step = tight + space[1]; step <= 0 && best.close; step += space[1]) take(made(step, words));
-    // the words are counted at one scale, and a crowded house (one storey inside the other, 14 marks) moves them far off its walls there: the plain margins are tried too
-    if (best.have.size < d.runs.length && fitSceneRef.current) for (let step = tight; step <= space[8] && best.have.size < d.runs.length; step += space[2]) take(made(step, []));
-    if (best.have.size < d.runs.length && fitSceneRef.current) {
-      // the same view on a sheet wider than the screen: what the edge hid stands there
-      const P = s.w, wide = { ...best.v, ox: best.v.ox + P, oy: best.v.oy + P };
-      const hid = fitSceneRef.current(d, wide, { w: s.w + 2 * P, h: s.h + 2 * P }), have = best.have;
-      const add = fitLabels({ ...hid, labels: hid.labels.filter((l) => long.has(l.id) && !have.has(l.id)).map((l) => ({ ...l, w: Math.min(l.w, long.get(l.id)!.w) })) }, d, wide, { th, gap: dt.labelGap, dsPad: DS_MARK_R });
-      for (const step of [tight, tight / 2, 0]) if (best.have.size < d.runs.length) take(made(step, words, add));
-    }
-    return best.v;
-  }, [clearOfCompass, freeInsets, ch.lenFormat, dsLenText]);
+  /** «Весь чертёж» (canvas/fitDrawing.ts): counted once for the same drawing on the same screen (#5149) */
+  const fitKept = useMemo(() => keepFit((d: Drawing, w: number, h: number, turn: number, _covers: Insets, compass: ScreenBox | null, more: [number, number][], scene: NonNullable<typeof fitSceneRef.current>, words: boolean) => fitDrawing({
+    drawing: d, size: { w, h }, turn, insets: freeInsets(), compass, more, words, scene, dsR: DS_MARK_R, font: LABEL_FONT,
+    lenW: (r) => { const len = fmtLen(runLengthIn(r), ch.lenFormat), n = storyOf(r.attrs.story); return textWidth(n > 1 ? `${len} · ${t("mod.gutters.story", { n })}` : len, LABEL_FONT, space[1]); },
+    dsW: (x, r, no) => { const len = dsLenText(x, r.attrs); return len ? textWidth(`${no} · ${len}`, LABEL_FONT, dt.labelGap) : undefined; },
+  })), [freeInsets, ch.lenFormat, dsLenText, t]);
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }, th = 0) => fitKept(d, s.w, s.h, th, coverRef.current, compassAt, planPtsRef.current, fitSceneRef.current!, layers.labels), [fitKept, compassAt, layers.labels]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -698,9 +625,12 @@ function DrawCanvas() {
   const dragRef = useRef<Stroke | null>(null);
   /** the drawing when no finger is on the canvas (spec 79 С7): the checks are counted from it */
   const [settled, setSettled] = useState<Drawing>(EMPTY);
+  /** a finger moves the drawing now: its words are laid out once a frame, given up as at rest (`SceneOpts.cuts`, #5149) */
+  const moving = !!dragRef.current && drawing !== settled;
+  const restCuts = useRef<Scene["cuts"]>(undefined);
   useEffect(() => {
     if (!dragRef.current && !ghost) setSettled(drawing);
-  }, [drawing, ghost]);
+  }, [drawing, ghost, moving]);
   /** «Показать» on the review (spec 79 §5.2): the canvas opens with «Проверка чертежа» — once, when the drawing is there */
   const checksParam = useLocalSearchParams<{ checks?: string }>().checks;
   const askChecks = useRef(checksParam === "1");
@@ -1138,6 +1068,7 @@ function DrawCanvas() {
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
             brief: true, // #5149: in the work the drawing says the least
+            ...(moving && restCuts.current ? { cuts: restCuts.current } : {}),
             clear,
             dsLenText,
             fittingText: (f) => t(`mod.gutters.draw.fit.${f.what}`, { n: f.qty, of: f.of }),
@@ -1153,11 +1084,12 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear],
+    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, moving],
   );
   sceneRef.current = scene;
+  if (!moving && scene) restCuts.current = scene.cuts;
   // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
-  fitSceneRef.current = (d, v, s, th) => buildScene(d, { turn: th, fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], gap: dt.labelGap, apart: space[4], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), brief: true, dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, faceOff: dt.runW * 2, layers });
+  fitSceneRef.current = useCallback((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => buildScene(d, { turn: th, fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], gap: dt.labelGap, apart: space[4], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), brief: true, rough: true, clear: coverRef.current, dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, faceOff: dt.runW * 2, layers }), [t, ch.lenFormat, elbowRules, dsLenText, layers]);
 
 
   const sel = selected ? drawing.runs.find((r) => r.id === selected) ?? drawing.downspouts.find((s) => s.id === selected) : undefined;
@@ -1349,7 +1281,7 @@ function DrawCanvas() {
   const mStored = !!m && stored.measurements.some((x) => x.id === m.id);
   // the plan under the drawing: the measurement's underlay and its photo as this page can read it (a photo only the server has — no plan drawn)
   const planU = m ? stored.measurements.find((x) => x.id === m.id)?.underlay : undefined;
-  planPtsRef.current = planU && showPlan ? planBounds(planU) : [];
+  planPtsRef.current = useMemo(() => (planU && showPlan ? planBounds(planU) : []), [planU, showPlan]);
   const planUri = planU ? liveUri((store.db.files ?? []).find((f) => f.id === planU.photoId)?.uri) : undefined;
   const has = (elementId?: string) => !!m && photosOf(store.db, m.id, elementId).length > 0;
   const elPhotos =
@@ -2049,18 +1981,13 @@ function DrawCanvas() {
   coverRef.current = covers;
   useEffect(() => setClear(covers), [covers]);
   /** #4750: the view is away from the whole drawing — «Весь рисунок» shows; near it (a few px) it does not */
-  const away = useMemo(() => {
-    if (!view || !size.w || !drawing.runs.length) return false;
-    // counted at the turn the canvas stands at (a turned canvas has its own whole-drawing view, `fitTurned`); the plan's sheet and the bars'
-    // cover are part of what «the whole» is — they are in the deps (`planU`, `showPlan`, the compass' place comes with `fit`)
-    const f = fit(drawing, size, turnRad);
-    return !!f && (Math.abs(f.k - view.k) > f.k * 0.02 || Math.abs(f.ox - view.ox) > space[2] || Math.abs(f.oy - view.oy) > space[2]);
-  }, [view, size, drawing, fit, turnRad, planU, showPlan, covers]);
+  // counted at the turn the canvas stands at (a turned canvas has its own whole-drawing view, `fitTurned`); the plan's sheet and the bars'
+  // cover are part of what «the whole» is — they are in the deps (`planU`, `showPlan`, the compass' place comes with `fit`)
+  const whole = useMemo(() => (size.w > 0 && size.h > 0 ? frameView({ view, touched: touched.current, drawing, settled, fit: (d) => fit(d, size, turnRad) }) : null), [view, size, drawing, settled, fit, turnRad, planU, showPlan, covers]); // eslint-disable-line react-hooks/exhaustive-deps
+  const away = !!whole?.away;
   useEffect(() => {
-    if (!m || size.w <= 0 || size.h <= 0) return;
-    const next = autoFitView(touched.current, view, fit(drawing, size, turnRad));
-    if (next !== view) setView(next);
-  }, [view, m, size, drawing, fit, covers, turnRad]);
+    if (m && whole && whole.view !== view) setView(whole.view);
+  }, [m, whole, view]);
   // the grip (founder 08.11): drag the toolbar, let go — it sticks to the nearest edge
   const grip = (
     <GestureDetector gesture={gripPan}>
@@ -2495,7 +2422,7 @@ function DrawCanvas() {
                     <T v="caption" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{(!wide && showChecks && selShort) || summary.text}</T>
                   </View>
                 ) : (
-                  <DrawLegend runs={drawing.runs} gutterFt={summary.gutterFt} pipeFt={summary.kind === "total" ? summary.pipeFt : undefined} lineIcon={lineIcon} dsIcon={dsIcon} />
+                  <DrawLegend runs={drawing.runs} pipeFt={summary.kind === "total" ? summary.pipeFt : undefined} lineIcon={lineIcon} dsIcon={dsIcon} />
                 )
               ) : null}
             </SummaryPlate>

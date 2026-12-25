@@ -105,6 +105,23 @@ exports.run = async (h) => {
   const options = await attrKeys(p, "attr-bottom");
   h.expect(options.includes("extension") && !options.includes("lower_roof"), `«Onto lower roof» is not offered from the 1st storey (${options})`);
 
+  // the quick taps on the words of what is picked: «3 elbow A» — the downspout's window, «90°» — the corner's
+  const fresh = async () => { await h.go(`/module/gutters/draw?m=${M}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.locator(`[id="mark-${M}-d0"]:visible`).first().waitFor({ timeout: 6000 }); };
+  const tapOn = async (sel) => { const b = await p.locator(`[data-testid="draw-svg"]:visible ${sel}`).first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  await fresh();
+  await tapOn(`[id="mark-${M}-d0"]`);
+  await p.locator(`[id="lbl-ds:${M}-d0"]:visible`).first().waitFor({ timeout: 5000 });
+  await p.waitForTimeout(500); // (past the time of a double tap: this one is on the words)
+  await tapOn(`[id="lbl-ds:${M}-d0"]`);
+  h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's «3 elbow A» opens its window");
+  await fresh();
+  const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="face-${M}-w0"]`).first().boundingBox();
+  await p.mouse.click(w0.x + w0.width * 0.7, w0.y + w0.height / 2);
+  await p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"]').first().waitFor({ timeout: 5000 });
+  await p.waitForTimeout(500);
+  await tapOn('[id^="lbl-corner:"]');
+  h.expect(await tid("corner-sheet").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on «90°» of the picked gutter opens the corner's window");
+
   // drawn so before: the check says it and leads to the downspout; a typed length is said in the review
   const M2 = "e2e5149rf";
   const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
