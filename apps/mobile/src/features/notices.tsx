@@ -1,3 +1,4 @@
+import { joinAddress } from "@/features/addressLine";
 import { useEffect, useRef } from "react";
 import { Linking, View } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
@@ -109,7 +110,7 @@ export function useNoticeCard() {
     const est = n.estimateId ? db.estimates.find((e) => e.id === n.estimateId) : undefined;
     const c = est ? db.customers.find((x) => x.id === est.customerId) : undefined;
     const prop = est ? db.properties.find((x) => x.id === est.propertyId) : undefined;
-    const addr = prop ? `${prop.address}, ${prop.city}` : undefined;
+    const addr = joinAddress(prop?.address, prop?.city);
     const viewed = n.kind === "estimate.viewed";
     const clientSigned = n.kind === "estimate.client_signed";
     const paid = n.kind === "deposit.paid" || n.kind === "invoice.paid";

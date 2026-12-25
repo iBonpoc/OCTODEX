@@ -605,7 +605,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const marginWords = margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined;
   const marginLine = marginWords ? marginWords.charAt(0).toLocaleUpperCase() + marginWords.slice(1) : undefined;
   const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
-  const streetTown = rowAddress(property ?? undefined) ?? addr;
+  const streetTown = rowAddress(property ?? undefined) || addr || (property ? t("lead.noAddress") : undefined);
   const twoLines = streetTown?.replace(/, /, "\n");
   const subtitle = (figs ? [depositLine, marginLine] : [twoLines, marginLine]).filter(Boolean).join("\n");
   const depositInvoice = job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
@@ -749,7 +749,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
           // no phone / address: the client's card is where they are set (the office), else a word
           onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
-          onFixAddress: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
+          onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
         })}
         main={step && !off ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
       />

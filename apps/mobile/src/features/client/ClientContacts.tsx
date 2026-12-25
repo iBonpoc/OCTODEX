@@ -51,7 +51,7 @@ export function ClientContacts({ c, f, onCall, onSms, onRoute }: { c: Customer; 
           }}
         />
       ) : null}
-      {place ? (
+      {place && propertyTitle(place) ? (
         <GroupRow
           testID="client-contact-address"
           lead={{ icon: "pin" }}
