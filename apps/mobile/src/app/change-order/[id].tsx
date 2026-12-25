@@ -218,7 +218,7 @@ function ChangeOrderView() {
         </View>
       ) : null}
       {/* #5330: the client's copy of what they signed, by the word of the signature (under the name) */}
-      {job.customerId && offersChangeOrderCopy(db, store.role, co) ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={job.customerId} lang={clientLang} number={co.number} /> : null}
+      {job.customerId && offersChangeOrderCopy(db, store.role, co) ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={job.customerId} lang={clientLang} /> : null}
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
         {shown.map((l) => (

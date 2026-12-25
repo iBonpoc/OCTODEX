@@ -36,6 +36,20 @@ export function signedNow(db: Pick<DB, "estimates" | "changeOrders" | "jobs">, d
   return { signed: !!co && co.status === "approved" && !!coSignedVia(co), customerId: db.jobs.find((j) => j.id === co?.jobId)?.customerId };
 }
 
+/** rule 33: what «Повторить» in the sheet does for an answer without a link — ask again, or read the server first; none for
+ *  an answer that asking again cannot change (`stuck` has its own way to the queue) */
+export function retryOf(kind: SignedDoc["kind"], reason: Extract<SignedCopyLink, { ok: false }>["reason"]): "ask" | "refresh" | undefined {
+  if (reason === "slow" || reason === "server" || reason === "offline") return "ask";
+  return reason === "none" && kind === "estimate" ? "refresh" : undefined;
+}
+
+/** the document's number as the phone has it now; a change order also its place in the job — the server numbers it later */
+export function docNumberOf(db: Pick<DB, "estimates" | "changeOrders">, doc: SignedDoc): { number?: string; seq?: number } {
+  if (doc.kind === "estimate") return { number: db.estimates.find((x) => x.id === doc.id)?.number };
+  const co = (db.changeOrders ?? []).find((c) => c.id === doc.id);
+  return { number: co?.number, seq: co?.seq ?? 1 };
+}
+
 /** the person's changes of this change order still on the phone, and a merge into its client: the server must have them first */
 export const changeOrderOps = (items: readonly OwnedItem[], who: Owner | null, id: ID, customerId: ID): OwnedItem[] =>
   mineOf(items, who).filter((o) => (o.op.k.startsWith("co.") && (o.op as { id?: string }).id === id) || (o.op.k === "customer.merge" && o.op.keepId === customerId));
@@ -55,8 +69,8 @@ export function settleSignedLink(db: Pick<DB, "estimates" | "changeOrders" | "jo
 }
 
 /** the SMS / e-mail to the client, in the CLIENT's language (rule 7) */
-export function signedCopyMessage(lang: DocLang, m: { kind: "estimate" | "changeOrder"; company: string; number?: string; link: string }): { text: string; subject: string } {
+export function signedCopyMessage(lang: DocLang, m: { kind: "estimate" | "changeOrder"; company: string; number?: string; seq?: number; link: string }): { text: string; subject: string } {
   const t = tFor(lang);
-  const text = t(m.kind === "estimate" ? "copy5330.msg.estimate" : "copy5330.msg.changeOrder", { company: m.company, number: m.number ?? "", link: m.link });
+  const text = t(m.kind === "estimate" ? "copy5330.msg.estimate" : "copy5330.msg.changeOrder", { company: m.company, number: m.number || (m.seq ? t("copy5330.seq", { n: m.seq }) : ""), link: m.link });
   return { text: text.replace(/ {2,}/g, " "), subject: t("copy5330.msg.subject", { company: m.company }) };
 }

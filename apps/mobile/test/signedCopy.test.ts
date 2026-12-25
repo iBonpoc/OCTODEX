@@ -7,8 +7,11 @@ vi.mock("../src/cloud/client", () => ({ supabase: { rpc: (...a: unknown[]) => ({
 import { signedCopyLinkRpc } from "../src/cloud/signedCopyLink";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import { canServe } from "../src/features/clients";
+import { en } from "../src/i18n/en";
+import { es } from "../src/i18n/es";
+import { ru } from "../src/i18n/ru";
 import type { ChangeOrder, DB, Estimate, Role } from "../src/data/types";
-import { changeOrderOps, offersChangeOrderCopy, offersEstimateCopy, signedCopyMessage } from "../src/features/signedCopyRule";
+import { changeOrderOps, docNumberOf, offersChangeOrderCopy, offersEstimateCopy, retryOf, signedCopyMessage } from "../src/features/signedCopyRule";
 
 const est = (over: Partial<Estimate> = {}) => ({ id: "e", customerId: "c", status: "awaiting_countersign", approval: { signerName: "Ann" }, createdBy: "me", ...over }) as unknown as Estimate;
 const db = (job: Record<string, unknown> = {}) => ({ me: "me", leads: [], visits: [], estimates: [], jobs: [{ id: "j", customerId: "c", status: "scheduled", ...job }] }) as unknown as DB;
@@ -102,5 +105,31 @@ describe("unit:signedCopy — the words are the client's", () => {
   });
   it("no number — no double space", () => {
     expect(signedCopyMessage("en", { kind: "estimate", company: "Acme", link: "L" }).text).toBe("Acme: your signed estimate — L");
+  });
+});
+
+describe("unit:signedCopy — no dead end in the sheet (rule 33)", () => {
+  it("«Повторить»: no answer, a server error, no network; for an estimate without a link — after reading the server", () => {
+    for (const reason of ["slow", "server", "offline"] as const) for (const kind of ["estimate", "changeOrder"] as const) expect(retryOf(kind, reason)).toBe("ask");
+    expect(retryOf("estimate", "none")).toBe("refresh");
+    expect(retryOf("changeOrder", "none")).toBeUndefined();
+    for (const reason of ["stuck", "unsigned", "client_changed"] as const) expect(retryOf("estimate", reason)).toBeUndefined();
+  });
+  it("the words send nobody to close and open the sheet again", () => {
+    for (const dict of [ru, en, es] as Record<string, string>[])
+      for (const [k, v] of Object.entries(dict)) if (k.startsWith("copy5330.")) expect(v).not.toMatch(/снова|again|de nuevo/i);
+  });
+});
+
+describe("unit:signedCopy — a change order not numbered yet", () => {
+  const phone = (number?: string, seq?: number) => ({ estimates: [], changeOrders: [{ id: "co", number, seq }] }) as unknown as DB;
+  const say = (lang: "en" | "es" | "ru", d: DB) => signedCopyMessage(lang, { kind: "changeOrder", company: "Acme", link: "L", ...docNumberOf(d, { kind: "changeOrder", id: "co" }) }).text;
+  it("«№N» by its place in the job, as on the screen", () => {
+    expect(say("en", phone(undefined, 2))).toBe("Acme: your signed change order #2 — L");
+    expect(say("es", phone("", 2))).toContain("orden de cambio firmada n.º 2 —");
+    expect(say("ru", phone())).toContain("изменение заказа №1 —");
+  });
+  it("the server's number once it is on the phone", () => {
+    expect(say("en", phone("CO-0007", 2))).toBe("Acme: your signed change order CO-0007 — L");
   });
 });

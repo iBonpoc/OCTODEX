@@ -92,9 +92,28 @@ exports.run = async (h) => {
   await h.shot("change-order");
   await openSheet();
   const coText = await tid("signed-copy-preview").innerText();
-  h.expect(coText.includes("your signed change order") && coText.includes(`/p/demo-${id}`), `the message and the link (${coText})`);
+  h.expect(coText.includes("your signed change order #1") && coText.includes(`/p/demo-${id}`), `the message and the link (${coText})`);
   await settle(p); // the picture after the slide-in
   await h.shot("change-order-sheet");
+  await tid("sheet-close").click();
+  await sheetGone(p);
+
+  // no network: «Повторить» in the sheet; the network back — it asks by itself. The test mode resets on a page load: move by history
+  const inApp = async (to) => {
+    await p.evaluate((path) => { history.pushState({}, "", path); dispatchEvent(new PopStateEvent("popstate")); }, to);
+    await p.waitForFunction((path) => location.pathname === path, to, { timeout: 5000 });
+  };
+  await h.go("/settings");
+  const offline = p.getByRole("switch", { name: "Проверка: режим без сети" }).locator("visible=true").first();
+  await offline.click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[role="switch"]')].some((e) => e.getAttribute("aria-checked") === "true" && /режим без сети/.test(e.getAttribute("aria-label") || e.textContent || "")), null, { timeout: 5000 });
+  await inApp(`/change-order/${id}`);
+  await tid("signed-copy-send").click();
+  h.expect(await waited(tid("signed-copy-retry").waitFor({ timeout: 6000 })), "no network: «Повторить» in the sheet");
+  await settle(p);
+  await h.shot("retry");
+  await tid("signed-copy-retry").click();
+  h.expect(await waited(tid("signed-copy-retry").waitFor({ timeout: 6000 })), "asked again, still no network: «Повторить» stays");
   await tid("sheet-close").click();
   await sheetGone(p);
 

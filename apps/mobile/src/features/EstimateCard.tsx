@@ -883,7 +883,7 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
 /** #5330: the client's copy of the estimate they signed, by the signature */
 function EstimateCopy({ e }: { e: Estimate }) {
   const { db, role } = useStore();
-  return offersEstimateCopy(db, role, e) ? <SignedCopy doc={{ kind: "estimate", id: e.id }} customerId={e.customerId} lang={estimateLanguage(db, e)} number={e.number} /> : null;
+  return offersEstimateCopy(db, role, e) ? <SignedCopy doc={{ kind: "estimate", id: e.id }} customerId={e.customerId} lang={estimateLanguage(db, e)} /> : null;
 }
 
 /** `noPlan` — the screen's main step is «Запланировать работу» already (the estimate's screen): the card does not repeat it */
