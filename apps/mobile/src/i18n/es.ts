@@ -7672,4 +7672,8 @@ export const es: Dict = {
   "c5280.schedule": "Estas son las horas de trabajo de la empresa y las reglas de las visitas: zona horaria, duración, intervalo de horas y ventana de llegada que ve el cliente. El propietario o un administrador cambia lo necesario y toca «Guardar». La app propone horas de visita dentro de este horario y avisa si elige otra.",
   "c5280.modules": "Un módulo es un complemento para su tipo de trabajo, por ejemplo mediciones y cálculos. Toque una fila para leer qué hace un módulo y si está activado. Los módulos los activa y desactiva el propietario o un administrador.",
   "c5280.module": "Este es un módulo: qué hace, si está activado y dónde están sus secciones y ajustes. El propietario o un administrador lo activa con «Activar» (en una cuenta en la nube muestra los días gratis) o «Activar de nuevo», y lo desactiva con la fila «Desactivar» de abajo. Si la prueba terminó, toque «Escríbanos». Al desactivarlo no se borra ningún dato.",
+  // #5370: signed in, no answer about the companies, none known on this phone (nav/CompanyGate)
+  "off5370.title": "Sin conexión",
+  "off5370.hint": "Su empresa se abrirá cuando haya conexión. Revise el internet y pulse «Reintentar».",
+  "off5370.unsent": "Sin enviar: {n}. Está a salvo en este dispositivo y se enviará cuando haya conexión.",
 };

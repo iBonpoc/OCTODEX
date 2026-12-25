@@ -7672,4 +7672,8 @@ export const en: Dict = {
   "c5280.schedule": "These are the company’s working hours and visit rules: time zone, length, time step and the arrival window the client sees. The owner or an administrator changes what is needed and taps “Save”. The app offers visit times within these hours and warns you about any other.",
   "c5280.modules": "A module is an add-on for your kind of work, such as measuring and calculations. Tap a row to read what a module does and whether it is on. The owner or an administrator turns modules on and off.",
   "c5280.module": "This is one module: what it does, whether it is on, and where its sections and settings are. The owner or an administrator turns it on with “Turn on” (in a cloud account it shows the free days) or “Turn on again”, and off with the “Turn off” row at the bottom. If the trial is over, tap “Email us”. Turning it off does not delete any data.",
+  // #5370: signed in, no answer about the companies, none known on this phone (nav/CompanyGate)
+  "off5370.title": "No connection",
+  "off5370.hint": "Your company opens once you are connected. Check the internet and tap “Try again”.",
+  "off5370.unsent": "Not sent: {n}. It is safe on this device and will go once you are connected.",
 };
