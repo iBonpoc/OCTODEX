@@ -535,13 +535,13 @@ describe("unit:signOutWipe — #5152: the refused changes go with «Выйти �
   it("#5387: a copy cut in the middle of an owner, not readable, or one that names nobody (whose it is, is not known) stays; the wipe still ends", async () => {
     const now = Date.now();
     const copy = (n: number) => `octo.broken.${REJ}.${now - n}`;
-    const { m, s } = mem({ [copy(1)]: `[${JSON.stringify(card("a", me))},{"owner":{"userId":"u2`, [copy(2)]: "x", [copy(3)]: "{", [SIGNOUT_WIPE_KEY]: me, ...chosen });
+    const { m, s } = mem({ [copy(1)]: `[${JSON.stringify(card("a", me))},{"owner":{"userId":"u2`, [copy(2)]: "x", [copy(3)]: "{", [copy(4)]: `[${JSON.stringify(card("a", me))},{"id":"z","owner":{"us`, [SIGNOUT_WIPE_KEY]: me, ...chosen });
     const getItem = async (k: string) => {
       if (k === copy(2)) throw new Error("row too big");
       return s.getItem(k);
     };
     await wipeSignOutIfPending(null, { ...s, getItem });
-    expect([...m.keys()].sort()).toEqual([copy(1), copy(2), copy(3)].sort());
+    expect([...m.keys()].sort()).toEqual([copy(1), copy(2), copy(3), copy(4)].sort());
   });
   it("#5387: a change held back and made a card again after a restart is judged by when it was refused, in the queue and on the list", async () => {
     const held = (id: string, at: string, lead: string) => ({ id, op: { k: "Lead.add", id: lead, name: "Ann", phone: "5", city: "", sourceId: "", message: "" }, at, tries: 4, owner: { userId: me, companyId: "c1" } });

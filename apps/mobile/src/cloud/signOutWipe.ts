@@ -198,7 +198,7 @@ async function myRejectedCopies(s: WipeStore, me: string): Promise<{ key: string
     const raw = await s.getItem(key).catch(() => null);
     if (raw === null) continue;
     const users = [...raw.matchAll(/"userId"(?:\s*:\s*"([^"]*)")?/g)].map((m) => m[1]);
-    if (!users.length || !users.every((u) => u === me)) continue;
+    if (!users.length || !users.every((u) => u === me) || [...raw.matchAll(/"owner"/g)].length > users.length) continue;
     const times = [...raw.matchAll(/"at"\s*:\s*"([^"]*)"/g)].map((m) => Date.parse(m[1]!)).filter((n) => !Number.isNaN(n));
     out.push({ key, companies: [...raw.matchAll(/"companyId"\s*:\s*"([^"]*)"/g)].map((m) => m[1]!), last: Math.max(0, ...times) });
   }

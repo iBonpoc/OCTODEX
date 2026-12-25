@@ -56,7 +56,7 @@ const cardsIn = (o: OwnedItem): RejectedOp[] => {
   return Array.isArray(cards) ? (cards as RejectedOp[]) : [];
 };
 /** every card still in the queue, whoever's; two of one record — one, in the order of the queue, dated by the latest of the
- *  two: on the list it covers both, and they leave the queue together (one held back is dated anew after a restart) */
+ *  two: on the list it covers both, and they leave the queue together */
 export const cardsWaiting = (items: readonly OwnedItem[]): RejectedOp[] =>
   items.flatMap(cardsIn).reduce<RejectedOp[]>((l, c) => {
     const was = l.find((x) => x.id === c.id);
