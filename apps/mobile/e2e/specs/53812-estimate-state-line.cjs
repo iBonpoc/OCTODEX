@@ -24,8 +24,9 @@ exports.run = async (h) => {
       const bar = document.querySelector('[data-testid="screen-title"]').getBoundingClientRect();
       const box = el.getBoundingClientRect();
       const head = document.querySelector('[data-testid="screen-head"]').getBoundingClientRect();
-      return { said: el.innerText, over: texts.some((n) => n.clientHeight && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)), top: bar.top, bottom: box.bottom, head: head.bottom };
+      return { said: el.innerText, over: texts.some((n) => n.clientHeight && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)), top: bar.top, bottom: box.bottom, head: head.bottom, side: texts.every((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }) };
     });
+    h.expect(cut.side, `${lang}: the state line stays on the screen (${cut.said})`);
     h.expect(!cut.over, `${lang}: the state line is read whole (${cut.said})`);
     h.expect(cut.top >= 0 && cut.bottom <= cut.head + 1, `${lang}: title and state stay inside the header (${Math.round(cut.top)}…${Math.round(cut.bottom)} of ${Math.round(cut.head)})`);
     await h.shot(`state-${lang}`);
