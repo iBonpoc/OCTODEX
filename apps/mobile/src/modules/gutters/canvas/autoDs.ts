@@ -18,6 +18,7 @@
  */
 import { dsNeed, PUT_CODES, waterPath, type DrawingHint } from "./checks";
 import { freeEnds, moveDownspouts, placesFor, type Slot } from "./dsPlaces";
+import type { DsAttrs } from "./attrs";
 import { addDownspout } from "./edit";
 import { inflowByChain } from "./water";
 import { isOpenEnd, pointOn, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun } from "../geometry";
@@ -56,7 +57,7 @@ export interface AutoDsOptions {
   /** from the end, inches (company setting; 12″) */
   edgeIn: number;
   /** the downspout as the company makes it (`newDsAttrs`), and the choices (size by the gutter's size, colour) */
-  attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">;
+  attrs: DsAttrs;
   ch?: Choices;
   newId: () => string;
 }

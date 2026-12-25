@@ -5,7 +5,7 @@
  */
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
-import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
+import { changeDs, changeRun, dsOnGutter, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
 import { dsStoriesDown } from "@octo/estimating-engine";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
@@ -828,19 +828,15 @@ export const withoutDs = (d: Drawing, hidden: boolean): Drawing => (hidden && d.
  * caller says whose it is: `runId` (the program: exactly that gutter) or `story` (the finger: the storey the canvas works on comes first;
  * none of its lines is near — the nearest of the others, a tap on a gutter is never dead).
  */
-export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: Omit<DrawnDownspout, "id" | "runId" | "atIn">, ch?: Choices, on: { runId?: string; story?: number } = {}): Drawing {
+export function addDownspout(d: Drawing, id: string, p: P, tolIn: number, attrs: DsAttrs, ch?: Choices, on: { runId?: string; story?: number } = {}): Drawing {
   const of = (keep: (r: DrawnRun) => boolean) => nearestRun({ runs: d.runs.filter(keep) }, p, tolIn);
   const n = on.runId !== undefined ? of((r) => r.id === on.runId)
     : (on.story !== undefined ? of((r) => (Number(r.attrs.story) || 1) === on.story) : null) ?? of(() => true);
   if (!n) return d;
   const r = d.runs.find((x) => x.id === n.runId)!;
-  // a 6″ gutter takes a 3×4 downspout by default (founder 11.11, #767); the default 2×3 only — a size the company set itself (even 2×3) stays; 5″ is the company's size
-  if (r.attrs.size === "6" && attrs.shape === "rect" && attrs.size === "2x3" && (!ch || (!ch.dsSizeSet && ch.offer.dsSizes.rect.includes("3x4")))) attrs = { ...attrs, size: "3x4" };
   const L = runLengthIn(r);
   const atIn = Math.min(L, Math.max(0, Math.round(projectOnRun(r, p).atIn)));
-  // the colour of its gutter by default (founder 09.11), unless it is copper or zinc
-  const paint = MILL_ONLY.has(attrs.material) || MILL_ONLY.has(r.attrs.material) ? {} : { finish: r.attrs.finish ?? (r.attrs.color ? "painted" : "mill"), ...(r.attrs.color ? { color: r.attrs.color } : {}) };
-  return { ...d, downspouts: [...d.downspouts, { ...attrs, ...paint, id, runId: n.runId, atIn } as DrawnDownspout] };
+  return { ...d, downspouts: [...d.downspouts, { ...dsOnGutter(attrs, r.attrs, ch), id, runId: n.runId, atIn } as DrawnDownspout] };
 }
 
 /** remove a line (with its downspouts) or a downspout */
