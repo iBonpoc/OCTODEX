@@ -1,6 +1,6 @@
 import { GroupRowBody } from "@/ui/groupedList";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Platform, View } from "react-native";
+import { Platform, View, type GestureResponderEvent } from "react-native";
 import Animated, { Easing, useReducedMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { component, motion, size, space, spaceHalf } from "@octo/design-tokens";
 import type { CustomLine, LineGroup } from "@octo/estimating-engine";
@@ -28,7 +28,7 @@ import { DashedFrame, HiddenMark } from "@/ui/dashedFrame";
 import { useRowHandle, useRowHead } from "@/features/SortableList";
 import { swipes } from "./swipeState";
 import { docMoney, rowQtyLine, rowSum } from "./rowLine";
-import { dragEnd, longPressMenu } from "./rowGesture";
+import { dragEnd, holdStill } from "./rowGesture";
 import { finePointer } from "@/ui/pointer";
 import { kindWidth, openClip } from "./rowOpen";
 
@@ -65,8 +65,7 @@ export interface RowApi {
   nextProblem?: (id: string) => void;
   /** «Выше» / «Ниже» of «⋯» — the drag's stand-in (direction 20.11 §8: every gesture has one in «⋯») */
   shift?: (id: string, dir: -1 | 1) => void;
-  /** #5146: the row opened the menu / did the jump the screen asked for — the ask is spent (a row drawn anew must not repeat it) */
-  menuAsked?: () => void;
+  /** #5146: the row did the jump the screen asked for — the ask is spent (a row drawn anew must not repeat it) */
   revealed?: () => void;
 }
 
@@ -110,9 +109,6 @@ export interface LineRowProps {
   /** the swipe hint of the first estimates plays on this row (DS §8.11): the screen gives it to the first line only */
   swipeHint?: boolean;
   onSwipeHintPlayed?: () => void;
-  /** DS §12.12 №5: the screen asks the folded row to open its menu (a finger's hold let go in place, SortableList onHoldStill);
-   *  each new number opens it once */
-  menuAsk?: number;
   /** #5146: another line has something to fill (the «Далее» of the price and the cost) */
   moreProblems?: boolean;
   /** #5051: this line's number stopped «Отправить» / «Готово» — «Не отправлено — проверьте цену», over its number fields */
@@ -153,12 +149,23 @@ function LineRowView(p: LineRowProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.revealAt]);
   const openMenuAt = (r: React.RefObject<ComponentRef<typeof View> | null>) => r.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMenu({ x, y, w, h }));
-  useEffect(() => {
-    if (!p.menuAsk) return;
-    openMenuAt(rowRef);
-    // #5146 п.1: spent — the row folded away with its section and drawn again opened the menu once more
-    p.api.menuAsked?.();
-  }, [p.menuAsk]);
+  // #5381: a finger's hold opens the folded row's menu only when it is let go in place (rowGesture holdStill) — a finger that
+  // rested and then moved is the page's scroll (`onTouchCancel`, or too far)
+  const down = useRef<{ at: number; x: number; y: number } | null>(null);
+  const at = (e: GestureResponderEvent) => e.nativeEvent.changedTouches?.[0] ?? e.nativeEvent;
+  const fingerHold = {
+    onTouchStart: (e: GestureResponderEvent) => {
+      down.current = (e.nativeEvent.touches?.length ?? 1) > 1 ? null : { at: Date.now(), x: at(e).pageX, y: at(e).pageY };
+    },
+    onTouchEnd: (e: GestureResponderEvent) => {
+      const d = down.current;
+      down.current = null;
+      if (d && holdStill({ canceled: false, ms: Date.now() - d.at, dx: at(e).pageX - d.x, dy: at(e).pageY - d.y })) openMenuAt(rowRef);
+    },
+    onTouchCancel: () => {
+      down.current = null;
+    },
+  };
   // «Своя…»: the unit is written by hand — chosen so, or not one of the list (a catalog thing, a module, «Отменить»)
   const known = (UNITS as readonly string[]).includes(l.unit);
   const [pickedOwn, setPickedOwn] = useState(false);
@@ -328,7 +335,7 @@ function LineRowView(p: LineRowProps) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
     const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, right === "—" ? null : right, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
     const body = (
-      <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length && longPressMenu(finePointer()) ? () => openMenuAt(rowRef) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
+      <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}
         <View onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>
           <RowView gap={0}>
@@ -344,12 +351,12 @@ function LineRowView(p: LineRowProps) {
     );
     // the row's other actions are in «⋯» (and, on a phone, the swipe): no trash or buttons standing on every row (direction 20.11,
     // the founder's «простыня, на которой 44 кнопки»); «⋯» is the bare glyph, the handle «≡» the list draws after it
-    // DS §12.12 №5 (#2344): no «⋯» and no «≡» on a folded row — its actions are the swipe (a phone), a hold let go in place (a
-    // finger), a long press (a mouse) and the screen reader's actions; the open line has the same face on top (#2421)
+    // DS §12.12 №5 (#2344): no «⋯» on a folded row — its actions are the swipe (a phone), a hold let go in place (a finger), a
+    // long press (a mouse) and the screen reader's actions; the open line has the same face on top (#2421)
     const row = (
       <View ref={rowRef} collapsable={false}>
         {hidden && p.frame !== false ? <DashedFrame testID={`est-hidden-frame-${l.id}`} /> : null}
-        {body}
+        <View {...(items.length && !p.locked && !finePointer() ? fingerHold : null)}>{body}</View>
         <Menu visible={!!menu} anchor={menu} items={items} onSelect={pick} onClose={() => setMenu(null)} />
       </View>
     );
