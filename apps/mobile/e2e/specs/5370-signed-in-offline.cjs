@@ -32,6 +32,19 @@ exports.run = async (h) => {
     const user = { id: UID, email: "sam@e2e.test", aud: "authenticated" };
     return { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5370", user };
   };
+  /** another tab without the app writes it; `say` — and tells the open app as supabase-js does */
+  const write = async (k, v, say) => {
+    const side = await p.context().newPage();
+    await side.addInitScript(([key, x, event]) => {
+      localStorage.setItem(key, JSON.stringify(x));
+      if (!event) return;
+      const tabs = new BroadcastChannel(key);
+      tabs.postMessage({ event, session: x });
+      tabs.close();
+    }, [k, v, say ?? null]);
+    await side.goto(new URL("/favicon.ico?quiet", p.url()).href);
+    await side.close();
+  };
   const rows = (table) =>
     ({
       memberships: [{ user_id: UID, role: "owner", status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test", locale: "ru" } }],
@@ -66,19 +79,6 @@ exports.run = async (h) => {
   const kept = (k) => p.evaluate((key) => JSON.parse(localStorage.getItem(key) || "null"), k);
   /** as h.seed (a page where the app does not run) — with page.route on, Playwright itself drops a bare /favicon.ico */
   const quiet = () => p.goto(new URL("/favicon.ico?quiet", p.url()).href);
-  /** another tab without the app writes it; `say` — and tells the open app as supabase-js does */
-  const write = async (k, v, say) => {
-    const side = await p.context().newPage();
-    await side.addInitScript(([key, x, event]) => {
-      localStorage.setItem(key, JSON.stringify(x));
-      if (!event) return;
-      const tabs = new BroadcastChannel(key);
-      tabs.postMessage({ event, session: x });
-      tabs.close();
-    }, [k, v, say ?? null]);
-    await side.goto(new URL("/favicon.ico?quiet", p.url()).href);
-    await side.close();
-  };
   const seed = async (k, v) => (await quiet(), await write(k, v));
   const queue = async () => (await kept("octo.outbox.v1")) ?? [];
   const mine = async (n, what) => {
