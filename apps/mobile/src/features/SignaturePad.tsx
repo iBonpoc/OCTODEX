@@ -101,7 +101,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   };
   // always on (DS §11 п.3): no stroke — the error under the pad; only the read-only preview and a form that is not ready keep it off
   // #4822 п.Б (design review М2): while it cannot be pressed it is `idle` (DS §7.4: the cell `surf2`, `mut` words) — the one yellow on the screen is a step you can take
-  const confirm = <Button label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={press} disabled={ro || disabled} idle={ro || disabled} testID="signature-confirm" />;
+  const confirm = <Button size="bar" label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={press} disabled={ro || disabled} idle={ro || disabled} testID="signature-confirm" />;
   return (
     <View style={{ gap: space[2] }}>
       <View

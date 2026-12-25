@@ -16,7 +16,8 @@ import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalD
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
 import { StripeCheckout, type OnlineOutcome } from "@/features/StripeCheckout";
-import { EstimateView } from "@/features/EstimateView";
+import { ChosenVariant, EstimateView } from "@/features/EstimateView";
+import { ownAddons } from "@/features/estimate/compareOptions";
 import { SignBlock } from "@/features/SignBlock";
 import { mainOption, optionTotals, withAddons } from "@/features/estimateDoc";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
@@ -229,8 +230,9 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
 
   const approved = (data.status === "approved" || data.status === "awaiting_countersign") && data.approval; // E2a: the client has signed
   const chosen = approved ? data.approval!.optionId : optionId ?? mainOption(doc).id;
-  const addons = approved ? data.approval!.addonIds : addonIds;
   const base = doc.options.find((o) => o.id === chosen) ?? mainOption(doc);
+  // #5146 Б1: `addonIds` remembers the picks of every variant; what counts and is signed is this variant's own
+  const addons = approved ? data.approval!.addonIds : ownAddons(base, addonIds);
   const tot = optionTotals(doc, withAddons(base, addons));
   const deposit = approved ? data.approval!.depositCents ?? tot.deposit : tot.deposit;
 
@@ -299,11 +301,12 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         <Empty icon="pencil" title={t("portal.draft")} />
       ) : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
+          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">
               <StatusChip status="ok" label={t("portal.approved")} />
+              <ChosenVariant signed totalLabel={data.contract ? t("inv.parts.estimateTotal") : undefined} testID="portal-chosen-signed" doc={doc} optionId={data.approval!.optionId} addonIds={addons} totalCents={data.approval!.totalCents} depositCents={deposit} />
               <T v="body">{t("ue.approvedBy", { name: data.approval!.signerName, date: day(data.approval!.signedAt) })}</T>
               <T v="body" tone="mut">
                 {t("portal.thanks", { company: data.company.name || APP_NAME })}
@@ -408,6 +411,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                     </T>
                   </View>
                 ) : null}
+                <ChosenVariant testID="portal-chosen" doc={doc} optionId={base.id} addonIds={addons} />
                 {/* the office's preview: the block as the client will see it, nothing in it answers */}
                 <ReadOnly value={!!data.preview}>
                   <SignBlock company={data.company.name} onSign={sign} busy={busy} noHint={view} />
