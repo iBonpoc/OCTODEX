@@ -23,8 +23,8 @@ export interface EditorScreenProps {
   title: string;
   /** the state line under the title in the header's one row («Черновик · сохранено 8:19»; «Демо» joins it as a word) */
   state?: string;
-  /** THE main step: «Сохранить», «Отправить» */
-  save: Omit<MainAction, "disabled">;
+  /** THE main step: «Сохранить», «Отправить»; none — nothing is to be done now (#5318: «Материалы», all ordered) */
+  save?: Omit<MainAction, "disabled">;
   second?: MainAction;
   total?: MainStepTotal;
   /** what stands after the fields: totals of an estimate, a note */
@@ -57,15 +57,16 @@ export function EditorScreen(p: EditorScreenProps) {
   if (p.leave) p.leave.current = lift;
   // a ready main step (a save) leaves the screen itself: the guard steps aside for it
   function doSave() {
+    if (!p.save) return;
     if (!p.leave && stepLeaves(p.save)) lift();
     p.save.onPress();
   }
-  const save: MainAction = { ...p.save, onPress: doSave };
+  const save: MainAction | undefined = p.save ? { ...p.save, onPress: doSave } : undefined;
   const layout = templateLayout("editor", { back: true, more: !!p.more?.length, main: p.save, second: p.second, total: p.total, summary: !!p.summary, noBar });
-  const items = useMemo(() => moreItems(p.more, p.second, p.total, false, p.save.reason), [p.more, p.second, p.total, p.save.reason]);
+  const items = useMemo(() => moreItems(p.more, p.second, p.total, false, p.save?.reason), [p.more, p.second, p.total, p.save?.reason]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore?.(k));
   const secondShown = layout.bottom.includes("second") || layout.body.includes("second");
-  const step = <MainStep placement="bar" main={save} second={secondShown ? p.second : null} total={p.total} />;
+  const step = save ? <MainStep placement="bar" main={save} second={secondShown ? p.second : null} total={p.total} /> : null;
   const right = items.length ? <MoreButton items={items} onMore={onMore} testID={`${p.testID}-more`} /> : null;
   const body = (
     // #4358: the column tells a form block its gap — the block stands rhythm.blockGap under what is above it (DS §11 п.17)
@@ -84,7 +85,7 @@ export function EditorScreen(p: EditorScreenProps) {
           {body}
         </TemplateFrame>
       ) : (
-        <Screen testID={p.testID} help={p.help} title={p.title} head={{ kind: "editor", state: p.state }} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") ? step : undefined}>
+        <Screen testID={p.testID} help={p.help} title={p.title} head={{ kind: "editor", state: p.state }} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") && step ? step : undefined}>
           {body}
         </Screen>
       )}

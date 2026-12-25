@@ -1,0 +1,177 @@
+/**
+ * #5318 PR 90-2 (docs/specs/90 §3.1, §3.9): «Материалы для работы», as a person goes through it, on a Gutters job with a measurement.
+ * The list → «Сделать заказы» → our own (less to order) → «Не заказывать» → «Вернуть в заказ» → the basket in a draft stays «do not
+ * order» → the measurement grows: the draft follows and says so → sent: the list says «В заказе PO-…», «Заказать» makes no second order.
+ * Numbers are checked at each step, against what the phone keeps.
+ */
+const { closeSheet } = require("../sheet.cjs");
+const { objSection } = require("../objectScreen.cjs");
+const { openedDoc, closeDoc } = require("../docView.cjs");
+exports.moduleDemo = "on";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const press = (id) => tid(id).locator('[role="button"]').first().click();
+  const tap = (id) => tid(id).click();
+  const store = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")).db);
+  const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  const dbWhen = async (ok, what) => {
+    let db = await store();
+    for (let i = 0; i < 400 && !ok(db); i++) { await frame(); db = await store(); }
+    h.expect(ok(db), what);
+    return db;
+  };
+  const textHas = async (id, re, what) => {
+    await p.waitForFunction(([i, r]) => new RegExp(r).test([...document.querySelectorAll(`[data-testid="${i}"]`)].filter((e) => e.getClientRects().length).map((e) => e.innerText).join(" ")), [id, re.source], { timeout: 6000 }).catch(async () => {
+      h.expect(false, `${what}: «${await tid(id).innerText().catch(() => "—")}»`);
+    });
+  };
+  let job;
+  const live = (db) => (db.purchaseOrders || []).filter((o) => o.jobId === job && o.status !== "cancelled");
+  const linesOf = (db, item) => live(db).flatMap((o) => o.lines.filter((l) => l.catalogItemId === item));
+  const qtyOf = (db, item) => linesOf(db, item).reduce((a, l) => a + Number(l.bomQty ?? l.qty), 0);
+
+  await h.go("/module/gutters/prices");
+  await dbWhen((d) => (d.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter"), "the gutter item is made");
+  await h.go("/module/gutters/view?m=gm-demo-1&estimate=1");
+  await press("view-estimate-ask-action");
+  let db = await dbWhen((d) => (d.estimates || []).some((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters"))), "the estimate of the measurement");
+  const est = db.estimates.find((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters")));
+  const gutter = db.catalog.find((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.profile);
+  const lines = est.doc.options[0].lines;
+  const ds = db.catalog.find((c) => c.attributes && c.attributes.part === "downspout" && lines.some((l) => l.catalogItemId === c.id));
+
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const busy = new Set((raw.db.purchaseOrders || []).map((o) => o.jobId));
+  job = (raw.db.jobs.find((j) => !busy.has(j.id) && j.status !== "done")).id;
+  raw.db.jobs = raw.db.jobs.map((j) => (j.id === job ? { ...j, estimateId: est.id } : j));
+  // two suppliers: the gutter and the downspout from one, the rest from the other
+  raw.db.catalog = raw.db.catalog.map((c) => (c.kind === "material" ? { ...c, supplierId: c.id === gutter.id || c.id === ds.id ? "sup-sw" : "sup-hd" } : c));
+  await h.seed("octo.db.v5", raw);
+  const toJob = async () => {
+    await h.go(`/job/${job}`);
+    await objSection(p, "job-screen", "money");
+    await tid("job-orders").waitFor({ timeout: 6000 });
+  };
+  let first = true;
+  const toList = async () => {
+    await toJob();
+    if (first) await h.shot("00-job");
+    first = false;
+    await tap("job-materials-open");
+    await tid("job-materials").waitFor({ timeout: 6000 });
+  };
+  const openRow = async (item) => {
+    await tap(`mat-row-${item}`);
+    await tid("mat-sheet").waitFor({ timeout: 5000 });
+  };
+  const save = async () => {
+    await press("mat-save");
+    await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
+  };
+
+  // 1. the list: what is needed, nothing decided, nothing ordered
+  await toList();
+  await tid(`mat-row-${gutter.id}`).waitFor({ timeout: 5000 });
+  const rowText = await tid(`mat-row-${gutter.id}`).innerText();
+  const need = Number(/Нужно ([\d.]+) ft/.exec(rowText)?.[1]);
+  h.expect(need > 56, `the coil's feet are needed, more than the drawn 56 (${rowText})`);
+  await textHas(`mat-row-${gutter.id}`, new RegExp(`Заказать\\s*${need} ft`), "to order — the whole need");
+  const dsNeed = Number(/Нужно ([\d.]+) ft/.exec(await tid(`mat-row-${ds.id}`).innerText())?.[1]);
+  h.expect(dsNeed > 0 && dsNeed % 10 === 0, `the downspout in whole 10′ pieces (${dsNeed})`);
+  await h.shot("01-list");
+
+  // 2. the orders are made
+  await tap("mat-make");
+  db = await dbWhen((d) => qtyOf(d, gutter.id) === need && qtyOf(d, ds.id) === dsNeed, "the drafts hold exactly what the list said");
+  h.expect(live(db).every((o) => o.status === "draft"), "drafts only, nothing is sent");
+  const drafts = live(db).length;
+  await h.shot("02-after-make");
+
+  // 3. our own: 10 ft less to order, in the window and in the draft
+  await toList();
+  await openRow(gutter.id);
+  await tid("mat-choice-own").click();
+  await tid("mat-own").locator("input").first().fill("10");
+  await textHas("mat-order", new RegExp(`^${need - 10} ft`), "the window counts the order");
+  await h.shot("03-own");
+  await save();
+  db = await dbWhen((d) => qtyOf(d, gutter.id) === need - 10, "the draft follows our own");
+  await textHas(`mat-row-${gutter.id}`, /Со склада: 10 ft/, "the row says our own");
+  await textHas(`mat-row-${gutter.id}`, new RegExp(`Заказать\\s*${need - 10} ft`), "the row's number");
+
+  // 4. «Не заказывать», and back
+  await openRow(ds.id);
+  await tid("mat-choice-skip").click();
+  await textHas("mat-order", /^0 ft/, "nothing of it is to be ordered");
+  await h.shot("04-skip");
+  await save();
+  await dbWhen((d) => !linesOf(d, ds.id).length, "its line left the draft");
+  await textHas("mat-group-skip", /Не заказываем/, "the group of what is not ordered");
+  await h.shot("05-list-skip");
+  await tap(`mat-back-${ds.id}`);
+  db = await dbWhen((d) => qtyOf(d, ds.id) === dsNeed, "back in the order, the whole quantity");
+  await tid("mat-group-skip").waitFor({ state: "hidden", timeout: 5000 });
+  h.expect(live(db).length === drafts, "no new draft for it");
+
+  // 5. the basket in a draft is «do not order»: saved, «Заказать» does not bring it back
+  const dsOrder = live(db).find((o) => o.lines.some((l) => l.catalogItemId === ds.id));
+  await h.go(`/purchase-order/${dsOrder.id}`);
+  const at = (await (async () => { await tid("po-line-0").waitFor({ timeout: 5000 }); return dsOrder.lines.slice().sort((a, b) => a.position - b.position).findIndex((l) => l.catalogItemId === ds.id); })());
+  await tid(`po-line-${at}`).locator('[role="button"][aria-label="Убрать позицию"]').first().click();
+  await press("po-save");
+  db = await dbWhen((d) => !linesOf(d, ds.id).length && (d.jobMaterials || []).some((m) => m.jobId === job && m.catalogItemId === ds.id && m.skipped), "removed and saved: «do not order»");
+  await toJob();
+  await press("job-orders-make");
+  await tid("job-materials").waitFor({ timeout: 5000 });
+  db = await store();
+  h.expect(!linesOf(db, ds.id).length, "«Заказать» did not bring the removed line back");
+  await textHas("mat-group-skip", new RegExp(`Нужно ${dsNeed} ft`), "it is listed as not ordered");
+  await tap(`mat-back-${ds.id}`);
+  await dbWhen((d) => qtyOf(d, ds.id) === dsNeed, "and back again");
+
+  // 6. the measurement grows by 10 ft: the draft follows when opened, and says so
+  const seeded = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const run = seeded.db.moduleData.gutters.elements.find((e) => e.id === "gr-demo-2");
+  const grow = (o) => { for (const k of Object.keys(o || {})) { if (o[k] && typeof o[k] === "object") grow(o[k]); else if (o[k] === 264) o[k] = 384; } };
+  grow(run);
+  await h.seed("octo.db.v5", seeded);
+  db = await store();
+  const gOrder = live(db).find((o) => o.lines.some((l) => l.catalogItemId === gutter.id));
+  await h.go(`/purchase-order/${gOrder.id}`);
+  await p.waitForFunction(() => /Черновик заказа обновлён/.test(document.body.innerText), null, { timeout: 6000 }).catch(() => h.expect(false, "the draft says it was updated"));
+  db = await dbWhen((d) => qtyOf(d, gutter.id) === need - 10 + 10, "10 ft more in the draft, our own stays");
+  await h.shot("06-followed");
+
+  // 7. the draft's line opens the same window
+  const gAt = live(db).find((o) => o.id === gOrder.id).lines.slice().sort((a, b) => a.position - b.position).findIndex((l) => l.catalogItemId === gutter.id);
+  await tap(`po-line-${gAt}-open`);
+  await textHas("mat-need", new RegExp(`Нужно ${need + 10} ft`), "the window of the line: the new need");
+  await textHas("mat-order", new RegExp(`^${need} ft`), "minus our own");
+  await h.shot("07-window-from-draft");
+  await closeSheet(p);
+  await p.getByTestId("mat-sheet").waitFor({ state: "hidden", timeout: 5000 });
+
+  // 8. sent: «В заказе PO-…», and «Заказать» makes no second order
+  for (const o of live(await store())) {
+    await h.go(`/purchase-order/${o.id}`);
+    await press("po-send");
+    await dbWhen((d) => d.purchaseOrders.find((x) => x.id === o.id).status === "sent", "sent");
+    await openedDoc(p);
+    await closeDoc(p);
+  }
+  db = await store();
+  const count = live(db).length;
+  const sentOrder = live(db).find((o) => o.lines.some((l) => l.catalogItemId === gutter.id));
+  await toList();
+  await textHas(`mat-row-${gutter.id}`, new RegExp(sentOrder.number ? `В заказе ${sentOrder.number}: ${need} ft` : `Уже заказано: ${need} ft`), "the row says where it is");
+  await textHas("mat-all-ordered", /Всё уже заказано/, "said once on top");
+  h.expect(!(await p.getByTestId("mat-make").count()), "nothing to make: no button");
+  await h.shot("08-ordered");
+  await toJob();
+  await press("job-orders-make");
+  await tid("job-materials").waitFor({ timeout: 5000 });
+  db = await store();
+  h.expect(live(db).length === count && live(db).every((o) => o.status === "sent"), "no second order");
+};

@@ -1,6 +1,7 @@
 /**
- * The supplier orders of a job (docs/specs/37 §6), on the job's «Детали»: the office makes the drafts («Заказ
- * поставщику» — one per supplier, in packs; a second tap opens the open draft); everybody who sees the job sees its
+ * The supplier orders of a job (docs/specs/37 §6, 90 §3.1), on the job's «Детали»: the office makes the drafts («Заказ
+ * поставщику» — one per supplier, in packs; a second tap brings the open draft to the need and opens it; with something
+ * already decided about the materials — the list first) and opens «Материалы для работы»; everybody who sees the job sees its
  * orders as compact cards (the tech: where to pick up, no prices). The order itself — /purchase-order/[id].
  */
 import { View } from "react-native";
@@ -26,22 +27,57 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   const orders = ordersOfJob(db, job.id).filter((o) => o.status !== "cancelled");
   const office = canEditOrders(role) && !db.purchaseOrdersLegacy;
   if (!office && !orders.length) return null;
+  // #5318: what the job needs — the way into the list, for who orders
+  const rows = office ? store.jobOrderPlan(job.id).rows : [];
+  const toList = () => router.push(`/job/plan?jobId=${job.id}`);
   const make = () => {
-    const { ids, made, undo } = store.makeJobOrders(job.id);
-    if (!ids.length) {
-      toast.show(t("po.jobNone"));
+    // something was decided about a material already: the list, then «Сделать заказы» there (spec 90 §3.1)
+    if ((db.jobMaterials ?? []).some((m) => m.jobId === job.id)) {
+      toList();
       return;
     }
-    // only what was made now (an open draft is opened, not counted — review SUP2-б №5)
-    if (made) toast.show(t("po.made", { n: made }), undo);
+    const { ids, made, updated, waits, unreadable, reason, undo } = store.makeJobOrders(job.id);
+    const done = made ? t("po.made", { n: made }) : updated ? t("stock90.synced") : "";
+    // why nothing (or not all) is ordered: said in its own words, the way out is in the list (rule 33)
+    const why = reason === "job_closed" ? t("stock90.closed") : reason === "need_unknown" ? t("stock90.unknown") : waits.length ? t("stock90.waits", { n: waits.length }) : unreadable.length ? t("stock90.unreadable", { name: unreadable.join(", ") }) : "";
+    if (why) {
+      toast.show([done, why].filter(Boolean).join(". "), done ? undo : undefined);
+      toList();
+      return;
+    }
+    if (!ids.length) {
+      // all of it is sent already, or nothing is to be ordered at all (our own, not ordered): no second order, the list says where it is
+      if (rows.length) {
+        const sent = rows.every((r) => r.skipped || Number(r.order) === 0) && rows.some((r) => r.inOrders.length || Number(r.ordered) > 0);
+        toast.show(t(sent ? "stock90.allOrdered" : "stock90.nothing"));
+        toList();
+      } else toast.show(t("po.jobNone"));
+      return;
+    }
+    // only what was made now (an open draft is opened, not counted — review SUP2-б №5); a draft brought to the need says so
+    if (done) toast.show(done, undo);
     if (ids.length === 1) router.push(`/purchase-order/${ids[0]}`);
   };
+  const skipped = rows.filter((r) => r.skipped).length;
+  const toOrder = rows.filter((r) => !r.skipped && (Number(r.order) > 0 || !r.ready)).length;
   return (
     <View style={{ gap: space[2] }} testID="job-orders">
       <SectionTitle
         title={t("po.jobBlock")}
         right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={make} /></View> : undefined}
       />
+      {rows.length ? (
+        <ListGroup separate>
+          <GroupRow
+            testID="job-materials-open"
+            lead={{ icon: "box" }}
+            title={t("stock90.entry")}
+            subtitle={[t("stock90.entryToOrder", { n: toOrder }), skipped ? t("stock90.entrySkipped", { n: skipped }) : undefined].filter(Boolean).join(" · ")}
+            chevron
+            onPress={toList}
+          />
+        </ListGroup>
+      ) : null}
       {orders.length ? (
         <ListGroup separate>
           {orders.map((o) => {
