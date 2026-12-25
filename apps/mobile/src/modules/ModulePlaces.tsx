@@ -72,20 +72,19 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
 }
 
 /**
- * #5173 (DS §12.2а): the papers of a job in one line under its title — «Наряд» (`children`) and what the modules add beside it («Лист для
+ * #5173 (DS §12.2а): the papers of a job in one line under its title — «Наряд» (`children`) and the one a module adds beside it («Лист для
  * бригады»): the same place, button and order on the job and on its visit.
  */
 export function ModuleAsides({ place, ctx, children }: { place: "job" | "visit"; ctx: Omit<PlaceCtx, "role">; children: ReactNode }) {
   const { db, role } = useStore();
   const { t } = useI18n();
-  const actions = placeActions(place, db.company, { ...ctx, role, ...(place === "visit" ? { trade: placeTrade(db, ctx) } : {}) }, undefined, db.moduleData).filter((a) => a.aside);
-  if (!actions.length) return <>{children}</>;
+  // one paper at most: two buttons are a row, three are a column on a phone (DS §7.5)
+  const a = placeActions(place, db.company, { ...ctx, role, ...(place === "visit" ? { trade: placeTrade(db, ctx) } : {}) }, undefined, db.moduleData).find((x) => x.aside);
+  if (!a) return <>{children}</>;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
       {children}
-      {actions.map((a) => (
-        <Button key={`${a.module}-${a.id}`} testID={`module-${a.module}-${a.id}`} label={t(a.labelKey)} icon={a.icon} size="phone" variant="secondary" onPress={() => router.push(a.href as Href)} />
-      ))}
+      <Button testID={`module-${a.module}-${a.id}`} label={t(a.labelKey)} icon={a.icon} size="phone" variant="secondary" onPress={() => router.push(a.href as Href)} />
     </View>
   );
 }

@@ -50,6 +50,6 @@ exports.run = async (h) => {
   await h.go(`/job/${job.id}`);
   await objCreate(p, "job-screen", "module-gutters-measure");
   await p.waitForURL((u) => u.pathname.endsWith("/module/gutters/view") && !u.searchParams.has("crew"), { timeout: 8000 });
-  await tid("measurement-screen").first().waitFor({ timeout: 8000 }).catch(() => tid("view-drawing").first().waitFor({ timeout: 8000 }));
+  await tid("view-head").first().waitFor({ timeout: 8000 });
   await h.shot("crew");
 };
