@@ -2,6 +2,8 @@
  * e2e 5280 (PR 1; DS Б7, rule 33) — «?» says only what the role sees, and the forms of the order path have a «?», every view.
  * Technician: «Работы» — no profit, expenses or sums. Director: the full text. Each form: «?» opens a text, the form stays.
  */
+const { closeSheet } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const openHelp = async () => {
@@ -9,10 +11,7 @@ exports.run = async (h) => {
     await q.waitFor({ timeout: 8000 });
     await q.click();
   };
-  const closeHelp = async () => {
-    await p.keyboard.press("Escape");
-    await h.sheet().waitFor({ state: "hidden", timeout: 5000 });
-  };
+  const closeHelp = () => closeSheet(p);
 
   await h.go("/jobs");
   await openHelp();

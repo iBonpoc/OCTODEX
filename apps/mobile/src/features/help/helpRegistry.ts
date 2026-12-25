@@ -68,10 +68,10 @@ export const HELP = {
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
   // #5280 PR 1: forms and windows of the order path
   leadNew: { body: "c5280.leadNew", to: { href: "/company/intake", label: "helpscr.to.intake" } },
-  clientEdit: { body: "c5280.clientEdit", tech: "c5280.tech.clientEdit" },
+  clientEdit: { body: "c5280.clientEdit", tech: "c5280.tech.clientEdit", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   jobNew: { body: "c5280.jobNew", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   jobSchedule: { body: "c5280.jobSchedule", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
-  estimateTemplates: { body: "c5280.estimateTemplates", tech: "c5280.tech.estimateTemplates" },
+  estimateTemplates: { body: "c5280.estimateTemplates", tech: "c5280.tech.estimateTemplates", to: { href: "/catalog", label: "helpscr.to.catalog" } },
   changeOrder: { body: "c5280.changeOrder", tech: "c5280.tech.changeOrder", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   expenseNew: { body: "c5280.expenseNew", tech: "c5280.tech.expenseNew", to: { href: "/money", label: "helpscr.to.expenses" } },
   receipt: { body: "c5280.receipt", tech: "c5280.tech.receipt", to: { href: "/payments", label: "helpscr.to.payments" } },
