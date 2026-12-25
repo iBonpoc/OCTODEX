@@ -614,6 +614,7 @@ export function Screen({
   onRefresh,
   back,
   subtitle,
+  views,
   hintKey,
   tabs,
   tabKey,
@@ -650,6 +651,8 @@ export function Screen({
   onRefresh?: () => Promise<void>;
   back?: () => void;
   subtitle?: string;
+  /** the switch between two views of one screen (`Segmented`, DS §9 А1): right under the title, over the line about the view */
+  views?: ReactNode;
   /** stable id for the first-visit hint (shown once when `help` is set) */
   hintKey?: string;
   /**
@@ -1001,6 +1004,7 @@ export function Screen({
       {/* the big block is the page's first part: its cut at the pinned row's bottom starts right where it stands (headerMath `bigClip`) */}
       {big}
       <UpdateBar />
+      {views}
       {subtitle && kind !== "editor" ? (
         // the line under the title («Открытых: 5», Д-шапка-7): its own testID — the tests read it, not its words
         <View testID={testID ? `${testID}-subtitle` : undefined}>

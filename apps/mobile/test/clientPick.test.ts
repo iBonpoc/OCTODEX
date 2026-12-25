@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import { pickRows } from "../src/features/clientPick";
 import { pickMatches } from "../src/ui/pickerMatch";
@@ -19,8 +19,11 @@ describe("unit:clientPick — the rows (#3247)", () => {
     expect(leads.every((r) => r.key === `lead:${r.leadId}` && r.subtitle.startsWith("Лид"))).toBe(true);
   });
   it("the recent go first and say «недавний»; today's visit's client is the first of them", () => {
+    // noon in Los Angeles: the demo has visits at its own hours (one at 3 pm) — run then, «a minute ago» is not the newest
+    const now = Date.parse("2026-11-06T20:00:00Z");
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
     const db = makeSeed();
-    const now = Date.now();
     const p = db.properties[0]!;
     db.visits = [{ ...db.visits[0]!, id: "v-now", propertyId: p.id, start: new Date(now - 60_000).toISOString() }, ...db.visits];
     const rows = pickRows(db, { leads: true, now, words });
@@ -30,6 +33,7 @@ describe("unit:clientPick — the rows (#3247)", () => {
     const firstOld = rows.findIndex((r) => !r.recent);
     expect(rows.slice(firstOld).every((r) => !r.recent)).toBe(true);
     expect(rows.filter((r) => r.recent && r.kind === "client").length + rows.filter((r) => r.recent && r.kind === "lead").length).toBeLessThanOrEqual(rows.length);
+    vi.useRealTimers();
   });
   it("a future visit is not «recent»: only work that has begun counts", () => {
     const db = makeSeed();
