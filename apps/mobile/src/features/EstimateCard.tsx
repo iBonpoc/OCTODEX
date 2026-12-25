@@ -1148,7 +1148,6 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
   // #5146 (the picture v3): two variants the client cannot tell apart — a word, never a stop
   const twins = e.doc ? identicalPair(e.doc.options, Object.fromEntries(e.doc.options.map((o) => [o.id, optionTotals(e.doc!, o).total]))) : null;
-
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
