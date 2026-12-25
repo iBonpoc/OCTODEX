@@ -832,11 +832,6 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
   const planner = canPlan([role]);
   const visits = jobId ? db.visits.filter((v) => v.jobId === jobId).sort((x, y) => x.start.localeCompare(y.start)) : [];
   const a = e.approval!;
-  const signedBy = (label: string, name: string) => (
-    <T v="caption" tone="mut">
-      {label}: <T v="caption" tone="ink">{name}</T>
-    </T>
-  );
   return (
     <>
       <View testID="est-signed">
@@ -844,13 +839,14 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
         <RowView style={{ gap: space[2] }}>
           <Icon name="signature" s={size.iconSm} color={c.status.ok.text} />
           <T v="body" w="semibold" tone="ok" style={{ flex: 1 }}>
-            {t("c5105.signedOn", { when: day(a.at) })}
+            {t("c5105.signedOn", { when: day(a.at), name: a.signerName })}
           </T>
         </RowView>
-        <View>
-          {signedBy(t("c5105.byClient"), a.signerName)}
-          {e.countersign ? signedBy(t("c5105.byCompany"), e.countersign.signerName) : null}
-        </View>
+        {e.countersign ? (
+          <T v="caption" tone="mut">
+            {t("c5105.byCompany")}: <T v="caption" tone="ink">{e.countersign.signerName}</T>
+          </T>
+        ) : null}
         <EstimateCopy e={e} />
         {jobId && visits.length === 0 ? (
           <>
