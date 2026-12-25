@@ -4,6 +4,7 @@
  */
 import { DEFAULT_TAX_PPM, bpsFromPpm, catalogPrice, costWithoutTax } from "@octo/estimating-engine";
 import { finished, parseBpsUpTo } from "@/ui/numberInput";
+import { catalogUnitPrice } from "./estimateDoc";
 import type { CatalogItem, CostHistoryEntry, DB, PaymentTerms, Role, Supplier } from "@/data/types";
 import { orElse, type GuardedUndo } from "@/data/undo";
 
@@ -95,7 +96,9 @@ export function pickSupplier(it: CatalogItem, s: Supplier | null, answer?: TaxAn
   // for the cost the question named (the prices it showed are the ones saved — review #1904 №2)
   const ask = asked ?? supplierTaxAsk(it, s);
   const cost = ask && answer === "withTax" && it.costCents === ask.costCents ? { costCents: ask.netCents } : {};
-  return { ...it, supplierId: s.id, vendor: s.name, ...(s.taxBps !== undefined ? { vendorTaxBps: s.taxBps } : {}), ...cost };
+  const next: CatalogItem = { ...it, supplierId: s.id, vendor: s.name, ...(s.taxBps !== undefined ? { vendorTaxBps: s.taxBps } : {}), ...cost };
+  // #5182: the price counted from them at once, as the server's
+  return { ...next, priceCents: catalogUnitPrice(next) };
 }
 
 /** the answer to «Закупка $108.00 — это уже с налогом поставщика (8 %)?» */
