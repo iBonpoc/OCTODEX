@@ -10,8 +10,8 @@ import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
-import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents } from "@/features/contractKind";
-import { changeOrderJobTotal, creditThen, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
+import { contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
+import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import type { PrintStyleName } from "@octo/design-tokens";
@@ -308,7 +308,7 @@ function jobTotalBlock(db: DB, co: ChangeOrder, t: ReturnType<typeof tFor>): str
     ? (showsPay(v) ? `<div>${esc(t("doc.co.paid", { amount: money(v.pay.paidCents) }))}</div>` : "") +
       // #5093, #5161: what became of the credit, then what is left (waiting — «if you approve», as the total above it): the card's lines
       payRows(v, "client", money).map((x) => `<div${x.key === "credit" ? "" : ' class="b"'}>${esc(`${t(x.word)} ${x.text}`)}</div>`).join("") +
-      (creditThen(v) ? `<div class="s">${esc(t("c5093.then.client"))}</div>` : "")
+      (creditThen(v) ? `<div class="s">${esc(t(creditThenKey(v, "client")))}</div>` : "")
     : "";
   // how the difference is paid (the payment schedule's change, §7159); the document number never breaks at its hyphen
   const NUM = "\u0000";
@@ -427,16 +427,18 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
       [
         // the sum starts from the credit: credit − refunded − applied = remaining, read down the column
         { label: t("cn.doc.amount"), value: docMoney(n.amountCents) },
-        ...(n.refundedCents ? [{ label: t("cn.doc.refunded"), value: docMoney(n.refundedCents) }] : []),
+        // #5161: handed over and sent apart, when known
+        ...backRows(noteBack(n), "client").map((x) => ({ label: t(x.word), value: docMoney(x.cents) })),
         ...apps.map((a) => ({ label: t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), value: docMoney(a.amountCents) })),
-        { label: t("doc.cn.left"), value: docMoney(left), grand: true },
+        // #5161: «to the next invoice» is not money to give back
+        { label: t(n.autoCredit ? "c5161.doc.remaining" : "doc.cn.left"), value: docMoney(left), grand: true },
       ],
-      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"))}</div>` : "",
+      left ? `<div class="txt">${esc(n.autoCredit ? t("cn.doc.next") : n.payBack ? t("c5161.doc.payBack") : t("cn.doc.owed"))}</div>` : "",
     ),
   );
   return sheetPage({
     lang: opts.lang,
-    kind: t("cn.title"),
+    kind: t("cn.doc.title"),
     number: n.number,
     dateLine: t("doc.cn.issuedOn", { date: docDay(n.createdAt) }),
     company,
@@ -449,15 +451,16 @@ export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["compa
 export function creditNoteMessage(n: CreditNote, company: PortalData["company"], lang: DocLang): { text: string; subject: string } {
   const t = tFor(lang);
   const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
+  // #5161: each part its own sentence; nothing credited is not said; «to the next invoice» — said
+  const parts = [
+    t("cn.sendText", { company: company.name, number: n.number, amount: docMoney(n.amountCents) }),
+    ...backRows(noteBack(n), "client").map((x) => `${t(x.word)} ${docMoney(x.cents)}.`),
+    ...(n.appliedCents ? [`${t("c5161.msg.applied", { amount: docMoney(n.appliedCents) })}.`] : []),
+    ...(left ? [`${t(n.autoCredit ? "c5161.msg.remaining" : "c5161.msg.left", { amount: docMoney(left) })}.`] : []),
+    ...(left && n.autoCredit ? [`${t("cn.doc.next")}.`] : left && n.payBack ? [`${t("c5161.doc.payBack")}.`] : []),
+  ];
   return {
-    text: t("cn.sendText", {
-      company: company.name,
-      number: n.number,
-      amount: docMoney(n.amountCents),
-      refunded: docMoney(n.refundedCents),
-      applied: docMoney(n.appliedCents),
-      left: docMoney(left),
-    }),
-    subject: `${t("cn.title")} ${n.number}`.trim(),
+    text: parts.join(" "),
+    subject: `${t("cn.doc.title")} ${n.number}`.trim(),
   };
 }

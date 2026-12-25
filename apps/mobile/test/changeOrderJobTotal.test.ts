@@ -35,7 +35,7 @@ describe("unit:changeOrderJobTotal", () => {
     // the card: no number under «this one» — the header says it
     expect(v.rows[1]!.number).toBeUndefined();
     expect(v.rows[2]!.name).toBe("Новая цена");
-    expect(v.pay).toEqual({ paidCents: 0, creditCents: 0, leftCents: job.amountCents, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, outCents: 0, inCents: 0, openCents: 0, next: false } });
+    expect(v.pay).toEqual({ paidCents: 0, creditCents: 0, leftCents: job.amountCents, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, sentCents: 0, outCents: 0, inCents: 0, openCents: 0, next: false } });
     expect(v.pending).toBe(false);
   });
   it("a draft after it: the approved one before it, then this one; «если согласуют» to the office, «если согласуете» to the client", () => {
@@ -72,7 +72,7 @@ describe("unit:changeOrderJobTotal", () => {
     const { db, job, draft } = world();
     db.invoices = [inv({ id: "d", kind: "deposit", number: "INV-0001", totalCents: 50000, paidCents: 50000, creditedCents: 10000 })];
     const v = changeOrderJobTotal(db, draft, ru, "office")!;
-    expect(v.pay).toEqual({ paidCents: 40000, creditCents: 10000, leftCents: job.amountCents + 9000 - 50000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, outCents: 0, inCents: 10000, openCents: 0, next: false } });
+    expect(v.pay).toEqual({ paidCents: 40000, creditCents: 10000, leftCents: job.amountCents + 9000 - 50000, creditDueCents: 0, earlierCredit: false, next: false, back: { returnedCents: 0, sentCents: 0, outCents: 0, inCents: 10000, openCents: 0, next: false } });
   });
   it("paid more than the new total (a minus after the money came): what is due to the client", () => {
     const { db, job, draft } = world();

@@ -1216,11 +1216,27 @@ export interface CreditNote {
   taxCents: number;
   /** refunded (done or on its way) and credited to invoices — the rest waits for the office's choice */
   refundedCents: number;
+  /** #5161: of `refundedCents` — went by Stripe to the card or the bank account («sent», Stripe never tells it arrived); the rest was
+   *  handed over. Absent — not known (a server before 20261226260000) */
+  refundSentCents?: number;
+  /** #5161: the office gives the rest back as money; absent — the server does not know it */
+  payBack?: boolean;
   appliedCents: number;
   /** «Зачесть в следующий счёт»: the client's next sent invoice takes it by itself */
   autoCredit: boolean;
   status: CreditNoteStatus;
   createdAt: string;
+}
+/** #5161: one refund of a credit note (public.refunds, pending or succeeded); `sent` — the payment it goes back by was taken by Stripe */
+export interface CreditRefund {
+  id: ID;
+  creditNoteId: ID;
+  amountCents: number;
+  method: PaymentMethod;
+  methodLabel?: string;
+  sent: boolean;
+  at: string;
+  createdBy?: ID;
 }
 /** one credit of a credit note to an invoice (public.credit_applications; a voided one is not loaded) */
 export interface CreditApplication {
@@ -1467,6 +1483,8 @@ export interface DB {
   /** spec 82 §15 (#3867): the credit notes and their live credits — the office side only (absent in old data → []) */
   creditNotes?: CreditNote[];
   creditApplications?: CreditApplication[];
+  /** #5161: the refunds of the credit notes */
+  creditRefunds?: CreditRefund[];
   /** #5190: this person is not given every credit note (a tech none, a salesman his deals'): a minus without its note may still have one */
   creditNotesPartial?: boolean;
   /** #5146: a technician's copy — which kinds of records were read (or cleaned) without prices, data/techCache.ts TECH_PRICES */
