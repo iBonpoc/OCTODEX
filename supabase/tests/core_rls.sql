@@ -26118,7 +26118,7 @@ select tst.fails_like($q$insert into public.custom_field_values (id, company_id,
 insert into public.custom_field_values (id, company_id, field_id, entity_id, value) values ('e4986000-0000-4000-8000-0000000000c9', 'ca000000-0000-0000-0000-000000000000', 'e4986000-0000-4000-8000-0000000000cf', 'e4986000-0000-4000-8000-0000000000f3', '"mine"');
 select tst.ok(tst.cnt($q$select 1 from public.custom_field_values where entity_id = 'e4986000-0000-4000-8000-0000000000f3'$q$) = 1, 'T4986 …on his own job — as before');
 -- the client's signature of another's deal is not his either (personal data, not needed)
-select tst.ok((select bool_and(not (r ?| array['signature_svg', 'document_hash', 'consent_version', 'consent_lang', 'consent_text'])) from (select doc as r from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000')) s),
+select tst.ok((select bool_and(not (r ?| array['signature_svg', 'document_hash', 'consent_version', 'consent_lang', 'consent_text', 'signed_copy'])) from (select doc as r from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000')) s),
   'T4986 reader: no client signature of another''s deal');
 -- a job he made on another's estimate is not his deal (the estimate decides)
 :as_super
@@ -26133,7 +26133,7 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
    = 'company_id,created_at,created_at_device,created_by,deleted_at,description,discount_mode,discount_value,id,is_recommended,name,origin_device_id,position,row_version,synced_at,tax_enabled,tax_rate_id,updated_at,updated_by,version_id',
   'T4986 estimate_options: a new column — decide in its sales_foreign_* reader whether it is money');
 select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'estimate_approvals')
-   = 'channel,company_id,consent_lang,consent_text,consent_version,created_at,created_by,decision,deleted_at,document_hash,esign_consent,estimate_id,id,member_signature_id,method,option_id,party,row_version,selection,signature_svg,signed_at,signer_his,signer_name,signer_title,signer_user_id,updated_at,updated_by,version_id',
+   = 'channel,company_id,consent_lang,consent_text,consent_version,created_at,created_by,decision,deleted_at,document_hash,esign_consent,estimate_id,id,member_signature_id,method,option_id,party,row_version,selection,signature_svg,signed_at,signed_copy,signer_his,signer_name,signer_title,signer_user_id,updated_at,updated_by,version_id',
   'T4986 estimate_approvals: a new column — decide in its sales_foreign_* reader whether it is money');
 select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'job_line_items')
    = 'catalog_item_id,company_id,created_at,created_at_device,created_by,deleted_at,description,id,job_id,line_total_cents,name,origin_device_id,position,quantity,row_version,synced_at,taxable,unit_price_cents,updated_at,updated_by',
@@ -28853,7 +28853,7 @@ select tst.ok(public.change_order_delete(tst.co_id('795', 'a1')) ->> 'status' = 
 reset role; reset request.jwt.claim.sub;
 -- a new column is decided here: does a technician see it (the readers' lists)?
 select tst.ok(md5((select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns
-                    where table_schema = 'public' and table_name in ('estimate_versions', 'estimate_options', 'estimate_line_items', 'estimate_approvals', 'estimate_templates'))) = 'a47af8664c743249f452b57110003546',
+                    where table_schema = 'public' and table_name in ('estimate_versions', 'estimate_options', 'estimate_line_items', 'estimate_approvals', 'estimate_templates'))) = 'a5f78770d026329a353ba38def2b51cf',
   'T795 a new column of an estimate''s tables: decide whether a technician reads it (the readers of 20261226230000), then this list''s hash');
 rollback;
 \echo 'T795 a technician reads the office''s estimates and the templates without prices ok'
@@ -30386,9 +30386,9 @@ reset role; select tst.co_as('806', '15'); set role authenticated;
 select tst.ok((select channel from public.sales_change_order_signatures(tst.co_id('806', '01')) where id = tst.co_id('806', 'a1')) = 'on_site'
               and (select approval_method from public.change_orders where id = tst.co_id('806', 'a1')) = 'manual',
               'T806 С1 agreed by word and signed later: he sees the signature, the method stays manual');
--- С3: the answer is these two columns; the table itself gives him nothing
-select tst.ok((select array_agg(k order by k) from (select distinct jsonb_object_keys(to_jsonb(s)) k from public.sales_change_order_signatures(tst.co_id('806', '01')) s) x) = array['channel', 'id'],
-              'T806 С3 only the change order and where it was signed');
+-- С3: the answer is these three columns (paper — T811); the table itself gives him nothing
+select tst.ok((select array_agg(k order by k) from (select distinct jsonb_object_keys(to_jsonb(s)) k from public.sales_change_order_signatures(tst.co_id('806', '01')) s) x) = array['channel', 'id', 'paper'],
+              'T806 С3 only the change order, where it was signed and (T811) the head of the paper');
 select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0, 'T806 С3 the approvals (signature, name, IP, device) are not his');
 -- С2: another salesman, the office, a technician, another company, switched off, anon
 select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('807', '01'))) = 0, 'T806 С2 he asks for another company: nothing');
@@ -30827,5 +30827,234 @@ select tst.ok(tst.keys(:'t810_j'::jsonb -> 0 -> 'refunds' -> 0) = 'at,cents,on_w
 select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T810 С5 the helper is still nobody''s');
 rollback;
 \echo 'T810 the day of each refund on the client''s page ok'
+
+-- T811 (#5384, migration 20261226420000): the signed copy of an estimate says what was signed, whatever the cards say today; the page
+-- gives it while that signature stands; the salesman of the deal gets the head of his signed change orders, and nothing more.
+begin;
+select tst.co_fix('811', true, 120000);
+update public.companies set name = 'T811 Before', dba = null, license_number = 'LIC-BEFORE', phone = '5550000001', brand = '{"logo": "logo-before", "color": "#111111"}' where id = tst.co_id('811', '01');
+insert into public.company_licenses (company_id, kind, number, classes, on_documents) values (tst.co_id('811', '01'), 'cslb', '811811', '{B}', true);
+insert into public.company_contacts (company_id, name, title, phone, email, on_documents, is_primary) values (tst.co_id('811', '01'), 'T811 Person', 'Boss', '5550000811', 'person811@test.example', true, true);
+insert into public.contacts (id, company_id, customer_id, name, is_primary, phone, email) values (tst.co_id('811', '23'), tst.co_id('811', '01'), tst.co_id('811', '21'), 'T811 Main', true, '+13235550811', 'client811@test.example');
+update public.customers set primary_contact_id = tst.co_id('811', '23') where id = tst.co_id('811', '21');
+create function tst.est811(p_x text) returns void language plpgsql security definer set search_path = '' as $$
+declare co uuid := tst.co_id('811', '01'); e uuid := tst.co_id('811', p_x || '0'); v uuid := tst.co_id('811', p_x || '1'); o uuid := tst.co_id('811', p_x || '2');
+begin
+  insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (e, co, tst.co_id('811', '21'), tst.co_id('811', '22'), 'T811 title', tst.co_id('811', '15'));
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values (v, co, e, 1, '{"kind":"none"}');
+  update public.estimates set current_version_id = v where id = e;
+  insert into public.estimate_options (id, company_id, version_id, name) values (o, co, v, 'Only');
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values (co, o, 'labor', 'Work', 1, 40000);
+end $$;
+create function tst.page811(p_x text) returns jsonb language sql as $$ select public.portal_estimate(repeat(p_x, 44) || '0811') $$;
+create function tst.copy811(p_x text) returns jsonb language sql as $$ select tst.page811(p_x) -> 'signed_copy' $$;
+create function tst.row811(p_x text) returns text language sql security definer set search_path = '' as $$
+  select string_agg(concat_ws('|', a.party, a.signature_svg, coalesce(a.signed_copy #>> '{company,name}', '-')), ' // ' order by a.party desc, a.signature_svg)
+    from public.estimate_approvals a where a.estimate_id = tst.co_id('811', p_x || '0') $$;
+create function tst.est_tok811() returns text language sql security definer set search_path = '' as $$ select app.estimate_current_token(tst.co_id('811', 'd0')) $$;
+select tst.est811(x) from unnest(array['b', 'c', 'd', 'e', 'f', '6']) x;
+select tst.co_as('811', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('811', x || '0'), repeat(x, 44) || '0811') from unnest(array['b', 'c', 'd', 'e', 'f', '6']) x;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(not tst.page811('b') ? 'signed_copy' and tst.page811('b') ->> 'status' in ('sent', 'viewed'), 'T811 not signed: no key');
+-- С7: an older build signs — without the version of the consent
+select public.portal_accept(repeat('b', 44) || '0811', tst.co_id('811', 'b2'), '{}', 'T811 C', 'M1 1 L2 2', true);
+select tst.page811('b') as t811_r \gset
+select tst.ok(:'t811_r'::jsonb ->> 'status' = 'awaiting_countersign' and :'t811_r'::jsonb -> 'signed_copy' = jsonb_build_object(
+                'number', :'t811_r'::jsonb -> 'number', 'title', 'T811 title', 'customer_name', 'T811 Client',
+                'company', (:'t811_r'::jsonb -> 'company') - 'contacts' - 'terms' - 'logo', 'property', :'t811_r'::jsonb -> 'property', 'doc_language', :'t811_r'::jsonb -> 'doc_language')
+              and coalesce(:'t811_r'::jsonb ->> 'number', '') <> '' and :'t811_r'::jsonb ->> 'doc_language' = 'en' and :'t811_r'::jsonb -> 'property' ->> 'address' = '811 Main St'
+              and :'t811_r'::jsonb -> 'company' -> 'licenses' -> 0 ->> 'number' = '811811' and :'t811_r'::jsonb -> 'company' ->> 'logo' = 'logo-before',
+              'T811 С1, С7 the moment the client signs the copy is what the page says — these six keys, no more');
+reset role;
+select tst.ok((select signed_copy::text !~ 'logo|T811 Person|person811|5550000811|client811|3235550811|T811 Main|terms|40000' and signed_copy -> 'company' ->> 'license' = 'LIC-BEFORE'
+                 from public.estimate_approvals where estimate_id = tst.co_id('811', 'b0')), 'T811 the record: no logo, no person, no phone or mail of the client, no sum');
+-- С1: every card behind the paper changes before the company signs
+update public.companies set name = 'T811 After', license_number = 'LIC-AFTER', phone = null, doc_language = 'es', brand = '{"logo": "logo-after"}' where id = tst.co_id('811', '01');
+update public.company_licenses set number = '900900' where company_id = tst.co_id('811', '01');
+update public.customers set display_name = 'T811 Renamed' where id = tst.co_id('811', '21');
+update public.properties set address_line1 = 'T811 other street' where id = tst.co_id('811', '22');
+set session_replication_role = replica; update public.estimates set title = 'T811 other title' where id = tst.co_id('811', 'b0'); set session_replication_role = origin;
+create function tst.kept811() returns boolean language sql as $$
+  select tst.copy811('b') = current_setting('tst.r811')::jsonb and tst.page811('b') -> 'company' ->> 'logo' = 'logo-after' $$;
+select set_config('tst.r811', (:'t811_r'::jsonb -> 'signed_copy')::text, true);
+set role anon;
+select tst.ok(tst.kept811(), 'T811 С1 the copy stands; the logo of the page is of today');
+select tst.ok((select r -> 'company' ->> 'name' = 'T811 After' and r ->> 'title' = 'T811 other title' and r -> 'property' ->> 'address' = 'T811 other street' and r -> 'customer' ->> 'name' = 'T811 Renamed'
+                      and r ->> 'doc_language' = 'es' and r -> 'company' -> 'licenses' -> 0 ->> 'number' = '900900' from tst.page811('b') r), 'T811 С1 the page itself is of today');
+reset role; select tst.co_as('811', '11'); set role authenticated;
+select public.countersign_estimate(tst.co_id('811', 'b0'), 'M1 1 L7 7');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.row811('b') = 'customer|M1 1 L2 2|T811 Before // contractor|M1 1 L7 7|-', 'T811 С3 the company''s own signature: no copy');
+set role anon;
+select tst.ok(tst.page811('b') ->> 'status' = 'approved' and tst.kept811(), 'T811 С1 both signed: the copy is of the client''s signature, not of the company''s');
+-- at the job, by the door of today and that of an older build (С7); no phone of the company — the first contact's number, not the name
+reset role; select tst.co_as('811', '12'); set role authenticated;
+select public.accept_on_site_as(tst.co_id('811', 'c0'), tst.co_id('811', '21'), gen_random_uuid(), tst.co_id('811', 'c2'), '{}', 'T811 C', 'M2 2 L9 9', true, null, null, 40000, '2026-12-25', 'es');
+select public.accept_on_site(tst.co_id('811', 'd0'), tst.co_id('811', 'd2'), '{}', 'T811 C', 'M3 3 L9 9', true, null, null, 40000);
+select public.sign_estimate_on_site(tst.co_id('811', '60'), 'T811 C', 'M3 3 L8 8');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.copy811(x) -> 'company' ->> 'name' = 'T811 After' and tst.copy811(x) -> 'company' ->> 'phone' = '5550000811' and tst.copy811(x) ->> 'doc_language' = 'es'
+              and tst.copy811(x) ->> 'customer_name' = 'T811 Renamed' and tst.copy811(x)::text !~ 'T811 Person|person811', 'T811 С1, С7 signed at the job: ' || x) from unnest(array['c', 'd']) x;
+select tst.ok(tst.row811('6') = 'customer|M3 3 L8 8|T811 After', 'T811 С1 an older estimate signed at the job: its own door');
+-- С4: opened again — the old signature stays in the record, the page has no copy; signed anew — the copy of the new one
+reset role; select tst.co_as('811', '12'); set role authenticated;
+select public.reopen_signed_estimate(tst.co_id('811', 'd0'), 'T811', tst.co_id('811', 'd2'));
+reset role;
+select tst.ok(tst.row811('d') = 'customer|M3 3 L9 9|T811 After' and (select status = 'draft' from public.estimates where id = tst.co_id('811', 'd0')), 'T811 С4 opened again: the record stands');
+set role anon;
+select tst.ok(tst.page811('d') is not null and not tst.page811('d') ? 'signed_copy', 'T811 С4 …the page has no copy between the two signatures');
+-- the times: one transaction has one now(), the first signature is moved back
+reset role; set session_replication_role = replica;
+update public.estimate_approvals set signed_at = signed_at - interval '1 hour' where estimate_id = tst.co_id('811', 'd0');
+set session_replication_role = origin;
+update public.companies set name = 'T811 Third' where id = tst.co_id('811', '01');
+-- the office's change makes a new version (a signed one is locked)
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values (tst.co_id('811', 'd3'), tst.co_id('811', '01'), tst.co_id('811', 'd0'), 2, '{"kind":"none"}');
+insert into public.estimate_options (id, company_id, version_id, name) values (tst.co_id('811', 'd4'), tst.co_id('811', '01'), tst.co_id('811', 'd3'), 'Only');
+insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values (tst.co_id('811', '01'), tst.co_id('811', 'd4'), 'labor', 'Work', 1, 40000);
+update public.estimates set current_version_id = tst.co_id('811', 'd3') where id = tst.co_id('811', 'd0');
+select tst.co_as('811', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('811', 'd0'));
+select public.accept_on_site(tst.co_id('811', 'd0'), tst.co_id('811', 'd4'), '{}', 'T811 C', 'M4 4 L9 9', true, null, null, 40000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_estimate(t) -> 'signed_copy' -> 'company' ->> 'name' = 'T811 Third' and public.portal_estimate(t) -> 'approval' ->> 'signature_svg' = 'M4 4 L9 9', 'T811 С4 signed anew: the copy of the new signature')
+  from (select tst.est_tok811() t) x;
+-- С3: a signature made before the migration: no key, the page as before; declined
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_accept(repeat('e', 44) || '0811', tst.co_id('811', 'e2'), '{}', 'T811 C', 'M5 5 L2 2', true);
+reset role; set session_replication_role = replica;
+update public.estimate_approvals set signed_copy = null where estimate_id = tst.co_id('811', 'e0');
+set session_replication_role = origin; set role anon;
+select tst.ok(tst.keys(tst.page811('e')) = tst.keys(:'t811_r'::jsonb - 'signed_copy') and tst.page811('e') -> 'approval' ->> 'signature_svg' = 'M5 5 L2 2', 'T811 С3, С7 an old signature: no key, the rest of the page as it was');
+-- С5: what an insert says is replaced; a refusal, a signature without the consent, a «yes» without a drawing — empty
+reset role;
+insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, signature_svg, esign_consent, channel, signed_copy)
+select tst.co_id('811', '01'), tst.co_id('811', 'f0'), tst.co_id('811', 'f1'), tst.co_id('811', 'f2'), d, 'x', s, c, 'portal', '{"number": "forged"}'
+  from (values ('approved', 'M6', true), ('declined', 'M7', true), ('approved', 'M8', false), ('approved', null, true)) v(d, s, c);
+select tst.ok((select string_agg(coalesce(signature_svg, '-') || ' ' || coalesce(signed_copy #>> '{company,name}', '-'), ', ' order by signature_svg) = 'M6 T811 Third, M7 -, M8 -, - -' and bool_and(signed_copy::text !~ 'forged')
+                 from public.estimate_approvals where estimate_id = tst.co_id('811', 'f0')), 'T811 С3, С5 the copy is the trigger''s; no signature of the client — empty');
+-- С5: who reads it. The office and the deal's salesman — the row, as the signature itself; another salesman and the technician — not
+select tst.co_as('811', '12'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals where signed_copy is not null$q$) = 6, 'T811 С5 the office reads it');
+reset role; select tst.co_as('811', '15'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals where signed_copy is not null$q$) = 6, 'T811 С5 the salesman of the deal: with the signature he reads already');
+reset role; select tst.co_as('811', '16'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals$q$) = 0
+              and (select count(*) > 5 and bool_and(not doc ? 'signed_copy') from public.sales_foreign_estimate_approvals(tst.co_id('811', '01'))), 'T811 С5 another''s deal: the reader has the signature''s row, not the copy');
+reset role;
+insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, signature_svg, esign_consent, channel, signed_at)
+values (tst.co_id('811', '01'), tst.co_id('811', '51'), tst.co_id('811', '52'), tst.co_id('811', '53'), 'approved', 'x', 'M9', true, 'on_site', now() + interval '1 minute');
+select tst.co_as('811', '13'); set role authenticated;
+select tst.ok((select count(*) > 0 and bool_and(not doc ? 'signed_copy') from public.tech_estimate_approvals(tst.co_id('811', '01'))), 'T811 С5 the technician on the visit: his reader does not give it');
+-- (what waits for the company's signature he reads whole while he may sign it — #5146, T795)
+select tst.ok((select count(*) > 0 and bool_and(e.status in ('sent', 'viewed', 'awaiting_countersign')) from public.estimate_approvals a join public.estimates e on e.id = a.estimate_id), 'T811 С5 …and by himself only what waits for a signature he may make');
+-- the salesman's change orders: a1 signed by today's build, a2 signed before the copies were kept, a3 by word
+reset role; select tst.co_as('811', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('811', 'a' || n), tst.co_id('811', '31'), tst.co_doc(tst.co_line('a', '1', 777)), 'T811 reason', 777) from unnest(array[1, 2, 3]) n;
+select public.change_order_approve(tst.co_id('811', 'a' || n), 'on_site', 'M1 1 L8 8', true, 777, null) from unnest(array[1, 2]) n;
+select public.change_order_approve(tst.co_id('811', 'a3'), 'manual', null, false, 777, null);
+reset role; set session_replication_role = replica;
+update public.change_order_approvals set signed_copy = null where change_order_id = tst.co_id('811', 'a2');
+set session_replication_role = origin;
+update public.companies set name = 'T811 Fourth' where id = tst.co_id('811', '01');
+select tst.co_as('811', '15'); set role authenticated;
+select tst.ok((select string_agg(right(id::text, 2) || ' ' || channel || ' ' || coalesce(paper #>> '{company,name}', '-'), ', ' order by id) from public.sales_change_order_signatures(tst.co_id('811', '01')))
+              = 'a1 on_site T811 Third, a2 on_site -', 'T811 the salesman: the letterhead of the day of the signature; signed before it was kept — none; by word — not there');
+select tst.ok((select tst.keys(paper) = 'company,doc_language,job_title,property' and tst.keys(paper -> 'company') = 'address,color,email,legal_name,license,licenses,name,phone,timezone,website'
+                      and tst.keys(paper -> 'property') = 'address,city,state,zip' and paper ->> 'job_title' = 'T811 job' and paper ->> 'doc_language' = 'es' and paper::text !~ '777|T811 reason|M1 1|cents|T811 Renamed|T811 Person'
+                 from public.sales_change_order_signatures(tst.co_id('811', '01')) where paper is not null), 'T811 …these keys and nothing else: no sum, line, reason, name or drawing');
+select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0, 'T811 …the record itself is not his');
+reset role; select tst.co_as('811', '16'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.sales_change_order_signatures(%L)$q$, tst.co_id('811', '01'))) = 0, 'T811 another salesman: nothing');
+-- another company, a closed one
+reset role; reset request.jwt.claim.sub; select tst.co_fix('812', false, 1000); select tst.co_as('812', '12'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.estimate_approvals$q$) = 0, 'T811 С5 the office of another company: nothing');
+reset role; reset request.jwt.claim.sub; set session_replication_role = replica; update public.companies set closed_at = now() where id = tst.co_id('811', '01');
+set session_replication_role = origin; set role anon;
+select tst.ok(tst.page811('b') ->> 'status' = 'closed' and not tst.page811('b') ? 'signed_copy', 'T811 a closed company: no copy on the page');
+reset role;
+-- rule 18
+select tst.ok(not has_function_privilege('anon', 'app.tg_signed_copy()', 'execute') and not has_function_privilege('authenticated', 'app.tg_signed_copy()', 'execute')
+              and not has_function_privilege('anon', 'app.tg_estimate_signed_copy()', 'execute') and not has_function_privilege('authenticated', 'app.tg_estimate_signed_copy()', 'execute')
+              and not has_function_privilege('anon', 'app.portal_estimate_base(text)', 'execute') and not has_function_privilege('authenticated', 'app.portal_estimate_base(text)', 'execute')
+              and not has_function_privilege('anon', 'public.sales_change_order_signatures(uuid)', 'execute') and has_function_privilege('authenticated', 'public.sales_change_order_signatures(uuid)', 'execute')
+              and not has_function_privilege('anon', 'public.sales_foreign_estimate_approvals(uuid)', 'execute') and has_function_privilege('authenticated', 'public.sales_foreign_estimate_approvals(uuid)', 'execute'), 'T811 the grants (rule 18)');
+rollback;
+\echo 'T811 the signed copy of an estimate says what was signed ok'
+
+-- T813 (#5182, no migration): a group whose colours had different costs, made one price first, then given a supplier with a tax — both keep the
+-- client's price; and the next group write must name the price counted from the new cost, not the one before it
+begin;
+:as_super
+create function tst.t813(p_k text) returns uuid language sql immutable as $$ select md5('t813.' || p_k)::uuid $$;
+grant execute on function tst.t813(text) to authenticated;
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values (tst.t813('S'), 'ca000000-0000-0000-0000-000000000000', 'T813', 1025);
+set local session_replication_role = replica;  -- as written before the database kept a group one
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  (tst.t813('w'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 white', 'ft', 10000, '{"priceGroup":"t813"}'),
+  (tst.t813('b'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 brown', 'ft', 12000, '{"priceGroup":"t813"}'),
+  (tst.t813('p'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 penny', 'ft', 288, '{"priceGroup":"t813.p"}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, unit_cost_millicents, vendor_tax_bps, markup_bps) values
+  (tst.t813('w'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0), (tst.t813('b'), 'ca000000-0000-0000-0000-000000000000', 12000, 12000000, 0, 0),
+  (tst.t813('p'), 'ca000000-0000-0000-0000-000000000000', 144, 144000, 0, 10000);
+set local session_replication_role = origin;
+create function tst.t813_is(variadic p_k text[]) returns text language sql security definer as $$
+  select string_agg(i.unit_price_cents || '/' || c.unit_cost_cents || '/' || c.vendor_tax_bps, ' ' order by i.name) from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+   where i.id in (select tst.t813(k) from unnest(p_k) k) $$;
+grant execute on function tst.t813_is(text[]) to authenticated;
+:as_office_a
+select public.catalog_set_group_price(tst.t813('b'), 12000, false, 12000, 0, 0, 12000, 12000, 0, 0);
+select tst.ok(tst.t813_is('w', 'b') = '12000/12000/0 12000/12000/0', 'T813 one price for both colours: ' || tst.t813_is('w', 'b'));
+-- the phone's two saves, one after the other (the row, then its cost over what the phone saw)
+update public.catalog_items set supplier_id = tst.t813('S') where id = tst.t813('w');
+select public.catalog_set_item_costs(tst.t813('w'), '{"unit_cost_cents": 10884, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 12000, "vendor_tax_bps": 0}');
+update public.catalog_items set supplier_id = tst.t813('S') where id = tst.t813('b');
+select public.catalog_set_item_costs(tst.t813('b'), '{"unit_cost_cents": 10884, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 12000, "vendor_tax_bps": 0}');
+select tst.ok(tst.t813_is('w', 'b') = '12000/10884/1025 12000/10884/1025', 'T813 С2 the supplier on both, the client''s price as it was: ' || tst.t813_is('w', 'b'));
+-- С3: $1.44 × 2 = $2.88; with the tax $1.31 — $2.89
+update public.catalog_items set supplier_id = tst.t813('S') where id = tst.t813('p');
+select public.catalog_set_item_costs(tst.t813('p'), '{"unit_cost_cents": 131, "vendor_tax_bps": 1025}', '{"unit_cost_cents": 144, "vendor_tax_bps": 0}');
+select tst.ok(tst.t813_is('p') = '289/131/1025', 'T813 С3 the price is counted from the new cost: ' || tst.t813_is('p'));
+select tst.fails_like($q$select public.catalog_set_group_price(tst.t813('p'), 442, false, 200, 1025, 10000, 288, 131, 1025, 10000)$q$, '%changed meanwhile%', 'T813 С3 the price before the supplier: refused');
+select public.catalog_set_group_price(tst.t813('p'), 442, false, 200, 1025, 10000, 289, 131, 1025, 10000);
+select tst.ok(tst.t813_is('p') = '441/200/1025', 'T813 С3 the price counted from it: written — ' || tst.t813_is('p'));
+-- the review of #5421: one price for a group is written as the phone writes it now (prices/groups.ts `optionOf`: a cost, a tax, a markup — all named)
+:as_super
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values (tst.t813('S0'), 'ca000000-0000-0000-0000-000000000000', 'T813 zero', 0);
+set local session_replication_role = replica;
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes, supplier_id) values
+  (tst.t813('nw'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 n1', 'ft', 10000, '{"priceGroup":"t813.n"}', null),
+  (tst.t813('nb'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 n2', 'ft', 12000, '{"priceGroup":"t813.n"}', null),
+  (tst.t813('ow'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 o1', 'ft', 10000, '{"priceGroup":"t813.o"}', null),
+  (tst.t813('ob'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 o2', 'ft', 12000, '{"priceGroup":"t813.o"}', tst.t813('S')),
+  (tst.t813('cw'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 c1', 'ft', 10000, '{"priceGroup":"t813.c"}', null),
+  (tst.t813('cb'), 'ca000000-0000-0000-0000-000000000000', 'material', 'T813 c2', 'ft', 9000, '{"priceGroup":"t813.c"}', null);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, unit_cost_millicents, vendor_tax_bps, markup_bps) values
+  (tst.t813('nw'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, null, null), (tst.t813('nb'), 'ca000000-0000-0000-0000-000000000000', 12000, 12000000, null, null),
+  (tst.t813('ow'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0), (tst.t813('ob'), 'ca000000-0000-0000-0000-000000000000', 10884, 10884000, 1025, 0),
+  (tst.t813('cw'), 'ca000000-0000-0000-0000-000000000000', 10000, 10000000, 0, 0);
+set local session_replication_role = origin;
+:as_office_a
+-- the tax not set: why the phone holds them — the supplier's 0 % alone takes white's cost to brown
+savepoint unset;
+update public.catalog_items set supplier_id = tst.t813('S0') where id = tst.t813('nw');
+select tst.ok(tst.t813_is('nw', 'nb') = '10000/10000/0 10000/10000/0', 'T813 a tax not set → 0 %: the server writes white''s cost over brown''s: ' || tst.t813_is('nw', 'nb'));
+rollback to savepoint unset;
+select public.catalog_set_group_price(tst.t813('nw'), 12000, false, 12000, 0, 0, 10000, 10000, null, null);
+update public.catalog_items set supplier_id = tst.t813('S0') where id in (tst.t813('nw'), tst.t813('nb'));
+select tst.ok(tst.t813_is('nw', 'nb') = '12000/12000/0 12000/12000/0', 'T813 one price first, then the supplier: $120.00 both: ' || tst.t813_is('nw', 'nb'));
+-- brown has its own supplier with a tax: $100.00 is chosen — through white, then (a savepoint back) through brown
+savepoint own;
+select public.catalog_set_group_price(tst.t813('ow'), 10000, false, 9070, 1025, 0, 10000, 10000, 0, 0);
+select tst.ok(tst.t813_is('ow', 'ob') = '10000/9070/1025 10000/9070/1025', 'T813 $100.00 is what both cost the client (via white): ' || tst.t813_is('ow', 'ob'));
+rollback to savepoint own;
+select public.catalog_set_group_price(tst.t813('ob'), 10000, false, 9070, 1025, 0, 12000, 10884, 1025, 0);
+select tst.ok(tst.t813_is('ow', 'ob') = '10000/9070/1025 10000/9070/1025', 'T813 …and via brown: ' || tst.t813_is('ow', 'ob'));
+-- brown has no cost: $100.00 with its cost is written to both, also through brown
+select public.catalog_set_group_price(tst.t813('cb'), 10000, false, 10000, 0, 0, 9000, null, null, null);
+select tst.ok(tst.t813_is('cw', 'cb') = '10000/10000/0 10000/10000/0', 'T813 a colour with no cost takes the chosen one: ' || tst.t813_is('cw', 'cb'));
+rollback;
+\echo 'T813 a supplier for a price group ok'
 
 \echo 'ALL TESTS PASSED'
