@@ -7356,6 +7356,8 @@ export const es: Dict = {
   "doc.co.newTotal": "Precio nuevo",
   "doc.co.newTotalIf": "Precio nuevo, si lo aprueba",
   "doc.co.paid": "Pagado hasta ahora {amount}",
+  "doc.co.payAsOf": "Pagos al {date}",
+  "doc.co.consentGiven": "El cliente aceptó firmar electrónicamente.",
   "doc.co.how": "Cómo se paga la diferencia: {how}",
   "doc.co.how.final": "en la factura final",
   "doc.co.how.finalN": "en la factura final {n}",

@@ -7,11 +7,12 @@
 import type { ChangeOrder, DB } from "@/data/types";
 import { billedByFinal } from "@/features/changeOrder/payWay";
 import { docLanguageFor } from "@/data/people";
-import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
 import { sumCents } from "@octo/estimating-engine";
 import { contractInvoices } from "@/features/contractKind";
 import { supabase } from "./client";
+import { companyFromRaw, placeFromRaw, type PortalData } from "./portal";
 
 export interface ChangeOrderPortalLine {
   id: string;
@@ -93,6 +94,22 @@ export interface ChangeOrderPortalData {
   /** #4918 PR В: the raw facts of the job total (absent: an older server, or revoked / closed / declined) */
   jobTotal?: PortalJobTotalRaw;
   company: { name: string; phone?: string };
+  /** #5330: only when the client has signed and the server gives the signature — what «Download the signed PDF» prints; none — no button */
+  signedCopy?: ChangeOrderSignedCopy;
+}
+
+/** the client's own signature, the company's letterhead and where the work is — as an estimate's page gives them */
+export interface ChangeOrderSignedCopy {
+  signerName: string;
+  /** when the client signed — not `approvedAt`: the office may have agreed it by word days before */
+  signedAt: string;
+  /** the drawn signature, the stored path */
+  signature: string;
+  /** the client agreed to sign electronically (E-SIGN); `consentText` — the very words shown, when the server tells them */
+  consent: boolean;
+  consentText?: string;
+  company: PortalData["company"];
+  property: PortalData["property"];
 }
 
 /** the demo's link of a change order (store.changeOrderLink outside the cloud) */
@@ -137,6 +154,28 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     ...(typeof r.seq === "number" ? { seq: r.seq } : {}),
     ...jobTotalFrom(r.job_total),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
+    ...(status === "approved" ? signedCopyFrom(r) : {}),
+  };
+}
+
+/** #5330: the server's `signature`, `company`, `property` → the signed copy; without the name, the moment or the drawing — none */
+function signedCopyFrom(r: Record<string, unknown>): Pick<ChangeOrderPortalData, "signedCopy"> {
+  if (!r.signature || typeof r.signature !== "object") return {};
+  const s = r.signature as Record<string, unknown>;
+  const signerName = str(s.signer_name);
+  const signedAt = str(s.signed_at);
+  const signature = str(s.signature_svg);
+  if (!signerName || !signedAt || Number.isNaN(Date.parse(signedAt)) || !signature) return {};
+  return {
+    signedCopy: {
+      signerName,
+      signedAt,
+      signature,
+      consent: s.esign_consent === true,
+      ...(str(s.consent_text) ? { consentText: str(s.consent_text) } : {}),
+      company: companyFromRaw((r.company ?? undefined) as Parameters<typeof companyFromRaw>[0]),
+      property: placeFromRaw((r.property ?? undefined) as Parameters<typeof placeFromRaw>[0]),
+    },
   };
 }
 
@@ -248,7 +287,8 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     seq: co.seq,
     // #3820: cleaned as the server's page (#3810) — the demo's data may be older than its checks
     reason: co.reason ? coTextOf(co.reason).trim() || undefined : undefined,
-    lines: co.lines.map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
+    // only what the client sees and what counts, as the card and the PDF (#5330)
+    lines: coShownLines(co).map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
     amountCents: co.amountCents,
     taxCents: co.taxCents,
     estimateNumber: est?.number,

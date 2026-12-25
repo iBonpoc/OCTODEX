@@ -7357,6 +7357,8 @@ export const ru = {
   "doc.co.newTotal": "Новая цена",
   "doc.co.newTotalIf": "Новая цена, если согласуете",
   "doc.co.paid": "Оплачено {amount}",
+  "doc.co.payAsOf": "Оплаты указаны на {date}",
+  "doc.co.consentGiven": "Клиент согласился подписать документ электронно.",
   "doc.co.how": "Разница учитывается {how}",
   "doc.co.how.final": "в финальном счёте",
   "doc.co.how.finalN": "в финальном счёте {n}",
