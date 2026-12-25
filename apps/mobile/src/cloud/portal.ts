@@ -106,9 +106,26 @@ export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" 
   };
 }
 
+/** the letterhead the server gives a client's page (app.client_letterhead) — the estimate's and the signed change order's (#5330) */
+export function companyFromRaw(c: Raw["company"]): PortalData["company"] {
+  // a list that is not one is no list: a bad letterhead never takes the client's page down
+  const list = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x.filter((v) => !!v && typeof v === "object") : []);
+  return {
+    name: c?.name ?? "", phone: c?.phone, email: c?.email, website: c?.website,
+    address: c?.address || undefined, logo: c?.logo, color: c?.color, terms: c?.terms,
+    timezone: c?.timezone || undefined,
+    licenses: list(c?.licenses).map((l) => ({ kind: l.kind, number: l.number, classes: Array.isArray(l.classes) ? l.classes : [] })),
+    contacts: list(c?.contacts),
+  };
+}
+
+/** where the work is (app.client_job_place). #5331: the server's «—» is no address — not on the client's page, nor in the PDF */
+export function placeFromRaw(p: Raw["property"]): PortalData["property"] {
+  const at = storedAddress({ street: p?.address, city: p?.city, state: p?.state, zip: p?.zip });
+  return { address: at.address, city: addressRest(at.address, at.city) };
+}
+
 export function fromRaw(r: Raw): PortalData {
-  const p = r.property ?? {};
-  const at = storedAddress({ street: p.address, city: p.city, state: p.state, zip: p.zip });
   const lang: DocLang = r.doc_language === "es" || r.doc_language === "ru" ? r.doc_language : "en";
   // the defaults by language from the server (none from an older one: the old single text is the English one)
   const defaults = { estimate: { validDays: 0, depositBps: null, terms: r.company?.terms, termsByLang: termsByLangFrom(r.company?.terms_by_lang) } };
@@ -120,20 +137,13 @@ export function fromRaw(r: Raw): PortalData {
     sentAt: r.sent_at,
     // no option to show (an empty list too): «link not valid», never a page that crashes on mainOption (security-check #415)
     doc: r.doc && Array.isArray(r.doc.options) && r.doc.options.length > 0 ? r.doc : null,
-    company: {
-      name: r.company?.name ?? "", phone: r.company?.phone, email: r.company?.email, website: r.company?.website,
-      address: r.company?.address || undefined, logo: r.company?.logo, color: r.company?.color, terms: r.company?.terms,
-      timezone: r.company?.timezone || undefined,
-      licenses: (r.company?.licenses ?? []).map((l) => ({ kind: l.kind, number: l.number, classes: l.classes ?? [] })),
-      contacts: r.company?.contacts ?? [],
-    },
+    company: companyFromRaw(r.company),
     customer: { name: r.customer?.name ?? "", phone: r.customer?.phone ?? undefined, email: r.customer?.email ?? undefined },
     validUntil: r.valid_until ?? undefined,
     countersign: r.countersign
       ? { signerName: r.countersign.signer_name, signerTitle: r.countersign.signer_title ?? undefined, his: r.countersign.his ?? undefined, signedAt: r.countersign.signed_at, signature: r.countersign.signature_svg }
       : null,
-    // #5331: the server's «—» is no address — not on the client's page, nor in the PDF
-    property: { address: at.address, city: addressRest(at.address, at.city) },
+    property: placeFromRaw(r.property),
     approval: r.approval
       ? {
           optionId: r.approval.option_id, addonIds: r.approval.selection?.addon_ids ?? [], signerName: r.approval.signer_name,

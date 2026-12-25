@@ -198,7 +198,7 @@ describe("unit:changeOrderCreditNotePdf — #4918 the job total on the change or
     const paid = contractStatement(total, [inv]).paid;
     const h = changeOrderHtml(db, co, companyForPortal(db, "Acme"), { lang: "en" });
     expect(h).toContain("<h2>What the job total is made of</h2>");
-    expect(h).toContain("Change order #1 · CO-0001");
+    expect(h).toContain(`Change order #1 · <span class="nw">CO-0001</span>`);
     expect(h).toContain("+$100.00");
     expect(h).toContain(`<dt class="g">New price</dt><dd class="g">${fmtUsd(total)}</dd>`);
     // #1 is older (a later #3 is approved): the total is as of its approval — no payments line beside it
