@@ -79,6 +79,36 @@ exports.run = async (h) => {
     return m;
   };
 
+  // #5146 А3: «＋» (#2363) stands over the end of the list — the page keeps room for it: at the furthest place where the bar is
+  // still folded, the last thing on the page (with its sum) is out from under «＋» and the card
+  const clears = async (name) => {
+    await still();
+    await scrollTo(0);
+    await p.getByTestId("ue-save-total-folded").waitFor({ state: "detached", timeout: 3000 });
+    await still(); // the top is a scroll of its own, not one event with the next
+    // down in two moves, as a finger does: `totalFold.up` 8 from the end the bar opens whole, one point short of that it is folded
+    const down = (short) =>
+      p.evaluate((short) => {
+        const all = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 100 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+        const sc = all.sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+        window.__sc5385 = sc;
+        sc.scrollTop = sc.scrollHeight - sc.clientHeight - short;
+      }, short);
+    await down(200);
+    await still();
+    await down(9);
+    await shown("est-fold-add").first().waitFor({ timeout: 3000 });
+    // the fold and the «＋» are in place
+    await p.waitForTimeout(600);
+    const end = await p.evaluate(() => {
+      const content = window.__sc5385.firstElementChild;
+      return content.getBoundingClientRect().bottom - parseFloat(getComputedStyle(content).paddingBottom);
+    });
+    const plus = await box("est-fold-add");
+    await h.shot(`${name}-end`);
+    h.expect(end <= plus.y + 0.5, `${name}: the end of the list is out from under «＋» (ends at ${Math.round(end)}, «＋» from ${Math.round(plus.y)})`);
+  };
+
   await p.emulateMedia({ reducedMotion: "no-preference" });
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await shown("est-add-new").first().waitFor({ timeout: 8000 });
@@ -90,12 +120,14 @@ exports.run = async (h) => {
   }
   const one = await fold("one-row", "sum");
   h.expect(one.by < -4, `one row: the sum came up to the middle (by ${one.by})`);
+  await clears("one-row");
 
   await h.go("/estimate/new?id=e6");
   await shown("est-add-new").first().waitFor({ timeout: 8000 });
   for (let i = 0; i < 4; i++) await line.addCustom(h, `More ${i}`, 100);
   const two = await fold("two-lines", "plate");
   h.expect(two.by >= 8, `two lines: the card got lower (its top came down by ${two.by})`);
+  await clears("two-lines");
 
   await p.emulateMedia({ reducedMotion: "reduce" });
   await h.go("/estimate/new?id=e6");
