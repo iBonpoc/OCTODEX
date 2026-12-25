@@ -22,11 +22,20 @@ export const WEB_MIN_GAP_MS = 60 * 1000;
  */
 export const TIMER_SLACK_MS = 30 * 1000;
 
-export type CheckReason = "foreground" | "timer" | "manual";
+/** `restored` — the browser brought the tab back from its back / forward cache (`pageshow` persisted): a page as old as when it was left */
+export type CheckReason = "foreground" | "timer" | "manual" | "restored";
+
+/** how long a strip closed with «×» stays away while the site serves nothing newer (#5358) */
+export const HIDDEN_FOR_MS = 4 * 60 * 60 * 1000;
+
+/** the web (#5358): the closed strip comes back — the site serves yet another build than the one closed, or `HIDDEN_FOR_MS` have passed */
+export function stripReturns(p: { hiddenAt: number; hidden: WebVersion | null; served: WebVersion | null; now: number }): boolean {
+  return p.now - p.hiddenAt >= HIDDEN_FOR_MS || webVersionChanged(p.hidden, p.served);
+}
 
 /** is it time to look? `manual` (the person pressed «Проверить обновление») always is */
 export function shouldCheck(p: { reason: CheckReason; now: number; lastAt: number | null; web?: boolean }): boolean {
-  if (p.reason === "manual") return true;
+  if (p.reason === "manual" || p.reason === "restored") return true;
   if (p.lastAt === null) return true;
   const gap = p.now - p.lastAt;
   if (p.reason === "timer") return gap >= (p.web ? WEB_CHECK_EVERY_MS : CHECK_EVERY_MS) - TIMER_SLACK_MS;

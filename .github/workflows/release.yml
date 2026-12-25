@@ -37,6 +37,7 @@ jobs:
   gate:
     name: Release this commit?
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read   # #4881: do the newer app commits still have live Checks?

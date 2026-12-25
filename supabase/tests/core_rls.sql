@@ -4105,10 +4105,10 @@ begin
                         'tech_estimate_templates(uuid)', 'tech_estimate_versions(uuid)', 'tech_invoices(uuid)', 'tech_jobs(uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
-                        'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
+                        'change_order_approve(uuid,text,text,boolean,bigint,bigint,text,text)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
                         'signed_change_order_link(uuid,uuid)', 'signed_estimate_link(uuid,uuid)',  -- #5330
                         'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'credit_note_apply(uuid,uuid,bigint)',
-                        'credit_note_auto(uuid,boolean)', 'credit_note_pay_back(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
+                        'credit_note_auto(uuid,boolean)', 'credit_note_pay_back(uuid,boolean)', 'credit_note_refund(uuid,uuid,bigint,text,text)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint,text,text)', 'portal_change_order(text)',
                         'portal_decline_change_order(text,text)', 'revoke_change_order_link(uuid)', 'send_change_order(uuid)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
@@ -4118,7 +4118,7 @@ begin
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)', 'move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
-                        'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
+                        'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid,text,text)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text,text)',
                         'portal_plan(text)',  -- #3371 PR-C: the link's page, signed in or not
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint,text,jsonb)', 'visit_dues(uuid)', 'refund_record(uuid,bigint,text,text,text)',
@@ -4128,8 +4128,8 @@ begin
                         'save_estimate_for_client(uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #5245
                         'save_lead_people(uuid,jsonb)', 'save_lead_people(uuid,jsonb,jsonb)', 'update_customer_checked(uuid,jsonb,jsonb)',  -- #795 PR-2
                         'set_job_tags(uuid,uuid[],uuid[])', 'update_job_checked(uuid,jsonb,jsonb)',  -- #795 PR-3
-                        'send_estimate(uuid,text)', 'send_estimate_to(uuid,uuid,uuid,text)', 'publish_estimate_link_to(uuid,uuid)', 'sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint)',
-                        'accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)',
+                        'send_estimate(uuid,text)', 'send_estimate_to(uuid,uuid,uuid,text)', 'publish_estimate_link_to(uuid,uuid)', 'sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint,text,text)',
+                        'accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint,text,text)', 'countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)',
                         'record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
                         'set_job_tags(uuid,uuid[])', 'set_location_consent(uuid,boolean)', 'set_member_status(uuid,uuid,text)',
                         'set_my_prefs(uuid,boolean)', 'snooze_attention(uuid,text,timestamp with time zone)', 'set_push_kind(uuid,text,boolean)', 'set_share_location(uuid,boolean)',
@@ -6476,7 +6476,7 @@ select tst.ok((select status = 'expired' and attempts = 0 and to_email is null f
 -- rights as before (rule 18, T52)
 select tst.ok(has_function_privilege('anon', 'public.portal_estimate(text)', 'EXECUTE')
           and has_function_privilege('anon', 'public.portal_pay_simulated(text, uuid)', 'EXECUTE')
-          and has_function_privilege('anon', 'public.portal_accept(text, uuid, uuid[], text, text, boolean, text, uuid, uuid, uuid)', 'EXECUTE')
+          and has_function_privilege('anon', 'public.portal_accept(text, uuid, uuid[], text, text, boolean, text, uuid, uuid, uuid, text, text)', 'EXECUTE')
           and not has_function_privilege('anon', 'public.email_claim(uuid)', 'EXECUTE')
           and not has_function_privilege('authenticated', 'public.email_claim(uuid)', 'EXECUTE')
           and has_function_privilege('service_role', 'public.email_claim(uuid)', 'EXECUTE')
@@ -21440,7 +21440,7 @@ select tst.ok(has_table_privilege('authenticated', t, 'SELECT') and not has_tabl
   from unnest(array['public.change_orders', 'public.change_order_line_costs', 'public.change_order_approvals']) t;
 select tst.ok(has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE')
           and (select prosecdef from pg_proc where oid = f::regprocedure), format('T512 rule 18: %s for authenticated only, security definer', f))
-  from unnest(array['public.change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'public.change_order_approve(uuid,text,text,boolean,bigint,bigint)',
+  from unnest(array['public.change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'public.change_order_approve(uuid,text,text,boolean,bigint,bigint,text,text)',
                     'public.change_order_delete(uuid)']) f;
 select tst.ok(not has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), format('T512 rule 18: %s is nobody''s', f))
   from unnest(array['app.change_order_tax(uuid)', 'app.change_order_count(jsonb,boolean,integer)', 'app.change_order_can_write(uuid,uuid)',
@@ -22020,9 +22020,9 @@ reset role;
 select tst.ok(not has_function_privilege('anon', 'public.send_change_order(uuid)', 'execute')
               and not has_function_privilege('anon', 'public.revoke_change_order_link(uuid)', 'execute')
               and not has_function_privilege('anon', 'public.decline_change_order(uuid, text)', 'execute')
-              and not has_function_privilege('anon', 'public.change_order_approve(uuid, text, text, boolean, bigint, bigint)', 'execute')
+              and not has_function_privilege('anon', 'public.change_order_approve(uuid, text, text, boolean, bigint, bigint, text, text)', 'execute')
               and has_function_privilege('anon', 'public.portal_change_order(text)', 'execute')
-              and has_function_privilege('anon', 'public.portal_accept_change_order(text, text, boolean, bigint)', 'execute')
+              and has_function_privilege('anon', 'public.portal_accept_change_order(text, text, boolean, bigint, text, text)', 'execute')
               and has_function_privilege('anon', 'public.portal_decline_change_order(text, text)', 'execute')
               and not has_function_privilege('authenticated', 'app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text)', 'execute')
               and not has_function_privilege('anon', 'app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text)', 'execute')
@@ -22364,7 +22364,7 @@ reset role;
 rollback;
 \echo 'T577–T580 the estimate page: the contract in parts (#3131 В3б-2c) ok'
 -- T581–T584 (#3797, review of #3793): the client's page of a change order tells «the office agreed by word» from «the
--- client signed»: approval_method (only once approved) and signed — never the signature or the signer's name.
+-- client signed»: approval_method (only once approved) and signed. The signature itself — T803 (#5330); never the IP.
 begin;
 select tst.co_fix('581', true, 120000);
 reset role; select tst.co_as('581', '12'); set role authenticated;
@@ -22393,22 +22393,21 @@ select tst.ok(exists (select 1 from public.change_order_approvals where change_o
               'T583a the signature row keeps the signer''s IP (the setup of the check below)');
 reset request.jwt.claim.sub; set role anon;
 select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('manual', true)
-                      and r::text not like '%t581-sig%' and r::text not like '%svg%' and r::text not like '%T581 Client%'
                       and r::text not like '%198.51.100.58%'
                  from (select public.portal_change_order(:'t581_tok1') r) x),
-              'T583b the client signed after the office''s «yes»: still manual, signed — no signature, no name, no IP in the answer');
+              'T583b the client signed after the office''s «yes»: still manual, signed — no IP in the answer');
 reset role; select tst.co_as('581', '12'); set role authenticated;
 select public.change_order_save(tst.co_id('581', 'a4'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('d', '1', 4000)), 'At the job', 4000);
 select public.send_change_order(tst.co_id('581', 'a4')) ->> 'token' as t581_tok4 \gset
 reset role; select tst.co_as('581', '13'); set role authenticated;
 select public.change_order_approve(tst.co_id('581', 'a4'), 'on_site', '<svg>t581-o</svg>', true, 4000, tst.co_ver(tst.co_id('581', 'a4')));
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('on_site', true) and r::text not like '%t581-o%'
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('on_site', true)
                  from (select public.portal_change_order(:'t581_tok4') r) x),
               'T584a signed at the job right away: on_site, signed');
 select public.portal_accept_change_order(:'t581_tok2', '<svg>t581-p</svg>', true, 2000);
 select public.portal_decline_change_order(:'t581_tok3', 'no');
-select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('portal', true) and r::text not like '%t581-p%'
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('portal', true)
                  from (select public.portal_change_order(:'t581_tok2') r) x)
               and (select (r ->> 'status', r -> 'approval_method' = 'null'::jsonb, (r ->> 'signed')::boolean) = ('declined', true, false)
                      from (select public.portal_change_order(:'t581_tok3') r) x),
@@ -22907,7 +22906,7 @@ select tst.ok((select count(*) = 2 and bool_and(kind = 'credit_note' and estimat
                  from public.email_outbox where credit_note_id = :'t603_cn'),
               'T603 wave 3: each «Зачесть» — the client''s letter (credit memo) in the outbox');
 reset role;
-select tst.ok((select (paid_cents, credited_cents, payment_status, balance_cents) = (20000::bigint, 20000::bigint, 'partially_paid', 30000::bigint)
+select tst.ok((select (paid_cents, credited_cents, payment_status, balance_cents) = (20000::bigint, 20000::bigint, 'unpaid', 30000::bigint)
                  from public.invoices where id = tst.co_id('603', 'b1')), 'T603 С19.c the invoice $500.00: $200.00 credited, owes $300.00');
 select tst.ok((select count(*) = 2 and bool_and(created_by = tst.co_id('603', '12')) from public.credit_applications where invoice_id = tst.co_id('603', 'b1')),
               'T603 two credits, the office''s');
@@ -26115,7 +26114,7 @@ select tst.fails_like($q$insert into public.custom_field_values (id, company_id,
 insert into public.custom_field_values (id, company_id, field_id, entity_id, value) values ('e4986000-0000-4000-8000-0000000000c9', 'ca000000-0000-0000-0000-000000000000', 'e4986000-0000-4000-8000-0000000000cf', 'e4986000-0000-4000-8000-0000000000f3', '"mine"');
 select tst.ok(tst.cnt($q$select 1 from public.custom_field_values where entity_id = 'e4986000-0000-4000-8000-0000000000f3'$q$) = 1, 'T4986 …on his own job — as before');
 -- the client's signature of another's deal is not his either (personal data, not needed)
-select tst.ok((select bool_and(not (r ? 'signature_svg') and not (r ? 'document_hash')) from (select doc as r from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000')) s),
+select tst.ok((select bool_and(not (r ?| array['signature_svg', 'document_hash', 'consent_version', 'consent_lang', 'consent_text'])) from (select doc as r from public.sales_foreign_estimate_approvals('ca000000-0000-0000-0000-000000000000')) s),
   'T4986 reader: no client signature of another''s deal');
 -- a job he made on another's estimate is not his deal (the estimate decides)
 :as_super
@@ -26130,7 +26129,7 @@ select tst.ok((select string_agg(column_name, ',' order by column_name) from inf
    = 'company_id,created_at,created_at_device,created_by,deleted_at,description,discount_mode,discount_value,id,is_recommended,name,origin_device_id,position,row_version,synced_at,tax_enabled,tax_rate_id,updated_at,updated_by,version_id',
   'T4986 estimate_options: a new column — decide in its sales_foreign_* reader whether it is money');
 select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'estimate_approvals')
-   = 'channel,company_id,created_at,created_by,decision,deleted_at,document_hash,esign_consent,estimate_id,id,member_signature_id,method,option_id,party,row_version,selection,signature_svg,signed_at,signer_his,signer_name,signer_title,signer_user_id,updated_at,updated_by,version_id',
+   = 'channel,company_id,consent_lang,consent_text,consent_version,created_at,created_by,decision,deleted_at,document_hash,esign_consent,estimate_id,id,member_signature_id,method,option_id,party,row_version,selection,signature_svg,signed_at,signer_his,signer_name,signer_title,signer_user_id,updated_at,updated_by,version_id',
   'T4986 estimate_approvals: a new column — decide in its sales_foreign_* reader whether it is money');
 select tst.ok((select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'job_line_items')
    = 'catalog_item_id,company_id,created_at,created_at_device,created_by,deleted_at,description,id,job_id,line_total_cents,name,origin_device_id,position,quantity,row_version,synced_at,taxable,unit_price_cents,updated_at,updated_by',
@@ -28200,8 +28199,8 @@ do $$ begin
 end $$;
 :as_super
 do $$ declare f text; begin
-  foreach f in array array['public.send_estimate_to(uuid,uuid,uuid,text)', 'public.publish_estimate_link_to(uuid,uuid)', 'public.sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint)',
-    'public.accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'public.countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)', 'public.record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)',
+  foreach f in array array['public.send_estimate_to(uuid,uuid,uuid,text)', 'public.publish_estimate_link_to(uuid,uuid)', 'public.sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint,text,text)',
+    'public.accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint,text,text)', 'public.countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)', 'public.record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)',
     'app.estimate_for_client(uuid,uuid,uuid,text)'] loop
     perform tst.ok(not has_function_privilege('anon', f, 'execute'), 'T790 anon has no ' || f);
   end loop;
@@ -28850,7 +28849,7 @@ select tst.ok(public.change_order_delete(tst.co_id('795', 'a1')) ->> 'status' = 
 reset role; reset request.jwt.claim.sub;
 -- a new column is decided here: does a technician see it (the readers' lists)?
 select tst.ok(md5((select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns
-                    where table_schema = 'public' and table_name in ('estimate_versions', 'estimate_options', 'estimate_line_items', 'estimate_approvals', 'estimate_templates'))) = '4fd92ac91d71ff9ca8628690f769de6b',
+                    where table_schema = 'public' and table_name in ('estimate_versions', 'estimate_options', 'estimate_line_items', 'estimate_approvals', 'estimate_templates'))) = 'a47af8664c743249f452b57110003546',
   'T795 a new column of an estimate''s tables: decide whether a technician reads it (the readers of 20261226230000), then this list''s hash');
 rollback;
 \echo 'T795 a technician reads the office''s estimates and the templates without prices ok'
@@ -29214,7 +29213,7 @@ insert into public.invoices (id, company_id, customer_id, job_id, kind, status, 
 select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,0,0,80000,unpaid,draft)' and tst.t799n('799') = '(0,50000,open)', 'T799 a draft takes nothing');
 update public.invoices set status = 'sent' where id = tst.co_id('799', 'b2');
 reset role; reset request.jwt.claim.sub;
-select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)', 'T799 sent: $800.00 − $500.00 = $300.00 to pay');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,unpaid,sent)', 'T799 sent: $800.00 − $500.00 = $300.00 to pay');
 select tst.ok(tst.t799n('799') = '(50000,0,closed)', 'T799 nothing is left to give back');
 select tst.ok((select count(*) from public.notifications where kind = 'credit_note.applied' and invoice_id = tst.co_id('799', 'b2')) = 1, 'T799 the office is told once');
 -- voided: the $500.00 waits again; the next one takes it once
@@ -29223,7 +29222,7 @@ update public.invoices set status = 'void', void_reason = 'T799' where id = tst.
 select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,0,0,80000,unpaid,void)' and tst.t799n('799') = '(0,50000,open)', 'T799 voided: $500.00 waits again');
 insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
   (tst.co_id('799', 'b3'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
-select tst.ok(tst.t799i(tst.co_id('799', 'b3')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 sent again: taken once');
+select tst.ok(tst.t799i(tst.co_id('799', 'b3')) = '(80000,50000,50000,30000,unpaid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 sent again: taken once');
 select tst.ok((select count(*) from public.credit_applications where credit_note_id = (tst.cn_of('799')).id and voided_at is null) = 1, 'T799 …one live credit');
 -- money on it too: the void is refused as before
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
@@ -29280,7 +29279,7 @@ select tst.co_as('799', '12'); set role authenticated;
 select tst.cn_approve('799', 'a2', 80000);
 insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
   (tst.co_id('799', 'b7'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '31'), 'final', 'sent', 80000, 80000);
-select tst.ok(tst.t799i(tst.co_id('799', 'b7')) = '(80000,30000,30000,50000,partially_paid,sent)', 'T799 $200.00 given back or on its way: $500.00 to pay');
+select tst.ok(tst.t799i(tst.co_id('799', 'b7')) = '(80000,30000,30000,50000,unpaid,sent)', 'T799 $200.00 given back or on its way: $500.00 to pay');
 reset role;
 rollback to savepoint s;
 select tst.co_as('799', '12'); set role authenticated;
@@ -29303,6 +29302,12 @@ select tst.cn_approve('799', 'a1', -50000);
 reset role; reset request.jwt.claim.sub;
 insert into public.jobs (id, company_id, title, customer_id, property_id, status) values
   (tst.co_id('799', '32'), tst.co_id('799', '01'), 'T799 another', tst.co_id('799', '21'), tst.co_id('799', '22'), 'scheduled');
+-- the money of that note (T800)
+update public.jobs set contract_total_cents = 40000 where id = tst.co_id('799', '32');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('799', 'bb'), tst.co_id('799', '01'), tst.co_id('799', '21'), tst.co_id('799', '32'), 'progress', 'sent', 40000, 40000);
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('799', '01'), tst.co_id('799', 'bb'), tst.co_id('799', '21'), 'cash', 40000, 'succeeded', 'k-t799-7');
 insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
   (tst.co_id('799', 'a9'), tst.co_id('799', '01'), tst.co_id('799', '32'), 1, 'T799-9', -40000, 'approved', 'manual', now());
 insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, auto_credit, created_at) values
@@ -29364,7 +29369,7 @@ select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,80000,50000,0,paid,sen
 rollback to savepoint s;
 select tst.co_as('799', '13');
 select tst.ok(tst.co_err(format('select public.record_visit_payment(%L, %L, %L, ''cash'', null, 80000)', tst.co_id('799', '41'), tst.co_id('799', 'b1'), tst.co_id('799', 'e2'))) = '22023 ', 'T799 $800.00 taken offline by the older sum: refused, the phone tells to hand it to the office');
-select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,partially_paid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 …the credit stands meanwhile');
+select tst.ok(tst.t799i(tst.co_id('799', 'b2')) = '(80000,50000,50000,30000,unpaid,sent)' and tst.t799n('799') = '(50000,0,closed)', 'T799 …the credit stands meanwhile');
 select tst.co_as('799', '12');
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
   (tst.co_id('799', '01'), tst.co_id('799', 'b2'), tst.co_id('799', '21'), 'cash', 80000, 'succeeded', 'k-t799-8');
@@ -29381,7 +29386,7 @@ select tst.co_as('799', '12'); set role authenticated;
 select tst.cn_approve('799', 'a1', -50000);
 select tst.cn_approve('799', 'a2', 80000) ->> 'invoice_id' as t799_co \gset
 reset role;
-select tst.ok(tst.t799i(:'t799_co') = '(80000,50000,50000,30000,partially_paid,sent)', 'T799 the invoice of a change order: $300.00 to pay');
+select tst.ok(tst.t799i(:'t799_co') = '(80000,50000,50000,30000,unpaid,sent)', 'T799 the invoice of a change order: $300.00 to pay');
 select tst.ok(not has_function_privilege(r, 'app.credit_goes_to(public.credit_notes, uuid)', 'EXECUTE'), 'T799 credit_goes_to is closed to ' || r) from unnest(array['anon', 'authenticated']) r;
 rollback;
 \echo 'T799 what is not given back comes off the job''s next invoice ok'
@@ -29719,6 +29724,569 @@ select tst.ok(not has_function_privilege('anon', 'public.signed_estimate_link(uu
               and not has_function_privilege('anon', 'public.signed_change_order_link(uuid,uuid)', 'execute'), 'T802 anon calls neither (rule 18)');
 rollback;
 \echo 'T802 the client''s copy of what they signed ok'
+
+-- ================================================================ T800 (20261226310000, #5161; spec 82 §15.9а): a credit outside the job's own bill is never more than the money received on the job
+-- the job 31: $3,000.00 paid, −$500.00 → the note $500.00, +$800.00 not billed; the client's other jobs 32 and 33
+create function tst.t800_job(p_n text, p_x text, p_contract bigint) returns void language sql security definer set search_path = '' as $$
+  insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents) values
+    (tst.co_id(p_n, p_x), tst.co_id(p_n, '01'), 'T800 job ' || p_x, tst.co_id(p_n, '21'), tst.co_id(p_n, '22'), 'scheduled', p_contract);
+$$;
+create function tst.t800_inv(p_n text, p_x text, p_job text, p_kind text, p_cents bigint) returns void language sql security definer set search_path = '' as $$
+  insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents) values
+    (tst.co_id(p_n, p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), tst.co_id(p_n, p_job), p_kind, 'sent', p_cents, p_cents);
+$$;
+create function tst.t800_cash(p_n text, p_x text, p_inv text, p_cents bigint) returns void language sql security definer set search_path = '' as $$
+  insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+    (tst.co_id(p_n, p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, p_inv), tst.co_id(p_n, '21'), 'cash', p_cents, 'succeeded', 'k-t800-' || p_n || p_x);
+$$;
+-- a note of another job as its own change order would leave it
+create function tst.t800_note(p_n text, p_x text, p_job text, p_cents bigint, p_auto boolean default false) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.change_orders (id, company_id, job_id, seq, number, amount_cents, status, approval_method, approved_at) values
+    (tst.co_id(p_n, 'a' || p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, p_job), 9, 'T800-' || p_x, -p_cents, 'approved', 'manual', now());
+  insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, auto_credit) values
+    (tst.co_id(p_n, 'c' || p_x), tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), tst.co_id(p_n, p_job), tst.co_id(p_n, 'a' || p_x), 'CN-T800-' || p_x, p_cents, p_auto);
+end $$;
+create function tst.t800_fix(p_n text) returns void language plpgsql set search_path = '' as $$
+begin
+  perform set_config('request.jwt.claim.sub', '', false);
+  perform tst.t799_fix(p_n);
+  perform tst.t800_job(p_n, '32', 50000);
+  perform tst.t800_job(p_n, '33', 50000);
+  perform tst.co_as(p_n, '11');
+  perform tst.cn_approve(p_n, 'a1', -50000);
+  perform tst.cn_approve(p_n, 'a2', 80000);
+end $$;
+-- the money of a job (null — the rule is not there)
+create function tst.t800m(p_n text, p_job text default '31') returns bigint language plpgsql stable security definer set search_path = '' as $$
+declare v bigint;
+begin
+  execute 'select app.job_credit_balance($1, $2)' into v using tst.co_id(p_n, '01'), tst.co_id(p_n, p_job);
+  return v;
+exception when undefined_function then return null;
+end $$;
+-- ok, or the words of the refusal
+create function tst.t800_say(p_sql text) returns text language plpgsql as $$
+declare v_hint text;
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  get stacked diagnostics v_hint = pg_exception_hint;
+  return concat_ws(' ', sqlstate, sqlerrm, nullif(v_hint, ''));
+end $$;
+create function tst.t800_apply(p_n text, p_inv text, p_cents bigint, p_note uuid default null) returns text language sql as $$
+  select tst.t800_say(format('select public.credit_note_apply(%L, %L, %s)', coalesce(p_note, (tst.cn_of(p_n)).id), tst.co_id(p_n, p_inv), p_cents));
+$$;
+create function tst.t800_pay(p_n text) returns uuid language sql stable security definer set search_path = '' as $$
+  select p.id from public.payments p join public.invoices i on i.id = p.invoice_id where i.job_id = tst.co_id(p_n, '31') and i.kind = 'progress' limit 1;
+$$;
+create function tst.t800_refund(p_n text, p_cents bigint, p_key text, p_pay uuid default null) returns text language sql as $$
+  select tst.t800_say(format('select public.refund_record(%L, %s, ''other'', ''x'', %L)', coalesce(p_pay, tst.t800_pay(p_n)), p_cents, 'key-t800-' || p_key));
+$$;
+create function tst.t800_void(p_n text, p_inv text) returns text language sql as $$
+  select tst.t800_say(format('update public.invoices set status = ''void'', void_reason = ''x'' where id = %L', tst.co_id(p_n, p_inv)));
+$$;
+-- two notes of $500.00 on the job 31: the first taken by the final, a minus, the final voided; $500.00 not billed
+create function tst.t800_two(p_n text) returns void language plpgsql set search_path = '' as $$
+begin
+  perform tst.t800_fix(p_n);
+  perform tst.t799_past(p_n);
+  perform tst.t800_inv(p_n, 'b1', '31', 'final', 80000);
+  perform tst.cn_approve(p_n, 'a3', -80000);
+  perform tst.t800_void(p_n, 'b1');
+end $$;
+create function tst.t800_second(p_n text) returns uuid language sql stable security definer set search_path = '' as $$
+  select id from public.credit_notes where job_id = tst.co_id(p_n, '31') and id <> (tst.cn_of(p_n)).id;
+$$;
+grant execute on function tst.t800_inv(text, text, text, text, bigint), tst.t800_cash(text, text, text, bigint), tst.t800m(text, text), tst.t800_say(text),
+  tst.t800_apply(text, text, bigint, uuid), tst.t800_pay(text), tst.t800_refund(text, bigint, text, uuid), tst.t800_void(text, text), tst.t800_second(text) to authenticated;
+
+-- 1) the usual case: a plus not billed yet does not hold the credit; the refund after it — what is left of the job's money
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.ok(tst.t800m('800') = 300000, 'T800 the job''s money: $3,000.00');
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 a plus not billed: $500.00 goes to another job');
+select tst.ok(tst.t800m('800') = 250000 and tst.t800m('800', '32') = 0, 'T800 $2,500.00 is left (a separate invoice is not in the other job''s bill)');
+select tst.ok(tst.t800_refund('800', 250001, '0001') = '23514 refund_credited_elsewhere (refund_above_available)', 'T800 a refund: not a cent more than is left');
+savepoint s;
+select tst.ok(tst.t800_refund('800', 250000, '0002') = 'ok', 'T800 …$2,500.00 goes back');
+select tst.ok(tst.t800m('800') = 0, 'T800 …$2,500.00 goes back');
+rollback to savepoint s;
+-- the other invoice voided: the credit is back, and the whole sum may go
+select tst.ok(tst.t800_void('800', 'b3') = 'ok', 'T800 the credit taken off: $3,000.00 again');
+select tst.ok(tst.t800m('800') = 300000, 'T800 the credit taken off: $3,000.00 again');
+select tst.ok(tst.t800_refund('800', 300000, '0003') = 'ok', 'T800 …and all of it goes back');
+rollback;
+
+-- 2) all of it given back: nothing goes outside at any door; the job's own bill takes its note as before
+begin;
+select tst.t800_fix('800');
+set role authenticated;
+select tst.ok(tst.t800_refund('800', 300000, '0004') = 'ok', 'T800 all given back: $0.00');
+select tst.ok(tst.t800m('800') = 0, 'T800 all given back: $0.00');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+select tst.ok(tst.t800_apply('800', 'b3', 1) = '23514 credit_note_above_job_money (credit_note_above_remaining)', 'T800 by hand: refused');
+savepoint s;
+select tst.ok((public.credit_note_auto((tst.cn_of('800')).id, true) ->> 'applied_cents') = '50000', 'T800 «to the next invoice»: the job''s own invoice, open again, takes it');
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(50000,0,0,50000,unpaid,sent)', 'T800 …the other one nothing');
+rollback to savepoint s;
+update public.invoices set status = 'void', void_reason = 'x' where job_id = tst.co_id('800', '31');
+select tst.ok((public.credit_note_auto((tst.cn_of('800')).id, true) ->> 'applied_cents') = '0', 'T800 that one voided: the open one of another job takes nothing');
+select tst.t800_inv('800', 'b4', '33', 'progress', 50000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b4')) = '(50000,0,0,50000,unpaid,sent)', 'T800 the next invoice of another job takes nothing');
+select tst.t800_inv('800', 'b5', '31', 'standalone', 30000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b5')) = '(30000,0,0,30000,unpaid,sent)', 'T800 …nor a separate invoice of the job itself');
+select tst.t800_inv('800', 'b6', '31', 'final', 80000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b6')) = '(80000,50000,50000,30000,unpaid,sent)', 'T800 the job''s own bill takes its note');
+select tst.ok(tst.t800m('800') = 0, 'T800 …and that is not money received');
+rollback;
+
+-- 3) a part of it given back: up to what is left, a cent more is refused; by itself — exactly what is left
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.t800_refund('800', 270000, '0005');
+select tst.ok(tst.t800_apply('800', 'b3', 30001) like '%credit_note_above_job_money%', 'T800 $300.00 left: a cent more is refused');
+select tst.ok(tst.t800_apply('800', 'b3', 30000) = 'ok', 'T800 $300.00 goes');
+select tst.ok(tst.t800_apply('800', 'b3', 1) like '%credit_note_above_job_money%', 'T800 then nothing');
+rollback;
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key)
+select tst.co_id('800', 'e1'), tst.co_id('800', '01'), tst.t800_pay('800'), 270000, 'pending', 'k-t800-6';
+set role authenticated;
+select tst.ok((public.credit_note_auto((tst.cn_of('800')).id, true) ->> 'applied_cents') = '30000', 'T800 $2,700.00 on its way back: $300.00 by itself');
+select tst.ok( tst.t799n('800') = '(30000,20000,open)', 'T800 …$200.00 waits on');
+rollback;
+
+-- 4) two notes of one job share its money
+begin;
+select tst.t800_two('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000), tst.t800_inv('800', 'b4', '33', 'standalone', 50000);
+set role authenticated;
+select tst.ok(tst.t799n('800') = '(0,50000,open) (0,50000,open)' and tst.t800m('800') = 300000, 'T800 two notes of $500.00');
+savepoint s;
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 within the money the first goes');
+select tst.ok(tst.t800_apply('800', 'b4', 50000, tst.t800_second('800')) = 'ok', 'T800 …and the second');
+select tst.ok(tst.t800m('800') = 200000, 'T800 …$2,000.00 is left');
+rollback to savepoint s;
+select tst.cn_approve('800', 'a4', 80000);
+select tst.ok(tst.t800_refund('800', 240000, '0006') = 'ok', 'T800 $600.00 is left for both');
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 the first takes $500.00');
+select tst.ok(tst.t800_apply('800', 'b4', 10001, tst.t800_second('800')) like '%credit_note_above_job_money%', 'T800 the second: not $100.01');
+select tst.ok(tst.t800_apply('800', 'b4', 10000, tst.t800_second('800')) = 'ok', 'T800 …$100.00');
+rollback;
+
+-- 5) a bank payment on its way is not money yet: its own word; it came — the credit goes
+begin;
+select tst.co_fix('800', true, 100000);
+select tst.t800_job('800', '32', 50000);
+select tst.co_inv('800', 'final', 100000) as t800_f \gset
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('800', 'd1'), tst.co_id('800', '01'), :'t800_f', tst.co_id('800', '21'), 'ach', 100000, 'pending', 'k-t800-1');
+select tst.co_as('800', '11');
+select tst.cn_approve('800', 'a1', -20000);
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b3', 20000) = '23514 credit_note_money_on_way (credit_note_above_remaining)', 'T800 the bank payment is on its way: said so');
+reset role; reset request.jwt.claim.sub;
+update public.payments set status = 'succeeded' where id = tst.co_id('800', 'd1');
+select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b3', 20000) = 'ok', 'T800 it came: the credit goes');
+select tst.ok(tst.t800m('800') = 80000, 'T800 …$800.00 is left');
+rollback;
+
+-- 6) a refund on its way counts, one that did not go through does not; money in dispute is not there until it is won
+begin;
+select tst.t800_fix('800');
+reset request.jwt.claim.sub;
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key)
+select tst.co_id('800', 'e1'), tst.co_id('800', '01'), tst.t800_pay('800'), 270000, 'pending', 'k-t800-2';
+select tst.ok(tst.t800m('800') = 30000, 'T800 $2,700.00 on its way back: $300.00');
+update public.refunds set status = 'failed' where id = tst.co_id('800', 'e1');
+select tst.ok(tst.t800m('800') = 300000, 'T800 it did not go through: $3,000.00');
+update public.payments set dispute_status = 'open' where id = tst.t800_pay('800');
+select tst.ok(tst.t800m('800') = 0, 'T800 in dispute: $0.00');
+update public.payments set dispute_status = 'won' where id = tst.t800_pay('800');
+select tst.ok(tst.t800m('800') = 300000, 'T800 won: $3,000.00');
+rollback;
+
+-- 7) the tech is told what the invoice takes: another job's note within its money
+begin;
+select tst.t799_fix('800');
+select tst.t800_job('800', '32', 40000);
+select tst.t800_inv('800', 'b2', '32', 'progress', 40000);
+select tst.t800_cash('800', 'd2', 'b2', 40000);
+select tst.co_as('800', '11');
+select tst.ok(tst.t800_refund('800', 30000, '0007', tst.co_id('800', 'd2')) = 'ok', 'T800 another job: $100.00 of its $400.00 is left');
+select tst.t800_note('800', '9', '32', 40000, true);
+select tst.cn_approve('800', 'a1', 60000);
+select tst.co_as('800', '13'); set role authenticated;
+select tst.ok(public.visit_dues(tst.co_id('800', '01')) = jsonb_build_array(jsonb_build_object('job_id', tst.co_id('800', '31'), 'invoice_id', null, 'amount_cents', 50000)), 'T800 the tech is told $600.00 − $100.00');
+reset role; select tst.co_as('800', '11');
+select tst.t800_inv('800', 'b6', '31', 'final', 60000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b6')) = '(60000,10000,10000,50000,unpaid,sent)', 'T800 …and the final takes $100.00');
+rollback;
+
+-- 8) the clients merged: the rule goes with the job
+begin;
+select tst.t800_fix('800');
+insert into public.customers (id, company_id, display_name) values (tst.co_id('800', 'c1'), tst.co_id('800', '01'), 'T800 Kept');
+insert into public.invoices (id, company_id, customer_id, kind, status, subtotal_cents, total_cents) values
+  (tst.co_id('800', 'b3'), tst.co_id('800', '01'), tst.co_id('800', 'c1'), 'standalone', 'sent', 50000, 50000);
+set role authenticated;
+select tst.t800_refund('800', 270000, '0008');
+select public.merge_customers(tst.co_id('800', 'c1'), tst.co_id('800', '21'));
+select tst.ok(tst.t800_apply('800', 'b3', 30001) like '%credit_note_above_job_money%', 'T800 merged: a cent above $300.00 is refused');
+select tst.ok(tst.t800_apply('800', 'b3', 30000) = 'ok', 'T800 merged: $300.00 goes');
+rollback;
+
+-- 9) money takes the credit's place: it is back in the job's money
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'progress', 50000);
+set role authenticated;
+select tst.t800_apply('800', 'b3', 50000);
+select tst.ok(tst.t800m('800') = 250000 and tst.t800m('800', '32') = 50000, 'T800 $500.00 moved from job to job');
+select tst.t800_cash('800', 'd3', 'b3', 50000);
+select tst.ok(tst.t800m('800') = 300000 and tst.t800m('800', '32') = 50000 and tst.t799n('800') = '(0,50000,open)', 'T800 paid in cash instead: each job has its own');
+rollback;
+
+-- 10) a job paid by another's note: its own note may go on; the first invoice is then not voided until the last one is
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b5', '32', 'progress', 50000), tst.t800_inv('800', 'b6', '33', 'progress', 40000);
+set role authenticated;
+select tst.t800_apply('800', 'b5', 50000);
+reset role;
+select tst.t800_note('800', '9', '32', 40000);
+set role authenticated;
+select tst.ok(tst.t800_apply('800', 'b6', 40000, tst.co_id('800', 'c9')) = 'ok', 'T800 paid by a credit: its own note goes on');
+select tst.ok(tst.t800m('800', '32') = 10000, 'T800 …$100.00 is left');
+select tst.ok(tst.t800_void('800', 'b5') like '23514 invoice % was paid by another job''s credit%invoice_has_payments', 'T800 the credit has gone on: not voided');
+select tst.ok(tst.t799i(tst.co_id('800', 'b5')) = '(50000,50000,50000,0,paid,sent)' and tst.t799n('800') = '(50000,0,closed)', 'T800 …and nothing is written');
+select tst.ok(tst.t800_void('800', 'b6') = 'ok', 'T800 the last one first');
+select tst.ok(tst.t800_void('800', 'b5') = 'ok', 'T800 …then the first');
+select tst.ok(tst.t800m('800') = 300000 and tst.t800m('800', '32') = 0, 'T800 …each job has its own again');
+rollback;
+
+-- 11) a refund by a payment of a separate invoice is not held by the job's bill
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+select tst.t800_apply('800', 'b3', 50000);
+select tst.t800_refund('800', 250000, '0009');
+select tst.t800_inv('800', 'b5', '31', 'standalone', 30000);
+select tst.t800_cash('800', 'd5', 'b5', 30000);
+select tst.ok(tst.t800m('800') = 0 and tst.t800_refund('800', 30000, '0010', tst.co_id('800', 'd5')) = 'ok', 'T800 a separate invoice''s payment goes back whole');
+rollback;
+
+-- 12) «partially paid» — only when money came: a credit alone leaves less to pay; closed whole — paid; the money given back — refunded
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 80000);
+set role authenticated;
+select tst.t800_apply('800', 'b3', 50000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,50000,50000,30000,unpaid,sent)', 'T800 $500.00 of $800.00 credited: unpaid, $300.00 to pay');
+select tst.t800_cash('800', 'd3', 'b3', 10000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,60000,50000,20000,partially_paid,sent)', 'T800 $100.00 in cash: partially paid');
+savepoint s;
+select tst.t800_refund('800', 10000, '0011', tst.co_id('800', 'd3'));
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,50000,50000,30000,refunded,sent)', 'T800 the $100.00 given back: refunded');
+rollback to savepoint s;
+select tst.t800_cash('800', 'd4', 'b3', 20000);
+select tst.ok(tst.t799i(tst.co_id('800', 'b3')) = '(80000,80000,50000,0,paid,sent)', 'T800 the rest: paid');
+rollback;
+
+-- 13) a payment voided or marked returned by a person: not while the job's notes have paid with that money outside its bill
+create function tst.t800_pay_to(p_n text, p_status text) returns text language sql as $$
+  select tst.t800_say(format('update public.payments set status = %L, void_reason = ''x'' where id = %L', p_status, tst.t800_pay(p_n)));
+$$;
+grant execute on function tst.t800_pay_to(text, text) to authenticated;
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 50000);
+set role authenticated;
+-- nothing credited outside: as before
+savepoint s;
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 no credit outside: a payment is voided as before');
+select tst.ok(tst.t800m('800') = 0, 'T800 no credit outside: a payment is voided as before');
+rollback to savepoint s;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …and marked returned');
+select tst.ok(tst.t800m('800') = 0, 'T800 …and marked returned');
+rollback to savepoint s;
+select tst.ok(tst.t800_apply('800', 'b3', 50000) = 'ok', 'T800 $500.00 credited to another job');
+select tst.ok(tst.t800_pay_to('800', 'voided') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 the payment is not voided meanwhile');
+select tst.ok(tst.t800_pay_to('800', 'returned') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 …nor marked returned by a person');
+select tst.ok(tst.t800m('800') = 250000 and (select status = 'succeeded' and voided_at is null from public.payments where id = tst.t800_pay('800')), 'T800 …and nothing is written');
+-- another payment of the job covers the credit to the cent
+savepoint s2;
+reset role;
+select tst.t800_inv('800', 'b6', '31', 'final', 50000);
+select tst.t800_cash('800', 'd6', 'b6', 49999);
+set role authenticated;
+select tst.ok(tst.t800_pay_to('800', 'voided') like '%payment_credited_elsewhere%', 'T800 a cent short of the credit: not voided');
+select tst.t800_cash('800', 'd7', 'b6', 1);
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 the rest of the job''s money covers the credit: voided');
+select tst.ok(tst.t800m('800') = 0, 'T800 the rest of the job''s money covers the credit: voided');
+rollback to savepoint s2;
+-- the bank's word is a fact: no person, nothing is held
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 returned by the bank: written as it is');
+select tst.ok(tst.t800m('800') = -50000, 'T800 returned by the bank: written as it is');
+-- …and what is on its way does not cover the credit beyond what is missing already
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+  select gen_random_uuid(), p.company_id, p.invoice_id, p.customer_id, 'ach', 50000, 'pending', 'k-t800-way' from public.payments p where p.id = tst.t800_pay('800');
+select tst.t800_inv('800', 'c9', '32', 'standalone', 50000);
+select tst.t800_note('800', '8', '31', 50000);
+select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_say(format('select public.credit_note_apply(%L, %L, 50000)', tst.co_id('800', 'c8'), tst.co_id('800', 'c9'))) = '23514 credit_note_above_job_money (credit_note_above_remaining)', 'T800 below zero: $500.00 on its way is not enough for $500.00');
+rollback to savepoint s2;
+-- a check that bounced: only a person tells of it, it is a fact too; to void it — as any other payment
+reset role; reset request.jwt.claim.sub; set session_replication_role = replica;
+update public.payments set method = 'check' where id = tst.t800_pay('800');
+set session_replication_role = origin; select tst.co_as('800', '11'); set role authenticated;
+select tst.ok(tst.t800_pay_to('800', 'voided') = '23514 payment_credited_elsewhere (refund_above_available)', 'T800 a check: not voided');
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 a check that bounced: written as it is');
+rollback to savepoint s2;
+-- the credit taken off first
+select tst.ok(tst.t800_void('800', 'b3') = 'ok', 'T800 the credit taken off');
+savepoint s3;
+select tst.ok(tst.t800_pay_to('800', 'voided') = 'ok', 'T800 …then the payment is voided');
+rollback to savepoint s3;
+select tst.ok(tst.t800_pay_to('800', 'returned') = 'ok', 'T800 …or marked returned');
+select tst.ok(tst.t800m('800') = 0, 'T800 …or marked returned');
+rollback;
+
+-- the sums written out in job_credit_balance are those of the two helpers
+begin;
+select tst.t800_fix('800');
+select tst.t800_inv('800', 'b3', '32', 'standalone', 40000), tst.t800_inv('800', 'b5', '31', 'standalone', 5000);
+select tst.t800_apply('800', 'b3', 40000), tst.t800_apply('800', 'b5', 5000);
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key)
+select tst.co_id('800', 'e1'), tst.co_id('800', '01'), tst.t800_pay('800'), 1000, 'pending', 'k-t800-7';
+reset role;
+select tst.ok(tst.t800m('800') = 254000 and tst.t800m('800') = app.refund_available(tst.t800_pay('800')) - app.credit_note_out_cents((tst.cn_of('800')).id), 'T800 the same as refund_available and credit_note_out_cents');
+rollback;
+
+select tst.ok(count(*) = 3 and not bool_or(has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE')),
+              'T800 the new functions are closed to the app')
+  from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('job_credit_balance', 'job_credit_money', 'credit_goes_out');
+\echo 'T800 a credit outside the job''s own bill is within the money received on the job ok'
+
+-- ======================================================================================================================
+-- T803 (#5330, migration 20261226320000): the client's own signature on the page of a signed change order — the name, the time,
+-- the stroke, the consent — with the company's letterhead and the address of the work, all as an estimate's page gives them;
+-- nothing else of the record, and only once signed, by a live link.
+begin;
+select tst.co_fix('804', true, 120000);
+-- what the letterhead and the place may say, and what they may not
+update public.companies set legal_name = 'T804 Legal LLC', license_number = 'LIC804', email = 'office804@test.example', website = 'https://t804.example', phone = '5550000804',
+       address_line1 = '8 Office St', address_city = 'Salem', address_state = 'OR', address_zip = '97301', brand = '{"logo": "logo804", "color": "#123456"}'
+ where id = tst.co_id('804', '01');
+insert into public.company_licenses (company_id, kind, number, classes, on_documents)
+values (tst.co_id('804', '01'), 'cslb', 'L804-SHOWN', '{C-43}', true), (tst.co_id('804', '01'), 'cslb', 'L804-HIDDEN', '{C-43}', false);
+update public.properties set access_notes = 'T804 gate 4321', label = 'T804 label' where id = (select property_id from public.jobs where id = tst.co_id('804', '31'));
+-- the page of a change order the client has not signed: the company's name and phone, none of the new keys
+create function tst.plain803(p_tok text) returns boolean language sql as $$
+  select not r ?| array['signature', 'property'] and (select array_agg(k order by k) from jsonb_object_keys(r -> 'company') k) <@ array['name', 'phone']
+    from public.portal_change_order(p_tok) r $$;
+create function tst.sig803(p_tok text) returns jsonb language sql as $$ select public.portal_change_order(p_tok) -> 'signature' $$;
+-- the whole answer without what the page may say — for the search of what it must not
+create function tst.leak803(p_tok text) returns boolean language sql as $$
+  select r::text ~ '198\.51\.100\.80|T803-agent|document_hash|user_agent|"ip"|created_by|approved_by|change_order_id|company_id'
+      or r::text ~ 'gate 4321|T804 label|L804-HIDDEN|access_notes' or r::text like '%' || tst.co_id('804', '13')::text || '%' from public.portal_change_order(p_tok) r $$;
+reset role; select tst.co_as('804', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('804', 'a1'), tst.co_id('804', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+select public.change_order_save(tst.co_id('804', 'a2'), tst.co_id('804', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
+select public.change_order_save(tst.co_id('804', 'a3'), tst.co_id('804', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
+select public.send_change_order(tst.co_id('804', 'a1')) ->> 'token' as t803_1 \gset
+select public.send_change_order(tst.co_id('804', 'a2')) ->> 'token' as t803_2 \gset
+select public.send_change_order(tst.co_id('804', 'a3')) ->> 'token' as t803_3 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'sent' and tst.plain803(:'t803_1'), 'T803 sent, not signed: none of the new keys');
+-- by the link
+set request.headers = '{"cf-connecting-ip": "198.51.100.80", "user-agent": "T803-agent"}';
+select public.portal_accept_change_order(:'t803_1', 'M1 1 L9 9', true, 500);
+select tst.ok(tst.sig803(:'t803_1') - 'signed_at' = jsonb_build_object('signer_name', 'T804 Client', 'signature_svg', 'M1 1 L9 9', 'esign_consent', true)
+              and (tst.sig803(:'t803_1') ->> 'signed_at')::timestamptz = now(), 'T803 signed by the link: the name, the time, the stroke, the consent — four keys, no more');
+select tst.ok(not tst.leak803(:'t803_1'), 'T803 never the IP, the device, the hash or an id; no access notes, no license the company does not print');
+select public.portal_change_order(:'t803_1') as t803_r \gset
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb) k)
+              = array['amount_cents', 'approval_method', 'approved_at', 'company', 'credit_note', 'declined_at', 'doc_language', 'estimate_number', 'invoice', 'job_title',
+                      'job_total', 'lines', 'number', 'property', 'reason', 'signature', 'signed', 'status', 'tax_cents'], 'T803 the keys of a signed page: this list, no more');
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb -> 'company') k)
+              = array['address', 'color', 'contacts', 'email', 'legal_name', 'license', 'licenses', 'logo', 'name', 'phone', 'timezone', 'website']
+              and (select array_agg(k order by k) from jsonb_object_keys(:'t803_r'::jsonb -> 'property') k) = array['address', 'city', 'state', 'zip'],
+              'T803 the keys of the letterhead and of the place');
+-- by word: no signature; then signed at the job — it is there, the record of who held the phone is not
+reset role; select tst.co_as('804', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('804', 'a2'), 'manual', null, false, 700);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_change_order(:'t803_2') ->> 'status' = 'approved' and tst.plain803(:'t803_2'), 'T803 agreed by word: none of the new keys');
+-- the «yes» was a day before the signature, the client's card is renamed after it: the page tells what was signed, not the card
+reset role; set session_replication_role = replica; update public.change_orders set approved_at = now() - interval '1 day' where id = tst.co_id('804', 'a2'); set session_replication_role = origin;
+select tst.co_as('804', '13'); set role authenticated;
+select public.change_order_approve(tst.co_id('804', 'a2'), 'on_site', 'M2 2 L8 8', true, 700);
+reset role; reset request.jwt.claim.sub;
+update public.customers set display_name = 'T804 Renamed' where id = tst.co_id('804', '21');
+select tst.ok(exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('804', 'a2') and signature_svg is not null
+                         and ip = '198.51.100.80'::inet and user_agent = 'T803-agent' and created_by = tst.co_id('804', '13')),
+              'T803 the office''s record keeps the IP, the device and the employee (the setup of the check below)');
+set role anon;
+select tst.ok(tst.sig803(:'t803_2') ->> 'signature_svg' = 'M2 2 L8 8' and (select count(*) = 4 from jsonb_object_keys(tst.sig803(:'t803_2')))
+              and tst.sig803(:'t803_2') ->> 'signer_name' = 'T804 Client' and (tst.sig803(:'t803_2') ->> 'signed_at')::timestamptz = now()
+              and (public.portal_change_order(:'t803_2') ->> 'approved_at')::timestamptz < now()
+              and not tst.leak803(:'t803_2'), 'T803 signed at the job after a «yes» by word: the signature, nothing of the record');
+-- declined
+select public.portal_decline_change_order(:'t803_3', 'no');
+select tst.ok(public.portal_change_order(:'t803_3') ->> 'status' = 'declined' and tst.plain803(:'t803_3'), 'T803 declined: none of the new keys');
+reset request.headers;
+-- one letterhead and one place: what the estimate's page of the same job says, but for the estimate's own Terms
+reset role;
+insert into app.estimate_tokens (token, estimate_id, company_id) values (repeat('e', 45) || '804', tst.co_id('804', '51'), tst.co_id('804', '01'));
+set session_replication_role = replica;
+update public.estimates set status = 'approved', property_id = (select property_id from public.jobs where id = tst.co_id('804', '31')) where id = tst.co_id('804', '51');
+set session_replication_role = origin;
+set role anon;
+select public.portal_estimate(repeat('e', 45) || '804') as t803_e \gset
+select tst.ok((:'t803_e'::jsonb -> 'company') - 'terms' = :'t803_r'::jsonb -> 'company' and :'t803_e'::jsonb -> 'property' = :'t803_r'::jsonb -> 'property'
+              and :'t803_e'::jsonb -> 'company' ? 'terms' and :'t803_r'::jsonb -> 'company' ->> 'legal_name' = 'T804 Legal LLC'
+              and :'t803_r'::jsonb -> 'company' -> 'licenses' -> 0 ->> 'number' = 'L804-SHOWN' and :'t803_r'::jsonb -> 'company' ->> 'timezone' is not null
+              and coalesce(:'t803_r'::jsonb -> 'property' ->> 'address', '') <> '', 'T803 the letterhead and the place: the same as on the estimate''s page');
+-- a closed job: the page is open, so is the copy
+reset role; set session_replication_role = replica; update public.jobs set status = 'closed' where id = tst.co_id('804', '31'); set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.sig803(:'t803_1') ->> 'signature_svg' = 'M1 1 L9 9', 'T803 a closed job: the client still has the copy');
+-- everything that ends the page ends the signature: a cancelled job, a deleted change order, a closed company, an ended link
+reset role; set session_replication_role = replica; update public.jobs set status = 'cancelled' where id = tst.co_id('804', '31'); set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'revoked' and tst.plain803(:'t803_1'), 'T803 a cancelled job: none');
+reset role; set session_replication_role = replica; update public.jobs set status = 'scheduled', deleted_at = now() where id = tst.co_id('804', '31'); set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'revoked' and tst.plain803(:'t803_1'), 'T803 a deleted job: none');
+reset role; set session_replication_role = replica; update public.jobs set deleted_at = null where id = tst.co_id('804', '31');
+update public.change_orders set deleted_at = now() where id = tst.co_id('804', 'a2'); set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_change_order(:'t803_2') ->> 'status' = 'revoked' and tst.plain803(:'t803_2'), 'T803 a deleted change order: none');
+reset role; set session_replication_role = replica; update public.companies set closed_at = now() where id = tst.co_id('804', '01'); set session_replication_role = origin;
+set role anon;
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'closed' and tst.plain803(:'t803_1'), 'T803 a closed company: none');
+reset role; set session_replication_role = replica; update public.companies set closed_at = null where id = tst.co_id('804', '01'); set session_replication_role = origin;
+select tst.co_as('804', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('804', 'a1'));
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_change_order(:'t803_1') ->> 'status' = 'revoked' and tst.plain803(:'t803_1'), 'T803 an ended link: none');
+reset role;
+select tst.ok(not has_table_privilege('anon', 'public.change_order_approvals', 'select')
+              and not has_function_privilege('public', 'public.portal_change_order(text)', 'execute')
+              and not has_function_privilege('anon', 'app.client_letterhead(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.client_letterhead(uuid)', 'execute')
+              and not has_function_privilege('anon', 'app.client_job_place(uuid)', 'execute') and not has_function_privilege('authenticated', 'app.client_job_place(uuid)', 'execute')
+              and has_function_privilege('anon', 'public.portal_change_order(text)', 'execute'), 'T803 the record itself stays closed to anon; the grants stand');
+rollback;
+\echo 'T803 the client''s signature on the page of a signed change order ok'
+
+-- ======================================================================================================================
+-- T804 (#5330, migration 20261226330000): which E-SIGN consent the client saw — the version and the language from the phone, the
+-- text from the server's own list with the company's name; what the list does not have is not kept, and the signature is taken.
+begin;
+select tst.co_fix('805', true, 120000);
+update public.companies set name = 'T804 Legal', dba = 'T804 Gutters & Co' where id = tst.co_id('805', '01');
+-- a change order sent to the client and its link
+create function tst.co804(p_x text, p_cents bigint) returns text language plpgsql as $$
+declare v text;
+begin
+  perform public.change_order_save(tst.co_id('805', p_x), tst.co_id('805', '31'), tst.co_doc(tst.co_line('a', '1', p_cents)), null, p_cents);
+  return public.send_change_order(tst.co_id('805', p_x)) ->> 'token';
+end $$;
+create function tst.shown804(p_x text) returns text language sql security definer set search_path = '' as $$
+  select string_agg(concat_ws('|', a.channel, coalesce(a.consent_version, '-'), coalesce(a.consent_lang, '-'), coalesce(a.consent_text, '-')), ' // ' order by a.signature_svg nulls first)
+    from public.change_order_approvals a where a.change_order_id = tst.co_id('805', p_x) $$;
+select tst.co_as('805', '12'); set role authenticated;
+select tst.co804('a1', 100) as t804_1, tst.co804('a2', 200) as t804_2, tst.co804('a3', 300) as t804_3, tst.co804('a4', 400) as t804_4, tst.co804('a5', 500) as t804_5, tst.co804('a6', 600) as t804_6 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+-- С1: the page in Spanish
+select public.portal_accept_change_order(:'t804_1', 'M1 1 L9 9', true, 100, '2026-12-25', 'es');
+select tst.ok(tst.shown804('a1') = 'portal|2026-12-25|es|Acepto firmar electrónicamente y recibir mi copia en formato electrónico (E-SIGN)' || E'\n'
+              || 'Este consentimiento es solo para este documento. También puede firmar en papel o pedir a T804 Gutters & Co una copia en papel.',
+              'T804 С1 signed on the page in Spanish: the version, the language, the text with the company''s name');
+-- С3: a version, a language the server does not know, a text in place of them: signed, nothing kept
+select public.portal_accept_change_order(:'t804_2', 'M2 2 L9 9', true, 200, repeat('T804 forged ', 5000), 'es');
+select tst.ok(tst.shown804('a2') = 'portal|-|-|-' and public.portal_change_order(:'t804_2') ->> 'status' = 'approved', 'T804 С3 a text in place of the version: signed, «not given»');
+select public.portal_accept_change_order(:'t804_3', 'M3 3 L9 9', true, 300, '2026-12-25', 'fr');
+select tst.ok(tst.shown804('a3') = 'portal|-|-|-', 'T804 С3 a language not in the list: signed, «not given»');
+-- С4: an older build does not name it
+select public.portal_accept_change_order(:'t804_4', 'M4 4 L9 9', true, 400);
+select tst.ok(tst.shown804('a4') = 'portal|-|-|-', 'T804 С4 an older build: signed as before, «not given»');
+-- С5: agreed by word (even with a version named), then signed at the job; a refusal
+reset role; select tst.co_as('805', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('805', 'a5'), 'manual', null, false, 500, null, '2026-12-25', 'en');
+reset role; select tst.co_as('805', '13'); set role authenticated;
+select public.change_order_approve(tst.co_id('805', 'a5'), 'on_site', 'M5 5 L9 9', true, 500, null, '2026-12-25', 'ru');
+select tst.ok(tst.shown804('a5') = 'manual|-|-|- // on_site|2026-12-25|ru|Согласен(на) подписать электронно и получить копию в электронном виде' || E'\n'
+              || 'Согласие только на этот документ. Можно подписать на бумаге или попросить у T804 Gutters & Co бумажную копию.', 'T804 С5 by word — empty; the signature after it — what was shown');
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_decline_change_order(:'t804_6', 'no');
+select tst.ok(tst.shown804('a6') = 'portal|-|-|-', 'T804 a refusal: empty');
+-- the record is the office's: the client's page does not repeat it (never by the version's date: it is the company's «today» once a year)
+select tst.ok(public.portal_change_order(:'t804_1')::text !~ 'consent_|Acepto firmar', 'T804 the page''s answer has none of the three');
+-- a company without a name: the words that name nobody
+reset role; set session_replication_role = replica; update public.companies set name = ' ', dba = null where id = tst.co_id('805', '01'); set session_replication_role = origin;
+select app.consent_shown('2026-12-25', 'en');
+insert into public.change_order_approvals (company_id, change_order_id, channel, signature_svg, esign_consent, amount_cents, consent_version, consent_text)
+values (tst.co_id('805', '01'), tst.co_id('805', 'a6'), 'portal', 'M6 6 L9 9', true, 600, 'forged', 'forged');
+select tst.ok(tst.shown804('a6') like '%// portal|2026-12-25|en|%paper copy.' and tst.shown804('a6') like '%or ask us for a paper copy.' and tst.shown804('a6') !~ 'forged|\{company\}',
+              'T804 a company without a name; the columns are the trigger''s, whatever the insert says');
+-- the estimate by its three doors: the client's page, at the job, an older estimate at the job; then the company's own signature
+update public.companies set name = E' T804\n Legal ' where id = tst.co_id('805', '01');
+create function tst.est804(p_x text) returns void language plpgsql security definer set search_path = '' as $$
+declare co uuid := tst.co_id('805', '01'); e uuid := tst.co_id('805', p_x || '0'); v uuid := tst.co_id('805', p_x || '1'); o uuid := tst.co_id('805', p_x || '2');
+begin
+  insert into public.estimates (id, company_id, customer_id, property_id, title)
+  values (e, co, tst.co_id('805', '21'), (select property_id from public.jobs where id = tst.co_id('805', '31')), 'T804');
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values (v, co, e, 1, '{"kind":"fixed","cents":10000}');
+  update public.estimates set current_version_id = v where id = e;
+  insert into public.estimate_options (id, company_id, version_id, name) values (o, co, v, 'Only');
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values (co, o, 'labor', 'Work', 1, 40000);
+end $$;
+create function tst.eshown804(p_x text) returns text language sql security definer set search_path = '' as $$
+  select string_agg(concat_ws('|', a.party, a.channel, coalesce(a.consent_version, '-'), coalesce(a.consent_lang, '-'), coalesce(right(a.consent_text, 40), '-')), ' // ' order by a.party desc)
+    from public.estimate_approvals a where a.estimate_id = tst.co_id('805', p_x || '0') $$;
+select tst.est804('b'), tst.est804('c'), tst.est804('d'), tst.est804('e'), tst.est804('f');
+select tst.co_as('805', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('805', x || '0'), repeat(x, 44) || '0804') from unnest(array['b', 'c', 'd', 'e', 'f']) x;
+-- С2: the words changed (a later version) before the signatures below were sent: each keeps the version that was on its screen
+reset role; insert into app.esign_consents (version, lang, body, note, note_us) select '2027-01-01', lang, 'T804 newer words', '{company}', 'us' from app.esign_consents where version = '2026-12-25';
+reset request.jwt.claim.sub; set role anon;
+select public.portal_accept(repeat('b', 44) || '0804', tst.co_id('805', 'b2'), '{}', 'T804 C', 'M1 1 L2 2', true, p_consent_version => '2026-12-25', p_consent_lang => 'en');
+select tst.ok(tst.eshown804('b') like 'customer|portal|2026-12-25|en|%ask T804 Legal for a paper copy.', 'T804 С1 an estimate signed on the page');
+select tst.ok(public.portal_estimate(repeat('b', 44) || '0804')::text !~ 'consent_', 'T804 the estimate''s page has none of the three');
+select public.portal_accept(repeat('e', 44) || '0804', tst.co_id('805', 'e2'), '{}', 'T804 C', 'M1 1 L2 2', true);
+select tst.ok(tst.eshown804('e') = 'customer|portal|-|-|-', 'T804 С4 an estimate, an older build: signed, «not given»');
+reset role; select tst.co_as('805', '11'); set role authenticated;
+select public.accept_on_site_as(tst.co_id('805', 'c0'), tst.co_id('805', '21'), gen_random_uuid(), tst.co_id('805', 'c2'), '{}', 'T804 C', 'M1 1 L2 2', true, p_total_cents => 40000,
+                                p_consent_version => '2026-12-25', p_consent_lang => 'ru');
+select public.sign_estimate_on_site_as(tst.co_id('805', 'd0'), tst.co_id('805', '21'), gen_random_uuid(), 'T804 C', 'M1 1 L2 2', 40000, '2026-12-25', 'es');
+select public.countersign_estimate_as(tst.co_id('805', 'c0'), tst.co_id('805', '21'), gen_random_uuid(), 'M1 1 L7 7');
+select tst.ok(tst.eshown804('c') like 'customer|on_site|2026-12-25|ru|%T804 Legal бумажную копию. // contractor|%|-|-|-', 'T804 С2 signed at the job: what was shown; the company''s own signature — empty');
+select tst.ok(tst.eshown804('d') like 'customer|on_site|2026-12-25|es|%T804 Legal una copia en papel.%', 'T804 С2 an older estimate signed at the job: the same');
+-- said for one signature: a door of an older build after it, in the same transaction, does not take it over
+select public.accept_on_site(tst.co_id('805', 'f0'), tst.co_id('805', 'f2'), '{}', 'T804 C', 'M1 1 L2 2', true, null, null, 40000);
+select tst.ok(tst.eshown804('f') = 'customer|on_site|-|-|-', 'T804 the consent named for one signature is not the next one''s');
+reset role;
+-- the list: nobody's, never changed
+select tst.ok(not has_table_privilege('anon', 'app.esign_consents', 'select') and not has_table_privilege('authenticated', 'app.esign_consents', 'select')
+              and not has_function_privilege('anon', 'app.consent_shown(text, text)', 'execute') and not has_function_privilege('authenticated', 'app.consent_shown(text, text)', 'execute'),
+              'T804 the list and its door are nobody''s');
+select tst.fails_like($q$update app.esign_consents set body = 'x'$q$, '%append-only%', 'T804 the words of a version are never changed');
+rollback;
+\echo 'T804 which E-SIGN consent the client saw ok'
 
 -- ---------------------------------------------------------------- T806 (20261226350000, #5354): the salesman of the deal sees that
 -- the client signed a change order (and where) — nothing else of the signature; the approvals stay the office's.

@@ -68,10 +68,10 @@ exports.run = async (h) => {
   h.expect(/Адрес не указан/.test(await row.innerText()), `С2: «Адреса» say it (${await row.innerText()})`);
   h.expect((await p.getByTestId(`client-address-route-${BARE}`).count()) === 0, "С2: no route to nowhere");
   await h.go(`/property/${BARE}`);
-  await tid("prop-edit").waitFor({ timeout: 8000 });
+  await tid("prop-add-address").waitFor({ timeout: 8000 });
   await h.expectText(/Адрес не указан/, "С2: the property's card says it");
   await h.shot("property");
-  await tid("prop-edit").click();
+  await tid("prop-add-address").click();
   await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).fill("5331 Pine St");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) || "null")?.db?.properties?.find((x) => x.id === id)?.address === "5331 Pine St", [KEY, BARE], { timeout: 6000 });

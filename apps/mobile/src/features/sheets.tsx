@@ -5,7 +5,7 @@ import { useStore } from "@/data/store";
 import { assigneesOf, canPlan, dayVisits, hiddenAssignees, keepableAssignees } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { isoDayKey, todayKey } from "@/features/calendar";
-import { leadRemindDraft, leadReplyDraft, sourceName } from "@/features/leads";
+import { leadRemindDraft, leadReplyDraft, leadLetterSubject, leadSourceWord } from "@/features/leads";
 import { copyText, openEmail, openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
 import type { ID } from "@/data/types";
@@ -89,7 +89,7 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
     busy.current = true;
     const channel = lead.phone ? "sms" : "email";
     setFailed(false);
-    void openThen(channel === "sms" ? openSms(lead.phone, text) : openEmail(lead.email ?? "", "", text),
+    void openThen(channel === "sms" ? openSms(lead.phone, text) : openEmail(lead.email ?? "", leadLetterSubject(db, lead.id), text),
       () => {
         busy.current = false;
         const undo = touchLead(lead.id, channel);
@@ -108,7 +108,7 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
       {lead ? (
         <View style={{ gap: space[3] }} testID="lead-reply">
           <T v="caption" tone="mut">
-            {sourceName(db, lead.sourceId)} · {lead.phone || lead.email}
+            {[leadSourceWord(db, lead.sourceId), lead.phone || lead.email].filter(Boolean).join(" · ")}
           </T>
           {lead.message ? (
             <T v="body" tone="mut">
