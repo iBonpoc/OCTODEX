@@ -33,13 +33,13 @@ exports.run = async (h) => {
   await h.go("/visit/e2e-done");
   await h.expectText(/Выезд закрыт/, "tech: the finished visit is open");
   let body = await h.text();
-  h.expect(!/Прибыль/.test(body), "tech: no «Прибыль» on the finished visit");
+  h.expect(!/[Пп]рибыль/.test(body), "tech: no «Прибыль» on the finished visit");
   h.expect(!/Выручка/.test(body), "tech: no revenue on the finished visit");
   await h.shot("tech-visit-done");
   // the job card hides it too
   await h.go(`/job/${job.id}`);
   body = await h.text();
-  h.expect(!/Прибыль/.test(body), "tech: no «Прибыль» on the job card");
+  h.expect(!/[Пп]рибыль/.test(body), "tech: no «Прибыль» on the job card");
 
   // the home «＋» (phone: the header's «＋»; 820/1280: «＋ Создать» in the side menu): only what works, no «wave N»
   await h.go("/visits");

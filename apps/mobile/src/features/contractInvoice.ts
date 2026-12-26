@@ -18,7 +18,7 @@ type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "amountHidden
  * and the base without them — «before the split» is told by the estimate itself (engine invoiceTaxShare's `base`);
  * null — the tax is not known on this phone (contractTaxOf)
  */
-function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contractCents: number; taxCents: number } } | null {
+export function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contractCents: number; taxCents: number } } | null {
   const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved");
   // #5146: a technician's change orders come without their tax: unknown, not 0
   if (cos.some((c) => c.priceHidden)) return null;

@@ -97,7 +97,7 @@ describe("unit:changeOrderSheet", () => {
   });
   it("строка сметы → строка доп. работ: имя и кол-во без пробелов, цена, облагаемая; себестоимость — только кто её видит", () => {
     const l = line({ name: " Outlet install ", quantity: " 5 ", unitCostCents: 3000 });
-    expect(toChangeOrderLine(l, true)).toEqual({ id: "l", name: "Outlet install", quantity: "5", unitPriceCents: 9000, taxable: true, unitCostCents: 3000 });
+    expect(toChangeOrderLine(l, true)).toEqual({ id: "l", name: "Outlet install", quantity: "5", unitPriceCents: 9000, taxable: true, group: l.group, unitCostCents: 3000 });
     expect(toChangeOrderLine(l, false)).not.toHaveProperty("unitCostCents");
     expect(toChangeOrderLine(line({ optional: true, selected: true }), false)).toMatchObject({ isOptional: true, selected: true });
   });

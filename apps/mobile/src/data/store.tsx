@@ -4856,4 +4856,4 @@ export function useStore(): StoreCtx {
   return v;
 }
 
-export { isToday, isOverdue, visitContext, minutesSince, daysSince, customerBalance, jobProfit } from "./selectors";
+export { isToday, isOverdue, visitContext, minutesSince, daysSince, customerBalance } from "./selectors";
