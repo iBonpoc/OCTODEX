@@ -58,7 +58,7 @@ import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
 import { cardHint, estimateMain } from "@/features/card/mainAction";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
-import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
+import { canChangeEstimateCategory, clientWaitsForChange, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
 import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
@@ -314,6 +314,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 
       {/* #5381: edited after the send and left without «Готово» — the edits are on this phone only */}
       <UnsentEdits list={[e]} />
+      {canSend && clientWaitsForChange(e, store.queue) ? <StatusNote tone="info" testID="est-client-waits">{t("c5381.clientSees")}</StatusNote> : null}
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
       {notes.filter((n) => n.hold).map((n) => (
         <Banner key={`${n.module}-${n.id}`} tone={n.hold!.stops ? "warn" : "info"} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={hidden ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }} />
@@ -497,13 +498,14 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         ? { strong: t("card.hint.waitOfficeSign"), text: clientSigned, tone: estHint.tone }
         : undefined;
   const hintLine = hintParts ? [hintParts.strong, hintParts.text].filter(Boolean).join(" · ") : undefined;
+  const clientWaits = clientWaitsForChange(e, store.queue);
   const sendStep: MainAction | undefined = canSend
     ? e.status === "sent"
       ? // #4019 (DS §12.13.0 «Шаги по типам»): the sent estimate's main step is «Напомнить» — filled
         { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: hintLine ?? sentReason, testID: "est-send" }
       : draftWentOut(e)
         ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
-          { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
+          { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: clientWaits ? t("c5381.clientSees") : t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
         : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
     : undefined;
   const signStep: MainAction | undefined =
@@ -774,6 +776,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     customer && footerOn && !signing ? (
       <CardBar
         testID="est-bar"
+        hintLines={clientWaits ? 2 : 1} // #5381: what the client sees now is read whole
         // the one fact of what next, with the status tone's icon; the head's lines keep the status and the sum
         hint={hintParts ?? (why ? (sentWords ? { strong: sentWords[0], text: sentWords.slice(1).join(" · "), tone: st.s } : { text: why, tone: step?.testID === "est-open-job-main" ? undefined : st.s }) : undefined)}
         side={cardSide({

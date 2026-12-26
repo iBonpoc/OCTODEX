@@ -189,6 +189,8 @@ export function ButtonsSection() {
         <ButtonPair testID="showcase-btn-pair-long" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.ghost"), variant: "ghost", onPress: press }} />
         {/* keepRow (#5372): never a column — a long label takes two lines in its half */}
         <ButtonPair keepRow testID="showcase-btn-pair-kept" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.secondary"), variant: "secondary", onPress: press }} />
+        {/* first (#5374): a third way of one choice — always one row of equal shares */}
+        <ButtonPair keepRow fill testID="showcase-btn-pair-three" first={{ label: t("r5374.call"), icon: "phone", variant: "secondary", onPress: press }} second={{ label: t("r5374.email"), icon: "mail", variant: "secondary", onPress: press }} main={{ label: t("r5374.sms"), icon: "sms", onPress: press }} />
       </Card>
       {/* ButtonRow (#4892): four quiet ways to add in ONE row — the words alone on a phone, with icons from 480 */}
       <Card>

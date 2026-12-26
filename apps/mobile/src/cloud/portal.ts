@@ -14,6 +14,7 @@ import { clientDoc } from "@/features/estimateDoc";
 import { termsByLangFrom, termsForClient } from "@/features/estimateTerms";
 import { estimateLanguage } from "@/data/people";
 import { linkOpen } from "@/features/estimateSign";
+import { sentOnceAt } from "@/features/estimateStatus";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { memberName } from "@/features/team";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/config/backend";
@@ -29,7 +30,10 @@ export interface PortalData {
   number?: string;
   title: string;
   status: "draft" | "sent" | "viewed" | "approved" | "declined" | "expired" | string;
+  /** being changed (`draft`): the day the client's version went to him; none — nothing was sent by this link yet (#5381) */
   sentAt?: string;
+  /** #5381: another version went to this client before — the day this one was sent */
+  updatedAt?: string;
   doc: EstimateDoc | null;
   company: {
     name: string;
@@ -87,7 +91,7 @@ export interface PortalData {
 }
 
 type Raw = {
-  number?: string; title?: string; status: string; sent_at?: string; doc?: EstimateDoc | null;
+  number?: string; title?: string; status: string; sent_at?: string; updated_at?: string; doc?: EstimateDoc | null;
   company?: RawCompany;
   customer?: { name?: string; phone?: string | null; email?: string | null }; property?: RawPlace;
   approval?: { option_id: string; signer_name: string; signed_at: string; signature_svg?: string; selection?: { addon_ids?: string[]; total?: number; deposit?: number }; channel?: string; device_user?: string | null } | null;
@@ -171,7 +175,25 @@ export function asSigned(p: PortalData): PortalData {
 /** the client's signature stands: signed by them, or by both */
 const isSigned = (status: string) => status === "approved" || status === "awaiting_countersign";
 
+/**
+ * #5381: the contractor is changing it — the page has the company and, once a version went to this client, its number and his name; nothing
+ * of a version nobody sent. A server before 20261226485000 sends more: cut here.
+ */
+function whileChanged(p: PortalData): PortalData {
+  return {
+    source: p.source, estimateId: p.estimateId, status: "draft", title: "", doc: null, company: p.company, lang: p.lang, preview: p.preview, companyToday: p.companyToday,
+    ...(p.sentAt ? { number: p.number, sentAt: p.sentAt } : {}),
+    customer: { name: p.sentAt ? p.customer.name : "" }, property: { address: "" },
+    approval: null, countersign: null, depositPaid: false, invoices: [], terms: "", simulatedPay: false, onlinePay: false,
+  };
+}
+
 export function fromRaw(r: Raw): PortalData {
+  const p = pageOf(r);
+  return p.status === "draft" ? whileChanged(p) : p;
+}
+
+function pageOf(r: Raw): PortalData {
   const lang: DocLang = r.doc_language === "es" || r.doc_language === "ru" ? r.doc_language : "en";
   // the defaults by language from the server (none from an older one: the old single text is the English one)
   const defaults = { estimate: { validDays: 0, depositBps: null, terms: r.company?.terms, termsByLang: termsByLangFrom(r.company?.terms_by_lang) } };
@@ -180,7 +202,8 @@ export function fromRaw(r: Raw): PortalData {
     number: r.number,
     title: r.title ?? "",
     status: r.status,
-    sentAt: r.sent_at,
+    sentAt: r.sent_at ?? undefined,
+    ...(r.updated_at ? { updatedAt: r.updated_at } : {}),
     // no option to show (an empty list too): «link not valid», never a page that crashes on mainOption (security-check #415)
     doc: r.doc && Array.isArray(r.doc.options) && r.doc.options.length > 0 ? r.doc : null,
     company: companyFromRaw(r.company),
@@ -218,12 +241,17 @@ export function fromRaw(r: Raw): PortalData {
   };
 }
 
+/** #5381: the moment, if it went out by the link of now — not by one that ended (the server: revoked_link_tokens) */
+const byThisLink = (e: Pick<Estimate, "linkEndedAt">, at?: string): string | undefined => (at && !(e.linkEndedAt && at < e.linkEndedAt) ? at : undefined);
+
 /** `demo`: the phone's demo data (no cloud) — the page works as the client's; otherwise («open as client» of a cloud
  *  company) it is a preview that only shows (`preview`, no simulated card). Off by default: a preview unless told demo. */
 export function localPortal(db: DB, token: string, companyName: string, demo = false): PortalData | null {
   const e = db.estimates.find((x) => x.token === token);
   // the same rule as the server (founder 05.11): revoked → nothing; past "valid until" (unsigned) → only who to call (E2b)
   if (!e) return null;
+  // #5381: being changed — past «valid until» too, as the server
+  if (e.status === "draft" && !e.linkRevokedAt) return whileChanged({ ...portalFromEstimate(db, e, companyName, demo), sentAt: byThisLink(e, sentOnceAt(e)) });
   // the same as the server: a declined estimate shows only who declined and who to call
   if (e.status === "declined" && linkOpen(e, new Date())) {
     const p = portalFromEstimate(db, e, companyName, demo);
@@ -245,6 +273,7 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
     title: e.title,
     status: e.status,
     sentAt: e.sentAt,
+    ...(e.status === "sent" && e.sentAt && e.lastSentAt && e.lastSentAt < e.sentAt && byThisLink(e, e.lastSentAt) ? { updatedAt: e.sentAt } : {}),
     doc: e.doc ? clientDoc(e.doc) : null,
     company: companyForPortal(db, companyName),
     customer: { name: cust?.name ?? "", phone: cust?.phone || undefined, email: cust?.email || undefined },
@@ -308,6 +337,27 @@ export async function acceptPortal(token: string, a: { optionId: string; addonId
   if (isCompanyClosed(error)) return fetchPortal(token);
   if (error) throw new Error(error.message);
   return data ? fromRaw(data as Raw) : null;
+}
+
+/** the failure is the connection's, not the server's «no» */
+export const isOffline = (e: unknown): boolean => /fetch|network|timeout|abort/i.test(String((e as Error)?.message ?? e));
+
+/**
+ * #5381: the server did not take the signature — the page is read again: the client may have had an older version open. The answer — the page
+ * of now when it is not the one he signed on; `changed` — his signature was for a version that is not there any more (another was sent, or
+ * it is being changed). undefined — the same version, or no answer: the error itself is said.
+ */
+export async function afterRefusal(token: string, optionId: string, error: unknown): Promise<{ data: PortalData | null; changed: boolean } | undefined> {
+  if (isOffline(error)) return undefined;
+  let data: PortalData | null;
+  try {
+    data = await fetchPortal(token);
+  } catch {
+    return undefined;
+  }
+  const open = data?.status === "sent" || data?.status === "viewed";
+  if (open && data?.doc?.options.some((o) => o.id === optionId)) return undefined;
+  return { data, changed: open || data?.status === "draft" };
 }
 
 /** Company header for the client page / PDF from the profile on this device. */

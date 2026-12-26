@@ -5,6 +5,7 @@
  */
 // due_date is the company's calendar day (features/zone.ts, docs/specs/03 П4b), not the UTC date of the phone; it is the
 // day the invoice was made (op.dueDate, set when the op is queued), not the day the op reaches the server
+import { reminderMeta } from "@/features/invoiceReminders";
 import { companyToday } from "@/features/zone";
 import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { cleanName } from "@/features/nameAsk";
@@ -269,7 +270,7 @@ export type Op =
   | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
-  | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email"; at: string }
+  | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email" | "call"; at: string }
   | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string }
   | { k: "lead.close"; leadId: string; status: "lost" | "declined"; reason: string; text?: string; activityId: string; from: string }
   | { k: "lead.reopen"; leadId: string; activityId: string; from: string }
@@ -394,7 +395,8 @@ export type Op =
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
-  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number; shown?: ConsentShown } & SeenClient)
+  /** …`versionId` (#5381): the version on the phone — another one with the same total is refused too (hint estimate_version_changed) */
+  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number; versionId?: string; shown?: ConsentShown } & SeenClient)
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
   | ({ k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string } & SeenClient)
   | { k: "estimate.revoke"; id: string }
@@ -1120,7 +1122,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: op.subjectType, subject_id: op.subjectId, kind: "call", ...callCols(op) }));
     case "invoice.remind":
       // S20 (wave 8): a reminder is an outgoing event in the client's feed, linked to the invoice by meta (no migration: check and RLS allow it)
-      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { invoiceId: op.invoiceId, reminder: "1" } }));
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: reminderMeta(op.invoiceId, op.channel) }));
     case "estimate.remind":
       // #2802: «Напомнить» of a sent estimate — the same outgoing event in the client's feed, linked to the estimate by meta (no
       // migration: the activities check and RLS take it as the invoice's); «Без ответа N дн» counts from it (features/estimateRemind.ts)
@@ -1718,7 +1720,11 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         if (!(op.sent && e instanceof PermanentError && e.code === "42501")) throw e;
       }
       const args = { p_estimate_id: op.id, p_signer: op.signer ?? "Client", p_svg: op.svg };
-      return run(forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
+      const door = (more: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>) =>
+        forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null, ...more }, old);
+      const before = () => door({}, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents));
+      // a server before 20261226485000 has the door without the version
+      return run(op.versionId ? door({ p_version_id: op.versionId }, before) : before());
     }
     case "estimate.countersign": {
       const args = { p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null };

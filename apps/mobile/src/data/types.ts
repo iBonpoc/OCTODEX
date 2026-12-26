@@ -839,6 +839,9 @@ export interface Estimate {
   validUntil?: string;
   /** the client link was revoked (director / office); the next send makes a new one */
   linkRevokedAt?: string;
+  /** #5381: when an earlier client link ended (revoked, or the draft was given to another client) — what went out before is not the new
+   *  link's. App-only: the demo's page follows the server's rule by it; the cloud does not send it (there the page asks the server) */
+  linkEndedAt?: string;
   /** E2b: why the company declined after the client signed (shown in the app, never to the client) */
   declinedText?: string;
 }
