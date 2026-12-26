@@ -53,7 +53,7 @@ exports.run = async (h) => {
   // С2: the section's own «＋ Позиция» — one press, the new row opens IN the section
   await tid(`est-add-here-${sid}`).getByRole("button").click();
   const a = await openId();
-  await p.locator(`[data-testid="est-name-${a}"] input`).fill("Ridge cap");
+  await p.locator(`[data-testid="est-name-${a}"] textarea`).fill("Ridge cap");
   await p.locator(`[data-testid^="est-price-${a}"] input`).first().fill("25");
   await at("fold", line.fold(h));
   h.expect((await groupOf(a)) === sid, `С2 «＋ Позиция» of «Крыша» adds into «Крыша»: ${(await keys()).join(" ")}`);
@@ -122,7 +122,7 @@ exports.run = async (h) => {
   const qty7 = p.locator('[data-testid^="est-qty-"]').locator("visible=true").first();
   await qty7.locator("input").waitFor({ timeout: 5000 });
   const open7 = (await qty7.getAttribute("data-testid")).replace("est-qty-", "");
-  const name7 = await p.locator(`[data-testid="est-name-${open7}"] input`).inputValue();
+  const name7 = await p.locator(`[data-testid="est-name-${open7}"] textarea`).inputValue();
   h.expect(name7 === "Carpet removal", `С7 the first marked thing («Carpet removal») is the one open, its «Кол-во» ready: ${name7}`);
   await at("fold", line.fold(h));
   const added = (await keys()).filter((k) => k.startsWith("l:") && !before7.has(k)).map((k) => k.slice(2));

@@ -11,6 +11,11 @@ export const ofMeasurement = (l: { source?: unknown }, measurementId: string) =>
   const s = sourceOf(l);
   return !!s && s.module === KEY && s.measurementId === measurementId;
 };
+/** …or the option's one «Old gutter system removal» counts this measurement too (#5457, removalLine.ts): it may be all the measurement has there */
+export const countsIn = (l: { source?: unknown }, measurementId: string) => {
+  const s = sourceOf(l);
+  return ofMeasurement(l, measurementId) || (s?.module === KEY && !!s.removal && Object.hasOwn(s.removal, measurementId));
+};
 /** the measurement's own section in an option (spec 70 §4.3: «Gutters» — the measurement's lines; a person's own lines outside it) */
 export const sectionIdOf = (measurementId: string) => `${KEY}:${measurementId}`.slice(0, 64);
 
@@ -31,12 +36,14 @@ export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections
   hq?: unknown;
   /** #5461: the parts rule and the company's counting settings this option's lines were last written with (`rulesMark`, estimateLink.ts) */
   rules?: unknown;
+  /** #5457: the storey this measurement takes the old system off on (`s`) and the line's name for it (`n`): the option has one line for all (removalLine.ts) */
+  off?: unknown;
 };
 export const PINS_MAX = 200;
 export const KEYS_MAX = 400;
 export const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
   const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
-  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId))?.sectionId;
+  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId && x.module === KEY))?.sectionId;
   const id = held ?? sectionIdOf(measurementId);
   return secs.find((x) => x?.id === id && x.module === KEY);
 };

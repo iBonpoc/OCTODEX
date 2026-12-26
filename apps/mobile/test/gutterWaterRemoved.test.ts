@@ -62,7 +62,7 @@ describe("unit:gutterWaterRemoved — the automatic downspouts and the estimate 
     const parts = computeGutterParts(toMeasurement(d)).parts;
     const q = (pre: string) => parts.filter((p) => p.key.startsWith(pre)).reduce((s, p) => s + Number(p.qty), 0);
     expect(q("outlet.")).toBe(1);
-    expect(q("labor.tearoff_ds")).toBeGreaterThan(0);
+    expect(q("labor.system_removal")).toBe(1);
   });
   it("С22: an automatic downspout that only comes off is never taken off the drawing (its tear-off) and a new one is put", () => {
     const d = force({ runs: [run("r1", [0, 0], [240, 0], { dsAuto: true })], downspouts: [ds("a1", "r1", 204, { auto: true, ...off })] });

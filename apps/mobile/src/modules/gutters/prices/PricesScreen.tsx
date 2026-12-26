@@ -121,6 +121,7 @@ export default function GutterPricesScreen() {
   const series: QuickSeries | undefined = quickAt?.series
     ? {
         items: samples,
+        passUnpriced: true,
         onKeep: keepIds,
         onNext: (n) => {
           const step = seriesNext(n);
@@ -194,6 +195,8 @@ export default function GutterPricesScreen() {
     const lead = { icon: row.part.kind === "labor" ? ("wrench" as const) : ("box" as const) };
     if (it) {
       const open = ro ? undefined : () => (it.kind === "kit" ? router.push(`/catalog/${it.id}`) : setQuickId(it.id));
+      // #5457: made with no price — said, never «$0.00 · in the list»
+      const none = !!it.placeholder && catalogUnitPrice(it) === 0;
       return (
         <GroupRow
           key={row.key}
@@ -201,10 +204,10 @@ export default function GutterPricesScreen() {
           title={title}
           wrap
           lead={lead}
-          value={`${money(catalogUnitPrice(it))} / ${unit}`}
+          value={`${none ? "—" : money(catalogUnitPrice(it))} / ${unit}`}
           // #1873 (the founder 16.11: «Везде убираем… Нигде нет её. Надписи этой»): a sample price is a price like any other —
           // no mark; the testID keeps the state for the tests only
-          status={{ status: "ok", label: t(k("found")) }}
+          status={none ? { status: "warn", label: t("est.np.line") } : { status: "ok", label: t(k("found")) }}
           chevron={!!open}
           onPress={open}
         />

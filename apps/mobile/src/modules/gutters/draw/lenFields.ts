@@ -110,6 +110,14 @@ export function valsMm(v: LenVals, unit: "m" | "cm" | "mm"): number {
   return whole(v.m) * (unit === "m" ? 1000 : 0) + whole(v.cm) * (unit === "mm" ? 0 : 10) + whole(v.mm);
 }
 
+/** the number beside a map's scale bar in the unit the person said (#3557), inches to 1/16″: «9» metres — 29′ 6 5/16″; null — no number, 0 or over the limit */
+export function barLength(text: string, unit: "ft" | "m"): number | null {
+  const s = text.trim().replace(/,(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(s)) return null;
+  const n = Math.round((unit === "ft" ? Number(s) * 12 : (Number(s) * 1000) / MM_PER_IN) * DENOM) / DENOM;
+  return n > 0 && n <= MAX_RUN_IN ? n : null;
+}
+
 /** #4163: every field of the unit left empty — in the gutter's window this is «no length by hand»: the line's own length again */
 export const blankVals = (v: LenVals, unit: LenUnit): boolean => FIELDS_OF[unit].every((f) => !(v[f] ?? "").trim());
 

@@ -18,7 +18,7 @@ exports.run = async (h) => {
     await h.go("/estimate/new?customerId=c2&propertyId=p2");
     await line.ready(h);
     await line.press(h, "new");
-    await p.locator('[data-testid^="est-name-"]').locator("visible=true").first().locator("input").fill("Coil");
+    await p.locator('[data-testid^="est-name-"]').locator("visible=true").first().locator("textarea").fill("Coil");
     await p.locator('[data-testid^="est-price-"]').locator("visible=true").first().locator("input").fill("152.84");
     await p.locator('[data-testid^="est-kind-"]').locator("visible=true").first().getByRole("button").first().click();
     await h.sheet().getByText(name, { exact: true }).first().click();

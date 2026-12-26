@@ -24,7 +24,7 @@ exports.press = async (h, kind) => {
 /** «Новая позиция»: a name and a price (the quantity stays 1), the row folded */
 exports.addCustom = async (h, name, price, qty) => {
   await exports.press(h, "new");
-  await vis(h, '[data-testid^="est-name-"]').first().locator("input").fill(name);
+  await vis(h, '[data-testid^="est-name-"]').first().locator("textarea").fill(name);
   if (qty !== undefined) await vis(h, '[data-testid^="est-qty-"]').first().locator("input").fill(String(qty));
   await vis(h, '[data-testid^="est-price-"]').first().locator("input").fill(String(price));
   await exports.fold(h);

@@ -43,7 +43,7 @@ describe("какие свойства важны по виду детали", ()
   it("образец работы: только то, за что платит клиент (без рулона, палок, заклёпок), без работы", () => {
     expect(rows.every((r) => r.part.use !== "purchase" && r.part.kind === "material")).toBe(true);
     expect(rows.map((r) => matchAttrs(r.part).part)).toEqual(expect.arrayContaining(["gutter", "end_cap", "hanger", "downspout", "elbow", "outlet", "extension"]));
-    expect(laborRows().map((r) => r.part.attrs.work)).toEqual(["install", "install", "install", "install", "downspout", "downspout", "downspout", "downspout", "fabricate", "corner_cut", "bend", "solder", "tearoff", "tearoff", "tearoff", "tearoff", "tearoff_ds", "tearoff_ds", "tearoff_ds", "tearoff_ds", "guard_remove", "haul", "tile", "cleaning", "flush", "guard_install"]);
+    expect(laborRows().map((r) => r.part.attrs.work)).toEqual(["install", "install", "install", "install", "downspout", "downspout", "downspout", "downspout", "fabricate", "corner_cut", "bend", "solder", "system_removal", "system_removal", "system_removal", "system_removal", "haul", "tile", "cleaning", "flush", "guard_install"]);
   });
   it("образец — по умолчаниям компании: K6 медь → строки K6 медь; метод угла strip → угол strip", () => {
     const raw = { run: { profile: "k", size: "6", material: "copper" }, rules: { corner: "strip" } };
@@ -64,7 +64,8 @@ describe("поиск позиции", () => {
     expect(findItem([item({ id: "e", attributes: { work: "install", story: "2" } })], p)).toBeUndefined();
   });
   it("С5 (спека 73): демонтаж этажа берёт старую позицию «Демонтаж» без этажа, пока у компании нет своей позиции этажа", () => {
-    const t2 = LABOR_PARTS.find((x) => x.key === "labor.tearoff.story2")!;
+    // the work of versions 8–17: no row of the price list any more (#5457), its items price what those versions wrote
+    const t2 = { key: "labor.tearoff.story2", unit: "ft", kind: "labor", attrs: { work: "tearoff", story: "2" } } as const;
     const plain = item({ id: "plain", kind: "labor", attributes: { work: "tearoff" } });
     const own = item({ id: "own", kind: "labor", attributes: { work: "tearoff", story: "2" } });
     expect(findItem([plain], t2)?.id).toBe("plain");

@@ -46,9 +46,12 @@ export function quickNeed(it: CatalogItem, input: QuickPriceInput, noCosts: bool
   return (input.priceCents ?? it.priceCents) > 0 ? null : "price";
 }
 
-/** #4766, #5146: in a series an untouched sample with a price is kept as it is — its cost not known is no reason to stop the series */
-export const quickKeeps = (it: CatalogItem, input: QuickPriceInput, noCosts: boolean): boolean =>
-  !!it.placeholder && it.costCents === undefined && it.priceCents > 0 && !quickChanged(it, input, noCosts);
+/**
+ * #4766, #5146: in a series an untouched sample with a price is kept as it is — its cost not known is no reason to stop the series.
+ * `passUnpriced` (#5457): a work with no price yet is passed too — the price list has works the company may never do; it stays with no price
+ */
+export const quickKeeps = (it: CatalogItem, input: QuickPriceInput, noCosts: boolean, passUnpriced?: boolean): boolean =>
+  !!it.placeholder && it.costCents === undefined && (it.priceCents > 0 || (!!passUnpriced && it.kind === "labor")) && !quickChanged(it, input, noCosts);
 
 /** a material with no markup: the client would pay the cost (spec 53 §7.5) — the sheet warns */
 export const quickNoMarkup = (it: CatalogItem, input: QuickPriceInput, noCosts: boolean) =>
