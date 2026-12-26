@@ -346,6 +346,11 @@ export interface ModuleDef {
    */
   /** #5457: the name to show for a price-list item the module named itself and has renamed since; none — the item's own. Words only */
   itemName?: (item: import("@/data/types").CatalogItem) => string | undefined;
+  /** #5457: every name the module has called the part this item is (old and new, every language) — records keep the text they were written
+   *  with (features/itemName.ts compares by them). Pure; none — not a part of the module's */
+  formerNames?: (item: import("@/data/types").CatalogItem) => readonly string[];
+  /** #5457: the words that tell this item from another that reads the same, by property, in the order they are added. Pure */
+  apart?: (item: import("@/data/types").CatalogItem, t: (k: import("@/i18n").DictKey, params?: Record<string, string | number>) => string) => Record<string, string>;
   variantWord?: (attr: string, t: (k: import("@/i18n").DictKey) => string) => string | undefined;
   /** #5146, #5288: the line's cost is one an older build of the module made up from its sample price, not a known one. Pure */
   madeUpCost?: (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine) => boolean;
@@ -511,6 +516,9 @@ export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/t
 const named = new WeakMap<import("@/data/types").CatalogItem, import("@/data/types").CatalogItem>();
 /** #5457: the price list as it is shown — a module's renamed items under their new names (nothing stored changes until a person saves one).
  *  Every module, usable or not: the words are no truer after its trial. The same list back when nothing is renamed */
+const stored = new WeakMap<object, string>();
+/** the name an item is stored under when it is shown under a module's new one (`withModuleNames`) */
+export const storedName = (it: import("@/data/types").CatalogItem): string | undefined => stored.get(it);
 export function withModuleNames(catalog: import("@/data/types").CatalogItem[]): import("@/data/types").CatalogItem[] {
   let changed = false;
   const out = catalog.map((it) => {
@@ -518,6 +526,7 @@ export function withModuleNames(catalog: import("@/data/types").CatalogItem[]): 
     if (!x) {
       const name = allModules().reduce<string | undefined>((n, d) => n ?? d.itemName?.(it), undefined);
       x = name === undefined ? it : { ...it, name };
+      if (x !== it) stored.set(x, it.name);
       named.set(it, x);
     }
     changed ||= x !== it;

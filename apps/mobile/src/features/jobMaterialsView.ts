@@ -2,6 +2,7 @@
  * Words and places of a job's materials for the screens (docs/specs/90 §3.1, #5318 PR 90-2): the name of a row, its supplier, whether
  * the drafts of the job can be counted now. Pure; the numbers are jobMaterials / jobOrderPlan.
  */
+import { isItemName } from "./itemName";
 import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
 import type { DB, ID, Job, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { modulePurchaseHold, modulePurchaseKnown } from "@/modules/registry";
@@ -57,7 +58,7 @@ export function materialForm(r: JobMaterialRow, choice: RowChoice, own: string, 
 export function rowOfLine(db: Pick<DB, "catalog">, rows: readonly JobMaterialRow[], line: PurchaseOrderLine): JobMaterialRow | undefined {
   const found = lineKey(db, line);
   if (!found) return undefined;
-  const byName = rows.find((r) => r.item.id === found.item.id && line.name === rowName(r));
+  const byName = rows.find((r) => r.item.id === found.item.id && isItemName(r.item, line.name, r.variant ? ` · ${r.variant.value}` : ""));
   return rows.find((r) => r.key === found.key) ?? byName ?? (found.key ? undefined : rows.find((r) => r.key === found.item.id));
 }
 

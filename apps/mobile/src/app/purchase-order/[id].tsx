@@ -4,6 +4,7 @@
  * letter / SMS / PDF / by phone, then «Отправили?», features/PoSendSheet), «Отменить
  * заказ» (asked first). The tech of the job: where to pick it up, the lines without prices, «Отметить получение».
  */
+import { orderApart } from "@/features/itemName";
 import { seeCosts } from "@/features/access";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
@@ -246,6 +247,8 @@ export default function PurchaseOrderScreen() {
     if (r.ok) toast.show(t(how === "move" ? "stock90.moved" : how === "keep" ? "stock90.kept" : "stock90.synced"), r.undo);
     else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"), undefined, "keep");
   };
+  // #5457: two lines of one name say what differs (the thickness…)
+  const apart = orderApart(o.lines, db.catalog);
   const attrName = (attr: string) => variantWordOf(db, attr, (k) => t(k as DictKey));
   /** «Добавить позицию»: an item with several colours is asked about first */
   const addItem = (it: CatalogItem, variant?: { attr: string; value: string }) => {
@@ -539,7 +542,7 @@ export default function PurchaseOrderScreen() {
               <View style={{ flex: 1 }}>
                 <T v="body">{l.name}</T>
                 <T v="caption" tone="mut">
-                  {[l.supplierSku, shownNote(l.note), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
+                  {[l.supplierSku, [shownNote(l.note), apart.get(l.id)].filter(Boolean).join(", "), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
                 </T>
                 {unpricedLines.includes(l) ? (
                   <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>

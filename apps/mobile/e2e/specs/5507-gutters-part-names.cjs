@@ -4,6 +4,7 @@
  * - С1: a company's price-list item still named as the module named it is shown with the new name, its price as it was, one item; a name a
  *   person typed stays;
  * - С2: a draft estimate written before says nothing about names and has no button: opening it renames nothing (the recount writes them);
+ * - С4: two items that read the same say the thickness; the search takes words in any order and the name of before;
  * - С3: a sent estimate reads word for word as it was, with no word about names.
  */
 const { enableGutters } = require("../gutters.cjs");
@@ -32,6 +33,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const linesOf = async (eid) => (await db()).estimates.find((e) => e.id === eid).doc.options[0].lines;
+  const plain = (x) => x.replace(/\u00a0/g, " ");
   const card = async (id) => (await tid(`est-client-line-${id}`).innerText()).replace(/\s+/g, " ");
 
   await h.go("/company/modules/gutters");
@@ -62,6 +64,25 @@ exports.run = async (h) => {
   await h.shot("item");
   const item = (await db()).catalog.filter((it) => it.attributes?.part === "outlet");
   h.expect(item.length === 1 && item[0].priceCents === 777 && item[0].costCents === 333, "С1: one item, its price and cost as they were");
+
+  // С4: two items that read the same say what differs; the search takes words in any order and the name of before
+  const s2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const cap = (id, gauge) => ({ id, kind: "material", name: `5″ K-Style End Cap · Aluminum · ${gauge === ".027" ? "0.027″" : "0.032″"} · White`, unit: "ea", priceCents: 500, attributes: { ...paint, gauge, part: "end_cap", profile: "k", size: "5" } });
+  s2.db.catalog = [...s2.db.catalog.filter((it) => it.attributes?.part !== "end_cap"), cap("e2e-5507-cap27", ".027"), cap("e2e-5507-cap32", ".032"),
+    // the search field shows from 10 items
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `e2e-5507-f${i}`, kind: "service", name: `Filler ${i}`, unit: "ea", priceCents: 100 }))];
+  await h.seed(KEY, s2);
+  await h.go("/catalog");
+  const row = (id) => tid(`catalog-row-${id}`);
+  await row("e2e-5507-cap27").waitFor({ timeout: 8000 });
+  h.expect(plain(await row("e2e-5507-cap27").innerText()).includes("White · 0.027″") && plain(await row("e2e-5507-cap32").innerText()).includes("White · 0.032″"), "С4: the two read apart");
+  await tid("filter-search-toggle").first().click();
+  const search = p.getByPlaceholder("Поиск в каталоге").locator("visible=true").first();
+  for (const q of ["0.032 k style cap", "5″ K-Style End Cap · Aluminum · 0.032″"]) {
+    await search.fill(q);
+    await waitFor(async () => (await row("e2e-5507-cap32").count()) === 1 && (await row("e2e-5507-item").count()) === 0, `С4: found by «${q}»`);
+  }
+  await h.shot("search");
 
   // С3: the sent estimate — word for word, no word about names
   await h.go(`/estimate/${SENT}`);

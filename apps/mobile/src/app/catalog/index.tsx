@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { usableItems } from "@/features/catalogMatch";
+import { itemFound, listNames } from "@/features/itemName";
 import { seeCosts } from "@/features/access";
 import { router } from "expo-router";
 import { hidesPrices } from "@/features/techPrices";
@@ -36,10 +37,12 @@ export default function Catalog() {
       // #2227: an item another took over (mergedInto) is kept for its estimates, never listed
       usableItems(db.catalog)
         .filter((x) => kind === "all" || x.kind === kind)
-        .filter((x) => !q.trim() || x.name.toLowerCase().includes(q.trim().toLowerCase()))
+        .filter((x) => itemFound(x, q, t))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [db.catalog, q, kind],
+    [db.catalog, q, kind, t],
   );
+  // #5457: two items that read the same are told apart (the thickness, the size…)
+  const nameOf = useMemo(() => listNames(usableItems(db.catalog), t), [db.catalog, t]);
   const canEdit = role !== "tech";
   // #5146: the technician finds an item here, its price — in the estimate he makes himself
   const noPrice = hidesPrices(role);
@@ -69,7 +72,7 @@ export default function Catalog() {
       <GroupRow
         key={it.id}
         testID={`catalog-row-${it.id}`}
-        title={it.name}
+        title={nameOf(it)}
         subtitle={line || undefined}
         lead={{ icon: KIND_ICON[it.kind] }}
         value={noPrice ? undefined : `${money(eco.priceCents)} / ${it.unit}`}

@@ -5,6 +5,7 @@
  * phones without a network, an older app) become one. The same on every phone: nothing here depends on who asks, nor on a time (two phones
  * see an order's time differently until it is read back) — drafts go by their id. Pure.
  */
+import { isItemName, noteOfItem } from "./itemName";
 import { sumQty } from "@octo/estimating-engine";
 import type { DB, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { jobMaterialRows, lineKey, supplierOf, unsetItems, type JobMaterialRow } from "./jobMaterials";
@@ -93,16 +94,26 @@ function draftKey(db: DB, l: PurchaseOrderLine, needs: ReturnType<typeof needsOf
   const found = lineKey(db, l);
   if (!found) return undefined;
   const { item } = found;
-  const named = found.key ? undefined : needs.find((n) => n.item.id === item.id && n.variant && l.name === `${item.name} · ${n.variant.value}`);
+  const named = found.key ? undefined : needs.find((n) => n.item.id === item.id && n.variant && isItemName(item, l.name, ` · ${n.variant.value}`));
   const key = found.key ?? (named ? needKey(item.id, named.variant) : unset.has(item.id) ? needKey(item.id) : undefined);
   const v = found.key ? needs.find((n) => needKey(n.item.id, n.variant) === key)?.variant : named?.variant;
   return { itemId: item.id, packSize: (v && item.variants?.[v.attr]?.[v.value]?.packSize) ?? item.packSize ?? null, ...(key ? { key } : {}) };
 }
 
+/** #5457: the name and the note are the same — also when they differ only in which of the module's names of the item they say: a draft written
+ *  before a renaming is not rewritten for it (and an older build would write its own words back) */
+const sameWords = (db: DB, a: PurchaseOrderLine, b: PurchaseOrderLine): boolean => {
+  if (a.name === b.name && a.note === b.note) return true;
+  const item = db.catalog.find((c) => c.id === b.catalogItemId);
+  if (!item) return false;
+  const suffix = b.variant ? ` · ${b.variant.value}` : "";
+  return (a.name === b.name || (isItemName(item, a.name, suffix) && isItemName(item, b.name, suffix))) && noteOfItem(item, a.note) === noteOfItem(item, b.note);
+};
+
 const sameNum = (a: string | undefined, b: string | undefined) => (a === undefined || b === undefined ? a === b : Number(a) === Number(b));
 /** `b` — the line counted now. A variant the server does not take (poLineToRow leaves it out) is never a difference: it would be written for ever */
-const same = (a: PurchaseOrderLine, b: PurchaseOrderLine) =>
-  (["catalogItemId", "name", "unit", "checkPack", "note", "supplierSku"] as const).every((k) => a[k] === b[k]) &&
+const same = (db: DB, a: PurchaseOrderLine, b: PurchaseOrderLine) =>
+  (["catalogItemId", "unit", "checkPack", "supplierSku"] as const).every((k) => a[k] === b[k]) && sameWords(db, a, b) &&
   (b.costCents === undefined || a.costCents === b.costCents) && sameNum(a.qty, b.qty) && sameNum(a.bomQty, b.bomQty) && sameNum(a.packSize, b.packSize) &&
   (!a.itemUnit || !b.itemUnit || a.itemUnit.trim().toLowerCase() === b.itemUnit.trim().toLowerCase()) &&
   (!b.variant || !variantFits(b.variant) || (a.variant?.attr === b.variant.attr && a.variant.value === b.variant.value));
@@ -204,7 +215,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
       if (!row) gone.push(keep.line.name);
     } else if (keep && t && !moved(keep, t)) {
       const next = recounted(keep.line, t, o.newId);
-      if (same(keep.line, next)) continue;
+      if (same(db, keep.line, next)) continue;
       const at = lines.get(keep.order.id)!.map((l) => (l.id === keep.line.id ? next : l));
       if (next.id !== keep.line.id) drop(keep);
       lines.set(keep.order.id, at);

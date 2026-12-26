@@ -9,6 +9,7 @@ import { tFor } from "@/i18n/translate";
 import { cleanEmail, cleanPhone } from "./contactLinks";
 import { docMoney } from "./docPdf";
 import { dayWithWeekday } from "./poPdf";
+import { orderApart } from "./itemName";
 import { shownNote } from "./purchaseOrders";
 import { poTaxPpm } from "./purchaseOrderRows";
 
@@ -42,12 +43,13 @@ export function poMessage(db: DB, o: PurchaseOrder, company: string, prices: boo
     o.fulfillment === "pickup" ? t("po.pdf.pickup") : o.deliverTo ? `${t("po.pdf.deliver")}: ${o.deliverTo}` : "",
     o.neededOn ? `${t("po.pdf.needed")}: ${dayWithWeekday(o.neededOn)}` : "",
   ].filter(Boolean);
+  const apart = orderApart(o.lines, db.catalog);
   const lines = o.lines.map((l) => {
     const cost = prices && l.costCents !== undefined
       ? `${docMoney(l.costCents)} / ${l.unit} · ${docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}`
       : "";
     const first = [`${l.qty} ${l.unit}`, l.name, l.supplierSku ? `${t("po.pdf.sku")} ${l.supplierSku}` : "", cost].filter(Boolean).join(" · ");
-    const note = shownNote(l.note);
+    const note = [shownNote(l.note), apart.get(l.id)].filter(Boolean).join(", ");
     return note ? `${first}\n  ${note}` : first;
   });
   const rate = poTaxPpm(o);
