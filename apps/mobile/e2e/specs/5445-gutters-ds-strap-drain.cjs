@@ -78,5 +78,5 @@ exports.run = async (h) => {
   await pickAttr(p, "attr-strap", "ds_strap_made");
   await winSave(p);
   await until((a) => a?.wall !== "ds_strap", "of the coil again");
-  h.expect(!/Downspout Band/.test(await orderDoc()), "made of the coil: the supplier is not asked for a band");
+  h.expect(!/Downspout (Band|Strap)/.test(await orderDoc()), "made of the coil: the supplier is not asked for a band");
 };

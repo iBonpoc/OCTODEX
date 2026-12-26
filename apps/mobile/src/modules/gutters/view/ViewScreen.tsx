@@ -54,7 +54,7 @@ import type { CatalogItem } from "@/data/types";
 import { linesFromParts, measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
-import { findPriced, laborRows, makeItems, matchKey, missingItems, partName, priceFromOtherDegree } from "../prices";
+import { findPriced, laborRows, makeItems, matchKey, missingItems, partName, pricedWork, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
 import { madeSummary, madeText, seriesAfterMake, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "../prices/makeMissing";
 import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
@@ -387,7 +387,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // right here, one «Вернуть»; what is left without a price (a sample $0) goes on to «Цены». Who changes prices, module on, only.
   // #4791 (crm-review): the drawing's LABOUR too (install by storey…) — made here as the price list makes it (`laborRows`), so one press leaves
   // nothing that must be priced elsewhere
-  const laborHere = useMemo(() => { const own = new Set(parts.filter((x) => x.kind === "labor").map((x) => matchKey(x))); return laborRows().filter((r) => own.has(r.key)); }, [parts]);
+  const laborHere = useMemo(() => { const own = new Set(pricedWork(parts, store.db.catalog).filter((x) => x.kind === "labor").map((x) => matchKey(x))); return laborRows().filter((r) => own.has(r.key)); }, [parts, store.db.catalog]);
   const missingHere = useMemo(
     () => (priceBanner?.tone === "warn" && parts.length ? missingItems(store.db.company?.id ?? "demo", [...laborHere, ...rowsOfParts(parts)], store.db.catalog, (p) => partName(t, p, fmt), supplierForParts(settings, store.db.catalog)) : []),
     [priceBanner, parts, laborHere, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps

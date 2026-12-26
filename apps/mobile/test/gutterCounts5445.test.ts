@@ -16,9 +16,11 @@ import { changeDs, DS_STRAPS, dsFittings, strapOf } from "../src/modules/gutters
 import { drawingChecks } from "../src/modules/gutters/canvas/checks";
 import { offsetsPatch } from "../src/modules/gutters/canvas/fittingRows";
 import { DEFAULT_DS_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
-import { linesFromParts } from "../src/modules/gutters/estimate";
+import { isDeleted } from "../src/modules/gutters/deletedLines";
+import { linesFromParts, measurementTotal, resyncLines } from "../src/modules/gutters/estimate";
+import { linesNowOf } from "../src/modules/gutters/estimateLink";
 import { toMeasurement } from "../src/modules/gutters/geometry";
-import { findPriced, laborRows, matchKey, missingItems, partName } from "../src/modules/gutters/prices";
+import { findPriced, laborRows, matchKey, materialRows, missingItems, partName } from "../src/modules/gutters/prices";
 import { gutterPurchaseLines } from "../src/modules/gutters/purchase";
 import { choicesFor, newDsAttrs, readRules, rulesOfVersion, toRulesOverride } from "../src/modules/gutters/settings";
 import { houseOf } from "../src/modules/gutters/three/house";
@@ -64,13 +66,13 @@ describe("unit:gutterCounts5445 — the founder's house, line by line", () => {
   };
   const CLIENT = { "5″ K-Style Gutter · Aluminum · 0.027″ · White": "40 ft", "Gutter fabrication on site": "40 ft", "Gutter install · st 1": "40 ft", "Downspout install · st 1": "1 ea" };
   const ORDER = { "5″ K-Style Gutter · Aluminum · 0.027″ · White": "43 ft", "Touch Up Paint · White": "1 ea" };
-  const STRAPS = { "2×3 Downspout Band · Aluminum": "2 ea" };
+  const STRAPS = { "2×3 Downspout Strap · Aluminum": "2 ea" };
   /** `screws` — by the joints, 2 each: the outlet + the elbows + the offset + the drain adapter + the straps (#5445, the founder 25.12; was 22) */
   const VARIANTS: Record<string, { ds: Ds; screws: number; both: Record<string, string>; client: Record<string, string> }> = {
     corrugated: { ds: {}, screws: 2 + 3 * 2 + 2 * 2, both: { [`${ELBOW} · White`]: "3 ea", [`${PIPE} · White`]: "10 ft", "Outlet 2×3": "1 ea" }, client: STRAPS },
     plain: { ds: { dsStyle: "plain" }, screws: 2 + 2 * 2, both: { "2×3 Plain Square Downspout · Aluminum · White": "10 ft", "Outlet 2×3": "1 ea" }, client: { ...STRAPS, "Bend on site": "3 ea" } },
     round: {
-      ds: { shape: "round", size: "3" }, screws: 2 + 3 * 2 + 2 * 2, client: { "3″ Round Downspout Band · Aluminum": "2 ea" },
+      ds: { shape: "round", size: "3" }, screws: 2 + 3 * 2 + 2 * 2, client: { "3″ Round Downspout Strap · Aluminum": "2 ea" },
       both: { "3″ Round Elbow 75° · Corrugated · Aluminum · White": "3 ea", "3″ Round Corrugated Downspout · Aluminum · White": "10 ft", "Outlet 3″ Round": "1 ea" },
     },
     drain: {
@@ -94,10 +96,10 @@ describe("unit:gutterCounts5445 — the founder's house, line by line", () => {
 });
 
 describe("unit:gutterCounts5445 — what the crew makes is the client's, never the supplier's", () => {
-  const STRAP = /Downspout Band/, EXT = /Extension/;
+  const STRAP = /Downspout Band/, MADE = /Downspout Strap/, EXT = /Extension/;
   it("a strap of the coil: a line of the estimate, none in the order; a bought band or a brick hook — in both", () => {
     const made = papers(elementsOf({}));
-    expect([said(made.client, STRAP).length, said(made.order, STRAP)]).toEqual([1, []]);
+    expect([said(made.client, MADE).length, said(made.order, MADE), said(made.client, STRAP), said(made.order, STRAP)]).toEqual([1, [], [], []]);
     for (const [wall, re] of [["ds_strap", STRAP], ["brick_hook", /Brick Hook/]] as const) {
       const x = papers(elementsOf({ wall }));
       expect(said(x.order, re), wall).toEqual(said(x.client, re));
@@ -106,17 +108,17 @@ describe("unit:gutterCounts5445 — what the crew makes is the client's, never t
   });
   it("one downspout on each: the client pays for all of them, the order has the bought ones only", () => {
     const x = papers(elementsOf({}, { wall: "ds_strap" }));
-    expect(said(x.client, STRAP)[0]).toMatch(/: 4 ea$/);
-    expect(said(x.order, STRAP)[0]).toMatch(/: 2 ea$/);
+    expect([said(x.client, STRAP)[0], said(x.client, MADE)[0]].map((q) => q?.split(": ")[1])).toEqual(["2 ea", "2 ea"]);
+    expect([said(x.order, STRAP).map((q) => q.split(": ")[1]), said(x.order, MADE)]).toEqual([["2 ea"], []]);
   });
   it("the drawing changed after the signature — the kind of the strap, a downspout more, none left; the signed drawing known or not", () => {
     for (const known of [true, false]) {
       const order = (was: Ds[], now: Ds[]) => said(papers(elementsOf(...was), elementsOf(...now), {}, known).order, STRAP).map((s) => s.split(": ")[1]);
       expect(order([{}], [{ wall: "ds_strap" }]), `made → bought ${known}`).toEqual(["2 ea"]);
-      expect(order([{ wall: "ds_strap" }], [{}]), `bought → made ${known}`).toEqual([]);
+      // the signed drawing is not on the phone: as for any bought piece, a person says whether the 2 of the estimate are still needed
+      expect(order([{ wall: "ds_strap" }], [{}]), `bought → made ${known}`).toEqual(known ? [] : ["2 ea"]);
       expect(order([{}], [{}, {}]), `one more made ${known}`).toEqual([]);
-      // the signed drawing is not on the phone: as for any piece, a person says whether the 2 of the estimate are still needed
-      expect(order([{}], []), `none left ${known}`).toEqual(known ? [] : ["2 ea"]);
+      expect(order([{}], []), `none left ${known}`).toEqual([]);
       expect(order([{ wall: "ds_strap" }], [{ wall: "ds_strap" }, { wall: "ds_strap" }]), `one more bought ${known}`).toEqual(["4 ea"]);
     }
   });
@@ -236,5 +238,124 @@ describe("unit:gutterCounts5445 — the screws of a joint (the founder 25.12)", 
   it("a document of version 16 keeps its 20, or the company's; the new number never touches it", () => {
     expect(zip({}, "16")).toBe(22);
     expect(zip({ use: { dsScrewsPerDs: 30, perJoint: 3 } }, "16")).toBe(32);
+  });
+});
+
+describe("unit:gutterCounts5445 — the order of a whole job (review of #5470)", () => {
+  type M = { ds: Ds[]; version?: string; now?: Ds[] };
+  const at = (id: string, els: never[]) => (els as { id: string; measurementId: string; geom: { runId?: string } }[]).map((e) => ({ ...e, id: `${id}${e.id}`, measurementId: id, geom: { ...e.geom, ...(e.geom.runId ? { runId: `${id}${e.geom.runId}` } : {}) } })) as never[];
+  const partsBy = (els: never[], v: string) => computeGutterParts(toMeasurement(fromElements(els), { method: "cut" }), rulesOfVersion({}, v)).parts;
+  /** one job, several measurements in its estimate, each by its version, and lines written by hand on an item of the price list */
+  function job(ms: Record<string, M>, own: { item: RegExp; qty: string }[] = [], edit: (l: { name: string; quantity: string }) => void = () => {}) {
+    const of = Object.entries(ms).map(([id, m]) => { const v = m.version ?? GUTTER_PARTS_VERSION; const els = at(id, elementsOf(...m.ds)); return { id, v, els, now: m.now ? at(id, elementsOf(...m.now)) : els, parts: partsBy(els, v) }; });
+    const catalog = listOf(...of.flatMap((x) => [x.parts, partsBy(x.now, x.v)]), partsOf(elementsOf({ wall: "ds_strap" })));
+    let n = 0;
+    const lines = of.flatMap((x) => linesFromParts(x.parts, catalog, name, () => `l${++n}`, `rev${x.id}`, x.id, "2026-12-26T00:00:00Z", x.v));
+    lines.forEach((l) => edit(l as never));
+    for (const o of own) { const it = catalog.find((c) => o.item.test(c.name))!; lines.push({ id: `l${++n}`, name: it.name, group: "material", quantity: o.qty, unit: it.unit, unitPriceCents: 1, catalogItemId: it.id } as never); }
+    const db = {
+      company: { modules: { gutters: { enabled: true, unlimited: true, rowVersion: 0, settings: {} } } }, catalog, jobs: [{ id: "j", estimateId: "e" }], jobLines: [], suppliers: [],
+      estimates: [{ id: "e", status: "approved", approval: { optionId: "o" }, doc: { options: [{ id: "o", lines }] } }],
+    };
+    const revisions = of.map((x) => ({ id: `rev${x.id}`, measurementId: x.id, revision: 1, elements: x.els, parts: x.parts, engineVersion: "0.1" }));
+    const order = draftsForJob(db as never, "j", gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: of.flatMap((x) => x.now), revisions }), true).flatMap((g) => g.lines);
+    return Object.fromEntries(order.map((l) => [l.name, `${l.qty} ${l.unit}`]));
+  }
+  const BAND = /Downspout Band/, STRAP = /Downspout Strap/, EXT = /Extension/, made: Ds = {}, band: Ds = { wall: "ds_strap" };
+  it("the house on straps of the coil, the garage on bought bands: the garage's 2 bands are ordered, whichever was measured first", () => {
+    for (const ms of [{ a: { ds: [made] }, b: { ds: [band] } }, { a: { ds: [band] }, b: { ds: [made] } }]) expect([said(job(ms), BAND), said(job(ms), STRAP)]).toEqual([["2×3 Downspout Band · Aluminum: 2 ea"], []]);
+  });
+  it("a measurement of version 16 next to one of 17: the old one's bands are bought as it was signed", () => {
+    expect(said(job({ a: { ds: [made], version: "16" }, b: { ds: [made] } }), BAND)).toEqual(["2×3 Downspout Band · Aluminum: 2 ea"]);
+  });
+  it("an extension of 4 ft and one with no length, in one measurement and in two: one is bought", () => {
+    const cut: Ds = { bottom: { kind: "extension", lengthIn: 48 } }, whole: Ds = { bottom: { kind: "extension" } };
+    for (const ms of [{ a: { ds: [cut, whole] } }, { a: { ds: [cut] }, b: { ds: [whole] } }] as Record<string, M>[]) expect(said(job(ms), EXT).map((s) => s.split(": ")[1])).toEqual(["1 ea"]);
+  });
+  it("8 straps of the coil and 10 bands added by hand: 10; the made ones' quantity changed by hand orders none", () => {
+    const four = { a: { ds: [made, made, made, made] } };
+    expect(said(job(four, [{ item: BAND, qty: "10" }]), BAND)).toEqual(["2×3 Downspout Band · Aluminum: 10 ea"]);
+    expect(said(job(four, [], (l) => { if (/Downspout (Strap|Band)/.test(l.name)) l.quantity = "12"; }), /Downspout (Strap|Band)/)).toEqual([]);
+  });
+  it("the garage has one downspout more after the signature: its bands grow, the house's straps stay out", () => {
+    expect(said(job({ a: { ds: [made] }, b: { ds: [band], now: [band, band] } }), BAND)).toEqual(["2×3 Downspout Band · Aluminum: 4 ea"]);
+  });
+  it("40 ft of micro-mesh guard: the client's line is the order's too", () => {
+    const els = elementsOf({}).map((e: { kind: string; attrs: object }) => (e.kind === "run" ? { ...e, attrs: { ...e.attrs, guard: "micromesh", guardsIn: 480 } } : e)) as never[];
+    const x = papers(els), G = /Guard(?!.*install)/i;
+    expect(said(x.client, /micro-?mesh/i).some((s) => s.endsWith(": 40 ft")), JSON.stringify(x.client)).toBe(true);
+    expect(said(x.order, /micro-?mesh/i).filter((s) => s.endsWith(" ft"))).toEqual(said(x.client, /micro-?mesh/i).filter((s) => s.endsWith(" ft") && G.test(s)));
+  });
+});
+
+describe("unit:gutterCounts5445 — a strap made of the coil: its name, its price, its cost (review of #5470)", () => {
+  const parts = partsOf(elementsOf({})), bandPart = partsOf(elementsOf({ wall: "ds_strap" })).find((p) => p.attrs.part === "ds_strap")!;
+  const strapPart = parts.find((p) => p.key.startsWith("ds_strap_made."))!;
+  const all = listOf(parts).filter((it) => it.attributes?.part !== "ds_strap_made" && it.attributes?.part !== "ds_strap");
+  const item = (p: PartQty, priceCents: number, more: object = {}) => ({ ...missingItems("co", [{ key: matchKey(p), part: p }], [], name)[0]!, priceCents, placeholder: false, costCents: undefined, ...more });
+  const line = (catalog: unknown[], ps = parts) => linesFromParts(ps, catalog as never, name, () => "x").find((l) => /Downspout (Strap|Band)/.test(l.name))!;
+  it("the client reads «Downspout Strap»; a company with a price on the band only sells it by that price — nothing waits for a price", () => {
+    const l = line([...all, item(bandPart, 350)]);
+    expect([l.name, l.unitPriceCents, l.source!.noPrice]).toEqual(["2×3 Downspout Strap · Aluminum", 350, undefined]);
+  });
+  it("its own price is its own, whatever the band costs; a sample one made for it does not take the band's place", () => {
+    expect(line([...all, item(bandPart, 350), item(strapPart, 500)]).unitPriceCents).toBe(500);
+    expect(line([...all, item(bandPart, 350), item(strapPart, 0, { placeholder: true })])).toMatchObject({ name: "2×3 Downspout Strap · Aluminum", unitPriceCents: 350 });
+    expect(line([...all, item(bandPart, 350), item(strapPart, 500)], partsOf(elementsOf({ wall: "ds_strap" }))).unitPriceCents).toBe(350);
+  });
+  it("its cost is an inch of the coil, never the band's; the coil's cost not known — not known", () => {
+    const gutter = all.find((it) => it.attributes?.part === "gutter")!;
+    const cost = (it: object) => [...all.filter((x) => x.id !== gutter.id), it, item(bandPart, 350, { costCents: 190, vendorTaxBps: 0 })];
+    expect(line(cost({ ...gutter, costCents: 240, vendorTaxBps: 0 })).unitCostCents).toBe(20);
+    expect(line(cost({ ...gutter, costCents: undefined })).unitCostCents).toBeUndefined();
+    // one a person typed for the strap itself is his word
+    expect(line([...cost({ ...gutter, costCents: 240, vendorTaxBps: 0 }), item(strapPart, 500, { costCents: 45, vendorTaxBps: 0 })]).unitCostCents).toBe(45);
+  });
+  it("the price list has a row for each: the strap of the coil and the bought band", () => {
+    const rows = materialRows({}).map((r) => name(r.part));
+    expect(rows).toEqual(expect.arrayContaining(["2×3 Downspout Strap · Aluminum", "2×3 Downspout Band · Aluminum"]));
+    // made for a company that has neither: a sample at the band's price of the list, to be set
+    expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [], name)[0]).toMatchObject({ name: "2×3 Downspout Strap · Aluminum", priceCents: 190, placeholder: true });
+    expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [item(bandPart, 350)], name)[0]).toMatchObject({ priceCents: 350 });
+  });
+});
+
+describe("unit:gutterCounts5445 — a draft of version 16 updated: its band is the strap now (review of #5470)", () => {
+  const els = elementsOf({}), v16 = computeGutterParts(toMeasurement(fromElements(els), { method: "cut" }), rulesOfVersion({}, "16")).parts, now = partsOf(els);
+  const catalog = listOf(v16, now);
+  let n = 0;
+  const lines = (ps: PartQty[], v: string) => linesFromParts(ps, catalog, name, () => `u${++n}`, "rev", "m", "2026-12-26T00:00:00Z", v);
+  const straps = <T extends { name: string }>(ls: T[]) => ls.filter((l) => /Downspout (Band|Strap)/.test(l.name));
+  it("a price typed by a person stays with it — one line, not two", () => {
+    const old = lines(v16, "16").map((l) => (/Downspout Band/.test(l.name) ? { ...l, unitPriceCents: 777 } : l));
+    expect(straps(old)).toHaveLength(1);
+    const got = straps(resyncLines(old, lines(now, "17"), undefined, catalog));
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ id: (straps(old)[0] as { id: string }).id, name: "2×3 Downspout Strap · Aluminum", unitPriceCents: 777 });
+  });
+  it("the band a person deleted does not come back as a strap", () => {
+    const band = v16.find((p) => p.attrs.part === "ds_strap")!, strap = now.find((p) => p.attrs.part === "ds_strap_made")!;
+    expect(isDeleted(new Set([matchKey(band)]), matchKey(strap))).toBe(true);
+    expect(isDeleted(new Set([matchKey(strap)]), matchKey(band))).toBe(false);
+  });
+});
+
+describe("unit:gutterCounts5445 — «Gutter fabrication on site» only with the company's price (review of #5470)", () => {
+  const parts = partsOf(elementsOf({})), FAB = "Gutter fabrication on site";
+  const fab = (catalog: ReturnType<typeof listOf>) => linesFromParts(parts, catalog, name, () => "x").filter((l) => l.name === FAB);
+  const full = listOf(parts), none = full.filter((it) => it.attributes?.work !== "fabricate");
+  it("no price — no line, and nothing in the estimate waits for one", () => {
+    expect(fab(none)).toEqual([]);
+    expect(measurementTotal(parts, none).noPrice).toBe(0);
+    expect(fab(full.map((it) => (it.attributes?.work === "fabricate" ? { ...it, placeholder: true } : it)))).toEqual([]);
+  });
+  it("a price — the line, 40 ft of it", () => {
+    expect(fab(full).map((l) => [l.quantity, l.unitPriceCents])).toEqual([["40", 100]]);
+  });
+  it("the draft made without it is not «behind» its drawing, and is when the company has set the price", () => {
+    const els = elementsOf({});
+    const db = (catalog: unknown) => ({ company: { modules: { gutters: { settings: {} } } }, catalog, moduleData: { gutters: { elements: els, measurements: [{ id: "m" }] } } });
+    expect(linesNowOf(db(none) as never, "m").has("ft|work=fabricate")).toBe(false);
+    expect(linesNowOf(db(full) as never, "m").get("ft|work=fabricate")).toBe("40");
   });
 });

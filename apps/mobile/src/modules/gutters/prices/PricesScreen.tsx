@@ -26,7 +26,7 @@ import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow, Screen } from "@/ui/surfaces";
 import { priceRows } from "../priceRows";
-import { bindable, bindItem, findPriced, laborRows, makeItems, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { bindable, bindItem, findPriced, laborRows, makeItems, missingItems, ownStrap, partName, type PriceRow, priceFromOtherDegree } from "../prices";
 import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
 import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
@@ -187,7 +187,8 @@ export default function GutterPricesScreen() {
   const card = (row: PriceRow) => {
     // a part priced only by another degree's elbow (§2.7) is shown missing here: the company prices its own
     // #2227: a coloured part is priced by the one item of every colour (findPriced), as its estimate line is
-    const it = priceFromOtherDegree(catalog, row.part) ? undefined : findPriced(catalog, row.part).it;
+    // #5470: a strap of the coil — its own item, a sample too, though the band's price still serves it
+    const it = ownStrap(catalog, row.part) ?? (priceFromOtherDegree(catalog, row.part) ? undefined : findPriced(catalog, row.part).it);
     const title = keep(it ? it.name : nameOf(row.part));
     const unit = row.part.unit;
     const lead = { icon: row.part.kind === "labor" ? ("wrench" as const) : ("box" as const) };

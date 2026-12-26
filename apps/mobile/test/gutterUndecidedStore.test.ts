@@ -388,7 +388,7 @@ describe("#5314 п.6: the supplier's order", () => {
     const ls = ordered(v());
     const count = (id: string) => ls.filter((l) => l.catalogItemId === id).length;
     // #5445: a strap is made of the coil — in the estimate, never bought
-    const strap = catalog.find((c) => c.attributes?.part === "ds_strap")!.id;
+    const strap = catalog.find((c) => c.attributes?.part === "ds_strap_made")!.id;
     expect([need.has(strap), count(strap)]).toEqual([true, 0]);
     need.delete(strap);
     for (const id of need) expect([id, count(id)]).toEqual([id, 1]);

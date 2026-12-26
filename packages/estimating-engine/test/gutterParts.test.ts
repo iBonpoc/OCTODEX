@@ -415,15 +415,16 @@ describe("П18.7: downspout wall fasteners by wall", () => {
   it("#5457: any wall, any shape — the strap made of the coil, one screw and one anchor each; it is not ordered", () => {
     for (const wall of [undefined, "wood", "stucco", "brick"]) for (const d of [{}, { shape: "round" as const, size: "3" }]) {
       const { parts } = one({}, [{ ...d, wall }]);
-      const strap = parts.find((p) => p.attrs.part === "ds_strap")!;
-      expect([strap.key.split(".")[0], strap.qty, strap.use], `${wall}`).toEqual(["ds_strap_made", "2", "estimate"]);
+      const strap = parts.find((p) => p.attrs.part === "ds_strap_made")!;
+      expect([strap.key.split(".")[0], strap.qty, strap.use, strap.made], `${wall}`).toEqual(["ds_strap_made", "2", "estimate", true]);
       expect([q(parts, "screw.10x15"), q(parts, "anchor.masonry")]).toEqual(["2", "2"]);
     }
   });
-  it("#5457: the Downspout Band and the Brick Hook of a choice are ordered; the band has the made strap's price", () => {
+  it("#5457: the Downspout Band and the Brick Hook of a choice are ordered; the band and the made strap are two items of one size and metal (#5470)", () => {
     const band = one({}, [{ wall: "ds_strap" }]).parts.find((p) => p.attrs.part === "ds_strap")!;
     expect([band.key, band.qty, band.use]).toEqual(["ds_strap.aluminum.rect.3x4", "2", "both"]);
-    expect(band.attrs).toEqual(one({}, [{}]).parts.find((p) => p.attrs.part === "ds_strap")!.attrs);
+    expect(band.made).toBeUndefined();
+    expect({ ...band.attrs, part: "ds_strap_made" }).toEqual(one({}, [{}]).parts.find((p) => p.attrs.part === "ds_strap_made")!.attrs);
     const hook = one({}, [{ wall: "brick_hook" }]).parts;
     expect(hook.find((p) => p.attrs.part === "brick_hook")).toMatchObject({ qty: "2", use: "both" });
     expect(q(hook, "screw.10x15")).toBeUndefined();

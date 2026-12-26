@@ -333,7 +333,7 @@ describe("M7c: правки по ревью", () => {
     expect(toRulesOverride({ wallKitByWall: { rect: { wood: "sickle_hook" } } }).wallKitByWall).toBeUndefined();
     const old: Drawing = { runs: [L.runs[0]!], downspouts: [{ ...DEFAULT_DS_ATTRS, id: "d", runId: "a", atIn: 10 }] };
     const parts = computeGutterParts(toMeasurement(old), toRulesOverride({ wallKitByWall: { rect: { wood: "sickle_hook" } } })).parts;
-    expect(parts.some((x) => x.attrs.part === "ds_strap")).toBe(true);
+    expect(parts.some((x) => x.attrs.part === "ds_strap_made")).toBe(true);
     expect(wallOf("rect", undefined).kit).toBe("ds_strap_made");
   });
   it("№3: переход — только в меньший размер своей формы", () => {

@@ -37,7 +37,7 @@ const partsOf = (d: ReturnType<typeof drawing>, over: Record<string, unknown> = 
   computeGutterParts(toMeasurement(d as never, { method: readRules(undefined).corner }), { ...toRulesOverride(undefined), ...over }).parts;
 const estimate = (lines: readonly ModuleLine[], status: Estimate["status"] = "draft"): Estimate =>
   ({ id: "e1", status, doc: { options: [{ id: "o1", name: "O", lines: lines as unknown as CustomLine[] }], settings: { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } } } as EstimateDoc }) as unknown as Estimate;
-const db = (d: ReturnType<typeof drawing>, e: Estimate) => ({ estimates: [e], moduleData: { gutters: { measurements: [{ id: M, status: "ready" }], elements: toElements(d as never, M) } } }) as never;
+const db = (d: ReturnType<typeof drawing>, e: Estimate) => ({ estimates: [e], catalog: [], moduleData: { gutters: { measurements: [{ id: M, status: "ready" }], elements: toElements(d as never, M) } } }) as never;
 const m = { id: M, status: "ready" as const, leadId: "l", propertyId: null };
 
 describe("the money of a downspout bent on site (Д1, Д6, Р4; rule 8 — the core's totals, in cents)", () => {

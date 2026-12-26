@@ -5,7 +5,7 @@
  */
 import { computeGutterParts } from "@octo/estimating-engine";
 import { dsOpen, runOpen } from "./canvas/undecided";
-import { linesFromParts, type DrawingCount } from "./estimate";
+import { linesOfAll, type DrawingCount } from "./estimate";
 import { toMeasurement, type Drawing } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
 
@@ -19,7 +19,7 @@ export function countOfDrawing(d: Drawing, settings: unknown, over: Parameters<t
     const runs = d.runs.filter((r) => !off.has(r.id));
     if (!runs.length) return new Map();
     const rest = { ...d, runs, downspouts: d.downspouts.filter((x) => !off.has(x.id) && !off.has(x.runId)) };
-    const lines = linesFromParts(computeGutterParts(toMeasurement(rest, { method }), over).parts, [], () => "", () => "");
+    const lines = linesOfAll(computeGutterParts(toMeasurement(rest, { method }), over).parts, [], () => "", () => "");
     return new Map(lines.map((l) => [l.source!.key, l.source!.qty]));
   };
   return {

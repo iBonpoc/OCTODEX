@@ -25,13 +25,13 @@ exports.run = async (h) => {
   await tid("gset-use-dsJoin").waitFor({ timeout: 8000 });
   await tid("gset-use-dsJoin").scrollIntoViewIfNeeded();
   h.expect(/Саморезы/.test(await setShown(p, "gset-use-dsJoin")), "screws by default");
-  h.expect(/20/.test(await tid("gset-use-dsScrewsPerDs").innerText()), "20 a downspout by default");
+  // #5470: «Саморезов на downspout» is no row any more — the screws are counted by the joints (#5445)
+  h.expect((await p.getByTestId("gset-use-dsScrewsPerDs").count()) === 0, "no count of screws a downspout");
   h.expect((await tid("gset-use-joinInEstimate").getByRole("switch").getAttribute("aria-checked")) === "true", "in the estimate by default");
   await h.shot("join");
 
   await setPick(p, "gset-use-dsJoin", "rivet"); // «Заклёпки»
   await waitFor(async () => (await use()).dsJoin === "rivet", "«Заклёпки» kept");
-  await waitFor(async () => (await p.getByTestId("gset-use-dsScrewsPerDs").locator("visible=true").count()) === 0, "no screw count on rivets");
   await tid("gset-use-joinInEstimate").getByRole("switch").click();
   await waitFor(async () => (await use()).joinInEstimate === false, "«в смете» off kept");
 };

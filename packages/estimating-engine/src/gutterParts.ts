@@ -523,6 +523,9 @@ export interface PartQty {
   why?: PartWhy;
   /** the gutter stock line (coil or sections): its inches by where they come from — drawn, corner allowances, reserve (§2.12) */
   coilBreakdown?: CoilBreakdown;
+  /** #5457: the crew makes it of what is bought by the foot (a strap of the coil, a cut of the pipe for an extension): the client pays for the piece, the
+   *  supplier's order never has it. Any other part of the estimate alone (a guard by the foot) is no piece made */
+  made?: true;
 }
 
 /** the closed list of reasons (spec 33-gutters-consumption §2.13: a new rule is a row there first) */
@@ -642,8 +645,10 @@ function kitPart(p: KitPart, ctx: KitCtx, rules: Pick<GutterRules, "woodScrew" |
     ...(p.bySize && ctx.gutter ? { profile: ctx.gutter.profile, size: ctx.gutter.size, metal: metalOf(ctx.gutter.material) } : {}),
     ...(p.byDs && ctx.ds ? { shape: ctx.ds.shape, size: ctx.ds.size, metal: metalOf(ctx.ds.material) } : {}),
   };
-  const key = [p.made ? `${p.part}_made` : p.part, ...Object.keys(attrs).sort().map((k) => seg(attrs[k]!))].join(".");
-  return { key, attrs: { part: p.part, ...attrs } };
+  // #5470: a piece made on site is another item of the price list than the bought one — a name, a price and a cost of its own
+  const part = p.made ? `${p.part}_made` : p.part;
+  const key = [part, ...Object.keys(attrs).sort().map((k) => seg(attrs[k]!))].join(".");
+  return { key, attrs: { part, ...attrs } };
 }
 
 /** a rate, not a count: the same on every addition (a «per…», a spacing, a length of a piece) — never summed */
@@ -1023,7 +1028,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
         else strips.set(key, { attrs, inches, straps, perStrapIn: per });
         continue;
       }
-      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use, kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
+      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use, kind: "material", attrs, ...(p.made ? { made: true as const } : {}) }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
     }
   };
 
@@ -1289,7 +1294,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     // with no length is in no stick, so it stays a piece of the order. Its kind is the downspout's: in the order, never in the price
     if (b.kind === "extension" && rules.counts17) {
       const kind = ds.dsStyle ? `.${ds.dsStyle}` : "";
-      acc.add({ key: `bottom.extension.${ds.shape}.${ds.size}${kind}${bc}${ext > 0 ? "" : ".nolen"}`, section: "ds_bottom", unit: "ea", use: ext > 0 ? "estimate" : "both", kind: "material", attrs: { part: b.kind, ...bAttrs }, ...(ds.dsStyle ? { orderAttrs: { dsStyle: ds.dsStyle } } : {}) }, 1);
+      acc.add({ key: `bottom.extension.${ds.shape}.${ds.size}${kind}${bc}${ext > 0 ? "" : ".nolen"}`, section: "ds_bottom", unit: "ea", use: ext > 0 ? "estimate" : "both", kind: "material", attrs: { part: b.kind, ...bAttrs }, ...(ext > 0 ? { made: true as const } : {}), ...(ds.dsStyle ? { orderAttrs: { dsStyle: ds.dsStyle } } : {}) }, 1);
       count("bottoms", 1);
     } else if (b.kind === "extension" || b.kind === "splash_block" || b.kind === "flex") {
       acc.add({ key: `bottom.${b.kind}.${ds.shape}.${ds.size}${bc}`, section: "ds_bottom", unit: "ea", use: "both", kind: "material", attrs: { part: b.kind, ...bAttrs } }, 1);

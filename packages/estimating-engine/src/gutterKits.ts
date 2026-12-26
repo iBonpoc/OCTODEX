@@ -24,7 +24,7 @@ export interface KitPart {
   stripInBySize?: Record<string, number>;
   /** default "purchase"; the visible part of a kit is "both" */
   use?: PartUse;
-  /** #5457: made on site of the coil — a part of its own (`<part>_made`) with the price of the bought one, and never ordered */
+  /** #5457: made on site of the coil — a part of its own (`<part>_made`), never ordered */
   made?: boolean;
 }
 

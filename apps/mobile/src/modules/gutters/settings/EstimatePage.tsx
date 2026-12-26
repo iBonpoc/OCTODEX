@@ -6,7 +6,7 @@ import { HelpTitle } from "@/features/CompanyMarkupField";
 import { T } from "@/ui/primitives";
 import { SelectField } from "@/ui/selectField";
 import { Card, SectionTitle } from "@/ui/surfaces";
-import { RULE_NUMS, USE_NUMS } from "../settings";
+import { RULE_NUMS } from "../settings";
 import { k, SettingsPage, Step, Switch, useGutterSettings, v2, Warned } from "./useGutterSettings";
 
 export default function EstimateSettingsPage() {
@@ -26,10 +26,8 @@ export default function EstimateSettingsPage() {
         <Warned at="gset-use-dsJoin">
           <SelectField label={t(k("u.dsJoin"))} testID="gset-use-dsJoin" items={(["rivet", "screw"] as const).map((x) => ({ key: x, label: t(k(`u.join.${x}`)) }))} value={use.dsJoin} onChange={(x) => put("gset-use-dsJoin", ["use", "dsJoin"], x)} />
         </Warned>
-        {/* #4334 (the founder 13.12): on screws — how many a downspout takes */}
-        {use.dsJoin === "screw" ? (
-          <Step id="gset-use-dsScrewsPerDs" label={t(k("u.dsScrewsPerDs"))} value={use.dsScrewsPerDs} range={USE_NUMS.dsScrewsPerDs} onChange={(v) => put("gset-use-dsScrewsPerDs", ["use", "dsScrewsPerDs"], v)} />
-        ) : null}
+        {/* #5470: «Саморезов на downspout» is no row any more — the screws are counted by the joints (#5445); the number a company saved stays in its data
+            and counts what it signed before version 17 */}
         {/* #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»): only the supplier's order
             changes — the client's estimate has the splash guard as a piece with its price either way */}
         <Warned at="gset-rule-splashCoil">
