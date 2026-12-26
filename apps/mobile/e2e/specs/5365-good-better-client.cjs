@@ -36,7 +36,7 @@ exports.run = async (h) => {
   const addOn = async (name, price) => {
     await require("../estimateLine.cjs").press(h, "new");
     const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-    await tid(`est-name-${id}`).locator("input").fill(name);
+    await tid(`est-name-${id}`).locator("textarea").fill(name);
     await tid(`est-price-${id}`).locator("input").fill(String(price));
     await tid(`est-optional-toggle-${id}`).getByRole("switch").click();
     await line.fold(h);

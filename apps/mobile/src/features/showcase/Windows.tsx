@@ -11,6 +11,7 @@ import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { useConfirm } from "@/ui/confirmDialog";
 import { askCameraAccess } from "@/features/cameraAccess";
+import { PhotoSourceSheet } from "@/features/PhotoSourceSheet";
 import { showDocument } from "@/ui/docViewStore";
 import { docDay, docMoney, docPageLabel, esc } from "@/features/docPdf";
 import { block, keyBlock, sheetPage } from "@/features/docSheet";
@@ -74,6 +75,7 @@ export function WindowsSection() {
   const [asked, setAsked] = useState(0);
   const [selfOpen, setSelfOpen] = useState(false); // the owner closes it by itself, from outside (a timer, a result): the person's close that is under way must not ask after it
   const [selfAsked, setSelfAsked] = useState(0);
+  const [photoSource, setPhotoSource] = useState(false); // #5473
   const [selfDone, setSelfDone] = useState(0);
   const chainC = useHeldSheet(open === "chainC" ? "c" : null); // a sheet mounted by the owner's condition: it goes out led, and starts fresh // how many times the stubborn sheet was asked to close
   const s = SECTIONS.find((x) => x.id === "windows")!;
@@ -184,6 +186,11 @@ export function WindowsSection() {
         {/* #4186 (DS А12 «Разрешения», З26): the one sheet for «no access to the camera» — as the phone shows it */}
         <View testID="showcase-camera-access">
           <Button label={t("cam4186.title")} icon="camera" variant="secondary" onPress={() => void askCameraAccess()} />
+        </View>
+        {/* #5473 (DS А12): the phone's sheet of a photo — the camera or the gallery */}
+        <View testID="showcase-photo-source">
+          <Button label={t("c5473.ds")} icon="image" variant="secondary" onPress={() => setPhotoSource(true)} />
+          <PhotoSourceSheet visible={photoSource} onClose={() => setPhotoSource(false)} onPick={() => setPhotoSource(false)} />
         </View>
         {/* #4821 (DS Б11 «Просмотр документа»): a document on the web — the sheet first, «Печать / PDF» only by a press inside */}
         <View testID="showcase-doc-view">

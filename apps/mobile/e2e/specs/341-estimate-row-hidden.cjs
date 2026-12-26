@@ -3,7 +3,7 @@
  * by testID:
  * - a visible line at $0 carries «Нет цены» (a soft warning; «Сохранить» still works);
  * - hidden at $0 with a cost: «Скрыто от клиента», the dashed frame, the name pale; on the right — «расход $X» for the owner
- *   (who sees costs), $0 for the tech; the open row says «Сумма $0 · ваш расход $X»;
+ *   (who sees costs), $0 for the tech; the open row says $0 and «расход $X» in its head;
  * - a price typed in shows the line again: no «Скрыто», no «расход», no «Нет цены»;
  * - «На выбор клиента»: the mark on the folded row («по желанию клиента» in its second line, v2), «на выбор клиента, в итог не входит» in the open one.
  */
@@ -18,7 +18,7 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${id}"] input`).first().fill("Haul-away (тестовые)");
+  await vis(`[data-testid="est-name-${id}"] textarea`).first().fill("Haul-away (тестовые)");
   await vis(`[data-testid="est-qty-${id}"] input`).first().fill("2");
   await vis(`[data-testid="est-price-${id}"] input`).first().fill("0");
   await vis(`[data-testid="est-cost-${id}"] input`).first().fill("140");
@@ -35,7 +35,7 @@ exports.run = async (h) => {
   await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId(`est-hide-${id}`).count()) === 0, "the open hidden line has no switch «Скрыть от клиента» (#2424)");
   await h.shot("open-hidden");
-  h.expect(/ваш расход \$280\.00/.test(await tid(`est-figures-${id}`).innerText()), "the open hidden row: «Сумма $0.00 · ваш расход $280.00»");
+  h.expect(/расход \$280\.00/.test(await tid(`est-spend-${id}`).innerText()) && /\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()), "the open hidden row: «расход $280.00» and $0.00 in its head");
   await line.fold(h);
   await tid(`est-hidden-${id}`).waitFor({ timeout: 3000 });
   h.expect(/Скрыто от клиента/.test(await tid(`est-hidden-${id}`).innerText()), "«Скрыто от клиента»");
@@ -53,8 +53,9 @@ exports.run = async (h) => {
   h.expect(/\$0\.00\b/.test(right) && (await count(`[data-testid="est-spend-${id}"]`)) === 0, `the tech: $0, no «расход» (${right})`);
   // open for the tech: «Сумма $0», no «ваш расход»
   await tid(`est-line-${id}`).click();
-  const techFig = await tid(`est-figures-${id}`).innerText();
-  h.expect(/\$0\.00\b/.test(techFig) && !/расход/.test(techFig), `the tech's open hidden row: no «ваш расход» (${techFig})`);
+  await tid(`est-collapse-${id}`).waitFor({ timeout: 3000 });
+  const techRow = await tid(`est-line-${id}`).innerText();
+  h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()) && !/расход/.test(techRow), `the tech's open hidden row: no «расход» (${techRow})`);
   await line.fold(h);
   await h.seed("octo.role.v1", "director");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");

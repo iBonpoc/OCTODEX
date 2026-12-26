@@ -4,10 +4,10 @@ import { peekView, type Band } from "../canvas/sidePeek";
 import type { View } from "../canvas/scene";
 import type { P } from "../geometry";
 
-export function usePeek({ side, band, view, setView, size, turn, touched, free = false }: { side: { a: P; b: P } | null; band: Band | null; view: View | null; setView: (f: (v: View | null) => View | null) => void; size: { w: number; h: number }; turn: number; touched: MutableRefObject<boolean>; /** the canvas is used meanwhile: a view the person moved is theirs, it is not put back */ free?: boolean }) {
+export function usePeek({ side, band, view, setView, size, turn, touched, free = false, near = false }: { side: { a: P; b: P } | null; band: Band | null; view: View | null; setView: (f: (v: View | null) => View | null) => void; size: { w: number; h: number }; turn: number; touched: MutableRefObject<boolean>; /** the canvas is used meanwhile: a view the person moved is theirs, it is not put back */ free?: boolean; /** the side is brought nearer too, not only in sight (`peekView`) */ near?: boolean }) {
   const base = useRef<{ v: View; touched: boolean } | null>(null);
   const put = useRef<View | null>(null);
-  const key = side && band ? JSON.stringify([side, band, size, turn]) : null;
+  const key = side && band ? JSON.stringify([side, band, size, turn, near]) : null;
   useEffect(() => {
     if (!side) {
       const b = base.current;
@@ -19,7 +19,7 @@ export function usePeek({ side, band, view, setView, size, turn, touched, free =
     if (!band || !view || size.w <= 0) return;
     base.current ??= { v: view, touched: touched.current };
     touched.current = true; // the canvas does not fit itself under the window
-    const next = peekView(base.current.v, side, band, size, turn);
+    const next = peekView(base.current.v, side, band, size, turn, near);
     put.current = next;
     setView(() => next);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by the side and the free band, not by the view it sets

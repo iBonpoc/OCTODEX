@@ -6,7 +6,7 @@
  *  - the first point stands: touched on it — it is moved; anywhere else — the second point under the finger; a stroke that ends ON the first
  *    point is the line between it and the stroke's start.
  */
-import { size } from "@octo/design-tokens";
+import { drawing, size } from "@octo/design-tokens";
 import type { P } from "../geometry";
 
 /** the way after which a touch is a stroke, not a point being put right: two fingers' widths */
@@ -15,6 +15,14 @@ export const STROKE_PX = 2 * size.hitMin;
 export interface Aim { a: P; b: P | null }
 
 const far = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+
+/** the line between two aims, px of the screen, as a path: from ring to ring — the measured points and their dots stay open; the rings meet — none */
+export function aimLine(a: readonly [number, number], b: readonly [number, number]): string | null {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), R = drawing.aim / 2;
+  if (!(L > 2 * R)) return null;
+  const x = ((b[0] - a[0]) / L) * R, y = ((b[1] - a[1]) / L) * R;
+  return `M${a[0] + x} ${a[1] + y}L${b[0] - x} ${b[1] - y}`;
+}
 
 /** `down` → `now` — the touch, `held` — it stood still first (a long press); `px` — how many units of the points are one pixel */
 export function aimAt(first: P | null, down: P, now: P, held: boolean, px: number): Aim {

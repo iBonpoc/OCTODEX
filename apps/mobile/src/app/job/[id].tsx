@@ -32,7 +32,6 @@ import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
 import { enRouteSms, filterJobHistory, jobHistory, jobPhotoTarget, nextOpenVisit, type JobHistoryFilter, type JobPhotoTarget } from "@/features/jobHistory";
 import { usePhotoPick } from "@/features/usePhotoPick";
-import type { PickedPhoto } from "@/data/photoShrink";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
@@ -128,19 +127,21 @@ export default function JobScreen() {
   const toastShown = useToastShown();
   // #4140: «＋ → Фото до/после» takes the shot here — into the visit the rule chose (a ref: the hook is set up before the job is known)
   const shotTo = useRef<Extract<JobPhotoTarget, { to: "camera" }> | null>(null);
-  const shotSaid = (what: string, undo: ReturnType<typeof store.addPhoto>, prep?: true) => {
+  const shotSaid = (what: string, undo: ReturnType<typeof store.addPhoto>, batch?: boolean, prep?: true) => {
+    if (batch) return undo;
     const v = shotTo.current && store.db.visits.find((x) => x.id === shotTo.current!.visitId);
     toast.show(store.online ? (prep ? t("photoUp.prep.toast") : t("ph4140.added", { what, date: v ? day(v.start) : "" })) : t("offline.queued"), undo);
+    return undo;
   };
   const shotWhat = () => t(shotTo.current?.kind === "after" ? "visit.photosAfter" : shotTo.current?.kind === "during" ? "c4185.photosDuring" : "visit.photosBefore");
-  const takeShot = usePhotoPick(
-    (uri, small) => {
+  const { pick: takeShot, sheet: shotSheet } = usePhotoPick(
+    (uri, small, batch) => {
       const to = shotTo.current;
-      if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, uri && small ? { uri, small } : uri));
+      if (to) return shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, uri && small ? { uri, small } : uri), batch);
     },
-    (got: Extract<PickedPhoto, { preparing: unknown }>) => {
+    (got, batch) => {
       const to = shotTo.current;
-      if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, got), true);
+      if (to) return shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, got), batch, true);
     },
   );
   // the note may not come (taken back by «Вернуть», the server's answer late): the wait ends in a minute — no sheet out of place
@@ -412,7 +413,7 @@ export default function JobScreen() {
     if (k === "photo") {
       if (photoTarget.to === "camera") {
         shotTo.current = photoTarget;
-        return void takeShot();
+        return takeShot();
       }
       return photoTarget.to === "visit" ? openVisit(photoTarget.visitId) : open("files");
     }
@@ -903,6 +904,7 @@ export default function JobScreen() {
   return (
     <>
       {dialog}
+      {shotSheet}
       {enRoute.sheet}
       <ObjectScreen<JobSectionKey>
         testID="job-screen"

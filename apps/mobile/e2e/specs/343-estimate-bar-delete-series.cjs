@@ -44,7 +44,7 @@ exports.run = async (h) => {
   // the field's frame (the bordered box around the text), not the text itself
   const frame = (loc) => loc.evaluate((el) => el.parentElement.getBoundingClientRect().height);
   const h0 = await frame(desc);
-  const name = await frame(vis(`[data-testid="est-name-${a}"] input`).first());
+  const name = await frame(vis(`[data-testid="est-name-${a}"] textarea`).first());
   h.expect(Math.abs(h0 - name) < 1, `the empty description is one line, as the name field (${h0} vs ${name})`);
   await desc.fill("Line one\nLine two\nLine three");
   await p.waitForFunction((id) => {
@@ -58,7 +58,7 @@ exports.run = async (h) => {
     return el && Math.abs(el.parentElement.getBoundingClientRect().height - hh) < 1;
   }, [a, name], { timeout: 3000 });
   await desc.fill("Cleaned and flushed");
-  await vis(`[data-testid="est-name-${a}"] input`).first().fill("Gutter clean (тестовые)");
+  await vis(`[data-testid="est-name-${a}"] textarea`).first().fill("Gutter clean (тестовые)");
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("10");
   await h.shot("desc");
   await line.fold(h);

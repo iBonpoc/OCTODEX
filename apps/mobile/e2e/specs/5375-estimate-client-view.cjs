@@ -18,13 +18,13 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${a}"] input`).first().fill("Gutter clean (тестовые)");
+  await vis(`[data-testid="est-name-${a}"] textarea`).first().fill("Gutter clean (тестовые)");
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("100");
   await vis(`[data-testid="est-cost-${a}"] input`).first().fill("40");
   await line.fold(h);
   await require("../estimateLine.cjs").press(h, "new");
   const b = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${b}"] input`).first().fill("Haul-away (тестовые)");
+  await vis(`[data-testid="est-name-${b}"] textarea`).first().fill("Haul-away (тестовые)");
   await vis(`[data-testid="est-price-${b}"] input`).first().fill("0");
   await vis(`[data-testid="est-cost-${b}"] input`).first().fill("30");
   await line.menu(h, b);
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await line.fold(h);
   await require("../estimateLine.cjs").press(h, "new");
   const c = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${c}"] input`).first().fill("Trim (тестовые)");
+  await vis(`[data-testid="est-name-${c}"] textarea`).first().fill("Trim (тестовые)");
   await line.fold(h);
   await p.getByTestId("ue-title").locator("visible=true").first().locator("input").fill("Gutter clean (тестовые)");
   const before = await stored();

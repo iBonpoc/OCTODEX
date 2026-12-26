@@ -30,11 +30,11 @@ exports.run = async (h) => {
 
   // something typed in the estimate first: a line
   await require("../estimateLine.cjs").press(h, "new");
-  const nameBox = vis('[data-testid^="est-name-"]').first().locator("input");
+  const nameBox = vis('[data-testid^="est-name-"]').first().locator("textarea");
   await nameBox.waitFor({ timeout: 3000 });
   await nameBox.fill("Gutter 551");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("10");
-  const typed = async () => p.evaluate(() => document.body.innerText.includes("Gutter 551") || [...document.querySelectorAll("input")].some((i) => i.value === "Gutter 551"));
+  const typed = async () => p.evaluate(() => document.body.innerText.includes("Gutter 551") || [...document.querySelectorAll("input, textarea")].some((i) => i.value === "Gutter 551"));
 
   // С2: «Новый клиент» → back from the empty form: the same estimate, nothing lost, no client picked
   await tid("est-client-card").click();
