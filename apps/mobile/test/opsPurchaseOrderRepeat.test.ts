@@ -51,11 +51,11 @@ const from = (table: string) => {
       if (kind === "upsert") {
         for (const l of body as Row[]) {
           const cur = db.lines.find((x) => x.id === l.id);
-          if (cur) save(cur, l);
-          else db.lines.push({ received_qty: 0, deleted_at: null, ...l });
+          if (cur) save(cur, { ...l, row_version: Number(cur.row_version) + 1 });
+          else db.lines.push({ received_qty: 0, deleted_at: null, row_version: 1, ...l });
         }
       }
-      if (kind === "update") db.lines.filter(match).forEach((l) => save(l, body as Row));
+      if (kind === "update") db.lines.filter(match).forEach((l) => save(l, { ...(body as Row), row_version: Number(l.row_version) + 1 }));
       return ok(db.lines.filter(match).map((l) => ({ ...l })));
     }
     if (kind === "upsert") db.costs.push(...(body as Row[]));
@@ -350,8 +350,16 @@ describe("unit:opsPurchaseOrderRepeat — #5257", () => {
         reads += 1;
         if (reads === nth) void unsendRpc(3);
       };
-      const edit = { ...saveOp({ ...sent, note: "stale (test)", rowVersion: 4 }), of: "sent" } as Op;
+      const edit = { ...saveOp({ ...sent, note: "stale (test)", rowVersion: 4, lines: [{ ...line, qty: "9" }, { ...line, id: "l-2", position: 1 }] }), of: "sent" } as Op;
       expect((await refusal(send([edit], "u-2")))?.hint).toBe("po_unsent");
+      expect(db.order).toMatchObject(isDraft);
+      // the draft's lines too
+      expect(db.lines.filter((l) => !l.deleted_at)).toMatchObject([{ id: "l-1", qty: 2 }]);
+    });
+    it("С3: a stale cancel of the sent order does not cancel the draft (red before)", async () => {
+      await send([saveOp(draft), first, unsend]);
+      const cancel = { ...saveOp({ ...sent, status: "cancelled", rowVersion: 4 }), of: "sent" } as Op;
+      expect((await refusal(send([cancel], "u-2")))?.hint).toBe("po_unsent");
       expect(db.order).toMatchObject(isDraft);
     });
   });

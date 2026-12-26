@@ -2615,7 +2615,7 @@ export function StoreProvider({
         return { ...d, purchaseOrders: list.some((x) => x.id === o.id) ? list.map((x) => (x.id === o.id ? o : x)) : [o, ...list] };
       },
       {
-        k: "po.save", order: o, removedLineIds, ...(send ? { send } : prev?.status === "sent" && o.status === "sent" ? { of: "sent" as const } : {}),
+        k: "po.save", order: o, removedLineIds, ...(send ? { send } : prev?.status === "sent" && o.status !== "draft" ? { of: "sent" as const } : {}),
         // #5318: the app's own change of a draft — only what it changed, only over what it was counted from
         ...(auto && prev ? { auto: draftChangeOf(auto.jobId, prev, o, auto.after) } : {}),
       },
@@ -4479,10 +4479,12 @@ export function StoreProvider({
         // and another phone's is here now
         const wasDraft = !!prev && form.status === "draft" && prev.status !== "draft";
         const otherSending = prev?.status === "sent" && form.status === "sent" && !!prev.sentAt && !!form.sentAt && Date.parse(prev.sentAt) !== Date.parse(form.sentAt);
-        if (prev && (wasDraft || otherSending || isUnreadOrder(prev))) {
+        // #5411: opened on a sent order, and the sending is taken back meanwhile: the save would send the draft
+        const takenBack = prev?.status === "draft" && form.status === "sent";
+        if (prev && (wasDraft || takenBack || otherSending || isUnreadOrder(prev))) {
           const op: PoOp = { k: "po.save", order: form, removedLineIds: [] };
           if (isUnreadOrder(prev)) refuseUnread(prev, op);
-          else refuseOrder(prev, op, otherSending ? "po_sent_twice" : prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving");
+          else refuseOrder(prev, op, takenBack ? "po_unsent" : otherSending ? "po_sent_twice" : prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving");
           // «Отправить» saves and sends in one tap: its PDF would be of this form
           staleForm.current = form.id;
           queueMicrotask(() => { staleForm.current = null; });

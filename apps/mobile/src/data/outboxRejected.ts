@@ -434,7 +434,7 @@ export function overCard(was: RejectedOp | undefined, rej: RejectedOp): Rejected
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
-  const replaced = (x: RejectedOp) => x.id === rej.id || (isOrderCard(rej) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
+  const replaced = (x: RejectedOp) => x.id === rej.id || ((!!rej.orderEdit || !!rej.orderUndone) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
   return [...list.filter((x) => !replaced(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {

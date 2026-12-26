@@ -768,7 +768,20 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     valueOf(r).savePurchaseOrder({ ...one(r, PO2), note: "x" });
     valueOf(r).sendPurchaseOrder(PO2);
     await drain();
-    expect(server.sends.map((x) => x.op.of)).toEqual(["sent", undefined, undefined]);
+    valueOf(r).cancelPurchaseOrder(PO1);
+    await drain();
+    expect(server.sends.map((x) => x.op.of)).toEqual(["sent", undefined, undefined, "sent"]);
+  }, 60000);
+  it.each([false, true])("#5411 С3: the form was opened on the sent order, the sending is taken back on another phone: «Сохранить» / «Отправить» (%s) do not send it; a card (red before)", async (andSend) => {
+    const r = await signedIn({ purchaseOrders: [byB()] });
+    const form = { ...one(r), note: "typed" };
+    await readNow(r, { purchaseOrders: [{ ...draftOf(PO1), rowVersion: 6 }] });
+    valueOf(r).savePurchaseOrder(form);
+    if (andSend) expect(valueOf(r).sendPurchaseOrder(PO1)).toBeNull();
+    await settle();
+    expect(one(r)).toMatchObject({ status: "draft", rowVersion: 6 });
+    expect(queued()).toEqual([]);
+    expect(cards(r)).toMatchObject([{ reason: "po_unsent", orderEdit: { note: "typed" } }]);
   }, 60000);
   it("#5411, #5379: the materials of the job after «Вернуть» are as before the sending: the same draft, nothing is ordered twice", async () => {
     const r = await signedIn();

@@ -89,7 +89,7 @@ export type Op =
   // #5318: `auto` — the app brought a draft to the job's need, nobody saved the order: only `lines` (changed or new) and the lines taken out go,
   // each only over what the phone saw (`seen`); the order changed on the server meanwhile — nothing goes, the phone reads and counts again.
   // `after` — what another draft must hold before this one is cancelled. `send` — the order went to the supplier: its PDF is made of these lines
-  // #5411: `of: "sent"` — an edit of an order sent already: on a server where it is a draft again it is refused, never a sending
+  // #5411: `of: "sent"` — an edit (or a cancel) of an order sent already: on a server where it is a draft again it is refused, never a sending
   | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto; send?: true; of?: "sent" }
   // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
   // one taken back, or older ones the new one takes the place of (their items were merged)
@@ -2291,15 +2291,15 @@ const isOrderClosed = (e: unknown) => ["po_receiving", "po_cancelled"].includes(
 
 /** lines put in a draft that was sent meanwhile: the sending writes all of its lines again (sendOrder), so one still as it was put in came
  *  after the PDF — it is not in it and goes out */
-async function takeBackLines(ids: string[], at: PoOnServer | null, c: string) {
-  if (at?.row.status !== "sent" || !at.lines.some((l) => ids.includes(String(l.id)) && Number(l.row_version) === 1)) return;
+async function takeBackLines(ids: string[], at: PoOnServer | null, c: string, status = "sent") {
+  if (at?.row.status !== status || !at.lines.some((l) => ids.includes(String(l.id)) && Number(l.row_version) === 1)) return;
   await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", ids).eq("company_id", c).eq("row_version", 1));
 }
 
 /** the lines written over what was read (`over` — the rows as they were), in an order that turned out to be sent: what the supplier got stands
  *  there again. Only a line nobody wrote since */
-async function putBackLines(over: PoOnServer["lines"][number][], at: PoOnServer | null, c: string) {
-  if (at?.row.status !== "sent") return;
+async function putBackLines(over: PoOnServer["lines"][number][], at: PoOnServer | null, c: string, status = "sent") {
+  if (at?.row.status !== status) return;
   const COLUMNS = ["position", "catalog_item_id", "name", "supplier_sku", "note", "bom_qty", "qty", "unit", "check_pack", ...PO_LINE_SNAPSHOT, "deleted_at"];
   for (const was of over) {
     const row = Object.fromEntries(COLUMNS.filter((k) => k in was).map((k) => [k, was[k]]));
@@ -2538,10 +2538,18 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   const { id: _id, company_id: _c, ...patch } = row;
   const write = () => supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c);
   /** over whatever is there — #5411: but an edit of a sent order never over a draft (taken back a moment ago): it would send it */
-  const writeOver = async () => {
+  const writeOver = async (before?: Awaited<ReturnType<typeof orderOnServer>>) => {
     if (op.of !== "sent") return run(write());
     const { data } = await read(write().neq("status", "draft").select("id"));
-    if (!data?.length) throw new PermanentError("the order is a draft again", 400, "P0001", "po_unsent");
+    if (data?.length) return;
+    if (before) {
+      // its lines went first, into that draft: they are as they were
+      const at = await orderOnServer(o.id, c);
+      const known = [...before.lines, ...before.gone];
+      await takeBackLines(o.lines.map((l) => l.id).filter((id) => !known.some((l) => l.id === id)), at, c, "draft");
+      await putBackLines(known.filter((l) => o.lines.some((x) => x.id === l.id) || op.removedLineIds.includes(String(l.id))), at, c, "draft");
+    }
+    throw new PermanentError("the order is a draft again", 400, "P0001", "po_unsent");
   };
   const writeLines = async () => {
     // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
@@ -2560,7 +2568,7 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   // marking that waits is refused as stale. The server has this save already (or this phone's later one), or the very
   // same order: only the costs go, they do not touch the version
   const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
-  let now: PoOnServer | null = null;
+  let now: Awaited<ReturnType<typeof orderOnServer>> = null;
   if (o.status === "draft") return saveDraft(op, c, userId, later, isThere);
   // #5318: a cancel made on a draft (it was never sent here): only while it is one there — an order another phone sent is not cancelled by it.
   // Cancelled there already (this very cancel, its answer lost, too) — done. A sent order cancelled knowingly goes below, as before
@@ -2597,7 +2605,7 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
       if (data?.length) return;
       // someone was between the two requests: the first try of this very save, or another phone
       const after = await orderOnServer(o.id, c);
-      if (!after || !isThere(after)) await writeOver();
+      if (!after || !isThere(after)) await writeOver(now);
       return;
     }
     if (now && isThere(now)) return writeCosts();

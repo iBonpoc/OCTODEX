@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { isOrderSaveRefused, REJECT_REASONS, rejectReasonOf, rejectedOf } from "../src/data/outboxRejected";
+import { isOrderSaveRefused, keepRejected, REJECT_REASONS, rejectReasonOf, rejectedOf, type RejectedOp } from "../src/data/outboxRejected";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import { buildAttention, rejectedHint, rejectedLabel } from "../src/features/attention";
 import { makeSeed } from "../src/data/seed";
@@ -161,6 +161,11 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       .toMatchObject({ labelKey: "co.rej.declineTitle", reason: "change_order_locked" });
     for (const key of ["co.rej.sendTitle", "co.rej.revokeTitle", "co.rej.declineTitle"])
       for (const dict of [ru, en, es] as Record<string, string>[]) expect(dict[key], key).toMatch(/\S/);
+  });
+  it("#5411: «Вернуть» refused: its card stays beside the earlier one with what was typed", () => {
+    const typed = { id: "po-a", kind: "po.save", what: "change", href: "/purchase-order/po1", reason: "po_unsent", error: "", at: new Date(NOW).toISOString(), orderEdit: { note: "Gate", lines: [] } } as unknown as RejectedOp;
+    const back = { ...typed, id: "po-b", kind: "po.unsend", reason: "po_unsend_stale", orderEdit: undefined } as RejectedOp;
+    expect(keepRejected([typed], back, NOW).map((x) => x.id)).toEqual(["po-a", "po-b"]);
   });
   it("#5318: the order was sent from another phone first: a card of the sending, with what this one had, and no prices; no words of the server", () => {
     const order = { id: "po1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", note: "Gate", lines: [{ id: "l", position: 0, name: "Box", qty: "7", unit: "ea", receivedQty: "0", checkPack: false, costCents: 77 }] };
