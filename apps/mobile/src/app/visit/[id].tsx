@@ -639,7 +639,11 @@ export default function VisitScreen() {
                       <T v="caption" tone="mut">
                         {[t("jc5475.sum", { price: t(p.revenueCents !== job.amountCents ? "jc5475.priceNoTax" : "jc5475.price"), v: money(p.revenueCents), c: costWords(p, t, money) }), ...(p.planned ? [] : [t("job.laborNote")])].join(" ")}
                       </T>
-                      {missing ? <StatusNote tone="warn">{missing}</StatusNote> : null}
+                      {missing ? (
+                        <StatusNote tone="warn" testID="visit-cost-missing" action={{ label: t("jc5475.add"), onPress: () => router.push(`/expense/new?jobId=${job.id}`), testID: "visit-cost-missing-add" }}>
+                          {missing}
+                        </StatusNote>
+                      ) : null}
                     </View>
                   );
                 })()
