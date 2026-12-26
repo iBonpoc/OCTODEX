@@ -28,7 +28,7 @@ describe("link rights (#4266)", () => {
     expect(src).not.toMatch(/canManageLink\(/);
     expect(src.match(/canManageLinkAs\(/g)?.length).toBe(3);
   });
-  it("the job: the direction and «Прибыль сейчас» are the office's — never the technician's (lead, #4266)", () => {
+  it("the job: the direction and «Ожидаемая прибыль» are the office's — never the technician's (lead, #4266)", () => {
     expect(canChangeJobCategory("tech")).toBe(false);
     for (const r of ["director", "dispatcher", "sales"] as const) expect(canChangeJobCategory(r)).toBe(true);
     expect(canSeeProfit("tech")).toBe(false);

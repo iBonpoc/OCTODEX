@@ -1258,6 +1258,8 @@ export interface ChangeOrderLine {
   /** #5318: the price-list item it is of and the unit its quantity is in — the job needs that much more of it (jobNeedChanges.ts); `out` —
    *  taken out of the job. Never on the client's page (it gets the printed keys only) */
   item?: { id: ID; unit: string; out?: true };
+  /** #5475: what kind of cost it is — the same three as an estimate's lines. Absent in old data. Never on the client's page (as `item`) */
+  group?: LineGroup;
 }
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
 

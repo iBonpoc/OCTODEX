@@ -16,8 +16,9 @@ import { rhythm, space, size } from "@octo/design-tokens";
 import { useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
 import { seeCosts } from "@/features/access";
+import { CostUnknownNote } from "@/features/job/CostUnknownNote";
 import { jobProfit } from "@/features/job/jobProfit";
-import { costWords, missingWords, profitWords } from "@/features/job/profitWords";
+import { costWords, profitWords } from "@/features/job/profitWords";
 import { canEditExpense } from "@/features/expenseEdit";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
@@ -625,7 +626,6 @@ export default function VisitScreen() {
               ? (() => {
                   const p = jobProfit(db, job.id);
                   if (!p) return null;
-                  const missing = missingWords(p, t);
                   return (
                     <View style={{ gap: space[1] }}>
                       <RowView style={{ justifyContent: "space-between" }}>
@@ -637,13 +637,9 @@ export default function VisitScreen() {
                         </T>
                       </RowView>
                       <T v="caption" tone="mut">
-                        {[t("jc5475.sum", { price: t(p.revenueCents !== job.amountCents ? "jc5475.priceNoTax" : "jc5475.price"), v: money(p.revenueCents), c: costWords(p, t, money) }), ...(p.planned ? [] : [t("job.laborNote")])].join(" ")}
+                        {[t("jc5475.sum", { price: t(p.revenueCents !== job.amountCents ? "jc5475.priceNoTax" : "jc5475.price"), v: money(p.revenueCents), c: costWords(p, t, money) }), ...(p.estimated ? [] : [t("job.laborNote")])].join(" ")}
                       </T>
-                      {missing ? (
-                        <StatusNote tone="warn" testID="visit-cost-missing" action={{ label: t("jc5475.add"), onPress: () => router.push(`/expense/new?jobId=${job.id}`), testID: "visit-cost-missing-add" }}>
-                          {missing}
-                        </StatusNote>
-                      ) : null}
+                      <CostUnknownNote p={p} testID="visit-cost-missing" />
                     </View>
                   );
                 })()

@@ -227,6 +227,10 @@ export const coHeadsOf = (rows: Row[]): Map<string, SignedHead> => {
   }
   return out;
 };
+const coItemOf = (x: unknown): Pick<ChangeOrder["lines"][number], "item"> => {
+  const i = x as Row | null | undefined;
+  return i && typeof i.id === "string" && typeof i.unit === "string" ? { item: { id: i.id, unit: i.unit, ...(i.out === true ? { out: true as const } : {}) } } : {};
+};
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs); `sigs` — #3828 */
 export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map(), heads: Map<string, SignedHead> = new Map()): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
@@ -240,6 +244,9 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
       ...(l.taxable === true ? { taxable: true } : {}), ...(l.isOptional === true ? { isOptional: true, selected: l.selected === true } : {}),
       ...(l.clientVisible === false ? { clientVisible: false } : {}),
       ...(costOf.has(s(l.id)) ? { unitCostCents: costOf.get(s(l.id))! } : {}),
+      // #5475: what it is of and its kind of cost — the server keeps them in the document; lost here, the job's profit was wrong after a reload
+      ...coItemOf(l.item),
+      ...(l.group === "material" || l.group === "labor" || l.group === "service" ? { group: l.group } : {}),
     })),
     amountCents: n(r.amount_cents), taxCents: n(r.tax_cents),
     status: (["draft", "sent", "approved", "declined"].includes(s(r.status)) ? s(r.status) : "draft") as ChangeOrder["status"],

@@ -12,7 +12,7 @@ import { findJob } from "@/data/jobs";
 import type { Estimate, Visit } from "@/data/types";
 import { estimateRow, visitRow, type RowWords } from "@/features/recordRows";
 import { jobProfit } from "@/features/job/jobProfit";
-import { profitWords } from "@/features/job/profitWords";
+import { profitTitle, profitWords } from "@/features/job/profitWords";
 import { JobMoneyCard } from "@/features/job/JobMoneyCard";
 import { seeCosts } from "@/features/access";
 import { jobSectionKeys, jobSectionOf, jobShortLine, type JobSectionKey } from "@/features/job/sections";
@@ -684,7 +684,7 @@ export default function JobScreen() {
       {coSection}
       {showMoney && showProfit ? (
         <ListGroup separate testID="job-facts">
-          <GroupRow testID="job-profit" title={t("proto.job.profitNow")} value={profitWords(pr, t, moneyWhole)} chevron onPress={() => open("money")} />
+          <GroupRow testID="job-profit" title={t(profitTitle(j.status === "done"))} value={profitWords(pr, t, moneyWhole)} chevron onPress={() => open("money")} />
         </ListGroup>
       ) : null}
       {j.description ? (
@@ -798,9 +798,9 @@ export default function JobScreen() {
               ))}
             </ListGroup>
           ) : null}
-          {showProfit ? <JobMoneyCard p={pr} taxed={pr.revenueCents !== j.amountCents} onAddExpense={addExpense} /> : null}
         </View>
       ) : null}
+      {showProfit ? <JobMoneyCard p={pr} taxed={pr.revenueCents !== j.amountCents} done={j.status === "done"} /> : null}
     </>
   );
 

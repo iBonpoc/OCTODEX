@@ -20,7 +20,7 @@ export interface PlanLine {
   /** an add-on counts only when taken */
   optional?: boolean;
   selected?: boolean;
-  /** taken out of the job by a change order: its cost comes off */
+  /** work taken off the job that can not be told by the lines: how much of the costs goes with it is not known */
   removed?: boolean;
   /** its cost is a sample, not a real one: it counts as not known */
   sample?: boolean;
@@ -33,7 +33,13 @@ export interface CostPlan {
   service: number;
   /** the lines that count, and those of them whose cost is not known (they are in no sum: never a silent $0) */
   counted: number;
-  missing: { id: string; name: string }[];
+  missing: CostGap[];
+}
+export interface CostGap {
+  id: string;
+  name: string;
+  /** what was taken off, not what was added: the costs are lower than counted, not higher */
+  removed?: true;
 }
 
 export function costPlan(lines: readonly PlanLine[]): CostPlan {
@@ -49,14 +55,17 @@ export function costPlan(lines: readonly PlanLine[]): CostPlan {
       // not a number: the line counts, its cost is not known
     }
     if (qty !== null && Number(qty) === 0) continue;
+    if (l.removed) {
+      out.missing.push({ id: l.id, name: l.name.trim(), removed: true });
+      continue;
+    }
     out.counted += 1;
-    const unknown = l.removed ? l.unitCostCents === undefined : costUnknown({ ...l, unit: "" });
+    const unknown = costUnknown({ ...l, unit: "" });
     if (qty === null || !Number.isFinite(Number(qty)) || unknown || l.sample) {
       out.missing.push({ id: l.id, name: l.name.trim() });
       continue;
     }
-    const cost = lineCost({ name: l.name, quantity: qty, unitPriceCents: 0, unitCostCents: l.unitCostCents ?? 0 });
-    out[l.group] += l.removed ? -cost : cost;
+    out[l.group] += lineCost({ name: l.name, quantity: qty, unitPriceCents: 0, unitCostCents: l.unitCostCents ?? 0 });
   }
   return out;
 }
@@ -85,16 +94,17 @@ export interface JobProfit {
   /** the client's price without the client's tax */
   revenueCents: number;
   costCents: number;
-  /** with `missing` it is only known not to be higher */
   profitCents: number;
+  /** what `profitCents` is: a cost not known — not more than it; a cost taken off not known — not less; both — about */
+  sure: "exact" | "atMost" | "atLeast" | "about";
   /** % of the price, one decimal; null — no price, or a cost is not known */
   marginPct: string | null;
   /** the parts with money in them */
   parts: CostPart[];
-  /** false — no estimate to count by: only what was written down */
+  /** false — neither an estimate nor a change order to count by: only what was written down */
   planned: boolean;
   counted: number;
-  missing: { id: string; name: string }[];
+  missing: CostGap[];
   /** nothing at all is known of the costs: no line's cost and no expense — a profit would be the whole price */
   blank: boolean;
 }
@@ -113,7 +123,7 @@ function larger(plan: number, spent: number): Pick<CostPart, "cents" | "from" | 
   };
 }
 
-/** `plan` null — the job has no estimate: the expenses alone, as they are */
+/** `plan` null — nothing was agreed line by line: the expenses alone, as they are */
 export function jobProfitOf(revenueCents: number, plan: CostPlan | null, spent: JobSpent): JobProfit {
   const parts: CostPart[] = [];
   if (plan) {
@@ -127,16 +137,18 @@ export function jobProfitOf(revenueCents: number, plan: CostPlan | null, spent: 
   }
   const costCents = parts.reduce((s, p) => s + p.cents, 0);
   const missing = plan?.missing ?? [];
-  const known = (plan?.counted ?? 0) - missing.length;
+  const added = missing.filter((x) => !x.removed).length;
+  const known = (plan?.counted ?? 0) - added;
   return {
     revenueCents,
     costCents,
     profitCents: revenueCents - costCents,
+    sure: !missing.length ? "exact" : added === missing.length ? "atMost" : added ? "about" : "atLeast",
     marginPct: missing.length ? null : marginPctOf(revenueCents, costCents),
     parts: parts.filter((p) => p.cents !== 0),
     planned: !!plan,
     counted: plan?.counted ?? 0,
     missing,
-    blank: missing.length > 0 && known === 0 && spent.material === 0 && spent.service === 0 && spent.extra === 0,
+    blank: added > 0 && known === 0 && spent.material === 0 && spent.service === 0 && spent.extra === 0,
   };
 }

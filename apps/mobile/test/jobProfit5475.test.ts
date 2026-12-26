@@ -3,11 +3,18 @@
  * tax, the costs of the signed estimate and of the approved change orders at once, the receipts never twice. The same as the estimate's own
  * profit to the cent. Before: the price WITH tax less the receipts alone ($11,025 on a $10,000 job that costs $6,000).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 import { optionProfit, type CustomLine, type CustomOption, type CustomSettings, type TaxSettings } from "@octo/estimating-engine";
 import { jobProfit } from "@/features/job/jobProfit";
-import { costWords, fromWords, missingWords, partWords, profitWords } from "@/features/job/profitWords";
-import { summarize, optionTotals, withAddons } from "@/features/estimateDoc";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { changeOrderFromRow } from "@/cloud/repo";
+import "@/modules/gutters";
+import { testPriceCents } from "@/modules/gutters/prices";
+import { toChangeOrderLine } from "@/features/changeOrder/changeOrderSheetRule";
+import { costWords, fromWords, missingWords, partWords, profitTitle, profitWords, ruleWords } from "@/features/job/profitWords";
+import { newLine, summarize, optionTotals, withAddons } from "@/features/estimateDoc";
 import { changeOrderCount } from "@/data/changeOrders";
 import type { ChangeOrder, ChangeOrderLine, DB, EstimateDoc, Expense, ExpenseCategory } from "@/data/types";
 import { tFor } from "@/i18n/translate";
@@ -106,15 +113,94 @@ describe("change orders", () => {
     const bare = CO([{ id: "w", name: "Lift work", quantity: "1", unitPriceCents: 20000, unitCostCents: 8000, taxable: true }]);
     expect(of({ changeOrders: [bare] }).parts.find((x) => x.key === "labor")!.cents).toBe(158000);
   });
-  it("a minus: the price goes down and its cost with it — its own, else the estimate's of the same item", () => {
-    const out = (over: Partial<ChangeOrderLine>) => CO([{ id: "o", name: "Pipe", quantity: "0.5", unitPriceCents: -600000, taxable: true, item: { id: "it-pipe", unit: "ea", out: true }, ...over }]);
-    expect(of({ changeOrders: [out({ unitCostCents: 400000 })] })).toMatchObject({ revenueCents: 700000, costCents: 400000, profitCents: 300000, missing: [] });
-    expect(of({ changeOrders: [out({})] })).toMatchObject({ costCents: 400000, missing: [] });
-    expect(of({ changeOrders: [out({ item: { id: "it-lift", unit: "ea", out: true } })] }).missing).toHaveLength(1);
-  });
-  it("a discount given later costs nothing; a draft and a declined one do not count", () => {
-    expect(of({ changeOrders: [CO([{ id: "d", name: "Sorry for the delay", quantity: "1", unitPriceCents: -10000 }])] })).toMatchObject({ profitCents: 390000, missing: [] });
+  it("a draft and a declined one do not count", () => {
     expect(of({ changeOrders: [{ ...more, status: "draft" }, { ...more, id: "z", status: "declined" }] }).costCents).toBe(600000);
+  });
+  it("no estimate: the cost of an approved change order still counts (red before: $11,000 · 100%)", () => {
+    const p = of({ doc: null, changeOrders: [{ ...more, lines: [{ ...more.lines[0]!, quantity: "1", unitPriceCents: 100000, unitCostCents: 60000 }], amountCents: 100000, taxCents: 0 }] });
+    expect([p.revenueCents, p.costCents, p.profitCents, p.estimated]).toEqual([1100000, 60000, 1040000, false]);
+    expect([fromWords(p, t), partWords(p.parts[0]!, p, t, usd).label]).toEqual(["по изменениям заказа", "Материалы"]);
+    expect(ruleWords(p, t)).toMatch(/^Это расходы из одобренных изменений\./);
+  });
+});
+
+/** a line as the real sheet makes it: «＋ Новая позиция» / «Убрать из работ» — a typed line, no price-list item */
+const typed = (over: Partial<CustomLine>, remove = false) => toChangeOrderLine(newLine("service", over), true, remove);
+/** the order as another phone reads it: the server keeps the document without costs, the costs aside */
+const reloaded = (c: ChangeOrder): ChangeOrder =>
+  changeOrderFromRow(
+    { id: c.id, job_id: c.jobId, status: c.status, amount_cents: c.amountCents, tax_cents: c.taxCents, doc: { lines: JSON.parse(JSON.stringify(c.lines.map(({ unitCostCents: _, ...l }) => l))) } },
+    c.lines.filter((l) => l.unitCostCents !== undefined).map((l) => ({ change_order_id: c.id, line_id: l.id, unit_cost_cents: l.unitCostCents })),
+  );
+const both = (name: string, run: (as: (c: ChangeOrder) => ChangeOrder) => void) => {
+  it(name, () => run((c) => c));
+  it(`${name} — after a reload from the server`, () => run(reloaded));
+};
+
+describe("«Убрать из работ»: the line's cost goes with it", () => {
+  const VANITY = L("Custom vanity", "material", 200000, 120000);
+  const doc = (...more: CustomLine[]) => ({ options: [O([...LINES, ...more])], settings: S() });
+  both("the whole line, typed by its name (red before: $2,800 · 28%)", (as) => {
+    const p = of({ doc: doc(VANITY), changeOrders: [as(CO([typed({ name: " custom  Vanity", quantity: "1", unitPriceCents: 200000 }, true)]))] });
+    expect([p.revenueCents, p.costCents, p.profitCents, p.marginPct, p.sure]).toEqual([1000000, 600000, 400000, "40.0", "exact"]);
+  });
+  both("a part of it at the same price: that part of the cost", (as) => {
+    const p = of({ doc: doc(L("Tile", "material", 10000, 6000, { quantity: "20", unit: "ea" })), changeOrders: [as(CO([typed({ name: "Tile", quantity: "5", unitPriceCents: 10000 }, true)]))] });
+    expect([p.costCents, p.profitCents, p.sure]).toEqual([600000 + 90000, 400000 + 60000, "exact"]);
+  });
+  it("the whole sum as «1 × $2,000» of a line «20 × $100»: the whole line", () => {
+    expect(of({ doc: doc(L("Tile", "material", 10000, 6000, { quantity: "20" })), changeOrders: [CO([typed({ name: "Tile", unitPriceCents: 200000 }, true)])] })).toMatchObject({ profitCents: 400000, sure: "exact" });
+  });
+  it("from the price list: by the item, whatever the price now", () => {
+    const l = toChangeOrderLine(newLine("material", { name: "Pipe", quantity: "0.5", unitPriceCents: 650000, unitCostCents: 999999, catalogItemId: "it-pipe" }), true, true);
+    expect(of({ changeOrders: [CO([l])] })).toMatchObject({ costCents: 400000, sure: "exact" });
+  });
+  it("a line an earlier change order added goes too; taken off twice — only once, then not known", () => {
+    const added = CO([typed({ name: "Shelf", unitPriceCents: 50000, unitCostCents: 30000 })]);
+    const off = CO([typed({ name: "Shelf", unitPriceCents: 50000 }, true)]);
+    expect(of({ changeOrders: [off, added] })).toMatchObject({ costCents: 600000, sure: "exact" });
+    expect(of({ changeOrders: [added, off, CO([typed({ name: "Shelf", unitPriceCents: 50000 }, true)])] }).sure).toBe("atLeast");
+  });
+  it("no such line, another sum (it may be a discount), two lines of different costs, more than there is — not exact, never a guess", () => {
+    const sure = (l: Partial<CustomLine>, ...lines: CustomLine[]) => {
+      const p = of({ doc: doc(...lines), changeOrders: [CO([typed(l, true)])] });
+      return [p.sure, p.costCents - lines.reduce((x, y) => x + y.unitCostCents! * Number(y.quantity), 0), p.marginPct];
+    };
+    const no = ["atLeast", 600000, null];
+    expect(sure({ name: "Sorry for the delay", unitPriceCents: 10000 })).toEqual(no);
+    expect(sure({ name: "Custom vanity", unitPriceCents: 50000 }, VANITY)).toEqual(no);
+    expect(sure({ name: "Custom vanity", unitPriceCents: 200000 }, VANITY, { ...VANITY, id: "v2", unitCostCents: 90000 })).toEqual(no);
+    expect(sure({ name: "Custom vanity", quantity: "2", unitPriceCents: 200000 }, VANITY)).toEqual(no);
+  });
+  it("the words turn round: «не меньше»", () => {
+    const p = of({ changeOrders: [CO([typed({ name: "Sorry for the delay", unitPriceCents: 10000 }, true)])] });
+    expect([profitWords(p, t, usd), costWords(p, t, usd)]).toEqual(["не меньше $3900", "не больше $6000"]);
+    expect(missingWords(p, t)).toBe("Не знаем, сколько расходов ушло вместе с убранным: Sorry for the delay. Прибыль может быть больше показанной.");
+  });
+  it("a line with no cost taken off whole: nothing is unknown any more; a part of it — still «не больше»", () => {
+    const rail = L("Railing", "labor", 100000, undefined, { quantity: "2" });
+    const off = (quantity: string) => of({ doc: doc(rail), changeOrders: [CO([typed({ name: "Railing", quantity, unitPriceCents: 100000 }, true)])] });
+    expect(off("2")).toMatchObject({ profitCents: 400000, sure: "exact", counted: 3, missing: [] });
+    expect([off("1").sure, off("1").missing.length]).toEqual(["atMost", 1]);
+  });
+  it("one unknown added and one unknown taken off — «примерно»", () => {
+    const p = of({ doc: doc(L("Railing", "labor", 100000, undefined)), changeOrders: [CO([typed({ name: "Sorry", unitPriceCents: 10000 }, true)])] });
+    expect([p.sure, profitWords(p, t, usd)]).toEqual(["about", "примерно $4900"]);
+  });
+});
+
+describe("the kind of cost is kept with the line", () => {
+  both("+$1,000 / $600 of a renamed material, receipts $4,600 → $4,400 (red before: $3,800)", (as) => {
+    const l = toChangeOrderLine(newLine("material", { name: "Extra run for the garage", quantity: "1", unitPriceCents: 100000, unitCostCents: 60000, catalogItemId: "it-pipe" }), true);
+    expect(of({ changeOrders: [as(CO([l]))], expenses: [X(460000)] }).profitCents).toBe(440000);
+  });
+  both("a typed line of labor", (as) => {
+    const c = CO([toChangeOrderLine(newLine("labor", { name: "Night shift", unitPriceCents: 20000, unitCostCents: 8000 }), true)]);
+    expect(of({ changeOrders: [as(c)] }).parts.find((x) => x.key === "labor")!.cents).toBe(158000);
+  });
+  it("the item comes back whole", () => {
+    const c = CO([toChangeOrderLine(newLine("material", { name: "P", quantity: "1", unitPriceCents: 1, catalogItemId: "it-pipe" }), true, true)]);
+    expect(reloaded(c).lines[0]).toMatchObject({ item: { id: "it-pipe", unit: "ea", out: true }, group: "material" });
   });
 });
 
@@ -123,14 +209,19 @@ describe("a cost nobody wrote is said, never $0", () => {
   it("no margin, «до», the line by name", () => {
     const p = of({ doc: { options: [O(lines)], settings: S() } });
     expect([p.profitCents, p.marginPct, p.counted, p.missing.map((x) => x.name)]).toEqual([500000, null, 4, ["Railing"]]);
-    expect([profitWords(p, t, usd), costWords(p, t, usd)]).toEqual(["до $5000", "от $6000"]);
-    expect(missingWords(p, t)).toBe("Без себестоимости 1 из 4: Railing. Прибыль может быть меньше.");
+    expect([profitWords(p, t, usd), costWords(p, t, usd)]).toEqual(["не больше $5000", "не меньше $6000"]);
+    expect(missingWords(p, t)).toBe("Не знаем себестоимость: Railing (1 из 4). Прибыль будет меньше показанной.");
   });
-  it("a sample price of a material is not its cost; one a person set is", () => {
-    const src = { module: "gutters", key: "k", priceCents: 600000, testPrice: true as const };
-    const doc = (l: Partial<CustomLine>) => ({ options: [O([L("pipe", "material", 600000, 400000, { source: src, ...l }), LINES[1]!])], settings: S() });
-    expect(of({ doc: doc({}) }).missing.map((x) => x.name)).toEqual(["pipe"]);
-    expect(of({ doc: doc({ unitPriceCents: 650000 }) }).missing).toEqual([]);
+  it("a sample SELLING price does not cancel a cost a person wrote (red before)", () => {
+    const source = { module: "gutters", key: "k", priceCents: 600000, testPrice: true as const };
+    const p = of({ doc: { options: [O([L("pipe", "material", 600000, 400000, { source }), LINES[1]!])], settings: S() } });
+    expect([p.missing, p.costCents]).toEqual([[], 550000]);
+  });
+  it("a cost the module made up is not ours", () => {
+    const source = { module: "gutters", key: "k", section: "gutter", priceCents: 600000, testPrice: true as const };
+    const item = { id: "it-pipe", kind: "material", name: "Pipe", unit: "ft", placeholder: true, attributes: { part: "gutter" } };
+    const p = of({ catalog: [item], doc: { options: [O([L("pipe", "material", 600000, testPriceCents({ section: "gutter", unit: "ft" }), { unit: "ft", source, catalogItemId: "it-pipe" }), LINES[1]!])], settings: S() } });
+    expect(p.missing.map((x) => x.name)).toEqual(["pipe"]);
   });
   it("the signed option is not in the document: every line is said, none guessed", () => {
     const p = of({ optionId: "gone" });
@@ -138,7 +229,7 @@ describe("a cost nobody wrote is said, never $0", () => {
   });
   it("four and more: two by name and how many more", () => {
     const p = of({ doc: { options: [O(["a", "b", "c", "d"].map((x) => L(x, "labor", 1000, undefined)))], settings: S() } });
-    expect(missingWords(p, t)).toContain("a, b и ещё 2.");
+    expect(missingWords(p, t)).toContain("a, b и ещё 2 (4 из 4).");
   });
 });
 
@@ -147,10 +238,22 @@ describe("the words", () => {
     expect(profitWords(of(), t, usd)).toBe("$4000 · 40%");
     expect([of(), of({ expenses: [X(500000)] }), of({ doc: null, expenses: [X(100)] })].map((x) => fromWords(x, t))).toEqual(["по смете", "по смете и по чекам", "по чекам"]);
     const p = of({ expenses: [X(320000), X(60000, "other")] });
-    expect(p.parts.map((x) => partWords(x, t, usd))).toEqual([
-      { label: "Материалы · по смете", value: "$4000 · чеков на $3200" },
-      { label: "Работа · по смете", value: "$1500" },
-      { label: "Остальное · по чекам", value: "$600 · в смете $500" },
+    expect(p.parts.map((x) => partWords(x, p, t, usd))).toEqual([
+      { label: "Материалы", value: "$4000 · по чекам пока $3200" },
+      { label: "Работа", value: "$1500" },
+      { label: "Услуги и прочее · по чекам", value: "$600 · в смете $500" },
     ]);
+    expect(ruleWords(p, t)).toBe("Это расходы из сметы и одобренных изменений. Чеки заменяют их, только если вышло дороже.");
+    expect(ruleWords(of({ expenses: [X(100, "fuel")] }), t)).toContain("Бензин и инструмент прибавляются.");
+    expect([t(profitTitle(false)), t(profitTitle(true))]).toEqual(["Ожидаемая прибыль", "Прибыль"]);
+  });
+});
+
+describe("who sees it", () => {
+  const src = (f: string) => readFileSync(join(__dirname, "..", "src", "app", f, "[id].tsx"), "utf8");
+  it("the visit counts the profit only for who sees the profit AND the costs", () => {
+    const calls = [...src("visit").matchAll(/jobProfit\(db, /g)];
+    expect(calls).toHaveLength(1);
+    expect(src("visit").slice(0, calls[0]!.index)).toMatch(/\{job && canSeeProfit\(store\.role\) && seeCosts\(db, store\.role, store\.mode\)\s+\? \(\(\) => \{\s+const p = $/);
   });
 });

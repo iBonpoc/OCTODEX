@@ -4,7 +4,7 @@
  * A) «JOB-0001» over the name (the client is «‹» — else after the number), the tail of the name and «N выездов · имя» under it with
  *    «Наряд»; the sum's card «Осталось получить · Смета · Оплачено», a tap opens «Деньги»; «⌄» — a sheet «Контакты и адрес»;
  * B) five tabs «Обзор · Выезды · Деньги · Файлы · История», a count only on «Выезды», all seen whole at 390;
- * C) «Обзор» — «Доступ», «Впереди» (every visit to do, detailed rows), «Прибыль сейчас» → «Деньги»;
+ * C) «Обзор» — «Доступ», «Впереди» (every visit to do, detailed rows), «Ожидаемая прибыль» → «Деньги»;
  * D) «Деньги» — the estimate, the invoices, «＋ Расход по чеку», «＋ Заказ»; «Выставлено · оплачено», «Ещё не выставлено»;
  * E) an old `?tab=` opens the new place;
  * F) the technician: no sums of the job, no estimate, «Деньги» — only «К оплате» and his invoices.
@@ -245,7 +245,7 @@ async function review(h, { db, tid, vis, p, w }) {
   h.expect((await h.db()).invoices.filter((i) => i.jobId === "j1").length === before2 + 1, `${w}: one invoice`);
   await restore();
 
-  // #5208 3 → #5475: «Всего расходов» is a line of the sum «цена − расходы = прибыль», always there: a small receipt is a part of the estimate's
+  // #5208 3 → #5475: «Расходы на работу» is a line of the sum «цена − расходы = прибыль», always there: a small receipt is a part of the estimate's
   // materials ($1,104 of j1), the fuel is on top ($24)
   await patch((d) => {
     const x = { id: "e5208", jobId: "j1", memberId: d.me, category: "materials", vendor: "ABC Supply", amountCents: 1600, at: new Date().toISOString() };

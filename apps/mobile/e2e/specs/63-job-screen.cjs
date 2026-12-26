@@ -2,7 +2,7 @@
  * Wave 3a → the «Объект» template (LAYOUT-RULES §3, #2350): «Работа JOB-0001», the head, one next step, the sections' line
  * «Обзор · Выезды · Деньги · Файлы · История» (#5105).
  * - the main step goes by the next open visit (Начать выезд → the visit, its reason «Ближайший выезд» under it; the rest in «⋯»);
- * - the office sees «Прибыль сейчас» on «Обзор» and the expenses on «Деньги»; the technician's «Деньги» is «К оплате» and his invoices;
+ * - the office sees «Ожидаемая прибыль» on «Обзор» and the expenses on «Деньги»; the technician's «Деньги» is «К оплате» and his invoices;
  * - «История»: a note added in the field shows under «Заметки», not under «Звонки».
  */
 const { atMinute, todayKey } = require("../companyTime.cjs");

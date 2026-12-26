@@ -22,9 +22,9 @@ describe("costPlan — the known costs by kind", () => {
     expect(p.missing.map((x) => x.name)).toEqual(["Pipe", "Clip", "Work"]);
     expect([p.material, p.labor, p.service, p.counted]).toEqual([0, 0, 0, 5]);
   });
-  it("taken out of the job: its cost comes off to the cent; not known — said", () => {
-    expect(costPlan([L("material", 333, { quantity: "2.5" }), L("material", 333, { quantity: "2.5", removed: true, unitPriceCents: -100 })]).material).toBe(0);
-    expect(costPlan([L("material", undefined, { removed: true, unitPriceCents: -100 })]).missing).toHaveLength(1);
+  it("work taken off that no line tells: it does not count as a line, its cost is said not known", () => {
+    const p = costPlan([L("material", 300), L("service", undefined, { name: "Off", removed: true, unitPriceCents: -100 })]);
+    expect([p.material, p.counted, p.missing]).toEqual([300, 1, [{ id: p.missing[0]!.id, name: "Off", removed: true }]]);
   });
 });
 
@@ -62,6 +62,12 @@ describe("jobProfitOf — the estimate and the receipts are one purchase", () =>
     const none = plan({ material: 0, labor: 0, service: 0, counted: 1, missing });
     expect(jobProfitOf(1000000, none, spent()).blank).toBe(true);
     expect(jobProfitOf(1000000, none, spent({ material: 100 })).blank).toBe(false);
+  });
+  it("which way the number can be wrong: added — not more, taken off — not less, both — about", () => {
+    const a = { id: "a", name: "A" };
+    const off = { id: "b", name: "B", removed: true as const };
+    const sure = (missing: CostPlan["missing"]) => jobProfitOf(1000000, plan({ missing }), spent()).sure;
+    expect([sure([]), sure([a]), sure([off]), sure([a, off])]).toEqual(["exact", "atMost", "atLeast", "about"]);
   });
   it("a loss; no price — no margin", () => {
     expect(jobProfitOf(500000, plan(), spent())).toMatchObject({ profitCents: -100000, marginPct: "-20.0" });

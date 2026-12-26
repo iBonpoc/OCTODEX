@@ -5,7 +5,8 @@
  * B) the costs open in place: materials, labor, other and where each is from; the three add up;
  * C) an expense written through the form: under the estimate's materials nothing changes and the card says it; over them — the receipts;
  * D) an approved change order adds its cost at once;
- * E) a line with no cost: «до», no %, the line by name and «Внести расход» → the form of this job;
+ * E) a line with no cost: «не больше», no %, the line by name; a finished job — «Прибыль», not «Ожидаемая»;
+ * I) «Убрать из работ» through the real sheet takes the line's cost off;
  * F) a job with no estimate — what is written down; G) the technician sees none of it; H) EN and ES words.
  */
 const { settle } = require("../settle.cjs");
@@ -44,21 +45,21 @@ exports.run = async (h) => {
   // A)
   await money();
   await says("job-money-price", /Цена без налога.*\$10,000/, "the price without the client's tax");
-  await says("job-expenses-total", /Всего расходов.*\$6,000/, "the estimate's costs with no receipt");
-  await says("job-money-left", /Прибыль.*\$4,000(\.00)? · 40%/, "the profit");
+  await says("job-expenses-total", /Расходы на работу.*по смете.*\$6,000/, "the estimate's costs with no receipt");
+  await says("job-money-left", /Ожидаемая прибыль.*\$4,000 · 40%/, "the profit");
   h.expect((await vis("job-cost-missing").count()) === 0, `${w}: every cost known — no warning`);
   await h.go("/job/j5509");
   await tid("job-profit").waitFor({ timeout: 8000 });
-  await says("job-profit", "$4,000 · 40%", "«Обзор» says the same");
+  await says("job-profit", /Ожидаемая прибыль.*\$4,000 · 40%/, "«Обзор» says the same");
 
   // B)
   await money();
   h.expect((await vis("job-cost-material").count()) === 0, `${w}: the parts are folded`);
-  const openCosts = async () => { await tid("job-expenses-total").getByText("Всего расходов").click(); await tid("job-cost-labor").waitFor({ timeout: 4000 }); };
+  const openCosts = async () => { await tid("job-expenses-total").getByText("Расходы на работу").click(); await tid("job-cost-labor").waitFor({ timeout: 4000 }); };
   await openCosts();
-  await says("job-cost-material", /Материалы · по смете.*\$4,000/, "materials by the estimate");
-  await says("job-cost-labor", /Работа · по смете.*\$1,500/, "labor by the estimate");
-  await says("job-cost-other", /Остальное · по смете.*\$500/, "the rest by the estimate");
+  await says("job-cost-material", /^Материалы \$4,000$/, "materials by the estimate");
+  await says("job-cost-labor", /^Работа \$1,500$/, "labor by the estimate");
+  await says("job-cost-other", /^Услуги и прочее \$500$/, "the rest by the estimate");
   await shot("5509-open");
 
   // C) through the form
@@ -75,7 +76,7 @@ exports.run = async (h) => {
   await money();
   await says("job-money-left", "$4,000", "a receipt under the estimate is a part of it — the profit stays");
   await openCosts();
-  await says("job-cost-material", /\$4,000.*чеков на \$3,200/, "what the receipts say is said");
+  await says("job-cost-material", /\$4,000 · по чекам пока \$3,200/, "what the receipts say is said");
   await spend("1100");
   await money();
   await says("job-money-left", /\$3,700(\.00)? · 37%/, "the receipts over the estimate — the real cost");
@@ -98,16 +99,20 @@ exports.run = async (h) => {
     delete e.doc.options[0].lines[1].unitCostCents;
   });
   await money();
-  await says("job-money-left", /до \$5,600/, "a cost not known — «до»");
+  await says("job-money-left", /не больше \$5,600/, "a cost not known — «не больше»");
   h.expect(!/%/.test(await text("job-money-left")), `${w}: and no percent`);
-  await says("job-expenses-total", /от \$5,400/, "the costs are «от»");
-  await says("job-cost-missing", /Без себестоимости 1 из 4: Demolition and installation\./, "the line by name");
+  await says("job-expenses-total", /не меньше \$5,400/, "the costs are «не меньше»");
+  await says("job-cost-missing", /Не знаем себестоимость: Demolition and installation \(1 из 4\)\. Прибыль будет меньше показанной\./, "the line by name");
   await shot("5509-missing");
   await h.go("/job/j5509");
-  await says("job-profit", /до \$5,600/, "«Обзор» does not call it exact either");
+  await says("job-profit", /не больше \$5,600/, "«Обзор» does not call it exact either");
   await money();
-  await tid("job-cost-missing-add").click();
-  await p.waitForURL(/\/expense\/new\?.*jobId=j5509/, { timeout: 8000 });
+  h.expect((await tid("job-cost-missing").getByRole("button").count()) === 0, `${w}: no button that would not clear it`);
+
+  // E2) the job is finished: the profit is no longer «expected»
+  await patch((d) => { d.estimates.find((x) => x.id === "e5509").doc.options[0].lines[1].unitCostCents = 150000; d.jobs.find((j) => j.id === "j5509").status = "done"; });
+  await money();
+  await says("job-money-left", /^Прибыль \$4,100/, "finished — «Прибыль»");
 
   // F)
   await patch((d) => { delete d.jobs.find((j) => j.id === "j5509").estimateId; d.changeOrders = d.changeOrders.filter((c) => c.id !== "co5509"); d.jobs.find((j) => j.id === "j5509").amountCents = 500000; });
@@ -124,10 +129,35 @@ exports.run = async (h) => {
   }
   await h.seed("octo.lang.v1", "ru");
 
+  // I) the office takes «Permit and haul-away» off by the sheet: a typed name and price, no price-list item
+  await patch((d) => {
+    Object.assign(d.jobs.find((x) => x.id === "j5509"), { estimateId: "e5509", amountCents: 1102500, status: "scheduled" });
+    d.expenses = d.expenses.filter((x) => x.jobId !== "j5509");
+  });
+  await h.go("/job/j5509");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  await tid("job-screen-create").getByRole("button").first().click();
+  await tid("menu-items").waitFor({ timeout: 3000 });
+  await tid("job-create-changeOrder").click();
+  await tid("chg-sheet").waitFor({ timeout: 4000 });
+  await tid("chg-remove-line").click();
+  const nameBox = p.locator('[data-testid^="est-name-"]').locator("visible=true").last();
+  await nameBox.waitFor({ timeout: 3000 });
+  const lineId = (await nameBox.getAttribute("data-testid")).slice("est-name-".length);
+  await nameBox.locator("input").fill("Permit and haul-away");
+  await tid(`est-price-${lineId}`).locator("input").fill("1000");
+  await tid("chg-add").click();
+  await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k)).db.changeOrders ?? []).some((c) => c.jobId === "j5509" && c.status === "approved" && c.amountCents < 0), KEY, { timeout: 8000 });
+  await money();
+  await says("job-money-price", "$9,000", "the price went down");
+  await says("job-expenses-total", "$5,500", "and the line's cost with it");
+  await says("job-money-left", /\$3,500 · 38\.9%/, "the profit is exact");
+  await shot("5509-removed");
+
   // G)
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1?tab=money");
   await tid("job-screen").waitFor({ timeout: 8000 });
   h.expect((await vis("job-money-profit").count()) + (await vis("job-expenses-total").count()) + (await vis("job-profit").count()) === 0, `${w}: the technician sees no costs and no profit`);
-  h.expect(!/Прибыль|Всего расходов|по смете/.test(await p.locator("body").innerText()), `${w}: nor a word of them`);
+  h.expect(!/Прибыль|Расходы на работу|по смете/.test(await p.locator("body").innerText()), `${w}: nor a word of them`);
 };
