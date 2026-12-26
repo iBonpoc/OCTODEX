@@ -21,8 +21,11 @@ export default function ClientFilesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace(c ? `/client/${c.id}?tab=log` : "/clients"));
   // #3085: «＋» — a photo of the client (from the client by SMS or mail): the same camera / library as a visit's strip; on the
   // client at once (offline too), «Вернуть» for 5 s
-  const { pick: add, sheet } = usePhotoPick((uri) => {
-    if (c) toast.show(t("toast.photo"), store.addClientFile(c.id, uri));
+  const { pick: add, sheet } = usePhotoPick((uri, _small, batch) => {
+    if (!c) return;
+    const undo = store.addClientFile(c.id, uri);
+    if (!batch) toast.show(t("toast.photo"), undo);
+    return undo;
   });
   // #3161: «＋» only to whom the database lets add it (the office; a tech of this client; never a subcontractor)
   const mayAdd = !!c && canAddClientPhoto(db, role, c.id);

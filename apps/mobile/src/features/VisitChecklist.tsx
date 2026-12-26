@@ -126,8 +126,16 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
             photos={photos}
             title={t("chk.photoItem")}
             max={PHOTOS_PER_ITEM_MAX - photos.length}
-            onAdd={canAttachPhoto(store.role) ? (uri, small) => toast.show(t("toast.photo"), store.attachItemPhoto(v.id, item.id, small ? { uri, small } : uri)) : undefined}
-            onAddPreparing={canAttachPhoto(store.role) ? (p) => toast.show(t("photoUp.prep.toast"), store.attachItemPhoto(v.id, item.id, p)) : undefined}
+            onAdd={canAttachPhoto(store.role) ? (uri, small, batch) => {
+              const undo = store.attachItemPhoto(v.id, item.id, small ? { uri, small } : uri);
+              if (!batch) toast.show(t("toast.photo"), undo);
+              return undo;
+            } : undefined}
+            onAddPreparing={canAttachPhoto(store.role) ? (p, batch) => {
+              const undo = store.attachItemPhoto(v.id, item.id, p);
+              if (!batch) toast.show(t("photoUp.prep.toast"), undo);
+              return undo;
+            } : undefined}
             onRemove={(id) => toast.show(t("photo.deleted"), store.removePhoto(v.id, id))}
             onRetry={(id) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, id))}
           />

@@ -7251,14 +7251,23 @@ export const en: Dict = {
   "est.prob.chipNoCost": "No cost",
   // #4186 (DS А12, З26): no access to the camera
   "cam4186.title": "Camera access needed",
-  "cam4186.text": "Allow GoRix to use the camera in your phone's settings — or choose a shot from your photos.",
+  "cam4186.text": "Allow GoRix to use the camera in your phone's settings — or choose a shot from your gallery.",
   "cam4186.settings": "Open settings",
-  "cam4186.library": "Choose from photos",
+  "cam4186.library": "Choose from gallery",
   // #5473 (DS А12): a photo — the camera or the gallery
   "c5473.camera": "Take photo",
   "c5473.library": "Choose from gallery",
   "c5473.notAdded": "Photos not added: {n}. Add them again",
   "c5473.ds": "Photo source",
+  "c5473.adding": "Adding {i} of {n}",
+  "c5473.added": "Photos added: {n}",
+  "c5473.addedOf": "Photos added: {n} of {m}",
+  "c5473.unread": "couldn’t read: {n}",
+  "c5473.over": "over the limit: {n}",
+  "c5473.full": "This item already has {n} photos, the limit. Delete one to add another",
+  "c5473.failTitle": "Photos weren’t added",
+  "c5473.failText": "The gallery didn’t hand over the photos: one of them may not have downloaded from iCloud. Choose them one at a time.",
+  "c5473.one": "Choose one at a time",
   // #4140: the shot from the job's «＋» — what and where
   "ph4140.added": "{what}: photo added · visit {date}",
   // #4093 п.б: why «Подписать здесь» is grey

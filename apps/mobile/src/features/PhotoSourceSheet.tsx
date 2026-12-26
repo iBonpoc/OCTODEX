@@ -1,6 +1,10 @@
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { ActionList } from "@/ui/actionList";
+import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
 
 export type PhotoSourceKind = "camera" | "library";
 
@@ -17,6 +21,21 @@ export function PhotoSourceSheet({ visible, onClose, onDismiss, onPick }: { visi
           { key: "library", title: t("c5473.library"), icon: "image", next: true, screen: true, onPress: () => onPick("library") },
         ]}
       />
+    </Sheet>
+  );
+}
+
+/** #5473: the gallery gave nothing for what was picked (one bad photo fails the whole pick) — said, with the way out: one by one. */
+export function PhotoFailedSheet({ visible, onClose, onDismiss, onOne }: { visible: boolean; onClose: () => void; onDismiss?: () => void; onOne: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Sheet visible={visible} onClose={onClose} onDismiss={onDismiss} title={t("c5473.failTitle")}>
+      <View testID="photo-failed" style={{ gap: space[4] }}>
+        <T v="body" tone="mut">
+          {t("c5473.failText")}
+        </T>
+        <Button label={t("c5473.one")} icon="image" full testID="photo-failed-one" onPress={onOne} />
+      </View>
     </Sheet>
   );
 }
