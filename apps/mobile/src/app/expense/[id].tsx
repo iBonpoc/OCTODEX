@@ -92,7 +92,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
         // #5079: the chosen job became another person's deal while the form was open — not saved, said so, the form stays
         if (undo === NO_UNDO && !expenseHolds(x, edit)) {
           saved.current = false;
-          toast.show(t("exp.foreignEditRefused"));
+          toast.show(t("exp.foreignEditRefused"), undefined, { tone: "bad" });
           return;
         }
         toast.show(store.online ? t("exp.edited", { amount: money(cents) }) : t("offline.queued"), undo);
@@ -115,7 +115,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
         <TextField type="money" value={amount} onChangeText={setAmount} label={t("exp.amount")} float field={form.field("amount")} />
         <SelectField<string>
           testID="expense-vendor"
-          labelAbove
+          labelOnBorder
           label={t("exp.vendor")}
           value={ownVendor ? OWN : vendor.trim() || null}
           items={[...places.map((v) => ({ key: v, label: v })), { key: OWN, label: t("exp.vendorOwn"), own: true }]}
@@ -125,11 +125,11 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
           }}
         />
         {ownVendor ? <TextField type="company" value={vendor} onChangeText={setVendor} label={t("exp.vendorOwnLabel")} float field={form.field("vendor")} /> : null}
-        <SelectField<ExpenseCategory> testID="expense-category" labelAbove label={t("exp.category")} value={category} onChange={setCategory} items={CATS.map((k) => ({ key: k, label: t(`exp.cat.${k}`) }))} />
+        <SelectField<ExpenseCategory> testID="expense-category" labelOnBorder label={t("exp.category")} value={category} onChange={setCategory} items={CATS.map((k) => ({ key: k, label: t(`exp.cat.${k}`) }))} />
         <SelectField<string>
           testID="expense-job"
           // over the field: the number and the title of a job take its whole width
-          labelAbove
+          labelOnBorder
           label={t("exp.job")}
           value={jobId ?? NONE}
           onChange={(v) => setJobId(v === NONE ? null : v)}

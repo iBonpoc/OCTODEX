@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => { await p.mouse.move(a[0], a[1]); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12); await p.mouse.up(); await skipLength(p); };
   const dsStored = (fn, what) => p.waitForFunction(([k, src]) => { const d = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).find((e) => !e.deletedAt && e.kind === "downspout"); return !!d && new Function("a", `return ${src}`)(d.attrs); }, [KEY, fn], { timeout: 8000 }).catch(() => h.expect(false, what));
-  const top = (id) => p.evaluate((t) => { const e = [...document.querySelectorAll(`[data-testid="${t}"]`)].find((x) => x.getClientRects().length); return e ? e.getBoundingClientRect().top : NaN; }, id);
+  const top = (id) => p.evaluate((t) => { const e = [...document.querySelectorAll(`[data-testid="${t}"]`)].find((x) => x.getClientRects().length); return e ? (e.querySelector("input")?.parentElement ?? e.querySelector("button") ?? e).getBoundingClientRect().top : NaN; }, id); // a field: its frame, not the room kept above for the label (#5481)
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);

@@ -280,8 +280,8 @@ export default function JobScreen() {
   const rest = contractToInvoiceCents(db, j);
   const complete = async () => {
     const block = completeBlock(db, j);
-    if (block === "openVisits") return toast.show(t("job3.done.openVisits"));
-    if (block === "notStarted") return toast.show(t("job3.done.notStarted"));
+    if (block === "openVisits") return toast.show(t("job3.done.openVisits"), undefined, { tone: "bad" });
+    if (block === "notStarted") return toast.show(t("job3.done.notStarted"), undefined, { tone: "bad" });
     if (block) return;
     // #3868 (spec 82 §14.2 Р6): change orders not agreed yet — one warning; they stay as they are, not in the job's sum
     const unagreed = unagreedChangeOrders(db, j.id);
@@ -311,7 +311,7 @@ export default function JobScreen() {
     // #865: refused (above the contract) — said so, nothing to undo; the button works again
     if (!undo) {
       setRestSent(false);
-      toast.show(t("inv.overContract.screen"));
+      toast.show(t("inv.overContract.screen"), undefined, { tone: "bad" });
       return;
     }
     toast.show(!store.online ? t("offline.queued") : credit > 0 ? t("c5161.next.issued", { due: money(sumCents([rest, -credit])) }) : t("job3.done.invoiced"), undo);
@@ -449,7 +449,7 @@ export default function JobScreen() {
     else if (k === "pay" && payTo) router.push(`${payTo}${payTo.includes("?") ? "&" : "?"}pay=1` as never);
     else if (k === "complete") complete();
     else if (k === "cancel") {
-      if (cancelBlocked) toast.show(t(`job.cancel.why.${cancelBlocked}` as DictKey));
+      if (cancelBlocked) toast.show(t(`job.cancel.why.${cancelBlocked}` as DictKey), undefined, { tone: "bad" });
       else setCancelOpen(true);
     }
   };
@@ -834,7 +834,7 @@ export default function JobScreen() {
         autoFocus={focusNote}
         value={noteText}
         onChangeText={setNoteText}
-        placeholder={t("notes.placeholder")}
+        label={t("notes.new")} placeholder={t("notes.placeholder")}
         action={{ icon: "send", label: t("notes.add"), onPress: addNote }}
       />
       <View testID="job-history-filter">
@@ -895,8 +895,8 @@ export default function JobScreen() {
         onCall: () => call(),
         onText: () => sms(),
         onRoute: route,
-        onFixPhone: () => (c && canOpen(store.role, `/client/${c.id}`) ? router.push(`/client/${c.id}`) : toast.show(t("w2b.client.noPhone"))),
-        onFixAddress: () => (p && canOpen(store.role, `/property/${p.id}`) ? router.push(`/property/${p.id}`) : toast.show(t("w2b.client.noPhone"))),
+        onFixPhone: () => (c && canOpen(store.role, `/client/${c.id}`) ? router.push(`/client/${c.id}`) : toast.show(t("w2b.client.noPhone"), undefined, { tone: "bad" })),
+        onFixAddress: () => (p && canOpen(store.role, `/property/${p.id}`) ? router.push(`/property/${p.id}`) : toast.show(t("w2b.client.noPhone"), undefined, { tone: "bad" })),
       })}
       main={step ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : undefined}
     />

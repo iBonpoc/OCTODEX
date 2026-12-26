@@ -57,7 +57,7 @@ import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
 import { chooseInDefaults, chooseOpen, chosenOf } from "./materialAnswers";
 import { anyOpen, dsOpen, openOf, runOpen } from "../canvas/undecided";
-import { chosenText, openList, openShort, recountedText } from "../openText";
+import { chosenText, openList, openShort, quietAutoUpdate, recountedText } from "../openText";
 import { outletOf } from "./outletPick"; // #535: the outlet the engine counts (the chosen one, else the pipe's)
 import { asksNew } from "./newAsk";
 import { adoptKept, dsFor, hasAny, likeElement, newDefaultsFromJson, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, storedDefaults, workingDefaults, type NewDefaults } from "../canvas/toolDefaults";
@@ -781,7 +781,7 @@ function DrawCanvas() {
               return;
             }
             haptics.warning();
-            toast.show(t("mod.gutters.draw.hint.threeEnds"));
+            toast.show(t("mod.gutters.draw.hint.threeEnds"), undefined, { tone: "bad" });
             return;
           }
           if (corner && cornerMovable(d, corner.id)) {
@@ -837,7 +837,7 @@ function DrawCanvas() {
         if (!why.overlap || alongShown.current) return;
         alongShown.current = true;
         haptics.warning();
-        toast.show(t("mod.gutters.draw.overlapMove"));
+        toast.show(t("mod.gutters.draw.overlapMove"), undefined, { tone: "bad" });
       };
       if (g.kind === "line" && g.pullable) {
         const run = g.pullable.before.runs.find((x) => x.id === g.pullable!.id);
@@ -918,7 +918,7 @@ function DrawCanvas() {
           if (r0 && !threeShown.current && onCornerPoint(g.before, r0, new Set([g.id]), grabbedEnd(g.before, g.id, g.end, g.from, p), tolIn())) {
             threeShown.current = true;
             haptics.warning();
-            toast.show(t("mod.gutters.draw.hint.threeJoin"));
+            toast.show(t("mod.gutters.draw.hint.threeJoin"), undefined, { tone: "bad" });
           }
         }
       }
@@ -963,7 +963,7 @@ function DrawCanvas() {
         const why = e.canceled ? null : lineRefused(d, g.a, b, Number(cur.current.story) || 1, tolIn());
         if (why) {
           haptics.warning();
-          toast.show(t(why === "dup" ? "mod.gutters.draw.dupRun" : "mod.gutters.draw.overlapRun"));
+          toast.show(t(why === "dup" ? "mod.gutters.draw.dupRun" : "mod.gutters.draw.overlapRun"), undefined, { tone: "bad" });
         }
       }
       if (next !== d) {
@@ -1120,7 +1120,7 @@ function DrawCanvas() {
   const planDim = dimLive ?? (!planU ? 0 : planWaits(planKept) ? 1 : underlayOpacityOf(planU, themeName === "dark")); // nothing is drawn yet: the photo as it is — the scale bar is read off it
   const keepDim = (opacity: number) => {
     setDimLive(null);
-    if (m && planKept && setUnderlay(store, m.id, { ...planKept, opacity }) === UNDERLAY_TOO_BIG) toast.show(t("mod.gutters.plan.tooBig"));
+    if (m && planKept && setUnderlay(store, m.id, { ...planKept, opacity }) === UNDERLAY_TOO_BIG) toast.show(t("mod.gutters.plan.tooBig"), undefined, { tone: "bad" });
   };
   const loupeOf = {
     view, size: { ...size, top: ins.top }, turn: turnRad, uri: planUri, underlay: planU, opacity: planDim,
@@ -1924,7 +1924,7 @@ function DrawCanvas() {
       if (took) put(took.left);
       toast.show(t("mod.gutters.plan.replaced"), took ? withAfter(u, () => put(took.back(cur.current.drawing))) : u);
     };
-    if (!(await placeShot(() => storeRef.current, uri, { measurementId: m.id, fresh: newDrawing, lines: () => cur.current.drawing.runs.filter((r) => !gone.has(r.id)), onReplaced }))) toast.show(t("mod.gutters.plan.err.open"));
+    if (!(await placeShot(() => storeRef.current, uri, { measurementId: m.id, fresh: newDrawing, lines: () => cur.current.drawing.runs.filter((r) => !gone.has(r.id)), onReplaced }))) toast.show(t("mod.gutters.plan.err.open"), undefined, { tone: "bad" });
   };
   const planSource = usePlanSource(placePlan);
   const onWho = (k: WhoKey) => {
@@ -1937,7 +1937,7 @@ function DrawCanvas() {
     if (k === "planOff") { const u = takePhotoOff(store as unknown as ModuleEstimateStore, m.id, who); if (u) toast.show(t("mod.gutters.plan.removed"), u); return; }
     flush();
     if (k === "client") setLinkSheet(true);
-    else if (deleteBlock(store.db, m.id, who)) toast.show(t(deleteBlock(store.db, m.id, who) === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
+    else if (deleteBlock(store.db, m.id, who)) toast.show(t(deleteBlock(store.db, m.id, who) === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"), undefined, { tone: "bad" });
     // an open estimate stands on it: asked first (#2013), the question holds what it said while it goes out
     else if (estimatesOn(store.db, m.id).drafts.length || estimatesOn(store.db, m.id).sent.length) setAskDelete(estimatesOn(store.db, m.id));
     else deleteNow();
@@ -1951,12 +1951,12 @@ function DrawCanvas() {
     if (!mm || deleting.current) return;
     // asked again at the press: signed meanwhile or not this person's to change — never deleted
     const block = deleteBlock(store.db, mm.id, who);
-    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
+    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"), undefined, { tone: "bad" });
     deleting.current = true;
     const undo = removeMeasurementDetached(store as unknown as ModuleEstimateStore, mm.id, who);
     if (!undo) {
       deleting.current = false;
-      return toast.show(t("mod.gutters.est.off"));
+      return toast.show(t("mod.gutters.est.off"), undefined, { tone: "bad" });
     }
     flush();
     // to the list of measurements (founder 16.11, #1819: he stayed on an empty canvas «Замер»): the canvas of a deleted one is
@@ -2008,7 +2008,7 @@ function DrawCanvas() {
     const row = measurementOf(gutterData(store.db), id);
     if (!row) return;
     const r = estimateFromDrawing(store, row.m, row.elements, undefined, answer);
-    if (!r.ok) return void toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
+    if (!r.ok) return void toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"), undefined, { tone: "bad" });
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
     toast.show(recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made")), r.undo);
     router.push(estimateHref(store.db, r.estimateId) as Href);
@@ -2059,7 +2059,7 @@ function DrawCanvas() {
     const unsure = !!asks && store.role !== "tech" && leadClientMatch(store.db, store.db.leads.find((l) => l.id === asks)!).act === "ask";
     if (row && !unsure && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
       const r = estimateFromDrawing(store, row.m, row.elements);
-      if (r.ok) {
+      if (r.ok && !quietAutoUpdate(r)) {
         const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
         toast.show(recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.madeAuto")), r.undo);
       }

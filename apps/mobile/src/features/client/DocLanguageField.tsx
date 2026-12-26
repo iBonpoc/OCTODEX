@@ -25,7 +25,7 @@ export function DocLanguageField({ value, onChange, fromClient, fromRequest, tes
       testID={testID}
       label={t("client.f.docLang")}
       // the name over the field: beside «English · как у компании» it does not fit a phone's width
-      labelAbove
+      labelOnBorder
       value={value ?? "auto"}
       items={[{ key: "auto" as const, label: auto, top: true }, ...DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))]}
       onChange={(v) => onChange(v === "auto" ? undefined : v)}

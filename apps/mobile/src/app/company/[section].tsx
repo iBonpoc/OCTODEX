@@ -232,7 +232,7 @@ export default function CompanySection() {
           </Labeled>
           {store.role === "director" ? (
             <Labeled label={t("co.ein")}>
-              <TextField type="ein" value={draft.ein ?? ""} onChangeText={(v) => set({ ein: v })} placeholder="12-3456789" />
+              <TextField type="ein" value={draft.ein ?? ""} onChangeText={(v) => set({ ein: v })} placeholder="12-3456789" hint={t("co.einWho")} />
             </Labeled>
           ) : null}
           <Labeled label={t("co.phone")}>
@@ -278,8 +278,8 @@ export default function CompanySection() {
       {step === "insurance" ? (
         <>
           <FieldGroup title={t("co.cgl")} testID="co-group-cgl">
-            <TextField type="company" value={draft.insurance.cglCarrier ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, cglCarrier: v } })} placeholder={t("co.carrier")} />
-            <TextField type="identifier" value={draft.insurance.cglPolicy ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, cglPolicy: v } })} placeholder={t("co.policy")} />
+            <TextField type="company" value={draft.insurance.cglCarrier ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, cglCarrier: v } })} label={t("co.carrier")} placeholder={t("co.carrier")} />
+            <TextField type="identifier" value={draft.insurance.cglPolicy ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, cglPolicy: v } })} label={t("co.policy")} placeholder={t("co.policy")} />
           </FieldGroup>
           <FieldGroup title={t("co.wc")} testID="co-group-wc">
             <RowView style={{ minHeight: size.hitMin }}>
@@ -290,8 +290,8 @@ export default function CompanySection() {
             </RowView>
             {!draft.insurance.wcExempt ? (
               <>
-                <TextField type="company" value={draft.insurance.wcCarrier ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, wcCarrier: v } })} placeholder={t("co.carrier")} />
-                <TextField type="identifier" value={draft.insurance.wcPolicy ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, wcPolicy: v } })} placeholder={t("co.policy")} />
+                <TextField type="company" value={draft.insurance.wcCarrier ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, wcCarrier: v } })} label={t("co.carrier")} placeholder={t("co.carrier")} />
+                <TextField type="identifier" value={draft.insurance.wcPolicy ?? ""} onChangeText={(v) => set({ insurance: { ...draft.insurance, wcPolicy: v } })} label={t("co.policy")} placeholder={t("co.policy")} />
               </>
             ) : null}
           </FieldGroup>
@@ -458,14 +458,14 @@ function AddressFields({ value, onChange }: { value: Address; onChange: (a: Addr
   const set = (p: Partial<Address>) => onChange({ ...value, ...p });
   return (
     <View style={{ gap: space[2] }}>
-      <TextField type="street" value={value.line1} onChangeText={(v) => set({ line1: v })} placeholder={t("co.street")} icon="pin" />
-      <TextField type="city" value={value.city} onChangeText={(v) => set({ city: v })} placeholder={t("co.city")} />
+      <TextField type="street" value={value.line1} onChangeText={(v) => set({ line1: v })} label={t("co.street")} placeholder={t("co.street")} icon="pin" />
+      <TextField type="city" value={value.city} onChangeText={(v) => set({ city: v })} label={t("co.city")} placeholder={t("co.city")} />
       <RowView>
         <View style={{ flex: 1 }}>
-          <TextField type="state" value={value.state} onChangeText={(v) => set({ state: v.toUpperCase().slice(0, 2) })} placeholder="CA" />
+          <TextField type="state" value={value.state} onChangeText={(v) => set({ state: v.toUpperCase().slice(0, 2) })} label={t("co.state")} placeholder="CA" />
         </View>
         <View style={{ flex: 2 }}>
-          <TextField type="zip" value={value.zip} onChangeText={(v) => set({ zip: v.replace(/[^\d-]/g, "").slice(0, 10) })} placeholder="ZIP" />
+          <TextField type="zip" value={value.zip} onChangeText={(v) => set({ zip: v.replace(/[^\d-]/g, "").slice(0, 10) })} label="ZIP" placeholder="ZIP" />
         </View>
       </RowView>
     </View>
@@ -507,10 +507,10 @@ function ContactsEditor() {
       )}
       {edit ? (
         <FieldGroup title={list.find((x) => x.id === edit.id)?.name ?? t("co.addPerson")} testID="co-contact-edit">
-          <TextField type="name" value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} placeholder={t("co.personName")} icon="user" required />
-          <TextField type="jobTitle" value={edit.title ?? ""} onChangeText={(v) => setEdit({ ...edit, title: v })} placeholder={t("co.personTitle")} />
-          <TextField type="phone" value={edit.phone ?? ""} onChangeText={(v) => setEdit({ ...edit, phone: v })} placeholder={t("co.phone")} icon="phone" />
-          <TextField type="email" value={edit.email ?? ""} onChangeText={(v) => setEdit({ ...edit, email: v })} placeholder={t("co.email")} icon="mail" />
+          <TextField type="name" value={edit.name} onChangeText={(v) => setEdit({ ...edit, name: v })} label={t("co.personName")} placeholder={t("co.personName")} icon="user" required />
+          <TextField type="jobTitle" value={edit.title ?? ""} onChangeText={(v) => setEdit({ ...edit, title: v })} label={t("co.personTitle")} placeholder={t("co.personTitle")} />
+          <TextField type="phone" value={edit.phone ?? ""} onChangeText={(v) => setEdit({ ...edit, phone: v })} label={t("co.phone")} placeholder={t("co.phone")} icon="phone" />
+          <TextField type="email" value={edit.email ?? ""} onChangeText={(v) => setEdit({ ...edit, email: v })} label={t("co.email")} placeholder={t("co.email")} icon="mail" />
           <RowView style={{ minHeight: size.hitMin }}>
             <T v="body" style={{ flex: 1 }}>
               {t("co.primary")}
@@ -595,9 +595,9 @@ function LicensesEditor() {
       {edit ? (
         <FieldGroup title={list.some((x) => x.id === edit.id) ? `${t(`co.lic.${edit.kind}` as DictKey)} #${list.find((x) => x.id === edit.id)!.number}` : t("co.addLicense")} testID="co-license-edit">
           <ChoiceChips value={edit.kind} onChange={(k) => setEdit({ ...edit, kind: k })} items={LIC.map((k) => ({ key: k, label: t(`co.lic.${k}` as DictKey) }))} />
-          <TextField type="identifier" value={edit.number} onChangeText={(v) => setEdit({ ...edit, number: v })} placeholder={t("co.licNumber")} required />
-          <TextField type="identifier" value={edit.cls} onChangeText={(v) => setEdit({ ...edit, cls: v })} placeholder={t("co.classesHint")} />
-          <TextField type="date" value={edit.exp} onChangeText={(v) => setEdit({ ...edit, exp: v })} placeholder={t("co.expiresHint")} />
+          <TextField type="identifier" value={edit.number} onChangeText={(v) => setEdit({ ...edit, number: v })} label={t("co.licNumber")} placeholder={t("co.licNumber")} required />
+          <TextField type="identifier" value={edit.cls} onChangeText={(v) => setEdit({ ...edit, cls: v })} label={t("co.classesHint")} placeholder={t("co.classesHint")} />
+          <TextField type="date" value={edit.exp} onChangeText={(v) => setEdit({ ...edit, exp: v })} label={t("co.expiresHint")} placeholder={t("co.expiresHint")} />
           {edit.exp && !fromUs(edit.exp) ? (
             <StatusNote tone="warn">{t("co.dateFormat")}</StatusNote>
           ) : null}
@@ -675,7 +675,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
       if (out.base64) set({ brand: { ...draft.brand, logo: `data:image/png;base64,${out.base64}` } });
     } catch {
       // the raw text of the error is not for a person (#1642): say what failed and what to do
-      toast.show(t("err.logo"));
+      toast.show(t("err.logo"), undefined, { tone: "bad" });
     }
   };
   const hex = draft.brand.color ?? "";
@@ -698,7 +698,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
       <FieldGroup title={t("co.color")} testID="co-group-color">
         <RowView>
           <View style={{ flex: 1 }}>
-            <TextField type="color" value={hex} onChangeText={(v) => set({ brand: { ...draft.brand, color: v.trim() || undefined } })} placeholder="#1E6FD9" />
+            <TextField type="color" value={hex} onChangeText={(v) => set({ brand: { ...draft.brand, color: v.trim() || undefined } })} label={t("co.colorHex")} placeholder="#1E6FD9" />
           </View>
           {validHex ? (
             <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.button, backgroundColor: hex }} accessibilityLabel={hex} />

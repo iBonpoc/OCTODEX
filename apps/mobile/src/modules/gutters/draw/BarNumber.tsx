@@ -45,7 +45,7 @@ export function BarNumber({ last, doubt, stop, focusN, onUnit, onLength, onClose
         <View testID="bar-number-how"><T v="body">{t(last ? "mod.gutters.plan.bar.last" : "mod.gutters.plan.bar.how")}</T></View>
         <Segmented<BarUnit | ""> full equal radio label={t("mod.gutters.plan.bar.unit")} testID="bar-number-unit" value={unit ?? ""} onChange={(u) => { if (!u) return; setUnit(u); onUnit(u); setFocus((n) => n + 1); }} items={[{ key: "ft", label: t("mod.gutters.plan.bar.ft") }, { key: "m", label: t("mod.gutters.plan.bar.m") }]} />
         <View testID="bar-number-field">
-          <TextField type="number" value={text} label={t("mod.gutters.plan.bar.number")} placeholder={t("mod.gutters.plan.bar.number")} onChangeText={setText} onSubmit={apply} focusNow={focus} invalid={wrong} selectOnFocus />
+          <TextField type="number" float value={text} label={t("mod.gutters.plan.bar.number")} placeholder={t("mod.gutters.plan.bar.number")} onChangeText={setText} onSubmit={apply} focusNow={focus} invalid={wrong} selectOnFocus />
         </View>
         {wrong ? <View testID="bar-number-bad"><FieldError text={t("mod.gutters.attr.len.bad.len")} /></View> : null}
         {stop ? <StatusNote testID="bar-number-stop" tone="warn" action={{ label: stop.label, testID: "bar-number-again", onPress: onClose }}>{stop.text}</StatusNote> : null}

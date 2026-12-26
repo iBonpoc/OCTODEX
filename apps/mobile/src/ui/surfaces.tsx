@@ -1,3 +1,4 @@
+import { InRowCtx } from "./inRow";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { NestRadius, SheetGround, useOnSheet, useOuterNest } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
@@ -153,7 +154,9 @@ export function Card({
 export function RowView({ children, style, gap = space[2] }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
   return (
     <FieldColumnCtx.Provider value={false}>
-      <View style={[{ flexDirection: "row", alignItems: "center", gap }, style]}>{children}</View>
+      <InRowCtx.Provider value>
+        <View style={[{ flexDirection: "row", alignItems: "center", gap }, style]}>{children}</View>
+      </InRowCtx.Provider>
     </FieldColumnCtx.Provider>
   );
 }
@@ -260,6 +263,7 @@ export function FieldGroup({
   const anchor = useMemo<GroupAnchor>(() => ({ node, head }), []);
   return (
     <FieldColumnCtx.Provider value>
+      <InRowCtx.Provider value={false}>
       <FieldGroupAnchorCtx.Provider value={anchor}>
         <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? blockTop(columnGap) + FIELD_ROOM : title || under ? 0 : space[3], flexShrink: 0 }}>
           {ownHead ?? (title ? (
@@ -284,6 +288,7 @@ export function FieldGroup({
           ) : children}
         </View>
       </FieldGroupAnchorCtx.Provider>
+      </InRowCtx.Provider>
     </FieldColumnCtx.Provider>
   );
 }
@@ -797,6 +802,8 @@ export function Screen({
         if (e.key !== "Escape" || e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         // an open sheet or menu closes first (react-native-web Modal closes on keyup, aria-modal is still there now)
         if (document.querySelector('[aria-modal="true"]')) return;
+        // #5478: a toast on the screen goes first (it takes this Esc after this handler, ui/overlays.tsx)
+        if (document.querySelector('[data-testid="toast"]')) return;
         // typing in a field: Esc is not "leave the screen"
         const el = document.activeElement as HTMLElement | null;
         if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;

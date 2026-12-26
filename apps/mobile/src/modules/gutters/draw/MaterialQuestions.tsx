@@ -68,13 +68,13 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, runNow, dsNow
   );
   const select = (id: string, label: string, testID: string, items: PickerItem<string>[], value: string | undefined, on: (v: string) => void, wait?: string) => (
     <View ref={place(id)} collapsable={false}>
-      <SelectField labelAbove label={label} testID={testID} field={form.field(id)} disabled={!!wait} placeholder={wait ?? pick} items={items} value={value ?? null} onChange={on} />
+      <SelectField labelOnBorder label={label} testID={testID} field={form.field(id)} disabled={!!wait} placeholder={wait ?? pick} items={items} value={value ?? null} onChange={on} />
     </View>
   );
   const colour = (id: string, testID: string, own: ColorChoice<string>[], value: string | undefined, on: (v: string) => void) => (
     <View ref={place(id)} collapsable={false}>
       <ColorField
-        labelAbove
+        labelOnBorder
         label={t(k("color"))}
         testID={testID}
         field={form.field(id)}

@@ -1,7 +1,7 @@
 /**
  * e2e 463 — spec 56 §3а.4 (#1869): the catalog item's type and unit, every view, by testID and the store.
  * - A new item: no chips (no radio, tab or checkbox); «Тип ⌄» and «Единица ⌄» are SelectField rows; «Название (видит клиент)» is
- *   a label over its field; «Своя…» puts a field under the row; saved — the kind and the own unit are stored.
+ *   a label over its field; «Своя единица» puts a field under the row; saved — the kind and the own unit are stored.
  * - The next new item starts with the type chosen last on this device.
  * - Sales without our costs, a material whose price the server counts from its cost (#1807, #1971): «Тип» is read-only and the
  *   words tell why with no number; the office gets no such words.
@@ -29,10 +29,10 @@ exports.run = async (h) => {
   await tid("catalog-kind-material").click();
   h.expect(/Материал/.test(await tid("catalog-kind-button").innerText()), "«Тип · Материал»");
   await tid("catalog-name").locator("input").first().fill("Hanger 463");
-  // the unit: a list (the sheet), and «Своя…» puts a field under the row
+  // the unit: a list (the sheet), and «Своя единица» puts a field under the row
   await tid("catalog-unit-button").click();
   await tid("catalog-unit-picker-__own__").waitFor({ timeout: 4000 });
-  // #3780 (DS §9б.2): «Своя…» — last, its own card after a gap, with the pencil
+  // #3780 (DS §9б.2): «Своя единица» — last, its own card after a gap, with the pencil
   const own = await p.evaluate(() => {
     const vis = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent);
     const o = vis("catalog-unit-picker-__own__"), l = vis("catalog-unit-picker-lot");
@@ -40,10 +40,10 @@ exports.run = async (h) => {
     const word = [...l.querySelectorAll("div")].find((e) => e.textContent.trim() === "lot" && !e.children.length);
     return { gap: Math.round(o.getBoundingClientRect().top - l.getBoundingClientRect().bottom), ownIcon: !!o.querySelector("svg"), indent: word ? Math.round(word.getBoundingClientRect().left - l.getBoundingClientRect().left) : null };
   });
-  h.expect(own && own.gap >= 12, `«Своя…» stands in its own card under «lot» (${JSON.stringify(own)})`);
-  h.expect(own && own.ownIcon, `«Своя…» has the pencil (${JSON.stringify(own)})`);
+  h.expect(own && own.gap >= 12, `«Своя единица» stands in its own card under «lot» (${JSON.stringify(own)})`);
+  h.expect(own && own.ownIcon, `«Своя единица» has the pencil (${JSON.stringify(own)})`);
   // the pencil's column is the own card's only: the units above start at the card's side field, not after an empty icon column
-  h.expect(own && own.indent !== null && own.indent <= 20, `the units are not pushed right by «Своя…»'s icon (${JSON.stringify(own)})`);
+  h.expect(own && own.indent !== null && own.indent <= 20, `the units are not pushed right by «Своя единица»'s icon (${JSON.stringify(own)})`);
   await tid("catalog-unit-picker-__own__").click(); // 8 units — the sheet-list, not a menu (DS Б0, #3635)
   await tid("catalog-unit-own").waitFor({ timeout: 4000 });
   await tid("catalog-unit-own").locator("input").first().fill("box");
@@ -70,7 +70,7 @@ exports.run = async (h) => {
     await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db, DB_KEY, { timeout: 8000 });
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
     raw.db.catalog = [...raw.db.catalog.filter((x) => x.id !== ID && x.id !== OWN_ID), { id: ID, kind: "material", name: NAME, unit: "ft", priceCents: 6000, priceFromCost: true },
-      // an item saved before the list: its unit is not one of it (#1869 review: shown as «Своя…» with its text, not lost)
+      // an item saved before the list: its unit is not one of it (#1869 review: shown as «Своя единица» with its text, not lost)
       { id: OWN_ID, kind: "service", name: "Old Unit 463", unit: "bundle of 10", priceCents: 2500 }];
     raw.db.costsVisible = costsVisible;
     await h.seed(DB_KEY, raw);
@@ -88,10 +88,10 @@ exports.run = async (h) => {
   await tid("catalog-name").waitFor({ timeout: 8000 });
   h.expect((await tid("catalog-kind-locked").count()) === 0 && (await tid("catalog-kind-button").getAttribute("aria-disabled")) !== "true", "the office changes the type, no lock words");
 
-  // an old item with its own unit: «Своя…» and the field with its text; a save keeps the unit as it was
+  // an old item with its own unit: «Своя единица» and the field with its text; a save keeps the unit as it was
   await h.go(`/catalog/${OWN_ID}`);
   await tid("catalog-unit-own").waitFor({ timeout: 8000 });
-  h.expect(/Своя/.test(await tid("catalog-unit-button").innerText()), "«Единица · Своя…» for a unit not in the list");
+  h.expect(/Своя/.test(await tid("catalog-unit-button").innerText()), "«Единица · Своя единица» for a unit not in the list");
   h.expect((await tid("catalog-unit-own").locator("input").first().inputValue()) === "bundle of 10", "the own unit's text is there");
   await tid("catalog-name").locator("input").first().fill("Old Unit 463 b");
   await tid("catalog-save").locator('[role="button"]').first().click();

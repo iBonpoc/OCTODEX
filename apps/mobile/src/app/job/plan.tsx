@@ -118,7 +118,7 @@ export default function JobMaterials() {
   const putBack = (r: JobMaterialRow) => {
     const res = store.setJobMaterial(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, { ownQty: r.skipped ? "0" : r.decision?.ownQty ?? "0" });
     if (res.ok) toast.show(t("stock90.returned", { name: rowName(r) }), res.undo);
-    else toast.show(t("stock90.cannot"), undefined, "keep");
+    else toast.show(t("stock90.cannot"), undefined, "bad");
   };
   const putBackVerb = (r: JobMaterialRow) =>
     readOnly || !canEditOrders(role) || rowChoice(r) !== "skip" ? undefined : { label: t("stock90.putBack"), onPress: () => putBack(r), testID: `mat-back-${r.item.id}` };
@@ -132,7 +132,7 @@ export default function JobMaterials() {
       onPress: () => {
         const res = store.answerNeed(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, by);
         if (res.ok) toast.show(t("stock90.chosen", { name: rowName(r) }), res.undo);
-        else toast.show(t("stock90.cannot"), undefined, "keep");
+        else toast.show(t("stock90.cannot"), undefined, "bad");
       },
     };
   };
@@ -146,7 +146,7 @@ export default function JobMaterials() {
     sending.current = true;
     const { made, updated, undo, reason } = store.makeJobOrders(job.id);
     sending.current = false;
-    if (reason || (!made && !updated)) toast.show(t("stock90.cannot"), undefined, "keep");
+    if (reason || (!made && !updated)) toast.show(t("stock90.cannot"), undefined, "bad");
     else toast.show(made ? t("po.made", { n: made }) : t("stock90.synced"), undo);
   };
   // the one main step: the colour first, then the drafts, then the way into the only one

@@ -24,6 +24,8 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
+import { useFontScale } from "./fontScale";
+import { useInRow } from "./inRow";
 import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
@@ -789,8 +791,7 @@ export function TextField({
   a11yLabel,
   action,
   big,
-  plate,
-  float,
+  float = true,
   invalid,
   attention,
   required: requiredProp,
@@ -844,11 +845,9 @@ export function TextField({
   /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** DS §12.12 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
-   *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
-  plate?: boolean;
-  /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
-   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
+  /** ON by default (#5481, founder 26.12: «должно быть так везде»); `false` — only a field inside a row that names it (DS §11 п.5).
+   *  #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
+   *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
@@ -868,16 +867,21 @@ export function TextField({
   const { wide } = useDevice();
   const f = FIELD[type];
   const multi = wrap || (multiline ?? f.multiline ?? false);
-  // #3430: the floating label — only with a label, never on the one big value of a sheet
-  const isFloat = !!float && !!label && !big;
+  // #3430 / #5481: the floating label is every field's own — never on a search, on the one big value of a sheet, or where `float={false}`
+  const isFloat = float && !!label && !big && type !== "search";
   const [focused, setFocused] = useState(false);
-  const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
   // one line empty: the text's own line height, the frame padded to the field's height (44 phone / 36 wide)
-  const line = Math.round(font.size.input * font.lineHeight.body);
+  // the phone's bigger text (Dynamic Type): the frame and the label's places grow with the line; the text styles keep the unscaled
+  // line height — the system scales it by itself
+  const textLine = Math.round(font.size.input * font.lineHeight.body);
+  const inRow = useInRow();
+  const line = Math.round(textLine * Math.max(1, useFontScale()));
+  const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
-  const minH = one ? line : multi ? h * (rows ?? 2) : h;
+  // the frame is `h` with its border, so the input inside is 2 less: a field stands as tall as the selector beside it (#5481)
+  const minH = one ? line : multi ? h * (rows ?? 2) : h - component.hairline * 2;
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const len = useRef(value.length);
   len.current = value.length;
@@ -931,7 +935,7 @@ export function TextField({
   const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
   const up = labelUp(fState);
   const reduce = useReducedMotion();
-  const padTop = multi ? space[2] : 0;
+  const padTop = one ? Math.max(0, (h - line) / 2 - component.hairline) : multi ? space[2] : 0;
   const rest = restTop(h, line, multi, padTop);
   const lift = useSharedValue(up ? 1 : 0);
   useEffect(() => {
@@ -947,6 +951,14 @@ export function TextField({
       { scale: 1 + (upPose.scale - 1) * lift.value },
     ],
   }));
+  // the example comes after the label has left its place, never over it (at once where nothing moves: «$» / «%», reduced motion)
+  const [exampleOn, setExampleOn] = useState(false);
+  const still = reduce || !!prefix || !!suffix;
+  useEffect(() => {
+    if (!focused) return setExampleOn(false);
+    const id = setTimeout(() => setExampleOn(true), still ? 0 : motion.durFast);
+    return () => clearTimeout(id);
+  }, [focused, still]);
   const focusFrame = isFloat && focused && !toned;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
@@ -955,21 +967,21 @@ export function TextField({
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, paddingTop: 0 }}>
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, marginBottom: isFloat && inRow ? labelOverhang(line) : 0, paddingTop: 0 }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : toned ? toned : plate ? "transparent" : c.bdField,
-        borderTopColor: isFloat ? "transparent" : toned ? toned : plate ? c.hl : c.bdField,
-        backgroundColor: plate ? c.surf : c.in,
+        borderColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        borderTopColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        backgroundColor: c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
         paddingHorizontal: space[3],
         // the same frame as a one-line field of this height (e2e 343 compares them)
-        paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
+        paddingVertical: padTop,
         gap: space[2],
       }}
       onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
@@ -1005,12 +1017,13 @@ export function TextField({
             {
               position: "absolute",
               left: space[3] + iconShift,
-              maxWidth: Math.max(0, frameBox.w - 2 * space[3] - iconShift),
+              // up it is drawn smaller: its box before the scale may be that much wider — a long label in a narrow field is not cut
+              maxWidth: Math.max(0, up ? (frameBox.w - space[3] - component.floatField.notchPad) / component.floatField.labelScale : frameBox.w - 2 * space[3] - iconShift),
               top: rest - 1,
               color: c.mut,
               fontFamily: font.families.regular,
               fontSize: font.size.input,
-              lineHeight: line,
+              lineHeight: textLine,
               transformOrigin: "left top",
             },
             labelStyle,
@@ -1060,11 +1073,9 @@ export function TextField({
           onChangeText(nv);
         }}
         placeholder={placeholder}
-        // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
-        // the attribute stays, so the field is still found by it
-        // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
-        // «(555) 555-0100» at rest read as filled in)
-        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
+        // #5481: with a floating label the example is seen only in a focused empty field (`showExample`); the attribute stays, so the
+        // field is still found by it
+        placeholderTextColor={isFloat && !(exampleOn && showExample(fState, placeholder, label)) ? "transparent" : c.ph}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
@@ -1097,9 +1108,9 @@ export function TextField({
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
           height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
           color: c.ink,
-          fontFamily: big ? font.families.bold : plate ? font.families.semibold : font.families.regular,
+          fontFamily: big ? font.families.bold : font.families.regular,
           fontSize: big ? font.size.title : font.size.input,
-          lineHeight: one ? line : undefined,
+          lineHeight: one ? textLine : undefined,
           textAlignVertical: multi ? "top" : "center",
           fontVariant: type === "money" || type === "number" || type === "integer" || type === "percent" ? ["tabular-nums"] : undefined,
           outlineStyle: "none",
@@ -1134,7 +1145,8 @@ export function TextField({
           // the touch box is 44 × 44 even in a 34 field (it overhangs the frame), the icon sits `space[3]` from the frame's edge;
           // two icons (a composer: who sees it · send) touch each other's boxes, no gap between them
           containerStyle={{
-            marginVertical: (Math.min(h, sizes.hitMin) - sizes.hitMin) / 2,
+            // the frame's border counts: the button must not stretch the field past `h`
+            marginVertical: (Math.min(h - component.hairline * 2, sizes.hitMin) - sizes.hitMin) / 2,
             marginRight: i === all.length - 1 ? -space[3] : 0,
             marginLeft: i > 0 ? -space[2] : 0,
             alignSelf: multi ? "flex-start" : "center",

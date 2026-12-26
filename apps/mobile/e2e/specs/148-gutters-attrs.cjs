@@ -163,6 +163,7 @@ exports.run = async (h) => {
   // #2412 G1 (every width): Вид · Размер, elbows, offsets, Низ, Верх on top; one «Ещё» (colour, material, wall…) — closed for this new element
   // #4158: elbows, offsets, Этаж · Своя высота, Низ · Верх, then «Сменить вид ›» — the kind and the size on its page
   for (const id of ["attr-elbow-qty", "attr-bottom", "attr-head", "attr-ds-kind-open"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
+  await require("../fieldRows.cjs").level(p, h, "a downspout: «Этаж · Своя высота», «Низ · Верх»", 2); // #5481
   for (const id of ["attr-color"]) h.expect((await tid(id).count()) === 0, `${id} under «Ещё»`);
   h.expect((await tid("attr-more").count()) === 1, "one «Ещё», closed for the new element");
   // the kind: tiles with icons (#2980), the chosen one checked

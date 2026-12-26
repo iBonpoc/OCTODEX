@@ -103,13 +103,13 @@ export default function NewExpense() {
         onPress={() =>
           form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
           // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
-          if (!jobId) return toast.show(t("c5105.expPick"));
+          if (!jobId) return toast.show(t("c5105.expPick"), undefined, { tone: "bad" });
           if (saved.current) return;
           const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
           // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
           // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
           if (undo === NO_UNDO) {
-            toast.show(t("exp.foreignRefused"));
+            toast.show(t("exp.foreignRefused"), undefined, { tone: "bad" });
             return;
           }
           saved.current = true;

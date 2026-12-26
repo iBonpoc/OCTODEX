@@ -81,7 +81,7 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, list, folded
       {adding && canAddItem(store.role, v, false) ? (
         <RowView>
           <View style={{ flex: 1 }}>
-            <TextField type="text" value={extra} autoFocus={!!onAdded} onChangeText={setExtra} placeholder={t("check.addPlaceholder")} icon="plus" />
+            <TextField type="text" value={extra} autoFocus={!!onAdded} onChangeText={setExtra} label={t("check.addPlaceholder")} placeholder={t("check.addPlaceholder")} icon="plus" />
           </View>
           <Button label={t("check.add")} size="sm" variant="secondary" disabled={!extra.trim()} onPress={addItem} />
         </RowView>
@@ -270,7 +270,7 @@ export function ChecklistEditor({ v, title }: { v: Visit; title?: string }) {
         ))}
         <RowView>
           <View style={{ flex: 1 }}>
-            <TextField type="text" value={extra} onChangeText={(x) => setExtra(x.slice(0, LABEL_MAX))} placeholder={t("check.addPlaceholder")} icon="plus" />
+            <TextField type="text" value={extra} onChangeText={(x) => setExtra(x.slice(0, LABEL_MAX))} label={t("check.addPlaceholder")} placeholder={t("check.addPlaceholder")} icon="plus" />
           </View>
           <Button label={t("check.add")} size="sm" variant="secondary" disabled={!extra.trim()} onPress={add} />
         </RowView>

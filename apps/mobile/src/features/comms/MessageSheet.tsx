@@ -74,7 +74,7 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
     const url = ch === "sms" ? smsWithBody(address, body) : mailtoHref(address, { body });
     // nothing to open (a broken number / address): nothing is written either
     if (!url) {
-      toast.show(t("w6.msg.noApp"));
+      toast.show(t("w6.msg.noApp"), undefined, { tone: "bad" });
       return;
     }
     sent.current = true;

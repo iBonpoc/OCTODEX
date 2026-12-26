@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await p.getByPlaceholder("Фамилия", { exact: true }).last().fill("Stone");
   await tid("client-phone-one").locator("input").fill("(818) 555-0148");
   await p.getByPlaceholder("Улица, дом, офис").last().fill("9 Elm St");
-  await p.getByRole("button", { name: /Выберите источник/ }).last().click();
+  await p.getByRole("button", { name: /Источник.*Выберите/ }).last().click();
   await h.sheet().getByText("Google", { exact: true }).click();
   await tid("client-source").filter({ hasText: "Google" }).waitFor({ timeout: 4000 });
   await tid("client-save").click();

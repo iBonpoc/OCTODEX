@@ -25,6 +25,9 @@ export function recountedText(t: Tr, r: readonly { was: string; now: string; uni
   const q = (v: string) => shownQtyUnit(v, xs[0]!.unit);
   return xs.length === 1 ? t("mod.gutters.open.qty1", { was: q(xs[0]!.was), now: q(xs[0]!.now) }) : t("mod.gutters.open.qtyN", { n: xs.length });
 }
+/** #5377 п.1, #5478: the draft brought up to the drawing BY ITSELF (nobody pressed «Обновить смету») says nothing — it came after
+ *  every change of the drawing and covered it. Said as ever: a new estimate, the job's one (`joined`), hand quantities that gave way. */
+export const quietAutoUpdate = (r: { updated: boolean; joined?: true; recounted?: readonly unknown[] }): boolean => r.updated && !r.joined && !r.recounted?.length;
 /** one line over the canvas, whole on 390 beside «Выбрать»: the one word, else how many questions */
 export function openShort(t: Tr, o: OpenChoices): string {
   const words = [...new Set([...o.run, ...o.ds].map((x) => word(t, x)))];

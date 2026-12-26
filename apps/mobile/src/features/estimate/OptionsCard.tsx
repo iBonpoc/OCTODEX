@@ -93,7 +93,7 @@ export function OptionsCard(p: {
     if (!renaming) return;
     const name = Array.from(renaming.name.trim()).slice(0, OPTION_NAME_MAX).join("").trim();
     if (!name) return;
-    if (p.options.some((o) => o.id !== renaming.id && o.name.trim().toLowerCase() === name.toLowerCase())) return void toast.show(t("est.var.nameTaken", { name }));
+    if (p.options.some((o) => o.id !== renaming.id && o.name.trim().toLowerCase() === name.toLowerCase())) return void toast.show(t("est.var.nameTaken", { name }), undefined, { tone: "bad" });
     p.onRename(renaming.id, name);
     setRenaming(null);
   };
@@ -161,7 +161,7 @@ export function OptionsCard(p: {
       {p.locked || p.clientScreen ? null : (
         <View testID="est-var-copy" style={{ alignSelf: "flex-start", opacity: full ? component.dimOpacity : 1 }}>
           {/* three already: pale, does not copy; a press says why (DS §8.10) */}
-          <Button label={t("est.var.add")} icon="plus" variant="ghost" accessibilityLabel={full ? `${t("est.var.add")}. ${t("est.var.max")}` : undefined} onPress={full ? () => toast.show(t("est.var.max")) : p.onCopy} />
+          <Button label={t("est.var.add")} icon="plus" variant="ghost" accessibilityLabel={full ? `${t("est.var.add")}. ${t("est.var.max")}` : undefined} onPress={full ? () => toast.show(t("est.var.max"), undefined, { tone: "bad" }) : p.onCopy} />
         </View>
       )}
       <Menu visible={!!menu} anchor={menu} items={items} title={t("est.var.menu", { name: of.name })} onSelect={onMore} onClose={() => setMenu(null)} />
@@ -190,7 +190,7 @@ export function OptionsCard(p: {
       </Sheet>
       <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} title={t("est.var.renameTitle")}>
         <View testID="est-var-rename" style={{ gap: space[3] }}>
-          <TextField type="title" required value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} />
+          <TextField type="title" required value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} label={t("est.var.renameTitle")} float />
           <View testID="est-var-rename-done">
             <Button label={t("ue.doneLine")} icon="check" full disabled={!renaming?.name.trim()} onPress={commitRename} />
           </View>

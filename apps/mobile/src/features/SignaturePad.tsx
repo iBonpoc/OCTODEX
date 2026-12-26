@@ -1,5 +1,6 @@
+import { useUnderToast } from "@/ui/toastOver";
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import { PanResponder, Platform, View, type LayoutChangeEvent } from "react-native";
 import Svg from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
@@ -20,7 +21,7 @@ import { FieldError } from "@/ui/requiredForm";
 import { haptics } from "@/ui/haptics";
 
 /** Finger signature. Output is SVG path data (stored with the visit; PDF in wave 3). */
-export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent", confirmRow }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null; /** #5372: the confirm shares its row with a second button of the card — draws the confirm given to it */ confirmRow?: (confirm: ComponentProps<typeof Button>) => ReactNode }) {
+export function SignaturePad({ onConfirm, disabled, confirmLabel, label, needText, consent = "visit.signConsent", confirmRow }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the error when the pad is empty: «Нужна подпись клиента» by default */ needText?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null; /** #5372: the confirm shares its row with a second button of the card — draws the confirm given to it */ confirmRow?: (confirm: ComponentProps<typeof Button>) => ReactNode }) {
   const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
@@ -37,6 +38,9 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // from the first stroke until it is confirmed, cleared or the screen is left; before that the bar stays
   useHideTabBar(!!d);
   const dRef = useRef("");
+  // #5478: a toast over the pad lets the finger through to it
+  const field = useRef<ComponentRef<typeof View>>(null);
+  useUnderToast(field);
   const [h, setH] = useState(0);
   const [w, setW] = useState(0);
   // spec 29: on a phone the field can open on the whole screen, turned along the long side
@@ -106,6 +110,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   return (
     <View style={{ gap: space[2] }}>
       <View
+        ref={field}
         onLayout={(e: LayoutChangeEvent) => {
           setH(e.nativeEvent.layout.height);
           setW(e.nativeEvent.layout.width);
@@ -138,7 +143,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           <SignatureInk d={d} color={c.ink} />
         </Svg>
       </View>
-      <FieldError text={need ? t("sig.need") : undefined} testID="signature-need" />
+      <FieldError text={need ? (needText ?? t("sig.need")) : undefined} testID="signature-need" />
       {consent ? (
         <T v="caption" tone="mut">
           {t(consent)}

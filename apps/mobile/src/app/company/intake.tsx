@@ -83,7 +83,7 @@ export default function CompanyIntake() {
   const link = form?.publicToken ? formLink(origin, form.publicToken) : "";
   const preview = formPreview(form);
   const run = async (fn: () => Promise<void>, done?: string) => {
-    if (!store.online) return toast.show(t("intake.set.needOnline"));
+    if (!store.online) return toast.show(t("intake.set.needOnline"), undefined, { tone: "bad" });
     if (latch.current) return; // a double tap runs once (review #422 №3)
     latch.current = true;
     setBusy(true);
@@ -92,7 +92,7 @@ export default function CompanyIntake() {
       await load();
       if (done) toast.show(done);
     } catch {
-      toast.show(t("intake.set.failed"));
+      toast.show(t("intake.set.failed"), undefined, { tone: "bad" });
     } finally {
       latch.current = false;
       setBusy(false);
@@ -153,10 +153,10 @@ export default function CompanyIntake() {
                       shows no page of an off form); no link yet — no row. A copy while off still copies (the code goes on a site ahead),
                       its toast says the link does not work yet — one rule for the three rows */}
                   {preview.href || preview.off ? <GroupRow testID="intake-open-form" title={t("c3074.open")} subtitle={preview.off ? t("intake.set.formOff") : t("c3074.openHint")} subtitleLines={2} lead={{ icon: "eye" }}
-                    chevron={!!preview.href} onPress={() => (preview.href ? router.push(preview.href as never) : toast.show(t("c3074.openOff")))} /> : null}
+                    chevron={!!preview.href} onPress={() => (preview.href ? router.push(preview.href as never) : toast.show(t("c3074.openOff"), undefined, { tone: "bad" }))} /> : null}
                   <GroupRow testID="intake-copy-link" title={t("intake.set.copyLink")} subtitle={form.enabled ? link : t("intake.set.formOff")} subtitleLines={2} lead={{ icon: "link" }}
                     onPress={() => void copyText(link).then(() => toast.show(preview.off ? t("c3074.copiedOff") : t("intake.set.copiedLink")))} />
-                  <GroupRow testID="intake-share" title={t("intake.set.share")} subtitle={form.enabled ? undefined : t("intake.set.formOff")} wrap lead={{ icon: "share" }} onPress={() => (preview.off ? toast.show(t("c3074.shareOff")) : shareText(t("intake.set.shareText"), link))} />
+                  <GroupRow testID="intake-share" title={t("intake.set.share")} subtitle={form.enabled ? undefined : t("intake.set.formOff")} wrap lead={{ icon: "share" }} onPress={() => (preview.off ? toast.show(t("c3074.shareOff"), undefined, { tone: "bad" }) : shareText(t("intake.set.shareText"), link))} />
                   <GroupRow testID="intake-copy-code" title={t("intake.set.copyCode")} subtitle={form.enabled ? t("intake.set.codeHint") : t("intake.set.formOff")} subtitleLines={2} lead={{ icon: "doc" }}
                     onPress={() => void copyText(siteSnippet(link, t("intake.title"))).then(() => toast.show(preview.off ? t("c3074.copiedOff") : t("intake.set.copiedCode")))} />
                 </ListGroup>

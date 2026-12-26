@@ -6,10 +6,10 @@
  * A colour is its name with its sample in the one colour field (DS §9б.6, rule 2 3rd exception). The lists are what the company installs and its palette (settings, M7b);
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
-import { CaptionField } from "@/features/fields";
+import { FieldRow } from "@/ui/pairs";
 import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
-import { Children, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
@@ -65,7 +65,7 @@ export function useColorLabel() {
 function Choice<K extends string>({ label, testID, items, value, onChange, offered, list, placeholder }: { label: string; testID: string; items: PickerItem<K>[]; value: K | undefined; onChange: (v: K) => void; offered?: readonly string[]; list?: boolean; /** #5314: not chosen — no value, these words in its place */ placeholder?: string }) {
   const { t } = useI18n();
   const off = (it: PickerItem<K>) => (offered && !it.top && !offered.includes(it.key) ? { ...it, label: `${it.label} · ${t(k("notOffered"))}` } : it);
-  return <SelectField labelAbove list={list} label={label} testID={testID} items={items.map(off)} value={value} placeholder={placeholder} onChange={onChange} />;
+  return <SelectField labelOnBorder list={list} label={label} testID={testID} items={items.map(off)} value={value} placeholder={placeholder} onChange={onChange} />;
 }
 
 /**
@@ -82,16 +82,6 @@ function FacadePick({ a, set }: { a: RunAttrs; set: (p: Partial<RunAttrs>) => vo
 function FacadeHint() {
   const { t } = useI18n();
   return <View testID="attr-facade-hint"><T v="caption" tone="mut">{t("mod.gutters.side.hint")}</T></View>;
-}
-
-/** 2–3 fields side by side (Размер · Этаж, Вид · Размер): each takes its share of the row */
-function FieldRow({ children }: { children: React.ReactNode }) {
-  const kids = Children.toArray(children).filter(Boolean);
-  return (
-    <RowView style={{ gap: space[2], alignItems: "flex-start" }}>
-      {kids.map((ch, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{ch}</View>)}
-    </RowView>
-  );
 }
 
 /**
@@ -130,7 +120,7 @@ function ColorPick<A extends { material: string; finish?: "mill" | "painted"; co
   const open = runOpen(a as { tbd?: string }).includes("color");
   const value = own && same === "@run" ? (isBare(a) ? "@mill" : a.color!) : same;
   return (
-    <ColorField labelAbove label={t(k("color"))} testID="attr-color" colors={colors} value={open ? null : value} placeholder={t("mod.gutters.open.sheetTitle")} onChange={(v) => {
+    <ColorField labelOnBorder label={t(k("color"))} testID="attr-color" colors={colors} value={open ? null : value} placeholder={t("mod.gutters.open.sheetTitle")} onChange={(v) => {
       if (v === "@run" && run) set({ ...(own === undefined ? {} : { chosen: "@run" }), ...((run.finish ?? (run.color ? "painted" : "mill")) === "mill" ? { finish: "mill" } : { finish: "painted", color: run.color }) } as unknown as Partial<A>);
       else if (v === "@mill") set({ finish: "mill" } as Partial<A>);
       else set({ finish: "painted", color: v } as Partial<A>);
@@ -549,11 +539,9 @@ function SizePick({ testID, sizes, known, open, value, offered, label, read, onS
         <View style={{ gap: space[1] }}>
           <View testID={`${testID}-own`}>
             {/* #5229: an empty own size holds «Сохранить» (ownBad) — the «*» after the caption over the field */}
-            <CaptionField label={t(k("sizeOwnLabel"))} required>
-              <View>
-                <TextField type="text" required value={own} placeholder={hint} label={t(k("sizeOwnLabel"))} onChangeText={(v) => { setOwn(v); const s = read(v); if (s !== null) { setBad(false); onSize(s); } }} onBlurText={() => setBad(read(own) === null)} />
-              </View>
-            </CaptionField>
+            <View>
+              <TextField type="text" required value={own} placeholder={hint} label={t(k("sizeOwnLabel"))} onChangeText={(v) => { setOwn(v); const s = read(v); if (s !== null) { setBad(false); onSize(s); } }} onBlurText={() => setBad(read(own) === null)} />
+            </View>
           </View>
           {bad && own.trim() !== "" ? <View testID={`${testID}-own-bad`}><StatusChip status="warn" label={t(k("badOwnSize"), { hint })} soft /></View> : null}
         </View>
@@ -586,7 +574,6 @@ function BottomLen({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<D
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-bottom-len" style={{ gap: space[1] }}>
-        <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
         <TextField
           type="number" value={text} suffix="ft" label={label}
           onChangeText={(v) => {
@@ -631,10 +618,10 @@ function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-ds-length" style={{ gap: space[1] }}>
-        {/* the label over the field, as every field of the window has it (TextField's own label is the screen reader's) */}
-        <T v="caption" tone="mut" numberOfLines={1}>{name}</T>
         <TextField
-          type="number" value={text} suffix="ft" placeholder={auto} label={name}
+          type="number" value={text} suffix="ft" label={name} float
+          // an empty height is the storey's own — said under the field (the example inside a field with a label never shows)
+          hint={text ? undefined : auto}
           onChangeText={(v) => {
             setText(v);
             const n = dsOwnFt(v);

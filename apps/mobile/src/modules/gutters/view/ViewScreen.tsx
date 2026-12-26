@@ -35,7 +35,7 @@ import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
 import { drawnNow } from "../canvas/readDrawing";
 import { anyOpen, countable, openOf } from "../canvas/undecided";
-import { openList, recountedText } from "../openText";
+import { openList, quietAutoUpdate, recountedText } from "../openText";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
 import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, countsIn, otherEstimates } from "../estimateLink";
@@ -209,14 +209,15 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       busy.current = false;
       if (link) return sayLinked(link);
       if (silent) return;
-      toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
+      toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"), undefined, { tone: "bad" });
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
     const said = recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made"));
     // review K1 #3186 №3: right after a link — one toast, one «Вернуть»: the estimate first, then the link and the new lead
-    if (link) toast.show(`${t("mod.gutters.link.done", { who: link.who })} · ${said}`, undoAll(store, [...(link.undo ? [link.undo] : []), r.undo]));
-    else toast.show(said, r.undo);
+    const quiet = silent && quietAutoUpdate(r);
+    if (link) toast.show([t("mod.gutters.link.done", { who: link.who }), quiet ? "" : said].filter(Boolean).join(" · "), undoAll(store, [...(link.undo ? [link.undo] : []), r.undo]));
+    else if (!quiet) toast.show(said, r.undo);
     if (silent) {
       busy.current = false;
       return;
@@ -355,7 +356,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       fmt,
       rules: over ?? rules.over,
     });
-    (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave")));
+    (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
   // «Заказ материалов» (MO-1, #1349): the supplier's order on Letter, in English (spec 36 №19); the quantities are the estimate's
@@ -376,7 +377,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       fmt,
     });
     if (set.orderProblems.length) toast.show(t("mod.gutters.shop.problems", { n: set.orderProblems.length }));
-    (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(set.order, shopFileName(tt, "order", dw.who), "letter"), shopFileName(tt, "order", dw.who), shopPagePt(set.order, "letter")).catch(() => toast.show(t("err.pdfSave")));
+    (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(set.order, shopFileName(tt, "order", dw.who), "letter"), shopFileName(tt, "order", dw.who), shopPagePt(set.order, "letter")).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
   // #4143 (variant B — design-reviewer, lead of shift 33): lines with no price — one banner at the top, right under «Сейчас» and before the

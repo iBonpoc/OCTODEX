@@ -211,7 +211,7 @@ export default function VisitScreen() {
   const addPreparing = (kind: Photo["kind"]) => (got: Extract<PickedPhoto, { preparing: unknown }>, batch?: boolean) => added(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got), batch);
   const sign = (path: string) => {
     // #4986 PR-3: the client's signature on another person's deal is not this salesman's (the store refuses it) — said, never a silent «done»
-    if (foreign) return toast.show(t("foreign.refused"));
+    if (foreign) return toast.show(t("foreign.refused"), undefined, { tone: "bad" });
     haptic();
     setSigning(false);
     toast.show(queuedHint() ?? t("toast.step", { step: t("step.pay") }), store.signVisit(v.id, path));
@@ -283,7 +283,7 @@ export default function VisitScreen() {
   const close = () => {
     // review of #2018: «Закрыть выезд» never takes money — if the amount changed since the screen drew it (a sync), nothing is
     // sent and the screen shows the amount with «Принять» again
-    if (visitDueCents(store.db, v) > 0) return toast.show(t("visit.dueChanged"));
+    if (visitDueCents(store.db, v) > 0) return toast.show(t("visit.dueChanged"), undefined, { tone: "bad" });
     haptic();
     toast.show(queuedHint() ?? t("toast.step", { step: t("st.done") }), store.closeVisit(v.id));
   };
@@ -370,7 +370,7 @@ export default function VisitScreen() {
   const photoStep = v.step === "on_site" || v.step === "working";
   const onCreate = (k: string) => {
     const m = makes.find((x) => x.id === k);
-    if (m?.act === "photo") return photoStep ? setCamera(photoStageOf(v)) : toast.show(t("proto.visit.cameraLater"));
+    if (m?.act === "photo") return photoStep ? setCamera(photoStageOf(v)) : toast.show(t("proto.visit.cameraLater"), undefined, { tone: "bad" });
     if (m?.href) router.push(m.href as never);
   };
 
@@ -532,8 +532,8 @@ export default function VisitScreen() {
         onCall: () => (tel ? call() : onFoldContact({ kind: "call", url: telHref(cleanPhone(leadOf?.phone)) ?? "" } as ContactAction, foldPeople[0]?.id)),
         onText: () => (tel ? sms() : leadOf && foldPeople[0] ? setWriting({ owner: { type: "lead", id: leadOf.id }, person: foldPeople[0] }) : undefined),
         onRoute: route,
-        onFixPhone: () => (openPerson ? openPerson() : toast.show(t("w2b.client.noPhone"))),
-        onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : openPerson ? openPerson() : toast.show(t("w2b.client.noPhone"))),
+        onFixPhone: () => (openPerson ? openPerson() : toast.show(t("w2b.client.noPhone"), undefined, { tone: "bad" })),
+        onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : openPerson ? openPerson() : toast.show(t("w2b.client.noPhone"), undefined, { tone: "bad" })),
       })}
       main={step && !step.disabled ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
     />

@@ -77,8 +77,9 @@ export function pairShell(width: number | undefined): { opacity?: number; pointe
  * least `pair.fieldMin` with `space[2]` between them; a narrow screen keeps the column. Not measured yet — a row (the phone of 390
  * holds two).
  */
-export function fieldRowLayout(width: number | undefined, count = 2): PairLayout {
+export function fieldRowLayout(width: number | undefined, count = 2, fontScale = 1): PairLayout {
   if (count < 2) return "column";
   if (!width) return "row";
-  return width >= count * component.pair.fieldMin + (count - 1) * space[2] ? "row" : "column";
+  // the phone's bigger text takes more room: what fitted a row goes into a column
+  return width >= count * component.pair.fieldMin * Math.max(1, fontScale) + (count - 1) * space[2] ? "row" : "column";
 }

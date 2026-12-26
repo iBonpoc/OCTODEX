@@ -50,7 +50,7 @@ export function ActionList({ label, items, testID }: { label: string; items: Act
   const press = (it: ActionItem) => {
     const plan = actionPress(it);
     if (!plan.run) {
-      if (plan.why) toast.show(plan.why);
+      if (plan.why) toast.show(plan.why, undefined, { tone: "bad" });
       return;
     }
     const undo = it.onPress();

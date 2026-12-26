@@ -24,7 +24,7 @@ export function RouteGuard() {
     // after the navigator is mounted (it is a sibling rendered before this one)
     const id = setTimeout(() => {
       router.replace(`/${roleHome[role]}`);
-      toast.show(t("guard.noAccess"));
+      toast.show(t("guard.noAccess"), undefined, { tone: "bad" });
     }, 0);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps

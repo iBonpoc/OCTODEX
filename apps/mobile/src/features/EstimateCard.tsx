@@ -174,7 +174,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const notes = estimateNotes(db, e);
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
-    if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"));
+    if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"), undefined, { tone: "bad" });
     // #5314: «Всё равно» never makes a document of a price that waits for a choice
     if (checked && pdfIssues && !mayForce(pdfIssues)) return;
     if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.some((n) => !n.hold))) return setPdfOpen(true);
@@ -182,7 +182,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     const p = asSigned(portalFromEstimate(db, e, store.companyName ?? APP_NAME));   // #5384: signed — as it was signed
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
     const signUrl = e.token && !e.linkRevokedAt && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
-    saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
+    saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
@@ -204,7 +204,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     ...(canRevoke ? [{ key: "revoke" as const, label: t("est.revoke.button"), icon: "close" as const, destructive: true, undoable: true, testID: "est-act-revoke" }] : []),
   ];
   const act = (k: EstAction) => {
-    if (foreign) return toast.show(t("foreign.refused"));
+    if (foreign) return toast.show(t("foreign.refused"), undefined, { tone: "bad" });
     if (k === "edit") router.push(`/estimate/new?id=${e.id}`);
     else if (k === "client" && e.token) router.push(`/p/${e.token}`);
     else if (k === "template") setTplOpen(true);
@@ -584,7 +584,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       return;
     }
     if (key === "copyLink") {
-      if (e.token) copyText(clientLink(e.token)).then(() => toast.show(t("ue.linkCopied")), () => toast.show(t("est.menu.copyLinkFail")));
+      if (e.token) copyText(clientLink(e.token)).then(() => toast.show(t("ue.linkCopied")), () => toast.show(t("est.menu.copyLinkFail"), undefined, { tone: "bad" }));
       return;
     }
     act(key);
@@ -797,8 +797,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           onText: () => void Linking.openURL(smsHref(customer.phone) ?? "").catch(() => undefined),
           onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
           // no phone / address: the client's card is where they are set (the office), else a word
-          onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
-          onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
+          onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"), undefined, { tone: "bad" })),
+          onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"), undefined, { tone: "bad" })),
         })}
         main={step && !off ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
       />
@@ -1082,7 +1082,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e: Estim
               onSign={(name, svg, shown) => {
                 haptics.success();
                 // #5243: another client at the very moment — never «signed»
-                if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
+                if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"), undefined, { tone: "bad" });
                 const undo = store.approveEstimate(e.id, { optionId, addonIds: ownAddons(doc.options.find((o) => o.id === optionId) ?? mainOption(doc), addonIds), signerName: name, signature: svg, channel: "on_site" }, e.customerId, shown);
                 toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
               }}
@@ -1113,7 +1113,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   /** may it go at all — «do not service» sends nothing (the toast says why), notes hold it until «Всё равно»; its token and link */
   const ready = (): { token: string; url: string; seen: string; resave?: EstimateDoc } | null => {
     const pre = beforeSend(store.db, e, { force });
-    if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint")), null) : null;
+    if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint"), undefined, { tone: "bad" }), null) : null;
     if (notes.length && !force) return null;
     // a revoked link is replaced by a new token — the same one in the message and in the store's send (store.sendEstimate)
     // #4828: the link the server made when the sheet opened (publish_estimate_link) — never one the server has not seen
@@ -1136,7 +1136,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
       if (how === "copy") await copyText(url);
       return true;
     } catch {
-      toast.show(t("err.linkSend"));
+      toast.show(t("err.linkSend"), undefined, { tone: "bad" });
       return false;
     }
   };
@@ -1147,7 +1147,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
     const q = await deliverThenMark(ready, (r) => deliver(how, r.url), (r) => ({ undo: commit(r), url: r.url }));
     if (!q) return false;
     if (!q.undo) {
-      toast.show(t("estSend.sentToOther"));
+      toast.show(t("estSend.sentToOther"), undefined, { tone: "bad" });
       return false;
     }
     // #2802: a sent estimate sent again by SMS / email is «Напомнить» — logged in the client's feed; «Без ответа» counts from it
@@ -1477,7 +1477,7 @@ function LegacyBody({ e, closed }: { e: Estimate; /** no prices to read and noth
                   key={e.customerId}
                   onSign={(path, shown) => {
                     haptics.success();
-                    if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"));
+                    if (!store.estimateStillOf(e.id, e.customerId)) return toast.show(t("est.rej.clientChanged.sign"), undefined, { tone: "bad" });
                     toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path, e.customerId, shown));
                   }}
                 />
@@ -1550,6 +1550,7 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             <StackBackGestureOff />
             <SignaturePad
               label={t("est.countersign.padLabel")}
+              needText={t("est.countersign.padNeed")}
               consent={null}
               confirmLabel={t("est.countersign.sign")}
               confirmRow={copyInRow ? (confirm) => <EstimateCopy e={e} main={confirm} /> : undefined}
@@ -1639,7 +1640,7 @@ function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onC
     if (!tpl) return;
     // what the server would refuse is never queued: say so instead of «сохранён»
     if (!cleanEstimateTemplate(tpl)) {
-      toast.show(t("est.tpl.cannot"));
+      toast.show(t("est.tpl.cannot"), undefined, { tone: "bad" });
       return;
     }
     setDone(true);

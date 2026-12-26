@@ -113,7 +113,7 @@ exports.run = async (h) => {
   h.expect(!/прибыль|наценка|маржа|себестоимост/i.test(await vis('[data-testid^="est-line-"]').allInnerTexts().then((x) => x.join(" "))), "the technician: no such words in the lines");
   h.expect(!/прибыль|себестоимост/i.test(await heard("full")), "the technician: nothing of it aloud");
 
-  /* long words are read whole (design review): the name, «кол-во × цена», a variant and its difference, «Себестоимость за ед.» */
+  /* long words are read whole (design review): the name, «кол-во × цена», a variant and its difference, the cost's label */
   await h.seed("octo.role.v1", "director");
   const long = JSON.parse(JSON.stringify(doc));
   const two = (id, x) => ({ ...L(`${id}1`, "186", 1450, 610), name: "Seamless gutter 6 in K-style · Aluminum .032 · Royal Brown", ...x });
@@ -140,7 +140,9 @@ exports.run = async (h) => {
     const [a, b] = [r("est-kind-b1-button"), r("est-cost-b1")];
     return a && b && Math.abs(a.bottom - b.bottom) <= 2;
   }, null, { timeout: 3000 });
-  const label = vis("text=/^Себестоимость за ед\\.$/").first();
-  h.expect(await label.evaluate((x) => x.scrollWidth <= x.clientWidth + 1), "«Себестоимость за ед.» is whole");
+  // #5481: the label stands on the field's frame — «Себестоимость», whole even at 375
+  const label = tid("est-cost-b1-label");
+  const got = await label.evaluate((x) => ({ t: x.textContent, need: x.scrollWidth, have: x.clientWidth, field: x.parentElement.getBoundingClientRect().width }));
+  h.expect(got.t === "Себестоимость" && got.need <= got.have + 1, `«Себестоимость» is whole (${JSON.stringify(got)})`);
   await h.shot("long-open");
 };

@@ -148,9 +148,9 @@ export function SelectorsSection() {
       <Card>
         <T v="heading">{t("ds.pick.title")}</T>
         <T v="caption" tone="mut">{t("ds.pick.hint")}</T>
-        <SelectField labelAbove testID="showcase-pick-short" label={t("ds.pick.short")} value={short} items={SHORT.map((k, n) => ({ key: k, label: t(k), top: n === 0 }))} onChange={setShort} />
-        <SelectField labelAbove testID="showcase-pick-long" label={t("ds.pick.long")} value={longPick} items={LONGN.map((k) => ({ key: k, label: t(k), leading: { icon: "image" as const } }))} onChange={setLongPick} />
-        <ColorField labelAbove testID="showcase-pick-color" label={t("ds.pick.color")} value={color} onChange={setColor} colors={[{ key: "later", label: t("ds.ch.tile.later"), top: true, mark: "clock" }, { key: "none", label: t("ds.pick.noPaint"), top: true, none: true }, ...PALETTE]} />
+        <SelectField labelOnBorder testID="showcase-pick-short" label={t("ds.pick.short")} value={short} items={SHORT.map((k, n) => ({ key: k, label: t(k), top: n === 0 }))} onChange={setShort} />
+        <SelectField labelOnBorder testID="showcase-pick-long" label={t("ds.pick.long")} value={longPick} items={LONGN.map((k) => ({ key: k, label: t(k), leading: { icon: "image" as const } }))} onChange={setLongPick} />
+        <ColorField labelOnBorder testID="showcase-pick-color" label={t("ds.pick.color")} value={color} onChange={setColor} colors={[{ key: "later", label: t("ds.ch.tile.later"), top: true, mark: "clock" }, { key: "none", label: t("ds.pick.noPaint"), top: true, none: true }, ...PALETTE]} />
       </Card>
       <Card>
         <T v="heading">{t("ds.count.title")}</T>
@@ -181,7 +181,7 @@ export function SelectorsSection() {
         <View testID="showcase-required">
           <TextField type="name" value={reqName} onChangeText={(v) => { setReqName(v); setReqDone(false); }} placeholder={t("ds.req.name")} label={t("ds.req.name")} field={form.field("name")} testID="showcase-required-name" />
           {/* a required value is a field with a menu, not chips (А1в): its error stands under it, the scroll comes to it */}
-          <SelectField label={t("ds.req.kind")} value={reqKind} items={[{ key: "a" as const, label: t("ds.choice.a") }, { key: "b" as const, label: t("ds.choice.b") }]} onChange={setReqKind} field={form.field("kind")} />
+          <SelectField labelOnBorder label={t("ds.req.kind")} value={reqKind} items={[{ key: "a" as const, label: t("ds.choice.a") }, { key: "b" as const, label: t("ds.choice.b") }]} onChange={setReqKind} field={form.field("kind")} />
           <Button
             label={t("ds.req.save")}
             testID="showcase-required-save"

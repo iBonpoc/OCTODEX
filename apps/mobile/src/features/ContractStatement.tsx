@@ -124,7 +124,7 @@ export function ContractStatement({
     const credit = nextCreditOf(db, jobId, amount);
     const undo = store.issueInvoice(jobId, kind, amount, name);
     if (undo) toast.show(q(credit > 0 ? t("c5161.next.issued", { due: money(sumCents([amount, -credit])) }) : t("inv.issued")), undo);
-    else toast.show(t("inv.overContract.screen"));
+    else toast.show(t("inv.overContract.screen"), undefined, { tone: "bad" });
     return !!undo;
   };
 
@@ -299,8 +299,8 @@ export function ContractStatement({
               { key: "fixed", label: t("ue.depositUsd") },
             ]}
           />
-          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} testID="statement-progress-usd" />}</View>
-          <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
+          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} label={t("ue.depositPct")} float testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} label={t("ue.depositUsd")} float testID="statement-progress-usd" />}</View>
+          <TextField type="title" value={title} onChangeText={setTitle} label={t("inv.progressTitle")} placeholder={t("inv.progressTitleEx")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
               {t("inv.amount")}

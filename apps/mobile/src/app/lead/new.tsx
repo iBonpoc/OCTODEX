@@ -177,10 +177,10 @@ export default function NewLead() {
         </Labeled>
         {/* #4740 (design review): «Штат · необязательно» did not fit half a row in RU — each its own row (DS §11 п.4, as «Имя», «Фамилия») */}
         <Labeled label={t("co.state")}>
-          <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
+          <TextField type="state" value={state} onChangeText={setState} placeholder="CA" testID="new-lead-state" />
         </Labeled>
         <Labeled label={t("lead.missing.zip")}>
-          <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
+          <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
         </Labeled>
       </FieldGroup>
 

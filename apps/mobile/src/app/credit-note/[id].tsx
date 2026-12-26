@@ -62,7 +62,7 @@ export default function CreditNoteScreen() {
   const company = companyForPortal(db, store.companyName ?? APP_NAME);
   const lang = docLanguageFor(db, { customerId: n.customerId, sentAt: n.createdAt });
   const msg = creditNoteMessage(n, company, lang);
-  const pdf = () => saveEstimatePdf(creditNoteHtml(db, n, company, { lang }), title).catch(() => toast.show(t("err.pdfSave")));
+  const pdf = () => saveEstimatePdf(creditNoteHtml(db, n, company, { lang }), title).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   const sms = cust?.phone ? () => void openSms(cust.phone, msg.text).catch(() => {}) : undefined;
   const email = cust?.email ? () => void openEmail(cust.email!, msg.subject, msg.text).catch(() => {}) : undefined;
   const items = [

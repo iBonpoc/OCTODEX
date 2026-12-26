@@ -125,10 +125,8 @@ function Len({ label, value, onChange, testID }: { label: string; value: TriLen;
       <T v="caption" tone="mut">{label}</T>
       <RowView style={{ gap: space[2], alignItems: "center" }}>
         <View style={{ flex: 1 }}><TextField type="integer" value={value.ft} onChangeText={(ft) => onChange({ ...value, ft })} label={t("mod.gutters.attr.ft")} /></View>
-        <T v="body" tone="mut">{t("mod.gutters.attr.ft")}</T>
         <View style={{ flex: 1 }}><TextField type="integer" value={value.inch} onChangeText={(inch) => onChange({ ...value, inch })} label={t("mod.gutters.attr.in")} /></View>
         <View style={{ flex: 1 }}><SelectField bare label={t("mod.gutters.attr.fracMoreA11y")} testID={`${testID}-frac`} items={keys.map((k) => ({ key: String(k), label: fr(k) }))} value={String(e16)} onChange={(k) => onChange({ ...value, e16: Number(k) })} /></View>
-        <T v="body" tone="mut">{t("mod.gutters.attr.in")}</T>
       </RowView>
     </View>
   );

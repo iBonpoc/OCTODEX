@@ -47,7 +47,7 @@ export function usePhotoPick(onAdd?: AddPhoto, onAddPreparing?: AddPreparingPhot
     madeHere(got.preparing.uri);
     return onAddPreparing(got, batch);
   };
-  const notAdded = () => void toast.show(t("photoUp.prep.notAdded"));
+  const notAdded = () => void toast.show(t("photoUp.prep.notAdded"), undefined, { tone: "bad" });
   const pickFrom = async (kind: PhotoSourceKind | "one") => {
     const limit = kind === "one" ? 1 : pickLimit(max);
     let route: PhotoSourceKind = "library";
@@ -116,7 +116,7 @@ export function usePhotoPick(onAdd?: AddPhoto, onAddPreparing?: AddPreparingPhot
   return {
     pick: () => {
       if (busy.current) return;
-      if (max !== undefined && max <= 0) return void toast.show(t("c5473.full", { n: PHOTOS_PER_ITEM_MAX }));
+      if (max !== undefined && max <= 0) return void toast.show(t("c5473.full", { n: PHOTOS_PER_ITEM_MAX }), undefined, { tone: "bad" });
       if (photoSource(Platform.OS) === "sheet") setAsking(true);
       else void run("library");
     },

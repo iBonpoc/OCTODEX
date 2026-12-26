@@ -72,7 +72,7 @@ export default function Team() {
       return;
     }
     // the link is made by the server: it needs the network (13 §3.13)
-    if (!store.online || !companyId) return toast.show(t("team.needOnline"));
+    if (!store.online || !companyId) return toast.show(t("team.needOnline"), undefined, { tone: "bad" });
     setBusy(true);
     try {
       const r = await inviteMember(companyId, email.trim(), dbRoleFor(role, kind), who);
@@ -80,7 +80,7 @@ export default function Team() {
       setLink({ name: who, link: inviteLink(origin, r.token) });
       store.refresh();
     } catch (e) {
-      toast.show(t(teamErrorKey((e as Error).message)));
+      toast.show(t(teamErrorKey((e as Error).message)), undefined, { tone: "bad" });
     } finally {
       setBusy(false);
     }
@@ -137,9 +137,9 @@ export default function Team() {
       {device === "phone" ? <CardList>{people.map(card)}</CardList> : <CardGrid>{people.map(card)}</CardGrid>}
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("team.invite")}>
         <View style={{ gap: space[3] }}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("co.personName")} icon="user" required />
-          <TextField type="email" value={email} onChangeText={setEmail} placeholder={t("co.email")} icon="mail" required />
-          {!cloud ? <TextField type="phone" value={phone} onChangeText={setPhone} placeholder={t("co.phone")} icon="phone" /> : null}
+          <TextField type="name" value={name} onChangeText={setName} label={t("co.personName")} placeholder={t("co.personName")} icon="user" required />
+          <TextField type="email" value={email} onChangeText={setEmail} label={t("co.email")} placeholder={t("co.email")} icon="mail" required />
+          {!cloud ? <TextField type="phone" value={phone} onChangeText={setPhone} label={t("co.phone")} placeholder={t("co.phone")} icon="phone" /> : null}
           <ChoiceChips
             value={kind}
             onChange={setKind}
@@ -216,12 +216,12 @@ function InviteSheet({ member, onClose, onLink, origin }: { member: Member | nul
     onClose();
   };
   const run = async (f: () => Promise<void>) => {
-    if (cloud && !store.online) return toast.show(t("team.needOnline"));
+    if (cloud && !store.online) return toast.show(t("team.needOnline"), undefined, { tone: "bad" });
     setBusy(true);
     try {
       await f();
     } catch (e) {
-      toast.show(t(teamErrorKey((e as Error).message)));
+      toast.show(t(teamErrorKey((e as Error).message)), undefined, { tone: "bad" });
     } finally {
       setBusy(false);
     }
@@ -323,7 +323,7 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
       return close();
     }
     const companyId = auth.company?.companyId;
-    if (!store.online || !companyId) return toast.show(t("team.needOnline"));
+    if (!store.online || !companyId) return toast.show(t("team.needOnline"), undefined, { tone: "bad" });
     setBusy(true);
     try {
       await setMemberStatus(companyId, member.id, disabled ? "disabled" : "active");
@@ -331,7 +331,7 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
       store.refresh();
       close();
     } catch (e) {
-      toast.show(t(teamErrorKey((e as Error).message)));
+      toast.show(t(teamErrorKey((e as Error).message)), undefined, { tone: "bad" });
     } finally {
       setBusy(false);
     }
@@ -366,8 +366,8 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
       <View testID="member-sheet" style={{ gap: space[3] }}>
         {who?.kind !== "sub" ? (
           <>
-        <TextField type="jobTitle" value={title} onChangeText={setTitle} placeholder={t("team.member.jobTitle")} />
-        <TextField type="text" value={his} onChangeText={setHis} placeholder={t("team.member.his")} />
+        <TextField type="jobTitle" value={title} onChangeText={setTitle} label={t("team.member.jobTitle")} placeholder={t("team.member.jobTitle")} />
+        <TextField type="text" value={his} onChangeText={setHis} label={t("team.member.his")} placeholder={t("team.member.his")} />
         {sign ? (
           <RowView style={{ minHeight: size.hitMin }}>
             <T v="body" style={{ flex: 1 }}>

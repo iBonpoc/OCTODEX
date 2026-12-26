@@ -1,7 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { boundSlop, type HitBoundSides } from "./hitBound";
 import { Platform, Pressable, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle, type Insets, type TextProps } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Defs, G, Mask, Path } from "react-native-svg";
 import { component, extraIcons, font, iconLayers, icons, iconMeta, motion, size, type IconLayers, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -10,7 +10,7 @@ import { spendRelease } from "./dragTouch";
 /* ---------- Text ---------- */
 export type TextVariant = Exclude<keyof typeof font.size, "input">;
 type Weight = keyof typeof font.families;
-type Tone = "ink" | "mut" | "onAcc" | StatusName;
+type Tone = "ink" | "mut" | "ph" | "onAcc" | StatusName;
 
 /** DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12 «Шрифт»): the title 30/600, a figure 26 · 18/700, a card 17/700, text 15/500, the second
  *  line 13/500, a caption 12/600 */
@@ -59,7 +59,7 @@ export function T({
 }) {
   const { c } = useTheme();
   const color =
-    tone === "ink" ? c.ink : tone === "mut" ? c.mut : tone === "onAcc" ? c.onAcc : c.status[tone].text;
+    tone === "ink" ? c.ink : tone === "mut" ? c.mut : tone === "ph" ? c.ph : tone === "onAcc" ? c.onAcc : c.status[tone].text;
   const fs = font.size[v];
   const lh = v === "display" || v === "title" || v === "figure" || v === "figureSm" ? font.lineHeight.tight : font.lineHeight.body;
   return (
@@ -159,9 +159,12 @@ export function Press({
   containerStyle,
   undimmed,
   hitBound,
+  scale,
   ...rest
 }: Omit<PressableProps, "style" | "children"> & {
   children: ReactNode;
+  /** the press scale of the caller's own: a part drawn beside the button moves with it (`SelectField`'s frame, #5481) */
+  scale?: SharedValue<number>;
   /** off without `dimOpacity`: the control draws its own off look (`Button idle`, #4120) */
   undimmed?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -173,7 +176,8 @@ export function Press({
   hitBound?: HitBoundSides;
 }) {
   const reduce = useReducedMotion();
-  const s = useSharedValue(1);
+  const own = useSharedValue(1);
+  const s = scale ?? own;
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   const webPad = Platform.OS === "web" ? webHitPad(visibleHeight) : null;
   const slop = visibleHeight ? boundSlop(hitSlopFor(visibleHeight), hitBound) : undefined;

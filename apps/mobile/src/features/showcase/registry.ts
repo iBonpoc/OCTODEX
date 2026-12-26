@@ -121,6 +121,7 @@ export const UNUSED_TOKENS: Record<string, string> = {
 
 /** components that are plumbing, not something a person sees — each with the reason */
 export const UI_NOT_SHOWN: Record<string, string> = {
+  "BorderLabel": "the label on a frame — seen in `SelectField labelOnBorder` (Поля → the pickers)",
   "OneColumn": "a context, not a component: the 360 panel makes every CardGrid inside it one column (#1343) — seen as the client's panel at 1280, e2e 158",
   "Background": "the screen background under everything; seen on every sample",
   "ScreenScrollCtx": "context that lets a form scroll its screen to a wrong field; nothing to see",
@@ -145,7 +146,6 @@ export const PART_VARIANTS: readonly { part: string; prop: string; src: string; 
   { part: "CountPill", prop: "n", src: "ui/figures.tsx", use: "<CountPill", shown: "PartsVisual.tsx" },
   { part: "HatchPlate", prop: "label", src: "ui/figures.tsx", use: "<HatchPlate", shown: "PartsVisual.tsx" },
   { part: "IntervalPlate", prop: "near", src: "ui/figures.tsx", use: "<IntervalPlate", shown: "PartsVisual.tsx" },
-  { part: "TextField", prop: "plate", src: "ui/controls.tsx", use: "<TextField plate", shown: "PartsVisual.tsx" },
   { part: "TextField", prop: "big", src: "ui/controls.tsx", use: "<TextField big", shown: "PartsVisual.tsx" },
   { part: "FigureRow", prop: "avatar", src: "ui/figures.tsx", use: "avatar={{", shown: "PartsVisual.tsx" },
   { part: "FigureRow", prop: "iconTone", src: "ui/figures.tsx", use: 'iconTone="ok"', shown: "PartsVisual.tsx" },

@@ -122,12 +122,12 @@ export function PeopleField<K extends string>(
     /** shown while nobody is chosen and there is no «Не назначать» (default «Выберите») */
     placeholder?: string;
     /** the label over the field (a row of fields, DS §9б.2) */
-    labelAbove?: boolean;
+    labelOnBorder?: boolean;
     disabled?: boolean;
     testID?: string;
   } & (One<K> | Many<K>),
 ) {
-  const { label, people, none, me, placeholder, labelAbove, disabled, testID } = props;
+  const { label, people, none, me, placeholder, labelOnBorder, disabled, testID } = props;
   const { c } = useTheme();
   const { t } = useI18n();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
@@ -194,9 +194,11 @@ export function PeopleField<K extends string>(
       <SelectField
         testID={testID}
         label={label}
-        labelAbove={labelAbove}
-        value={"v"}
-        items={[{ key: "v", label: shown }]}
+        labelOnBorder={labelOnBorder}
+        // nobody chosen and no «Не назначать»: the field is empty — its «Выберите» is not a value (`ph`)
+        value={chosen.length || none ? "v" : null}
+        items={chosen.length || none ? [{ key: "v", label: shown }] : []}
+        placeholder={shown}
         onChange={() => {}}
         onOpen={open}
         opens={mode === "menu" ? "menu" : "list"}

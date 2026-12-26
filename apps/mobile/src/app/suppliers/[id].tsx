@@ -146,16 +146,14 @@ export default function SupplierScreen() {
         <FieldRow testID="sup-terms-tax">
           <View testID="supplier-terms">
             <SelectField<TermsKey>
-              labelAbove
+              labelOnBorder
               label={t("sup.terms")}
               value={terms}
               onChange={(k) => set({ terms: k === "none" ? undefined : k })}
               items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
             />
           </View>
-          <View testID="sup-tax" style={{ gap: space[1] }}>
-            {/* the caption over the frame, as the terms field beside it (DS §8.3 a row of narrow fields: the label over) */}
-            <T v="caption" tone="mut" numberOfLines={1}>{t("sup.tax")}</T>
+          <View testID="sup-tax">
             {/* empty = not set (not 0%): its own text; what is not a rate up to 100% is said under the field and is not saved (#3325) */}
             <TextField
               type="percent"
@@ -166,6 +164,8 @@ export default function SupplierScreen() {
                 if (r.ok) set({ taxBps: r.bps });
               }}
               field={taxField}
+              label={t("sup.tax")}
+              float
               placeholder={t("sup.taxNone")}
               a11yLabel={t("sup.tax")}
               // DS §11 п.18: «Очистить» in the field — empty is «not set», not 0% (#4797)
@@ -174,7 +174,7 @@ export default function SupplierScreen() {
           </View>
         </FieldRow>
         {s.terms === "custom" ? (
-          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} placeholder={t("sup.termsNote")} />
+          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} label={t("sup.termsNote")} placeholder={t("sup.termsNote")} />
         ) : null}
         {/* not set ≠ 0%: a supplier without a tax leaves an item's own when picked (spec 36 §1г); clear the field to unset it. One hint at a time */}
         <T v="caption" tone="mut">{t(s.taxBps === undefined ? "sup.taxNotSet" : "sup.taxHint")}</T>

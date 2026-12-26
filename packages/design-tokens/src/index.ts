@@ -176,8 +176,6 @@ export const motion = {
   /** app-only (DS §14.1, #5132): a tab press waits for the native side, and the stack stays without its slide, no longer than this, ms —
    *  a guard, not a length anyone sees (both usually end within a frame or two) */
   tabJumpGuardMs: 1000,
-  /** app-only (DS Б8, #2214): toasts stand in a stack of at most this many, the newest on top; a fourth pushes the oldest out */
-  toastStack: 3,
   /** app-only (spec 24 A4): delay between columns / bars growing one after another */
   chartStagger: 40,
   /** DS §14.2 (#brand): the GoRix mark's splash, ms — longer than a chart's growth (durChart), only here */
@@ -351,6 +349,10 @@ export const component = {
   sheetExpandDrag: 60,
   /** bottom sheet body: a downward move this long (pt) at the top of the scroll becomes a swipe to close, not a tap */
   sheetBodySlop: 10,
+  /** DS Б8 (#5478): a toast swiped aside leaves past this share of its width (with the sheet's `sheetProjectMs` and
+   *  `sheetSlowVelocity`), or on a flick from `toastFlickVelocity` pt/ms — lighter than the sheet's: the plate is small */
+  toastSwipeRatio: 0.35,
+  toastFlickVelocity: 0.5,
   /** width of the countdown ring around the toast Undo button */
   toastRing: 2,
   /** widest "‹ Parent" back button in a header */
@@ -514,6 +516,8 @@ export interface ThemeColors {
   bg: string;
   ink: string;
   mut: string;
+  /** «not entered»: the example in an empty field and an empty choice — paler than `mut`, still ≥ 4.5:1 on `in` (#5481) */
+  ph: string;
   surf: string;
   surf2: string;
   /** `surf` laid over `bg`, opaque: the tone a card shows to the eye, for a thing that must hide what is under it (a swiped row) */
@@ -555,6 +559,8 @@ export interface ThemeColors {
   toast: string;
   onToast: string;
   toastAction: string;
+  /** #5478: the glyph of a refusal on the plate (≥ 4.5 : 1 on it) */
+  toastBad: string;
   /** on the yellow fill (the one yellow tile): the icon's circle and the paler words (≥ 4.5:1 on `acc`) */
   onAccTint: string;
   onAccMut: string;
@@ -610,6 +616,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     bg: "#26282C",
     ink: "#EEEFF1",
     mut: "#B3B6BE",
+    ph: "#A6A9B1",
     surf: "#303237",
     surf2: "#3A3C42",
     surfSolid: "#303237",
@@ -636,6 +643,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     toast: "#44464D",
     onToast: "#EEEFF1",
     toastAction: "#F6E19B",
+    toastBad: "#FF9A95",
     onAccTint: "rgba(28,26,18,0.12)",
     onAccMut: "rgba(28,26,18,0.78)",
     scrim: "rgba(0,0,0,0.5)",
@@ -665,6 +673,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     bg: "#D6D7D1",
     ink: "#17181B",
     mut: "#42454B",
+    ph: "#5B5E65",
     surf: "#E3E4DE",
     surf2: "#CDCEC8",
     surfSolid: "#E3E4DE",
@@ -691,6 +700,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     toast: "#26282C",
     onToast: "#EEEFF1",
     toastAction: "#F6E19B",
+    toastBad: "#FF9A95",
     onAccTint: "rgba(28,26,18,0.12)",
     onAccMut: "rgba(28,26,18,0.78)",
     scrim: "rgba(20,21,24,0.3)",
@@ -740,7 +750,7 @@ export function withHighContrast(c: ThemeColors, name: ThemeName): ThemeColors {
   const h = highContrast[name];
   const status = { ...c.status } as ThemeColors["status"];
   for (const k of Object.keys(h.status) as StatusName[]) status[k] = { ...c.status[k], text: h.status[k], on: k === "neutral" ? c.status[k].on : h.status[k] };
-  return { ...c, mut: h.mut, status };
+  return { ...c, mut: h.mut, ph: h.mut, status };
 }
 
 export type PrintStyleName = "classic" | "modern" | "compact";

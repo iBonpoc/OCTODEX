@@ -46,10 +46,10 @@ export default function DeleteAccount() {
   // one action at a time: `busy` disables the buttons only after a render — two quick taps would both go (review №4)
   const once = useRef(makeOnce()).current;
 
-  const say = (k: AccountErrorKey) => toast.show(t(k));
+  const say = (k: AccountErrorKey) => toast.show(t(k), undefined, { tone: "bad" });
   const needNet = () => {
     if (online) return true;
-    toast.show(t("acct.needNet"));
+    toast.show(t("acct.needNet"), undefined, { tone: "bad" });
     return false;
   };
 
@@ -70,7 +70,7 @@ export default function DeleteAccount() {
 
   const getCode = once(async () => {
     if (!needNet()) return;
-    if (!account) return toast.show(t("acct.demoNoAccount"));
+    if (!account) return toast.show(t("acct.demoNoAccount"), undefined, { tone: "bad" });
     setBusy(true);
     const err = await sendDeleteCode(email);
     setBusy(false);
@@ -220,7 +220,7 @@ export default function DeleteAccount() {
         </>
       ) : null}
 
-      <FieldGroup title={t("acct.word.title", { word: CONFIRM_WORD[lang] })}>
+      <FieldGroup>
         <TextField type="text" value={word} onChangeText={setWord} placeholder={CONFIRM_WORD[lang]} label={t("acct.word.title", { word: CONFIRM_WORD[lang] })} />
         {failed ? (
           // asked already; the answer was lost — the same deletion once more (the server answers «repeat» if it is done)

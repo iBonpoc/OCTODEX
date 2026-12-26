@@ -58,7 +58,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
   const confirm = () => {
     const why = store.voidInvoice(inv.id, reason);
     if (why) {
-      toast.show(t(voidWhy(why)));
+      toast.show(t(voidWhy(why)), undefined, { tone: "bad" });
       if (why !== "reason" && why !== "long") close();
       return;
     }
@@ -82,7 +82,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
         onSelect={(k) => {
           setAt(null);
           if (k !== "void") return items.find((x) => x.key === k)?.onPress();
-          if (blocked) return toast.show(t(voidWhy(blocked)));
+          if (blocked) return toast.show(t(voidWhy(blocked)), undefined, { tone: "bad" });
           setOpen(true);
         }}
         onClose={() => setAt(null)}
@@ -132,7 +132,7 @@ export function useVoidInvoice(inv: Invoice) {
   const confirm = () => {
     const why = store.voidInvoice(inv.id, reason);
     if (why) {
-      toast.show(t(voidWhy(why)));
+      toast.show(t(voidWhy(why)), undefined, { tone: "bad" });
       if (why !== "reason" && why !== "long") close();
       return;
     }
@@ -154,7 +154,7 @@ export function useVoidInvoice(inv: Invoice) {
     });
     if (k === "change") router.push(`/job/${inv.jobId}?co=1`);
   };
-  const pick = () => (blocked === "credit" ? void wayOut() : blocked ? toast.show(t(voidWhy(blocked))) : setOpen(true));
+  const pick = () => (blocked === "credit" ? void wayOut() : blocked ? toast.show(t(voidWhy(blocked)), undefined, { tone: "bad" }) : setOpen(true));
   const sheet = (
     <>
     {dialog}

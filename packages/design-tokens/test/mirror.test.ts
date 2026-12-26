@@ -167,7 +167,7 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(rgb(c.surfSolid)).toEqual(over);
     });
     it("surfaces, ink, accent", () => {
-      for (const k of ["page", "bg", "ink", "mut", "surf", "surf2", "in", "bd", "track", "ov"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
+      for (const k of ["page", "bg", "ink", "mut", "ph", "surf", "surf2", "in", "bd", "track", "ov"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.bdField)).toBe(norm(v("bd-field", t)));
       expect(norm(c.knobOff)).toBe(norm(v("knob-off", t)));
       expect(norm(c.trackOff)).toBe(norm(v("track-off", t)));
@@ -181,7 +181,7 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.onAccTint)).toBe(norm(v("on-acc-tint", t)));
       expect(norm(c.onAccMut)).toBe(norm(v("on-acc-mut", t)));
       // DS Б8 (DS, #2214): the toast plate, its words and its «Вернуть»
-      expect([norm(c.toast), norm(c.onToast), norm(c.toastAction)]).toEqual([norm(v("toast", t)), norm(v("on-toast", t)), norm(v("toast-action", t))]);
+      expect([norm(c.toast), norm(c.onToast), norm(c.toastAction), norm(c.toastBad)]).toEqual([norm(v("toast", t)), norm(v("on-toast", t)), norm(v("toast-action", t)), norm(v("toast-bad", t))]);
       expect(radius.card).toBe(px("r"));
       expect([c.blur, c.blurOverlay]).toEqual([px("blur"), px("blurov")]);
     });

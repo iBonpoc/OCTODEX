@@ -77,7 +77,7 @@ export function StatusMenu({
     if (!it) return;
     const plan = actionPress(it);
     if (!plan.run) {
-      if (plan.why) toast.show(plan.why);
+      if (plan.why) toast.show(plan.why, undefined, { tone: "bad" });
       return;
     }
     const undo = it.onPress();

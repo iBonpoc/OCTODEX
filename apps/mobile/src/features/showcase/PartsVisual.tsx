@@ -209,7 +209,7 @@ export function PartsVisual() {
         <IconButton icon="calendar" label={head.label} onPress={head.toggle} testID="showcase-vis-month-toggle" />
         <MonthPick head={head} date={day} onPick={setDay} testID="showcase-vis-month" />
       </Card>
-      <TextField plate type="title" value={title} onChangeText={setTitle} label={t("ue.items")} testID="showcase-vis-field-plate" />
+      <TextField type="title" value={title} onChangeText={setTitle} label={t("ue.items")} float testID="showcase-vis-field-title" />
       <TextField big type="money" prefix="$" value={sum} onChangeText={setSum} label={t("ds.vis.sum")} testID="showcase-vis-field-big" />
     </View>
   );

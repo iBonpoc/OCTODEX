@@ -15,6 +15,8 @@ exports.useFontScale = (page, scale) =>
       const fs = parseFloat(cs.fontSize);
       if (!fs) return;
       done.add(el);
+      // a text inside a grown text («*» in a label) has its size already — growing it again is not what a phone does (#5481)
+      for (let up = el.parentElement; up; up = up.parentElement) if (done.has(up)) { if (!el.style.fontSize && getComputedStyle(up).fontSize === cs.fontSize) return; break; }
       el.style.fontSize = `${fs * k}px`;
       const lh = parseFloat(cs.lineHeight);
       if (lh) el.style.lineHeight = `${lh * k}px`;

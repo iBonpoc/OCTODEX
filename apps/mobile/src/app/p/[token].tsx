@@ -271,7 +271,7 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
       }
     } catch (e) {
       const now = data.source === "local" ? undefined : await afterRefusal(token, base.id, e);
-      if (!now) return toast.show(portalFail(t, e));
+      if (!now) return toast.show(portalFail(t, e), undefined, { tone: "bad" });
       onRefused?.(now.changed);
       setRemote(now.data);
     } finally {
@@ -288,7 +288,7 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
         setRemote(await paySimulated(token, payingInv.id));
       }
     } catch (e) {
-      toast.show(portalFail(t, e));
+      toast.show(portalFail(t, e), undefined, { tone: "bad" });
     }
   };
   const onlineInv = data.invoices.find((i) => i.id === online);
@@ -306,12 +306,12 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   const stillYours = leftRows(data.invoices.find((i) => i.money?.creditLeft)?.money?.creditLeft, t);
   const invoicePdf = (inv: PortalData["invoices"][number]) => {
     const html = clientInvoiceHtml(data, inv.id, { lang: data.lang, payUrl: token && data.source !== "local" ? clientLink(token) : undefined });
-    if (html) saveEstimatePdf(html, estimateFileName({ number: inv.number, customer: data.customer })).catch((e) => toast.show(portalFail(t, e)));
+    if (html) saveEstimatePdf(html, estimateFileName({ number: inv.number, customer: data.customer })).catch((e) => toast.show(portalFail(t, e), undefined, { tone: "bad" }));
   };
   const pdf = () => {
     const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
     const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
-    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper), paper.lang).catch((e) => toast.show(portalFail(t, e)));
+    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper), paper.lang).catch((e) => toast.show(portalFail(t, e), undefined, { tone: "bad" }));
   };
 
   return (

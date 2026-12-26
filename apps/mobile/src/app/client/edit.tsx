@@ -223,7 +223,7 @@ export default function EditClient() {
         </Labeled>
         {!tech ? (
           <Labeled label={t("client.f.company")}>
-            <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
+            <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} />
           </Labeled>
         ) : null}
       </FieldGroup>
@@ -310,7 +310,6 @@ export default function EditClient() {
           label={t("lead.source")}
           value={sourceId}
           items={sourceOf(store.db, sourceId) ? [{ key: sourceId, label: sourceOf(store.db, sourceId)!.name }] : []}
-          placeholder={t("src.choose")}
           onChange={setSourceId}
           onOpen={() => setSourceOpen(true)}
           // #4740: the company's list opens — «›», as the lead's source (one look for one field)
@@ -326,7 +325,7 @@ export default function EditClient() {
         <FieldGroup block>
           <ToggleRow testID="client-tax-exempt" label={t("client.f.taxExempt")} caption={t("client.f.taxExemptHint")} value={taxExempt} onChange={setTaxExempt}>
             <Labeled label={t("client.f.taxExemptNote")}>
-              <TextField type="text" value={taxNote} onChangeText={setTaxNote} placeholder={t("client.f.taxExemptNoteHint")} label={t("client.f.taxExemptNote")} />
+              <TextField type="text" value={taxNote} onChangeText={setTaxNote} placeholder={t("client.f.taxExemptNoteHint")} />
             </Labeled>
           </ToggleRow>
         </FieldGroup>
@@ -348,10 +347,10 @@ export default function EditClient() {
                 </Labeled>
                 <FieldRow>
                   <Labeled label={t("co.state")}>
-                    <TextField type="state" value={billing.state ?? ""} onChangeText={setB("state")} placeholder={companyState(store.db.company) || t("co.state")} label={t("co.state")} />
+                    <TextField type="state" value={billing.state ?? ""} onChangeText={setB("state")} placeholder={companyState(store.db.company) || t("co.state")} />
                   </Labeled>
                   <Labeled label={t("lead.missing.zip")}>
-                    <TextField type="zip" value={billing.zip ?? ""} onChangeText={setB("zip")} placeholder="91103" label={t("lead.missing.zip")} />
+                    <TextField type="zip" value={billing.zip ?? ""} onChangeText={setB("zip")} placeholder="91103" />
                   </Labeled>
                 </FieldRow>
               </FieldGroup>

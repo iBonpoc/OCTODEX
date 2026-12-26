@@ -97,7 +97,6 @@ export function DateField({
       <FieldRow>
         <SelectField<string>
           label={label}
-          labelAbove={!!beside}
           value={shown ? "v" : null}
           items={shown ? [{ key: "v", label: shown }] : []}
           placeholder={optional ? t("ui.date.none") : undefined}

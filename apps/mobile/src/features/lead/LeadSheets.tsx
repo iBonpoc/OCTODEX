@@ -50,7 +50,7 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
   const sms = () => {
     store.callResult(l.id, "no_answer");
     // #5142: the SMS goes into the lead's history only when it opened; else it says so
-    void openThen(openSms(l.phone, t("lead.call.missedText", { name: l.name.split(" ")[0] ?? l.name })), () => store.touchLead(l.id, "sms"), () => toast.show(t("w6.msg.noApp")));
+    void openThen(openSms(l.phone, t("lead.call.missedText", { name: l.name.split(" ")[0] ?? l.name })), () => store.touchLead(l.id, "sms"), () => toast.show(t("w6.msg.noApp"), undefined, { tone: "bad" }));
     onClose();
   };
   // closed without an answer: the call still counts as an attempt (never lost from the history)
@@ -135,7 +135,7 @@ export function BookSheet({ l, visible, onClose, answer, unsure, hidden }: { l: 
           const to = l.customerId || store.role === "tech" ? undefined : clientOfAnswer(db, l, a);
           const undo = store.bookLead(l.id, { ...v, visitId }, a);
           // «не обслуживаем» set while the form was open: nothing is booked
-          if (undo === NO_UNDO && a && "link" in a) return toast.show(t("leadMatch.refused")), null;
+          if (undo === NO_UNDO && a && "link" in a) return toast.show(t("leadMatch.refused"), undefined, { tone: "bad" }), null;
           const saved = t("lead.book.saved", { date: day(v.start), time: time(v.start) });
           toast.show(q(to ? `${saved} · ${t("lead.linkedToast", { name: to.name })}` : saved), undo);
           return visitId;

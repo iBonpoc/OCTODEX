@@ -38,14 +38,14 @@ export function JobOrderNotices({ job, plan, block, onRow }: { job: Job; plan: J
   const answer = (r: (typeof two)[number], by: "order" | "measured") => {
     const res = store.answerNeed(job.id, { catalogItemId: r.item.id, ...(r.variant ? { variant: r.variant } : {}) }, by);
     if (res.ok) toast.show(t("stock90.chosen", { name: rowName(r) }), res.undo);
-    else toast.show(t("stock90.cannot"), undefined, "keep");
+    else toast.show(t("stock90.cannot"), undefined, "bad");
   };
   const noColor = plan.rows.filter((r) => rowNoColor(r) && !r.skipped);
   const nameOf = (id: string | undefined) => (db.suppliers ?? []).find((s) => s.id === id)?.name ?? t("po.noSupplier");
   const move = (orderId: string, lineId: string) => {
     const r = store.settleDraftLine(orderId, lineId, "move");
     if (r.ok) toast.show(t("stock90.moved"), r.undo);
-    else toast.show(t("stock90.cannotMove"), undefined, "keep");
+    else toast.show(t("stock90.cannotMove"), undefined, "bad");
   };
   return (
     <>

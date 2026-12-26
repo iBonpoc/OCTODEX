@@ -49,8 +49,15 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
 
   // #5105 (est1): inside the block «Документ клиенту» the lines are not cards of their own — only the hairline between them
-  const a = await tid("est-client-line-cap").boundingBox();
-  const b = await tid("est-client-line-haul").boundingBox();
+  // both boxes in one frame, the page still: the consent block above had just folded and moved the lines between two reads (−74 on 26.12)
+  const [a, b] = await (await p.waitForFunction(() => {
+    const of = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent)?.getBoundingClientRect();
+    const x = of("est-client-line-cap"), y = of("est-client-line-haul");
+    if (!x || !y) return false;
+    const now = `${x.y}|${x.height}|${y.y}`, was = window.__e4495;
+    window.__e4495 = now;
+    return now === was && [x, y].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+  }, null, { polling: 150, timeout: 8000 })).jsonValue();
   h.expect(b.y >= a.y + a.height && b.y - (a.y + a.height) <= 2, `two lines, a hairline between them (${Math.round(b.y - (a.y + a.height))})`);
 
   // shut: the title and «кол-во × цена», the sum; no details

@@ -118,9 +118,9 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const notSure = dueNotSure(db, inv, store.mode);
   const msg = () => invoiceMessage(db, inv, company, lang, link, notSure);
   // #1883 C-18: a window that did not open says so (it was silent)
-  const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
-  const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => toast.show(t("err.linkSend"))) : undefined;
-  const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang, payUrl: link, notSure: !!notSure }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
+  const sendSms = cust?.phone ? () => void openSms(cust.phone, msg().text).catch(() => toast.show(t("err.linkSend"), undefined, { tone: "bad" })) : undefined;
+  const sendEmail = cust?.email ? () => void openEmail(cust.email!, msg().subject, msg().text).catch(() => toast.show(t("err.linkSend"), undefined, { tone: "bad" })) : undefined;
+  const pdf = () => saveEstimatePdf(invoiceHtml(db, inv, company, { lang, payUrl: link, notSure: !!notSure }), `Invoice ${inv.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   // #2017: no way to pay filled in — the office is told before it sends; only the director can fill them in
   const noHow = balance > 0 && !paymentHow(db, t) && canOpen(store.role, "/company/documents");
   const howHint = (inSheet: boolean) =>
@@ -177,7 +177,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         store.remindInvoice(inv.id, ch);
         toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
       },
-      () => toast.show(t("err.linkSend")),
+      () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }),
     );
   };
 
@@ -334,8 +334,8 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         onCall: () => void Linking.openURL(telHref(cust.phone) ?? "").catch(() => undefined),
         onText: () => void Linking.openURL(smsHref(cust.phone) ?? "").catch(() => undefined),
         onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
-        onFixPhone: () => (canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
-        onFixAddress: () => (object && canOpen(store.role, `/property/${object.id}`) ? router.push(`/property/${object.id}`) : canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"))),
+        onFixPhone: () => (canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"), undefined, { tone: "bad" })),
+        onFixAddress: () => (object && canOpen(store.role, `/property/${object.id}`) ? router.push(`/property/${object.id}`) : canOpen(store.role, `/client/${cust.id}`) ? router.push(`/client/${cust.id}`) : toast.show(t("w2b.client.noPhone"), undefined, { tone: "bad" })),
       })}
       // the bar's button is 154 wide: «Принять оплату · $680.00» is cut there — the short word of the template with the sum (SPEC «Collect $248»)
       main={main ? { label: main.testID === "invoice-take-payment" ? t("card.main.collect", { amount: money(payCents) }) : main.label, onPress: main.onPress, testID: main.testID } : undefined}

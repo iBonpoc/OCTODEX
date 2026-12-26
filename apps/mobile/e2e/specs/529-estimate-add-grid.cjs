@@ -29,7 +29,7 @@ exports.run = async (h) => {
   // «＋ Раздел» in the empty estimate: the section and its name field are seen
   await require("../estimateLine.cjs").press(h, "section");
   await p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").first().waitFor({ timeout: 3000 });
-  h.expect((await p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").count()) === 1, "the new section's name field is on the screen");
+  h.expect((await p.locator('[data-testid^="est-sec-name-"]:not([data-testid$="-label"]):not([data-testid$="-frame"])').locator("visible=true").count()) === 1, "the new section's name field is on the screen");
 
   // the bigger system text on a phone (#4892): the four words do not fit a quarter — two rows of two, no «…» (DS §4.3)
   const small = (p.viewportSize()?.width ?? 0) < 480;

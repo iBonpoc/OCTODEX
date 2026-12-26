@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await p.getByPlaceholder("Имя", { exact: true }).last().fill("Nora Fieldadd");
   await tid("client-phone-one").locator("input").fill("(626) 555-4503");
   await p.getByPlaceholder("Улица, дом, офис").last().fill("45 Tech Way");
-  await p.getByRole("button", { name: /Выберите источник/ }).last().click();
+  await p.getByRole("button", { name: /Источник.*Выберите/ }).last().click();
   await h.sheet().getByText("Google", { exact: true }).waitFor({ timeout: 4000 });
   h.expect((await h.sheet().getByRole("button", { name: /Новый источник/ }).count()) === 0, "tech: no «＋ Новый источник»");
   await h.sheet().getByText("Google", { exact: true }).click();

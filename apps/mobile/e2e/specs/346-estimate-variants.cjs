@@ -165,14 +165,14 @@ exports.run = async (h) => {
   await line.undo(h);
   await tid(`est-var-total-${good}`).waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-var-rec-"]')) === 1 && (await count(`[data-testid="est-var-rec-${better}"]`)) === 1, "one mark, on the one recommended last");
-  // its place is taken: «Вернуть» says so
+  // its place is taken by a new copy
   await act(good, "delete");
   await p.waitForFunction((id) => !document.querySelector(`[data-testid="est-var-total-${id}"]`), good, { timeout: 3000 });
   await tid("est-var-copy").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-var-total-"]').length === 3, null, { timeout: 3000 });
   const extra = (await totalIds()).find((x) => x !== better && x !== third);
-  await line.undo(h);
-  await toastSays(/Уже не вернуть/);
+  // #5478: one toast — the copy's «Вернуть» took the place of the delete's, so the deleted one cannot come back into a full row
+  h.expect((await tid("toast").count()) === 1, "one toast: the copy's");
   h.expect((await totalIds()).length === 3 && !(await totalIds()).includes(good), "three stay, nothing in silence");
   await tid(`est-var-total-${better}`).click();
   await chosen("Premium");

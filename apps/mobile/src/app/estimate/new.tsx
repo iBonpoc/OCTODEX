@@ -667,8 +667,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const l = option.lines.find((x) => x.id === id);
     if (!l || (l.catalogItemId && db.catalog.some((x) => x.id === l.catalogItemId))) return;
     const offer = catalogOffer(l, seeCosts);
-    if (offer.state === "later") return void toast.show(t("est.row.catalogNeed"));
-    if (offer.state === "refused") return void toast.show(t(`est.row.refuse.${offer.reason}` as DictKey));
+    if (offer.state === "later") return void toast.show(t("est.row.catalogNeed"), undefined, { tone: "bad" });
+    if (offer.state === "refused") return void toast.show(t(`est.row.refuse.${offer.reason}` as DictKey), undefined, { tone: "bad" });
     const item: CatalogItem = { id: uid(), ...offer.item };
     const back = store.saveCatalogItem(item);
     setOption((o) => ({ ...o, lines: o.lines.map((x) => (x.id === id ? { ...x, catalogItemId: item.id } : x)) }));
@@ -682,7 +682,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (a === "hide" || a === "show") {
       if (signed || tplEdit) return;
       const r = setHidden(option.lines, id, a);
-      if (r === "needZero") return void toast.show(t("est.row.hideNeedZero"));
+      if (r === "needZero") return void toast.show(t("est.row.hideNeedZero"), undefined, { tone: "bad" });
       setOption((o) => {
         const next = setHidden(o.lines, id, a);
         return next === "needZero" ? o : { ...o, lines: next };
@@ -704,7 +704,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const addSectionBtn = (parentId?: string) => {
     if (signed || !leaveRow()) return;
     const r = addSection(option, { parentId });
-    if (!r) return void toast.show(t("est.sec.limit"));
+    if (!r) return void toast.show(t("est.sec.limit"), undefined, { tone: "bad" });
     setOption(() => r.option);
     setCollapsedIds((c) => c.filter((x) => x !== parentId));
     setRenamingId(r.id);
@@ -712,7 +712,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const layoutBtn = () => {
     if (signed || !leaveRow()) return;
     const next = layoutByKind(option);
-    if (!next) return void toast.show(t(canAddSection(option) ? "est.sec.nothingToLay" : "est.sec.limit"));
+    if (!next) return void toast.show(t(canAddSection(option) ? "est.sec.nothingToLay" : "est.sec.limit"), undefined, { tone: "bad" });
     setOption(() => next);
     showUndo("est.sec.laidOut", option, next);
   };
@@ -764,7 +764,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
     const r = moveLine(option, lineId, { sectionId: key === "__none__" ? undefined : key });
     // only a real refusal speaks; «moved» is said only after a move
-    if (!r.ok) return r.reason === "module" || r.reason === "moduleLine" ? void toast.show(t(r.reason === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked")) : undefined;
+    if (!r.ok) return r.reason === "module" || r.reason === "moduleLine" ? void toast.show(t(r.reason === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked"), undefined, { tone: "bad" }) : undefined;
     setOption(() => r.option);
     toast.show(t("est.sec.moved"), back);
   };
@@ -774,7 +774,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (signed) return "same";
     const refuse = (why: string): DropResult => {
       // #4839: a line of the measurement stays in its own section; nothing is put into a module's section by hand
-      toast.show(t(why === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked"));
+      toast.show(t(why === "moduleLine" ? "est.sec.moduleLineStays" : "est.sec.moduleBlocked"), undefined, { tone: "bad" });
       return "refused";
     };
     if (d.kind === "line") {
@@ -872,7 +872,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   );
   // «Варианты для клиента» (DS §8.10): the copy goes after the open row is settled (a wrong row speaks and stays)
   const addOption = () => {
-    if (doc.options.length >= MAX_OPTIONS) return void toast.show(t("est.var.max"));
+    if (doc.options.length >= MAX_OPTIONS) return void toast.show(t("est.var.max"), undefined, { tone: "bad" });
     if (!leaveRow()) return;
     const id = option.id;
     const name = nextOptionName(doc.options);
@@ -914,7 +914,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       const take = wasChosen && !now.open;
       const back = removed;
       const r = back && putOptionBack(now.options, back, at, now.chosen, take);
-      if (!r) return void toast.show(t("common.undoLate")); // three are there again: say so, never in silence
+      if (!r) return void toast.show(t("common.undoLate"), undefined, { tone: "bad" }); // three are there again: say so, never in silence
       setDoc((d) => ({ ...d, options: putOptionBack(d.options, back, at, now.chosen, take)?.options ?? d.options }));
       setCur(r.cur);
     }));
@@ -1100,7 +1100,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** …and what the person pressed is not done: why (the screen shows him by then, the next press goes with him) */
   const sayMoved = () => {
     const his = db.customers.find((x) => x.id === clientNow.current?.customerId);
-    toast.show(his ? t("ue.clientChanged", { name: his.name }) : t("k1.conflictQ"));
+    toast.show(his ? t("ue.clientChanged", { name: his.name }) : t("k1.conflictQ"), undefined, { tone: "bad" });
   };
   useEffect(() => {
     if (!next || !nextClient || !existing) return;
@@ -1189,7 +1189,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // Р8: the copy is a NEW estimate — the company's Terms in its client's language (termsForNew), not the signed one's
     const doc2: EstimateDoc = { ...clean, terms: store.estimateTerms({ customerId: cust.id }).text };
     const undo = store.saveEstimate({ id, customerId: cust.id, propertyId: prop.id, doc: doc2, title: titleToSave(title, doc2, t("ue.title"), existing?.doc) });
-    if (undo === NO_UNDO) return void toast.show(t("k1.refused"));
+    if (undo === NO_UNDO) return void toast.show(t("k1.refused"), undefined, { tone: "bad" });
     dropDraft();
     // the editor is closed by the time «Отменить» is pressed: the edit goes back to the device straight (not through this screen's list)
     toast.show(t("k1.copied"), withAfter(undo, () => void (was && restoreDraftOnDevice(keyOfDrafts, was))));
@@ -1216,7 +1216,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // the question answered already («Сохранить и снять подпись» at the opening): not asked a second time (review 3)
     if (g === "go" || (g === "await" && answered === "await")) return "go";
     if (g === "wait") {
-      toast.show(t("k1.wait"));
+      toast.show(t("k1.wait"), undefined, { tone: "bad" });
       return "stop";
     }
     if (g === "missing") {
@@ -1272,7 +1272,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       return;
     }
     // #1138: the main button stays active (DS §11 п.3, the director's review of #1169): where the tech may not make one, it says why
-    if (!mayHere) return void toast.show(t("est.tech.notHere"));
+    if (!mayHere) return void toast.show(t("est.tech.notHere"), undefined, { tone: "bad" });
     // something is missing (no client, no line): the button is not off — it says what and takes the person there (DS §11 п.3, Р10)
     if (!customer || !hasContent(doc)) {
       setMissing(!customer ? "client" : "lines");
@@ -1283,7 +1283,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // #5331: the client is there, his address is not — asked right here (rule 33); saved, it is the estimate's, and the next press saves it
     if (!property) return askPlace(customer.id);
     // «не обслуживаем» set while the estimate was being made: the server refuses a new one — said now, the draft stays
-    if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }));
+    if (!existing && !canServe(db, customer.id)) return void toast.show(t("lead.noService", { name: customer.name }), undefined, { tone: "bad" });
     // #4841: the lead may have got its client, or another client may have come to the phone, since the screen opened — asked again before
     // anything is written. When the estimate turns out to be another client's (his tax, his Terms) — it is shown first, saved by the next press
     let ans = answer;
@@ -1302,7 +1302,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       // the lead's own prospect made meanwhile (an inspection booked) is the same person: no second press
       if (plan && plan.customerId !== customer.id && !(pendingLead && his?.status === "prospect" && his.id === leadNow.customerId)) {
         showAnswer(ans, plan);
-        return void toast.show(t("leadMatch.switched", { name: (plan.pending ? plan.customer.name : his?.name) ?? "" }));
+        return void toast.show(t("leadMatch.switched", { name: (plan.pending ? plan.customer.name : his?.name) ?? "" }), undefined, { tone: "bad" });
       }
       if (ans && "not" in ans) setNotClients(ans.not);
     }
@@ -1353,7 +1353,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (undo === NO_UNDO) {
       store.undoTogether([...(made ? [made.undo] : []), ...(linkUndo ? [linkUndo] : []), ...catalogUndos])();
       savingRef.current = false;
-      return void toast.show(t("k1.refused"));
+      return void toast.show(t("k1.refused"), undefined, { tone: "bad" });
     }
     // saved: the store holds it now. «Отменить» on the toast takes the saved estimate back out of the store; the builder
     // is closed by then, so its content does not come back as a draft (#860)
@@ -1426,12 +1426,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // onto the template as it is NOW (another phone's rename or archive since the screen opened stays theirs)
     const live = (db.estimateTemplates ?? []).find((x) => x.id === tplEdit.id);
     if (!live || live.archivedAt) {
-      toast.show(t("est.tpl.editArchived"));
+      toast.show(t("est.tpl.editArchived"), undefined, { tone: "bad" });
       return;
     }
     // changed on another phone since this screen opened (the phone already read it): not over theirs (§12.7)
     if (tplEdit.rowVersion !== undefined && live.rowVersion !== tplEdit.rowVersion) {
-      toast.show(t("est.tpl.editConflict"));
+      toast.show(t("est.tpl.editConflict"), undefined, { tone: "bad" });
       return;
     }
     const name = title.trim() === tplEdit.name ? live.name : title.trim();
@@ -1441,7 +1441,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const tplDoc: EstimateDoc = { ...docWith(settled.option), options: docWith(settled.option).options.map((o) => ({ ...o, lines: o.lines.filter((l) => !isBlank(l)) })) };
     const next = editedTemplate(live, tplDoc, keep, name);
     if (!next) {
-      toast.show(t("est.tpl.cannot"));
+      toast.show(t("est.tpl.cannot"), undefined, { tone: "bad" });
       return;
     }
     // the server checks the same: over the version this screen opened on, else «не сохранено» (row_version_conflict)
@@ -1765,7 +1765,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <View testID="ue-title">
             {/* the label over the field (LAYOUT-RULES «Редактор»): «Название» */}
             <Labeled label={tplEdit ? t("est.tpl.name") : t("proto.est.titleLabel")}>
-              <TextField plate type="title" required={!!tplEdit} value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
+              <TextField type="title" required={!!tplEdit} value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
             </Labeled>
           </View>
 

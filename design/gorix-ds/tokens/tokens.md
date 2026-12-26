@@ -11,6 +11,7 @@
 | `c.bg` | `#D6D7D1` | `#26282C` |
 | `c.ink` | `#17181B` | `#EEEFF1` |
 | `c.mut` | `#42454B` | `#B3B6BE` |
+| `c.ph` | `#5B5E65` | `#A6A9B1` |
 | `c.surf` | `#E3E4DE` | `#303237` |
 | `c.surf2` | `#CDCEC8` | `#3A3C42` |
 | `c.surfSolid` | `#E3E4DE` | `#303237` |
@@ -36,6 +37,7 @@
 | `c.toast` | `#26282C` | `#44464D` |
 | `c.onToast` | `#EEEFF1` | `#EEEFF1` |
 | `c.toastAction` | `#F6E19B` | `#F6E19B` |
+| `c.toastBad` | `#FF9A95` | `#FF9A95` |
 | `c.onAccTint` | `rgba(28,26,18,0.12)` | `rgba(28,26,18,0.12)` |
 | `c.onAccMut` | `rgba(28,26,18,0.78)` | `rgba(28,26,18,0.78)` |
 | `c.scrim` | `rgba(20,21,24,0.3)` | `rgba(0,0,0,0.5)` |
@@ -264,7 +266,6 @@
 | `motion.actionTimeoutMs` | 10000 |
 | `motion.toastArmMs` | 300 |
 | `motion.tabJumpGuardMs` | 1000 |
-| `motion.toastStack` | 3 |
 | `motion.chartStagger` | 40 |
 | `motion.durBrand` | 1600 |
 | `motion.durBrandQuick` | 600 |
@@ -437,6 +438,8 @@
 | `component.sheetFlickVelocity` | 1 |
 | `component.sheetExpandDrag` | 60 |
 | `component.sheetBodySlop` | 10 |
+| `component.toastSwipeRatio` | 0.35 |
+| `component.toastFlickVelocity` | 0.5 |
 | `component.toastRing` | 2 |
 | `component.backMax` | 220 |
 | `component.crumbMax` | 160 |

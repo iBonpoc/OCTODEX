@@ -57,6 +57,7 @@ export function CaptionField({ label, children, required }: { label: string; chi
 }
 
 const centsToText = (c: number) => (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
+const centsOrBlank = (c: number) => (c === 0 ? "" : centsToText(c));
 const bpsToText = (b: number) => String(b / 100);
 const rateOrBlank = (p: number) => (p === 0 ? "" : ppmToPctText(p));
 
@@ -190,13 +191,13 @@ export function usePercentWords() {
   return (over: boolean, maxBps?: number) => (maxBps === undefined ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t("num.bad.percent")) : t(over ? "num.bad.over" : "num.bad.percentMax", { max: maxBps / 100 }));
 }
 
-export function MoneyField({ cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
+export function MoneyField({ zeroEmpty, cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** a new record: nothing is typed yet — the field is empty, not «0»; a typed zero stays */ zeroEmpty?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
   const { t } = useI18n();
-  const f = useParsedNumber({ value: cents, toText: centsToText, parse: parseCents, emptyValue: 0, onChange, onBad, onTyped, row: unit });
+  const f = useParsedNumber({ value: cents, toText: zeroEmpty ? centsOrBlank : centsToText, parse: parseCents, emptyValue: 0, onChange, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
+      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (zeroEmpty || float ? "" : "0")} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );
@@ -208,7 +209,7 @@ export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, 
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (float ? "" : "0")} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );
@@ -242,7 +243,7 @@ const sameText = (q: string) => q;
  */
 export function QtyField({ qty, onChange, onBad, place, optional, a11yLabel }: { qty: string; onChange: (q: string) => void; onBad: OnBad; place: FieldBinding; optional?: boolean; a11yLabel: string }) {
   const f = useParsedNumber<string>({ value: qty, toText: sameText, parse: orStored(qty, sameText, optional ? parseQuantity : parseQuantityAboveZero), emptyValue: optional ? "" : undefined, onChange, onBad });
-  return <TextField type="number" value={f.text} onChangeText={f.set} placeholder={optional ? "0" : "1"} a11yLabel={a11yLabel} invalid={f.bad} onFocus={f.enter} onBlurText={f.leave} field={placeOf(place)} />;
+  return <TextField type="number" float={false} value={f.text} onChangeText={f.set} placeholder={optional ? "0" : "1"} a11yLabel={a11yLabel} invalid={f.bad} onFocus={f.enter} onBlurText={f.leave} field={placeOf(place)} />;
 }
 
 /** #5065: a whole number of the settings with its ends («Действует, дней»), one of the narrow fields of a row: as `QtyField`, the words

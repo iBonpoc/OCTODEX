@@ -63,7 +63,7 @@ export function useRemindQueue() {
       if (mine === session.current && r) put(opened(r, id, channel));
     };
     if (channel !== "call") remind.open(inv, channel, ask);
-    else if (client?.phone) dial(client.phone, ask, () => toast.show(t("err.linkSend")));
+    else if (client?.phone) dial(client.phone, ask, () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }));
   };
   const reply = (yes: boolean) => {
     const r = current();

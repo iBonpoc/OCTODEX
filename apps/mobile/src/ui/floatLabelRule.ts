@@ -12,10 +12,15 @@ export type FloatState = { focused: boolean; hasValue: boolean; hasAffix?: boole
 export const labelUp = (s: FloatState): boolean => s.focused || s.hasValue || !!s.hasAffix;
 
 /**
- * The example (the placeholder) never shows in a field with a floating label: the label already says what to type, and a grey
- * example read as a value typed in (#3429). Founder 02.12, asked «убрать пример совсем или „например: …“?» — «Email» (only the label).
+ * The example (the placeholder) of a field with a floating label shows only while the field is empty AND has the focus — the label has
+ * moved onto the frame and the example says what to type (founder 26.12, #5481: «пусть переезжает… мы в текстовом поле тогда сможем
+ * сделать больше описания, что туда вписать»). Without the focus an empty field holds its label only, a «$» / «%» field too: a grey
+ * example at rest reads as a value typed in (#3429). An example that only repeats the label is not shown.
  */
-export const showExample = (_s: FloatState): boolean => false;
+export const showExample = (s: FloatState, example?: string, label?: string): boolean => {
+  const same = (x?: string) => (x ?? "").trim().toLocaleLowerCase();
+  return s.focused && !s.hasValue && !!same(example) && same(example) !== same(label);
+};
 
 /** the label's top at rest: one line centred in a one-line field, the first line's place in a multi-line one */
 export function restTop(height: number, line: number, multi: boolean, padTop: number): number {
@@ -72,7 +77,7 @@ export function framePath(w: number, h: number, r: number, sw: number, gap?: { f
 /**
  * #3760 wave 1 (DS §11 п.5): does a caption over a field go INSIDE it? Yes when the caption holds one element, and that element is a
  * text field that can float (`TextField`, or a field built on it — `MoneyField`, `PctField`, registered by `registerFloatField`), and
- * it is not the one big value of a sheet (`big`) nor a plate (`plate`, the estimate's title). Anything else — chips, a select, a date,
+ * it is not the one big value of a sheet (`big`). Anything else — chips, a select, a date,
  * a stepper, a row, a field wrapped in a `View`, several children — keeps the caption above it.
  */
 export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>): boolean {
@@ -80,7 +85,7 @@ export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>
   const el = children as { type?: unknown; props?: Record<string, unknown> };
   if (!floatTypes.has(el.type)) return false;
   const p = el.props ?? {};
-  return !p.big && !p.plate;
+  return !p.big;
 }
 
 export const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);

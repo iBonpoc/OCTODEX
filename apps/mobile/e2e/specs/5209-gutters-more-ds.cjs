@@ -2,7 +2,7 @@
  * e2e 5209 — a downspout the program adds to a line that was there is said (#5149, #5159). Every view.
  * A gutter drawn: its downspout comes with it, nothing is said; its length typed 60′: «Downspout стало 2 · Вернуть»; «Вернуть» — one again, the
  * typed 60′ stays.
- * Two lines made longer one after the other: two toasts, the lower one's «Вернуть» takes back ITS line's, the other line stays (review #5159).
+ * Two lines made longer one after the other: one toast (#5478), the second takes the place of the first; its «Вернуть» takes back ITS line's only.
  * A signed estimate of version 15: «на нижнюю крышу с 1 этажа» is not asked — on the review and on the canvas; of version 16 it is.
  */
 const { enableGutters } = require("../gutters.cjs");
@@ -57,17 +57,18 @@ exports.run = async (h) => {
   await tid("quick-length-ft").locator("input").fill("60");
   await tid("quick-length-apply").click();
   await step(async () => (await said(4).count()) === 1, "the second line: «Downspout стало 4»");
-  h.expect((await said(2).count()) === 1, "the first line's toast is still there, with its own «Вернуть»");
+  // #5478: one toast on the screen — the second line's takes the place of the first
+  await step(async () => (await said(2).count()) === 0, "the first line's toast gave way");
   await p.clock.runFor(400); // the new toast has come in
-  await h.shot("more-ds-two");
-  await back(2).click();
+  await h.shot("more-ds-second");
+  await back(4).click();
   await p.clock.resume();
   await until(3, 720);
   const perLine = await p.evaluate(([k, old]) => {
     const e = JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => !x.deletedAt && !old.includes(x.id));
     return e.filter((x) => x.kind === "run").sort((a, b) => a.attrs.seq - b.attrs.seq).map((r) => [r.geom.lengthIn, e.filter((x) => x.kind === "downspout" && x.geom.runId === r.id).length].join(":")).join();
   }, [KEY, had]);
-  h.expect(perLine === "720:1,720:2", `«Вернуть» of the first line: one on it again, 60′ stays, the second line keeps two (${perLine})`);
+  h.expect(perLine === "720:2,720:1", `«Вернуть» of the second line: one on it again, 60′ stays, the first line keeps two (${perLine})`);
 
   // a signed estimate counts the drawing by ITS version
   const M = "e2e5159v";

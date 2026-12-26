@@ -86,7 +86,7 @@ exports.run = async (h) => {
   await p.getByTestId("signature-pad").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 });
   h.expect((await seen("signature-confirm")) === 0, "the consent off: no field, no button");
   await tid("cop-consent").click();
-  const pad = p.getByLabel(/firma aquí|signs here|расписывается/i).last();
+  const pad = p.getByLabel(/firma aquí|signs here|расписывается|подпись за компанию|signature for the company/i).last();
   await pad.scrollIntoViewIfNeeded();
   const bb = await pad.boundingBox();
   await p.mouse.move(bb.x + 30, bb.y + 60);
@@ -115,7 +115,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("cop-decline").locator("visible=true").count()) === 0, "agreed: no «Rechazar»");
   await tid("cop-consent").click();
   {
-    const pad2 = p.getByLabel(/firma aquí|signs here|расписывается/i).last();
+    const pad2 = p.getByLabel(/firma aquí|signs here|расписывается|подпись за компанию|signature for the company/i).last();
     await pad2.scrollIntoViewIfNeeded();
     const b2 = await pad2.boundingBox();
     await p.mouse.move(b2.x + 30, b2.y + 60);

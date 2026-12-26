@@ -33,7 +33,7 @@ export function CancelJobSheet({ jobId, visible, onClose }: { jobId: string; vis
     if (why) {
       // a second tap while the sheet is closing: the job is cancelled already — nothing to say
       if (why === "gone") return close();
-      toast.show(t(`job.cancel.why.${why}` as DictKey));
+      toast.show(t(`job.cancel.why.${why}` as DictKey), undefined, { tone: "bad" });
       if (why !== "reason" && why !== "long") close();
       return;
     }
