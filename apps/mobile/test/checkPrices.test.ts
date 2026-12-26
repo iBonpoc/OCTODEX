@@ -1,16 +1,27 @@
 /** unit:checkPrices — #5428 «Впишите цены»: an example is no price, what a row is, what «Сохранить» writes, the way to an estimate and back. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { catalogPrice, computeGutterParts, type CustomLine } from "@octo/estimating-engine";
-import type { CatalogItem } from "../src/data/types";
+import type { CatalogItem, EstimateDoc } from "../src/data/types";
 import { checkExample, checkFilled, checkLocked, checkNext, checkPlan, checkRows, pricesWay, syncPriced, type Asked } from "../src/features/checkPrices";
-import { linesFromCatalog, sendIssues, type EstimateDoc } from "../src/features/estimateDoc";
-import { measurementTotal } from "../src/modules/gutters/estimate";
+import { linesFromCatalog, mayForce, sendIssues } from "../src/features/estimateDoc";
+import { exampleLine } from "../src/features/sendEstimate";
+import { linesFromParts, measurementTotal, resyncLines } from "../src/modules/gutters/estimate";
 import { founderSwaps } from "../src/modules/gutters/founderPrices";
 import { laborRows, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
-import { exampleItem, ownCatalog } from "../src/modules/gutters/prices/makeMissing";
+import { exampleItem, itemExample, ownCatalog } from "../src/modules/gutters/prices/makeMissing";
 import { workLabel } from "../src/modules/gutters/prices/workLabel";
 import { toRulesOverride } from "../src/modules/gutters/settings";
 import { translate } from "../src/i18n/translate";
+import gutters from "../src/modules/gutters/module";
+import { registerModule } from "../src/modules/registry";
+
+registerModule(gutters);
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 
 const mat = (id: string, o: Partial<CatalogItem> = {}): CatalogItem => ({ id, kind: "material", name: id, unit: "ft", priceCents: 193, costCents: 168, markupBps: 1500, vendorTaxBps: 0, placeholder: true, ...o });
 const work = (id: string, o: Partial<CatalogItem> = {}): CatalogItem => ({ id, kind: "labor", name: id, unit: "ft", priceCents: 300, placeholder: true, ...o });
@@ -51,6 +62,71 @@ describe("an example is not the company's price", () => {
     expect(line!.unitCostCents).toBeUndefined();
     const doc = { options: [{ id: "o", name: "A", lines: [line!] }] } as unknown as EstimateDoc;
     expect(sendIssues(doc).noPrice).toHaveLength(1);
+  });
+});
+
+describe("an old draft on an example price (#5428 п.2)", () => {
+  const line = { id: "a", name: "Gutter", group: "material", quantity: "10", unit: "ft", unitPriceCents: 193, catalogItemId: "m", source: { module: "gutters", key: "k", testPrice: true, priceCents: 193 } } as unknown as CustomLine;
+  const doc = { options: [{ id: "o", name: "A", lines: [line] }] } as unknown as EstimateDoc;
+  const attributes = { part: "gutter" };
+  it("the send is closed, «Всё равно» too; the price stays in the line", () => {
+    const i = sendIssues(doc, { example: exampleLine({ catalog: [mat("m", { attributes })] }) });
+    expect(i.testPrice).toHaveLength(1);
+    expect(mayForce(i)).toBe(false);
+    expect(doc.options[0]!.lines[0]!.unitPriceCents).toBe(193);
+  });
+  it("the company's own since (written, or `samplesOk`) — goes; typed into the line by hand — goes", () => {
+    const own = exampleLine({ catalog: [mat("m", { attributes, placeholder: false })] });
+    expect(sendIssues(doc, { example: own }).testPrice).toEqual([]);
+    const kept = exampleLine({ catalog: [mat("m", { attributes })], company: { modules: { gutters: { settings: { samplesOk: ["m"] } } } } as never });
+    expect(sendIssues(doc, { example: kept }).testPrice).toEqual([]);
+    const typed = { options: [{ id: "o", name: "A", lines: [{ ...line, unitPriceCents: 500 }] }] } as unknown as EstimateDoc;
+    expect(sendIssues(typed, { example: exampleLine({ catalog: [mat("m", { attributes })] }) }).testPrice).toEqual([]);
+  });
+  it("«Обновить смету» does not erase it", () => {
+    const fresh = { ...line, id: "b", unitPriceCents: 0, source: { module: "gutters", key: "k", qty: "10", priceCents: 0, name: "Gutter", noPrice: true } } as never;
+    const old = { ...line, source: { ...(line.source as object), qty: "10", name: "Gutter" } } as never;
+    expect(resyncLines([old], [fresh])[0]).toMatchObject({ unitPriceCents: 193, source: { testPrice: true, priceCents: 193 } });
+  });
+});
+
+describe("#5440: the company's prices stay as they are; a new company gets examples only", () => {
+  const C = "co-5440";
+  const name = (p: { key: string }) => p.key;
+  let n = 0;
+  const uid = () => `u${++n}`;
+  const parts = computeGutterParts(sampleJob({}), toRulesOverride({})).parts;
+  // the company's list: everything written (`placeholder: false`), one material left as a sample and accepted (`samplesOk`)
+  const written = missingItems(C, [...materialRows({}), ...laborRows()], [], name).map((x, i): CatalogItem => ({ ...x, placeholder: false, priceCents: 500 + i, ...(x.kind === "material" ? { costCents: 400 + i, vendorTaxBps: 0, markupBps: 2500 } : {}) }));
+  const priced = linesFromParts(parts, written, name, uid);
+  const kept = priced.find((l) => l.group === "material")!.catalogItemId!;
+  const list = written.map((x) => (x.id === kept ? { ...x, placeholder: true } : x));
+  const settings = { samplesOk: [kept] };
+  const shape = (ls: typeof priced) => ls.map((l) => [l.catalogItemId, l.quantity, l.unitPriceCents, l.unitCostCents, l.source!.noPrice, l.source!.testPrice]);
+  const total = (ls: typeof priced) => ls.reduce((s, l) => s + Math.round(Number(l.quantity) * l.unitPriceCents), 0);
+  it("prices, costs and the sum are the same; «Впишите цены» does not ask", () => {
+    const after = linesFromParts(parts, ownCatalog(list, settings), name, uid);
+    // the kept sample's cost stays unknown, as it was before (#5146); every other number is the company's
+    const before = priced.map((l) => (l.catalogItemId === kept ? { ...l, unitCostCents: undefined } : l));
+    expect(shape(after)).toEqual(shape(before));
+    expect(total(after)).toBe(total(priced));
+    expect(measurementTotal(parts, ownCatalog(list, settings)).noPrice).toBe(0);
+    expect(list.filter((x) => exampleItem(x, settings))).toEqual([]);
+    expect(founderSwaps(ownCatalog(list, settings)).n).toBe(0);
+  });
+  it("a new company with an empty list: every line without a price", () => {
+    const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
+    const lines = linesFromParts(parts, made, name, uid);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.every((l) => l.unitPriceCents === 0 && l.unitCostCents === undefined && l.source!.noPrice)).toBe(true);
+    expect(linesFromParts(parts, [], name, uid).every((l) => l.unitPriceCents === 0 && l.source!.noPrice)).toBe(true);
+  });
+});
+
+describe("the named examples (#5457)", () => {
+  it("rain chain, downspout strap, splash guard, corner cut, guard installation", () => {
+    const of = (attributes: Record<string, string>) => itemExample({ attributes });
+    expect([of({ part: "rain_chain" }), of({ part: "ds_strap" }), of({ part: "splash_guard" }), of({ work: "corner_cut" }), of({ work: "guard_install" }), of({ part: "gutter" })]).toEqual([4000, 200, 1200, 2000, 200, undefined]);
   });
 });
 

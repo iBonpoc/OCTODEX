@@ -53,7 +53,7 @@ export const checkLocked = (r: CheckRow, catalog: CatalogItem[], noCosts: boolea
 export const checkNext = (r: CheckRow, input: QuickPriceInput | undefined, catalog: CatalogItem[], noCosts: boolean): CatalogItem => quickPriceItem(r.item, input ?? {}, catalog, noCosts);
 
 /** the example under an empty field, cents: the cost where the cost is asked, else the price; none — no example */
-export const checkExample = (r: CheckRow, noCosts: boolean): number | undefined => (checkAsksCost(r, noCosts) ? r.item.costCents : r.item.priceCents) || undefined;
+export const checkExample = (r: CheckRow, noCosts: boolean): number | undefined => (checkAsksCost(r, noCosts) ? r.item.costCents ?? r.item.priceCents : r.item.priceCents) || undefined;
 
 /** the person wrote this row's price (the same number as the example counts: it is theirs now) */
 export const checkFilled = (r: CheckRow, input: QuickPriceInput | undefined, catalog: CatalogItem[], noCosts: boolean): boolean =>
@@ -69,7 +69,7 @@ export function checkPlan(rows: readonly CheckRow[], inputs: CheckInputs, catalo
 export type Asked = Map<string, { was: CustomLine; put?: number }>;
 
 /**
- * The way back from the screen: a line that had no price takes what the price list says now — a module's line as its module
+ * The way back from the screen: a line that had no price (or an example one, still as it was) takes what the price list says now — a module's line as its module
  * prices it (`priced`), else as a new line of its item; the quantity and the words stay. «Вернуть» of the prices takes the
  * price away again: the line goes back as it was (only while it still holds the price given). Nothing to change — null.
  */
@@ -79,7 +79,7 @@ export function syncPriced(lines: readonly CustomLine[], asked: Asked, catalog: 
     const a = asked.get(l.id);
     if (!a) return l;
     const next = priced?.(a.was) ?? pricedByItem(a.was, catalog);
-    if (next && l.unitPriceCents === 0 && a.put === undefined) {
+    if (next && l.unitPriceCents === a.was.unitPriceCents && a.put === undefined) {
       any = true;
       a.put = next.unitPriceCents;
       return { ...next, quantity: l.quantity, name: l.name };
@@ -111,7 +111,7 @@ function pricedByItem(was: CustomLine, catalog: CatalogItem[]): CustomLine | und
  * them (not a kit; no price there, or an example). None — no screen for them (a line typed by hand).
  */
 export function pricesWay(lines: readonly CustomLine[], lineIds: ReadonlySet<string>, catalog: readonly CatalogItem[], o: { example?: (it: CatalogItem) => boolean; moduleHref?: (lines: readonly CustomLine[]) => string | undefined } = {}): { href: string; asked: Asked } | undefined {
-  const mine = lines.filter((l) => lineIds.has(l.id) && l.unitPriceCents === 0);
+  const mine = lines.filter((l) => lineIds.has(l.id));
   const ids = new Set<string>();
   for (const l of mine) {
     const it = l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;

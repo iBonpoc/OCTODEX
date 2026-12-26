@@ -776,11 +776,13 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     // review #2249 №2: a line of an old per-colour item keeps its name at this and every later update, and its source says that
     // name — the line is not «changed by hand» for it (else a part gone from the measurement would stay as «gone»)
     const keep = !ch.name && (onMerged(l) || !!l.source.keepName);
+    // #5428: a line on an example price keeps it (never erased) while the item is still an example; the send stays closed
+    const example = !ch.price && !!l.source.testPrice && !!n.source.noPrice;
     const merged: ModuleLine = {
       ...l,
       quantity: ch.qty ? l.quantity : n.quantity,
       name: ch.name || keep ? l.name : n.name,
-      unitPriceCents: ch.price ? l.unitPriceCents : n.unitPriceCents,
+      unitPriceCents: ch.price || example ? l.unitPriceCents : n.unitPriceCents,
       // what the module computed now: the base for the next update
       source: (keep ? { ...src, name: l.name, keepName: true } : src) as LineSource,
     };
@@ -792,7 +794,10 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       if (n.description) merged.description = n.description;
       else delete merged.description;
     }
-    if (!ch.price) takeItem(merged, l, n, catalog);
+    if (example) {
+      const { noPrice: _n, ...mine } = merged.source as LineSource;
+      merged.source = { ...mine, testPrice: true, priceCents: l.source.priceCents };
+    } else if (!ch.price) takeItem(merged, l, n, catalog);
     out.push(merged);
   }
   for (const n of next) {

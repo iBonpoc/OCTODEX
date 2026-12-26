@@ -89,12 +89,12 @@ describe("поиск позиции", () => {
 
 describe("создать позиции сразу — тестовые цены, без дублей", () => {
   const rows = [...materialRows({}), ...laborRows()];
-  it("каждая — образец (placeholder), цена в целых центах из TEST_RATES, свойства детали; #4178: позиция из прайса основателя — его себестоимость, не образец", () => {
+  it("каждая — образец (placeholder), цена в целых центах из TEST_RATES, свойства детали; #4178: позиция из прайса основателя — его себестоимость для примера (#5428)", () => {
     const made = missingItems(C, rows, [], name);
     expect(made.length).toBe(rows.length);
     for (const it of made) {
       const founder = it.kind === "labor" ? undefined : founderCostCents(it.attributes ?? {}, it.unit);
-      expect(it.placeholder).toBe(founder === undefined);
+      expect(it.placeholder).toBe(true); // #5428: the founder's list too is only an example
       expect(Number.isSafeInteger(it.priceCents) && it.priceCents >= 0).toBe(true);
       expect(it.attributes && Object.keys(it.attributes).length).toBeTruthy();
     }
@@ -107,7 +107,7 @@ describe("создать позиции сразу — тестовые цены
     // a material opens in the core's editor with the same price (cost × no tax × no markup)
     // #4178: the default gutter (5″ K .027 aluminum) — the founder's coil cost, 435 ÷ 2.6 rounded up; no tax, no markup (#2437)
     const gut = made.find((x) => x.attributes?.part === "gutter")!;
-    expect(gut).toMatchObject({ kind: "material", unit: "ft", priceCents: 168, costCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: false });
+    expect(gut).toMatchObject({ kind: "material", unit: "ft", priceCents: 168, costCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: true });
   });
   it("второе нажатие: всё найдено — ничего; найдено частично — только недостающие", () => {
     const made = missingItems(C, rows, [], name);

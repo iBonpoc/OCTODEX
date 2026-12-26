@@ -349,6 +349,8 @@ export interface ModuleDef {
   madeUpCost?: (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine) => boolean;
   /** #5428: this item's price is one the module wrote itself, not the company's yet: no line takes it. Pure */
   examplePrice?: (company: import("@/data/types").Company | null | undefined, it: import("@/data/types").CatalogItem) => boolean;
+  /** #5428: the example shown under this item's empty field, cents; none — the item's own numbers */
+  itemExample?: (it: import("@/data/types").CatalogItem) => number | undefined;
   /** #5428: the module's screen where the prices these lines wait for are written; none of them is the module's — undefined */
   pricesHref?: (lines: readonly import("@octo/estimating-engine").CustomLine[]) => string | undefined;
   /** #5428: a line of the module that had no price, as the price list prices it now; still none — undefined. Pure */
@@ -525,6 +527,8 @@ export const madeUpCostOf = (catalog: readonly import("@/data/types").CatalogIte
 /** #5428: an example price a module wrote (ModuleDef.examplePrice). Every module, usable or not: it is no truer after its trial */
 export const examplePriceOf = (company: import("@/data/types").Company | null | undefined, it: import("@/data/types").CatalogItem): boolean =>
   allModules().some((d) => d.examplePrice?.(company, it) ?? false);
+
+export const itemExampleOf = (it: import("@/data/types").CatalogItem): number | undefined => allModules().map((d) => d.itemExample?.(it)).find(Boolean);
 
 export const modulePricesHref = (lines: readonly import("@octo/estimating-engine").CustomLine[]): string | undefined =>
   allModules().map((d) => d.pricesHref?.(lines)).find(Boolean);

@@ -21,9 +21,9 @@ describe("madeSummary", () => {
 
 describe("madeText", () => {
   it("says which prices and where they are", () => {
-    expect(madeText(ru, { n: 3, priced: 2, sample: 1 }, "list", true)).toBe("Создано 3 (ниже): 2 с ценой поставщика, образцов: 1");
+    expect(madeText(ru, { n: 3, priced: 2, sample: 1 }, "list", true)).toBe("Создано 3 (ниже): 2 с ценой, впишите цены: 1");
     expect(madeText(ru, { n: 2, priced: 2, sample: 0 }, "prices", true)).toBe("Создано 2 (в прайсе), все по цене поставщика");
-    expect(madeText(ru, { n: 2, priced: 0, sample: 2 }, "list", true)).toContain("все с ценой-образцом");
+    expect(madeText(ru, { n: 2, priced: 0, sample: 2 }, "list", true)).toContain("впишите свои цены");
   });
   it("offline: the count, and that it goes when online (rule 6)", () => {
     expect(madeText(ru, { n: 5, priced: 3, sample: 2 }, "list", false)).toBe("Создано 5 — без сети, отправится, когда будет сеть");

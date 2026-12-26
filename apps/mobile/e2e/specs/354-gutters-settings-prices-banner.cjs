@@ -80,7 +80,7 @@ exports.run = async (h) => {
   await tid("gpr-missing-n-action").getByRole("button").click();
   await tid("gpr-samples").waitFor({ timeout: 8000 });
   h.expect((await banners()) === 1, `one state banner after «Создать» (${await banners()})`);
-  h.expect(/Проверьте \d+ цен/.test(await tid("gpr-samples").innerText()), "the banner: the sample prices to set");
+  h.expect(/Впишите цены: осталось \d+/.test(await tid("gpr-samples").innerText()), "the banner: the prices to write");
   // no card and no banner names a «test price» (#1873)
   h.expect(!/тестов\S* цен/i.test(await text()), "no «test price» anywhere on the screen"); // i18n-old: ok — the old words must be gone
   await h.shot("prices-made");

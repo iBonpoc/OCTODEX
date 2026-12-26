@@ -41,7 +41,7 @@ import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "
 import { companyToday } from "@/features/zone";
 import { SignedCopy } from "@/features/SignedCopy";
 import { offersEstimateCopy } from "@/features/signedCopyRule";
-import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
+import { beforeSend, exampleLine, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
 import { estimateNotes, placeActions, pressNote, type ModuleEstimateStore, type ModuleNote } from "@/modules/registry";
@@ -167,7 +167,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const job = db.jobs.find((j) => j.estimateId === e.id);
 
   // C5 for the PDF (spec 33 П23.10): an unsigned estimate's PDF goes to the client by hand — the same check as «Отправить»
-  const pdfIssues = (e.status === "draft" || e.status === "sent") && e.doc ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e) }) : null;
+  const pdfIssues = (e.status === "draft" || e.status === "sent") && e.doc ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e), example: exampleLine(db) }) : null;
   // C5b (spec 33 П23.11): the modules' words on an open estimate (e.g. «the measurement changed after it»)
   const notes = estimateNotes(db, e);
   // #5428: back from «Впишите цены» the draft's lines take their prices; the step there from a check
@@ -617,7 +617,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // at the top with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
   const np = !foreign && universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
-  const held = !!np && np.all > 0;
+  // #5428: a draft not sent yet with a line still on an example price is held the same way, its price stays in the line
+  const examples = np && e.status === "draft" && !sentOnceAt(e) ? sendIssues(e.doc!, { example: exampleLine(db) }).testPrice.length : 0;
+  const unwritten = (np?.all ?? 0) + examples;
+  const held = unwritten > 0;
   const openN = e.doc ? openIds(e.doc).size : 0; // #5314
   // #5314: the price waits for a choice — no sum, no deposit, no margin; the one step is the choice
   const wait = !hidden && (e.status === "draft" || e.status === "sent") ? notes.find((n) => n.hold?.stops)?.hold : undefined;
@@ -751,9 +754,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
-          <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("checkPrices.open"), onPress: prices ?? (() => router.push(`/estimate/new?id=${e.id}`)) }} />
+          <Banner tone="warn" testID="est-noprice" title={(np!.all ? t("est.np.title", { n: unwritten }) : t("checkPrices.plate", { n: examples }))} hint={t("est.np.hint")} action={{ label: t("checkPrices.open"), onPress: prices ?? (() => router.push(`/estimate/new?id=${e.id}`)) }} />
         ) : (
-          <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
+          <Banner tone="info" testID="est-noprice" title={(np!.all ? t("est.np.title", { n: unwritten }) : t("checkPrices.plate", { n: examples }))} hint={t("est.np.tech")} />
         )
       ) : null}
       {notes.filter((n) => !n.hold).map((n) => (
@@ -1350,6 +1353,8 @@ function SendCheck({ id, issues, canForce, onPrices, onChoose, optionName, onEdi
   // #5314: only a choice is missing — the choice is the way out, not a price typed into the estimate
   const pick = issues.open.length > 0 && onChoose;
   const onlyOpen = !!pick && issueCount(issues) === issues.open.length;
+  // #5428: a price is missing or only an example — the way out is the screen where it is written
+  const toPrices = !pick && (issues.noPrice.length || issues.testPrice.length) ? onPrices : undefined;
   return (
     <View testID={id} style={{ gap: space[2] }}>
       <View testID={`${id}-${canForce ? "review" : "blocked"}`}>
@@ -1358,7 +1363,7 @@ function SendCheck({ id, issues, canForce, onPrices, onChoose, optionName, onEdi
       {SEND_ISSUE_KINDS.filter((k) => issues[k].length).map((k) => (
         <View key={k} testID={`${id}-${k}`} style={{ gap: space[1] }}>
           <View style={{ flexDirection: "row" }}>
-            <StatusChip status={k === "noPrice" || k === "open" ? "bad" : "warn"} label={`${t(CHECK_WORD[k])} · ${issues[k].length}`} />
+            <StatusChip status={k === "gone" ? "warn" : "bad"} label={`${t(CHECK_WORD[k])} · ${issues[k].length}`} />
           </View>
           <T v="caption" tone="mut">
             {issues[k].map((l) => (optionName(l.optionId) ? `${l.name} (${optionName(l.optionId)})` : l.name)).join(", ")}
@@ -1379,13 +1384,9 @@ function SendCheck({ id, issues, canForce, onPrices, onChoose, optionName, onEdi
         {t(onlyOpen ? "est.open.send" : !canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
       </T>
       <RowView style={{ flexWrap: "wrap" }}>
-        {!pick && onPrices && issues.noPrice.length ? (
-          <View testID={`${id}-prices`}>
-            <Button label={t("checkPrices.open")} variant="secondary" onPress={onPrices} />
-          </View>
-        ) : pick || onEdit ? (
-          <View testID={`${id}-${pick ? "choose" : "edit"}`}>
-            <Button label={t(pick ? "est.open.chooseAll" : "ue.check.edit")} icon={pick ? undefined : "pencil"} variant="secondary" onPress={pick || onEdit!} />
+        {(!pick && toPrices) || pick || onEdit ? (
+          <View testID={`${id}-${pick ? "choose" : toPrices ? "prices" : "edit"}`}>
+            <Button label={t(pick ? "est.open.chooseAll" : toPrices ? "checkPrices.open" : "ue.check.edit")} icon={pick || toPrices ? undefined : "pencil"} variant="secondary" onPress={pick || toPrices || onEdit!} />
           </View>
         ) : null}
         {canForce ? (

@@ -243,7 +243,8 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   const moved = (was ?? []).join() !== (n.source.open ?? []).join();
   // a price typed by hand stays; only what it waits for is said anew
   if (l.unitPriceCents !== s.priceCents || (s as LineSource).by?.p === l.unitPriceCents) return moved ? ({ ...l, source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } as typeof l) : null;
-  // #5428: an older line's example mark goes (with its price, while the item is still an example)
+  // #5428: an older line on an example price keeps it while the item is still an example; the company's since — its mark goes
+  if ((s as LineSource).testPrice && n.source.noPrice) return null;
   if (n.unitPriceCents === l.unitPriceCents && !moved && !(s as LineSource).testPrice) return null;
   // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
   const out = {

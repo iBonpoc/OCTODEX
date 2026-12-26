@@ -4,11 +4,11 @@
  * С2 КОГДА на обзоре замера плашка «Нет цены» → «Создать позиции» ТОГДА созданы позиции этого замера (тост «Создано N … — в «Цены и прайс»», #4364).
  * С3 КОГДА «Цены и прайс» → «Создать позиции сразу» ТОГДА «Всё есть в прайсе» (баннер gpr-all-found) — только теперь, не раньше.
  * С4 (#4364) КОГДА «Создать позиции» ТОГДА тост говорит, сколько с ценой поставщика / с образцом и где они («ниже в списке»).
- * С5 (#5428) КОГДА баннер «Проверьте N цен» → «Проверить цены» ТОГДА все они на одном экране.
- * С6 КОГДА «Сохранить» без правок ТОГДА баннер уходит, «Вернуть» — снова тот же.
+ * С5 (#5428) КОГДА баннер «Впишите цены: осталось N» → «Вписать цены» ТОГДА все они на одном экране.
+ * С6 КОГДА вписана одна и «Сохранить» ТОГДА баннер считает на одну меньше.
  * By testID (rule 19): `draw-surface`, `draw-done`, `view-noprice`, `gpr-missing-n`, `gpr-all-found`, `gpr-miss-*`.
  */
-const { skipLength, enableGutters, openView, sheetGone, pressUndo } = require("../gutters.cjs");
+const { skipLength, enableGutters, openView, sheetGone } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -62,6 +62,8 @@ exports.run = async (h) => {
   await tid("view-noprice").getByRole("button").first().click();
   // #5428: the screen of the prices; the items of THIS drawing are made by «Сохранить»
   await tid("cp-save").waitFor({ timeout: 8000 });
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  await p.locator('[data-testid="cp"] input').locator("visible=true").first().fill("3.50");
   await tid("cp-save").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
   await h.expectText(/Цены сохранены/, "С2: saved, said once with «Вернуть»");
@@ -75,25 +77,25 @@ exports.run = async (h) => {
     const toast = p.getByTestId("toast-text").locator("visible=true").first();
     await toast.waitFor({ timeout: 5000 });
     const said = await toast.innerText();
-    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с ценой поставщика|образцов|ценой-образцом/.test(said), `С4: the toast says what was made and where (${said})`);
+    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с ценой|впишите/.test(said), `С4: the toast says what was made and where (${said})`);
   }
   await tid("gpr-samples").waitFor({ timeout: 8000 });
-  h.expect(true, "С3: nothing is missing — said only now (#4364: the samples left to set)");
+  h.expect(true, "С3: nothing is missing — said only now (#4364: the prices left to write)");
   await h.shot("samples");
 
-  // С5 (#5428): «Проверить цены» — every sample on one screen
+  // С5 (#5428): «Вписать цены» — every price left on one screen, empty
   const count = async () => Number(((await tid("gpr-samples").innerText()).match(/\d+/) ?? ["0"])[0]);
   const before = await count();
   await tid("gpr-samples-action").getByRole("button").click();
   await tid("cp-save").waitFor({ timeout: 8000 });
-  h.expect((await p.locator('[data-testid="cp"] input').locator("visible=true").count()) === before, `С5: a field for each of the ${before} samples`);
+  const inputs = p.locator('[data-testid="cp"] input').locator("visible=true");
+  h.expect((await inputs.count()) === before, `С5: a field for each of the ${before}`);
   await h.shot("check");
 
-  // С6: «Сохранить» untouched takes them all as the company's own; «Вернуть» asks again
+  // С6: one written and saved — the banner stays with the rest
+  await inputs.nth(0).fill("3.00");
   await tid("cp-save").click();
-  await tid("gpr-all-found").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("gpr-samples").locator("visible=true").count()) === 0, "С6: the banner is gone");
-  await pressUndo(p);
   await tid("gpr-samples").waitFor({ timeout: 8000 });
-  h.expect((await count()) === before, "С6: «Вернуть» — every sample is back");
+  await p.waitForFunction((n) => [...document.querySelectorAll('[data-testid="gpr-samples"]')].some((e) => e.getClientRects().length && e.textContent.includes(`осталось ${n}`)), before - 1, { timeout: 8000 });
+  h.expect((await count()) === before - 1, "С6: one less, the banner stays");
 };

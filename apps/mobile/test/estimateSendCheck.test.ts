@@ -94,7 +94,8 @@ describe("beforeSend (C5)", () => {
       } else throw new Error("expected lines");
     }
   });
-  it("a test price or a line not in the measurement: stopped, can force; force sends", () => {
+  it("a line not in the measurement: stopped, can force; force sends (#5428: an example price is never forced)", () => {
+    expect(beforeSend(db, { customerId: "a", status: "draft", doc: docOf([testPrice("tp")]) }, { force: true })).toMatchObject({ ok: false, canForce: false });
     const e = { customerId: "a", status: "sent" as const, doc: docOf([testPrice("tp"), gone("g")]) };
     expect(beforeSend(db, e)).toMatchObject({ ok: false, reason: "lines", canForce: true });
     expect(beforeSend(db, e, { force: true })).toEqual({ ok: true });
@@ -102,12 +103,12 @@ describe("beforeSend (C5)", () => {
   it("after the check, a taxed draft of a «Без налога» client is still re-saved without tax", () => {
     const d = docOf([testPrice("tp")]);
     d.settings.tax = { ...d.settings.tax, enabled: true, rateBps: 950, groups: { ...d.settings.tax.groups, material: true } };
-    const r = beforeSend(db, { customerId: "x", status: "draft", doc: d }, { force: true });
+    const r = beforeSend(db, { customerId: "x", status: "draft", doc: d, lastSentAt: "2026-11-25T18:00:00.000Z" }, { force: true });
     expect(r.ok && r.resave?.settings.tax.enabled).toBe(false);
   });
   it("#3058 / #3162: the sample price is said only before the first send — a draft that went out before is not stopped by it", () => {
     const first = { customerId: "a", status: "draft" as const, doc: docOf([testPrice("tp")]) };
-    expect(beforeSend(db, first)).toMatchObject({ ok: false, reason: "lines", canForce: true });
+    expect(beforeSend(db, first)).toMatchObject({ ok: false, reason: "lines", canForce: false });
     expect(beforeSend(db, { ...first, lastSentAt: "2026-11-25T18:00:00.000Z" })).toEqual({ ok: true });
     expect(beforeSend(db, { ...first, sentAt: "2026-11-25T18:00:00.000Z" })).toEqual({ ok: true });
   });

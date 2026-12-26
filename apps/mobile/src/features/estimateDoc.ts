@@ -436,19 +436,20 @@ export type SendIssueLine = { lineId: string; optionId: string; name: string };
 export type SendIssues = Record<SendIssueKind, SendIssueLine[]>;
 /** `firstSend` (#1873): a sample catalog price is reminded about once — before the estimate first goes to the client (a
  *  draft); a sent estimate sent again, or its PDF, says nothing about it. */
-export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean } = {}): SendIssues {
+export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean; /** #5428: the line's example price is still an example (features/sendEstimate `exampleLine`); not given — it is */ example?: (l: CustomLine) => boolean } = {}): SendIssues {
   const samples = opts.firstSend !== false;
   const out: SendIssues = { open: [], noPrice: [], testPrice: [], gone: [] };
   for (const o of doc.options)
     for (const l of activeLines(o.lines)) {
       if (zeroQty(l)) continue;
       const marks = lineMarks(l);
-      for (const k of SEND_ISSUE_KINDS) if (marks.includes(k) && (k !== "testPrice" || samples)) out[k].push({ lineId: l.id, optionId: o.id, name: l.name.trim() || "—" });
+      for (const k of SEND_ISSUE_KINDS) if (marks.includes(k) && (k !== "testPrice" || (samples && (opts.example?.(l) ?? true)))) out[k].push({ lineId: l.id, optionId: o.id, name: l.name.trim() || "—" });
     }
   return out;
 }
-/** «Всё равно» (the send, the signing on site, the PDF): never past a price nobody has set or one that waits for a choice (#5314) */
-export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.open.length === 0;
+/** «Всё равно» (the send, the signing on site, the PDF): never past a price nobody has set, an example one (#5428) or one that
+ *  waits for a choice (#5314) */
+export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.open.length === 0 && i.testPrice.length === 0;
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**

@@ -810,7 +810,7 @@ export const en: Dict = {
   "ue.check.blocked": "Can't send yet",
   "ue.check.review": "Check before sending",
   "ue.check.samplePrices": "Check the prices: the catalog has sample ones",
-  "ue.check.noPriceHint": "Set a price, or the client gets a $0 line. Part not needed — set the quantity to 0.",
+  "ue.check.noPriceHint": "Enter the price: an empty or example price is not sent to the client. Part not needed — quantity 0.",
   "ue.check.forceHint": "The lines go to the client as they are — with these prices and the line not in the measurement.",
   "ue.check.moduleHint": "The estimate goes to the client as it is.",
   "ue.check.edit": "Edit estimate",

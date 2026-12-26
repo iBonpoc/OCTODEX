@@ -72,7 +72,7 @@ exports.run = async (h) => {
   await tid("est-noprice").first().waitFor({ timeout: 8000 });
   h.expect(/Нет цены в смете: 1/.test(await tid("est-noprice").first().innerText()), "С2 the banner counts 1 line");
   const sum2 = await tid("est-money").first().innerText();
-  h.expect(/\$138(?![\d,])/.test(sum2) && /нет цены: 1 — не в сумме/.test(sum2), `С2 the sum's card: the sum and «нет цены: 1 — не в сумме» (${sum2})`);
+  h.expect(/\$138(?![\d,])/.test(sum2) && /без 1 цены/.test(sum2), `С2 the sum's card: the sum and «без 1 цены» (${sum2})`);
   h.expect((await tid("est-client-total-noprice").count()) === 1, "С2 the document's total says what is not in it");
   h.expect((await tid("est-client-line-b2-noprice").count()) === 1 && (await tid("est-client-line-b1-noprice").count()) === 0, "С2 only the line without a price says so");
   h.expect(await off("est-send"), "С2 «Отправить клиенту» is greyed");

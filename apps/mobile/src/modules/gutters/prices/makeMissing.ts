@@ -7,6 +7,7 @@ import type { CatalogItem, DB } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { priceGroupOf } from "@/data/priceGroup";
 import { supplierOf } from "@/features/suppliers";
+import { catalogUnitPrice } from "@/features/estimateDoc";
 import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
 
 /** the supplier a new item of this part takes: the module's choice for its group, else the one all the group's items have */
@@ -69,14 +70,22 @@ export function madeText(t: (key: DictKey, params?: Record<string, string | numb
 /**
  * #5428 (the founder 25.12: «все цены обязательны к заполнению»): a price the app wrote itself (`placeholder`) is an example, not
  * the company's — no sum takes it. The ones the person accepted before (`samplesOk`) are the company's: the list as it is priced.
- * Nothing kept — the same array.
+ * Nothing kept — the same array. A kept material keeps its price to the cent and its cost stays unknown, as before (#5146: a
+ * sample's cost was made up).
  */
 export function ownCatalog<T extends readonly CatalogItem[]>(catalog: T, raw: unknown): T {
   const kept = samplesKept(raw);
   if (!kept.size) return catalog;
-  return catalog.map((it) => (it.placeholder && kept.has(it.id) ? { ...it, placeholder: false } : it)) as readonly CatalogItem[] as T;
+  return catalog.map((it) => (it.placeholder && kept.has(it.id)
+    ? { ...it, placeholder: false, ...(it.kind === "material" ? { priceCents: catalogUnitPrice(it), costCents: undefined } : {}) }
+    : it)) as readonly CatalogItem[] as T;
 }
 
 /** #5428: an item of this module whose price is still an example (ModuleDef.examplePrice) */
 export const exampleItem = (it: Pick<CatalogItem, "id" | "placeholder" | "attributes">, raw: unknown): boolean =>
   !!it.placeholder && !!(it.attributes?.part || it.attributes?.work) && !samplesKept(raw).has(it.id);
+
+/** #5428, #5457 (the founder's own numbers, shown only as «Для примера»): by the part, else by the work; cents a unit */
+const EXAMPLE_CENTS: Readonly<Record<string, number>> = { rain_chain: 4000, ds_strap: 200, splash_guard: 1200, corner_cut: 2000, guard_install: 200 };
+
+export const itemExample = (it: Pick<CatalogItem, "attributes">): number | undefined => EXAMPLE_CENTS[it.attributes?.part ?? it.attributes?.work ?? ""];

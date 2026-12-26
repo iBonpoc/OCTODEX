@@ -6,7 +6,7 @@
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
 import { workLabel } from "./prices/workLabel";
-import { exampleItem } from "./prices/makeMissing";
+import { exampleItem, itemExample } from "./prices/makeMissing";
 import { pricedLine, pricesHref } from "./prices/priceWay";
 import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
@@ -171,6 +171,7 @@ const gutters: ModuleDef = {
   variantWord: (attr, t) => (attr === "color" ? t("mod.gutters.attr.color") : undefined),
   madeUpCost: sampleCostInLine,
   examplePrice: (company, it) => exampleItem(it, company?.modules?.gutters?.settings),
+  itemExample,
   pricesHref,
   pricedLine,
   estimateTemplates: [

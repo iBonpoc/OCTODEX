@@ -57,7 +57,7 @@ exports.run = async (h) => {
   await tid("view-noprice").waitFor({ timeout: 8000 });
   const btns = tid("view-noprice").getByRole("button");
   const labels = (await btns.allInnerTexts()).map((s) => s.trim()).filter(Boolean);
-  h.expect(labels.length === 1 && labels[0] === "Проверить цены", `С1: one button «Проверить цены» (${labels.join(" | ")})`);
+  h.expect(labels.length === 1 && labels[0] === "Вписать цены", `С1: one button «Вписать цены» (${labels.join(" | ")})`);
   h.expect((await p.getByTestId("view-total-prices").locator("visible=true").count()) === 0, "С1: no «Назначить цены» in the total's card");
   await h.shot("view-prices");
 
@@ -66,6 +66,7 @@ exports.run = async (h) => {
   await tid("cp-save").waitFor({ timeout: 8000 });
   h.expect(/6″/.test(await tid("cp").innerText()), "С2: the 6″ gutter of this drawing is there");
   await h.shot("check");
+  await p.locator('[data-testid="cp"] input').locator("visible=true").first().fill("3.50");
   await tid("cp-save").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
   await h.expectText(/Цены сохранены/, "С2: saved");

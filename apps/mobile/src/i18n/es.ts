@@ -810,7 +810,7 @@ export const es: Dict = {
   "ue.check.blocked": "Aún no se puede enviar",
   "ue.check.review": "Revise antes de enviar",
   "ue.check.samplePrices": "Revise los precios: el catálogo tiene precios de ejemplo",
-  "ue.check.noPriceHint": "Ponga un precio, o el cliente recibirá una línea de $0. Si la pieza no hace falta, cantidad 0.",
+  "ue.check.noPriceHint": "Escriba el precio: uno vacío o de ejemplo no se envía al cliente. Si no hace falta la pieza, cantidad 0.",
   "ue.check.forceHint": "Las líneas llegan al cliente tal como están, con estos precios y la línea fuera de la medición.",
   "ue.check.moduleHint": "El presupuesto llega al cliente tal como está.",
   "ue.check.edit": "Editar presupuesto",

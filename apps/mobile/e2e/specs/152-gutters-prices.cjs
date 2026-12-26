@@ -86,11 +86,11 @@ exports.run = async (h) => {
   await waitFor(async () => (await gutterItems()).length > before + 10, "all the missing items made");
   const made = (await gutterItems()).filter((x) => x.id !== "own-install-4");
   h.expect(made.every((x) => Number.isInteger(x.priceCents) && x.priceCents >= 0), "every made item has a price in whole cents (rule 8)");
-  // #4178: the founder's list is the starting cost — those items are not samples (the default gutter 435¢ ÷ 2.6 ↑ = $1.68/ft, markup 0);
-  // the rest stay samples (rule 9)
+  // #4178, #5428: the founder's list is the example cost — every made item is an example (the default gutter 435¢ ÷ 2.6 ↑ = $1.68/ft, markup 0);
+  // until the company writes its own (rule 9)
   const gut = made.find((x) => x.attributes && x.attributes.part === "gutter" && x.attributes.size === "5" && x.attributes.gauge === ".027");
-  h.expect(gut && gut.placeholder === false && gut.costCents === 168 && gut.markupFromCompany === true && gut.markupBps === 1500 && gut.priceCents === 193, `#4178 + #4376: the default gutter at the founder's cost, the price with the company's 15 % (${gut && [gut.costCents, gut.priceCents, gut.markupBps, gut.placeholder]})`);
-  h.expect(made.every((x) => x.placeholder === true || (x.placeholder === false && x.costCents > 0)), "every made item is a sample or the founder's cost");
+  h.expect(gut && gut.placeholder === true && gut.costCents === 168 && gut.markupFromCompany === true && gut.markupBps === 1500 && gut.priceCents === 193, `#4178 + #4376: the default gutter at the founder's cost, the price with the company's 15 % (${gut && [gut.costCents, gut.priceCents, gut.markupBps, gut.placeholder]})`);
+  h.expect(made.every((x) => x.placeholder === true), "#5428: every made item is an example");
   await pressUndo(p);
   await waitFor(async () => (await gutterItems()).length === before, "«Отменить»: the made items are gone");
   await tid("gpr-missing-n-action").getByRole("button").click();

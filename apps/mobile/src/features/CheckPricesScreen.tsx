@@ -19,6 +19,7 @@ import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { EditorScreen } from "@/ui/templates/EditorScreen";
+import { itemExampleOf } from "@/modules/registry";
 import { seeCosts } from "./access";
 import { useHelp } from "./help/useHelp";
 import { checkAsksCost, checkCatalog, checkExample, checkFilled, checkLocked, checkNext, checkPlan, checkRows, hasGroup, type CheckRow } from "./checkPrices";
@@ -106,7 +107,7 @@ export function CheckPricesScreen(p: CheckPricesProps) {
     const locked = checkLocked(r, catalog, noCosts);
     const next = checkNext(r, input, catalog, noCosts);
     const written = checkFilled(r, input, catalog, noCosts);
-    const example = checkExample(r, noCosts);
+    const example = itemExampleOf(r.item) ?? checkExample(r, noCosts);
     const name = p.nameOf?.(r.item) ?? shortNames(r.item.name);
     const set = (v: QuickPriceInput) => setInputs((x) => ({ ...x, [id]: { ...x[id], ...v } }));
     const cents = asksCost ? input?.costCents : input?.priceCents;

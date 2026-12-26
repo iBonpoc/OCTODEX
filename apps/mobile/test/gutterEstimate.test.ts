@@ -49,21 +49,13 @@ describe("строки сметы из замера", () => {
     expect(l!.unitCostCents).toBe(1103); // $11.025 → $11.03
     expect(l!.source!.noPrice).toBeUndefined();
   });
-  it("тестовая цена — пометка testPrice; тестовые $0 — «нет цены»; настоящие $0 компании — цена (ревью №2–3)", () => {
-    // #4178: the items of the founder's list have a real cost — not a test price; the check below is of the samples alone
-    const made0 = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
-    const withList = linesFromParts(parts, made0, name, uid);
-    expect(testPriceLines(withList).length).toBeGreaterThan(0);
-    expect(testPriceLines(withList).length).toBeLessThan(withList.length);
-    const made = made0.map((x) => (x.placeholder ? x : { ...x, priceCents: 0, costCents: 0, placeholder: true }));
+  it("#5428: цена-образец — «нет цены», пометки testPrice у новых строк нет; настоящие $0 компании — цена (ревью №2–3)", () => {
+    const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
     const lines = linesFromParts(parts, made, name, uid);
-    expect(testPriceLines(lines).length).toBe(lines.length);
-    const zero = lines.filter((l) => l.unitPriceCents === 0);
-    expect(zero.length).toBeGreaterThan(0); // hangers, straps: TEST_RATES 0
-    expect(zero.every((l) => l.source!.noPrice)).toBe(true);
+    expect(noPriceLines(lines).length).toBe(lines.length);
+    expect(testPriceLines(lines)).toEqual([]);
     const real = linesFromParts(parts, made.map((x) => ({ ...x, placeholder: false, priceCents: 0, ...(x.kind === "material" ? { costCents: 0 } : {}) })), name, uid);
     expect(noPriceLines(real)).toEqual([]);
-    expect(testPriceLines(real)).toEqual([]);
     // a broken price in the list: «нет цены», never used
     const broken = linesFromParts(parts.slice(0, 3), made.map((x) => ({ ...x, placeholder: false, priceCents: 12.5, costCents: undefined, kind: "labor" as const })), name, uid);
     expect(broken.every((l) => l.unitPriceCents === 0)).toBe(true);

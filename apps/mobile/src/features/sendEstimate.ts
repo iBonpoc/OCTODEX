@@ -9,7 +9,9 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import { docMoney } from "./docPdf";
 import { mailtoHref, smsHref } from "./contactLinks";
 import { canServe } from "./clients";
-import { exemptDoc, issueCount, mayForce, sendIssues, type SendIssues } from "./estimateDoc";
+import type { CustomLine } from "@octo/estimating-engine";
+import { examplePriceOf } from "@/modules/registry";
+import { catalogUnitPrice, exemptDoc, issueCount, mayForce, sendIssues, type SendIssues } from "./estimateDoc";
 import { isFirstSend } from "./estimateStatus";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
 
@@ -79,10 +81,19 @@ export type BeforeSend =
   | { ok: false; reason: "no_service" }
   | { ok: false; reason: "lines"; issues: SendIssues; canForce: boolean }
   | { ok: true; resave?: EstimateDoc };
-export function beforeSend(db: Pick<DB, "customers">, e: Pick<Estimate, "customerId" | "status" | "doc" | "sentAt" | "lastSentAt">, opts: { force?: boolean } = {}): BeforeSend {
+/**
+ * #5428: a line written on an example price is still on one — unless the company has made that price its own since: its item is
+ * no example any more (written, or accepted before — `samplesOk`) and costs what the line says. No price list to look in — it is.
+ */
+export const exampleLine = (db: Partial<Pick<DB, "catalog" | "company">>) => (l: CustomLine): boolean => {
+  const it = db.catalog?.find((c) => c.id === l.catalogItemId);
+  return !it || examplePriceOf(db.company, it) || catalogUnitPrice(it) !== l.unitPriceCents;
+};
+
+export function beforeSend(db: Pick<DB, "customers"> & Partial<Pick<DB, "catalog" | "company">>, e: Pick<Estimate, "customerId" | "status" | "doc" | "sentAt" | "lastSentAt">, opts: { force?: boolean } = {}): BeforeSend {
   if (!canServe(db, e.customerId)) return { ok: false, reason: "no_service" };
   if (e.doc) {
-    const issues = sendIssues(e.doc, { firstSend: isFirstSend(e) });
+    const issues = sendIssues(e.doc, { firstSend: isFirstSend(e), example: exampleLine(db) });
     const canForce = mayForce(issues);
     if (!canForce || (!opts.force && issueCount(issues) > 0)) return { ok: false, reason: "lines", issues, canForce };
   }

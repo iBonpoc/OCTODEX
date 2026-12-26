@@ -39,12 +39,12 @@ describe("unit:gutterDsNoStyle — a downspout without its kind is plain (#495 �
     expect(matchAttrs(ds()).dsStyle).toBeUndefined();
     expect(matchKey(ds())).not.toContain("plain");
   });
-  it("the founder's list prices it as plain: a kind-less downspout's item is made at the plain pipe's cost, not a sample", () => {
+  it("the founder's list prices it as plain: a kind-less downspout's item is made at the plain pipe's cost, as an example", () => {
     expect(founderCostCents(matchAttrs(ds()), "ft")).toBeUndefined();
     const plainCost = founderCostCents(asPlainDs(matchAttrs(ds())), "ft");
     expect(plainCost).toBe(founderCostCents(matchAttrs(ds("plain")), "ft"));
     const [made] = missingItems(C, [{ key: matchKey(ds()), part: ds() }], [], () => "2x3 downspout");
-    expect(made).toMatchObject({ costCents: plainCost, placeholder: false });
+    expect(made).toMatchObject({ costCents: plainCost, placeholder: true });
     expect(made!.attributes?.dsStyle).toBeUndefined();
   });
   it("«Заменить образцы ценами прайса» prices a kind-less sample downspout too", () => {

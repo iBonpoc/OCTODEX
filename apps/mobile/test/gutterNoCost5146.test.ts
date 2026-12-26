@@ -20,10 +20,11 @@ let n = 0;
 const uid = () => `l${++n}`;
 const parts = computeGutterParts(sampleJob({}), toRulesOverride({})).parts;
 const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
-const samples = made.filter((x) => x.kind === "material" && x.placeholder);
-const listed = made.filter((x) => x.kind === "material" && !x.placeholder);
+// #5428: every made item is an example; with no row in the list it has no cost, with one — the list's
+const samples = made.filter((x) => x.kind === "material" && x.costCents === undefined);
+const listed = made.filter((x) => x.kind === "material" && x.costCents !== undefined);
 /** the items as builds before this one made them: the sample price as the cost, on the company's 15 % */
-const old = made.map((x): CatalogItem => (x.kind === "material" && x.placeholder ? withCompanyMarkup({ ...x, costCents: x.priceCents, vendorTaxBps: 0 }, 1500) : x));
+const old = made.map((x): CatalogItem => (x.kind === "material" && x.costCents === undefined ? withCompanyMarkup({ ...x, costCents: x.priceCents, vendorTaxBps: 0 }, 1500) : x));
 
 describe("#5146 материал без строки в прайсе: себестоимость неизвестна", () => {
   it("новая позиция: цена-образец есть, себестоимости, налога и наценки нет; из прайса — как раньше", () => {
@@ -42,7 +43,8 @@ describe("#5146 материал без строки в прайсе: себес
       expect(lineProblems(l, { costsVisible: true })).toContain("noCost");
       expect(lineProblems(l, { costsVisible: false })).not.toContain("noCost");
     }
-    const known = lines.filter((l) => listed.some((x) => x.id === l.catalogItemId));
+    // #5428: the list's cost is known once the company has written the price
+    const known = linesFromParts(parts, catalog.map((x) => (listed.some((y) => y.id === x.id) ? { ...x, placeholder: false } : x)), name, uid).filter((l) => listed.some((x) => x.id === l.catalogItemId));
     expect(known.length).toBeGreaterThan(0);
     for (const l of known) expect(l.unitCostCents).toBeGreaterThan(0);
   });
@@ -67,10 +69,10 @@ describe("#5146 материал без строки в прайсе: себес
     expect(editPrice(x, [], false)).toBe(1500);
     expect(editOk(x, false)).toBe(false);
   });
-  it("«Впишите цены»: поле пустое, пример — только того же рода; вписанное считается (#5428)", () => {
+  it("«Впишите цены»: поле пустое, пример — закупка, нет её — цена-образец; вписанное считается (#5428)", () => {
     const x = { ...samples[0]!, priceCents: 1500 };
     const row = { item: x, ids: [x.id], draft: false };
-    expect(checkExample(row, false)).toBeUndefined(); // no cost known — a client price is no example of a cost
+    expect(checkExample(row, false)).toBe(1500);
     expect(checkFilled(row, undefined, made, false)).toBe(false);
     expect(checkFilled(row, { markupBps: 2000 }, made, false)).toBe(false);
     expect(checkFilled(row, { costCents: 1000 }, made, false)).toBe(true);
@@ -79,7 +81,7 @@ describe("#5146 материал без строки в прайсе: себес
 
 describe("#5146 «Обновить смету» и себестоимость, вписанная в строку", () => {
   const ids = new Set(samples.map((x) => x.id));
-  const next = linesFromParts(parts, made, name, uid);
+  const next = linesFromParts(parts, made.map((x) => ({ ...x, placeholder: false })), name, uid);
   const at = next.findIndex((l) => ids.has(l.catalogItemId ?? ""));
   it("вписанная в строку себестоимость остаётся (ревью А14 №1)", () => {
     for (const cents of [500, 0]) {

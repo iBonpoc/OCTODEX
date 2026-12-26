@@ -58,7 +58,7 @@ exports.run = async (h) => {
   if (await p.getByTestId("gpr-missing-n").locator("visible=true").count()) await tid("gpr-missing-n-action").getByRole("button").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.part === "outlet" && x.attributes?.shape === "round" && x.attributes?.size === "2-3/8"), KEY, { timeout: 8000 });
   const it = await p.evaluate((k) => (JSON.parse(localStorage.getItem(k)).db.catalog || []).find((x) => x.attributes?.part === "outlet" && x.attributes?.shape === "round" && x.attributes?.size === "2-3/8"), KEY);
-  h.expect(it.costCents === 189 && !it.placeholder, `С2: Outlet 2⅜″ Round made at the founder's $1.89 (${it.costCents}, sample ${!!it.placeholder})`);
+  h.expect(it.costCents === 189 && it.placeholder, `С2: Outlet 2⅜″ Round made at the founder's $1.89 (${it.costCents}, sample ${!!it.placeholder})`);
   h.expect(/2⅜″/.test(it.name), `С2: its name says 2⅜″ (${it.name})`);
   await h.shot("prices");
 };

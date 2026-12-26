@@ -114,11 +114,13 @@ describe("«Обновить цены» — the marks a line carries (code revie
     }
   });
 
-  it("С1: a sample price of the list (placeholder) keeps its «тестовая» mark; the cost of now goes with the price", () => {
+  it("С1: #5428: a line on an example price is not erased while the item is still an example; a confirmed item — the mark goes", () => {
     const e = est(oldLines());
-    const sample = { ...(dbOf(e, 2000) as { catalog: CatalogItem[] }), catalog: list(2000).map((it) => ({ ...it, placeholder: true })) };
-    const out = repricedDoc({ ...(dbOf(e, 2000) as object), catalog: sample.catalog } as never, e)!.options[0]!.lines as unknown as ModuleLine[];
-    expect(out.every((l) => l.source!.testPrice)).toBe(true);
+    const marked = est(oldLines().map((l) => ({ ...l, source: { ...l.source!, testPrice: true as const } })));
+    const catalog = list(2000).map((it) => ({ ...it, placeholder: true }));
+    expect(repricedDoc({ ...(dbOf(marked, 2000) as object), catalog } as never, marked)).toBeNull();
+    const own = repricedDoc(dbOf(marked, 2000), marked)!.options[0]!.lines as unknown as ModuleLine[];
+    expect(own.some((l) => l.source!.testPrice)).toBe(false);
     const mat = (repricedDoc(dbOf(e, 2000), e)!.options[0]!.lines as unknown as ModuleLine[]).find((l) => l.unitCostCents !== undefined);
     expect(mat?.unitCostCents).toBe(2000);
   });
@@ -165,16 +167,13 @@ describe("«Обновить цены» — the marks a line carries (code revie
 });
 
 describe("#5146 «Обновить цены»: a made-up cost of an older build", () => {
-  it("цена стала другой, позиция всё ещё образец — выдуманная себестоимость уходит, вписанная в строку остаётся", () => {
-    // every material is a sample made by an older build: its cost $10, the company's 15 % — $11.50 now; the draft was written at $10
+  it("#5428: позиция всё ещё образец — цена и себестоимость строки старой сборки не стираются", () => {
     const catalog = list(1000).map((x) => (x.kind === "material" ? { ...x, placeholder: true, markupBps: 1500 } : x));
     const now = [...pricesNowOf({ moduleData: data() as never, catalog }, M).values()].filter((l) => l.group === "material");
     expect(now.length).toBeGreaterThan(1);
-    const lines = now.map((l, i) => ({ ...l, id: `l${i}`, unitPriceCents: 1000, unitCostCents: i ? 1000 : 444, source: { ...l.source, priceCents: 1000, engineVersion: GUTTER_PARTS_VERSION } }));
+    const lines = now.map((l, i) => ({ ...l, id: `l${i}`, unitPriceCents: 1000, unitCostCents: i ? 1000 : 444, source: { ...l.source, noPrice: undefined, testPrice: true as const, priceCents: 1000, engineVersion: GUTTER_PARTS_VERSION } }));
     const e = est(lines);
-    const out = repricedDoc({ estimates: [e], moduleData: data(), catalog } as never, e)!.options[0]!.lines;
-    expect(out.map((l) => l.unitPriceCents)).toEqual(lines.map(() => 1150));
-    expect(out.map((l) => l.unitCostCents)).toEqual(lines.map((_, i) => (i ? undefined : 444)));
+    expect(repricedDoc({ estimates: [e], moduleData: data(), catalog } as never, e)).toBeNull();
   });
   it("позиция уже очищена в базе: выдуманная сумма уходит по цене-образцу детали, вписанная остаётся", () => {
     // the items as migration 20261226180000 leaves them: a sample with no cost; the draft has the old sample price and the made-up cost

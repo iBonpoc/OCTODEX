@@ -10,6 +10,8 @@ import type { Estimate } from "@/data/types";
 import { canEditCatalog } from "@/features/access";
 import { pricesWay, syncPriced, type Asked } from "@/features/checkPrices";
 import { sendIssues } from "@/features/estimateDoc";
+import { exampleLine } from "@/features/sendEstimate";
+import { isFirstSend } from "@/features/estimateStatus";
 import { examplePriceOf, modulePricedLine, modulePricesHref } from "@/modules/registry";
 
 /** the lines of each draft the screen was opened for: kept while the card's sheet closes and opens */
@@ -49,8 +51,10 @@ export function useDraftPriceReturn(e: Estimate): void {
 /** the step from a draft's card or its send check to the prices; none — nothing to write there */
 export function useDraftPrices(e: Estimate): (() => void) | undefined {
   const wayOf = usePriceWay();
+  const store = useStore();
   if (e.status !== "draft" || !e.doc) return undefined;
-  const way = wayOf(e.doc.options.flatMap((o) => o.lines), new Set(sendIssues(e.doc).noPrice.map((x) => x.lineId)));
+  const issues = sendIssues(e.doc, { firstSend: isFirstSend(e), example: exampleLine(store.db) });
+  const way = wayOf(e.doc.options.flatMap((o) => o.lines), new Set([...issues.noPrice, ...issues.testPrice].map((x) => x.lineId)));
   if (!way) return undefined;
   return () => {
     waiting.set(e.id, way.asked);

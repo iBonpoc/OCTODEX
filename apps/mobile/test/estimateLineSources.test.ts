@@ -119,7 +119,8 @@ describe("C4: пометки строки (lineMarks)", () => {
     expect(lineMarks({ ...tp, unitPriceCents: src.priceCents + 1 })).toEqual(["module"]);
   });
   it("тестовая $0 — и «Нет цены», и «Тестовая цена» (то же, что скажет проверка перед отправкой)", () => {
-    const both = linesFromParts(parts, list(0, true), name, uid)[0] as CustomLine;
+    const made = linesFromParts(parts, list(0, true), name, uid)[0] as CustomLine; // #5428: a new line has no «тестовая» mark
+    const both = { ...made, source: { ...made.source, testPrice: true } } as CustomLine; // as an older build wrote it
     expect(lineMarks(both)).toEqual(["module", "noPrice", "testPrice"]);
     expect(lineMarks({ ...both, unitPriceCents: 700 })).toEqual(["module"]);
   });
