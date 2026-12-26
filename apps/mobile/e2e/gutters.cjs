@@ -331,7 +331,9 @@ async function pairFits(p, a, b) {
     const A = btn(x), B = btn(y);
     if (!A || !B) return `${x} · ${y}: a field is missing`;
     const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
-    const cut = (e) => [e, ...e.querySelectorAll("*")].some((n) => n.scrollWidth > n.clientWidth + 1);
+    // the words and the input, not the boxes around them: a 40 field from 820 has an unseen 44 hit area that sticks out (#5481)
+    const words = (n) => n.tagName === "INPUT" || [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+    const cut = (e) => [e, ...e.querySelectorAll("*")].some((n) => words(n) && n.scrollWidth > n.clientWidth + 1);
     const bad = [];
     if (Math.abs(ra.top - rb.top) > 1) bad.push("not one line");
     if (ra.right > rb.left + 0.5) bad.push("they overlap");
