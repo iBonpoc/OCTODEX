@@ -3,7 +3,7 @@
  *  - «На угол у нас идет пусть будет 5 заклепок»: every corner, cut, strip or ready-made, 5 rivets (was 6 / 8 / 8);
  *  - «стандартно давай будет запас… 0»: no waste on the gutter stock (was a fixed 10 ft); the company's number still adds it;
  *  - «2 окрашенных винта для крепежа хомута к даунспоту номер 8 и 2 дюбеля к стене»: a downspout strap on any wall — 2 wall screws,
- *    2 anchors and 2 #8 screws; on a painted downspout the #8 screws are its colour (the same item as a coloured joint screw).
+ *    2 anchors and 2 #8 screws (since version 17, #5457 — one wall screw and one anchor); on a painted downspout the #8 screws are its colour (the same item as a coloured joint screw).
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_JOINTS } from "../src/gutterKits.js";
@@ -55,27 +55,27 @@ describe("#4704: the defaults of version 14", () => {
     expect(q(computeGutterParts(cornered("prefab")).parts, "coil.k.6.alu_032.white")).toBe("42");
   });
 
-  describe("(c) a rect downspout on a wood wall (ds_strap): per strap 2 wood screws + 2 anchors + 2 #8 screws", () => {
+  describe("(c) a rect downspout on a wood wall (ds_strap): per strap a wood screw + an anchor (#5457: were 2 and 2) + 2 #8 screws, a joint of the downspout as an elbow is (#5445)", () => {
     const one = (d: Partial<MeasuredDownspout> = {}) =>
-      computeGutterParts({ runs: [run({ id: "1", lengthIn: 480 })], corners: [], downspouts: [ds({ id: "d", runId: "1", wall: "wood", ...d })] }).parts;
+      computeGutterParts({ runs: [run({ id: "1", lengthIn: 480 })], corners: [], downspouts: [ds({ id: "d", runId: "1", wall: "wood", ...d })] }, { dsJoin: "screw", joinColored: true }).parts;
 
-    it("a painted (white) downspout: 2 straps, 4 wood screws, 4 anchors, 4 #8 screws of its colour", () => {
+    it("a painted (white) downspout: 2 straps, 2 wood screws, 2 anchors, #8 screws of its colour", () => {
       const parts = one();
-      expect(q(parts, "ds_strap.aluminum.rect.3x4")).toBe("2");
-      expect(q(parts, "screw.10x15")).toBe("4");
-      expect(q(parts, "anchor.masonry")).toBe("4");
+      expect(q(parts, "ds_strap_made.aluminum.rect.3x4")).toBe("2");
+      expect(q(parts, "screw.10x15")).toBe("2");
+      expect(q(parts, "anchor.masonry")).toBe("2");
       const s8 = line(parts, "screw.8x05.white")!;
-      expect(s8.qty).toBe("4");
+      expect(s8.qty).toBe("12"); // 3 elbows + the extension + 2 straps, 2 each
       expect(s8.attrs).toMatchObject({ part: "screw", screw: "8x0.5", finish: "painted", color: "white" });
-      expect(s8.why).toMatchObject({ rule: "kit_screws", params: { part: "ds_strap", units: 2, perUnit: 2, screws: 4 } });
+      expect(s8.why).toMatchObject({ rule: "ds_joint_screws", params: { joints: 6, perJoint: 2, screws: 12, elbows: 3, bottoms: 1, straps: 2 } });
       expect(line(parts, "screw.8x05")).toBeUndefined();
     });
 
     it("a mill downspout: the #8 screws are the plain «screw.8x05», no colour", () => {
       const parts = one({ color: undefined, finish: "mill" });
-      expect(q(parts, "anchor.masonry")).toBe("4");
+      expect(q(parts, "anchor.masonry")).toBe("2");
       const s8 = line(parts, "screw.8x05")!;
-      expect(s8.qty).toBe("4");
+      expect(s8.qty).toBe("12"); // 3 elbows + the extension + 2 straps, 2 each
       expect(s8.attrs.color).toBeUndefined();
       expect(s8.attrs.finish).toBeUndefined();
       expect(parts.some((p) => p.key.startsWith("screw.8x05."))).toBe(false);
@@ -85,7 +85,7 @@ describe("#4704: the defaults of version 14", () => {
       const parts = one({ wall: "coil_strap" });
       expect(q(parts, "flat_coil")).toBe("3");
       expect(q(parts, "anchor.masonry")).toBe("4");
-      expect(q(parts, "screw.8x05.white")).toBe("4");
+      expect(q(parts, "screw.8x05.white")).toBe("12");
     });
   });
 
@@ -95,11 +95,11 @@ describe("#4704: the defaults of version 14", () => {
     const white = parts.filter((p) => p.attrs.part === "screw" && p.attrs.screw === "8x0.5");
     expect(white.map((p) => p.key)).toEqual(["screw.8x05.white"]);
     const s = white[0]!;
-    expect(s.qty).toBe("14"); // straps 2 × 2 + 5 downspout joints × 2
+    expect(s.qty).toBe("12"); // 3 elbows, the extension and 2 straps, 2 each (#5445: one stick has no joint of its own; was 14)
     expect(s.attrs).toMatchObject({ finish: "painted", color: "white" });
     const reasons = [s.why!, ...(s.why!.also ?? [])];
-    expect(reasons.map((w) => w.rule).sort()).toEqual(["ds_joint_screws", "kit_screws"]);
-    expect(reasons.reduce((n, w) => n + Number(w.params.screws ?? 0), 0)).toBe(14);
+    expect(reasons.map((w) => w.rule)).toEqual(["ds_joint_screws"]);
+    expect(reasons.reduce((n, w) => n + Number(w.params.screws ?? 0), 0)).toBe(12);
   });
   it("(d2) review №2: the merged line's use is the joints' (`joinInEstimate`) whichever came first — the downspout's or the gutter's joints", () => {
     const i: MeasurementInput = { runs: [run({ id: "1", lengthIn: 480 })], corners: [], downspouts: [ds({ id: "d", runId: "1" })] };
@@ -111,8 +111,7 @@ describe("#4704: the defaults of version 14", () => {
     // the gutter's joints first (a screwed painted gutter), then the wall kit
     expect(line({ gutterJoin: "screw", joinColored: true, joinInEstimate: true }).use).toBe("both");
     expect(line({ gutterJoin: "screw", joinColored: true, joinInEstimate: false }).use).toBe("purchase");
-    // the strap's coloured screws alone (rivets on the joints) — the same rule
-    expect(line({ joinInEstimate: true }).use).toBe("both");
-    expect(line({}).use).toBe("purchase");
+    // on rivets the strap is on rivets too (#5445): no #8 screw is left
+    expect(line({ joinInEstimate: true })).toBeUndefined();
   });
 });

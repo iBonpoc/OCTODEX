@@ -4790,6 +4790,12 @@ export const en: Dict = {
   "mod.gutters.pr.w.tearoff_ds": "Tear-off of old downspout",
   "mod.gutters.pr.w.guard_remove": "Removal of old guards",
   "mod.gutters.pr.w.haul": "Debris haul-away",
+  // #5445, #5457: the counts of version 17
+  "mod.gutters.pr.w.fabricate": "Gutter fabrication on site",
+  "mod.gutters.c17.strap": "Downspout strap",
+  "mod.gutters.c17.strap.made": "From coil",
+  "mod.gutters.c17.corners": "corners {list}",
+  "mod.gutters.c17.trim": "trimming {len}",
   "mod.gutters.est.tpl.clean": "Gutter cleaning",
   "mod.gutters.est.tpl.clean.opt": "Cleaning",
   "mod.gutters.est.tpl.clean.l1": "Gutter cleaning",

@@ -215,7 +215,7 @@ export function houseOf(d: Drawing, rules?: ElbowRules): House {
       if (dsWork(ds, r) !== "remove") parts.push({ kind: "outlet", of: ds.id, pts: [[x, y, top], [x, y, top - OUTLET_IN]] });
       continue;
     }
-    parts.push(...pipeOf({ id: ds.id, story: storyOf(r), ...(dsWork(ds, r) === "remove" ? { off: true as const } : {}) }, [x, y, top], p, o, bottom, fittingsOf(ds, r, rules)));
+    parts.push(...pipeOf({ id: ds.id, story: storyOf(r), ...(dsWork(ds, r) === "remove" ? { off: true as const } : {}) }, [x, y, top], p, o, bottom, { ...fittingsOf(ds, r, rules), drain: ds.bottom.kind === "drain" }));
   }
   return { parts, open, roof: roofs.length > 0 };
 }

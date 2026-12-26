@@ -4790,6 +4790,12 @@ export const es: Dict = {
   "mod.gutters.pr.w.tearoff_ds": "Retiro de bajante vieja",
   "mod.gutters.pr.w.guard_remove": "Retiro de protectores viejos",
   "mod.gutters.pr.w.haul": "Retiro de escombros",
+  // #5445, #5457: the counts of version 17
+  "mod.gutters.pr.w.fabricate": "Fabricación de gutter en obra",
+  "mod.gutters.c17.strap": "Fijación del downspout",
+  "mod.gutters.c17.strap.made": "De bobina",
+  "mod.gutters.c17.corners": "esquinas {list}",
+  "mod.gutters.c17.trim": "recorte {len}",
   "mod.gutters.est.tpl.clean": "Limpieza de canaletas",
   "mod.gutters.est.tpl.clean.opt": "Limpieza",
   "mod.gutters.est.tpl.clean.l1": "Limpieza de canaletas",

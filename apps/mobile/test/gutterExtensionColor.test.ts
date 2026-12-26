@@ -46,7 +46,7 @@ const before = (catalog: CatalogItem[], dss: DrawnDownspout[]) => {
 describe("unit:gutterExtensionColor — the extension is the downspout's colour (#4164)", () => {
   it("С1: a coloured downspout's extension carries its colour, in its attributes and key", () => {
     expect(ext(drawing([ds()]))?.attrs.color).toBe("brown");
-    expect(ext(drawing([ds()]))?.key).toMatch(/\.brown$/);
+    expect(ext(drawing([ds()]))?.key).toMatch(/\.brown(\.nolen)?$/);
   });
   it("С1: a downspout without a colour — an extension without one; a splash block is concrete", () => {
     expect(ext(drawing([ds({ color: undefined, finish: "mill" })]))?.attrs.color).toBeUndefined();
@@ -178,7 +178,8 @@ describe("unit:gutterExtensionColor — the extension is the downspout's colour 
     expect(engineOlder("13")).toBe(true); // 14 — #4704 defaults (corner rivets, no waste, strap anchors and coloured screws)
     expect(engineOlder("14")).toBe(true); // 15 — #5149
     expect(engineOlder("15")).toBe(true); // 16 — #5149 10 ft of downspout a storey
-    expect(engineOlder("16")).toBe(false); // 11 — #4190 extension in the sticks; 10 — #4160 outlet only
+    expect(engineOlder("16")).toBe(true); // 17 — #5445, #5457 the drain's set, a strap of the coil, an extension as pipe
+    expect(engineOlder("17")).toBe(false); // 11 — #4190 extension in the sticks; 10 — #4160 outlet only
   });
 
   it("С6: the order takes the variant: «Extension · brown», no code of the colourless item, the mark «code not set»", () => {

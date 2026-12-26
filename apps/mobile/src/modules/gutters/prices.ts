@@ -63,6 +63,11 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
     const it = catalogMatch(pool, alt)[0];
     if (it) return it;
   }
+  // #5445: the leader head the window picks is priced as one since version 17; the price a company saved under its old name serves until it prices it
+  for (const alt of LEADER_HEAD_FALLBACK(want)) {
+    const it = catalogMatch(pool, alt)[0];
+    if (it) return it;
+  }
   // С5 (spec 33-consumption §2.4, spec 73): before v8 the tear-off had no storey — a company's «Tear-off» item without a storey prices
   // every storey until the company prices one of its own (the storey's own item wins above); nothing is moved
   if (want.work === "tearoff" && want.story) {
@@ -153,7 +158,7 @@ export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "ke
   const base = catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === unit);
   const steps: { w: Record<string, string>; pool: CatalogItem[] }[] = [
     { w: want, pool: base.filter(metalOk) },
-    ...ROUND_ELBOW_FALLBACK(want).map((w) => ({ w, pool: base.filter(metalOk) })),
+    ...[...ROUND_ELBOW_FALLBACK(want), ...LEADER_HEAD_FALLBACK(want)].map((w) => ({ w, pool: base.filter(metalOk) })),
     ...(want.metal && METAL_FALLBACK_PARTS.has(want.part ?? "") ? [{ w: (({ metal: _m, ...x }) => x)(want), pool: base.filter((x) => !x.attributes?.metal) }] : []),
   ];
   // #2262 (second review №1): of a part without a finish, the item without colour in the part's price group before a plain one
@@ -200,6 +205,8 @@ const METAL_FALLBACK_PARTS = new Set(["screw", "anchor", "flat_coil"]);
 const ROUND_DEFAULT_STYLES = new Set(DEFAULT_GUTTER_RULES.defaultElbowsRound.map((e) => e.style).filter((s) => s !== "45"));
 const ROUND_ELBOW_FALLBACK = (w: Record<string, string>): Record<string, string>[] =>
   w.part !== "elbow" || w.shape !== "round" ? [] : w.style === "45" ? [{ ...w, style: "A" }] : ROUND_DEFAULT_STYLES.has(w.style ?? "") ? [{ ...w, style: "45" }, { ...w, style: "A" }] : [];
+/** the leader head with no kind of its own had the part `conductor_head` before version 17 (#5445) */
+const LEADER_HEAD_FALLBACK = (w: Record<string, string>): Record<string, string>[] => (w.part === "leader_head" && !w.head ? [{ ...w, part: "conductor_head" }] : []);
 /** the line's item is another degree's (see findItem): the estimate says «проверьте цену» for it */
 export function priceFromOtherDegree(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): boolean {
   // #2227 (review #2249 №3): the item the line really takes — of its colour or the one for every colour, by the same steps
@@ -224,7 +231,7 @@ export const PART_WORDS = new Set([
   // a downspout's wall fasteners: the kit is named by its part (#1805: they were shown as codes)
   "sickle_hook", "u_bracket", "conductor_bracket", "brick_hook", "brick_hook_hd", "conductor_band", "hinged_hook", "pipe_cleat",
 ]);
-export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul"]);
+export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul", "fabricate"]);
 
 /* ---------- the parts the company prices ---------- */
 
@@ -236,8 +243,8 @@ const labor = (key: string, unit: PartQty["unit"], attrs: Record<string, string>
 export const LABOR_PARTS: readonly PartQty[] = [
   ...LABOR_STORIES.map((s) => labor(`labor.install.story${s}`, "ft", { work: "install", story: s })),
   ...LABOR_STORIES.map((s) => labor(`labor.downspout.story${s}`, "ea", { work: "downspout", story: s })),
-  // #4160: an outlet cut in the gutter with no downspout under it (the water drops into a lower gutter), each
-  labor("labor.outlet_cut", "ea", { work: "outlet_cut" }),
+  // #5457: the gutter made from the coil on site, ft. Cutting an outlet is no line of the client's any more (the word stays for the old ones)
+  labor("labor.fabricate", "ft", { work: "fabricate" }),
   labor("labor.corner_cut", "ea", { work: "corner_cut" }),
   // «Гиб по месту» (Р4, «Расход v2»): a plain rectangular downspout's elbows bent on site, each
   labor("labor.bend", "ea", { work: "bend" }),

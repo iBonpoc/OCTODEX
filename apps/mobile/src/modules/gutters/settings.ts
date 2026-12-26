@@ -15,6 +15,8 @@ import {
   type GutterRulesOverride, type JointKind,
   ANCHORS,
   DEFAULT_SPIKE_LENGTH_IN,
+  KITS_BEFORE_17,
+  RULES_BEFORE_17,
   SPIKE_LENGTHS,
   WOOD_SCREW,
   WOOD_SCREWS,
@@ -148,7 +150,7 @@ const one = <K extends string>(v: unknown, list: readonly K[], fallback: K): K =
 /** a downspout's bottom as the drawing keeps it (the engine's) */
 type DsBottom = { kind: DsBottomKind; lengthIn?: number; color?: string; pipe?: string };
 /** the bottoms that have a length (#4158, founder 10.12: «когда я выбираю внизу extension, то оно должно спросить, сколько feet») */
-export const BOTTOM_HAS_LEN: ReadonlySet<DsBottomKind> = new Set<DsBottomKind>(["extension", "flex", "drain"]);
+export const BOTTOM_HAS_LEN: ReadonlySet<DsBottomKind> = new Set<DsBottomKind>(["extension", "flex"]);
 /** the company's default bottom length, feet (#4158): 4 ft — what is usually laid to take the water off the foundation (crm-review) */
 export const BOTTOM_LEN_FT = { min: 1, max: 20, def: 4, step: 1 } as const;
 /** a bottom of this kind as it is set: with the company's length when the kind has one, written out (never a silent default in the estimate) */
@@ -401,14 +403,15 @@ interface NumRule { min: number; max: number; def: number; step: number }
 export const RULE_NUMS = {
   storyFt: { min: 8, max: 20, def: 10, step: 1 },
   hangerSpacingIn: { min: 12, max: 36, def: 24, step: 2 },
-  /** a fixed waste, feet, for EVERY gutter stock (#1355); 0 — «без запаса», the default since #4704 (the founder 19.12: «стандартно давай
-   *  будет запас… 0. Но где-то должна быть строка такая, что типа запас») — the «Запас» row stays */
-  wasteFt: { min: 0, max: 100, def: 0, step: 1 },
+  /** a fixed waste, feet, for EVERY gutter stock (#1355); 0 — «без запаса». By default 3 ft of the coil for trimming since version 17 (#5445, the
+   *  founder 26.12, #5460); 0 before it (#4704) and for ready sections — they are bought whole */
+  wasteFt: { min: 0, max: 100, def: 3, step: 1 },
   /** an INSIDE (and a bay) field-cut corner takes this much gutter, inches. Stays 0–12 until rule 16 step 2: a phone with the old app reads a value above 12 as «out of range» and takes 6 — two devices of one company would buy differently (review of #1381) */
   cutCornerIn: { min: 0, max: 12, def: 6, step: 1 },
   /** an OUTSIDE field-cut corner (#1355, founder 13.11: «для наружного 14 инчей. Для внутреннего 6 инчей»): 14 does not fit 0–12, hence 0–24 here, in a new field the old app does not read */
   cutCornerOutIn: { min: 0, max: 24, def: 14, step: 1 },
-  runPerDsFt: { min: 30, max: 50, def: 40, step: 1 },
+  /** a downspout for every started 50 ft (#5445, the founder 25.12: «чтобы было не каждые 40 фит, а каждые 50»; was 40) */
+  runPerDsFt: { min: 30, max: 50, def: 50, step: 1 },
   expansionFt: { min: 40, max: 50, def: 50, step: 1 },
   dsExtensionIn: { min: 0, max: 60, def: 0, step: 6 },
   /** an automatic downspout stands this far from the end of its chain, inches (#1246); 3 ft by default (#1473, founder 14.11: «не на
@@ -417,14 +420,17 @@ export const RULE_NUMS = {
   /** #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку»): gutter stock a splash guard made of the coil takes, inches */
   splashCoilIn: { min: 6, max: 60, def: 30, step: 6 },
 } as const satisfies Record<string, NumRule>;
-/** #4704: «Запас» switched on with no feet of the company's own before takes these (the old default, #1355: «10 фит запас») */
-export const WASTE_ON_FT = 10;
+/** #4704: «Запас» switched on with no feet of the company's own before takes these (the default, #5445; was 10 — #1355) */
+export const WASTE_ON_FT = 3;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
   sealant: { min: 0, max: 6, def: 0, step: 1 },
   pointsPerTube: { min: 4, max: 20, def: 20, step: 1 },
   // #4334 (the founder 13.12: «~20 саморезов на установку одного downspout — 15 и теряются»)
+  // read only for what a version before 17 wrote; since it — `perJoint`
   dsScrewsPerDs: { min: 4, max: 60, def: 20, step: 1 },
+  /** #5445 (the founder 25.12: «на каждый elbow 2 самореза, на outlet 2, хомут к даунспоту тоже 2»): screws (or rivets) a joint of the downspout */
+  perJoint: { min: 0, max: 10, def: 2, step: 1 },
   solderPointsPerLb: { min: 4, max: 20, def: 10, step: 1 },
   guardPieceFt: { min: 3, max: 10, def: 4, step: 1 },
   /** screws a guard piece takes (Н6, spec 73 §4.4); the kit's own number by default */
@@ -458,9 +464,12 @@ export interface Rules {
   /** #4305: a splash guard is made of the coil (its stock goes into the supplier's coil) — else bought ready; the client's estimate line is the same */
   splashCoil: boolean;
   splashCoilIn: number;
+  /** #5457: «Gutter fabrication on site» is a line of the client's estimate; on, and no row on a settings page (#5460: an unneeded line is
+   *  taken out of the estimate itself) */
+  fabricationLine: boolean;
 }
 export interface Use {
-  joints: Record<JointKind, { rivets: number; sealant: number }>;
+  joints: Record<JointKind, { rivets: number; sealant: number; /** the solder points of a soldered joint (version 17: no longer the sealant's) */ solder: number }>;
   pointsPerTube: number;
   solderPointsPerLb: number;
   touchUpPaint: boolean;
@@ -475,6 +484,8 @@ export interface Use {
   dsJoin: "rivet" | "screw";
   /** #4334: screws a downspout takes (on screws) */
   dsScrewsPerDs: number;
+  /** #5445: screws (or rivets) a joint of the downspout: the outlet, an elbow, an offset, a strap, two sticks */
+  perJoint: number;
   /** #4334: the joints' screws and rivets are lines of the client's estimate (default yes) */
   joinInEstimate: boolean;
   guardPieceFt: Record<string, number>;
@@ -506,8 +517,8 @@ export function readRules(raw: unknown): Rules {
     hangerSpacingIn: num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn),
     hangerStepIn: Object.fromEntries(ALL_HANGERS.map((id) => [id, num(obj(r.hangerStepIn)[id], RULE_NUMS.hangerSpacingIn, num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn))])),
     hangerExtra: bool(r.hangerExtra, d.hangerAtEnds),
-    // a company that chose «без запаса» before (the old `wastePct: 0`) keeps it; any other old percent is not read (rule 16): it gets the default (0 since #4704)
-    wasteFt: r.wasteFt === undefined && r.wastePct === 0 ? 0 : num(r.wasteFt, RULE_NUMS.wasteFt),
+    // a company that chose «без запаса» before (the old `wastePct: 0`) keeps it; any other old percent is not read (rule 16): it gets the default
+    wasteFt: r.wasteFt === undefined && r.wastePct === 0 ? 0 : num(r.wasteFt, RULE_NUMS.wasteFt, bool(r.seamless, d.seamless) ? RULE_NUMS.wasteFt.def : 0),
     cutCornerIn: num(r.cutCornerIn, RULE_NUMS.cutCornerIn),
     cutCornerOutIn: num(r.cutCornerOutIn, RULE_NUMS.cutCornerOutIn),
     runPerDsFt: num(r.runPerDsFt, RULE_NUMS.runPerDsFt),
@@ -524,6 +535,7 @@ export function readRules(raw: unknown): Rules {
     // #4305: «из катушки» by default (the founder's way); a company that buys them ready switches it off
     splashCoil: bool(r.splashCoil, true),
     splashCoilIn: num(r.splashCoilIn, RULE_NUMS.splashCoilIn),
+    fabricationLine: bool(r.fabricationLine, d.fabricationLine),
   };
 }
 
@@ -535,11 +547,17 @@ export function readUse(raw: unknown): Use {
   const u = obj(obj(raw).use);
   const j = obj(u.joints);
   const g = obj(u.guardPieceFt);
+  const perJoint = num(u.perJoint, USE_NUMS.perJoint);
+  // the downspout's joints and its outlet go by the one number, unless the company set the joint's own
+  const rivets = (kind: JointKind) => (kind === "ds" || kind === "outlet" ? perJoint : DEFAULT_JOINTS[kind].rivets);
   return {
+    perJoint,
     joints: Object.fromEntries(
       JOINT_KINDS.map((kind) => {
         const x = obj(j[kind]);
-        return [kind, { rivets: num(x.rivets, USE_NUMS.rivets, DEFAULT_JOINTS[kind].rivets), sealant: num(x.sealant, USE_NUMS.sealant, DEFAULT_JOINTS[kind].sealant) }];
+        return [kind, { rivets: num(x.rivets, USE_NUMS.rivets, rivets(kind)), sealant: num(x.sealant, USE_NUMS.sealant, DEFAULT_JOINTS[kind].sealant),
+          // the company's one number of points stands for the solder too, as it always did; the default sealant changed without it (#5445)
+          solder: num(x.sealant, USE_NUMS.sealant, DEFAULT_JOINTS[kind].solder ?? DEFAULT_JOINTS[kind].sealant) }];
       }),
     ) as Use["joints"],
     pointsPerTube: num(u.pointsPerTube, USE_NUMS.pointsPerTube, DEFAULT_GUTTER_RULES.jointsPerSealantTube),
@@ -584,7 +602,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     maxRunPerDownspoutIn: r.runPerDsFt * 12,
     expansionJointIn: r.expansionFt * 12,
     expansionJointPart: r.expansionPart,
-    dsStickIn: r.dsStickFt * 12,
+    // #5445: a piece is 10 ft, always; the company's old 15 / 20 ft is read only for what it signed before (`rulesOfVersion`)
+    dsStickIn: DEFAULT_GUTTER_RULES.dsStickIn,
     dsShareOffcuts: r.dsShareOffcuts,
     dsExtensionIn: r.dsExtensionIn,
     seamless: r.seamless,
@@ -610,6 +629,7 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
       return [id, { ...kit, pieceIn: u.guardPieceFt[id]! * 12, parts: [...kit.parts.filter((p) => p.part !== "screw"), ...(n > 0 ? [{ ...screw, per: n }] : [])] }];
     })),
     haulLine: u.haulLine,
+    fabricationLine: r.fabricationLine,
     kitLengthIn: { spike: u.spikeBySize ? { ...u.spikeLenIn } : {} },
     woodScrew: { screw: u.woodScrew, washer: u.washer },
     anchor: u.anchor,
@@ -621,6 +641,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
 export const NORMS_5149 = 15;
 /** the first version of 10 ft of downspout a storey (#5149, the founder 23.12) */
 export const DS_PER_STORY = 16;
+/** the first version of the counts by #5445 and #5457: a drain's set, a strap made of the coil, a piece of 10 ft (`RULES_BEFORE_17`) */
+export const COUNTS_5457 = 17;
 /** the default norms before it: fasteners and sealant points a joint, points a tube */
 const NORMS_BEFORE_5149 = {
   joints: {
@@ -634,12 +656,26 @@ const NORMS_BEFORE_5149 = {
  * are what they were then — a finished estimate and its invoices never change by themselves. The company's own saved numbers win, as ever.
  */
 export function rulesOfVersion(raw: unknown, version: unknown): GutterRulesOverride {
-  if (Number(version) >= DS_PER_STORY) return toRulesOverride(raw);
+  const v = Number(version);
+  if (v >= COUNTS_5457) return toRulesOverride(raw);
+  if (v >= DS_PER_STORY) return before17(raw);
   // before 10 ft a storey: the downspouts as they were signed — the feet, the sticks, the joints
-  if (Number(version) >= NORMS_5149) return { ...toRulesOverride(raw), dsPerStory: false };
+  if (v >= NORMS_5149) return { ...before17(raw), dsPerStory: false };
   const use = obj(obj(raw).use), own = obj(use.joints);
   const joints = { ...own, ...Object.fromEntries(Object.entries(NORMS_BEFORE_5149.joints).map(([k, j]) => [k, { ...j, ...obj(own[k]) }])) };
-  return { ...toRulesOverride({ ...obj(raw), use: { ...use, joints, pointsPerTube: use.pointsPerTube ?? NORMS_BEFORE_5149.pointsPerTube } }), bentDsSealant: 0, dsPerStory: false };
+  return { ...before17({ ...obj(raw), use: { ...use, joints, pointsPerTube: use.pointsPerTube ?? NORMS_BEFORE_5149.pointsPerTube } }), bentDsSealant: 0, dsPerStory: false };
+}
+/** the counts before version 17 (#5445, #5457): the kits, the joints' points, the stick and the waste the company had then; its own numbers win */
+function before17(raw: unknown): GutterRulesOverride {
+  const now = toRulesOverride({ ...obj(raw), use: { ...obj(obj(raw).use), perJoint: undefined } });
+  const own = obj(obj(obj(raw).use).joints);
+  const rules = obj(obj(raw).rules);
+  const joints = Object.fromEntries(JOINT_KINDS.map((k) => {
+    const sealant = num(obj(own[k]).sealant, USE_NUMS.sealant, KITS_BEFORE_17.joints[k]?.sealant ?? DEFAULT_JOINTS[k].sealant);
+    return [k, { ...now.joints?.[k], sealant, solder: sealant }];
+  }));
+  return { ...now, ...RULES_BEFORE_17, joints, dsStickIn: readRules(raw).dsStickFt * 12, wasteFt: num(rules.wasteFt, RULE_NUMS.wasteFt, 0),
+    maxRunPerDownspoutIn: num(rules.runPerDsFt, RULE_NUMS.runPerDsFt, 40) * 12 };
 }
 
 /**

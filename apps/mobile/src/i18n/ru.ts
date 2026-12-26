@@ -4790,6 +4790,12 @@ export const ru = {
   "mod.gutters.pr.w.tearoff_ds": "Демонтаж старого downspout",
   "mod.gutters.pr.w.guard_remove": "Снятие старой защиты",
   "mod.gutters.pr.w.haul": "Вывоз мусора",
+  // #5445, #5457: the counts of version 17
+  "mod.gutters.pr.w.fabricate": "Изготовление gutter на месте",
+  "mod.gutters.c17.strap": "Хомут downspout",
+  "mod.gutters.c17.strap.made": "Из coil",
+  "mod.gutters.c17.corners": "углы {list}",
+  "mod.gutters.c17.trim": "подрезка {len}",
   "mod.gutters.est.tpl.clean": "Чистка gutters",
   "mod.gutters.est.tpl.clean.opt": "Чистка",
   "mod.gutters.est.tpl.clean.l1": "Чистка gutters",

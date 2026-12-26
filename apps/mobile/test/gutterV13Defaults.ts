@@ -4,7 +4,7 @@
  * with the version 13 defaults: run with these, they prove the formulas did not change; the new defaults are tested apart
  * (packages/estimating-engine/test/gutterDefaults4704.test.ts, gutterSettings).
  */
-import { DEFAULT_WALL_KITS, type GutterRulesOverride, type WallKit } from "@octo/estimating-engine";
+import { KITS_BEFORE_17, RULES_BEFORE_17, DEFAULT_WALL_KITS, type GutterRulesOverride, type WallKit } from "@octo/estimating-engine";
 
 const v13Kit = (k: WallKit): WallKit => ({ parts: k.parts.filter((p) => p.part !== "anchor").map(({ byColor: _c, ...p }) => p) });
 
@@ -27,13 +27,15 @@ export const V13_SETTINGS = {
 
 /** the engine's wall kits of v13: the strap without anchors on wood, its #8 screws never coloured */
 export const V13_WALL_KITS: GutterRulesOverride["wallKits"] = {
-  ds_strap: v13Kit(DEFAULT_WALL_KITS.ds_strap!),
+  ds_strap: v13Kit(KITS_BEFORE_17.wallKits.ds_strap!),
   coil_strap: v13Kit(DEFAULT_WALL_KITS.coil_strap!),
-  ds_strap_masonry: { parts: DEFAULT_WALL_KITS.ds_strap_masonry!.parts.map(({ byColor: _c, ...p }) => p) },
+  ds_strap_masonry: { parts: KITS_BEFORE_17.wallKits.ds_strap_masonry!.parts.map(({ byColor: _c, ...p }) => p) },
 };
 
-/** #5149: a downspout bent on site took no sealant point before version 15 (the engine's own rule, not an app setting) */
-export const V13_BENT = { bentDsSealant: 0 } as const;
+/** the engine's own rules of then, not app settings: a downspout bent on site took no sealant point before version 15 (#5149), the counts before
+ *  version 17 (#5445, #5457: `RULES_BEFORE_17`; its joints and wall kits are given apart) */
+const { joints: _j, wallKits: _w, ...counts16 } = RULES_BEFORE_17;
+export const V13_BENT: GutterRulesOverride = { ...counts16, bentDsSealant: 0 };
 
 /** an app's settings object with the v13 defaults under it (the settings' own values win) */
 export const withV13 = <T extends { rules?: object; use?: object }>(s: T) => ({

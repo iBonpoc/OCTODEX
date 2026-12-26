@@ -2,8 +2,8 @@
  * The drawing's checks (docs/specs/79-gutters-drawing-checks.md §5.1, #3449). Pure: the drawing in, the hints out — never
  * blocking, never a popup (§5.2, #1856: the canvas shows a quiet «Проверить: N»; the list says where).
  *  - `no_ds`       a chain of gutters (runs joined end to end, one storey) with no downspout: the water has nowhere to go;
- *  - `ds_short`    #5149: fewer downspouts than the one rule wants — one for every started `runPerDsFt` (40 ft) of the joined line of one
- *                  storey (`dsNeed`; exactly 40 ft — one). The fix: «Поставить». Its key is the canvas banner's (`shortChains`):
+ *  - `ds_short`    #5149: fewer downspouts than the one rule wants — one for every started `runPerDsFt` (50 ft) of the joined line of one
+ *                  storey (`dsNeed`; exactly 50 ft — one). The fix: «Поставить». Its key is the canvas banner's (`shortChains`):
  *                  «Оставить так» said there is said here;
  *  - `far_ds`      downspouts enough, but the water's path from the farthest point to the nearest one is longer than `runPerDsFt`: the
  *                  number is right, the PLACE is not. The fix: «Передвинуть»;
@@ -56,7 +56,7 @@ export const dsVariant = (x: Pick<DrawnDownspout, "shape" | "dsStyle" | "size">)
 export const PUT_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["no_ds", "ds_short", "ds_load"]);
 /** the hints of the estimate, not of the drawing (#4189): never «Оставить так» — the sheet's group «Смета» (spec 79 §5.6) */
 export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
-/** the bottoms the engine counts by the foot (`gutterParts.ts`: drain — `ft(bottom.lengthIn)`); #4191: a flex extension is one piece
+/** the bottoms the engine counted by the foot before version 17 (a drain — `ft(bottom.lengthIn)`; since #5457 its adapter and its fittings, no feet); #4191: a flex extension is one piece
  *  (founder 12.12: «Гибкий удлинитель штуками») — counted with no length too, its length is the crew's only */
 export const BOTTOM_BY_FT: ReadonlySet<string> = new Set(["drain"]);
 /** the bottom's length as the engine takes it (`whole`: a finite number rounded to whole inches, else 0) — 0 leaves the estimate */
@@ -88,8 +88,8 @@ export interface DrawingHint {
 /** the least gap that is «almost a corner»; a longer pair of gutters gets ¼ of the shorter one */
 export const NEAR_CORNER_MIN_IN = 12;
 /**
- * THE rule of the number (#5149; founder's trade norm): one downspout for every started `spacingIn` (40 ft) of a joined line of one storey —
- * exactly 40′ is one, 40′ 1″ is two. The estimate, the banner, «Проверка чертежа» and the engine's advice all count so.
+ * THE rule of the number (#5149; founder's trade norm): one downspout for every started `spacingIn` (50 ft) of a joined line of one storey —
+ * exactly 50′ is one, 50′ 1″ is two. The estimate, the banner, «Проверка чертежа» and the engine's advice all count so.
  */
 export const dsNeed = (lengthIn: number, spacingIn: number): number => (spacingIn > 0 ? Math.ceil(lengthIn / spacingIn) : 0);
 /** ends this close are one point (the drawing's joins — geometry's `tolIn`) */
@@ -232,18 +232,18 @@ function pathIn(lines: readonly { id: string; L: number; a: number; b: number }[
 }
 
 /** the rules the drawing's estimate is counted by (`estimateRules`): what was sent before version 16 is not asked about by today's rule */
-export type CheckRules = Pick<GutterRulesOverride, "dsPerStory">;
+export type CheckRules = Pick<GutterRulesOverride, "dsPerStory" | "counts17">;
 
 /** every hint of the drawing, «Оставить так» ones left out (`kept: true` — only those, for the sheet's folded group «Оставлено
- *  так»); `runPerDsFt` — the company's setting (40 by default) */
-export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false, over?: CheckRules): DrawingHint[] {
+ *  так»); `runPerDsFt` — the company's setting (50 by default) */
+export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 50, kept = false, over?: CheckRules): DrawingHint[] {
   const ok = okOf(d);
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
   const byId = new Map(d.runs.map((r) => [r.id, r]));
   // #4189: a drain with no length — the estimate has none of it (#4191: flex is one piece, counted). Only what the engine counts: on a gutter of the drawing (one off
   // every gutter is `ds_off_run`), a pipe (not an outlet only), put up (neither the downspout nor its gutter «Только снять»)
-  for (const x of d.downspouts) {
+  if (over?.counts17 === false) for (const x of d.downspouts) {
     const run = byId.get(x.runId);
     const kind = x.bottom?.kind;
     if (!run || x.outletOnly || x.chain || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
@@ -421,5 +421,5 @@ export function unmarkOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h
  * What the canvas and the review say (spec 79 §5.2): every hint, but «Нет downspout» while the drawing has no downspout at all — the
  * canvas's «Дальше: downspout» already says it (design / code review 79-2: the same thing twice); one rule for both screens.
  */
-export const shownHints = (d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, over?: CheckRules): DrawingHint[] =>
+export const shownHints = (d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 50, over?: CheckRules): DrawingHint[] =>
   drawingChecks(d, runPerDsFt, false, over).filter((h) => h.code !== "no_ds" || d.downspouts.length > 0);

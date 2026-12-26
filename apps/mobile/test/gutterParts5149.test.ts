@@ -61,10 +61,10 @@ describe("only the look changes: a saved drawing and its estimate stay to the in
     const by = Object.fromEntries(computeGutterParts(toMeasurement(old()), {}).parts.map((p) => [p.key, p.qty]));
     expect(by).toMatchInlineSnapshot(`
       {
-        "anchor.masonry": "12",
+        "anchor.masonry": "6",
         "coil.k.5.aluminum.027.white": "102",
         "ds.rect.2x3.corrugated.aluminum.white": "30",
-        "ds_strap.aluminum.rect.2x3": "6",
+        "ds_strap_made.aluminum.rect.2x3": "6",
         "dsstick.rect.2x3.corrugated.aluminum.white": "3",
         "elbow.A.rect.2x3.corrugated.aluminum.white": "6",
         "endcap.L.k.5.aluminum.027.white": "2",
@@ -76,18 +76,17 @@ describe("only the look changes: a saved drawing and its estimate stay to the in
         "labor.corner_cut": "1",
         "labor.downspout.story1": "1",
         "labor.downspout.story2": "1",
+        "labor.fabricate": "100.5833333333333333333333333333333333333",
         "labor.guard_install": "20",
         "labor.haul": "1",
         "labor.install.story1": "70.58333333333333333333333333333333333333",
         "labor.install.story2": "30",
-        "labor.outlet_cut": "1",
         "labor.tearoff.story1": "70",
         "outlet.k.5.aluminum.027.white.rect.2x3": "3",
         "paint.white": "1",
-        "rivet.42.aluminum.painted.white": "29",
-        "screw.10x15": "12",
+        "rivet.42.aluminum.painted.white": "37",
+        "screw.10x15": "6",
         "screw.8x05": "8",
-        "screw.8x05.white": "12",
         "sealant": "1",
       }
     `);

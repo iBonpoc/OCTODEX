@@ -4,12 +4,12 @@
  * the engine counts both in the key and the order (never the price). A default is not written (rule 16: an old phone reads the same).
  */
 import { DEFAULT_ELBOW_ANGLE, DEFAULT_GUTTER_RULES, defaultElbowsFor, defaultOffsetsFor } from "@octo/estimating-engine";
-import { boughtElbowCounts, boughtElbowPatch, OFFSETS_IN, type DsAttrs, type ElbowRules } from "./attrs";
+import { boughtElbowCounts, boughtElbowPatch, OFFSETS_IN, type DsAttrs, type DsEnd, type ElbowRules } from "./attrs";
 
 /** the angles the menu offers; another one a drawing has stays shown (and pickable) */
 export const ELBOW_ANGLES = [30, 45, 60, 75, 90] as const;
 
-type ElbowKey = Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">;
+type ElbowKey = Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend"> & DsEnd;
 
 /** a rect elbow style's angle: its own, else 75° */
 export const rectElbowAngle = (a: Pick<DsAttrs, "elbows">, style: string): number =>
@@ -48,7 +48,7 @@ export function roundElbowPatch(a: ElbowKey, p: { style?: string; qty?: number }
   return { elbows: list.length ? list : [{ style: mine.style, qty: 0 }] };
 }
 
-type OffsetKey = Pick<DsAttrs, "shape" | "offsets">;
+type OffsetKey = Pick<DsAttrs, "shape" | "offsets"> & DsEnd;
 export type OffsetStyle = "A" | "B";
 type OffsetEntry = { lengthIn: number; qty: number; style?: "A" | "B" };
 /** a round downspout has one offset row; a rect one A and B */
@@ -70,7 +70,7 @@ export const offsetRest = (a: OffsetKey, style: OffsetStyle, rules: ElbowRules =
 /**
  * A style's count and/or length changed: only its FIRST entry is rewritten (in place; a new one is appended; at 0 it goes); every other
  * entry stays (K2 #2662: two lengths of one style were folded into one). B is written with its style, A without (rule 16). Nothing left:
- * a rect one — none; a round one keeps a 0 (else its default 1 × 2″ would come back).
+ * none — but a 0 is kept where the default would come back: into a drain (1 × 1″, #5457), a round one (1 × 2″ before version 17).
  */
 export function offsetsPatch(a: OffsetKey, style: OffsetStyle, p: { qty?: number; lengthIn?: number }, rules: ElbowRules = DEFAULT_GUTTER_RULES): Pick<DsAttrs, "offsets"> {
   const list = offsetEntries(a, rules).map((o) => ({ ...o }));
@@ -83,5 +83,5 @@ export function offsetsPatch(a: OffsetKey, style: OffsetStyle, p: { qty?: number
   else list.push(mine);
   const kept = list.filter((o) => o.qty > 0).map((o) => (o.style === "B" ? { lengthIn: o.lengthIn, qty: o.qty, style: "B" as const } : { lengthIn: o.lengthIn, qty: o.qty }));
   if (kept.length) return { offsets: kept };
-  return a.shape === "round" ? { offsets: [{ lengthIn, qty: 0 }] } : { offsets: undefined };
+  return a.shape === "round" || defaultOffsetsFor(a, rules).length ? { offsets: [{ lengthIn, qty: 0 }] } : { offsets: undefined };
 }

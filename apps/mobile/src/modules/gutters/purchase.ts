@@ -7,6 +7,8 @@
  *   item as the estimate's gutter line (`PART_BY_KEY`: coil / section → gutter), so it REPLACES that line (the core's rule);
  * - the downspout: the sticks (whole pieces of `dsStickIn`; 10 ft a storey, #5149; a job of an older estimate — by that estimate's rule, estimateVersion.ts) in feet of the same item as the estimate's downspout line;
  * - rivets, screws, paint and the rest bought only: their own items, when the price list has them.
+ * - what the crew makes itself (a strap of the coil, the pipe of an extension, #5445, #5457): the client pays for it by the piece (`use:
+ *   "estimate"`), the order has it in the coil and the sticks — so its own line of the order is what is bought ready of the same item, 0 — none.
  * Parts the client pays for (`both`) stay the estimate's lines (a hand-changed quantity is kept) while the drawing is as signed. Changed since
  * (#5318) — the difference goes on top of them (`grownSince`): the hangers and the end caps are counted by the same drawing as the coil; the
  * signed estimate and what the client pays do not change. «Changed» is about the drawing only: it is compared with the one that was signed (the
@@ -56,7 +58,7 @@ const sameStock = (r: MeasurementInput["runs"][number], a: Record<string, string
  * The lines of one measurement's parts. `m` — the measurement as the engine reads it (its runs give the note's lengths); `catalog` —
  * the company's price list.
  */
-export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0, /** #3557: the gutters read off a photo — «≈» and one line: what is ordered is not measured yet */ byPhoto: ReadonlySet<string> = new Set()): ModulePurchaseLine[] {
+export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0, /** #3557: the gutters read off a photo — «≈» and one line: what is ordered is not measured yet */ byPhoto: ReadonlySet<string> = new Set(), /** the counts of version 17: the coil says what every foot of it is for */ v17 = false): ModulePurchaseLine[] {
   const out: ModulePurchaseLine[] = [];
   for (const p of parts) {
     // #4305: a splash guard made of the coil is bought as coil — its estimate line goes from the order (0 replaces it; the core leaves a
@@ -83,8 +85,10 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
       const bits = [
         head === "coil" ? partView(en, p).title : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
         runs.length ? en("mod.gutters.po.runs", { list: runs.join(" · ") }) : "",
-        b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",
-        b && b.cornersIn > 0 ? en("mod.gutters.po.corner", { len: len(b.cornersIn) }) : "",
+        ...(v17 ? coilFor(p) : [
+          b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",
+          b && b.cornersIn > 0 ? en("mod.gutters.po.corner", { len: len(b.cornersIn) }) : "",
+        ]),
         b?.splashIn && splashEachIn > 0 ? en("mod.gutters.po.splash", { n: Math.round(b.splashIn / splashEachIn), len: len(splashEachIn) }) : "",
         mine.some((r) => byPhoto.has(r.id)) ? en("mod.gutters.pdf.byPhoto") : "",
       ].filter(Boolean);
@@ -104,6 +108,36 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
     out.push({ catalogItemId: it.id, qty: q4(qty), ...(variant ? { variant } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
   }
   return out;
+}
+
+/** #5445: what the coil is for besides the gutters drawn: «corners 14″ × 4 · trimming 3′» */
+function coilFor(p: PartQty): string[] {
+  const c = p.why?.also?.find((w) => w.rule === "corner_allowance")?.params;
+  const of = (n: unknown, each: unknown) => (Number(n) > 0 && Number(each) > 0 ? `${len(Number(each))} × ${Number(n)}` : "");
+  const corners = [of(c?.outCount, c?.outIn), of(c?.inCount, c?.inIn)].filter(Boolean).join(", ");
+  const b = p.coilBreakdown;
+  return [
+    corners ? en("mod.gutters.c17.corners", { list: corners }) : b && b.cornersIn > 0 ? en("mod.gutters.po.corner", { len: len(b.cornersIn) }) : "",
+    b && b.wasteIn > 0 ? en("mod.gutters.c17.trim", { len: len(b.wasteIn) }) : "",
+  ];
+}
+
+/** #5445, #5457: a piece the crew makes from what is bought by the foot — the estimate's, never the order's */
+const isMade = (p: PartQty) => p.kind === "material" && p.use === "estimate" && !isPart(matchKey(p), "gutter", "downspout");
+/** the order's lines of the items with a made piece: only what is bought ready of the same item; `other` — the parts of the drawing it is compared
+ *  with (a piece made then and gone or bought now is said too) */
+function madeLines(parts: readonly PartQty[], other: readonly PartQty[], catalog: DB["catalog"]): ModulePurchaseLine[] {
+  const qty = new Map<string, { p: PartQty; q: number }>();
+  for (const p of [...parts, ...other]) if (isMade(p) && !qty.has(matchKey(p))) qty.set(matchKey(p), { p, q: 0 });
+  for (const p of parts) if (p.use === "both") { const x = qty.get(matchKey(p)); if (x) x.q += Number(p.qty); }
+  const out = new Map<string, ModulePurchaseLine>();
+  for (const { p, q } of qty.values()) {
+    const { it, variant } = findPriced(catalog, p);
+    if (!it) continue;
+    const k = needKey(it.id, variant);
+    out.set(k, { catalogItemId: it.id, qty: q4(Number(out.get(k)?.qty ?? 0) + q), ...(variant ? { variant } : {}) });
+  }
+  return [...out.values()];
 }
 
 type Src = Partial<LineSource>;
@@ -142,7 +176,7 @@ function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQ
   const signed = new Map<string, (typeof lines)[number]>();
   // a copy of a line has the same `source`: the part was counted once
   for (const l of mine) if (taken(l) && !src(l)!.gone && l.catalogItemId && l.group === "material" && !signed.has(src(l)!.key!)) signed.set(src(l)!.key!, l);
-  const byKey = (ps: readonly PartQty[]) => new Map(linesFromParts(ps, catalog, () => "", () => "").filter((l) => l.group === "material").map((l) => [l.source!.key, l]));
+  const byKey = (ps: readonly PartQty[]) => new Map(linesFromParts(ps.filter((p) => !isMade(p)), catalog, () => "", () => "").filter((l) => l.group === "material").map((l) => [l.source!.key, l]));
   const now = byKey(parts), was = then && byKey(then);
   const out = new Map<string, Grown>();
   const add = (itemId: string, variant: ModulePurchaseLine["variant"], by: number, unsure: boolean, instead: boolean) => {
@@ -153,12 +187,15 @@ function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQ
       instead: instead && (had?.instead ?? true),
     });
   };
+  // a piece the crew makes is never bought: only the ready ones of its item are compared (`madeLines` says how many there are)
+  const made = new Set([...parts, ...(then ?? [])].filter(isMade).map(matchKey));
   let changed = false;
   for (const [key, l] of signed) {
+    if (made.has(key) && !was) continue;
     const q = Number(now.get(key)?.quantity ?? 0), counted = Number(src(l)!.qty);
     const before = was ? Number(was.get(key)?.quantity ?? 0) : counted;
     // the part is gone from the drawing: all that was counted for it goes, by whatever rule it was; zeroed by a person — not needed anyway
-    const by = Number(l.quantity) === 0 ? 0 : q === 0 && before > 0 ? -counted : q - before;
+    const by = Number(l.quantity) === 0 ? 0 : q === 0 && before > 0 && !made.has(key) ? -counted : q - before;
     if (!Number.isFinite(by) || Math.abs(by) < 0.0001) continue;
     changed = true;
     // the drawn feet of a gutter come from the drawing alone: no setting changes them
@@ -256,14 +293,18 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     const then = was?.parts;
     const sameRule = String(linesVersion(written, id)) === GUTTER_PARTS_VERSION;
     const near = new Set(d.runs.filter((r) => r.byPhoto).map((r) => r.id));
-    const bought = (x: Counted) => purchaseLinesOf(boughtParts(x.parts, then, was?.kept, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0, near);
+    const v17 = over.counts17 !== false;
+    const bought = (x: Counted, other: readonly PartQty[] = []) => [
+      ...purchaseLinesOf(boughtParts(x.parts, then, was?.kept, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0, near, v17),
+      ...(v17 ? madeLines(x.parts, other, db.catalog) : []),
+    ];
     const signed = new Map<string, number>();
-    for (const l of was ? bought(was) : []) signed.set(needKey(l.catalogItemId, l.variant), (signed.get(needKey(l.catalogItemId, l.variant)) ?? 0) + Number(l.qty));
+    for (const l of was ? bought(was, now?.parts) : []) signed.set(needKey(l.catalogItemId, l.variant), (signed.get(needKey(l.catalogItemId, l.variant)) ?? 0) + Number(l.qty));
     const parts = now?.parts ?? [];
     const grown = grownSince(est, id, parts, then, db.catalog);
     const said = new Set<string>();
     // what is bought by the drawing's number says how much of it is new; the rest goes on top of the estimate's own lines
-    const lines = !now ? [] : bought(now).map((l) => {
+    const lines = !now ? [] : bought(now, then).map((l) => {
       const k = needKey(l.catalogItemId, l.variant);
       const first = !said.has(k);
       const g = said.has(k) ? undefined : grown.get(k)?.line;

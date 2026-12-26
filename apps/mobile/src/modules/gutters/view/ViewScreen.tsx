@@ -10,7 +10,7 @@ import { APP_NAME } from "@/config/product";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
-import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, DEFAULT_GUTTER_RULES, type PartQty } from "@octo/estimating-engine";
 import { layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useDevice } from "@/theme/ThemeProvider";
@@ -371,7 +371,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const set = shopSheets(drawing, {
       t: tt,
       job: shopJob(company, { client: dw.who, address: dw.address, date: docDay(new Date().toISOString(), company.timezone) }),
-      rules: { hangerSpacingIn: r.hangerSpacingIn, hangerStepIn: r.hangerStepIn, hangerExtra: r.hangerExtra, wasteFt: r.wasteFt, dsStickFt: r.dsStickFt, storyFt: r.storyFt, corner: r.corner, engine: rules.over },
+      rules: { hangerSpacingIn: r.hangerSpacingIn, hangerStepIn: r.hangerStepIn, hangerExtra: r.hangerExtra, wasteFt: rules.over.wasteFt ?? r.wasteFt, dsStickFt: (rules.over.dsStickIn ?? DEFAULT_GUTTER_RULES.dsStickIn) / 12, storyFt: r.storyFt, corner: r.corner, engine: rules.over },
       parts,
       fmt,
     });

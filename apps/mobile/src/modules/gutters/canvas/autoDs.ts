@@ -3,7 +3,7 @@
  *
  * The unit is the CHAIN (a joined line: gutters whose ends meet, a corner or a straight join, not split by the user), not a single
  * gutter — two gutters joined into a corner are one chain, so «a corner of two lines has ONE downspout» needs no special case.
- * A chain wants ⌈length ÷ spacing⌉ downspouts (spacing = the company's «runPerDsFt», 40 ft by default: one downspout on a very long
+ * A chain wants ⌈length ÷ spacing⌉ downspouts (spacing = the company's «runPerDsFt», 50 ft by default: one downspout on a very long
  * straight gutter overflows), less the ones the user put by hand. The ones put here carry `auto` and are the program's: whenever a
  * chain is touched (a gutter drawn, joined, split, deleted, moved, its length typed) its automatic downspouts are put again where
  * they belong — `dsPlaces.ts`: the free ends, round a house the corners — so they never stand where the line was before; one that already
@@ -52,7 +52,7 @@ export const putUp = (x: { install?: boolean }) => x.install !== false;
 export const liveRuns = (d: Pick<Drawing, "runs">): Pick<Drawing, "runs"> => ({ runs: d.runs.filter((r) => putUp(r.attrs)) });
 
 export interface AutoDsOptions {
-  /** one downspout per this much chain length, inches (the company's «runPerDsFt», 40 ft by default) */
+  /** one downspout per this much chain length, inches (the company's «runPerDsFt», 50 ft by default) */
   spacingIn: number;
   /** from the end, inches (company setting; 12″) */
   edgeIn: number;
@@ -62,7 +62,7 @@ export interface AutoDsOptions {
   newId: () => string;
 }
 
-export const AUTO_DS_SPACING_IN = 40 * 12; // = the rule «runPerDsFt» 40 ft by default (Rules, settings.ts)
+export const AUTO_DS_SPACING_IN = 50 * 12; // = the rule «runPerDsFt» 50 ft by default (Rules, settings.ts)
 /** the default of the rule «dsEdgeIn» (settings.ts RULE_NUMS): 3 ft from a free end (#1473; was 12″) */
 export const AUTO_DS_EDGE_IN = 36;
 

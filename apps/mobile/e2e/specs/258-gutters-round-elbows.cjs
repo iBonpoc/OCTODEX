@@ -1,5 +1,5 @@
 /**
- * e2e 258 — a round downspout without elbows of its own gets one 75° elbow, never «A» (#871, X-07; «Расход v2» §2.15 №2). Every view.
+ * e2e 258 — a round downspout without elbows of its own gets three 75° elbows, never «A» (#871, X-07; #5445: were one). Every view.
  * A measurement with a corrugated rectangular, a plain rectangular and a round downspout, put straight into the store: the
  * crew's PDF lists the elbows of the round one as 75° and «A» only for the corrugated rectangular one; a 2×3 one without a kind has none by
  * default (#1776, founder 16.11: «у прямого водостока стандартно колен 0, у ребристого 3 штуки A»).
@@ -36,13 +36,13 @@ exports.run = async (h) => {
   const html = await openedDoc(p, "<svg", 10000);
   h.expect((await printCount(p)) === 0, "the crew's PDF: nothing printed by itself");
   // the elbow lines (#1766, #1800: a row is «<b>the supplier's name</b><br>properties | qty»): the corrugated rectangular one by
-  // its style «A Elbow 75°», the round one by its angle «Round Elbow 75°» (one, «Расход v2») — never «A»; the plain 2×3 one has none (#1776)
+  // its style «A Elbow 75°», the round one by its angle «Round Elbow 75°» (three as the other, #5445) — never «A»; the plain 2×3 one has none (#1776)
   const rows = [...html.matchAll(/<td><b>([^<]*)<\/b>(?:<br>([^<]*))?<\/td><td class="r">([^<]*)<\/td>/g)]
     .filter((m) => /Elbow \d+°$/.test(m[1]))
     .map((m) => `${m[1]} · ${m[2] || ""} = ${m[3]}`);
   h.expect(rows.length === 2, "two elbow lines (the corrugated rectangular one and the round one; the plain one has none): " + rows.join(" | "));
   h.expect(!rows.some((r) => /^2×3 /.test(r)), "no elbow line of the plain 2×3 one (#1776): " + rows.join(" | "));
   h.expect(rows.some((r) => /^3×4 A Elbow 75° · [^=]*= 3 \S+$/.test(r)), "the rectangular: 3 × A 75° — " + rows.join(" | "));
-  h.expect(rows.some((r) => /^\d″ Round Elbow 75° · [^=]*= 1 \S+$/.test(r)), "the round: 1 × 75°, no «A» — " + rows.join(" | "));
+  h.expect(rows.some((r) => /^\d″ Round Elbow 75° · [^=]*= 3 \S+$/.test(r)), "the round: 3 × 75°, no «A» — " + rows.join(" | "));
   await h.shot("round-elbows");
 };
