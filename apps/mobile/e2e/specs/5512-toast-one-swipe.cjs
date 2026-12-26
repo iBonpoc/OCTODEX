@@ -3,7 +3,10 @@
  * - three actions in a row — ONE toast, the last one;
  * - a plain message does not push «Вернуть» out: it waits and comes when «Вернуть» is swiped away;
  * - a swipe to either side takes the toast away at once; a short drag brings it back;
- * - «Вернуть» works by a press; a swiped toast leaves the action done.
+ * - «Вернуть» works by a press; a swiped toast leaves the action done;
+ * - a refusal is seen at once over «Вернуть», which stays; «Вернуть» pressed — the refusal stays; swiped — both go;
+ * - what «Вернуть» says itself (too late, in the screen's words) is shown;
+ * - the web: Esc closes the toast and leaves the screen where it is.
  * The showcase «Уведомления». Every view. Finds things by testID, waits on what it checks.
  */
 exports.run = async (h) => {
@@ -60,6 +63,8 @@ exports.run = async (h) => {
   await swipe(width * 0.6, "half");
   await says("Сохранено");
   h.expect((await counted()).endsWith(": 0"), "a swiped toast leaves the action done");
+  await stands();
+  await see(() => { let e = document.querySelector('[data-testid="toast"]'); for (; e; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 1) return false; return true; }, null, "it has come in whole");
   await h.shot("waited");
   await swipe(-width * 0.6);
   await gone();
@@ -70,4 +75,38 @@ exports.run = async (h) => {
   await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").click();
   await gone();
   await see(() => document.querySelector('[data-testid="showcase-note-undone"]').textContent.trim().endsWith(": 1"), null, "«Вернуть» ran");
+
+  // a refusal over «Вернуть»: one plate, two lines
+  const refuse = () => tid("showcase-note-refuse").getByRole("button").click();
+  const plate = (words, what) =>
+    see((w) => { const all = document.querySelectorAll('[data-testid="toast"]'); return all.length === 1 && [...all[0].querySelectorAll('[data-testid="toast-text"]')].map((e) => e.textContent).join("|") === w; }, words, what);
+  await three();
+  await refuse();
+  await plate("Нужна сеть|Удалена позиция 3", "the refusal stands over «Вернуть»");
+  h.expect((await tid("toast-undo").count()) === 1 && (await tid("toast-bad").count()) === 1, "«Вернуть» stays, one refusal glyph");
+  await stands();
+  await h.shot("refusal");
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").click();
+  await plate("Нужна сеть", "«Вернуть» pressed: the refusal stays");
+  await see(() => document.querySelector('[data-testid="showcase-note-undone"]').textContent.trim().endsWith(": 2"), null, "«Вернуть» ran under the refusal");
+
+  await three();
+  await refuse();
+  await plate("Нужна сеть|Удалена позиция 3", "again two lines");
+  await swipe((await toast.boundingBox()).width * 0.6);
+  await gone();
+
+  // what «Вернуть» says from inside is not lost
+  await tid("showcase-note-own-late").getByRole("button").click();
+  await says("Оплата записана");
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").click();
+  await plate("Строку уже изменили — вернуть нельзя", "the words said from inside «Вернуть»");
+
+  // Esc: the toast goes, the screen stays
+  await three();
+  await says("Удалена позиция 3");
+  const url = p.url();
+  await p.keyboard.press("Escape");
+  await gone();
+  h.expect(p.url() === url, `Esc closed the toast only (${p.url()})`);
 };

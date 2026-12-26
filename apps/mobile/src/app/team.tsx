@@ -72,7 +72,7 @@ export default function Team() {
       return;
     }
     // the link is made by the server: it needs the network (13 §3.13)
-    if (!store.online || !companyId) return toast.show(t("team.needOnline"));
+    if (!store.online || !companyId) return toast.show(t("team.needOnline"), undefined, { tone: "bad" });
     setBusy(true);
     try {
       const r = await inviteMember(companyId, email.trim(), dbRoleFor(role, kind), who);
@@ -80,7 +80,7 @@ export default function Team() {
       setLink({ name: who, link: inviteLink(origin, r.token) });
       store.refresh();
     } catch (e) {
-      toast.show(t(teamErrorKey((e as Error).message)));
+      toast.show(t(teamErrorKey((e as Error).message)), undefined, { tone: "bad" });
     } finally {
       setBusy(false);
     }
@@ -216,12 +216,12 @@ function InviteSheet({ member, onClose, onLink, origin }: { member: Member | nul
     onClose();
   };
   const run = async (f: () => Promise<void>) => {
-    if (cloud && !store.online) return toast.show(t("team.needOnline"));
+    if (cloud && !store.online) return toast.show(t("team.needOnline"), undefined, { tone: "bad" });
     setBusy(true);
     try {
       await f();
     } catch (e) {
-      toast.show(t(teamErrorKey((e as Error).message)));
+      toast.show(t(teamErrorKey((e as Error).message)), undefined, { tone: "bad" });
     } finally {
       setBusy(false);
     }
@@ -323,7 +323,7 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
       return close();
     }
     const companyId = auth.company?.companyId;
-    if (!store.online || !companyId) return toast.show(t("team.needOnline"));
+    if (!store.online || !companyId) return toast.show(t("team.needOnline"), undefined, { tone: "bad" });
     setBusy(true);
     try {
       await setMemberStatus(companyId, member.id, disabled ? "disabled" : "active");
@@ -331,7 +331,7 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
       store.refresh();
       close();
     } catch (e) {
-      toast.show(t(teamErrorKey((e as Error).message)));
+      toast.show(t(teamErrorKey((e as Error).message)), undefined, { tone: "bad" });
     } finally {
       setBusy(false);
     }

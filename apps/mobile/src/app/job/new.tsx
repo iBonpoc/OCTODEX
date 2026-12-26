@@ -124,7 +124,7 @@ export default function NewJob() {
     // the question may have stood long (his card was looked at): a time that has passed meanwhile is never booked — all goes back
     if (dating && when === "date" && !startAllowed(f.value.start)) {
       if (answer?.go === "same") answer.undo?.();
-      toast.show(t("lead.book.past"));
+      toast.show(t("lead.book.past"), undefined, { tone: "bad" });
       busy.current = false;
       return;
     }

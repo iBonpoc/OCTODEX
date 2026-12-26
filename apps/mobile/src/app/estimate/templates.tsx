@@ -67,7 +67,7 @@ export default function EstimateTemplates() {
     // #1336: no line of the starter priced (an empty price list, or several equally fitting items): not added, the way is said
     const blocked = starterAllUnpriced(starter, { catalog: store.db.catalog, want });
     if (blocked) {
-      toast.show(t(blocked === "several" ? "est.tpl.starterSeveral" : "est.tpl.starterNeedPrices"));
+      toast.show(t(blocked === "several" ? "est.tpl.starterSeveral" : "est.tpl.starterNeedPrices"), undefined, { tone: "bad" });
       return;
     }
     pressed.current.add(id);

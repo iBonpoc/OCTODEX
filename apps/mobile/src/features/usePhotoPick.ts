@@ -36,7 +36,7 @@ export function usePhotoPick(onAdd?: (uri: string, small?: true) => void, onAddP
     } else if (onAddPreparing) {
       madeHere(got.preparing.uri);
       onAddPreparing(got);
-    } else toast.show(t("photoUp.prep.notAdded"));
+    } else toast.show(t("photoUp.prep.notAdded"), undefined, { tone: "bad" });
   };
   return async () => {
     if (busy.current) return;

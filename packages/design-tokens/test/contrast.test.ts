@@ -142,6 +142,7 @@ describe.each(names)("%s toast plate (DS Б8, v2 #2214)", (name) => {
     expect(parse(c.toast)[3]).toBe(1);
     expect(ratio(parse(c.onToast), parse(c.toast))).toBeGreaterThanOrEqual(7);
     expect(ratio(parse(c.toastAction), parse(c.toast))).toBeGreaterThanOrEqual(7);
+    expect(ratio(parse(c.toastBad), parse(c.toast))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(parse(c.toast), parse(c.bg))).toBeGreaterThanOrEqual(1.5);
   });
 });

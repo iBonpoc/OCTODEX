@@ -20,8 +20,7 @@ exports.run = async (h) => {
   const count = (sel) => vis(sel).count();
   const totals = async () => (await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => (e.textContent || "").replace(/\s+/g, " ").trim())));
   const totalIds = async () => (await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", ""))));
-  // #5478: one toast — a plain message waits out the 5 s of «Вернуть» before it comes
-  const toastSays = (re) => p.waitForFunction((src) => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => new RegExp(src).test(e.textContent || "")), re.source, { timeout: 12000 });
+  const toastSays = (re) => p.waitForFunction((src) => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => new RegExp(src).test(e.textContent || "")), re.source, { timeout: 3000 });
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);

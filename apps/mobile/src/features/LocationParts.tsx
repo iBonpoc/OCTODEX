@@ -33,7 +33,7 @@ function useSwitchOn() {
   const { t } = useI18n();
   return () => {
     const change = setLocationConsent(true);
-    void change.done.then((ok) => toast.show(t(ok ? "loc7b.agreed" : "loc7b.failed"), ok ? change.undo : undefined));
+    void change.done.then((ok) => toast.show(t(ok ? "loc7b.agreed" : "loc7b.failed"), ok ? change.undo : undefined, ok ? undefined : { tone: "bad" }));
   };
 }
 
@@ -55,7 +55,7 @@ export function useConsentQuestion(v: Visit | undefined) {
     setPending(null);
     then?.();
     // offline: not now (switching on goes only online); asked again next time
-    if (on && !online) toast.show(t("loc7b.needOnline"));
+    if (on && !online) toast.show(t("loc7b.needOnline"), undefined, { tone: "bad" });
     else if (on) switchOn();
     if (!on || online) setAsked(true);
   };
@@ -96,7 +96,7 @@ export function LocationSetting() {
         value={loc.on}
         onChange={(on) => {
           if (on === loc.on) return;
-          if (on && !online) return toast.show(t("loc7b.needOnline"));
+          if (on && !online) return toast.show(t("loc7b.needOnline"), undefined, { tone: "bad" });
           setAsked(true);
           if (on) return switchOn();
           // off goes through the queue; «Отменить» while it waits keeps it on (offline the undo needs no server)

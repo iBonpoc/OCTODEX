@@ -36,6 +36,7 @@
 | `c.toast` | `#26282C` | `#44464D` |
 | `c.onToast` | `#EEEFF1` | `#EEEFF1` |
 | `c.toastAction` | `#F6E19B` | `#F6E19B` |
+| `c.toastBad` | `#FF9A95` | `#FF9A95` |
 | `c.onAccTint` | `rgba(28,26,18,0.12)` | `rgba(28,26,18,0.12)` |
 | `c.onAccMut` | `rgba(28,26,18,0.78)` | `rgba(28,26,18,0.78)` |
 | `c.scrim` | `rgba(20,21,24,0.3)` | `rgba(0,0,0,0.5)` |

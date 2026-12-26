@@ -92,7 +92,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
         // #5079: the chosen job became another person's deal while the form was open — not saved, said so, the form stays
         if (undo === NO_UNDO && !expenseHolds(x, edit)) {
           saved.current = false;
-          toast.show(t("exp.foreignEditRefused"));
+          toast.show(t("exp.foreignEditRefused"), undefined, { tone: "bad" });
           return;
         }
         toast.show(store.online ? t("exp.edited", { amount: money(cents) }) : t("offline.queued"), undo);

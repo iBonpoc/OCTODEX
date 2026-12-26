@@ -209,7 +209,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       busy.current = false;
       if (link) return sayLinked(link);
       if (silent) return;
-      toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
+      toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"), undefined, { tone: "bad" });
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
@@ -356,7 +356,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       fmt,
       rules: over ?? rules.over,
     });
-    (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave")));
+    (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
   // «Заказ материалов» (MO-1, #1349): the supplier's order on Letter, in English (spec 36 №19); the quantities are the estimate's
@@ -377,7 +377,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       fmt,
     });
     if (set.orderProblems.length) toast.show(t("mod.gutters.shop.problems", { n: set.orderProblems.length }));
-    (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(set.order, shopFileName(tt, "order", dw.who), "letter"), shopFileName(tt, "order", dw.who), shopPagePt(set.order, "letter")).catch(() => toast.show(t("err.pdfSave")));
+    (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(set.order, shopFileName(tt, "order", dw.who), "letter"), shopFileName(tt, "order", dw.who), shopPagePt(set.order, "letter")).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
   // #4143 (variant B — design-reviewer, lead of shift 33): lines with no price — one banner at the top, right under «Сейчас» and before the

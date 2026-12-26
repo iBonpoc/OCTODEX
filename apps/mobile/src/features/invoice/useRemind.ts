@@ -37,7 +37,7 @@ export function useInvoiceRemind() {
     const c = customer(inv);
     if (!c || (channel === "sms" ? !c.phone : !c.email)) return;
     const m = text(inv);
-    void openThen(channel === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text), done, () => toast.show(t("err.linkSend")));
+    void openThen(channel === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text), done, () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }));
   };
   const one = (inv: Invoice, channel?: "sms" | "email") => {
     const ch = channel ?? (customer(inv)?.phone ? "sms" : "email");

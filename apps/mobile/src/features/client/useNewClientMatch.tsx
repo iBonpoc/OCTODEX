@@ -52,7 +52,7 @@ export function useNewClientMatch(): { ask: (who: TypedClient, goes: boolean) =>
       const s = latest.current;
       const plan = sameClientPlan(s.db as DB, s.role, who, c.id, goes);
       if (plan.stop) {
-        toast.show(t(plan.stop === "refused" ? "leadMatch.refused" : "newMatch.gone"));
+        toast.show(t(plan.stop === "refused" ? "leadMatch.refused" : "newMatch.gone"), undefined, { tone: "bad" });
         return { go: "no" };
       }
       const propertyId = plan.add ? uid() : plan.propertyId;

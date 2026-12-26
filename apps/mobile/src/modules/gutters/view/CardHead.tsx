@@ -52,12 +52,12 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
     if (deleting.current) return;
     // asked again at the press: signed meanwhile (the client on /p/) or not this person's to change — never deleted
     const block = deleteBlock(store.db, m.id, deleter);
-    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
+    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"), undefined, { tone: "bad" });
     deleting.current = true;
     const undo = removeMeasurementDetached(store as unknown as ModuleEstimateStore, m.id, deleter);
     if (!undo) {
       deleting.current = false;
-      return toast.show(t("mod.gutters.est.off"));
+      return toast.show(t("mod.gutters.est.off"), undefined, { tone: "bad" });
     }
     onGone();
     toast.show(t("mod.gutters.draw.mDeleted"), undo);
@@ -68,14 +68,14 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
     if (k === "crew") return onCrewDocs?.();
     if (k === "dup") {
       const r = duplicateMeasurement(store, m.id, uid);
-      if (!r) return toast.show(t("mod.gutters.est.off"));
+      if (!r) return toast.show(t("mod.gutters.est.off"), undefined, { tone: "bad" });
       toast.show(t("mod.gutters.card.copied"), r.undo);
       router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(r.id)}` as Href);
       return;
     }
     if (k !== "delete") return;
     const block = deleteBlock(db, m.id, deleter);
-    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
+    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"), undefined, { tone: "bad" });
     // an open estimate stands on it: asked first (#2013), the question holds what it said while it goes out; none — at once
     const on = estimatesOn(db, m.id);
     if (on.drafts.length || on.sent.length) return setAskDelete(on);
@@ -133,13 +133,13 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
     if (k === "crew") return onCrewDocs?.();
     if (k === "dup") {
       const r = duplicateMeasurement(store, m.id, uid);
-      if (!r) return toast.show(t("mod.gutters.est.off"));
+      if (!r) return toast.show(t("mod.gutters.est.off"), undefined, { tone: "bad" });
       toast.show(t("mod.gutters.card.copied"), r.undo);
       router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(r.id)}` as Href);
       return;
     }
     const block = deleteBlock(db, m.id, deleter);
-    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
+    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"), undefined, { tone: "bad" });
     // an open estimate stands on it: asked first (#2013), the question holds what it said while it goes out; none — at once
     const on = estimatesOn(db, m.id);
     if (on.drafts.length || on.sent.length) return setAskDelete(on);
@@ -153,12 +153,12 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
     if (deleting.current) return;
     // asked again at the press: signed meanwhile (the client on /p/) or not this person's to change — never deleted
     const block = deleteBlock(store.db, m.id, deleter);
-    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"));
+    if (block) return toast.show(t(block === "signed" ? "mod.gutters.draw.deleteSigned" : "mod.gutters.del.notYours"), undefined, { tone: "bad" });
     deleting.current = true;
     const undo = removeMeasurementDetached(store as unknown as ModuleEstimateStore, m.id, deleter);
     if (!undo) {
       deleting.current = false;
-      return toast.show(t("mod.gutters.est.off"));
+      return toast.show(t("mod.gutters.est.off"), undefined, { tone: "bad" });
     }
     onGone();
     toast.show(t("mod.gutters.draw.mDeleted"), undo);

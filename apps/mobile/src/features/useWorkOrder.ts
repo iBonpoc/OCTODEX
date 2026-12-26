@@ -27,7 +27,7 @@ export function useWorkOrder(): (jobId: ID, visitId?: ID) => Promise<void> | und
     // the file is the crew's paper too: its name in the paper's language
     const name = [tFor(w.language ?? lang)("wo.title"), w.number, w.visitDay ? docDay(w.visitDay).replace(/\//g, "-") : ""].filter(Boolean).join(" ");
     return saveEstimatePdf(html, name).catch(() => {
-      toast.show(t("err.pdfSave"));
+      toast.show(t("err.pdfSave"), undefined, { tone: "bad" });
     });
   };
 }

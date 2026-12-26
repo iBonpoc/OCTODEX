@@ -98,7 +98,7 @@ function ChangeOrderView() {
     saveEstimatePdf(
       changeOrderHtml(db, co, companyForPortal(db, store.companyName ?? APP_NAME), { lang: docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt }) }),
       `${title} ${co.number ?? ""}`.trim(),
-    ).catch(() => toast.show(t("err.pdfSave")));
+    ).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   const remove = () => {
     said(t("chg.removed"), store.deleteChangeOrder(co.id));
     back();
@@ -121,37 +121,37 @@ function ChangeOrderView() {
   // В3б-2b (#3768): «Отправить клиенту» — the draft is sent (its link is the server's); «Вернуть» takes it back (rule 5)
   const send = () => {
     const r = store.sendChangeOrder(co.id);
-    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
     said(t("chg.sentDone"), r.undo);
   };
   // «Скопировать ссылку» of a sent one: the live link from the server (it only reads); none offline — say so, never a dead one
   const copyLink = async () => {
     const tok = await store.changeOrderLink(co.id);
     // none: offline — say so; online — the server has no live link for it (answered, closed meanwhile): not «no connection»
-    if (!tok) return toast.show(store.online ? t("chg.linkNone") : t("chg.linkWait"));
+    if (!tok) return toast.show(store.online ? t("chg.linkNone") : t("chg.linkWait"), undefined, { tone: "bad" });
     const copied = await Clipboard.setStringAsync(clientLink(tok)).then(
       () => true,
       () => false,
     );
-    toast.show(copied ? t("ue.linkCopied") : t("chg.copyFail"));
+    toast.show(copied ? t("ue.linkCopied") : t("chg.copyFail"), undefined, copied ? undefined : { tone: "bad" });
   };
   // В2 (#3730): «Отозвать ссылку» (office) — the link stops, a draft again
   const revoke = () => {
     const r = store.revokeChangeOrderLink(co.id);
-    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
     said(t("chg.revoked"), r.undo);
   };
   // spec 82 §4.3: the office writes down the client's «no» said by phone (one line of why); «Вернуть» takes it back (rule 5)
   const decline = (reason: string | undefined) => {
     const r = store.declineChangeOrder(co.id, reason);
-    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
     setDeclining(false);
     said(t("chg.declined"), r.undo);
   };
   // «Подпись клиента» of a sent one: the client signs on this phone, over «Total +$X» in THEIR language (#3744, rule 7)
   const sign = (svg: string, shown: ConsentShown) => {
     const r = store.approveChangeOrder(co.id, "on_site", svg, shown);
-    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
     haptics.success();
     setSigning(false);
     said(t("chg.signed"), r.undo);
@@ -159,7 +159,7 @@ function ChangeOrderView() {
   // the client's «yes» by their word (by phone, or here): as the sheet's «Клиент согласился»; «Вернуть» takes it back (rule 5)
   const agree = () => {
     const r = store.approveChangeOrder(co.id, "manual");
-    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
     haptics.success();
     said(t("chg.agreed"), r.undo);
   };

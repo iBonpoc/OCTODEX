@@ -40,7 +40,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
   const toList = () => router.push(`/job/plan?jobId=${job.id}`);
   const order = () => {
     if (!hold) return toList();
-    toast.show(t("po.heldOut", { what: hold.what(t) }));
+    toast.show(t("po.heldOut", { what: hold.what(t) }), undefined, { tone: "bad" });
     router.push(hold.href as Href);
   };
   const skipped = rows.filter((r) => rowChoice(r) === "skip").length;

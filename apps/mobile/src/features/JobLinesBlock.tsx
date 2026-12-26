@@ -68,10 +68,10 @@ export function JobLinesBlock({ job }: { job: Job }) {
   const exempt = jobClientExempt(db, job);
   const totals = totalOf(lines, job);
   // «Отменить» may be refused (an invoice went out meanwhile): then say why, nothing changes
-  const done = (msg: string, undo: GuardedUndo) => toast.show(store.online ? msg : t("offline.queued"), whenLate(undo, () => toast.show(t("job5.lines.err.undo"))));
+  const done = (msg: string, undo: GuardedUndo) => toast.show(store.online ? msg : t("offline.queued"), whenLate(undo, () => toast.show(t("job5.lines.err.undo"), undefined, { tone: "bad" })));
   const refuse = (after: typeof db): boolean => {
     const r = lineChangeRefusal(db, after, job.id);
-    if (r) toast.show(t(REFUSAL_KEY[r]));
+    if (r) toast.show(t(REFUSAL_KEY[r]), undefined, { tone: "bad" });
     return !!r;
   };
 
@@ -105,7 +105,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
   const setTax = (taxEnabled: boolean, typed?: string) => {
     // switched off: the rate stays as the job has it; on with no rate yet — the standard one (#5147)
     const parsed = taxEnabled ? (typed === undefined ? rateOnSwitch(job, db.company) : percentToRate(typed)) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
-    if (parsed === null) return toast.show(t("job5.lines.err.rate"));
+    if (parsed === null) return toast.show(t("job5.lines.err.rate"), undefined, { tone: "bad" });
     const set = { taxEnabled, ...parsed };
     if (refuse(withJobTax(db, job.id, set))) return;
     // what was typed and not saved goes: the field shows the rate that counts

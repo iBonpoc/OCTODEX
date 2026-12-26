@@ -557,6 +557,8 @@ export interface ThemeColors {
   toast: string;
   onToast: string;
   toastAction: string;
+  /** #5478: the glyph of a refusal on the plate (≥ 4.5 : 1 on it) */
+  toastBad: string;
   /** on the yellow fill (the one yellow tile): the icon's circle and the paler words (≥ 4.5:1 on `acc`) */
   onAccTint: string;
   onAccMut: string;
@@ -638,6 +640,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     toast: "#44464D",
     onToast: "#EEEFF1",
     toastAction: "#F6E19B",
+    toastBad: "#FF9A95",
     onAccTint: "rgba(28,26,18,0.12)",
     onAccMut: "rgba(28,26,18,0.78)",
     scrim: "rgba(0,0,0,0.5)",
@@ -693,6 +696,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     toast: "#26282C",
     onToast: "#EEEFF1",
     toastAction: "#F6E19B",
+    toastBad: "#FF9A95",
     onAccTint: "rgba(28,26,18,0.12)",
     onAccMut: "rgba(28,26,18,0.78)",
     scrim: "rgba(20,21,24,0.3)",

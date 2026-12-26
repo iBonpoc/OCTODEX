@@ -154,7 +154,7 @@ function CopySheet({ doc, customerId, lang, visible, onClose }: Props & { visibl
     if (!url) return;
     void how().then(
       () => (done ? toast.show(done) : undefined),
-      () => toast.show(t("err.linkSend")),
+      () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }),
     );
   };
   const ways: ActionItem[] = [

@@ -232,19 +232,19 @@ export default function PurchaseOrderScreen() {
   };
   const openMaterial = (key: string) => {
     if (dirty) {
-      toast.show(t("stock90.saveFirst"), undefined, "keep");
+      toast.show(t("stock90.saveFirst"), undefined, "bad");
       return;
     }
     setMaterial(key);
   };
   const settle = (lineId: ID, how: "update" | "keep" | "move") => {
     if (dirty) {
-      toast.show(t("stock90.saveFirst"), undefined, "keep");
+      toast.show(t("stock90.saveFirst"), undefined, "bad");
       return;
     }
     const r = store.settleDraftLine(o.id, lineId, how);
     if (r.ok) toast.show(t(how === "move" ? "stock90.moved" : how === "keep" ? "stock90.kept" : "stock90.synced"), r.undo);
-    else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"), undefined, "keep");
+    else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"), undefined, "bad");
   };
   const attrName = (attr: string) => variantWordOf(db, attr, (k) => t(k as DictKey));
   /** «Добавить позицию»: an item with several colours is asked about first */
@@ -326,7 +326,7 @@ export default function PurchaseOrderScreen() {
     store.savePurchaseOrder(o, basket);
     setTouched(false);
     setBasket([]);
-    toast.show(words);
+    toast.show(words, undefined, "bad");
   };
   const save = () => {
     if (gone) {
@@ -341,7 +341,7 @@ export default function PurchaseOrderScreen() {
     if (o.status === "sent" && !linesEditable(found)) {
       setTouched(false);
       setBasket([]);
-      toast.show(t(found.status === "cancelled" ? "po.rej.cancelled" : "po.rej.receiving"));
+      toast.show(t(found.status === "cancelled" ? "po.rej.cancelled" : "po.rej.receiving"), undefined, "bad");
       return;
     }
     if (stopTyped("save")) return;
@@ -361,7 +361,7 @@ export default function PurchaseOrderScreen() {
     }
     if (refused) {
       if (dirty) keptInCard(refused);
-      else toast.show(refused);
+      else toast.show(refused, undefined, "bad");
       // the card says the sending is not done either
       if (unread) store.sendPurchaseOrder(o.id);
       return false;
@@ -369,20 +369,20 @@ export default function PurchaseOrderScreen() {
     if (stopTyped("send")) return false;
     // something in the job's drawing is not chosen (it may come from another phone while the sheet is open): the store would not send it
     if (hold) {
-      toast.show(t(hold.titleKey, { what: hold.what(t) }), undefined, "keep");
+      toast.show(t(hold.titleKey, { what: hold.what(t) }), undefined, "bad");
       return false;
     }
     // a question of colour open — the order is closed, as in the list (spec 90 §3.10)
     const colorless = draftOfJob ? o.lines.find((l) => needNoColor(l) || needsColor(l)) : undefined;
     if (colorless) {
-      toast.show(t("stock90.draftNoColor", { name: colorless.name }), undefined, "keep");
+      toast.show(t("stock90.draftNoColor", { name: colorless.name }), undefined, "bad");
       return false;
     }
     // #5318: a draft behind the job is brought to it first — the person looks and sends again (spec 90 §3.9)
     if (stale) {
       // never over what the job needs now: with edits — save and recount first; without — recounted here, the person looks again
       if (dirty) {
-        toast.show(t("stock90.saveRecount"), undefined, "keep");
+        toast.show(t("stock90.saveRecount"), undefined, "bad");
         return false;
       }
       if (recount()) return false;
@@ -405,7 +405,7 @@ export default function PurchaseOrderScreen() {
     setAskCancel(false);
     // not read yet: the cancel went to the card — the order stays on the screen
     if (unread) {
-      toast.show(t("stock90.unread"));
+      toast.show(t("stock90.unread"), undefined, "bad");
       return;
     }
     toast.show(t("po.cancelled"));
@@ -428,7 +428,7 @@ export default function PurchaseOrderScreen() {
     const undo = store.receivePurchaseOrder(o.id, totals);
     setReceiving(null);
     if (unread) {
-      toast.show(t("stock90.unread"));
+      toast.show(t("stock90.unread"), undefined, "bad");
       return;
     }
     toast.show(store.online ? t("po.receivedToast") : t("offline.queued"), undo);

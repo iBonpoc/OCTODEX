@@ -187,7 +187,7 @@ export function ChangeOrderSheet({
     if (!put(svg, shown)) taken.current = false;
   };
   const refused = (key: DictKey) => {
-    toast.show(t(key));
+    toast.show(t(key), undefined, { tone: "bad" });
     return false;
   };
   const put = (svg?: string, shown?: ConsentShown): boolean => {

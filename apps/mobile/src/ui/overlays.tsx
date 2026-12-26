@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { toastArmed } from "./toastArm";
 import { NestRadius, SheetGround } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
-import { NO_TOAST, toastLeave, toastLeft, toastLife, toastReplace, toastShow, toastSwipeOut, toastTimeUp, type ToastSlot } from "./toastStack";
+import { NO_TOAST, toastHold, toastLeave, toastLeft, toastLetGo, toastNext, toastReplace, toastShow, toastStamp, toastSwipeOut, toastTick, type ToastSlot } from "./toastStack";
 import { webTouch } from "./dragTouch";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
@@ -25,8 +25,8 @@ import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
-import { component, gesture, motion, radius, size, space, z } from "@octo/design-tokens";
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, cancelAnimation, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
+import { component, gesture, motion, radius, size, space, statusIcon, z } from "@octo/design-tokens";
 import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
@@ -1179,15 +1179,18 @@ interface ToastItem {
   text: string;
   /** false: nothing could be taken back (it was changed since, #1193 п.6) — the toast then says so */
   undo?: GuardedUndo;
+  /** a refusal (DS §15.2, Н-63): the `bad` glyph by its words */
+  bad?: boolean;
 }
 /**
- * One toast: a new one takes its place (`toastStack.ts` — who waits for «Вернуть»). Its clock is 5 s by the wall clock (it stands
- * while a finger is on it; with VoiceOver a toast with «Вернуть» has none — `toastLife`); it is swiped away to either side.
- * Nothing is written when a toast leaves — the action was done when it was made, so replacing or swiping loses no data.
+ * One plate: a new message takes its place; while «Вернуть» is offered a plain message waits and a refusal (`tone: "bad"`) stands
+ * over it on the same plate (`toastStack.ts`). The clock is 5 s by the wall clock (it stands while a finger is on the plate or the
+ * keyboard on «Вернуть»; with VoiceOver a toast with «Вернуть» has none); the plate is swiped away to either side, Esc on the web.
+ * Nothing is written when it leaves — the action was done when it was made, so replacing or swiping loses no data.
  * `grow` — the id of the toast on screen, which then stays and takes the new text and «Вернуть» with 5 fresh seconds (a series of
  * deletions is one toast «Удалено позиций: N»). `show` returns the toast's id; `showing(id)` — is it the toast on screen.
  */
-type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => number; showing: (id: number) => boolean };
+type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad" }) => number; showing: (id: number) => boolean };
 const ToastCtx = createContext<ToastApi | null>(null);
 /** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
 const ToastShownCtx = createContext(false);
@@ -1218,48 +1221,53 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const readerRef = useRef(reader);
   readerRef.current = reader;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const held = useRef(false);
+  /** what stops the clocks: a finger on the plate, the keyboard on «Вернуть» */
+  const finger = useRef(false);
+  const focused = useRef(false);
+  /** the id of the toast whose «Вернуть» is running: what it says from inside is shown at once */
+  const acting = useRef<number | null>(null);
   const lastId = useRef(0);
-  /** the timer to the deadline of the toast on screen */
-  const run = useCallback(function run() {
-    clearTimeout(timer.current);
-    const cur = current.current.cur;
-    if (!cur || held.current || toastLife(!!cur.undo, readerRef.current) === null) return;
-    timer.current = setTimeout(() => {
-      const next = toastTimeUp(current.current, cur.id, { now: Date.now() });
-      current.current = next;
-      setSlot(next);
-      run();
-    }, toastLeft(cur.until, Date.now()));
+  const set = useCallback((next: ToastSlot<ToastItem>) => {
+    current.current = next;
+    setSlot(next);
   }, []);
-  /** the toast on screen starts its time anew */
-  const restart = useCallback(() => {
-    const cur = current.current.cur;
-    if (cur) {
-      const until = Date.now() + (toastLife(!!cur.undo, readerRef.current) ?? motion.toastUndoMs);
-      current.current = { ...current.current, cur: { ...cur, until } };
-      setSlot(current.current);
-    }
-    run();
-  }, [run]);
+  /** the timer to the next deadline */
+  const run = useCallback(
+    function run() {
+      clearTimeout(timer.current);
+      const next = toastNext(current.current, readerRef.current);
+      if (next === null) return;
+      timer.current = setTimeout(() => {
+        const next = toastTick(current.current, { now: Date.now(), reader: readerRef.current });
+        // «Вернуть» gone from under a finger or the focus: nothing will let go of the toast that stays
+        if (next.cur?.id !== current.current.cur?.id) finger.current = focused.current = false;
+        set(next);
+        run();
+      }, toastLeft(next, Date.now()));
+    },
+    [set],
+  );
+  /** a new state: what has just come starts its time now */
   const put = useCallback(
     (next: ToastSlot<ToastItem>) => {
-      const before = current.current.cur;
-      current.current = next;
-      setSlot(next);
-      if (next.cur === before) return;
-      if (next.cur?.id !== before?.id) held.current = false;
-      restart();
+      const before = current.current;
+      if (next === before) return;
+      if (next.cur?.id !== before.cur?.id) finger.current = focused.current = false;
+      const came = (x: ToastItem | null) => (x && x !== before.cur && x !== before.refusal ? toastStamp(x, Date.now(), readerRef.current) : x);
+      const stamped = { ...next, cur: came(next.cur), refusal: came(next.refusal) };
+      set(finger.current || focused.current ? toastHold(stamped) : stamped);
+      run();
     },
-    [restart],
+    [run, set],
   );
   const show = useCallback(
-    (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => {
+    (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad" }) => {
       // ids are the moment it showed, made unique: two actions in one tick are two toasts
       const at = Math.max(Date.now(), lastId.current + 1);
       lastId.current = at;
       const before = current.current;
-      const next = toastShow(before, { id: at, at, until: at + motion.toastUndoMs, text, undo }, { now: Date.now(), grow: opts?.grow, held: held.current, reader: readerRef.current });
+      const item: ToastItem = { id: at, at, until: at + motion.toastUndoMs, text, undo, bad: opts?.tone === "bad" };
+      const next = toastShow(before, item, { now: Date.now(), grow: opts?.grow, reader: readerRef.current, acting: acting.current !== null && acting.current === before.cur?.id });
       // with a screen reader a plain message does not take «Вернуть» away: it is only spoken
       if (next === before) AccessibilityInfo.announceForAccessibility?.(text);
       put(next);
@@ -1268,24 +1276,41 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [put],
   );
-  const late = useCallback((id: number, text: string) => put(toastReplace(current.current, id, { id, at: Date.now(), until: 0, text })), [put]);
-  const done = useCallback((id: number, undone?: boolean) => put(toastLeave(current.current, id, { now: Date.now(), undone })), [put]);
-  const hold = useCallback((id: number) => {
-    if (current.current.cur?.id !== id) return;
-    held.current = true;
-    clearTimeout(timer.current);
-  }, []);
-  const letGo = useCallback(
-    (id: number) => {
-      if (!held.current || current.current.cur?.id !== id) return;
-      held.current = false;
-      restart();
+  const late = useCallback(
+    (id: number, text: string) => {
+      // the button under the finger or the focus is gone with this
+      if (current.current.cur?.id === id) finger.current = focused.current = false;
+      put(toastReplace(current.current, id, { id, at: Date.now(), until: 0, text, bad: true }));
     },
-    [restart],
+    [put],
   );
+  const done = useCallback((id: number, o?: { undone?: boolean; at?: number; refusal?: number | null }) => put(toastLeave(current.current, { id, now: Date.now(), ...o })), [put]);
+  const act = useCallback((id: number, undo: () => boolean | void) => {
+    acting.current = id;
+    try {
+      return undo();
+    } finally {
+      acting.current = null;
+    }
+  }, []);
+  const stop = useCallback(
+    (by: { current: boolean }, id: number, on: boolean) => {
+      if (current.current.cur?.id !== id || by.current === on) return;
+      by.current = on;
+      set(finger.current || focused.current ? toastHold(current.current) : toastLetGo(current.current, Date.now(), readerRef.current));
+      run();
+    },
+    [run, set],
+  );
+  const hold = useCallback((id: number) => stop(finger, id, true), [stop]);
+  const letGo = useCallback((id: number) => stop(finger, id, false), [stop]);
+  const focus = useCallback((id: number, on: boolean) => stop(focused, id, on), [stop]);
   const showing = useCallback((id: number) => current.current.cur?.id === id, []);
-  // the screen reader turned on or off: the toast takes its clock anew
-  useEffect(() => restart(), [reader, restart]);
+  // the screen reader turned on or off: the plate takes its clock anew
+  useEffect(() => {
+    set(toastLetGo(current.current, Date.now(), reader));
+    run();
+  }, [reader, run, set]);
   // back from the background a timer may be late: the wall clock says what is left
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => s === "active" && run());
@@ -1294,24 +1319,40 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer.current);
     };
   }, [run]);
+  // the web: Esc closes the toast — not while a sheet or a window is open (Esc is theirs); the screen under it does not go «up»
+  const on = slot.cur !== null;
+  useEffect(() => {
+    if (Platform.OS !== "web" || !on) return;
+    const onKey = (e: KeyboardEvent) => {
+      const cur = current.current.cur;
+      if (!cur || e.key !== "Escape" || e.repeat || e.defaultPrevented || e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      done(cur.id);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [on, done]);
   return (
     <ToastCtx.Provider value={{ show, showing }}>
-      <ToastShownCtx.Provider value={slot.cur !== null}>
+      <ToastShownCtx.Provider value={on}>
         {children}
-        <ToastView item={slot.cur} onDone={done} onLate={late} onHold={hold} onLetGo={letGo} />
+        <ToastView item={slot.cur} refusal={slot.refusal} onDone={done} onLate={late} onAct={act} onHold={hold} onLetGo={letGo} onFocus={focus} />
       </ToastShownCtx.Provider>
     </ToastCtx.Provider>
   );
 }
 
 type ToastActs = {
-  onDone: (id: number, undone?: boolean) => void;
+  onDone: (id: number, o?: { undone?: boolean; at?: number; refusal?: number | null }) => void;
   onLate: (id: number, text: string) => void;
+  onAct: (id: number, undo: () => boolean | void) => boolean | void;
   onHold: (id: number) => void;
   onLetGo: (id: number) => void;
+  onFocus: (id: number, on: boolean) => void;
 };
 
-function ToastView({ item, ...acts }: { item: ToastItem | null } & ToastActs) {
+function ToastView({ item, refusal, ...acts }: { item: ToastItem | null; refusal: ToastItem | null } & ToastActs) {
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
   const bar = useFooterInset();
@@ -1330,7 +1371,7 @@ function ToastView({ item, ...acts }: { item: ToastItem | null } & ToastActs) {
       {item ? (
         // one place: a message that takes another's comes in over it at once; only the last one dissolves away
         <Animated.View exiting={dissolveOut()} style={{ width: "100%", maxWidth: component.modalW + space[8] }}>
-          <OneToast key={item.id} item={item} {...acts} />
+          <OneToast key={item.id} item={item} refusal={refusal} {...acts} />
         </Animated.View>
       ) : null}
     </View>
@@ -1338,7 +1379,7 @@ function ToastView({ item, ...acts }: { item: ToastItem | null } & ToastActs) {
 }
 
 /** The toast (DS: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
-function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem } & ToastActs) {
+function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFocus }: { item: ToastItem; refusal: ToastItem | null } & ToastActs) {
   const { c } = useTheme();
   const { t } = useI18n();
   const reduce = useReducedMotion();
@@ -1352,6 +1393,9 @@ function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem }
   useEffect(() => {
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility?.(item.undo ? `${item.text}. ${t("common.undo")}` : item.text);
   }, [item.text, item.undo, t]);
+  useEffect(() => {
+    if (Platform.OS === "ios" && refusal) AccessibilityInfo.announceForAccessibility?.(refusal.text);
+  }, [refusal?.id, refusal?.text]); // eslint-disable-line react-hooks/exhaustive-deps
   // the swipe aside (#5478): the toast goes with the finger and leaves past the line or on a flick (`toastSwipeOut`)
   const x = useSharedValue(0);
   const w = useSharedValue(0);
@@ -1359,11 +1403,22 @@ function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem }
   const dragged = useRef(false);
   const leaving = useRef(false);
   const close = () => onDone(item.id);
+  // the plate changed while it was leaving (the toast grew, a refusal came): it comes back — the person has not seen that yet
+  useEffect(() => {
+    if (!leaving.current) return;
+    leaving.current = false;
+    cancelAnimation(x);
+    cancelAnimation(gone);
+    x.value = 0;
+    gone.value = 1;
+  }, [item.at, refusal?.id, x, gone]);
   const leave = (dir: -1 | 1, vx: number) => {
     leaving.current = true;
+    const seen = { at: item.at, refusal: refusal?.id ?? null };
+    const swiped = () => onDone(item.id, seen);
     const after = (finished?: boolean) => {
       "worklet";
-      if (finished) runOnJS(close)();
+      if (finished) runOnJS(swiped)();
     };
     // reduced motion: it dissolves where it is, without sliding
     if (reduce) {
@@ -1421,12 +1476,6 @@ function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem }
         style={{
           borderRadius: radius.toast,
           backgroundColor: c.toast,
-          paddingLeft: space[4],
-          paddingRight: item.undo ? space[1] : space[4],
-          minHeight: size.hitMin,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: space[3],
           shadowColor: c.shadow.color,
           shadowOpacity: c.shadow.opacity,
           shadowRadius: c.shadow.radius,
@@ -1434,41 +1483,64 @@ function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem }
           elevation: component.shadowSm.elevation,
         }}
       >
-        {/* VoiceOver / TalkBack: «Закрыть» among the actions of the message, and the two-finger scrub */}
-        <View
-          testID="toast-text"
-          accessible={Platform.OS !== "web"}
-          accessibilityActions={[{ name: "close", label: t("common.close") }]}
-          onAccessibilityAction={close}
-          onAccessibilityEscape={close}
-          style={{ flex: 1, paddingVertical: space[2] }}
-        >
-          <T v="body" w="medium" numberOfLines={2} style={{ color: c.onToast }}>
-            {item.text}
-          </T>
-        </View>
-        {item.undo ? (
-          <UndoButton
-            key={item.at}
-            shownAt={item.at}
-            onPress={() => {
-              // the second tap of the double tap that made the thing is not «Отменить» (item.at = when it showed or grew);
-              // the end of a mouse swipe over the word is not a press of it
-              if (dragged.current || !toastArmed(item.at, Date.now())) return;
-              // #1193 п.6: «Отменить» refused (the thing was changed since): the same toast says so instead of a silent nothing
-              if (item.undo?.() === false) return onLate(item.id, t("common.undoLate"));
-              onDone(item.id, true);
-            }}
-          />
+        {refusal ? (
+          <View testID="toast-refusal" style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+            <ToastWords text={refusal.text} bad close={close} />
+          </View>
         ) : null}
+        <View style={{ minHeight: size.hitMin, flexDirection: "row", alignItems: "center", gap: space[3], paddingLeft: space[4], paddingRight: item.undo ? space[1] : space[4] }}>
+          <View style={{ flex: 1, paddingVertical: space[2] }}>
+            <ToastWords text={item.text} bad={item.bad} close={close} />
+          </View>
+          {item.undo ? (
+            <UndoButton
+              key={item.at}
+              shownAt={item.at}
+              onFocus={(on) => onFocus(item.id, on)}
+              onPress={() => {
+                // the second tap of the double tap that made the thing is not «Отменить» (item.at = when it showed or grew);
+                // the end of a mouse swipe over the word is not a press of it
+                if (dragged.current || !toastArmed(item.at, Date.now())) return;
+                // #1193 п.6: «Отменить» refused (the thing was changed since): the same toast says so instead of a silent nothing
+                if (onAct(item.id, () => item.undo?.()) === false) return onLate(item.id, t("common.undoLate"));
+                onDone(item.id, { undone: true });
+              }}
+            />
+          ) : null}
+        </View>
       </View>
     </Animated.View>
     </GestureDetector>
   );
 }
 
+/** the words of the plate; a refusal has the `bad` glyph by them. VoiceOver / TalkBack: «Закрыть» among the actions, the two-finger scrub */
+function ToastWords({ text, bad, close }: { text: string; bad?: boolean; close: () => void }) {
+  const { c } = useTheme();
+  const { t } = useI18n();
+  return (
+    <View
+      testID="toast-text"
+      accessible={Platform.OS !== "web"}
+      accessibilityActions={[{ name: "close", label: t("common.close") }]}
+      onAccessibilityAction={close}
+      onAccessibilityEscape={close}
+      style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}
+    >
+      {bad ? (
+        <View testID="toast-bad">
+          <Icon name={statusIcon.bad} s={size.iconMd} color={c.toastBad} />
+        </View>
+      ) : null}
+      <T v="body" w="medium" numberOfLines={2} style={{ color: c.onToast, flex: 1 }}>
+        {text}
+      </T>
+    </View>
+  );
+}
+
 /** «Отменить» — a word in `toastAction` on the plate (DS: no countdown ring — «полос и колец прогресса нет»), hit area 44 */
-function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number }) {
+function UndoButton({ onPress, shownAt, onFocus }: { onPress: () => void; shownAt: number; onFocus: (on: boolean) => void }) {
   const { c } = useTheme();
   const { t } = useI18n();
   // not yet armed (toastArmMs after the toast showed, see toastArm.ts): said as «busy» — a screen reader and an e2e know when a
@@ -1481,7 +1553,7 @@ function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number
     return () => clearTimeout(id);
   }, [armed, shownAt]);
   return (
-    <Press onPress={onPress} testID="toast-undo" visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={t("common.undo")} aria-busy={!armed}>
+    <Press onPress={onPress} onFocus={() => onFocus(true)} onBlur={() => onFocus(false)} testID="toast-undo" visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={t("common.undo")} aria-busy={!armed}>
       <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[3] }}>
         <T v="button" style={{ color: c.toastAction }}>
           {t("common.undo")}

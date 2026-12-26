@@ -133,7 +133,7 @@ function IntakeBody({ token, form: intake, lang, chosen, setLang, back, search, 
   const ready = canSend(f);
   const send = async () => {
     // a preview never sends: the button looks as the homeowner's (#3074 design-reviewer), a tap says why nothing goes
-    if (preview) return void toast.show(appNote);
+    if (preview) return void toast.show(appNote, undefined, { tone: "bad" });
     // #3717 (DS §11 п.3): no phone and no email — the form says so under the phone field, nothing goes
     if (!ready) return void form.submit([{ id: "phone", text: t("intake.needContact") }], () => {});
     form.clearAll();

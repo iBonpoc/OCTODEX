@@ -46,7 +46,7 @@ export function usePushState(): { state: PushState; busy: boolean; turnOn: () =>
     setBusy(true);
     const r = await enable(d, lang, appVersion).catch(() => "failed" as const);
     setBusy(false);
-    toast.show(t(r === "on" ? "push.turnedOn" : r === "denied" ? "push.denied" : "push.failed"));
+    toast.show(t(r === "on" ? "push.turnedOn" : r === "denied" ? "push.denied" : "push.failed"), undefined, r === "on" ? undefined : { tone: "bad" });
     await read();
   };
   const turnOff = async () => {

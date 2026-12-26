@@ -52,7 +52,7 @@ export function useLeadMatch(): { ask: (leadId: string, not?: readonly string[])
   const saidLinked = (leadId: string): LeadMatchResult | undefined => {
     const name = linkedMeanwhile(latest.current.db, leadId);
     if (!name) return undefined;
-    toast.show(t("leadMatch.alreadyLinked", { name }));
+    toast.show(t("leadMatch.alreadyLinked", { name }), undefined, { tone: "bad" });
     return { go: false, linked: true };
   };
   const { ask: question, ...shown } = useMatchQuestion<{ id: string; lead?: Lead }, LeadMatchResult>({

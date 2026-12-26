@@ -73,7 +73,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
   const now = materialForm(row, choice, own, touched);
   const dirty = visible && !readOnly && now.dirty;
   const refused = (reason: string) =>
-    toast.show(t(reason === "too_many" ? "stock90.tooMany" : reason === "bad_quantity" ? "stock90.onlyNeed" : reason === "not_needed" ? "stock90.notNeeded" : "stock90.cannot", { n: row.need, unit }), undefined, "keep");
+    toast.show(t(reason === "too_many" ? "stock90.tooMany" : reason === "bad_quantity" ? "stock90.onlyNeed" : reason === "not_needed" ? "stock90.notNeeded" : "stock90.cannot", { n: row.need, unit }), undefined, "bad");
   const save = () => {
     const problems = wrong.wrong.own ? [{ id: "own", text: t("num.bad.qty") }] : over ? [{ id: "own", text: t("stock90.onlyNeed", { n: row.need, unit }) }] : [];
     form.submit(problems, () => {

@@ -66,7 +66,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       toast.show(t("chg.p.sent"));
       reload();
     } catch (e) {
-      toast.show(changeOrderPortalFail(t, e));
+      toast.show(changeOrderPortalFail(t, e), undefined, { tone: "bad" });
       setRound((n) => n + 1);
       // the refusal may mean the change order moved on (signed elsewhere, link ended, job closed): show it as it is now
       reload();
@@ -104,7 +104,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       // #5378: the view's buttons — in the language of the client's page
       await saveEstimatePdf(signedChangeOrderHtml(paper, copy, signedJobTotal(data, tFor(paper.lang)), { lang: paper.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }), data.lang);
     } catch {
-      toast.show(t("err.pdfSave"));
+      toast.show(t("err.pdfSave"), undefined, { tone: "bad" });
     }
   };
 

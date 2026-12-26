@@ -241,7 +241,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
 
   /* ---------- the one main step ---------- */
   const makeEstimate = () => {
-    if (!mayMakeEstimate) return void toast.show(t("est.tech.notHere"));
+    if (!mayMakeEstimate) return void toast.show(t("est.tech.notHere"), undefined, { tone: "bad" });
     // #1112: nothing is made by opening the builder — a lead without a client gets one when the estimate is saved
     const plan = store.leadEstimatePlan(l.id);
     if (plan) router.push(plan.pending ? `/estimate/new?leadId=${l.id}` : `/estimate/new?customerId=${plan.customerId}&propertyId=${plan.propertyId}&leadId=${l.id}`);
@@ -502,10 +502,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       side={[
         tel
           ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }
-          : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
+          : { icon: "phone", label: t("card.bar.call"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"), undefined, { tone: "bad" })), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-call" },
         tel
           ? { icon: "text", label: t("card.bar.text"), onPress: () => setSheet("reply"), accessibilityLabel: t("card.bar.textWho", { name: l.name }), testID: "lead-sms" }
-          : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"))), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
+          : { icon: "text", label: t("card.bar.text"), onPress: () => (canEditPeople ? open_({ kind: "people", people: "phone" }) : toast.show(t("proto.leads.noPhone"), undefined, { tone: "bad" })), accessibilityLabel: t("card.bar.addPhone"), testID: "lead-sms" },
         where.kind === "go"
           ? { icon: "route", label: t("card.bar.route"), onPress: route, accessibilityLabel: t("card.bar.routeTo", { address: addr }), testID: "lead-map" }
           : { icon: "route", label: t("card.bar.route"), onPress: () => open_({ kind: "address" }), accessibilityLabel: t("card.bar.addAddress"), testID: "lead-map" },
@@ -540,7 +540,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
               // whose client he is now: said by the client's name when it is another one
               const to = l.customerId ? undefined : clientOfAnswer(db, l, a);
               const undo = store.convertLead(l.id, text, a);
-              toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(to ? t("lead.linkedToast", { name: to.name }) : t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo);
+              toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(to ? t("lead.linkedToast", { name: to.name }) : t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo, undo === NO_UNDO ? { tone: "bad" } : undefined);
             };
             setSheet(null);
             const asked = unsure();

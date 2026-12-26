@@ -13,7 +13,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
 import { CrashView } from "@/features/CrashScreen";
 import { SECTIONS } from "./registry";
-import { localUndo, TOO_LATE } from "@/data/undo";
+import { localUndo, TOO_LATE, whenLate } from "@/data/undo";
 import { QueueLine } from "@/ui/queueLine";
 import { Skeleton, useSkeleton, type SkeletonShape } from "@/ui/skeleton";
 import { queueLine } from "@/ui/queueLineRules";
@@ -170,6 +170,20 @@ export function NoticesSection() {
             label={t("ds.note.stackShow")}
             variant="secondary"
             onPress={() => [1, 2, 3].forEach((n) => toast.show(t("ds.note.stackText", { n }), localUndo(() => setUndone((k) => k + 1))))}
+          />
+        </View>
+      </Card>
+      {/* #5478: a refusal over «Вернуть» on the same plate; a «Вернуть» that says in its own words why it is too late */}
+      <Card>
+        <T v="heading">{t("ds.note.refuse")}</T>
+        <View testID="showcase-note-refuse">
+          <Button label={t("ds.note.refuse")} variant="secondary" onPress={() => toast.show(t("ds.note.refuseText"), undefined, { tone: "bad" })} />
+        </View>
+        <View testID="showcase-note-own-late">
+          <Button
+            label={t("ds.note.ownLate")}
+            variant="secondary"
+            onPress={() => toast.show(t("ds.note.lateText"), whenLate(TOO_LATE, () => toast.show(t("ds.note.ownLateText"), undefined, { tone: "bad" })))}
           />
         </View>
       </Card>

@@ -124,7 +124,7 @@ export function ContractStatement({
     const credit = nextCreditOf(db, jobId, amount);
     const undo = store.issueInvoice(jobId, kind, amount, name);
     if (undo) toast.show(q(credit > 0 ? t("c5161.next.issued", { due: money(sumCents([amount, -credit])) }) : t("inv.issued")), undo);
-    else toast.show(t("inv.overContract.screen"));
+    else toast.show(t("inv.overContract.screen"), undefined, { tone: "bad" });
     return !!undo;
   };
 
