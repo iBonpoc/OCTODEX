@@ -7561,7 +7561,7 @@ export const en: Dict = {
   "helpscr.job": "Everything about one job is here: visits, money, photos and notes, in the tabs on top. The main button shows the next step. Use “＋” to add something to the job.",
   "helpscr.visit": "This is one trip to a client: when, where, who goes and what to do. Tap the main button as you go: “On my way”, “Arrived”, “Start”, then finish the visit. The owner, admin or office can move or cancel it in the “⋯” menu.",
   "helpscr.moneyEstimates": "All the company’s estimates are here: for whom, how much and what the client answered. Tap one to open it. The buttons on top take you to invoices.",
-  "helpscr.moneyInvoices": "All invoices to clients are here: who is late, who still has time and who has paid. Tap an invoice to open it: it shows the payments, and you can take one or send a reminder there if you see the button. “Remind all” goes through the overdue ones one by one: it opens a text or an email with the message ready and records the reminder only after your “Yes”.",
+  "helpscr.moneyInvoices": "All invoices to clients are here: who is late, who still has time and who has paid. Tap an invoice to open it: it shows the payments, and you can take one or send a reminder there if you see the button. “Remind all” goes through the overdue ones one by one: it starts a call, or opens a text or an email with the message ready, and records the reminder only after your “Yes”.",
   "helpscr.moneyPayments": "This is the money clients have already paid, by date. Tap a payment to open the receipt and send it to the client. Money with no invoice sits apart until it is checked.",
   "helpscr.to.invoices": "Open Invoices",
   "helpscr.to.payments": "Open Payments",
@@ -8002,5 +8002,7 @@ export const en: Dict = {
   "r5374.no": "No",
   "r5374.sms": "SMS",
   "r5374.email": "Email",
-  "r5374.done": "Marked as sent: {n}",
+  "r5374.call": "Call",
+  "r5374.askCall": "Did you reach them?",
+  "r5374.done": "Reminded: {n}",
 };

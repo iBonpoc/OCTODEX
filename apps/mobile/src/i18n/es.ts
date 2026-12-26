@@ -7561,7 +7561,7 @@ export const es: Dict = {
   "helpscr.job": "Aquí está todo sobre un trabajo: visitas, dinero, fotos y notas, en las pestañas de arriba. El botón principal muestra el siguiente paso. Con «＋» puede añadir algo al trabajo.",
   "helpscr.visit": "Esta es una visita al cliente: cuándo, adónde, quién va y qué hacer. Toque el botón principal según avanza: «Voy en camino», «Llegué», «Empezar» y al final termine la visita. El dueño, el administrador o la oficina pueden moverla o cancelarla en «⋯».",
   "helpscr.moneyEstimates": "Aquí están todos los presupuestos: para quién, por cuánto y qué respondió el cliente. Toque uno para abrirlo. Con los botones de arriba se pasa a las facturas.",
-  "helpscr.moneyInvoices": "Aquí están las facturas: quién va atrasado, quién aún tiene plazo y quién pagó. Toque una para abrirla: ahí se ven los pagos, y puede cobrar o recordar si ve el botón. «Recordar a todos» recorre las atrasadas una por una: abre un SMS o un correo con el texto listo y anota el recordatorio solo después de su «Sí».",
+  "helpscr.moneyInvoices": "Aquí están las facturas: quién va atrasado, quién aún tiene plazo y quién pagó. Toque una para abrirla: ahí se ven los pagos, y puede cobrar o recordar si ve el botón. «Recordar a todos» recorre las atrasadas una por una: inicia una llamada o abre un SMS o un correo con el texto listo, y anota el recordatorio solo después de su «Sí».",
   "helpscr.moneyPayments": "Aquí está el dinero que los clientes ya pagaron, por fecha. Toque un pago para abrir el recibo y enviárselo al cliente. El dinero sin factura queda aparte hasta revisarlo.",
   "helpscr.to.invoices": "Abrir Facturas",
   "helpscr.to.payments": "Abrir Pagos",
@@ -8002,5 +8002,7 @@ export const es: Dict = {
   "r5374.no": "No",
   "r5374.sms": "SMS",
   "r5374.email": "Correo",
-  "r5374.done": "Marcados como enviados: {n}",
+  "r5374.call": "Llamar",
+  "r5374.askCall": "¿Logró hablar?",
+  "r5374.done": "Recordatorios hechos: {n}",
 };

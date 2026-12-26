@@ -190,3 +190,13 @@ describe("unit:pairLayout — keepRow (#5372): by the width, never by the labels
     expect(keptPairLayout(long, 0)).toBe("row");
   });
 });
+
+describe("unit:pairLayout — three ways in a row (#5374, `ButtonPair first`)", () => {
+  const ways = (words: string[]) => words.map((label) => ({ label, icon: true }));
+  it("a third of a 390 sheet does not hold a six-letter word with its icon — still a row, the icons go", () => {
+    for (const w of [["Звонок", "Письмо", "SMS"], ["Llamar", "Correo", "SMS"]]) expect(keptPairLayout(ways(w), PHONE)).toBe("wrap");
+  });
+  it("where the thirds hold them — the icons stay", () => {
+    expect(keptPairLayout(ways(["Звонок", "Письмо", "SMS"]), 440)).toBe("row");
+  });
+});

@@ -45,4 +45,9 @@ describe("«Напомнить всем» one by one (#5374)", () => {
     expect(on).toMatchObject({ i: 1, asked: null, sent: 0 });
     expect(answer(on, true).mark).toBeUndefined();
   });
+  it("a call: asked after the dialer, «Да» marks it as a call, «Нет» stays", () => {
+    const run = opened(startRun(["a", "b"]), "a", "call");
+    expect(answer(run, false)).toEqual({ run: { ...run, asked: null } });
+    expect(answer(run, true).mark).toEqual({ id: "a", channel: "call" });
+  });
 });

@@ -1,17 +1,17 @@
 /**
- * «Напомнить всем · N» (#5374): the overdue invoices one by one — the phone's SMS / mail opens with the text, «Отправили?», and only
- * «Да» records the reminder. The list is fixed at the start, so a record made on the way never moves «k из N». Pure; the sheet is
+ * «Напомнить всем · N» (#5374): the overdue invoices one by one — the phone's SMS / mail opens with the text («Отправили?») or its dialer
+ * («Дозвонились?»), and only «Да» records the reminder. The list is fixed at the start, so a record made on the way never moves «k из N». Pure; the sheet is
  * RemindQueueSheet. Unit: test/remindQueue.test.ts.
  */
-export type RemindChannel = "sms" | "email";
+export type RemindChannel = "sms" | "email" | "call";
 
 export type RemindRun = {
   readonly ids: readonly string[];
   /** where the run stands in `ids`; `ids.length` — the end */
   i: number;
-  /** how many were confirmed as sent */
+  /** how many were confirmed: sent or reached by phone */
   sent: number;
-  /** the SMS / mail window of this invoice opened — the question «Отправили?» */
+  /** the SMS / mail window or the dialer of this invoice opened — the question */
   asked: RemindChannel | null;
 };
 

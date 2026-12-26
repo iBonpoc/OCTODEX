@@ -11,10 +11,11 @@ const env = vi.hoisted(() => ({
   opened: [] as string[],
   listeners: [] as ((s: string) => void)[],
   removed: 0,
+  refuse: false,
 }));
 vi.mock("react-native", () => ({
   Platform: { get OS() { return env.os; } },
-  Linking: { openURL: async (u: string) => void env.opened.push(u) },
+  Linking: { openURL: async (u: string) => { if (env.refuse) throw new Error("no dialer"); env.opened.push(u); } },
   AppState: {
     addEventListener: (_: string, f: (s: string) => void) => {
       env.listeners.push(f);
@@ -28,7 +29,7 @@ import { dialThenAsk } from "../src/features/comms/dial";
 const emit = (s: string) => [...env.listeners].forEach((f) => f(s));
 
 describe("dialThenAsk", () => {
-  beforeEach(() => { env.os = "ios"; env.opened = []; env.listeners = []; env.removed = 0; });
+  beforeEach(() => { env.os = "ios"; env.opened = []; env.listeners = []; env.removed = 0; env.refuse = false; });
 
   it("phone: opens the dialer, the sheet waits until the app comes back from the call", () => {
     const ask = vi.fn();
@@ -69,6 +70,25 @@ describe("dialThenAsk", () => {
     dialThenAsk("8185550187", ask);
     expect(ask).toHaveBeenCalledTimes(1);
     expect(env.listeners).toHaveLength(0);
+  });
+
+  it("#5374: a dialer that did not open asks nothing and says so (`failed`)", async () => {
+    const settled = () => new Promise((r) => setTimeout(r, 0));
+    for (const os of ["web", "ios"]) {
+      env.os = os;
+      env.refuse = true;
+      const ask = vi.fn(), failed = vi.fn();
+      dialThenAsk("8185550187", ask, failed);
+      await settled();
+      emit("background"); emit("active");
+      expect([ask.mock.calls.length, failed.mock.calls.length]).toEqual([0, 1]);
+    }
+    env.os = "web";
+    env.refuse = false;
+    const ask = vi.fn(), failed = vi.fn();
+    dialThenAsk("8185550187", ask, failed);
+    await settled();
+    expect([ask.mock.calls.length, failed.mock.calls.length]).toEqual([1, 0]);
   });
 
   it("the returned cancel drops the wait (screen left)", () => {

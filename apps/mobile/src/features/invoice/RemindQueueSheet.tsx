@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Invoice } from "@/data/types";
+import { useDialThenAsk } from "@/features/comms/dial";
 import { useI18n } from "@/i18n";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { answer, opened, settle, skip, startRun, type RemindChannel, type RemindRun } from "@/features/invoice/remindQueue";
@@ -23,6 +24,7 @@ export function useRemindQueue() {
   const { t } = useI18n();
   const toast = useToast();
   const remind = useInvoiceRemind();
+  const dial = useDialThenAsk();
   const [run, setRun] = useState<RemindRun | null>(null);
   // the run as of this moment: two presses before a re-render must not record one reminder twice
   const live = useRef<RemindRun | null>(null);
@@ -54,10 +56,12 @@ export function useRemindQueue() {
     if (!inv) return;
     const mine = session.current;
     const id = inv.id;
-    remind.open(inv, channel, () => {
+    const ask = () => {
       const r = current();
       if (mine === session.current && r) put(opened(r, id, channel));
-    });
+    };
+    if (channel !== "call") remind.open(inv, channel, ask);
+    else if (client?.phone) dial(client.phone, ask, () => toast.show(t("err.linkSend")));
   };
   const reply = (yes: boolean) => {
     const r = current();
@@ -73,6 +77,9 @@ export function useRemindQueue() {
 
   const who = [client?.name, inv?.number].filter(Boolean).join(" · ");
   const asked = !!view?.asked;
+  const call = { testID: "remind-queue-call", label: t("r5374.call"), icon: "phone" as const, variant: "secondary" as const, onPress: () => send("call") };
+  const mail = { testID: "remind-queue-email", label: t("r5374.email"), icon: "mail" as const, variant: "secondary" as const, onPress: () => send("email") };
+  const sms = { testID: "remind-queue-sms", label: t("r5374.sms"), icon: "sms" as const, onPress: () => send("sms") };
   const sheet = (
     <Sheet
       visible={!!inv}
@@ -80,7 +87,7 @@ export function useRemindQueue() {
         session.current++;
         put(null);
       }}
-      title={asked ? t("r5374.ask") : view ? t("r5374.title", { i: view.i + 1, n: view.ids.length }) : undefined}
+      title={asked ? t(view?.asked === "call" ? "r5374.askCall" : "r5374.ask") : view ? t("r5374.title", { i: view.i + 1, n: view.ids.length }) : undefined}
       footer={
         !inv ? null : asked ? (
           <ButtonPair
@@ -88,16 +95,13 @@ export function useRemindQueue() {
             main={{ testID: "remind-queue-yes", label: t("r5374.yes"), icon: "check", onPress: () => reply(true) }}
             second={{ testID: "remind-queue-no", label: t("r5374.no"), variant: "secondary", onPress: () => reply(false) }}
           />
-        ) : client?.phone || client?.email ? (
-          <ButtonPair
-            fill
-            main={
-              client.phone
-                ? { testID: "remind-queue-sms", label: t("r5374.sms"), icon: "sms", onPress: () => send("sms") }
-                : { testID: "remind-queue-email", label: t("r5374.email"), icon: "mail", onPress: () => send("email") }
-            }
-            second={client.phone && client.email ? { testID: "remind-queue-email", label: t("r5374.email"), icon: "mail", variant: "secondary", onPress: () => send("email") } : null}
-          />
+        ) : client?.phone && client.email ? (
+          // #5374 (founder 25.12): three ways in one row; what the client has no phone or email for is not there
+          <ButtonPair keepRow fill first={call} second={mail} main={sms} />
+        ) : client?.phone ? (
+          <ButtonPair keepRow fill second={call} main={sms} />
+        ) : client?.email ? (
+          <ButtonPair fill main={{ ...mail, variant: "primary" }} />
         ) : null
       }
     >

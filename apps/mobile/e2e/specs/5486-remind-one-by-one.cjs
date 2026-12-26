@@ -3,8 +3,9 @@
  * - the press records nothing: a sheet «Напоминание 1 из N» with the client, the number and the text in the CLIENT's language;
  * - a window that did not open — the toast says so, the sheet stays on the same invoice, nothing recorded;
  * - SMS opened → «Отправили?»; «Нет» records nothing and returns; «Да» records and goes on; «Пропустить» — no record;
- * - «✕» keeps what was confirmed; after the last one the sheet closes and the toast names the count; a client with only an
- *   email has «Письмо» and no SMS.
+ * - «✕» keeps what was confirmed; after the last one the sheet closes and the toast names the count;
+ * - «Звонок · Письмо · SMS» stand in one row, one height; a client with only an email has «Письмо» alone, with only a phone —
+ *   «Звонок» and «SMS»; the dialer opens → «Дозвонились?» (one that did not open — unit test/dial.test.ts); «Нет» records nothing, «Да» — a `call` in the client's feed.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -24,15 +25,17 @@ exports.run = async (h) => {
     const es = db.customers.find((c) => c.id === a.customerId);
     if (!es.people?.length) es.people = [{ id: `${es.id}-main`, name: es.name, role: "main", phones: [{ number: es.phone, label: "mobile", primary: true }], emails: [] }];
     for (const person of es.people) person.language = "es";
+    // the first one has both a phone and an email — all three ways
+    es.email = es.email || "es@example.com";
     const mail = db.customers.find((c) => c.id === b.customerId);
     mail.phone = "";
     mail.email = mail.email || "client@example.com";
     for (const person of mail.people ?? []) person.phones = [];
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-    return { a: { id: a.id, number: a.number, name: es.name }, b: { id: b.id, number: b.number, name: mail.name } };
+    return { raw, a: { id: a.id, number: a.number, name: es.name }, b: { id: b.id, number: b.number, name: mail.name } };
   });
   h.expect(prepared, "demo has two overdue invoices of two clients");
   const { a, b } = prepared;
+  await h.seed("octo.db.v5", prepared.raw);
   await h.go("/invoice");
   const reminders = async () => (await h.db()).activities.filter((x) => x.meta?.reminder === "1" && [a.id, b.id].includes(x.meta?.invoiceId));
   const before = (await reminders()).length;
@@ -55,6 +58,24 @@ exports.run = async (h) => {
   h.expect(/le recordamos/.test(await vis("remind-queue-text").innerText()), "the text is in the client's language");
   h.expect((await recorded()) === 0, "the press records nothing");
   await h.shot("pick");
+  const boxes = [];
+  for (const id of ["call", "email", "sms"]) boxes.push(await vis(`remind-queue-${id}`).boundingBox());
+  h.expect(boxes.every((b) => Math.abs(b.y - boxes[0].y) < 1 && Math.abs(b.height - boxes[0].height) < 1), `one row, one height: ${JSON.stringify(boxes)}`);
+  h.expect(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x, "«Звонок · Письмо · SMS»");
+
+  // a call: the web dialer is `location = tel:` — caught by the Navigation API; «Нет» records nothing
+  const watchDialer = () => p.evaluate(() => { window.__dialed = []; window.navigation.addEventListener("navigate", (e) => { if (e.destination.url.startsWith("tel:")) window.__dialed.push(e.destination.url); }); });
+  await watchDialer();
+  await vis("remind-queue-call").click();
+  await vis("remind-queue-ask").waitFor({ timeout: 8000 });
+  const tel = await p.evaluate(() => window.__dialed);
+  h.expect(tel.length === 1 && /^tel:\+?\d+$/.test(tel[0]), `the dialer: ${tel[0]}`);
+  h.expect((await sheet().innerText()).includes("Дозвонились?"), "the question of a call");
+  await h.shot("ask-call");
+  await vis("remind-queue-no").click();
+  await vis("remind-queue-pick").waitFor({ timeout: 8000 });
+  h.expect((await vis("remind-queue-who").innerText()).includes(a.number), "«Нет» — the same invoice");
+  h.expect((await recorded()) === 0, "«Нет» records nothing");
 
   await openWindows("fail");
   await vis("remind-queue-sms").click();
@@ -64,6 +85,7 @@ exports.run = async (h) => {
   h.expect((await recorded()) === 0, "nothing recorded");
 
   await openWindows("ok");
+  await p.evaluate(() => (window.__opened = []));
   await vis("remind-queue-sms").click();
   await vis("remind-queue-ask").waitFor({ timeout: 8000 });
   const sms = await windows();
@@ -84,6 +106,7 @@ exports.run = async (h) => {
   h.expect((await sheet().innerText()).includes("Напоминание 2 из 2"), "the numbering does not move");
   h.expect((await vis("remind-queue-who").innerText()).includes(b.number), "the next invoice");
   h.expect((await p.getByTestId("remind-queue-sms").count()) === 0, "no phone — no SMS");
+  h.expect((await p.getByTestId("remind-queue-call").count()) === 0, "no phone — no call");
 
   // «✕»: the confirmed one stays, the other is not recorded
   await vis("sheet-close").click();
@@ -97,7 +120,7 @@ exports.run = async (h) => {
   await vis("remind-queue-email").click();
   await vis("remind-queue-yes").click();
   await gone("remind-queue-ask");
-  await h.expectText(/Отмечено отправленными: 1/, "the toast counts");
+  await h.expectText(/Напомнили: 1/, "the toast counts");
   await saved(2);
   const mail = (await windows()).at(-1);
   h.expect(/^mailto:/.test(mail), `mail opened: ${mail?.slice(0, 80)}`);
@@ -111,4 +134,25 @@ exports.run = async (h) => {
   await vis("remind-queue-skip").click();
   await gone("remind-queue-pick");
   h.expect((await recorded()) === 2, "skipping records nothing");
+
+  // only a phone: «Звонок» and «SMS»; «Да» after the call — a `call` reminder of this invoice in the client's feed
+  const phoneOnly = await p.evaluate((id) => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    const c = raw.db.customers.find((x) => x.id === raw.db.invoices.find((i) => i.id === id).customerId);
+    c.email = "";
+    for (const person of c.people ?? []) person.emails = [];
+    return raw;
+  }, a.id);
+  await h.seed("octo.db.v5", phoneOnly);
+  await h.go("/invoice");
+  await openWindows("ok");
+  await start();
+  await vis("remind-queue-call").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("remind-queue-sms").count()) > 0, "«SMS»");
+  h.expect((await p.getByTestId("remind-queue-email").count()) === 0, "no email — no «Письмо»");
+  await vis("remind-queue-call").click();
+  await vis("remind-queue-yes").click();
+  await saved(3);
+  const call = (await reminders()).filter((x) => x.meta.invoiceId === a.id && x.kind === "call");
+  h.expect(call.length === 1 && call[0].direction === "out" && call[0].subjectType === "customer", `recorded as a call: ${JSON.stringify(call)}`);
 };
