@@ -10,6 +10,7 @@
  * trial draws but saves nothing, and says so before the work starts (§6, founder О2). Delete → «Отменить» 5 s (rule 5).
  */
 import { canvasUnsaved, unsentAfter } from "./unsent";
+import { holdsBack } from "./holdsBack";
 import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue } from "react";
@@ -1997,7 +1998,10 @@ function DrawCanvas() {
   const money$ = canSeeClientMoney(store.role);
   const focused = useIsFocused();
   const linkedNow = !!(m && (inStore?.leadId ?? m.leadId ?? inStore?.propertyId ?? m.propertyId));
-  const lift = usePreventRemove(Platform.OS !== "web" && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ repeat }) => void leaveBy(repeat));
+  const lift = usePreventRemove(holdsBack() && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ repeat }) => void leaveBy(repeat));
+  // one pass per way out (#5478): the router goes back a moment later (its queue), so `exiting` stays set till the screen has left — cleared
+  // at once it held the screen again before the router came, and «‹» went round for ever: the write, the estimate, the same «back», held again
+  useEffect(() => { if (!focused) setExiting(null); }, [focused]);
   const match = useLeadMatch();
   /** the estimate of the written drawing, then its editor; a refusal is said and the person stays on the canvas */
   const makeNow = (id: string, answer?: LeadClientAnswer) => {
@@ -2016,7 +2020,6 @@ function DrawCanvas() {
     if (!exiting) return;
     const go = () => {
       leaving.current = false;
-      setExiting(null);
       exiting.go();
     };
     const row = m ? measurementOf(gutterData(store.db), m.id) : null;
