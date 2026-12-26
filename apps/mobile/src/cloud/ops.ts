@@ -174,6 +174,8 @@ export type Op =
        *  (40001 row_version_conflict), never written over. Absent: a new estimate, or an older build's op — only over
        *  what this person wrote last (#5249) */
       base?: EstimateBase;
+      /** #5461: the app's own save (a draft counted again), nobody pressed: refused — no card, what the server has stays (outboxRejected) */
+      auto?: true;
       customerId: string;
       propertyId: string;
       /** #5245: the client and the address the estimate had on this phone when the editor opened. The same as above — the person did not change
@@ -1945,12 +1947,14 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // the connection dropped after the insert: «try later», never «not visible» (that would drop the estimate, review #244)
   const now = async () => (await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id").eq("id", op.id).maybeSingle())).data;
   // #5245: an estimate the phone had before is looked for first — an insert that names the client its lead has left is refused (t02_left_client)
-  let est = op.clientFrom ? await now() : null;
-  if (!est) {
+  let est = op.clientFrom || op.auto ? await now() : null;
+  if (!est && !op.auto) {
     await make();
     est = await now();
   }
   if (!est) throw new PermanentError("estimate is not visible");
+  // #5461: the app's own recount waited in the queue while the draft was sent or signed (from another phone too): nothing is written
+  if (op.auto && est.status !== "draft") throw new PermanentError("the estimate is not a draft any more", 409, "40001", "row_version_conflict");
   // #2643: the client / property chosen for a draft after its first sync (the insert above leaves an existing row as it
   // is). Only for the server's draft as it was read here — a sent / viewed one keeps its client (#2406, #2630), also when
   // this save turns it back into a draft below. Written after the version (end of this function).
