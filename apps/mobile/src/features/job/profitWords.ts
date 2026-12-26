@@ -48,7 +48,7 @@ export function partWords(x: CostPart, p: JobMoney, t: Tr, money: Money): { labe
   };
 }
 
-/** «Не знаем себестоимость: Plumbing hookup (1 из 4). Прибыль будет меньше показанной.»; null — every cost is known */
+/** «Не знаем себестоимость: Plumbing hookup (1 из 4). Прибыль может быть меньше показанной.»; null — every cost is known */
 export function missingWords(p: JobProfit, t: Tr): string | null {
   const list = (gaps: JobProfit["missing"]) => {
     const names = gaps.map((x) => x.name || "—");
@@ -58,9 +58,10 @@ export function missingWords(p: JobProfit, t: Tr): string | null {
   const added = p.missing.filter((x) => !x.removed);
   const off = p.missing.filter((x) => x.removed);
   const out = [
+    ...(p.open ? [t("jc5475.missingJob")] : []),
     ...(added.length ? [t("jc5475.missing", { names: list(added), k: added.length, n: p.counted })] : []),
     ...(off.length ? [t("jc5475.missingOff", { names: list(off) })] : []),
-    ...(p.sure === "atMost" ? [t("jc5475.willBeLess")] : p.sure === "atLeast" ? [t("jc5475.mayBeMore")] : []),
+    ...(p.sure === "atMost" ? [t("jc5475.mayBeLess")] : p.sure === "atLeast" ? [t("jc5475.mayBeMore")] : []),
   ];
   return out.length ? out.join(" ") : null;
 }

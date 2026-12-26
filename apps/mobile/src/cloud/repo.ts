@@ -247,6 +247,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
       // #5475: what it is of and its kind of cost — the server keeps them in the document; lost here, the job's profit was wrong after a reload
       ...coItemOf(l.item),
       ...(l.group === "material" || l.group === "labor" || l.group === "service" ? { group: l.group } : {}),
+      ...(l.out === true ? { out: true as const } : {}),
     })),
     amountCents: n(r.amount_cents), taxCents: n(r.tax_cents),
     status: (["draft", "sent", "approved", "declined"].includes(s(r.status)) ? s(r.status) : "draft") as ChangeOrder["status"],

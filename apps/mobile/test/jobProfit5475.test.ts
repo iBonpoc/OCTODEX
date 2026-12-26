@@ -118,11 +118,17 @@ describe("change orders", () => {
   it("a draft and a declined one do not count", () => {
     expect(of({ changeOrders: [{ ...more, status: "draft" }, { ...more, id: "z", status: "declined" }] }).costCents).toBe(600000);
   });
-  it("no estimate: the cost of an approved change order still counts (red before: $11,000 · 100%)", () => {
+  it("no estimate: a change order's cost counts, but what the job itself costs is not known — «не больше», no % (red before: exact · 94.5%)", () => {
     const p = of({ doc: null, changeOrders: [{ ...more, lines: [{ ...more.lines[0]!, quantity: "1", unitPriceCents: 100000, unitCostCents: 60000 }], amountCents: 100000, taxCents: 0 }] });
-    expect([p.revenueCents, p.costCents, p.profitCents, p.estimated]).toEqual([1100000, 60000, 1040000, false]);
+    expect([p.revenueCents, p.costCents, p.profitCents, p.estimated, p.sure, p.marginPct]).toEqual([1100000, 60000, 1040000, false, "atMost", null]);
+    expect([profitWords(p, t, usd), costWords(p, t, usd)]).toEqual(["не больше $10400", "не меньше $600"]);
+    expect(missingWords(p, t)).toBe("Сметы нет, поэтому не знаем, во что обходится сама работа. Прибыль может быть меньше показанной.");
     expect([fromWords(p, t), partWords(p.parts[0]!, p, t, usd).label]).toEqual(["по изменениям заказа", "Материалы"]);
     expect(ruleWords(p, t)).toMatch(/^Это расходы из одобренных изменений\./);
+  });
+  it("no estimate, work taken off: «не больше» too (red before: «не меньше»)", () => {
+    const p = of({ doc: null, changeOrders: [{ ...CO([typed({ name: "Old faucet", unitPriceCents: 10000 }, true)]), amountCents: -10000, taxCents: 0 }] });
+    expect([profitWords(p, t, usd), costWords(p, t, usd), p.marginPct, p.missing]).toEqual(["не больше $9900", "не меньше $0", null, []]);
   });
 });
 
@@ -174,6 +180,12 @@ describe("«Убрать из работ»: the line's cost goes with it", () =>
     expect(sure({ name: "Custom vanity", unitPriceCents: 200000 }, VANITY, { ...VANITY, id: "v2", unitCostCents: 90000 })).toEqual(no);
     expect(sure({ name: "Custom vanity", quantity: "2", unitPriceCents: 200000 }, VANITY)).toEqual(no);
   });
+  both("taken off with no price: it is taken off, not added (red before: «не больше», one more line)", (as) => {
+    const free = (name: string, quantity = "1") => of({ doc: doc(VANITY), changeOrders: [as(CO([typed({ name, quantity, unitPriceCents: 0 }, true)]))] });
+    expect(free("Custom vanity")).toMatchObject({ costCents: 600000, profitCents: 600000, sure: "exact", counted: 3 });
+    expect(free("Something else")).toMatchObject({ costCents: 720000, sure: "atLeast", counted: 4 });
+    expect(free("Custom vanity", "0.5").sure).toBe("atLeast");
+  });
   it("the words turn round: «не меньше»", () => {
     const p = of({ changeOrders: [CO([typed({ name: "Sorry for the delay", unitPriceCents: 10000 }, true)])] });
     expect([profitWords(p, t, usd), costWords(p, t, usd)]).toEqual(["не меньше $3900", "не больше $6000"]);
@@ -212,7 +224,7 @@ describe("a cost nobody wrote is said, never $0", () => {
     const p = of({ doc: { options: [O(lines)], settings: S() } });
     expect([p.profitCents, p.marginPct, p.counted, p.missing.map((x) => x.name)]).toEqual([500000, null, 4, ["Railing"]]);
     expect([profitWords(p, t, usd), costWords(p, t, usd)]).toEqual(["не больше $5000", "не меньше $6000"]);
-    expect(missingWords(p, t)).toBe("Не знаем себестоимость: Railing (1 из 4). Прибыль будет меньше показанной.");
+    expect(missingWords(p, t)).toBe("Не знаем себестоимость: Railing (1 из 4). Прибыль может быть меньше показанной.");
   });
   it("a sample SELLING price does not cancel a cost a person wrote (red before)", () => {
     const source = { module: "gutters", key: "k", priceCents: 600000, testPrice: true as const };

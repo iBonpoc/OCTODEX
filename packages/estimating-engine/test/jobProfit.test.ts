@@ -69,6 +69,10 @@ describe("jobProfitOf — the estimate and the receipts are one purchase", () =>
     const sure = (missing: CostPlan["missing"]) => jobProfitOf(1000000, plan({ missing }), spent()).sure;
     expect([sure([]), sure([a]), sure([off]), sure([a, off])]).toEqual(["exact", "atMost", "atLeast", "about"]);
   });
+  it("the job itself has no known cost: never exact, never «not less», no margin", () => {
+    const off = { id: "b", name: "B", removed: true as const };
+    for (const missing of [[], [off]]) expect(jobProfitOf(1000000, plan({ missing, open: true }), spent())).toMatchObject({ sure: "atMost", marginPct: null, open: true });
+  });
   it("a loss; no price — no margin", () => {
     expect(jobProfitOf(500000, plan(), spent())).toMatchObject({ profitCents: -100000, marginPct: "-20.0" });
     expect(jobProfitOf(0, plan(), spent()).marginPct).toBeNull();

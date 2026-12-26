@@ -8116,7 +8116,8 @@ export const es: Dict = {
   "jc5475.ruleChanges": "Son los gastos de las órdenes de cambio aprobadas. Los recibos los reemplazan solo si salió más caro.",
   "jc5475.ruleExtra": "La gasolina y las herramientas se suman.",
   "jc5475.missingOff": "No sabemos cuánto gasto se quitó con: {names}.",
-  "jc5475.willBeLess": "La ganancia será menor que la mostrada.",
+  "jc5475.mayBeLess": "La ganancia puede ser menor que la mostrada.",
+  "jc5475.missingJob": "No hay presupuesto, así que no sabemos cuánto cuesta el trabajo en sí.",
   "jc5475.mayBeMore": "La ganancia puede ser mayor que la mostrada.",
   "jc5475.sum": "{price} {v} − costos {c}.",
 };

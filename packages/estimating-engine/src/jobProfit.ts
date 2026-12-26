@@ -34,6 +34,8 @@ export interface CostPlan {
   /** the lines that count, and those of them whose cost is not known (they are in no sum: never a silent $0) */
   counted: number;
   missing: CostGap[];
+  /** the job has no estimate, only change orders: what the job itself costs is not known, whatever is known of them */
+  open?: true;
 }
 export interface CostGap {
   id: string;
@@ -105,6 +107,8 @@ export interface JobProfit {
   planned: boolean;
   counted: number;
   missing: CostGap[];
+  /** what the job itself costs is not known (`CostPlan.open`) */
+  open: boolean;
   /** nothing at all is known of the costs: no line's cost and no expense — a profit would be the whole price */
   blank: boolean;
 }
@@ -143,12 +147,13 @@ export function jobProfitOf(revenueCents: number, plan: CostPlan | null, spent: 
     revenueCents,
     costCents,
     profitCents: revenueCents - costCents,
-    sure: !missing.length ? "exact" : added === missing.length ? "atMost" : added ? "about" : "atLeast",
-    marginPct: missing.length ? null : marginPctOf(revenueCents, costCents),
+    sure: plan?.open ? "atMost" : !missing.length ? "exact" : added === missing.length ? "atMost" : added ? "about" : "atLeast",
+    marginPct: missing.length || plan?.open ? null : marginPctOf(revenueCents, costCents),
     parts: parts.filter((p) => p.cents !== 0),
     planned: !!plan,
     counted: plan?.counted ?? 0,
     missing,
+    open: !!plan?.open,
     blank: added > 0 && known === 0 && spent.material === 0 && spent.service === 0 && spent.extra === 0,
   };
 }

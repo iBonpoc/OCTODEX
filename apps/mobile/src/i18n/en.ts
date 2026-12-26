@@ -8116,7 +8116,8 @@ export const en: Dict = {
   "jc5475.ruleChanges": "These are the costs from approved change orders. Receipts replace them only if it came out higher.",
   "jc5475.ruleExtra": "Fuel and tools are added.",
   "jc5475.missingOff": "We don’t know how much cost went away with: {names}.",
-  "jc5475.willBeLess": "The profit will be lower than shown.",
+  "jc5475.mayBeLess": "The profit may be lower than shown.",
+  "jc5475.missingJob": "There is no estimate, so we don’t know what the job itself costs.",
   "jc5475.mayBeMore": "The profit may be higher than shown.",
   "jc5475.sum": "{price} {v} − costs {c}.",
 };

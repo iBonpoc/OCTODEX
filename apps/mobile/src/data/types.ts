@@ -1260,6 +1260,8 @@ export interface ChangeOrderLine {
   item?: { id: ID; unit: string; out?: true };
   /** #5475: what kind of cost it is — the same three as an estimate's lines. Absent in old data. Never on the client's page (as `item`) */
   group?: LineGroup;
+  /** #5475: made by «Убрать из работ» — with no price ($0) nothing else tells it from an added line. Never on the client's page */
+  out?: true;
 }
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
 

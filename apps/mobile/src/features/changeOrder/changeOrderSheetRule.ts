@@ -72,9 +72,10 @@ export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean, remove =
   id: l.id,
   name: l.name.trim(),
   quantity: String(l.quantity).trim(),
-  unitPriceCents: remove ? -Math.abs(l.unitPriceCents) : l.unitPriceCents,
+  unitPriceCents: remove ? -Math.abs(l.unitPriceCents) || 0 : l.unitPriceCents,
   taxable: true,
   group: l.group,
+  ...(remove ? { out: true as const } : {}),
   ...(l.optional ? { isOptional: true, selected: !!l.selected } : {}),
   ...(costsVisible && l.unitCostCents !== undefined ? { unitCostCents: l.unitCostCents } : {}),
   // #5318: what the job needs more of, or less

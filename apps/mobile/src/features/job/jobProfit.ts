@@ -69,7 +69,7 @@ const units = (q: PlanLine["quantity"]): number | null => {
  * «Убрать из работ» (#5475): the sheet writes a name, a quantity and a minus price — which line of the job it is has to be found. The same
  * price-list item in the same unit; else the same name, when the price tells how much of the line goes: the same price of a unit — that
  * quantity; the same sum — the whole line. Not one answer (no such line, more than there is, lines of different costs, another sum: it may
- * be a discount) — false: what goes with it is not known. The line loses the quantity, so its own cost goes, known or not.
+ * be a discount; no price at all — only the very quantity of the one line of that name) — false: what goes with it is not known. The line loses the quantity, so its own cost goes, known or not.
  */
 function takeOff(work: WorkLine[], l: ChangeOrderLine): boolean {
   const q = units(l.quantity);
@@ -80,6 +80,11 @@ function takeOff(work: WorkLine[], l: ChangeOrderLine): boolean {
   const byItem = l.item ? there.filter((x) => x.itemId === l.item!.id && x.unit === l.item!.unit) : [];
   const named = byItem.length ? byItem : there.filter((x) => nameKey(x.name) === nameKey(l.name));
   const rated = byItem.length ? byItem : named.filter((x) => x.unitPriceCents === price && (!l.unit || !x.unit || l.unit === x.unit));
+  if (!byItem.length && price === 0) {
+    if (named.length !== 1 || left(named[0]!) !== q) return false;
+    named[0]!.quantity = "0";
+    return true;
+  }
   const costs = new Set(rated.map((x) => `${x.group} ${x.sample ? "" : x.unitCostCents}`));
   if (costs.size === 1 && rated.reduce((s, x) => s + left(x), 0) >= q) {
     let rest = q;
@@ -102,7 +107,7 @@ function workLines(d: D, job: Job): PlanLine[] | null {
   const changes = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved").flatMap((c) => c.lines);
   if (!signed && !changes.length) return null;
   const work = signed ?? [];
-  const minus = (l: ChangeOrderLine) => !!l.item?.out || l.unitPriceCents < 0;
+  const minus = (l: ChangeOrderLine) => !!l.out || !!l.item?.out || l.unitPriceCents < 0;
   for (const l of changes.filter((x) => !minus(x)))
     work.push({
       id: l.id,
@@ -115,13 +120,15 @@ function workLines(d: D, job: Job): PlanLine[] | null {
       ...(l.isOptional ? { optional: true, selected: !!l.selected } : {}),
     });
   const lost = changes.filter((l) => minus(l) && (!l.isOptional || l.selected) && !takeOff(work, l));
+  // no estimate: what was taken off was never counted, and the job's own cost is not known anyway (jobPlan `open`)
+  if (!signed) return work;
   return [...work, ...lost.map((l): PlanLine => ({ id: l.id, name: l.name, group: "service", quantity: l.quantity, unitPriceCents: l.unitPriceCents, removed: true }))];
 }
 
 /** the costs a job starts with; null — they are only what is written down */
 export function jobPlan(d: D, job: Job): CostPlan | null {
   const lines = workLines(d, job);
-  return lines && costPlan(lines);
+  return lines && { ...costPlan(lines), ...(signedLines(d, job) ? {} : { open: true as const }) };
 }
 
 /** the engine's figures and what the card says of them */
