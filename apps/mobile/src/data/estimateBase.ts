@@ -6,7 +6,7 @@
  * network would refuse the person's own edits. Pure: test/estimateBase.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import type { DB, EstimateBase } from "./types";
+import type { DB, Estimate, EstimateBase } from "./types";
 import { isStaleVersion } from "./estimateClient";
 import type { OwnedItem, Owner } from "./outboxOwner";
 
@@ -31,6 +31,10 @@ export function rebaseEstimateSaves(items: readonly OwnedItem[], who: Owner | nu
   });
   return changed ? next : (items as OwnedItem[]);
 }
+
+/** #5381: the server's version the client signs on this phone; made here and never read back, or its lines were refused — not known */
+export const versionSeen = (e: Pick<Estimate, "serverVersion"> | undefined): { versionId?: string } =>
+  e?.serverVersion && !isStaleVersion(e) ? { versionId: e.serverVersion.versionId } : {};
 
 /** the estimate on the phone knows the server's version now; the same db when nothing changes */
 export function withEstimateBase(d: DB, estimateId: string, base: EstimateBase): DB {
