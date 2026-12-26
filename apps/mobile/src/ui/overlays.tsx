@@ -1374,6 +1374,8 @@ function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem }
     x.value = withTiming(to, { duration: exitDuration(Math.abs(to - x.value), vx / 1000, motion.durFast, motion.durBase, motion.durBase), easing: Easing.bezier(...motion.easeOut) }, after);
   };
   const back = () => {
+    // the click of a mouse drag comes in the same tick: after it «Вернуть» is a press again (a screen reader starts no touch)
+    setTimeout(() => (dragged.current = false), 0);
     x.value = reduce ? withTiming(0, { duration: motion.durFast, reduceMotion: ReduceMotion.Never }) : withSpring(0, motion.spring);
   };
   const pan = usePanGesture({
