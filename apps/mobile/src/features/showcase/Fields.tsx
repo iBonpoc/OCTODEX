@@ -99,7 +99,7 @@ export function FieldsSection() {
           {t("ds.fields.requiredHint")}
         </T>
         <TextField type="name" float required value={fName} onChangeText={setFName} label={t("ds.fields.floatName")} testID="showcase-required-name" />
-        <TextField type="name" required value={fName} onChangeText={setFName} placeholder={t("ds.fields.floatName")} testID="showcase-required-bare" />
+        <TextField type="name" required value={fName} onChangeText={setFName} placeholder={t("ds.fields.floatExample")} testID="showcase-required-bare" />
         <SelectField<"a"> required label={t("ds.select.unit")} value={null} items={[{ key: "a", label: "ft" }]} onChange={() => {}} testID="showcase-required-select" />
         <TextField type="phone" float value={fPhone} onChangeText={setFPhone} label={t("ds.fields.floatPhone")} />
         <FieldHint text={oneOfHint(t("form.oneOf.reach"), fPhone)} testID="showcase-required-hint" />

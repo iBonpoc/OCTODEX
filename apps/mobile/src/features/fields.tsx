@@ -197,7 +197,7 @@ export function MoneyField({ zeroEmpty, cents, onChange, placeholder, big, label
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (zeroEmpty ? "" : "0")} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
+      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (zeroEmpty || float ? "" : "0")} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );
@@ -209,7 +209,7 @@ export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, 
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (float ? "" : "0")} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );

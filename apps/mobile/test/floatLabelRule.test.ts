@@ -13,8 +13,21 @@ describe("floatLabelRule", () => {
     expect(labelUp({ focused: false, hasValue: false, hasAffix: true })).toBe(true);
   });
 
-  it("the example never shows — only the label (founder 02.12: «Email»; #3429: an example read as a value)", () => {
-    for (const focused of [false, true]) for (const hasValue of [false, true]) expect(showExample({ focused, hasValue })).toBe(false);
+  it("the example shows only in a focused empty field — at rest the label alone (founder 26.12, #5481; #3429)", () => {
+    const at = (focused: boolean, hasValue: boolean, hasAffix = false) => showExample({ focused, hasValue, hasAffix }, "(555) 555-0100", "Телефон");
+    expect(at(true, false)).toBe(true);
+    expect(at(true, false, true)).toBe(true);
+    expect(at(false, false)).toBe(false);
+    expect(at(false, false, true)).toBe(false); // «$»: the label is up, the example still waits for the focus
+    expect(at(true, true)).toBe(false);
+    expect(at(false, true)).toBe(false);
+  });
+
+  it("an example that only repeats the label, or none, is not shown", () => {
+    const s = { focused: true, hasValue: false };
+    expect(showExample(s, "Название", "название ")).toBe(false);
+    expect(showExample(s, undefined, "Название")).toBe(false);
+    expect(showExample(s, "", "Название")).toBe(false);
   });
 
   it("the field keeps its height (founder: «делаем 44»): the raised label sits on the frame's top line, centred on it", () => {

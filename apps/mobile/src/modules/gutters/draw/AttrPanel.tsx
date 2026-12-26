@@ -623,7 +623,7 @@ function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (
     <View style={{ gap: space[1] }}>
       <View testID="attr-ds-length" style={{ gap: space[1] }}>
         <TextField
-          type="number" value={text} suffix="ft" placeholder={auto} label={name} float
+          type="number" value={text} suffix="ft" label={name} float
           // an empty height is the storey's own — said under the field (the example inside a field with a label never shows)
           hint={text ? undefined : auto}
           onChangeText={(v) => {

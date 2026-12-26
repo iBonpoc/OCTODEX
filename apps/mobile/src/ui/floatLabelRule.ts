@@ -8,17 +8,19 @@ import { component } from "@octo/design-tokens";
 
 export type FloatState = { focused: boolean; hasValue: boolean; hasAffix?: boolean };
 
-/** #5481, the founder's question 35 («подпись всегда на рамке, в пустом поле внутри ничего»): off until his «yes» — then this one line */
-export const LABEL_ALWAYS_UP: boolean = false;
-
 /** the label is up when the field has the focus, holds a value (typed, pasted, autofilled) or shows a unit «$» / «%» */
-export const labelUp = (s: FloatState): boolean => LABEL_ALWAYS_UP || s.focused || s.hasValue || !!s.hasAffix;
+export const labelUp = (s: FloatState): boolean => s.focused || s.hasValue || !!s.hasAffix;
 
 /**
- * The example (the placeholder) never shows in a field with a floating label: the label already says what to type, and a grey
- * example read as a value typed in (#3429). Founder 02.12, asked «убрать пример совсем или „например: …“?» — «Email» (only the label).
+ * The example (the placeholder) of a field with a floating label shows only while the field is empty AND has the focus — the label has
+ * moved onto the frame and the example says what to type (founder 26.12, #5481: «пусть переезжает… мы в текстовом поле тогда сможем
+ * сделать больше описания, что туда вписать»). Without the focus an empty field holds its label only, a «$» / «%» field too: a grey
+ * example at rest reads as a value typed in (#3429). An example that only repeats the label is not shown.
  */
-export const showExample = (_s: FloatState): boolean => false;
+export const showExample = (s: FloatState, example?: string, label?: string): boolean => {
+  const same = (x?: string) => (x ?? "").trim().toLocaleLowerCase();
+  return s.focused && !s.hasValue && !!same(example) && same(example) !== same(label);
+};
 
 /** the label's top at rest: one line centred in a one-line field, the first line's place in a multi-line one */
 export function restTop(height: number, line: number, multi: boolean, padTop: number): number {

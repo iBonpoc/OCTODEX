@@ -845,7 +845,7 @@ export function TextField({
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
   /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
-   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
+   *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
@@ -948,6 +948,14 @@ export function TextField({
       { scale: 1 + (upPose.scale - 1) * lift.value },
     ],
   }));
+  // the example comes after the label has left its place, never over it (at once where nothing moves: «$» / «%», reduced motion)
+  const [exampleOn, setExampleOn] = useState(false);
+  const still = reduce || !!prefix || !!suffix;
+  useEffect(() => {
+    if (!focused) return setExampleOn(false);
+    const id = setTimeout(() => setExampleOn(true), still ? 0 : motion.durFast);
+    return () => clearTimeout(id);
+  }, [focused, still]);
   const focusFrame = isFloat && focused && !toned;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
@@ -1062,11 +1070,9 @@ export function TextField({
           onChangeText(nv);
         }}
         placeholder={placeholder}
-        // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
-        // the attribute stays, so the field is still found by it
-        // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
-        // «(555) 555-0100» at rest read as filled in)
-        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
+        // #5481: with a floating label the example is seen only in a focused empty field (`showExample`); the attribute stays, so the
+        // field is still found by it
+        placeholderTextColor={isFloat && !(exampleOn && showExample(fState, placeholder, label)) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
