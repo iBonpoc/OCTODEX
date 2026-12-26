@@ -123,6 +123,15 @@ exports.run = async (h) => {
     const said = (await cap.innerText()).replace(/\s+/g, " ").trim();
     h.expect(said === `Итого · налог ${TAX}`, `${what}: the bar's caption holds «Итого · налог ${TAX}» (${said})`);
     h.expect((await sum.innerText()).trim() === SUM, `${what}: the bar's sum ${SUM}`);
+    // #5381: by sizes, not by words (`innerText` reads a hidden piece too) — the tax stands in its one-line box whole or not at all
+    const tax = await cap.evaluate((box, t) => {
+      const leaf = [...box.querySelectorAll("*")].find((e) => e.childElementCount === 0 && (e.textContent || "").includes(t));
+      const [b, r] = [box.getBoundingClientRect(), leaf.getBoundingClientRect()];
+      const whole = r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= b.left - 1 && r.right <= b.right + 1 && leaf.scrollWidth <= leaf.clientWidth + 1;
+      const gone = r.top >= b.bottom - 1;
+      return { whole, gone, said: `tax ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)} in ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}` };
+    }, TAX);
+    h.expect(tax.whole !== tax.gone, `${what}: the tax is seen whole or not at all (${tax.said})`);
     // the bar measures its words in its first frames, then stands (one row or two): wait until it stands (≤ 3 s), then check
     const geo = async () => [await cap.boundingBox(), await sum.boundingBox(), await box('[data-testid="ue-save"]'), await box('[data-testid="est-bar-send"]'), await box('[data-testid="ue-save-bar"]')];
     await p.waitForFunction(() => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Re
 import { ActivityIndicator, View } from "react-native";
 import { component, motion, radius, rhythm, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button, IconButton } from "./controls";
+import { Button } from "./controls";
 import { Icon, Press, T } from "./primitives";
 import { barReasonShown, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed } from "./mainStepRules";
 import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
@@ -62,18 +62,18 @@ export function MainStep({
   loading?: boolean;
   /** what the reason reads once a loading step took longer than `actionTimeoutMs` («Не получилось») */
   failedLabel?: string;
-  /** #5381: «＋ Добавить» — on the right of «Итого», drawn whether the total is folded or not (without a total — first in the row);
+  /** #5381: «＋ Добавить» — on the right of «Итого», only in the bar with a total (without one — not drawn);
    *  `anchor` — the screen measures it to open its menu there */
   add?: { label: string; a11y: string; onPress: () => void; testID?: string; anchor?: RefObject<ComponentRef<typeof View> | null> };
   /** #2381 (founder 21.11: «внизу „Готово“. И „Отменить“»): a quiet way back BEFORE the main button in the bar with the total —
    *  `ghost` by its words («Отменить»); the total keeps its place on the left. Only when there is something to take back.
    *  #2935 (founder 27.11, «как у Джобер»): with `outline` it is the second step beside the main one — «Готово» (`secondary`) by «Отправить» */
   aside?: MainAction | null;
-  /** #2935: the bar's own ids (`<base>-bar`, `<base>-total-folded`, `<base>-reason`) when the main one changes but the bar stays the
+  /** #2935: the bar's own ids (`<base>-bar`, `<base>-reason`) when the main one changes but the bar stays the
    *  same place (the estimate: «Отправить» became the main one, the bar is still `ue-save-bar`); default — `main.testID` */
   testIDBase?: string;
   /** #5146: one line that stands over the step inside the pinned bar («Нет цены: N · поставить») — the bar grows upward, so nothing
-   *  on the page moves when it goes; it stays when the total folds */
+   *  on the page moves when it goes */
   above?: ReactNode;
 }) {
   const { c } = useTheme();
@@ -160,15 +160,6 @@ export function MainStep({
           {above}
           {reason}
           <View style={{ flexDirection: "row", alignItems: "stretch", gap: space[2] }}>
-            {/* #5381 (e2e 5051): three in a row (the 360 column from 820 has no «Итого» in the bar) leave the two buttons no room for
-                their words — they broke mid-word, the bar grew and jumped from under a double press; there «＋» is its sign alone */}
-            {add && other ? (
-              <View ref={add.anchor} collapsable={false} style={{ justifyContent: "center" }}>
-                <IconButton testID={add.testID} icon="plus" label={add.a11y} onPress={add.onPress} />
-              </View>
-            ) : addButton ? (
-              <View style={{ justifyContent: "center" }}>{addButton}</View>
-            ) : null}
             {other ? (
               <View style={{ flex: 2, minWidth: 0 }}>
                 {/* on the bar's own `surf2` a `secondary` would vanish: the second one is outlined; a quiet way back («Отменить») stays `ghost` */}

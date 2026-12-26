@@ -990,6 +990,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     lineAsked.current = true;
     if (signed || !docOrder.includes(params.line)) return;
     setOpenId(params.line);
+    workSec.current = layoutOpt.lines.find((x) => x.id === params.line)?.sectionId; // as `openRow`
     setRevealRow((r) => ({ id: params.line!, n: r.n + 1 }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1535,7 +1536,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
-  const addBtn = signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
+  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
   const addItems = (into?: string): MenuItem<"new" | "catalog" | "section" | "template">[] => [
     { key: "new", label: into ? t("e4590.newIn", { name: into }) : t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
     { key: "catalog", label: into ? t("e4590.catalogIn", { name: into }) : t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
@@ -1596,9 +1597,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const sec = sectionId ? layoutOpt.sections?.find((x) => x.id === sectionId) : undefined;
     const name = sec ? secTitle(sec) : "";
     // #5381 (rule 34): with the bar's «＋ Добавить» the four tiles are gone from under the list; the quiet pair of a group (#4590)
-    // stays only where it chooses the group (two or more take a line). The template editor has no bar and keeps the four
-    if (!tplEdit && !choosesGroup) return null;
-    if (last && tplEdit) {
+    // stays only where it chooses the group (two or more take a line). No bar (from 820, the template editor) — the four stay, right
+    // under the lines: the column of the totals ends below the screen
+    const tiles = (tplEdit || !barShown) && !signed;
+    if (!tiles && !choosesGroup) return null;
+    if (last && tiles) {
       return (
         <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: space[3] }}>
           {addRowFour({
