@@ -1288,6 +1288,8 @@ export interface CreditNote {
   status: CreditNoteStatus;
   createdAt: string;
 }
+/** #5205: one refund off a payment; `method` — how it went back (public.refunds.method), absent when it was not written down */
+export type RefundDay = { at: string; cents: number; onWay: boolean; method?: PaymentMethod };
 /** #5161: one refund of a credit note (public.refunds, pending or succeeded); `sent` — the payment it goes back by was taken by Stripe */
 export interface CreditRefund {
   id: ID;
@@ -1372,6 +1374,10 @@ export interface Payment {
   feeCents?: number;
   /** refunds on their way that are not in refundedCents yet (as app.refund_available): not refundable twice (spec 35 §4г) */
   refundPendingCents?: number;
+  /** #5205: of refundedCents — Stripe took it, the bank has not settled it (the client's page says the same: refund_on_way) */
+  refundOnWayCents?: number;
+  /** #5205: the refunds off this payment by their day, oldest first; one made before they had rows of their own is not here. For the paper */
+  refunds?: RefundDay[];
   /** #5406: the bank holds the money (open) or took it back (lost; payments.dispute_status): it is not refunded and pays nothing else */
   disputed?: "open" | "lost";
   /** a refund of it is still «pending», or went less than 30 days ago (the bank may send it back): an advance is not applied
@@ -1593,6 +1599,9 @@ export interface DB {
   pendingPayments?: PendingPayment[];
   /** the clients' advances (payments without an invoice, spec 35 §4г) — filled by the cloud load; absent in old saved data */
   advances?: Advance[];
+  /** #5205: payments of invoices given back in full (amountCents 0, refundedCents — all of it) — for the invoice's paper only («came, went
+   *  back»), never in `payments` and never in a sum; filled by the cloud load, absent in old saved data */
+  refundedPayments?: Payment[];
   /** employees' saved signatures (wave E2a); absent in old saved data */
   memberSignatures?: MemberSignature[];
   /** spec 33 П21: each add-on module's own data by module key (its shape is the module's: ModuleDef.load reads it,
