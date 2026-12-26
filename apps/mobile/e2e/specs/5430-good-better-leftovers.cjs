@@ -26,7 +26,7 @@ exports.run = async (h) => {
   const onVariant = (name) => p.waitForFunction((n) => [...document.querySelectorAll('[data-testid="est-items-head"]')].some((e) => e.offsetParent && e.textContent.includes(`· ${n}`)), name, { timeout: 5000 }).then(() => true, () => false);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter 6 in", 100);
   await line.addCustom(h, "Downspout", 10);
 
@@ -40,7 +40,7 @@ exports.run = async (h) => {
 
   // Good, Better (dearer), Best (a copy of Better)
   await h.go(`/estimate/new?id=${id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
   await price(0, "150");

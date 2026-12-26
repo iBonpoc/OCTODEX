@@ -18,7 +18,7 @@ exports.run = async (h) => {
   const phone = h.layout.width < 820;
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Haul-away (тестовые)", 0);
   await line.addCustom(h, "Hangers (тестовые)", 25);
   await line.addCustom(h, "Second free (тестовые)", 0);

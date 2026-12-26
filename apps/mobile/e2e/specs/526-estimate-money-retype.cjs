@@ -17,8 +17,8 @@ exports.run = async (h) => {
       );
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await vis('[data-testid="est-add-new"]').waitFor({ timeout: 8000 });
-  await vis('[data-testid="est-add-new"]').getByRole("button").click();
+  await require("../estimateLine.cjs").ready(h);
+  await require("../estimateLine.cjs").press(h, "new");
   await field("est-name-").fill("Gutter");
 
   for (const [pre, first, typed, want] of [

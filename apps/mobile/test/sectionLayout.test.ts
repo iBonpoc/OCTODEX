@@ -10,7 +10,7 @@ const nid = () => `n${++n}`;
 const ids = (o: CustomOption) => o.lines.map((l) => l.id);
 const sec = (o: CustomOption) => (o.sections ?? []).map((s) => `${s.id}${s.parentId ? `<${s.parentId}` : ""}${s.kind ? `:${s.kind}` : ""}${s.title ? `"${s.title}"` : ""}`);
 const rows = (o: CustomOption, collapsed: string[] = [], adds = false) =>
-  viewRows(o, new Set(collapsed), adds).map((r) => (r.type === "section" ? `S:${r.section.id}${r.collapsed ? "(closed)" : ""}/${r.lineCount}` : r.type === "line" ? r.line.id : r.type === "add" ? `+${r.sectionId ?? ""}` : `U/${r.lineCount}`));
+  viewRows(o, new Set(collapsed), adds).map((r) => (r.type === "section" ? `S:${r.section.id}${r.collapsed ? "(closed)" : ""}/${r.lineCount}` : r.type === "line" ? r.line.id : r.type === "add" ? `+${r.sectionId ?? ""}` : r.type === "kind" ? `K:${r.group}` : `U/${r.lineCount}`));
 
 describe("what the list shows (Р4)", () => {
   it("no sections: just the lines", () => {

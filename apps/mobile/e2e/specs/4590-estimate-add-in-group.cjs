@@ -1,9 +1,9 @@
 /**
  * e2e 4590 — смета: добавлять там, где работаешь (основатель 17.12.2026, #4588 п.1 «Б»; DS §8.2а). Every view; finds by testID.
- * С1 the four buttons 2 × 2 only in the empty estimate; with a line — no grid over the list, «＋ Раздел · Шаблон» under the last group.
+ * С1 the four tiles only in the empty estimate; with a line and one group — nothing under the list, «＋ Добавить» in the bar (#5381).
  * С2 «＋ Позиция» of a section's own quiet row adds the line INTO that section (not «Без раздела»): one press, the row opens there.
  * С3 «Каталог» of that row adds the picked thing into the same section — one tap on the thing (no «Добавить»).
- * С4 the capsule's «＋» (the phone, scrolled down) adds into the group worked in last — not to «Без раздела» at the very bottom.
+ * С4 «＋ Добавить» adds into the group worked in last — not to «Без раздела» at the very bottom — and the menu says where.
  * С5 an empty estimate with a section made: still only its four buttons (no «＋» row under the section — one way, one id).
  * С6 (PR-2) Enter in a line's price: a new line opens right after it, in its section; left blank, it goes by itself.
  * С7 (PR-2) «Выбрать несколько» in the catalog sheet, then several things marked; «Добавить · 2» puts both into the section, the first one's row opens.
@@ -34,14 +34,15 @@ exports.run = async (h) => {
   await tid("est-add-grid").waitFor({ timeout: 8000 });
   h.expect((await count('[data-testid="est-add-row-loose"]')) === 0, "С1 the empty estimate: no row under a list");
   await at("addLoose", line.addCustom(h, "Loose one", 10));
-  await tid("est-add-row-loose").waitFor({ timeout: 5000 });
-  h.expect((await count('[data-testid="est-add-grid"]')) === 0, "С1 with a line: the 2 × 2 grid is gone from over the list");
-  h.expect((await count('[data-testid="est-add-row-loose"] [data-testid="est-add-section"]')) === 1 && (await count('[data-testid="est-add-row-loose"] [data-testid="est-from-template"]')) === 1, "С1 «＋ Раздел · Шаблон» stand in the last group's row of four (#4892)");
-  h.expect((await count('[data-testid="est-add-row-loose"]')) === 1, "С1 the list's own «＋ Позиция · Каталог» at its end");
+  // #5381: a phone adds by «＋ Добавить» of the bar; from 820 (no bar) the four stand under the lines
+  const phone = h.layout.width < 600;
+  await require("../estimateLine.cjs").ready(h);
+  h.expect((await count('[data-testid="est-add-grid"]')) === 0, "С1 with a line: the tiles of the empty card are gone");
+  h.expect((await count('[data-testid^="est-add-row-"]')) === (phone ? 0 : 1) && (await count('[data-testid="est-add"]')) === (phone ? 1 : 0), "С1 one group: one way to add — the bar on a phone, the row under the lines from 820");
   await h.shot("4590-one-line");
 
   // a section «Крыша» (typed in its heading); the loose line stays «Без раздела»
-  await tid("est-add-section").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "section");
   const nameIn = p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").first().locator("input");
   await nameIn.waitFor({ timeout: 5000 });
   await nameIn.pressSequentially("Крыша", { delay: 25 });
@@ -70,26 +71,25 @@ exports.run = async (h) => {
   await at("fold", line.fold(h));
   h.expect((await groupOf(c)) === sid, `С3 «Каталог» of «Крыша» puts the thing into «Крыша»: ${(await keys()).join(" ")}`);
 
-  // С4 (a phone — the bar with the capsule): scrolled down, the capsule's «＋» adds into «Крыша» (worked in last), not «Без раздела»
+  // С4: «＋ Добавить» adds into «Крыша» (worked in last), not «Без раздела» — and its menu says so
   for (let i = 1; i <= 6; i++) await at(`filler${i}`, line.addCustom(h, `Filler ${i}`, 1));
-  // (820/1280 have no pinned bar, so no capsule: there the groups' own rows are the way — С2, С3)
-  const phone = p.viewportSize().width < 600;
-  if (!phone) h.expect((await count('[data-testid="est-fold-add"]')) === 0, "С4 wide: no capsule, no «＋» of it");
-  else {
-    // the fillers went to the list's end («Без раздела»); open «Ridge cap» again — «Крыша» is where we work
-    await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().scrollIntoViewIfNeeded();
-    await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().click({ position: { x: 40, y: 20 } });
-    await at("fold", line.fold(h));
-    await p.mouse.wheel(0, -40);
-    await p.mouse.wheel(0, 200);
-    const fold = tid("est-fold-add");
-    await fold.waitFor({ timeout: 5000 });
-    await fold.click();
-    const d = await openId();
-    h.expect((await groupOf(d)) === sid, `С4 the capsule's «＋» adds into the group worked in last («Крыша»): ${(await keys()).join(" ")}`);
-    await h.shot("4590-capsule-add");
-    await at("fold", line.fold(h));
-  }
+  await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().scrollIntoViewIfNeeded();
+  await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().click({ position: { x: 40, y: 20 } });
+  await at("fold", line.fold(h));
+  if (phone) {
+    await tid("est-add").click();
+    // the group is named in the two items that add into it, not over «Раздел» and «Шаблон»
+    const item = async (k) => (await tid(`est-add-menu-${k}`).innerText()).trim();
+    await tid("est-add-menu-new").waitFor({ timeout: 3000 });
+    const said = [await item("new"), await item("catalog"), await item("section"), await item("template")];
+    h.expect(/«Крыша»/.test(said[0]) && /«Крыша»/.test(said[1]) && !/Крыша/.test(said[2] + said[3]), `С4 the menu says where: ${said.join(" | ")}`);
+    h.expect((await p.getByText("Добавить в «Крыша»").locator("visible=true").count()) === 0, "С4 no heading over the whole menu");
+    await tid("est-add-menu-new").click();
+  } else await tid(`est-add-row-${sid}`).getByRole("button").first().click(); // from 820 the group's own row
+  const d = await openId();
+  h.expect((await groupOf(d)) === sid, `С4 «＋ Добавить» adds into the group worked in last («Крыша»): ${(await keys()).join(" ")}`);
+  await h.shot("4590-add-button");
+  await at("fold", line.fold(h));
 
   // С6: Enter in «Ridge cap»'s price — the next line right after it, in «Крыша»; a blank one goes on its own
   await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().scrollIntoViewIfNeeded();
@@ -134,7 +134,7 @@ exports.run = async (h) => {
   // (another client: the first estimate's draft waits on the phone for c2, #760)
   await h.go("/estimate/new?customerId=c1&propertyId=p1");
   await tid("est-add-grid").waitFor({ timeout: 8000 });
-  await tid("est-add-section").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "section");
   const nm = p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").first().locator("input");
   await nm.waitFor({ timeout: 5000 });
   await nm.pressSequentially("Двор", { delay: 25 });

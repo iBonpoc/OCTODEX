@@ -27,7 +27,7 @@ exports.run = async (h) => {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-sec-name-"]').length === 0, null, { timeout: 3000 });
   };
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Alpha work", 10);
   for (let i = 1; i <= 9; i++) await line.addCustom(h, `Extra ${i}`, 1);
   await line.addCatalog(h, "railing bracket", "Railing bracket");
@@ -121,8 +121,6 @@ exports.run = async (h) => {
 
   // an estimate with sections saves: the sections are kept (the sums on the server are the lines' sums — see unit:estimateSections)
   const before = ((await h.db()).estimates ?? []).length;
-  // optional: #2363 q72 — scrolled down, «Итого» is folded; a tap opens the bar with «Готово» (at the top it is the bar already)
-  if (await tid("ue-save-total-folded").locator("visible=true").count()) await tid("ue-save-total-folded").click();
   await tid("ue-save").click();
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).length === n + 1, before, { timeout: 5000 });

@@ -4,9 +4,26 @@
  */
 const vis = (h, sel) => h.page.locator(sel).locator("visible=true");
 
+/**
+ * The four ways to add (#5381): in the empty estimate — its tiles; a group that chooses keeps its quiet «＋ Позиция · Каталог»
+ * (`est-add-new` / `est-add-catalog`, #4590); else — «＋ Добавить» beside «Итого» (`est-add`) and its menu.
+ * `kind`: "new" | "catalog" | "section" | "template".
+ */
+/** the editor is there and can add: the empty estimate's tile, a group's pair or «＋ Добавить» (#5381) */
+exports.ready = (h, timeout = 8000) => h.page.getByTestId("est-add-new").or(h.page.getByTestId("est-add")).locator("visible=true").first().waitFor({ timeout });
+const UNDER = { new: "est-add-new", catalog: "est-add-catalog", section: "est-add-section", template: "est-from-template" };
+exports.press = async (h, kind) => {
+  const under = h.page.getByTestId(UNDER[kind]).locator("visible=true");
+  const add = h.page.getByTestId("est-add").locator("visible=true");
+  await under.or(add).first().waitFor({ timeout: 8000 });
+  if (await under.count()) return under.first().getByRole("button").click();
+  await add.first().click();
+  await h.page.getByTestId(`est-add-menu-${kind}`).locator("visible=true").first().click();
+};
+
 /** «Новая позиция»: a name and a price (the quantity stays 1), the row folded */
 exports.addCustom = async (h, name, price, qty) => {
-  await h.page.getByTestId("est-add-new").locator("visible=true").first().getByRole("button").click();
+  await exports.press(h, "new");
   await vis(h, '[data-testid^="est-name-"]').first().locator("input").fill(name);
   if (qty !== undefined) await vis(h, '[data-testid^="est-qty-"]').first().locator("input").fill(String(qty));
   await vis(h, '[data-testid^="est-price-"]').first().locator("input").fill(String(price));
@@ -15,8 +32,7 @@ exports.addCustom = async (h, name, price, qty) => {
 
 /** «Из каталога»: search, pick the thing (one thing opens its row, the cursor in the quantity), the quantity, the row folded */
 exports.addCatalog = async (h, search, item, qty) => {
-  // «Каталог»: in the empty estimate — one of its four buttons; with lines — of the list's last «＋ Позиция · Каталог» row (#4590)
-  await h.page.getByTestId("est-add-catalog").locator("visible=true").first().getByRole("button").click();
+  await exports.press(h, "catalog");
   await h.sheet().locator("input").first().fill(search);
   await h.sheet().getByText(item).first().click();
   if (qty !== undefined) {
@@ -146,7 +162,7 @@ exports.menu = async (h, id) => {
 };
 /** «＋ Раздел» — one of the four add buttons over the lines (2×2, wave 1 п.6) */
 exports.addSection = async (h) => {
-  await vis(h, '[data-testid="est-add-section"]').first().getByRole("button").click();
+  await exports.press(h, "section");
 };
 /** «Добавить вариант» is in the editor's «⋯» (a rare way to add; v2: one option shows no options card — the card comes with the second) */
 exports.addOption = async (h) => exports.editorMenu(h, "est-add-option");

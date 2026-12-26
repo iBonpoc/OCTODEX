@@ -277,7 +277,7 @@ export function PartsObject() {
         <MainStep
           placement="bar"
           main={{ label: t("proto.est.done"), onPress: said(t("proto.est.done")), testID: "showcase-main-done" }}
-          total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-total" }}
+          total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-total", compact: true }}
           aside={{ label: t("k1.cancel"), onPress: said(t("k1.cancel")), testID: "showcase-main-aside" }}
         />
       </View>
@@ -287,7 +287,7 @@ export function PartsObject() {
         <MainStep
           placement="bar"
           main={{ label: t("est.bar.send"), onPress: said(t("est.bar.send")), testID: "showcase-main-send" }}
-          total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-send-total" }}
+          total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-send-total", compact: true }}
           aside={{ label: t("proto.est.done"), onPress: said(t("proto.est.done")), outline: true, testID: "showcase-main-send-done" }}
           above={<Banner tone="warn" compact wordsInMenu title={`${t("est5146.noPrice", { n: 1 })} · ${t("est5146.noCost", { n: 2 })}`} facts={[t("est5146.noPrice", { n: 1 }), t("est5146.noCostAfter", { n: 2 })]} action={{ label: t("est.np.action"), onPress: said(t("est.np.action")) }} />}
         />
@@ -295,7 +295,7 @@ export function PartsObject() {
         <MainStep
           placement="bar"
           main={{ label: t("r1.est.sendChanges"), onPress: said(t("r1.est.sendChanges")), testID: "showcase-main-resend" }}
-          total={{ label: t("ue.total"), value: "$123,456.78", sub: t("px3.est.tax", { sum: "$9,144.95" }), testID: "showcase-main-resend-total" }}
+          total={{ label: t("ue.total"), value: "$123,456.78", sub: t("px3.est.tax", { sum: "$9,144.95" }), testID: "showcase-main-resend-total", compact: true }}
           aside={{ label: t("proto.est.done"), onPress: said(t("proto.est.done")), outline: true, testID: "showcase-main-resend-done" }}
         />
       </View>
