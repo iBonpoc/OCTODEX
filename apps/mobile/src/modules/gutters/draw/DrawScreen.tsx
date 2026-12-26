@@ -2449,7 +2449,7 @@ function DrawCanvas() {
           ) : null}
           {canSave ? (
             <View ref={whoRef} collapsable={false} testID="draw-who">
-              <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h }))} />
+              <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => { planRuler.hush(); whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h })); }} />
             </View>
           ) : null}
           {inStore && !planRuler.waits ? (

@@ -11,14 +11,16 @@ import type { Pt } from "../canvas/underlay";
 const SLICE_MS = 8;
 const rest = () => new Promise<void>((done) => setTimeout(done, 0));
 
-async function stripsOf(uri: string): Promise<{ w: number; h: number; strips: Strip[] } | null> {
+async function stripsOf(uri: string, on: () => boolean): Promise<{ w: number; h: number; strips: Strip[] } | null> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function") return null;
   const bmp = await createImageBitmap(await (await fetch(uri)).blob());
+  let cv: HTMLCanvasElement | null = null;
   try {
+    if (!on()) return null; // decoded in vain: another photo, or the person began first
     const k = Math.min(1, PHOTO_LONG_SIDE / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), part = Math.floor(h * STRIP_PART);
     if (w < 1 || part < 1) return null;
-    const cv = document.createElement("canvas");
+    cv = document.createElement("canvas");
     cv.width = w;
     cv.height = part;
     const g = cv.getContext("2d", { willReadFrequently: true });
@@ -28,22 +30,27 @@ async function stripsOf(uri: string): Promise<{ w: number; h: number; strips: St
       g.drawImage(bmp, 0, -y0, w, h);
       strips.push({ y0, w, h: part, data: g.getImageData(0, 0, w, part).data });
       await rest();
+      if (!on()) return null;
     }
     return { w, h, strips };
   } finally {
     bmp.close();
+    if (cv) cv.width = cv.height = 0; // Safari keeps a canvas's memory till it is made empty
   }
 }
 
-/** the bar's ends as parts of the photo (0..1 across and down — `planSide.photoPoint`); null — none, not sure, or not read. `on` — is it still wanted */
-export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt; b: Pt } | null> {
+/** the bar's ends as parts of the photo, and where feet and metres begin when both are on it (0..1 across and down — `planSide.photoPoint`); null — none, not sure, or not read. `on` — is it still wanted */
+export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt; b: Pt; from?: { ft: Pt; m: Pt }; last?: true } | null> {
   try {
-    const p = await stripsOf(uri);
+    const p = await stripsOf(uri, on);
     if (!p) return null;
     const work = findScaleBar(p.strips);
     for (let from = Date.now(); on(); ) {
       const r = work.next();
-      if (r.done) return r.value && { a: [r.value.a[0] / p.w, r.value.a[1] / p.h], b: [r.value.b[0] / p.w, r.value.b[1] / p.h] };
+      if (r.done) {
+        const at = (q: readonly [number, number]): Pt => [q[0] / p.w, q[1] / p.h], b = r.value;
+        return b && { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m) } } : null), ...(b.last ? { last: b.last } : null) };
+      }
       if (Date.now() - from >= SLICE_MS) { await rest(); from = Date.now(); }
     }
     return null;

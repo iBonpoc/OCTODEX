@@ -1,9 +1,13 @@
 /**
  * The scale bar of a map's screenshot found by the program itself (#3557, founder 25.12: «чтобы хотя бы он распознавал… что туда нужно поставить точки»).
  * Pure: pixels in, the two ends out — no AI, no network, nothing leaves the device. The number beside the bar is NOT read: a person enters it.
- * Two shapes are known:
- *  - a line with a tick at each end — Google Earth and Google Maps;
- *  - a bar of equal light and dark pieces — as Apple's MapKit draws it.
+ * Three shapes are known, each from a real screenshot:
+ *  - a line with a tick at each end — Google Earth;
+ *  - feet and metres on one line — Google Maps on a phone: one end is shared and has no tick, each of the two has its own tick at its other end, on its own
+ *    side of the line. Both numbers are round (1, 2 or 5 and noughts), so the shorter can be only one of four parts of the longer (`PAIRS`) — that both proves
+ *    the bar and tells which tick is which.
+ *  - a strip of equal light and dark pieces inside a thin rim — Apple Maps (shown there only while the map is being zoomed). Numbers stand over every joint,
+ *    the whole length is the last one (`last`).
  * A bar found where there is none is worse than one missed, so everything a real bar has is required at once: it lies level near the top or the bottom, it
  * is thin, grey (no hue) and of one colour all along, both ticks are there, equal, on the same side and short, nothing closes them into a frame. Two
  * different bars that both pass — none is taken.
@@ -12,7 +16,7 @@
 /** a level strip of the picture, `y0` rows down from its top; RGBA */
 export interface Strip { y0: number; w: number; h: number; data: Uint8ClampedArray }
 /** the bar's ends, px of the picture */
-export interface Bar { a: [number, number]; b: [number, number] }
+export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number] }; /** numbers go from 0 along it: the last one is the whole length */ last?: true }
 
 /** the bar is looked for in this part of the picture from its top and from its bottom */
 export const STRIP_PART = 0.25;
@@ -26,10 +30,18 @@ const MAX_PART = 0.7;
 const HUE = 40;
 /** one colour all along: the spread of the middle 80 % of its points */
 const EVEN = 36;
+/** how far a point of one colour may be from it after a JPEG */
+const NOISE = 26;
 const TICK_MIN = 4;
 const TICK_MAX = 48;
 /** rows between two pauses */
 const PAUSE = 16;
+
+const FT = 0.3048;
+/** how much of the longer the shorter is, and which is the longer, when both are 1, 2 or 5 and noughts: 1 m of 5 ft, 5 m of 20 ft; 1 ft of 0.5 m, 5 ft of 2 m */
+const PAIRS: readonly { part: number; long: "ft" | "m" }[] = [{ part: 0.2 / FT, long: "ft" }, { part: 0.5 / (2 * FT), long: "ft" }, { part: FT / 0.5, long: "m" }, { part: (5 * FT) / 2, long: "m" }];
+/** how far the tick may be from it: less than half the way between two of them */
+const PART_OFF = 0.018;
 
 interface Lum { w: number; h: number; v: Uint8Array; hue: Uint8Array }
 
@@ -111,40 +123,75 @@ function bracket(l: Lum, y: number, x0: number, x1: number, pol: number): Bar | 
     }
     if (!closed) return { a: [a.x, y], b: [b.x, y] };
   }
+  return pair(l, y, x0, x1, pol, level);
+}
+
+/** feet and metres on the line `x0`–`x1` of row `y`: a tick at its left end, the other one inside on the other side, the right end bare */
+function pair(l: Lum, y: number, x0: number, x1: number, pol: number, level: number): Bar | null {
+  const near = (x: number, yy: number) => yy >= 0 && yy < l.h && Math.abs(l.v[yy * l.w + x]! - level) <= EVEN;
+  const mid = (x0 + x1) >> 1;
+  let up = 0, dn = 0;
+  while (up < THIN && near(mid, y - up - 1)) up++;
+  while (dn < THIN && near(mid, y + dn + 1)) dn++;
+  const thick = up + dn + 1, c = Math.round(y + (dn - up) / 2);
+  let end = Math.min(l.w - 1, x1 + 3);
+  while (end > mid && !near(end, c)) end--;
+  end -= (thick - 1) / 2; // a tick is measured by its middle, the bare end is half the line's thickness further
+  for (const dir of [-1, 1]) {
+    const a = tickAt(l, x0, c, dir, pol, level);
+    if (!a || tickAt(l, x0, c, -dir, pol, level) || tickAt(l, x1, c, dir, pol, level) || tickAt(l, x1, c, -dir, pol, level)) continue;
+    const L = end - a.x;
+    if (L < MIN_LEN || a.len > L / 3) continue;
+    for (const { part, long } of PAIRS) {
+      const b = tickAt(l, Math.round(end - part * L), c, -dir, pol, level);
+      if (!b || Math.abs((end - b.x) / L - part) > Math.max(PART_OFF, 1 / L) || Math.abs(a.len - b.len) > Math.max(2, 0.25 * Math.max(a.len, b.len))) continue;
+      const far: [number, number] = [a.x, c], close: [number, number] = [b.x, c];
+      return { a: far, b: [end, c], from: long === "ft" ? { ft: far, m: close } : { ft: close, m: far } };
+    }
+  }
   return null;
 }
 
-/** equal light and dark pieces, four or more, in row `y` */
-function pieces(l: Lum, y: number, out: Bar[]): void {
-  const o = y * l.w;
+/** the row `y` as the middle of a strip of equal light and dark pieces, a thin rim of one colour all round it */
+function pieces(l: Lum, y: number): Bar | null {
+  const o = y * l.w, v = (x: number, yy: number) => l.v[yy * l.w + x]!;
   const runs: { x0: number; x1: number; v: number }[] = [];
-  for (let x = 1, x0 = 0; x <= l.w; x++) {
-    if (x < l.w && Math.abs(l.v[o + x]! - l.v[o + x0]!) <= 14) continue;
-    if (x - x0 >= 9) {
-      const m = (x0 + x) >> 1;
-      if (l.hue[o + m]! <= HUE) runs.push({ x0, x1: x - 1, v: l.v[o + m]! });
-    }
+  for (let x = 1, x0 = 0, sum = l.v[o]!; x <= l.w; x++) {
+    // a kept photo is a JPEG: every point is off its colour by some, their mean is not
+    if (x < l.w && Math.abs(l.v[o + x]! - sum / (x - x0)) <= NOISE) { sum += l.v[o + x]!; continue; }
+    if (x - x0 >= 12 && l.hue[o + ((x0 + x) >> 1)]! <= HUE) runs.push({ x0, x1: x - 1, v: sum / (x - x0) });
     x0 = x;
+    sum = l.v[o + x]!;
   }
-  for (let i = 0; i + 3 < runs.length; ) {
+  for (let i = 0; i + 2 < runs.length; i++) {
+    const r0 = runs[i]!, r1 = runs[i + 1]!, step = r1.x0 - r0.x0, tol = Math.max(3, step * 0.04);
+    if (Math.abs(r0.v - r1.v) < 80 || step < MIN_LEN / 3) continue;
     let j = i + 1;
-    const r0 = runs[i]!, r1 = runs[i + 1]!, step = r1.x0 - r0.x0, tol = Math.max(2, step * 0.06);
-    while (
-      j < runs.length && runs[j]!.x0 - runs[j - 1]!.x1 <= 5 && Math.abs(runs[j]!.x1 - runs[j]!.x0 + 1 - step) <= tol + 3 &&
-      Math.abs(runs[j]!.x0 - r0.x0 - step * (j - i)) <= tol && Math.abs(runs[j]!.v - ((j - i) % 2 ? r1 : r0).v) <= 16
-    ) j++;
-    const n = j - i, last = runs[j - 1]!, L = last.x1 - r0.x0 + 1;
-    if (n >= 4 && n <= 10 && Math.abs(r0.v - r1.v) >= 90 && Math.abs(r0.x1 - r0.x0 + 1 - step) <= tol + 3 && L >= MIN_LEN && L <= l.w * MAX_PART) {
-      // how tall it is: the same colours up and down in the middle of every piece, then another one under and over all of it
-      const same = (yy: number) => yy >= 0 && yy < l.h && runs.slice(i, j).every((r) => Math.abs(l.v[yy * l.w + ((r.x0 + r.x1) >> 1)]! - r.v) <= 16);
-      let up = y, dn = y;
-      while (y - up < 30 && same(up - 1)) up--;
-      while (dn - y < 30 && same(dn + 1)) dn++;
-      const tall = dn - up + 1;
-      if (tall >= 3 && tall <= Math.min(26, step / 2)) out.push({ a: [r0.x0 - 0.5, y], b: [last.x1 + 0.5, y] });
-    }
-    i = n > 1 ? j - 1 : i + 1;
+    while (j < runs.length && runs[j]!.x0 - runs[j - 1]!.x1 <= 5 && Math.abs(runs[j]!.x1 - runs[j]!.x0 + 1 - step) <= tol && Math.abs(runs[j]!.x0 - r0.x0 - step * (j - i)) <= tol && Math.abs(runs[j]!.v - ((j - i) % 2 ? r1 : r0).v) <= 14) j++;
+    const n = j - i, x0 = r0.x0, x1 = runs[j - 1]!.x1, L = x1 - x0 + 1;
+    if (n < 3 || n > 6 || Math.abs(r0.x1 - x0 + 1 - step) > tol || L < MIN_LEN || L > l.w * MAX_PART) continue;
+    // how tall: the pieces' own colours in the middle of every one of them
+    const mids = runs.slice(i, j), same = (yy: number) => yy >= 0 && yy < l.h && mids.every((r) => { let sum = 0; for (let d = -4; d <= 4; d++) sum += v(((r.x0 + r.x1) >> 1) + d, yy); return Math.abs(sum / 9 - r.v) <= NOISE; });
+    let up = y, dn = y;
+    while (y - up < 26 && same(up - 1)) up--;
+    while (dn - y < 26 && same(dn + 1)) dn++;
+    const tall = dn - up + 1;
+    if (y !== (up + dn) >> 1 || tall < 4 || tall > Math.min(26, step / 2) || up < THIN + 3 || dn + THIN + 3 >= l.h || x0 < 4 || x1 + 4 >= l.w) continue;
+    // the rim: one colour over, under and at both ends, darker (or lighter) than both pieces; past it — the picture again. It is as thin as 2 px, its
+    // edges blurred: the furthest of three points is its colour
+    const cols: number[] = [];
+    for (let x = x0 + tall; x <= x1 - tall; x += 2) cols.push(x);
+    const rimOf = (sign: number) => {
+      const far = (f: (d: number) => number) => Math.max(f(1) * sign, f(2) * sign, f(3) * sign) * sign;
+      const all = [...cols.flatMap((x) => [far((d) => v(x, up - d)), far((d) => v(x, dn + d))]), far((d) => v(x0 - d, y)), far((d) => v(x1 + d, y))], c = [...all].sort((p, q) => p - q)[all.length >> 1]!;
+      return (c - r0.v) * sign >= 20 && (c - r1.v) * sign >= 20 && all.filter((q) => Math.abs(q - c) > NOISE).length <= all.length * 0.05 ? c : null;
+    };
+    const c = rimOf(-1) ?? rimOf(1);
+    if (c === null) continue;
+    const past = (from: number, dir: number) => cols.filter((x) => { for (let d = 3; d <= THIN + 2; d++) if (Math.abs(v(x, from + dir * d) - c) >= 20) return true; return false; }).length >= cols.length * 0.9;
+    if (past(up, -1) && past(dn, 1)) return { a: [x0 - 0.5, y], b: [x1 + 0.5, y], last: true };
   }
+  return null;
 }
 
 /** the bars of one strip, in the strip's own rows — a pause every few rows, so the screen lives meanwhile */
@@ -154,6 +201,8 @@ function* barsOf(s: Strip): Generator<void, Bar[]> {
   const most = l.w * MAX_PART;
   for (let y = 2; y < l.h - 2; y++) {
     if (y % PAUSE === 0) yield;
+    const strip = pieces(l, y);
+    if (strip) out.push(strip);
     for (const pol of [1, -1]) {
       // the row or the one under it: see `bracket`
       let x0 = -1, last = -1, on = 0;
@@ -166,9 +215,9 @@ function* barsOf(s: Strip): Generator<void, Bar[]> {
         x0 = -1;
       }
     }
-    pieces(l, y, out);
   }
-  return out.map((b) => ({ a: [b.a[0], b.a[1] + s.y0], b: [b.b[0], b.b[1] + s.y0] }));
+  const down = (q: [number, number]): [number, number] => [q[0], q[1] + s.y0];
+  return out.map((b) => ({ ...b, a: down(b.a), b: down(b.b), ...(b.from ? { from: { ft: down(b.from.ft), m: down(b.from.m) } } : null) }));
 }
 
 /** the picture's scale bar; null — none, or not sure. Every `next()` is a few milliseconds of work */
@@ -178,8 +227,8 @@ export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | n
   if (!all.length) return null;
   const len = (b: Bar) => b.b[0] - b.a[0];
   const top = all.reduce((p, q) => (len(q) > len(p) ? q : p));
-  // one bar says it many times: each of its rows, the light line and its dark rim, the shorter one of feet and metres drawn together
+  // one bar says it many times: each of its rows, the light line and its dark rim, a shorter one of the two units
   if (!all.every((b) => b.a[0] >= top.a[0] - 12 && b.b[0] <= top.b[0] + 12 && Math.abs(b.a[1] - top.a[1]) <= 14)) return null;
-  const same = all.filter((b) => b.a[0] - top.a[0] <= 12 && top.b[0] - b.b[0] <= 12).sort((p, q) => len(p) - len(q));
+  const same = all.filter((b) => !!b.from === !!top.from && b.last === top.last && b.a[0] - top.a[0] <= 12 && top.b[0] - b.b[0] <= 12).sort((p, q) => len(p) - len(q));
   return same[same.length >> 1]!;
 }

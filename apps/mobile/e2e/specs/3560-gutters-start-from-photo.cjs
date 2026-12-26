@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0, "no gutter of its own");
   await waitFor(async () => (await row())?.newDefaults?.run?.size === "6", "the size picked before is the measurement's");
   h.expect((await tid("draw-empty").count()) === 0 && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "nothing lies over the photo: no help, no line of its own");
-  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Поставьте первую точку|Поставьте две точки на стене, длину которой знаете, и впишите эту длину. Хватит одной стены. Можно и по шкале карты.", "the one thing to do is said");
+  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Коснитесь первого конца|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.", "the one thing to do is said");
   for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-photos-open", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
   h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-who").count()) === 1, "back and «⋯» are");
   await h.shot("2-picture");
