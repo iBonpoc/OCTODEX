@@ -272,9 +272,10 @@ export function behindOf(order: readonly Part[], l: Look, lens: Lens, step: numb
 /** the points not covered by a face painted later: which end caps say their letter, where a storey's word stands. `order` — far to near */
 export function seenAt(order: readonly Part[], l: Look, lens: Lens): (p: Part) => boolean {
   const at = new Map(order.map((p, i) => [p, i]));
+  const drawn = new Map<Part, [number, number][]>(), on = (f: Part) => { const was = drawn.get(f) ?? f.pts.map((v) => project(v, l, lens)); drawn.set(f, was); return was; };
   return (p) => {
     const m = p.pts[0]!, n = p.pts[p.pts.length - 1]!, [x, y] = project([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2, (m[2] + n[2]) / 2], l, lens);
-    return !order.slice((at.get(p) ?? 0) + 1).some((f) => (f.kind === "wall" || f.kind === "roof") && within(f.pts.map((v) => project(v, l, lens)), x, y));
+    return !order.slice((at.get(p) ?? 0) + 1).some((f) => (f.kind === "wall" || f.kind === "roof") && within(on(f), x, y));
   };
 }
 
