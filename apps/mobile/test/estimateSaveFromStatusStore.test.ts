@@ -54,6 +54,7 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { PermanentError } from "../src/cloud/ops";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { DB, EstimateDoc } from "../src/data/types";
@@ -166,5 +167,73 @@ describe("unit:estimateSaveFromStatusStore — #2656 signed on this phone, not r
     await settle();
     await tick();
     expect(server.sends.find((x) => x.op.k === "estimate.reopen")!.op.signedOptionId).toBe(e0.doc!.options[0]!.id);
+  });
+});
+
+describe("unit:estimateSaveFromStatusStore — #5461 the app's own save of a draft counted again", () => {
+  const draftOf = async () => {
+    const base = company();
+    const e0 = base.estimates.find((e) => e.doc)!;
+    const r = await signedIn({ estimates: base.estimates.map((e) => (e.id === e0.id ? { ...e, status: "draft" as const, serverVersion: { versionId: "v1", rowVersion: 3 } } : e)) });
+    return { r, e: valueOf(r).db.estimates.find((x) => x.id === e0.id)! };
+  };
+  const save = async (r: Root<P>, e: DB["estimates"][number], auto?: true) => {
+    (valueOf(r).saveEstimate as (x: object) => unknown)({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: e.doc!, ...(auto ? { auto } : {}) });
+    await settle();
+    await tick();
+    return server.sends.find((x) => x.op.k === "estimate.save")!;
+  };
+  const refused = async (auto?: true) => {
+    const { r, e } = await draftOf();
+    const sent = await save(r, e, auto);
+    // checked against the version this phone read: never over another phone's work
+    expect(sent.op.base).toEqual({ versionId: "v1", rowVersion: 3 });
+    expect(sent.op.auto).toBe(auto);
+    sent.d.reject(Object.assign(new Error("row_version_conflict"), { code: "40001", hint: "row_version_conflict" }));
+    await settle();
+    await tick();
+    return valueOf(r).rejectedOps as unknown[];
+  };
+  it("another phone was first: the app's own save leaves no card", async () => {
+    expect(await refused(true)).toEqual([]);
+  });
+  it("…a person's save keeps its card", async () => {
+    expect(await refused()).toHaveLength(1);
+  });
+  it("not a draft any more: the app's own save writes nothing, a person's goes (К1 review №5)", async () => {
+    const base = company();
+    const e0 = base.estimates.find((e) => e.doc)!;
+    const r = await signedIn({ estimates: base.estimates.map((e) => (e.id === e0.id ? { ...e, status: "sent" as const } : e)) });
+    const e = valueOf(r).db.estimates.find((x) => x.id === e0.id)!;
+    const save = (x: object) => (valueOf(r).saveEstimate as (x: object) => unknown)({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: "Other", doc: e.doc!, ...x });
+    save({ auto: true });
+    await settle();
+    await tick();
+    expect(server.sends).toEqual([]);
+    expect(valueOf(r).db.estimates.find((x) => x.id === e0.id)).toMatchObject({ status: "sent", title: e.title });
+  });
+  it("refused for another reason: no card, and this version is not counted by itself again (К1 review №7)", async () => {
+    const { r, e } = await draftOf();
+    const no = () => (valueOf(r).recountRefused as (id: string) => boolean)(e.id);
+    expect(no()).toBe(false);
+    const sent = await save(r, e, true);
+    sent.d.reject(new PermanentError("not allowed", 403, "42501"));
+    await settle();
+    await tick();
+    for (let i = 0; i < 6 && !no(); i++) {
+      server.sends.slice(1).forEach((x) => x.d.reject(new PermanentError("not allowed", 403, "42501")));
+      await tick();
+    }
+    expect(no()).toBe(true);
+    expect(valueOf(r).rejectedOps).toEqual([]);
+  }, 20000);
+  it("nothing runs by itself on the cache alone: `serverRead` only after the server's company was read", async () => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    expect(valueOf(r).serverRead).toBe(false);
+    server.loads.splice(0).forEach((d) => d.resolve(company()));
+    await settle();
+    expect(valueOf(r).serverRead).toBe(true);
   });
 });

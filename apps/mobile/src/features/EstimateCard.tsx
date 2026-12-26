@@ -68,6 +68,7 @@ import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { joinAddress } from "@/features/addressLine";
 import { ClientView } from "@/features/estimate/ClientView";
+import { useRecountHold } from "./recountHold";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -449,6 +450,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // #4822 п.Б (crm review): the client ticked the consent at the end — the phone is in their hands: the office bar (its step, the
   // client's Call · Text · Route) steps aside, as it did on the old «Подпись на месте» tab
   const [signing, setSigning] = useState(false);
+  // #5461: the sum in the client's eyes does not change while he signs
+  useRecountHold(signing);
   const planner = canPlan([store.role]);
   const visits = job ? db.visits.filter((v) => v.jobId === job.id) : [];
   const mine = mySignature(db, db.me);
@@ -1215,6 +1218,8 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
    *  NOW (#5381): the editor's `ClientView` over the estimate as it stands — `/p/<token>` of one changed and not sent again says «being
    *  updated» to everyone, its owner too. An old estimate without a document — its `/p/` page */
   const [looking, setLooking] = useState(false);
+  // #5461: what goes out is what was seen when «Отправить» was pressed
+  useRecountHold(visible || looking);
   const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => (e.doc ? setLooking(true) : router.push(`/p/${link.token}`)) }] : [];
   return (
     <>

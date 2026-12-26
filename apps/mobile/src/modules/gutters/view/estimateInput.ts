@@ -44,7 +44,7 @@ export function placeOf(db: DB, m: Pick<MeasurementRow, "leadId" | "propertyId">
 }
 
 /** make the estimate of this drawing, or bring its own up to it. `parts` — when the caller has counted them already (the card) */
-export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, elements: readonly ElementRow[], parts?: readonly PartQty[], answer?: MakeInput["answer"]): MakeResult {
+export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, elements: readonly ElementRow[], parts?: readonly PartQty[], answer?: MakeInput["answer"], byItself?: true): MakeResult {
   const db = store.db;
   const settings = db.company?.modules?.gutters?.settings;
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
@@ -80,5 +80,6 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     ...(page ? { page } : {}),
     appendix,
     ...(answer ? { answer } : {}),
+    ...(byItself ? { byItself } : {}),
   });
 }

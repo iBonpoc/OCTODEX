@@ -8097,6 +8097,10 @@ export const ru = {
   "r5374.call": "Звонок",
   "r5374.askCall": "Дозвонились?",
   "r5374.done": "Напомнили: {n}",
+  // #5461 a draft counted again by itself
+  "rc5461.one": "Смета пересчитана: было {was}, стало {now}",
+  "rc5461.plain": "Смета пересчитана",
+  "rc5461.many": "Пересчитано смет: {n}",
 } as const;
 
 export type DictKey = keyof typeof ru;

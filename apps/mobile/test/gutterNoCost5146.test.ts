@@ -92,12 +92,14 @@ describe("#5146 «Обновить смету» и себестоимость, �
     const typed = bare.map((l, k) => (k === i ? { ...l, unitCostCents: 500 } : l));
     for (const catalog of [[], made]) expect(resyncLines(typed, linesFromParts(parts, catalog, name, uid), () => false, catalog)[i]!.unitCostCents).toBe(500);
   });
-  it("выдуманная прежней сборкой уходит; позиция убрана из прайса — уходит, как раньше", () => {
+  it("выдуманная прежней сборкой уходит; позиция убрана из прайса — себестоимость прайса уходит, а строки без отметки остаётся (#5461: могла быть вписана)", () => {
     const item = old.find((x) => x.id === next[at]!.catalogItemId)!;
     const was = next.map((l, i) => (i === at ? { ...l, unitCostCents: item.costCents } : l));
     expect(resyncLines(was, linesFromParts(parts, old, name, uid), () => false, old)[at]!.unitCostCents).toBeUndefined();
     const gone = old.filter((x) => x.id !== item.id);
-    expect(resyncLines(was, linesFromParts(parts, gone, name, uid), () => false, gone)[at]!.unitCostCents).toBeUndefined();
+    const of = (ls: typeof was) => resyncLines(ls, linesFromParts(parts, gone, name, uid), () => false, gone)[at]!.unitCostCents;
+    expect(of(was.map((l) => ({ ...l, source: { ...l.source!, listed: true as const } })))).toBeUndefined();
+    expect(of(was)).toBe(item.costCents);
   });
   it("себестоимость у позиции уже убрана в базе: старая выдуманная в строке уходит (и с налогом поставщика), вписанная и $0 остаются", () => {
     const item = made.find((x) => x.id === next[at]!.catalogItemId)!;

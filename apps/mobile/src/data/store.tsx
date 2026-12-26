@@ -112,7 +112,7 @@ import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
 import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
+import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -387,6 +387,10 @@ interface StoreCtx {
    * screens say «Данные «B» загрузятся, когда будет сеть». An older cache with its company counts as loaded. Demo: true.
    */
   companyLoaded: boolean;
+  /** #5461: the server refused the app's own recount of this very version of the estimate — not tried again in this run */
+  recountRefused: (estimateId: ID) => boolean;
+  /** #5461: the company's data was read from the server in this run (the cache alone is not enough for the app to write by itself). Demo: true */
+  serverRead: boolean;
   /**
    * Spec 42 §2.3 (1): before a switch — my changes in this company go now (with the network, at most `ms`, the
    * «Отменить» windows waited out); the answer is how many of mine are still on the phone for it (0 — all sent).
@@ -630,7 +634,7 @@ interface StoreCtx {
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
    *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
    *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened }) => Undo;
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true }) => Undo;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
@@ -866,6 +870,10 @@ export function StoreProvider({
   const [gateCodes, setGateCodes] = useState<Record<string, string>>({});
   const cacheKeyRef = useRef(cacheKey);
   cacheKeyRef.current = cacheKey;
+  /** #5461: the cache whose company was read from the server in this run */
+  const [readKey, setReadKey] = useState<string | null>(null);
+  /** #5461: `autoRefused` of this run */
+  const autoNo = useRef(new Set<string>());
   // #1633 A2: the server role the cache was read with (written with the record). Another role now — changed while the app
   // runs, or a record of the role before found on the start — and the next full read takes nothing the phone kept for
   // the role before (a module's data, the cost history); until it lands the record keeps that role, so a phone killed
@@ -1227,6 +1235,7 @@ export function StoreProvider({
         // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
         const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped(), sentSince(sentBefore)), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
+        setReadKey(cacheKeyRef.current);
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
         readAgain.current = recountJobs.current.size > 0;
@@ -1863,6 +1872,8 @@ export function StoreProvider({
             }
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id && !all.gone.includes(x));
             dropped = true;
+            const no = autoRefused(all.item.op, (e as { hint?: unknown } | null)?.hint);
+            if (no) autoNo.current.add(no);
             const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
             if (rej) refused(all.item, (prev) => keepRejected(prev, rej, Date.now()), all.gone);
           } else {
@@ -2873,6 +2884,8 @@ export function StoreProvider({
       dropUnsentIn,
       unsentRemoved,
       companyLoaded: mode !== "cloud" || !!db.company,
+      serverRead: mode !== "cloud" || readKey === cacheKey,
+      recountRefused: (id) => autoNo.current.has(autoKey(id, dbRef.current.estimates.find((e) => e.id === id)?.serverVersion)),
       sendBeforeSwitch,
       refresh,
       syncNow,
@@ -3955,9 +3968,11 @@ export function StoreProvider({
       },
       estimateTerms: (at) => termsForNew(dbRef.current, at),
       estimateTermsOnClientChange: (current, at) => termsOnClientChange(dbRef.current, current, at.from, at.to),
-      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0 }) => {
+      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto }) => {
         const prev = dbRef.current.estimates.find((e) => e.id === id);
         if (prev?.status === "approved") return NO_UNDO;
+        // #5461: the app's own recount is of a draft only — a sent one never becomes a draft by itself
+        if (auto && prev?.status !== "draft") return NO_UNDO;
         // #2406: the client of an estimate that went out is not changed by a save (the screen does not offer it; this is the other way in)
         const { customerId, propertyId, from: clientFrom } = clientOfSave(
           dbRef.current, prev, { customerId: customerId0, propertyId: propertyId0, ...(clientFrom0 ? { from: clientFrom0 } : {}) },
@@ -4007,7 +4022,7 @@ export function StoreProvider({
             // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
-          { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
       approveEstimate: (id, a, seen, shown) => {

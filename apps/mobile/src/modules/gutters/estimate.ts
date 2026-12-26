@@ -13,8 +13,8 @@
  * changed, never removed; a part whose price-list item such a line already uses is not added again.
  */
 import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
-import type { CatalogItem } from "@/data/types";
-import { catalogUnitPrice } from "@/features/estimateDoc";
+import type { CatalogItem, CostHistoryEntry } from "@/data/types";
+import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
 import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
 import { uuidV5 } from "./uuid5";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
@@ -71,6 +71,9 @@ export interface LineSource extends CoreLineSource {
   own?: true;
   /** #5314: the price and the name a person gave the line — theirs still when an answer makes the list's the same */
   by?: { p?: number; n?: string };
+  /** #5461: the line's cost is the price list's, written by the module — never the sum: `source` goes to people who do not see costs (`storedDoc`).
+   *  Typing a cost takes the mark off (`applyPatch`): that one is the person's */
+  listed?: true;
 }
 export type ModuleLine = Omit<CustomLine, "source"> & { source?: LineSource };
 
@@ -135,7 +138,7 @@ export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogI
       source: {
         module: "gutters", key, section: part.section, qty: quantity, priceCents, name: lineName, ...(description ? { description } : {}), unit: part.unit,
         ...(variant ? { variant } : {}),
-        ...(noPrice ? { noPrice: true as const } : {}), ...(open.length ? { open } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
+        ...(noPrice ? { noPrice: true as const } : {}), ...(open.length ? { open } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}), ...(cost !== undefined ? { listed: true as const } : {}),
       },
     };
   });
@@ -270,9 +273,31 @@ function sigOf(l: Ours): Sig {
   };
 }
 
+/**
+ * #5461 (founder: «вписанное руками остаётся» — the cost too): the line's cost is the list's, not a person's: none yet, marked so by the module, or
+ * (a line of an older build has no mark) the very sum the item costs now or cost before (`costHistory`, as much of it as is on this phone).
+ * Any other is the person's.
+ */
+export function costOfList(l: ModuleLine, n: ModuleLine, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[] = []): boolean {
+  if (l.unitCostCents === undefined || l.source?.listed || l.unitCostCents === n.unitCostCents || madeUpCost(catalog, l)) return true;
+  const it = l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;
+  if (!it) return false;
+  return catalogUnitCost(it) === l.unitCostCents
+    || history.some((h) => h.itemId === it.id && h.costCents !== undefined && catalogUnitCost({ ...it, costCents: h.costCents, vendorTaxBps: h.vendorTaxBps ?? it.vendorTaxBps }) === l.unitCostCents);
+}
+/** the mark of the cost that stands in the line now */
+export function markCosted(l: ModuleLine, on: boolean) {
+  if (!l.source) return;
+  const { listed: _c, ...src } = l.source;
+  l.source = on ? { ...src, listed: true } : src;
+}
+
 /** the item's price is the line's: its cost and link too — or none, when the item is gone from the list (review M8a №8) */
-function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readonly CatalogItem[]) {
-  if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
+function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[]) {
+  const ours = costOfList(l, n, catalog, history);
+  markCosted(out, ours && (n.unitCostCents !== undefined || !!l.source?.listed));
+  if (!ours) out.unitCostCents = l.unitCostCents;
+  else if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
   // #5146: the item has no known cost — one a person typed into the line stays (a line on no item has no other); an older build's
   // made-up one goes, and so does the cost of an item the line is no longer on
   else if ((l.catalogItemId && n.catalogItemId !== l.catalogItemId) || madeUpCost(catalog, l)) delete out.unitCostCents;
@@ -313,7 +338,7 @@ export interface Settled {
  * `asSigned` (the supplier's order): no line is counted anew but the ones that waited, so a gutter answered into a part that has a line is still
  * the waiting line's — its feet are bought with that line, never lost; of gutters that are the same part either may be it.
  */
-export function settleLots(old: readonly Ours[], next: readonly Ours[], d: DrawingCount | undefined, catalog: readonly CatalogItem[] = [], memo: LotMemo = NO_MEMO, taken: Iterable<string> = [], /** the supplier's order: the other lines stay as signed, whatever the drawing says now */ asSigned = false): Settled {
+export function settleLots(old: readonly Ours[], next: readonly Ours[], d: DrawingCount | undefined, catalog: readonly CatalogItem[] = [], memo: LotMemo = NO_MEMO, taken: Iterable<string> = [], /** the supplier's order: the other lines stay as signed, whatever the drawing says now */ asSigned = false, history: readonly CostHistoryEntry[] = []): Settled {
   const out: Settled = { lines: new Map(), extra: [], keys: new Set(), dropped: new Set(), gone: [], cut: [], hq: [], recounted: [] };
   const all = new Set([...(d?.runs ?? []), ...(d?.downspouts ?? [])]);
   const here = (xs: readonly string[]) => xs.filter((x) => all.has(x));
@@ -597,8 +622,9 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
       else delete line.description;
     } else if (n.description) line.description = n.description;
     else delete line.description;
-    if (g.sig.p === null) takeItem(line, base, n, catalog);
+    if (g.sig.p === null) takeItem(line, base, n, catalog, history);
     else {
+      markCosted(line, base.unitCostCents === undefined ? n.unitCostCents !== undefined : !!base.source.listed);
       // the line stood on no item while it waited: the chosen part's item (the supplier order) and its cost come with the answer
       if (n.unitCostCents !== undefined && line.unitCostCents === undefined) line.unitCostCents = n.unitCostCents;
       if (n.catalogItemId && !line.catalogItemId) line.catalogItemId = n.catalogItemId;
@@ -673,9 +699,9 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
 /** `resyncLines` with what it has to say: the hand quantities that gave way (#5314), the parts left out as deleted by a person (#536) and what
  *  the estimate is to remember of its lines that waited (`gone`, `hq`); `cut` — the quantities left out as deleted, by key.
  *  `d` — the drawing (#5314): without it the lines that waited are not counted (as any line of a part gone from the measurement) */
-export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[], other: (l: ModuleLine) => boolean = () => false, catalog: readonly CatalogItem[] = [], del?: LotMemo, d?: DrawingCount): { lines: ModuleLine[]; recounted: Recounted[]; dropped: Set<string>; gone: Pin[]; hq: HandQty[]; cut: { key: string; qty: string }[] } {
+export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[], other: (l: ModuleLine) => boolean = () => false, catalog: readonly CatalogItem[] = [], del?: LotMemo, d?: DrawingCount, history: readonly CostHistoryEntry[] = []): { lines: ModuleLine[]; recounted: Recounted[]; dropped: Set<string>; gone: Pin[]; hq: HandQty[]; cut: { key: string; qty: string }[] } {
   // #5314: the lines that waited for a choice first — counted anew from the drawing (`settleLots`); the rest of the update leaves their parts alone
-  const settled = settleLots(was.filter((l): l is Ours => isOurs(l) && !other(l)), all.filter(isOurs), d, catalog, del, was.map((l) => l.id));
+  const settled = settleLots(was.filter((l): l is Ours => isOurs(l) && !other(l)), all.filter(isOurs), d, catalog, del, was.map((l) => l.id), false, history);
   const old = was;
   const dropped = new Set(settled.dropped);
   const cut = [...settled.cut];
@@ -800,7 +826,8 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       if (n.description) merged.description = n.description;
       else delete merged.description;
     }
-    if (!ch.price) takeItem(merged, l, n, catalog);
+    if (!ch.price) takeItem(merged, l, n, catalog, history);
+    else markCosted(merged, !!l.source.listed);
     out.push(merged);
   }
   for (const n of next) {
