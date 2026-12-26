@@ -71,7 +71,7 @@ exports.run = async (h) => {
 
   // «Вернуть» puts the cap back; the toast goes and the chips are back, seen and pressable
   await p.waitForFunction(() => { const u = document.querySelector('[data-testid="toast-undo"]'); return !!u && u.getAttribute("aria-busy") !== "true"; }, null, { timeout: 3000 });
-  await tid("toast-undo").first().click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().first().click();
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 10000 });
   await p.waitForFunction(() => { const e = document.querySelector('[data-testid="draw-chips-block"]'); return !!e && Number(getComputedStyle(e).opacity) === 1; }, null, { timeout: 3000 });
   h.expect((await opacityOf("draw-chips-block")) === 1, "the toast gone: the chips are back");

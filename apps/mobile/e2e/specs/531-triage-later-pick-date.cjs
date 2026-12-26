@@ -55,7 +55,7 @@ exports.run = async (h) => {
   await h.shot("put-off");
 
   // «Отменить» brings it back
-  await tid("toast-undo").click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click();
   await tid(`triage-top-${id0}`).waitFor({ timeout: 8000 });
   h.expect(true, "С1 «Отменить»: the reason is back on top");
 };

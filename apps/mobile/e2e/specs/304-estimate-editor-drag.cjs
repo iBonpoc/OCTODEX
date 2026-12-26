@@ -205,7 +205,7 @@ exports.run = async (h) => {
   await tid("toast").waitFor({ timeout: 4000 });
   h.expect((await mods())[0] === m3, "a module's line above the first of its own: it is first now");
   await p.waitForFunction(() => { const u = document.querySelector('[data-testid="toast-undo"]'); return !!u && u.getAttribute("aria-busy") !== "true"; }, null, { timeout: 4000 }); // the toast's «Вернуть» is armed a moment after it shows
-  await tid("toast-undo").click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click();
   await p.waitForFunction((want) => {
     const ids = [...document.querySelectorAll('[data-testid^="est-line-"]')].filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute("data-testid").replace("est-line-", ""));
     return want.every((id, i) => ids.indexOf(id) >= 0 && (i === 0 || ids.indexOf(id) > ids.indexOf(want[i - 1])));

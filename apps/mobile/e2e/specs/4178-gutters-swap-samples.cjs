@@ -56,7 +56,7 @@ exports.run = async (h) => {
   h.expect((await tid("gpr-swap").count()) === 0, "the banner is gone: what is left — the samples the list has not (#4364)");
 
   // «Вернуть»: the samples are back
-  await p.getByTestId("toast-undo").locator("visible=true").first().click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click();
   await waitDb((db) => (db.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.size === "5" && c.attributes.gauge === ".027" && c.attributes.profile === "k" && c.attributes.material === "aluminum" && c.placeholder === true && c.costCents === 1000),
     "«Вернуть»: the gutter is a sample again");
   const again = tid("gpr-swap");
