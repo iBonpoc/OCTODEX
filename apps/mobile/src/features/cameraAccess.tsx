@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from "react";
-import { Linking, View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { useMemo, useSyncExternalStore } from "react";
+import { Linking, Platform, View } from "react-native";
+import { motion, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
+import { menuPick } from "@/ui/menuPick";
 import { ButtonPair } from "@/ui/pairs";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -41,15 +42,31 @@ function answer(a: CameraAccessAnswer) {
 export function CameraAccessHost() {
   const { t } = useI18n();
   const visible = useSyncExternalStore(subscribe, () => open, () => false);
+  // #5473: the gallery opens only once this sheet's Modal is gone (iOS)
+  const picker = useMemo(
+    () =>
+      menuPick<"library">({
+        close: () => setOpen(false),
+        select: answer,
+        waitsForDismiss: Platform.OS === "ios",
+        nextFrame: (f) => requestAnimationFrame(f),
+        later: (f, ms) => {
+          const id = setTimeout(f, ms);
+          return () => clearTimeout(id);
+        },
+        waitMs: motion.durSlow + motion.durFast,
+      }),
+    [],
+  );
   return (
-    <Sheet visible={visible} onClose={() => answer(null)} title={t("cam4186.title")}>
+    <Sheet visible={visible} onClose={() => answer(null)} onDismiss={picker.dismissed} title={t("cam4186.title")}>
       <View testID="camera-access" style={{ gap: space[4] }}>
         <T v="body" tone="mut">
           {t("cam4186.text")}
         </T>
         <ButtonPair
           main={{ label: t("cam4186.settings"), icon: "settings", onPress: () => (answer(null), void Linking.openSettings().catch(() => undefined)) }}
-          second={{ label: t("cam4186.library"), icon: "image", variant: "secondary", onPress: () => answer("library") }}
+          second={{ label: t("cam4186.library"), icon: "image", variant: "secondary", onPress: () => picker.pick("library") }}
           ids={{ main: "camera-access-settings", second: "camera-access-library" }}
         />
       </View>

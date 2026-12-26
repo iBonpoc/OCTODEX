@@ -7250,9 +7250,23 @@ export const es: Dict = {
   "est.prob.chipNoCost": "Sin costo",
   // #4186 (DS А12, З26): no access to the camera
   "cam4186.title": "Se necesita acceso a la cámara",
-  "cam4186.text": "Permita que GoRix use la cámara en los ajustes del teléfono, o elija una de sus fotos.",
+  "cam4186.text": "Permita que GoRix use la cámara en los ajustes del teléfono, o elija una de la galería.",
   "cam4186.settings": "Abrir ajustes",
-  "cam4186.library": "Elegir de fotos",
+  "cam4186.library": "Elegir de la galería",
+  // #5473 (DS А12): a photo — the camera or the gallery
+  "c5473.camera": "Tomar foto",
+  "c5473.library": "Elegir de la galería",
+  "c5473.notAdded": "Fotos no agregadas: {n}. Agréguelas de nuevo",
+  "c5473.ds": "Origen de la foto",
+  "c5473.adding": "Agregando {i} de {n}",
+  "c5473.added": "Fotos agregadas: {n}",
+  "c5473.addedOf": "Fotos agregadas: {n} de {m}",
+  "c5473.unread": "no agregadas: {n}",
+  "c5473.over": "sobre el límite: {n}",
+  "c5473.full": "Este punto ya tiene {n} fotos, el límite. Borre una para agregar otra",
+  "c5473.failTitle": "No se agregaron las fotos",
+  "c5473.failText": "La galería no entregó las fotos: puede que una no se haya descargado de iCloud. Elíjalas de una en una.",
+  "c5473.one": "Elegir de una en una",
   // #4140: the shot from the job's «＋» — what and where
   "ph4140.added": "{what}: foto añadida · visita {date}",
   // #4093 п.б: why «Подписать здесь» is grey
