@@ -98,7 +98,7 @@ export function NotesTerms(p: {
       >
         <View testID={open === "terms" ? "est-terms-sheet" : "est-notes-sheet"} style={{ gap: space[3] }}>
           <View testID={open === "terms" ? "est-terms-field" : "est-notes-field"}>
-            <TextField type="note" value={draft} onChangeText={(v) => setDraft(open === "terms" ? Array.from(v).slice(0, TERMS_MAX).join("") : v)} placeholder={open === "terms" ? t("est.nt.termsHint") : t("est.nt.notesHint")} label={open === "terms" ? t("est.nt.terms") : t("est.nt.notes")} float />
+            <TextField type="note" value={draft} onChangeText={(v) => setDraft(open === "terms" ? Array.from(v).slice(0, TERMS_MAX).join("") : v)} label={open === "terms" ? t("est.nt.termsLabel") : t("est.nt.notesLabel")} hint={open === "terms" ? t("est.nt.termsHint") : t("est.nt.notesHint")} float />
           </View>
           {open === "terms" ? (
             <>

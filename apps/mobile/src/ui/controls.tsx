@@ -24,6 +24,7 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
+import { useFontScale } from "./fontScale";
 import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
@@ -867,13 +868,17 @@ export function TextField({
   // #3430: the floating label — only with a label, never on the one big value of a sheet
   const isFloat = !!float && !!label && !big;
   const [focused, setFocused] = useState(false);
-  const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
   // one line empty: the text's own line height, the frame padded to the field's height (44 phone / 36 wide)
-  const line = Math.round(font.size.input * font.lineHeight.body);
+  // the phone's bigger text (Dynamic Type): the frame and the label's places grow with the line; the text styles keep the unscaled
+  // line height — the system scales it by itself
+  const textLine = Math.round(font.size.input * font.lineHeight.body);
+  const line = Math.round(textLine * Math.max(1, useFontScale()));
+  const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
-  const minH = one ? line : multi ? h * (rows ?? 2) : h;
+  // the frame is `h` with its border, so the input inside is 2 less: a field stands as tall as the selector beside it (#5481)
+  const minH = one ? line : multi ? h * (rows ?? 2) : h - component.hairline * 2;
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const len = useRef(value.length);
   len.current = value.length;
@@ -927,7 +932,7 @@ export function TextField({
   const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
   const up = labelUp(fState);
   const reduce = useReducedMotion();
-  const padTop = one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0;
+  const padTop = one ? Math.max(0, (h - line) / 2 - component.hairline) : multi ? space[2] : 0;
   const rest = restTop(h, line, multi, padTop);
   const lift = useSharedValue(up ? 1 : 0);
   useEffect(() => {
@@ -965,7 +970,7 @@ export function TextField({
         alignItems: multi ? "flex-start" : "center",
         paddingHorizontal: space[3],
         // the same frame as a one-line field of this height (e2e 343 compares them)
-        paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
+        paddingVertical: padTop,
         gap: space[2],
       }}
       onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
@@ -1007,7 +1012,7 @@ export function TextField({
               color: c.mut,
               fontFamily: font.families.regular,
               fontSize: font.size.input,
-              lineHeight: line,
+              lineHeight: textLine,
               transformOrigin: "left top",
             },
             labelStyle,
@@ -1096,7 +1101,7 @@ export function TextField({
           color: c.ink,
           fontFamily: big ? font.families.bold : font.families.regular,
           fontSize: big ? font.size.title : font.size.input,
-          lineHeight: one ? line : undefined,
+          lineHeight: one ? textLine : undefined,
           textAlignVertical: multi ? "top" : "center",
           fontVariant: type === "money" || type === "number" || type === "integer" || type === "percent" ? ["tabular-nums"] : undefined,
           outlineStyle: "none",
@@ -1131,7 +1136,8 @@ export function TextField({
           // the touch box is 44 × 44 even in a 34 field (it overhangs the frame), the icon sits `space[3]` from the frame's edge;
           // two icons (a composer: who sees it · send) touch each other's boxes, no gap between them
           containerStyle={{
-            marginVertical: (Math.min(h, sizes.hitMin) - sizes.hitMin) / 2,
+            // the frame's border counts: the button must not stretch the field past `h`
+            marginVertical: (Math.min(h - component.hairline * 2, sizes.hitMin) - sizes.hitMin) / 2,
             marginRight: i === all.length - 1 ? -space[3] : 0,
             marginLeft: i > 0 ? -space[2] : 0,
             alignSelf: multi ? "flex-start" : "center",

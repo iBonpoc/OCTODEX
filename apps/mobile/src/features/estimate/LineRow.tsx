@@ -5,7 +5,7 @@ import Animated, { Easing, useReducedMotion, useSharedValue, useAnimatedStyle, w
 import { component, motion, size, space, spaceHalf } from "@octo/design-tokens";
 import type { CustomLine, LineGroup } from "@octo/estimating-engine";
 import { useI18n, type DictKey } from "@/i18n";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { IconButton, StatusChip, TextField } from "@/ui/controls";
 import { ActionRow } from "@/ui/multiValueField";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -31,6 +31,7 @@ import { docMoney, rowQtyLine, rowSum } from "./rowLine";
 import { dragEnd, holdStill } from "./rowGesture";
 import { finePointer } from "@/ui/pointer";
 import { spendRelease } from "@/ui/dragTouch";
+import { useFontScale } from "@/ui/fontScale";
 import { kindWidth, openClip } from "./rowOpen";
 
 /**
@@ -179,6 +180,10 @@ function LineRowView(p: LineRowProps) {
   // #2387 (design audit: «Ед. — „Св…“ и отдельное поле „flat“»): a unit written by hand stands IN the choice (the list holds it); the
   // field to write one shows only after «Своя…» is chosen (or while there is no unit at all)
   const ownUnit = pickedOwn || (!known && !l.unit);
+  // the phone's bigger text: the narrow rows go in two — «Цена», «Себестоимость» get a line of their own, nothing is cut (#5481)
+  const bigText = useFontScale() >= component.buttonRow.twoRowsFromScale;
+  const { wide } = useDevice();
+  const ownLine = bigText && !wide;
   // the height of the row opens in `durBase` (reduced motion: at once)
   const grow = useSharedValue(open ? 1 : 0);
   useEffect(() => {
@@ -418,7 +423,7 @@ function LineRowView(p: LineRowProps) {
       <TextField type="note" rows={1} value={l.description ?? ""} onChangeText={(v) => p.api.change(l.id, { description: v || undefined })} placeholder={t("est2.row.descHint")} label={t("est2.row.descHint")} float a11yLabel={t("ue.lineDesc")} testID={`est-note-${l.id}`} />
       <FieldError text={p.stopNote} testID={`est-stop-${l.id}`} />
       {/* one row «Кол-во · Ед. · Цена за ед.» (the founder: «в одной строке», narrow fields) */}
-      <RowView style={{ alignItems: "flex-start" }}>
+      <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         <View style={{ width: component.estRow.qty }}>
           <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : undefined} testID={`est-qty-${l.id}`} />
         </View>
@@ -432,19 +437,19 @@ function LineRowView(p: LineRowProps) {
             testID={`est-unit-${l.id}`}
           />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
           <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={noPriceNow} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
         </View>
       </RowView>
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID={`est-unit-own-${l.id}`} /> : null}
       {/* «Вид» — a list, not segments (the founder: «это тоже должен быть селектор»); the cost — only for who sees costs */}
       {/* #2426: one grid with the row above — «Вид» under «Кол-во · Ед.», the cost under «Цена» (`kindWidth`) */}
-      <RowView style={{ alignItems: "flex-start" }}>
-        <View style={{ width: kindWidth() }}>
+      <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
+        <View style={{ width: ownLine ? "100%" : kindWidth() }}>
           <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}` as DictKey) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
         </View>
         {p.costsVisible && !p.clientScreen ? (
-          <View style={{ flex: 1 }}>
+          <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
             <NumberField kind="money" label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
           </View>
         ) : null}

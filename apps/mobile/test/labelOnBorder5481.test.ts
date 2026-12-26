@@ -55,6 +55,40 @@ describe("#5481: the label of a field stands on its frame", () => {
     expect(debtOf(), "a new TextField needs `label` + `float` (DS §11 п.5); a moved one — lower test/labelOnBorderDebt.json").toEqual(debt);
   });
 
+  /** money, percents and quantities (`MoneyField`, `PctField`, `QtyField`): without `float` they stand with no label of their own.
+   *  By role only: a row that names its value (DS §11 п.5), and the showcase's samples of those rows */
+  const ROW: Record<string, number> = {
+    "app/estimate/new.tsx": 4, // «Скидка» / «Депозит» — `ModeRow`
+    "app/purchase-order/[id].tsx": 2, // the quantity at the end of a line of an order
+    "app/catalog/[id].tsx": 1, // the quantity of a part at the end of its line in a kit
+    "features/JobMaterialSheet.tsx": 2, // «Было раньше», «Своё» — the word at the left names the quantity
+  };
+  const bareNumbers = () => {
+    const out: Record<string, number> = {};
+    for (const f of files(SRC)) {
+      const rel = path.relative(SRC, f).split(path.sep).join("/");
+      const s = fs.readFileSync(f, "utf8");
+      const n = ["MoneyField", "PctField", "QtyField"].flatMap((name) => tags(s, name)).filter(bare).length;
+      if (n && !rel.startsWith("features/showcase/")) out[rel] = n;
+    }
+    return out;
+  };
+  it("a money, percent or quantity field has its label, or stands in a row by role", () => {
+    expect(bareNumbers()).toEqual(ROW);
+  });
+
+  it("`float` comes with a `label`, and is not switched off", () => {
+    for (const f of files(SRC)) {
+      const s = fs.readFileSync(f, "utf8");
+      for (const name of ["TextField", "MoneyField", "PctField"]) {
+        for (const t of tags(s, name)) {
+          expect(/\sfloat(\s|\/|>)/.test(t.text) && !/\slabel=/.test(t.text) && !/<(Labeled|CaptionField)\b/.test(t.before), `${f}: ${t.text.slice(0, 90)}`).toBe(false);
+          expect(/\sfloat=\{false\}/.test(t.text), `${f}: float={false}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it("the estimate editor owes nothing", () => {
     for (const f of ["features/estimate/LineRow.tsx", "features/estimate/SectionHeader.tsx", "features/estimate/OptionsCard.tsx", "features/estimate/NotesTermsView.tsx"]) expect(debt[f]).toBeUndefined();
   });

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
 import { component, font, radius, size, space } from "@octo/design-tokens";
 import { Platform } from "react-native";
 import { BorderLabel } from "./borderLabel";
@@ -111,7 +112,10 @@ export function SelectField<K extends string>({
   const long = way !== "menu";
   const { wide } = useDevice();
   const onBorder = !!labelOnBorder && !bare;
-  const height = onBorder ? (wide ? component.field.h : component.field.phone) : size.fieldPhone;
+  // the phone's bigger text: the frame grows with the line, as the text field beside it
+  const textLine = Math.round(font.size.input * font.lineHeight.body);
+  const line = Math.round(textLine * Math.max(1, useFontScale()));
+  const height = (onBorder ? (wide ? component.field.h : component.field.phone) : size.fieldPhone) + line - textLine;
   const [picker, setPicker] = useState(false);
   // web: the focus goes back to the row when the sheet closes — Esc, a pick or the ✕ (DS А3), as the menu does
   const opener = useRef<Element | null>(null);
@@ -127,15 +131,17 @@ export function SelectField<K extends string>({
   };
   useFieldScroll(field);
   useFieldGroup(field);
+  const press = useSharedValue(1);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
-    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(Math.round(font.size.input * font.lineHeight.body)) : 0 }} testID={testID ?? field?.testID}>
+    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(line) : 0 }} testID={testID ?? field?.testID}>
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
         {/* beside the button, not in it: the button's text stays the chosen value; first in reading order, drawn over (zIndex) */}
-        {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} testID={testID} /> : null}
+        {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} scale={press} dim={disabled || ro} testID={testID} /> : null}
         <Press
           testID={testID ? `${testID}-button` : undefined}
           onPress={open}
+          scale={press}
           disabled={disabled || ro}
           visibleHeight={height}
           accessibilityRole="button"
@@ -170,7 +176,7 @@ export function SelectField<K extends string>({
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading || "mark" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
           {lead ?? null}
-          <T v="body" tone={onBorder || bare ? "ink" : "mut"} numberOfLines={1} style={(onBorder || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
+          <T v="body" tone={(onBorder || bare) && chosen ? "ink" : "mut"} numberOfLines={1} style={(onBorder || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
           </T>
           {more ? (
