@@ -51,6 +51,11 @@ exports.run = async (h) => {
   for (const s of [1, 3, 4]) h.expect((await p.getByTestId(`gpr-miss-labor.system_removal.story${s}`).locator("visible=true").count()) === 1, `storey ${s} waits for its price`);
   h.expect((await p.locator('[data-testid*="labor.tearoff"], [data-testid*="labor.guard_remove"]').count()) === 0, "no rows by the foot");
   h.expect((await state()).db.catalog.filter((x) => /^e2e-old/.test(x.id)).length === 2, "the company's old items stay");
+  // «Create the items»: the others are made with no price — said so, never $0
+  await tid("gpr-missing-n-action").getByRole("button").click();
+  const s1 = tid("gpr-test-labor.system_removal.story1");
+  await s1.waitFor({ timeout: 8000 });
+  h.expect(/Нет цены/.test(await s1.innerText()) && !/\$0/.test(await s1.innerText()), `storey 1 made: no price (${await s1.innerText()})`);
   await tid("gpr-found-labor.system_removal.story2").scrollIntoViewIfNeeded();
   await h.shot("prices");
 };
