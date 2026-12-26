@@ -105,8 +105,8 @@ exports.run = async (h) => {
   h.expect(/\$440\.00.*\$600\.00/s.test(await tid("est-kept-e2e-own").innerText()), "both prices are said");
   await h.shot("price-kept");
   await tid("est-kept-take-e2e-own").getByRole("button").click();
-  await tid("est-kept-e2e-own").waitFor({ state: "detached", timeout: 4000 }).catch(() => {});
-  h.expect((await p.getByTestId("est-kept-e2e-own").count()) === 0 && (await p.getByTestId("ue-line-mark-priceKept-e2e-own").count()) === 0, "answered: no question left");
+  await p.getByTestId("est-kept-e2e-own").waitFor({ state: "detached", timeout: 4000 });
+  h.expect((await p.getByTestId("ue-line-mark-priceKept-e2e-own").count()) === 0, "answered: no question left");
   h.expect(/600/.test(await tid("est-price-e2e-own").locator("input").inputValue()), "the list's price is in the line");
 
   await h.go("/module/gutters/prices");

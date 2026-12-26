@@ -819,7 +819,7 @@ export const ru = {
   "ue.src.noPrice": "Нет цены",
   "ue.src.gone": "Нет в замере",
   "ue.src.priceKept": "Проверьте цену",
-  "ue.src.priceKept.why": "Работа изменилась, а цена в строке прежняя: {was}. В прайсе теперь {now}.",
+  "ue.src.priceKept.why": "Работа изменилась, а цена позиции прежняя: {was}. В прайсе теперь {now}.",
   "ue.src.priceKept.take": "Взять {now}",
   "ue.src.priceKept.keep": "Оставить {was}",
   "ue.src.hint": "Изменённое вручную замер не перезапишет.",
