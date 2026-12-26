@@ -32,7 +32,7 @@ const read = (p: string) => readFileSync(p, "utf8");
 /** specs that keep the fixed waits of h.go / h.click on purpose (each needs an issue to move it off) */
 const FIXED_WAITS_SPECS = ["e2e/specs/12-tech-day.cjs"]; // #1020
 /** files that pass `legacyWaits: true` to the helper (the cloud runner: a live server keeps the page busy) */
-const LEGACY_WAITS_FILES = ["e2e/cloud/cloud.cjs", "e2e/cloud/specs/103-cloud-lead-to-payment.cjs", "e2e/h.cjs", "e2e/run.cjs"];
+const LEGACY_WAITS_FILES = ["e2e/cloud/cloud.cjs", "e2e/cloud/specs/103-cloud-lead-to-payment.cjs", "e2e/cloud/specs/4844-cloud-estimate-link-before-send.cjs", "e2e/h.cjs", "e2e/run.cjs"];
 
 describe("e2e: no fixed sleeps beyond the baseline", () => {
   it("the counter sees both kinds of sleep", () => {
