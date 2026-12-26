@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const ME = "u-1";
-const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false, cutAfterHeader: false };
+const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false, cutAfterHeader: false, afterRead: null as (() => void) | null };
 let caller = ME;
 
 const save = (row: Row, patch: Row) => Object.assign(row, patch);
@@ -15,8 +15,9 @@ const from = (table: string) => {
   let kind = "select";
   let body: unknown;
   const eq: [string, unknown][] = [];
+  const not: [string, unknown][] = [];
   let ids: unknown[] | null = null;
-  const match = (r: Row) => eq.every(([k, v]) => r[k] === v) && (!ids || ids.includes(r.id));
+  const match = (r: Row) => eq.every(([k, v]) => r[k] === v) && not.every(([k, v]) => r[k] !== v) && (!ids || ids.includes(r.id));
   const exec = () => {
     if (db.offline) return { data: null, error: { message: "Failed to fetch" }, status: 0 };
     const ok = (data: unknown) => ({ data, error: null, status: 200 });
@@ -26,6 +27,7 @@ const from = (table: string) => {
         return ok(null);
       }
       if (!db.order || !match(db.order)) return ok([]);
+      if (kind === "select" && db.afterRead) queueMicrotask(db.afterRead);
       if (kind === "update") {
         db.headerWrites += 1;
         // t26_po_guard: a closed order stays as it is; the receiving statuses are po_receive's
@@ -62,6 +64,7 @@ const from = (table: string) => {
   const c: Record<string, unknown> = {
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => Promise.resolve().then(exec).then(r, j),
     eq: (k: string, v: unknown) => (eq.push([k, v]), c),
+    neq: (k: string, v: unknown) => (not.push([k, v]), c),
     is: (k: string, v: unknown) => (eq.push([k, v]), c),
     in: (_k: string, v: unknown[]) => ((ids = v), c),
     maybeSingle: () => Promise.resolve().then(exec).then((r) => ({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data })),
@@ -114,7 +117,7 @@ const refusal = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) =>
 const foreign = (patch: Row, by = "u-2") => save(db.order!, { ...patch, row_version: Number(db.order!.row_version) + 1, updated_by: by });
 
 beforeEach(() => {
-  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false, cutAfterHeader: false });
+  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false, cutAfterHeader: false, afterRead: null });
   caller = ME;
 });
 
@@ -339,6 +342,17 @@ describe("unit:opsPurchaseOrderRepeat — #5257", () => {
       expect((await refusal(send([edit], "u-2")))?.hint).toBe("po_unsent");
       expect(db.order).toMatchObject(isDraft);
       expect(db.order!.note ?? null).toBeNull();
+    });
+    it.each([1, 2])("С3: …also when it is taken back between the reads of that edit and its writing (read %i)", async (nth) => {
+      await send([saveOp(draft), first]);
+      let reads = 0;
+      db.afterRead = () => {
+        reads += 1;
+        if (reads === nth) void unsendRpc(3);
+      };
+      const edit = { ...saveOp({ ...sent, note: "stale (test)", rowVersion: 4 }), of: "sent" } as Op;
+      expect((await refusal(send([edit], "u-2")))?.hint).toBe("po_unsent");
+      expect(db.order).toMatchObject(isDraft);
     });
   });
   it("only this order's ops behind it are looked at", () => {

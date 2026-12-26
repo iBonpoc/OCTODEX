@@ -2537,6 +2537,12 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   await run(supabase.from("purchase_orders").upsert(row, { onConflict: "id", ignoreDuplicates: true }));
   const { id: _id, company_id: _c, ...patch } = row;
   const write = () => supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c);
+  /** over whatever is there — #5411: but an edit of a sent order never over a draft (taken back a moment ago): it would send it */
+  const writeOver = async () => {
+    if (op.of !== "sent") return run(write());
+    const { data } = await read(write().neq("status", "draft").select("id"));
+    if (!data?.length) throw new PermanentError("the order is a draft again", 400, "P0001", "po_unsent");
+  };
   const writeLines = async () => {
     // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
     if (!poLinesEditable(o)) return;
@@ -2591,14 +2597,14 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
       if (data?.length) return;
       // someone was between the two requests: the first try of this very save, or another phone
       const after = await orderOnServer(o.id, c);
-      if (!after || !isThere(after)) await run(write());
+      if (!after || !isThere(after)) await writeOver();
       return;
     }
     if (now && isThere(now)) return writeCosts();
   }
   // no version known, or someone else's edit: the last save wins, as before — and a marking that waits is refused (po_stale)
   // (lines that are there already are not sent: cut off before the header, then marked by the tech — they would be refused)
-  await run(write());
+  await writeOver();
   if (!now || !poLinesAreThere(o, now, c)) await writeLines();
   await writeCosts();
 }

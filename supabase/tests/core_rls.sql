@@ -31330,6 +31330,13 @@ select tst.fails($q$select public.po_unsend('58180000-0000-4000-8000-00000000000
 select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v() - 1)$q$, '%changed after%', 'T818 another version: refused');
 select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', null)$q$, '%changed after%', 'T818 no version: refused');
 select tst.ok(tst.t818_st() = 'sent/1/false/T818 Supply (test)', 'T818 …the order as it was: ' || tst.t818_st());
+-- the company's plan is not paid
+savepoint unpaid;
+:as_super
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_office_a
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%plan is not paid%', 'T818 a company that is not paid');
+rollback to savepoint unpaid;
 -- С2: another phone marked what came
 :as_tech_a
 select public.po_receive('58180000-0000-4000-8000-000000000001', '[{"id":"58180000-0000-4000-8000-0000000000b1","received":1}]');
