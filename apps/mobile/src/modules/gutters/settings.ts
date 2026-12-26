@@ -645,6 +645,8 @@ export const DS_PER_STORY = 16;
 export const COUNTS_5457 = 17;
 /** the first version of the old system's removal as one service a job (#5457) */
 export const ONE_REMOVAL = 18;
+/** #5457: the feet of a line are whole, up — since the same version; none said — the count of now */
+export const wholeFeet = (version: unknown): boolean => version === undefined || Number(version) >= ONE_REMOVAL;
 /** the default norms before it: fasteners and sealant points a joint, points a tube */
 const NORMS_BEFORE_5149 = {
   joints: {

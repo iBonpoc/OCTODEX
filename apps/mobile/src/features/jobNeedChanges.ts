@@ -73,11 +73,13 @@ export function approvedChanges(db: Pick<DB, "catalog" | "changeOrders">, jobId:
 
 /** the need with the change: `counted` — as counted now, `grown` — how much of it came after the signing (none — the module does not say); `signed` —
  *  as it was bought for the signed drawing, when the module knows (its corners and waste are not in the feet the client's change is said in) */
-export function withChange(counted: Dec, grown: Dec | undefined, change: Dec, signed: Dec = counted.minus(grown ?? zero)): { qty: string; two?: { order: string; measured: string } } {
+export function withChange(counted: Dec, grown: Dec | undefined, change: Dec, signed: Dec = counted.minus(grown ?? zero), /** #5457: sold in whole units — up */ whole = false): { qty: string; two?: { order: string; measured: string } } {
+  // (0.002 — what adding fractions up leaves, as the module rounds)
+  const say = (q: Dec) => qtyText(whole ? most(zero, q.minus("0.002").ceil()) : q);
   const order = most(zero, signed.plus(change));
   // less than one of its unit apart (20 ft agreed, 20′ 2″ drawn) — the same thing
-  if (grown && change.minus(grown).abs().lt(1)) return { qty: qtyText(most(most(zero, counted.minus(grown).plus(change)), counted)) };
-  if (grown && grown.abs().lt(1)) return { qty: qtyText(most(zero, counted.plus(change))) };
-  const two = { order: qtyText(order), measured: qtyText(counted) };
-  return two.order === two.measured ? { qty: two.measured } : { qty: qtyText(most(order, counted)), two };
+  if (grown && change.minus(grown).abs().lt(1)) return { qty: say(most(most(zero, counted.minus(grown).plus(change)), counted)) };
+  if (grown && grown.abs().lt(1)) return { qty: say(most(zero, counted.plus(change))) };
+  const two = { order: say(order), measured: say(counted) };
+  return two.order === two.measured ? { qty: two.measured } : { qty: say(most(order, counted)), two };
 }

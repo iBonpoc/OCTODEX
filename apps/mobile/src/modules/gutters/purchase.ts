@@ -31,7 +31,7 @@ import type { GutterData, RevisionRow } from "./data";
 import { toMeasurement, type Drawing } from "./geometry";
 import { bandKeyOf, findPriced, matchKey, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
-import { readRules, rulesOfVersion } from "./settings";
+import { readRules, rulesOfVersion, wholeFeet } from "./settings";
 
 const en = tFor("en");
 /** the order's quantities: no float tails (12.000000001 ft) */
@@ -214,7 +214,7 @@ interface Grown { line: ModulePurchaseLine; instead: boolean }
  * - a part with no line in it: new in the drawing — whole; one the signed drawing had is one a person took out, and stays out, whatever else
  *   changed; so does one he has a line of his own for.
  */
-function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQty[], then: readonly PartQty[] | undefined, catalog: DB["catalog"]): Map<string, Grown> {
+function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQty[], then: readonly PartQty[] | undefined, catalog: DB["catalog"], /** what the lines were written by: their feet are rounded so (#5457) */ version: unknown): Map<string, Grown> {
   const lines = signedOption(est)?.lines ?? [];
   const taken = (l: (typeof lines)[number]) => !l.optional || (est?.approval?.addonIds ?? []).includes(l.id);
   const src = (l: (typeof lines)[number]) => { const s = l.source as Src | undefined; return s?.module === "gutters" ? s : undefined; };
@@ -222,14 +222,18 @@ function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQ
   const signed = new Map<string, (typeof lines)[number]>();
   // a copy of a line has the same `source`: the part was counted once
   for (const l of mine) if (taken(l) && !src(l)!.gone && l.catalogItemId && l.group === "material" && !signed.has(src(l)!.key!)) signed.set(src(l)!.key!, l);
-  const byKey = (ps: readonly PartQty[]) => new Map(linesFromParts(ps.filter((p) => !isMade(p)), catalog, () => "", () => "").filter((l) => l.group === "material").map((l) => [l.source!.key, l]));
+  const whole = wholeFeet(version ?? 0);
+  const byKey = (ps: readonly PartQty[], asDrawn = false) => new Map(linesFromParts(ps.filter((p) => !isMade(p)), catalog, () => "", () => "", undefined, undefined, undefined, String(version ?? 0), undefined, undefined, asDrawn).filter((l) => l.group === "material").map((l) => [l.source!.key, l]));
   const now = byKey(parts), was = then && byKey(then);
+  // #5457: the lines are whole feet, and how much the drawing grew is said in its own feet: 20′ 2″ drawn for the 20 ft of a change is that change,
+  // though the sum went from 81 to 102
+  const drawn = whole ? byKey(parts, true) : now, drawnThen = whole && then ? byKey(then, true) : was;
   const out = new Map<string, Grown>();
-  const add = (itemId: string, variant: ModulePurchaseLine["variant"], by: number, unsure: boolean, instead: boolean) => {
+  const add = (itemId: string, variant: ModulePurchaseLine["variant"], by: number, unsure: boolean, instead: boolean, grew = by) => {
     const k = needKey(itemId, variant);
     const had = out.get(k);
     out.set(k, {
-      line: { catalogItemId: itemId, ...(variant ? { variant } : {}), qty: q4(Number(had?.line.qty ?? 0) + by), adds: true, ...(unsure || had?.line.unsure ? { unsure: true } : {}) },
+      line: { catalogItemId: itemId, ...(variant ? { variant } : {}), qty: q4(Number(had?.line.qty ?? 0) + by), adds: true, grown: q4(Number(had?.line.grown ?? 0) + grew), ...(whole ? { whole: true as const } : {}), ...(unsure || had?.line.unsure ? { unsure: true } : {}) },
       instead: instead && (had?.instead ?? true),
     });
   };
@@ -246,16 +250,18 @@ function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQ
     const before = was ? Number(was.get(key)?.quantity ?? 0) : counted;
     // the part is gone from the drawing: all that was counted for it goes, by whatever rule it was; zeroed by a person — not needed anyway
     const by = Number(l.quantity) === 0 ? 0 : q === 0 && before > 0 && !made.has(key) && !madeThen.has(key) ? -counted : q - before;
-    if (!Number.isFinite(by) || Math.abs(by) < 0.0001) continue;
+    // (by the drawing's own feet only where both drawings are known: the estimate's number is rounded already)
+    const grew = whole && drawnThen && by === q - before ? Number(drawn.get(key)?.quantity ?? 0) - Number(drawnThen.get(key)?.quantity ?? 0) : by;
+    if (!Number.isFinite(by) || (Math.abs(by) < 0.0001 && Math.abs(grew) < 0.0001)) continue;
     changed = true;
     // the drawn feet of a gutter come from the drawing alone: no setting changes them
-    add(l.catalogItemId!, src(l)!.variant, by, !was && parts.length > 0 && !isPart(key, "gutter"), q === 0 && isPart(key, "gutter", "downspout"));
+    add(l.catalogItemId!, src(l)!.variant, by, !was && parts.length > 0 && !isPart(key, "gutter"), q === 0 && isPart(key, "gutter", "downspout"), grew);
   }
   const has = new Set(mine.map((l) => src(l)!.key!));
   const own = new Set(lines.filter((l) => !src(l) && l.catalogItemId).map((l) => l.catalogItemId!));
   for (const [key, l] of now) {
     if (has.has(key) || !l.catalogItemId || own.has(l.catalogItemId) || (was ? was.has(key) : !changed)) continue;
-    add(l.catalogItemId, l.source!.variant, Number(l.quantity), !was, false);
+    add(l.catalogItemId, l.source!.variant, Number(l.quantity), !was, false, Number(drawn.get(key)?.quantity ?? l.quantity));
   }
   return out;
 }
@@ -351,21 +357,22 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     const signed = new Map<string, number>();
     for (const l of was ? bought(was) : []) signed.set(needKey(l.catalogItemId, l.variant), (signed.get(needKey(l.catalogItemId, l.variant)) ?? 0) + Number(l.qty));
     const parts = now?.parts ?? [];
-    const grown = grownSince(est, id, parts, then, db.catalog);
+    const grown = grownSince(est, id, parts, then, db.catalog, linesVersion(written, id));
     const said = new Set<string>();
     // what is bought by the drawing's number says how much of it is new; the rest goes on top of the estimate's own lines
     const lines = !now ? [] : bought(now).map((l) => {
       const k = needKey(l.catalogItemId, l.variant);
       const first = !said.has(k);
       const g = said.has(k) ? undefined : grown.get(k)?.line;
+      const whole = wholeFeet(linesVersion(written, id) ?? 0);
       said.add(k);
-      return { ...l, grown: g?.qty ?? "0", ...(was ? { signed: first ? q4(signed.get(k) ?? 0) : "0" } : {}), ...(g?.unsure ? { unsure: true as const } : {}) };
+      return { ...l, grown: g?.grown ?? "0", ...(whole ? { whole: true as const } : {}), ...(was ? { signed: first ? q4(signed.get(k) ?? 0) : "0" } : {}), ...(g?.unsure ? { unsure: true as const } : {}) };
     });
     return [...lines, ...[...grown].filter(([k]) => !said.has(k)).map(([k, { line, instead }]): ModulePurchaseLine => {
       if (!instead) return line;
       // a gutter that is gone from this drawing: none of it is bought, and that is said — another drawing may have the same one
-      const { adds: _a, qty, ...of } = line;
-      return { ...of, qty: "0", grown: qty, ...(was ? { signed: q4(signed.get(k) ?? 0) } : {}) };
+      const { adds: _a, ...of } = line;
+      return { ...of, qty: "0", ...(was ? { signed: q4(signed.get(k) ?? 0) } : {}) };
     })];
   });
   return lessMade(lines, est, made, db.catalog);
@@ -409,7 +416,7 @@ function settledEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Est
     const src = lastSource(e, id);
     const over = rulesOfVersion(settings, linesVersion(e, id));
     const parts = d.runs.length ? computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), over).parts : [];
-    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", src?.revisionId, id, src?.at, src?.engineVersion) as Ours[], d, signed, drawing: countOfDrawing(d, settings, over), count: (x: Drawing) => countOfDrawing(x, settings, over) };
+    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", src?.revisionId, id, src?.at, String(linesVersion(e, id) ?? 0)) as Ours[], d, signed, drawing: countOfDrawing(d, settings, over), count: (x: Drawing) => countOfDrawing(x, settings, over) };
   });
   const added = new Set(e.approval?.addonIds ?? []);
   const kept = (l: { source?: unknown }) => Array.isArray((l.source as LineSource | undefined)?.els);
@@ -457,7 +464,9 @@ function withPieces(lines: readonly { id: string; source?: unknown }[], was: rea
   }
   // the gutters whose own feet the client did not take, or a person deleted: nothing comes for them
   const not = [...feet.filter((l) => l.optional).flatMap((l) => l.source.els ?? []), ...memo.gone.filter((x) => isStock(x.k)).flatMap((x) => x.e)];
-  const now = m.drawing.without(not), then = m.count(before).without(not);
+  // (rounded as the lines are, #5457: what is added to a line of whole feet is whole feet)
+  const asLines = (q: ReadonlyMap<string, string>) => new Map([...q].map(([k, x]) => [k, billQty(x, k.split("|")[0]!, m.lines[0]?.source.engineVersion)]));
+  const now = asLines(m.drawing.without(not)), then = asLines(m.count(before).without(not));
   const kinds = new Map<string, Ours[]>();
   for (const n of m.lines) if (!isStock(n.source.key)) kinds.set(kindOfKey(n.source.key), [...(kinds.get(kindOfKey(n.source.key)) ?? []), n]);
   let out = [...lines] as Ours[];
@@ -475,7 +484,7 @@ function withPieces(lines: readonly { id: string; source?: unknown }[], was: rea
       const by = had.plus(more).minus(sum(out.filter(mine), key));
       if (by.isZero()) continue;
       const i = out.findIndex((l) => mine(l) && l.source.key === key);
-      const plus = (q: Parameters<typeof dec>[0]) => { const x = dec(q).plus(by); return billQty((x.lt(0) ? dec(0) : x).toString(), n.unit); };
+      const plus = (q: Parameters<typeof dec>[0]) => { const x = dec(q).plus(by); return billQty((x.lt(0) ? dec(0) : x).toString(), n.unit, n.source.engineVersion); };
       if (i >= 0) out[i] = { ...out[i]!, quantity: plus(out[i]!.quantity), source: { ...out[i]!.source, qty: plus(out[i]!.source.qty) } };
       else if (by.gt(0)) out.push({ ...n, id: `late:${m.id}:${key}`, quantity: plus(0), source: { ...n.source, qty: plus(0) } });
     }

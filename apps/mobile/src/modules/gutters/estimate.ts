@@ -12,11 +12,12 @@
  * A line without `source` (typed by hand, or re-picked from the price list on an old phone) is the person's own: never
  * changed, never removed; a part whose price-list item such a line already uses is not added again.
  */
-import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
+import { dec, jobLineQty, lineTotal, wholeFt, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
 import { uuidV5 } from "./uuid5";
+import { wholeFeet } from "./settings";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
@@ -77,11 +78,12 @@ export type ModuleLine = Omit<CustomLine, "source"> & { source?: LineSource };
 const isOurs = (l: ModuleLine): l is ModuleLine & { source: LineSource } => !!l.source && l.source.module === "gutters" && typeof l.source.key === "string";
 
 /**
- * Feet to bill: four places, half up — the estimate's quantity is numeric(14,4), the engine's and the server's own
+ * Feet to bill, whole and up since version 18 (#5457, the founder 26.12: «нужно округлять в большую сторону… они не продают в инчах»): the line's sum, 83′ 4″ →
+ * 84 ft, of the material and of the work alike. A line of an older `version` — as it was: four places, half up — the estimate's quantity is numeric(14,4), the engine's and the server's own
  * rounding (`jobLineQty`). The client sees the length as on the drawing, within 1/16″ (founder 11.11, release plan §8.1 п.3,
  * G-15, #817): 40′ 5″ = 40.4167 ft (it was 40.42 — 40′ 5 1/16″). Each and pounds are whole already.
  */
-export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(q) : dec(q).toString());
+export const billQty = (q: string, unit: string, version?: unknown) => (unit !== "ft" ? dec(q).toString() : wholeFeet(version) ? wholeFt(q).toString() : jobLineQty(q));
 
 /**
  * The module's lines for the parts of one measurement: one per item (the same item's parts add up — end caps left and
@@ -92,7 +94,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
 }
 type LinesRest = Parameters<typeof linesOfAll> extends [unknown, unknown, ...infer R] ? R : never;
 /** …with every part counted, whatever the price list has (a count of the drawing: `drawingCount.ts`) */
-export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
+export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed, /** the drawing's own feet, not rounded: only to count with (`DrawingCount`) */ asDrawn = false): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
   for (const p of countable(parts)) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
@@ -107,7 +109,7 @@ export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogI
   return rows.map(([key, { part, qty, members }]) => {
     // #2227: the item without a colour (the line's variant is the colour) — or, before the transition, the same colour's own
     const { it, variant } = findPriced(catalog, part);
-    const quantity = billQty(qty.toString(), part.unit);
+    const quantity = billQty(qty.toString(), part.unit, asDrawn ? 0 : engineVersion);
     // the core's price and cost of an item (a material: cost × supplier tax × markup) — as a line picked from the list
     const listPrice = it ? catalogUnitPrice(it) : undefined;
     const valid = listPrice !== undefined && Number.isSafeInteger(listPrice) && listPrice >= 0;
@@ -384,10 +386,12 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     for (const l of lost) {
       const kind = kindOfKey(l.source.key);
       const want = num(l.source.qty);
-      if (!want || less(freeOfKind(kind), kind).eq(want)) continue;
+      // the line's feet are rounded, the drawing's are not (#5457)
+      const isWant = (q: Dec) => !!want && num(billQty(q.toString(), keyParts(l.source.key).unit ?? "", l.source.engineVersion))?.eq(want) === true;
+      if (!want || isWant(less(freeOfKind(kind), kind))) continue;
       // the answered gutters that add to this part of the job — every part of it they add to being nobody's
       const partsOf = (e: string) => [...(adds.get(e)?.keys() ?? [])].filter((k) => kindOfKey(k) === kind);
-      const fits = (xs: readonly string[]) => less([...freeOfKind(kind), ...xs], kind).eq(want);
+      const fits = (xs: readonly string[]) => isWant(less([...freeOfKind(kind), ...xs], kind));
       const read = (mayBe: readonly string[], anyAlike: boolean): string[] => {
         if (!mayBe.length) return [];
         const one = mayBe.filter((e) => fits([e]));
@@ -449,7 +453,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   const keyRow = (key: string) => live.find((l) => l.source.key === key && rowOwn(l)) ?? live.find((l) => l.source.key === key && rowMixed(l));
   /** the part's own line kept «нет в замере»: it is the part's line again when the part is back */
   const goneRow = (key: string) => old.find((l) => l.source.gone && l.source.key === key && rowOwn(l));
-  let before = d.without([]);
+  const whole = d.without([]);
+  let before = whole;
   const away: string[] = [];
   for (const e of order) {
     away.push(e);
@@ -509,7 +514,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   for (const key of out.keys) {
     const n = now.get(key);
     if (!n) continue;
-    let left = num(n.source.qty) ?? dec(0);
+    // (the feet as drawn, #5457: each line is rounded once, when it is written)
+    let left = num(whole.get(key) ?? n.source.qty) ?? dec(0);
     for (const p of portions.filter((x) => x.key === key)) {
       const q = p.qty.gt(left) ? left : p.qty;
       left = left.sub(q);
@@ -582,7 +588,7 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   };
   const made = (g: Group, base: Ours | undefined, id: string | undefined): Ours => {
     const n = now.get(g.key)!;
-    const qty = billQty(g.qty.toString(), n.unit);
+    const qty = billQty(g.qty.toString(), n.unit, n.source.engineVersion);
     const els = [...g.els].sort();
     const mixed = g.mixed && !openKey(g.key);
     const { gone: _g, keepName: _k, els: _e, only: _o, own: _w, by: _b, ...src } = n.source;
