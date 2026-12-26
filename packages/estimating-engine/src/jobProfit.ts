@@ -107,7 +107,7 @@ export interface JobProfit {
   planned: boolean;
   counted: number;
   missing: CostGap[];
-  /** what the job itself costs is not known (`CostPlan.open`) */
+  /** what the job itself costs is not known: it has no estimate (`CostPlan.open`, or no plan at all) */
   open: boolean;
   /** nothing at all is known of the costs: no line's cost and no expense — a profit would be the whole price */
   blank: boolean;
@@ -127,7 +127,7 @@ function larger(plan: number, spent: number): Pick<CostPart, "cents" | "from" | 
   };
 }
 
-/** `plan` null — nothing was agreed line by line: the expenses alone, as they are */
+/** `plan` null — nothing was agreed line by line: the expenses alone; what the job itself costs is not known, so never exact */
 export function jobProfitOf(revenueCents: number, plan: CostPlan | null, spent: JobSpent): JobProfit {
   const parts: CostPart[] = [];
   if (plan) {
@@ -143,17 +143,18 @@ export function jobProfitOf(revenueCents: number, plan: CostPlan | null, spent: 
   const missing = plan?.missing ?? [];
   const added = missing.filter((x) => !x.removed).length;
   const known = (plan?.counted ?? 0) - added;
+  const open = !plan || !!plan.open;
   return {
     revenueCents,
     costCents,
     profitCents: revenueCents - costCents,
-    sure: plan?.open ? "atMost" : !missing.length ? "exact" : added === missing.length ? "atMost" : added ? "about" : "atLeast",
-    marginPct: missing.length || plan?.open ? null : marginPctOf(revenueCents, costCents),
+    sure: open ? "atMost" : !missing.length ? "exact" : added === missing.length ? "atMost" : added ? "about" : "atLeast",
+    marginPct: missing.length || open ? null : marginPctOf(revenueCents, costCents),
     parts: parts.filter((p) => p.cents !== 0),
     planned: !!plan,
     counted: plan?.counted ?? 0,
     missing,
-    open: !!plan?.open,
+    open,
     blank: added > 0 && known === 0 && spent.material === 0 && spent.service === 0 && spent.extra === 0,
   };
 }

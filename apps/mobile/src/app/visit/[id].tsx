@@ -632,7 +632,7 @@ export default function VisitScreen() {
                         <T v="body" tone="mut">
                           {t("job.profit")}
                         </T>
-                        <T v="heading" tabular tone={p.missing.length ? "ink" : p.profitCents >= 0 ? "ok" : "bad"}>
+                        <T v="heading" tabular tone={p.sure !== "exact" ? "ink" : p.profitCents >= 0 ? "ok" : "bad"}>
                           {profitWords(p, t, money)}
                         </T>
                       </RowView>

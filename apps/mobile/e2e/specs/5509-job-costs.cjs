@@ -7,7 +7,7 @@
  * D) an approved change order adds its cost at once;
  * E) a line with no cost: «не больше», no %, the line by name; a finished job — «Прибыль», not «Ожидаемая»;
  * I) «Убрать из работ» through the real sheet takes the line's cost off;
- * F) a job with no estimate — what is written down; G) the technician sees none of it; H) EN and ES words.
+ * F) a job with no estimate — what is written down, «не больше», no %; G) the technician sees none of it; H) EN and ES words.
  */
 const { settle } = require("../settle.cjs");
 
@@ -121,8 +121,18 @@ exports.run = async (h) => {
   // F)
   await patch((d) => { delete d.jobs.find((j) => j.id === "j5509").estimateId; d.changeOrders = d.changeOrders.filter((c) => c.id !== "co5509"); d.jobs.find((j) => j.id === "j5509").amountCents = 500000; });
   await money();
-  await says("job-expenses-total", "$4,300", "no estimate — what is written down");
-  await says("job-money-left", "$700", "and the profit from it");
+  await says("job-expenses-total", /по чекам.*не меньше \$4,300/, "no estimate — what is written down, the job itself is not known");
+  await says("job-money-left", /не больше \$700$/, "and the profit is not exact, no percent");
+  await says("job-cost-missing", "Сметы нет, поэтому не знаем, во что обходится сама работа. Прибыль может быть меньше показанной.", "and why");
+  // F2) nothing written down at all: it was «100%»
+  const kept = (await h.db()).expenses.filter((x) => x.jobId === "j5509");
+  await patch((d) => { d.expenses = d.expenses.filter((x) => x.jobId !== "j5509"); });
+  await money();
+  await says("job-money-left", /не больше \$5,000$/, "no expenses — not «100%»");
+  h.expect(!(await cut("job-money-left")).length, `${w}: whole (${await cut("job-money-left")})`);
+  await h.go("/job/j5509");
+  await says("job-profit", /не больше \$5,000$/, "«Обзор» the same");
+  await patch((d, x) => { d.expenses.push(...x); }, kept);
 
   // H)
   for (const [lang, price, left] of [["en", /Price/, /Profit/], ["es", /Precio/, /Ganancia/]]) {

@@ -51,10 +51,11 @@ describe("jobProfitOf — the estimate and the receipts are one purchase", () =>
     const p = jobProfitOf(1000000, plan({ service: 0 }), spent({ service: 25000 }));
     expect([p.costCents, parts(p)[2]]).toEqual([575000, ["other", 25000, "receipts"]]);
   });
-  it("no estimate: only what is written down, as before", () => {
+  it("no estimate: only what is written down, and never exact — what the job itself costs is not known (red before: exact, 96.4%)", () => {
     const p = jobProfitOf(1000000, null, spent({ material: 30000, service: 5000, extra: 1000 }));
     expect([p.costCents, p.profitCents, p.planned, p.missing.length]).toEqual([36000, 964000, false, 0]);
     expect(parts(p)).toEqual([["material", 30000, "receipts"], ["other", 6000, "receipts"]]);
+    for (const s of [spent({ material: 30000 }), spent()]) expect(jobProfitOf(1000000, null, s)).toMatchObject({ sure: "atMost", marginPct: null, open: true, blank: false });
   });
   it("a cost not known: no margin, the lines named; nothing known at all — blank; an expense makes it say something", () => {
     const missing = [{ id: "a", name: "A" }];

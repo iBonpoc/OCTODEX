@@ -98,9 +98,13 @@ describe("a receipt is not a second cost of the same purchase", () => {
   it("another job's receipt and a common one are not this job's", () => {
     expect(of({ expenses: [{ ...X(900000), jobId: "k" }, { ...X(900000, "other"), jobId: null }] }).costCents).toBe(600000);
   });
-  it("no estimate — what is written down, as before", () => {
+  it("no estimate — what is written down, and «не больше», no % (red before: exact; 100% with nothing written)", () => {
     const p = of({ doc: null, expenses: [X(30000), X(5000, "dump"), X(1000, "fuel")] });
     expect([p.revenueCents, p.costCents, p.profitCents, p.planned]).toEqual([1000000, 36000, 964000, false]);
+    expect([profitWords(p, t, usd), costWords(p, t, usd), fromWords(p, t)]).toEqual(["не больше $9640", "не меньше $360", "по чекам"]);
+    const none = of({ doc: null });
+    expect([profitWords(none, t, usd), costWords(none, t, usd), none.marginPct]).toEqual(["не больше $10000", "не меньше $0", null]);
+    for (const x of [p, none]) expect(missingWords(x, t)).toBe("Сметы нет, поэтому не знаем, во что обходится сама работа. Прибыль может быть меньше показанной.");
   });
 });
 
@@ -265,6 +269,9 @@ describe("the words", () => {
 
 describe("who sees it", () => {
   const src = (f: string) => readFileSync(join(__dirname, "..", "src", "app", f, "[id].tsx"), "utf8");
+  it("the visit paints green only an exact profit (red before: a job with no estimate)", () => {
+    expect(src("visit")).toContain('tone={p.sure !== "exact" ? "ink" : p.profitCents >= 0 ? "ok" : "bad"}');
+  });
   it("the visit counts the profit only for who sees the profit AND the costs", () => {
     const calls = [...src("visit").matchAll(/jobProfit\(db, /g)];
     expect(calls).toHaveLength(1);
