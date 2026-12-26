@@ -101,7 +101,7 @@ export function MainStep({
       <View testID={`${base}-reason`} style={{ flexDirection: "row", alignItems: "center", justifyContent: wholeBar ? "center" : undefined, gap: space[2], marginTop: placement === "top" ? component.mainStep.reasonGap : 0 }}>
         {phase === "spinner" ? <ActivityIndicator color={c.mut} /> : null}
         {reasonText ? (
-          <T v="caption" tone="mut" numberOfLines={placement === "bar" ? 2 : 1} style={{ flexShrink: 1, textAlign: wholeBar ? "center" : undefined }}>
+          <T v="caption" tone="mut" numberOfLines={2} style={{ flexShrink: 1, textAlign: wholeBar ? "center" : undefined }}>
             {reasonText}
           </T>
         ) : null}
