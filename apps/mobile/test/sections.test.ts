@@ -69,11 +69,11 @@ describe("a module's tab takes the place of «План» (founder 16.11, #1487; 
 
 describe("«Ещё» (phone) and the side menu (820/1280) by rights (13 §2.3, §4)", () => {
   it("owner/admin «Ещё»: everything but the tabs", () => {
-    expect(menu("director")).toEqual(["messages", "jobs", "tasks", "estimates", "invoices", "catalog", "suppliers", "purchase-orders", "payments", "reports", "money", "team", "company", "help"]);
+    expect(menu("director")).toEqual(["messages", "jobs", "tasks", "estimates", "invoices", "catalog", "purchase-orders", "payments", "reports", "money", "team", "company", "help"]);
   });
   it("the side menu: the tabs too, but never «Ещё» itself", () => {
     const side = menuGroups("director", true).flatMap((g) => g.items.map((i) => i.id));
-    expect(side).toEqual(["home", "messages", "plan", "leads", "jobs", "clients", "tasks", "estimates", "invoices", "catalog", "suppliers", "purchase-orders", "payments", "reports", "money", "team", "company", "help"]);
+    expect(side).toEqual(["home", "messages", "plan", "leads", "jobs", "clients", "tasks", "estimates", "invoices", "catalog", "purchase-orders", "payments", "reports", "money", "team", "company", "help"]);
     expect(side).not.toContain("more");
   });
   it("office: no Team; Company settings to read (spec 26 §3: only the director changes them)", () => {
@@ -84,11 +84,11 @@ describe("«Ещё» (phone) and the side menu (820/1280) by rights (13 §2.3, �
     expect(m).toContain("payments");
     expect(m).toContain("reports");
     // spec 36: the office keeps the suppliers
-    expect(m).toContain("suppliers");
+    expect(m).toContain("purchase-orders");
   });
   it("sales: no Payments/Reports (Money), Team, Company settings", () => {
     const m = menu("sales");
-    for (const id of ["money", "payments", "reports", "team", "company", "suppliers", "purchase-orders"]) expect(m, id).not.toContain(id);
+    for (const id of ["money", "payments", "reports", "team", "company", "purchase-orders"]) expect(m, id).not.toContain(id);
     expect(m).toContain("invoices");
     // Leads is a tab now, not a row of «Ещё»; the side menu has it
     expect(m).not.toContain("leads");
@@ -98,7 +98,7 @@ describe("«Ещё» (phone) and the side menu (820/1280) by rights (13 §2.3, �
     const m = menu("tech");
     expect(tabs("tech").map((s) => s.id)).toContain("leads");
     expect(sectionHref("leads", "tech")).toBe("/leads?tab=leads");
-    for (const id of ["invoices", "payments", "reports", "money", "team", "company", "suppliers", "purchase-orders"]) expect(m, id).not.toContain(id);
+    for (const id of ["invoices", "payments", "reports", "money", "team", "company", "purchase-orders"]) expect(m, id).not.toContain(id);
     expect(m).toContain("estimates");
     expect(sectionHref("estimates", "tech")).toBe("/estimates");
   });
@@ -151,6 +151,8 @@ describe("only what works (13 §2.3: no empty sections)", () => {
     expect(sectionOfHref("/inbox?tab=invoices")).toBe("invoices");
     expect(sectionOfHref("/triage")).toBe("home");
     expect(sectionOfHref("/calls")).toBe("messages");
+    // the suppliers are a view of «Закупки»
+    expect(sectionOfHref("/suppliers")).toBe("purchase-orders");
   });
   it("«Ещё» → a section on a tab screen: «from=more» for the office, the sales home as it is (docs/specs/28 §3)", () => {
     expect(moreHref("leads", "director")).toBe("/leads?tab=leads&from=more");

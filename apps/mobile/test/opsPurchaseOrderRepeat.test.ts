@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const ME = "u-1";
-const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false, cutAfterHeader: false };
+const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false, cutAfterHeader: false, afterRead: null as (() => void) | null };
 let caller = ME;
 
 const save = (row: Row, patch: Row) => Object.assign(row, patch);
@@ -15,8 +15,9 @@ const from = (table: string) => {
   let kind = "select";
   let body: unknown;
   const eq: [string, unknown][] = [];
+  const not: [string, unknown][] = [];
   let ids: unknown[] | null = null;
-  const match = (r: Row) => eq.every(([k, v]) => r[k] === v) && (!ids || ids.includes(r.id));
+  const match = (r: Row) => eq.every(([k, v]) => r[k] === v) && not.every(([k, v]) => r[k] !== v) && (!ids || ids.includes(r.id));
   const exec = () => {
     if (db.offline) return { data: null, error: { message: "Failed to fetch" }, status: 0 };
     const ok = (data: unknown) => ({ data, error: null, status: 200 });
@@ -26,6 +27,7 @@ const from = (table: string) => {
         return ok(null);
       }
       if (!db.order || !match(db.order)) return ok([]);
+      if (kind === "select" && db.afterRead) queueMicrotask(db.afterRead);
       if (kind === "update") {
         db.headerWrites += 1;
         // t26_po_guard: a closed order stays as it is; the receiving statuses are po_receive's
@@ -49,11 +51,11 @@ const from = (table: string) => {
       if (kind === "upsert") {
         for (const l of body as Row[]) {
           const cur = db.lines.find((x) => x.id === l.id);
-          if (cur) save(cur, l);
-          else db.lines.push({ received_qty: 0, deleted_at: null, ...l });
+          if (cur) save(cur, { ...l, row_version: Number(cur.row_version) + 1 });
+          else db.lines.push({ received_qty: 0, deleted_at: null, row_version: 1, ...l });
         }
       }
-      if (kind === "update") db.lines.filter(match).forEach((l) => save(l, body as Row));
+      if (kind === "update") db.lines.filter(match).forEach((l) => save(l, { ...(body as Row), row_version: Number(l.row_version) + 1 }));
       return ok(db.lines.filter(match).map((l) => ({ ...l })));
     }
     if (kind === "upsert") db.costs.push(...(body as Row[]));
@@ -62,6 +64,7 @@ const from = (table: string) => {
   const c: Record<string, unknown> = {
     then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => Promise.resolve().then(exec).then(r, j),
     eq: (k: string, v: unknown) => (eq.push([k, v]), c),
+    neq: (k: string, v: unknown) => (not.push([k, v]), c),
     is: (k: string, v: unknown) => (eq.push([k, v]), c),
     in: (_k: string, v: unknown[]) => ((ids = v), c),
     maybeSingle: () => Promise.resolve().then(exec).then((r) => ({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data })),
@@ -70,7 +73,18 @@ const from = (table: string) => {
   for (const k of ["upsert", "update"]) c[k] = (b: unknown) => ((kind = k), (body = b), c);
   return c;
 };
+/** public.po_unsend (db T818) */
+const unsendRpc = (version: number) => {
+  const o = db.order!;
+  if (db.offline) return Promise.resolve({ data: null, error: { message: "Failed to fetch" }, status: 0 });
+  if (o.status !== "draft") {
+    if (o.status !== "sent" || o.revision !== 1 || version !== o.row_version || db.lines.some((l) => Number(l.received_qty) > 0)) return Promise.resolve({ data: null, error: { message: "changed", code: "23514", hint: "po_unsend_stale" }, status: 400 });
+    save(o, { status: "draft", revision: 0, sent_at: null, supplier_name: null, supplier_phone: null, supplier_email: null, supplier_address: null, row_version: version + 1, updated_by: caller });
+  }
+  return Promise.resolve({ data: "draft", error: null, status: 200 });
+};
 const rpc = (fn: string, a: { p_lines: { id: string; received: number }[]; p_row_version?: number }) => {
+  if (fn === "po_unsend") return unsendRpc(a.p_row_version!);
   expect(fn).toBe("po_receive");
   const no = (hint: string) => Promise.resolve({ data: null, error: { message: hint, code: "23514", hint }, status: 400 });
   const o = db.order!;
@@ -103,7 +117,7 @@ const refusal = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) =>
 const foreign = (patch: Row, by = "u-2") => save(db.order!, { ...patch, row_version: Number(db.order!.row_version) + 1, updated_by: by });
 
 beforeEach(() => {
-  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false, cutAfterHeader: false });
+  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false, cutAfterHeader: false, afterRead: null });
   caller = ME;
 });
 
@@ -279,6 +293,75 @@ describe("unit:opsPurchaseOrderRepeat — #5257", () => {
     const { rowVersion: _v, ...old } = draft;
     await send([saveOp({ ...old, note: "x" })]);
     expect(db.order).toMatchObject({ note: "x", row_version: 3 });
+  });
+  describe("#5411: «Вернуть» after the sending (po.unsend)", () => {
+    const first = { ...saveOp(sent), send: true } as Op;
+    const unsend: Op = { k: "po.unsend", id: "po-1", rowVersion: 3 };
+    const again = { ...saveOp({ ...sent, sentAt: "2026-12-24T09:00:00.000Z", rowVersion: 5 }), send: true } as Op;
+    const isDraft = { status: "draft", revision: 0, sent_at: null, supplier_name: null, row_version: 4 };
+    it("С1, С6: the sending and «Вернуть», one after the other: a draft on the server, as before the sending", async () => {
+      await send([saveOp(draft), first, unsend]);
+      expect(db.order).toMatchObject(isDraft);
+      expect(db.lines).toMatchObject([{ qty: 2, deleted_at: null }]);
+    });
+    it("С5: all of it goes again (the answers were lost): nothing moves, it is never sent once more", async () => {
+      await send([saveOp(draft), first, unsend]);
+      const writes = db.headerWrites;
+      for (const ops of [[saveOp(draft), first, unsend], [first, unsend], [unsend]]) {
+        await send(ops);
+        expect(db.order).toMatchObject(isDraft);
+      }
+      expect(db.headerWrites).toBe(writes);
+    });
+    it("С5: …also when another phone changed the draft since: its note stays, the order stays a draft", async () => {
+      await send([saveOp(draft), first, unsend]);
+      foreign({ note: "theirs (test)" });
+      await send([first, unsend]);
+      expect(db.order).toMatchObject({ status: "draft", note: "theirs (test)", row_version: 5 });
+    });
+    it("С7: sent again after it; the three go again — no refusal, nothing moves", async () => {
+      await send([saveOp(draft), first, unsend, again]);
+      expect(db.order).toMatchObject({ status: "sent", revision: 1, row_version: 5 });
+      await send([first, unsend, again]);
+      await send([unsend, again]);
+      expect(db.order).toMatchObject({ status: "sent", revision: 1, row_version: 5 });
+      // …and received meanwhile
+      await send([receive(5, "1")], TECH);
+      await send([unsend, again]);
+      expect(db.order).toMatchObject({ status: "partially_received", row_version: 6 });
+    });
+    it("С2: marked received, or changed, on another phone: refused, the order as it was", async () => {
+      await send([saveOp(draft), first]);
+      await send([receive(3, "1")], TECH);
+      expect((await refusal(send([unsend])))?.hint).toBe("po_unsend_stale");
+      expect(db.order).toMatchObject({ status: "partially_received", revision: 1 });
+    });
+    it("С3: a phone that does not know it: an edit of the sent order is refused, it never sends the draft again (red before)", async () => {
+      await send([saveOp(draft), first, unsend]);
+      const edit = { ...saveOp({ ...sent, note: "stale (test)", rowVersion: 4 }), of: "sent" } as Op;
+      expect((await refusal(send([edit], "u-2")))?.hint).toBe("po_unsent");
+      expect(db.order).toMatchObject(isDraft);
+      expect(db.order!.note ?? null).toBeNull();
+    });
+    it.each([1, 2])("С3: …also when it is taken back between the reads of that edit and its writing (read %i)", async (nth) => {
+      await send([saveOp(draft), first]);
+      let reads = 0;
+      db.afterRead = () => {
+        reads += 1;
+        if (reads === nth) void unsendRpc(3);
+      };
+      const edit = { ...saveOp({ ...sent, note: "stale (test)", rowVersion: 4, lines: [{ ...line, qty: "9" }, { ...line, id: "l-2", position: 1 }] }), of: "sent" } as Op;
+      expect((await refusal(send([edit], "u-2")))?.hint).toBe("po_unsent");
+      expect(db.order).toMatchObject(isDraft);
+      // the draft's lines too
+      expect(db.lines.filter((l) => !l.deleted_at)).toMatchObject([{ id: "l-1", qty: 2 }]);
+    });
+    it("С3: a stale cancel of the sent order does not cancel the draft (red before)", async () => {
+      await send([saveOp(draft), first, unsend]);
+      const cancel = { ...saveOp({ ...sent, status: "cancelled", rowVersion: 4 }), of: "sent" } as Op;
+      expect((await refusal(send([cancel], "u-2")))?.hint).toBe("po_unsent");
+      expect(db.order).toMatchObject(isDraft);
+    });
   });
   it("only this order's ops behind it are looked at", () => {
     const other = saveOp({ ...sent, id: "po-2" });

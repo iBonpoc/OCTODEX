@@ -138,7 +138,7 @@ import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } fr
 import { answerEarlier, answerNeed, decide, refuseUnits, type Decided, type DecideRefusal } from "@/features/jobMaterials";
 import { orderHold } from "@/features/jobMaterialsView";
 import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
-import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive } from "@/features/purchaseOrders";
+import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive, withoutSending } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -747,6 +747,10 @@ interface StoreCtx {
   /** spec 37: sent — the supplier's snapshot, a new revision; the order as it went (its paper is made of it); null — not allowed (no supplier, no
    *  lines, a closed order) */
   sendPurchaseOrder: (id: ID) => PurchaseOrder | null;
+  /** #5411: «Вернуть» after sendPurchaseOrder: `sent` — what it returned. A draft again, here at once and on the server by its own op, after the
+   *  sending. Nothing to take back (NO_UNDO): sent again («version N»), not the office, a version the phone does not know. Too late (the toast
+   *  says so): the order is not that very one any more */
+  unsendPurchaseOrder: (sent: PurchaseOrder) => Undo;
   /** spec 37: cancelled (the screen asks first: it cannot be undone) */
   cancelPurchaseOrder: (id: ID) => void;
   /** spec 37: what came, line by line (the tech of the job or the office); «Отменить» sends what was before */
@@ -1756,12 +1760,16 @@ export function StoreProvider({
           // #5318: the order is not a draft any more, or was sent from another phone — the same every time: the card now, with what was typed. What
           // he did with the order after that goes too, in one write (orderOpsGone); nothing new is made from his version until the server's is read
           const orderNo = isOrderSaveRefused(item.op, hintOf) ? rejectReasonOf(hintOf) : undefined;
-          if (item.op.k === "po.save" && orderNo) {
+          const refusedId = item.op.k === "po.save" ? item.op.order.id : item.op.k === "po.unsend" ? item.op.id : undefined;
+          const phoneOrder = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === refusedId);
+          // #5411: «Вернуть» has no order of its own: the phone's one, when nothing had come of it yet
+          const wasOrder = item.op.k === "po.save" ? item.op.order : phoneOrder && { ...phoneOrder, lines: phoneOrder.lines.map((l) => ({ ...l, receivedQty: "0" })) };
+          if (refusedId && wasOrder && orderNo) {
             const gone = orderOpsGone(outboxRef.current, item, w);
             for (const g of gone) deadOps.current.add(g.id);
-            dbRef.current = withUnreadOrder(dbRef.current, item.op.order.id);
+            dbRef.current = withUnreadOrder(dbRef.current, refusedId);
             setDb(dbRef.current);
-            const kept = await keepFirst(orderRejected(gone.map((g) => g.op as PoOp), item.op.order, orderNo, msg, Date.now(), item.owner ?? w, item.id));
+            const kept = await keepFirst(orderRejected(gone.map((g) => g.op as PoOp), wasOrder, orderNo, msg, Date.now(), item.owner ?? w, item.id));
             // the device was wiped meanwhile: the outbox is not this person's any more
             if (stale(gen)) return;
             // the storage is full: they wait with a pause of their own and are asked again
@@ -2608,7 +2616,7 @@ export function StoreProvider({
         return { ...d, purchaseOrders: list.some((x) => x.id === o.id) ? list.map((x) => (x.id === o.id ? o : x)) : [o, ...list] };
       },
       {
-        k: "po.save", order: o, removedLineIds, ...(send ? { send } : {}),
+        k: "po.save", order: o, removedLineIds, ...(send ? { send } : prev?.status === "sent" && o.status !== "draft" ? { of: "sent" as const } : {}),
         // #5318: the app's own change of a draft — only what it changed, only over what it was counted from
         ...(auto && prev ? { auto: draftChangeOf(auto.jobId, prev, o, auto.after) } : {}),
       },
@@ -4472,10 +4480,12 @@ export function StoreProvider({
         // and another phone's is here now
         const wasDraft = !!prev && form.status === "draft" && prev.status !== "draft";
         const otherSending = prev?.status === "sent" && form.status === "sent" && !!prev.sentAt && !!form.sentAt && Date.parse(prev.sentAt) !== Date.parse(form.sentAt);
-        if (prev && (wasDraft || otherSending || isUnreadOrder(prev))) {
+        // #5411: opened on a sent order, and the sending is taken back meanwhile: the save would send the draft
+        const takenBack = prev?.status === "draft" && form.status === "sent";
+        if (prev && (wasDraft || takenBack || otherSending || isUnreadOrder(prev))) {
           const op: PoOp = { k: "po.save", order: form, removedLineIds: [] };
           if (isUnreadOrder(prev)) refuseUnread(prev, op);
-          else refuseOrder(prev, op, otherSending ? "po_sent_twice" : prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving");
+          else refuseOrder(prev, op, takenBack ? "po_unsent" : otherSending ? "po_sent_twice" : prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving");
           // «Отправить» saves and sends in one tap: its PDF would be of this form
           staleForm.current = form.id;
           queueMicrotask(() => { staleForm.current = null; });
@@ -4516,7 +4526,19 @@ export function StoreProvider({
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
         };
         putOrder(sent, [], undefined, true);
-        return sent;
+        // with the version the phone counted (unsendPurchaseOrder)
+        return (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id) ?? sent;
+      },
+      unsendPurchaseOrder: (sent) => {
+        const rowVersion = sent.rowVersion;
+        if (!canEditOrders(role) || sent.status !== "sent" || sent.revision !== 1 || rowVersion === undefined || isUnreadOrder(sent)) return noop;
+        return markUndo(() => {
+          const cur = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === sent.id);
+          if (!cur || cur.status !== "sent" || cur.rowVersion !== rowVersion || Date.parse(cur.sentAt ?? "") !== Date.parse(sent.sentAt ?? "")) return undefined;
+          const draft = { ...withoutSending(cur), rowVersion: rowVersion + 1 };
+          mutate("po.unsend", (d) => ({ ...d, purchaseOrders: (d.purchaseOrders ?? []).map((x) => (x.id === cur.id ? draft : x)) }), { k: "po.unsend", id: cur.id, rowVersion });
+          return true;
+        });
       },
       cancelPurchaseOrder: (id) => {
         const o = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);

@@ -155,11 +155,12 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
     case "purchase-order": {
       // spec 37: an order of a job sits under its job; one for stock under «Заказы поставщикам»
       const jid = (db.purchaseOrders ?? []).find((o) => o.id === id)?.jobId;
-      return jid ? { section: "clients", kind: "po.order", up: toJob(jid) } : { section: "purchase-orders", kind: "po.order", up: { href: "/purchase-orders", label: K("po.title") } };
+      return jid ? { section: "clients", kind: "po.order", up: toJob(jid) } : { section: "purchase-orders", kind: "po.order", up: { href: "/purchase-orders", label: K("more.buy.row") } };
     }
     case "suppliers":
       // spec 36: a supplier sits under «Поставщики»
-      return id ? { section: "suppliers", kind: "sup.edit", up: { href: "/suppliers", label: K("sup.title") } } : { section: "suppliers" };
+      // the list is a view of «Закупки»; the old bare address only opens it (docs/specs/87 §3)
+      return id ? { section: "purchase-orders", kind: "sup.edit", up: { href: "/purchase-orders?view=suppliers", label: K("more.buy.row") } } : { section: "purchase-orders" };
     case "company":
       // the last crumb is the section itself («Адрес и часовой пояс», «Расписание»), not «Настройки компании» again
       // checklist templates (docs/specs/08 §7): the list under «Компания», a template under the list
