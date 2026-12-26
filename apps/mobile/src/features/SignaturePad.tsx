@@ -1,5 +1,6 @@
+import { useUnderToast } from "@/ui/toastOver";
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import { PanResponder, Platform, View, type LayoutChangeEvent } from "react-native";
 import Svg from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
@@ -37,6 +38,9 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // from the first stroke until it is confirmed, cleared or the screen is left; before that the bar stays
   useHideTabBar(!!d);
   const dRef = useRef("");
+  // #5478: a toast over the pad lets the finger through to it
+  const field = useRef<ComponentRef<typeof View>>(null);
+  useUnderToast(field);
   const [h, setH] = useState(0);
   const [w, setW] = useState(0);
   // spec 29: on a phone the field can open on the whole screen, turned along the long side
@@ -106,6 +110,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   return (
     <View style={{ gap: space[2] }}>
       <View
+        ref={field}
         onLayout={(e: LayoutChangeEvent) => {
           setH(e.nativeEvent.layout.height);
           setW(e.nativeEvent.layout.width);

@@ -118,6 +118,26 @@ exports.run = async (h) => {
   await swipe((await toast.boundingBox()).width * 0.6);
   await gone();
 
+  // a signature under the toast (the cloud run lost one there): the stroke that starts on the toast is drawn
+  await p.getByRole("button", { name: "Показать тост", exact: true }).click();
+  await says("Сохранено");
+  await stands();
+  await p.evaluate(() => {
+    const pad = [...document.querySelectorAll('[data-testid="showcase-signature"] [data-testid="signature-pad"]')].find((e) => e.offsetParent);
+    const t = document.querySelector('[data-testid="toast"]').getBoundingClientRect();
+    let s = pad.parentElement;
+    while (s && !(s.scrollHeight > s.clientHeight && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+    s.scrollTop += pad.getBoundingClientRect().y - (t.y - 24);
+  });
+  // the toast has seen what is under it
+  await see(() => { const r = document.querySelector('[data-testid="toast"]').getBoundingClientRect(); return !!document.elementFromPoint(r.x + 60, r.y + r.height / 2)?.closest('[data-testid="signature-pad"]'); }, null, "the pad takes the finger under the toast");
+  const t = await toast.boundingBox();
+  await p.mouse.move(t.x + 60, t.y + t.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(t.x + 60 + i * 12, t.y + t.height / 2 - i);
+  await p.mouse.up();
+  await see(() => !!document.querySelector('[data-testid="showcase-signature"] [data-testid="signature-undo"]'), null, "the stroke is on the pad");
+
   // Esc: the toast goes, the screen stays
   await three();
   await says("Удалена позиция 3");

@@ -2,12 +2,13 @@ import type { ComponentProps } from "react";
 import { toastArmed } from "./toastArm";
 import { NestRadius, SheetGround } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
+import { useOverField } from "./toastOver";
 import { NO_TOAST, toastHold, toastLeave, toastLeft, toastLetGo, toastNext, toastReplace, toastShow, toastStamp, toastSwipeOut, toastTick, type ToastSlot } from "./toastStack";
 import { webTouch } from "./dragTouch";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
 import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
-import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, AppState, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
@@ -1375,7 +1376,7 @@ function ToastView({ item, refusal, ...acts }: { item: ToastItem | null; refusal
     >
       {item ? (
         // one place: a message that takes another's comes in over it at once; only the last one dissolves away
-        <Animated.View exiting={dissolveOut()} style={{ width: "100%", maxWidth: component.modalW + space[8] }}>
+        <Animated.View exiting={dissolveOut()} pointerEvents="box-none" style={{ width: "100%", maxWidth: component.modalW + space[8] }}>
           <OneToast key={item.id} item={item} refusal={refusal} {...acts} />
         </Animated.View>
       ) : null}
@@ -1408,6 +1409,9 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
   const dragged = useRef(false);
   const leaving = useRef(false);
   const close = () => onDone(item.id);
+  // over a field that is drawn on (a signature) the plate lets the finger through: not swiped, only «Вернуть» takes its own
+  const plate = useRef<ComponentRef<typeof View>>(null);
+  const over = useOverField(plate);
   // the plate changed while it was leaving (the toast grew, a refusal came): it comes back — the person has not seen that yet
   useEffect(() => {
     if (!leaving.current) return;
@@ -1473,6 +1477,7 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
     <GestureDetector gesture={pan}>
     <Animated.View
       testID="toast"
+      pointerEvents={over ? "box-none" : "auto"}
       accessibilityLiveRegion="polite"
       onLayout={(e) => {
         w.value = e.nativeEvent.layout.width;
@@ -1480,6 +1485,9 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
       style={a}
     >
       <View
+        ref={plate}
+        collapsable={false}
+        pointerEvents={over ? "box-none" : "auto"}
         style={{
           borderRadius: radius.toast,
           backgroundColor: c.toast,
@@ -1491,12 +1499,12 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
         }}
       >
         {refusal ? (
-          <View testID="toast-refusal" style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+          <View testID="toast-refusal" pointerEvents={over ? "none" : "auto"} style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
             <ToastWords text={refusal.text} bad close={close} />
           </View>
         ) : null}
-        <View style={{ minHeight: size.hitMin, flexDirection: "row", alignItems: "center", gap: space[3], paddingLeft: space[4], paddingRight: item.undo ? space[1] : space[4] }}>
-          <View style={{ flex: 1, paddingVertical: space[2] }}>
+        <View pointerEvents={over ? "box-none" : "auto"} style={{ minHeight: size.hitMin, flexDirection: "row", alignItems: "center", gap: space[3], paddingLeft: space[4], paddingRight: item.undo ? space[1] : space[4] }}>
+          <View pointerEvents={over ? "none" : "auto"} style={{ flex: 1, paddingVertical: space[2] }}>
             <ToastWords text={item.text} bad={item.bad} close={close} />
           </View>
           {item.undo ? (
