@@ -143,6 +143,15 @@ exports.run = async (h) => {
   await toastSays("Отмечен отправленным");
   h.expect(await p.getByTestId("toast-undo").count() === 0, "no «Вернуть» for «версия 2»");
 
+  // edits of a sent order saved by «Отправить снова», and nothing sent: said
+  await h.go("/purchase-order/po-5487");
+  await p.getByPlaceholder("Примечание для поставщика").last().fill("Gate code 14");
+  await press("po-send");
+  await step(p, "pick");
+  await h.sheet().getByTestId("sheet-close").click();
+  await toastSays("Правки сохранены, поставщику не отправлены");
+  h.expect((await order()).note === "Gate code 14" && (await order()).revision === 2, "saved, not marked once more");
+
   // «версия N» marked on another phone while the ways are open: said, not marked once more without a word
   const fromOther = async (patch) => {
     const x = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
@@ -173,6 +182,8 @@ exports.run = async (h) => {
   h.expect(await p.getByTestId("po-way-email").count() === 0 && (await p.getByTestId("po-way-sms").count()) === 0, "no rows the supplier cannot take");
   h.expect(await p.getByTestId("po-way-pdf").count() === 1 && (await p.getByTestId("po-way-phone").count()) === 1, "PDF and «по телефону» stay");
   await h.shot("no-contacts");
+  await tid("po-way-nocontact").getByText("Открыть поставщика").click();
+  await p.waitForURL((u) => u.pathname === "/suppliers/sup-sw", { timeout: 6000 });
 
   // a new order, saved by «Отправить» and closed unsent: its own screen
   await h.go("/purchase-order/new");

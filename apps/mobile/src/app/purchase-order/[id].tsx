@@ -139,6 +139,8 @@ export default function PurchaseOrderScreen() {
     guard.lift();
     back();
   };
+  /** #5411: the form was saved by «Отправить», for the sheet that is open */
+  const savedBySend = useRef(false);
   const flow = usePoSend({
     order: stored,
     prices: !!found && seeCosts(db, role, store.mode) && canEditOrders(role),
@@ -147,6 +149,9 @@ export default function PurchaseOrderScreen() {
     onMarked: () => done(),
     // a new order saved by «Отправить» and not sent: its own screen now, as after «Сохранить»
     onClosed: () => {
+      // what «Отправить» saved on the way is said: the supplier of a sent order does not know of these edits
+      if (savedBySend.current) toast.show(t(stored?.status === "sent" ? "po5411.savedNotSent" : "po.saved"));
+      savedBySend.current = false;
       if (!isNew || !stored) return;
       guard.lift();
       router.replace(`/purchase-order/${stored.id}`);
@@ -387,6 +392,7 @@ export default function PurchaseOrderScreen() {
   // #5411: the form is saved first — the text, the PDF and the marked order are one; the sheet asks the rest
   const send = () => {
     if (!sendable()) return;
+    savedBySend.current = dirty || isNew;
     if (dirty || isNew) {
       store.savePurchaseOrder(o, basket);
       setTouched(false);

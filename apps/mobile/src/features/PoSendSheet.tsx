@@ -12,6 +12,7 @@ import { poAnswer, poAsSending, poMark, poMessage, poWays, type PoSendStep, type
 import { openEmail, openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
 import { useDraftToast } from "@/features/useDraftToast";
+import { router } from "expo-router";
 import { useI18n } from "@/i18n";
 import { ChoiceGroup } from "@/ui/choiceList";
 import { ChoiceRow } from "@/ui/choiceRow";
@@ -177,6 +178,22 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
               ) : step.note ? (
                 <StatusNote tone="bad" testID="po-way-note" action={retry(step.note.failed)}>{t(`po5411.fail.${step.note.failed}`)}</StatusNote>
               ) : null}
+              {ways.includes("email") || ways.includes("sms") ? null : (
+                <StatusNote
+                  tone="info"
+                  testID="po-way-nocontact"
+                  action={{
+                    label: t("po5411.openSupplier"),
+                    onPress: () => {
+                      close();
+                      router.push(`/suppliers/${sup.id}`);
+                    },
+                  }}
+                >
+                  {t("po5411.noContact")}
+                </StatusNote>
+              )}
+              {/* rows, not ActionList: that one closes the sheet after an action, and here the question comes next (as EndSheet) */}
               <View {...({ role: "group" } as object)} accessibilityLabel={t("po.send")}>
                 <ChoiceGroup leadSlot={slot}>
                   {ways.map((w) => (
