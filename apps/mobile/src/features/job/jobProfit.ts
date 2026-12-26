@@ -135,6 +135,8 @@ export function jobPlan(d: D, job: Job): CostPlan | null {
 export interface JobMoney extends JobProfit {
   /** the job has an estimate with lines; false — the costs are of its change orders and the receipts only */
   estimated: boolean;
+  /** the job has an estimate, but an old quick one: no lines in it, or lines that never had a cost */
+  quick?: "noLines" | "noCosts";
   /** fuel or tools are among the expenses */
   extras: boolean;
 }
@@ -145,10 +147,13 @@ export function jobProfit(d: D, jobId: ID): JobMoney | null {
   if (!job) return null;
   const tax = contractTaxParts(d, job);
   if (!tax) return null;
+  const lines = signedLines(d, job);
+  const e = !lines && job.estimateId ? d.estimates.find((x) => x.id === job.estimateId) : undefined;
   const mine = (d.expenses ?? []).filter((e) => e.jobId === jobId);
   return {
     ...jobProfitOf(job.amountCents - tax.tax, jobPlan(d, job), spentOf(mine)),
-    estimated: !!signedLines(d, job),
+    estimated: !!lines,
+    ...(e ? { quick: e.lines?.length ? ("noCosts" as const) : ("noLines" as const) } : {}),
     extras: mine.some((e) => SPENT_AS[e.category] === "extra" && e.amountCents !== 0),
   };
 }

@@ -129,9 +129,20 @@ exports.run = async (h) => {
   await patch((d) => { d.expenses = d.expenses.filter((x) => x.jobId !== "j5509"); });
   await money();
   await says("job-money-left", /не больше \$5,000$/, "no expenses — not «100%»");
+  await says("job-expenses-total", /^Расходы на работу Расходов пока нет$/, "and the costs do not say «не меньше $0»");
+  h.expect(!(await cut("job-expenses-total")).length, `${w}: whole (${await cut("job-expenses-total")})`);
   h.expect(!(await cut("job-money-left")).length, `${w}: whole (${await cut("job-money-left")})`);
   await h.go("/job/j5509");
   await says("job-profit", /не больше \$5,000$/, "«Обзор» the same");
+  // F3) an old quick estimate with no lines in it
+  await patch((d) => {
+    const { doc, lines, ...quick } = d.estimates.find((x) => x.id === "e5509");
+    d.estimates.push({ ...quick, id: "e5509q", number: "EST-5509Q" });
+    d.jobs.find((j) => j.id === "j5509").estimateId = "e5509q";
+  });
+  await money();
+  await says("job-cost-missing", /^В смете нет позиций, поэтому не знаем, во что обходится сама работа\./, "an estimate with no lines is not «Сметы нет»");
+  await patch((d) => { delete d.jobs.find((j) => j.id === "j5509").estimateId; d.estimates = d.estimates.filter((x) => x.id !== "e5509q"); });
   await patch((d, x) => { d.expenses.push(...x); }, kept);
 
   // H)

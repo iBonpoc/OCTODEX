@@ -8118,6 +8118,9 @@ export const en: Dict = {
   "jc5475.missingOff": "We don’t know how much cost went away with: {names}.",
   "jc5475.mayBeLess": "The profit may be lower than shown.",
   "jc5475.missingJob": "There is no estimate, so we don’t know what the job itself costs.",
+  "jc5475.missingLines": "The estimate has no line items, so we don’t know what the job itself costs.",
+  "jc5475.missingCosts": "The estimate has no costs in it, so we don’t know what the job itself costs.",
+  "jc5475.noCosts": "No costs yet",
   "jc5475.mayBeMore": "The profit may be higher than shown.",
   "jc5475.sum": "{price} {v} − costs {c}.",
 };

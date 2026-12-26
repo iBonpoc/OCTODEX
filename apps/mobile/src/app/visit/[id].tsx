@@ -18,7 +18,7 @@ import { canSeeProfit } from "@/nav/roles";
 import { seeCosts } from "@/features/access";
 import { CostUnknownNote } from "@/features/job/CostUnknownNote";
 import { jobProfit } from "@/features/job/jobProfit";
-import { costWords, profitWords } from "@/features/job/profitWords";
+import { profitWords, visitSum } from "@/features/job/profitWords";
 import { canEditExpense } from "@/features/expenseEdit";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
@@ -637,7 +637,7 @@ export default function VisitScreen() {
                         </T>
                       </RowView>
                       <T v="caption" tone="mut">
-                        {[t("jc5475.sum", { price: t(p.revenueCents !== job.amountCents ? "jc5475.priceNoTax" : "jc5475.price"), v: money(p.revenueCents), c: costWords(p, t, money) }), ...(p.estimated ? [] : [t("job.laborNote")])].join(" ")}
+                        {[visitSum(p, t(p.revenueCents !== job.amountCents ? "jc5475.priceNoTax" : "jc5475.price"), t, money), ...(p.estimated ? [] : [t("job.laborNote")])].join(" ")}
                       </T>
                       <CostUnknownNote p={p} testID="visit-cost-missing" />
                     </View>

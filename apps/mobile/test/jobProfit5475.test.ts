@@ -14,7 +14,7 @@ import gutters from "@/modules/gutters/module";
 import { moduleDef, registerModule } from "@/modules/registry";
 import { testPriceCents } from "@/modules/gutters/prices";
 import { toChangeOrderLine } from "@/features/changeOrder/changeOrderSheetRule";
-import { costWords, fromWords, missingWords, partWords, profitTitle, profitWords, ruleWords } from "@/features/job/profitWords";
+import { costWords, fromWords, missingWords, partWords, profitTitle, profitWords, ruleWords, visitSum } from "@/features/job/profitWords";
 import { newLine, summarize, optionTotals, withAddons } from "@/features/estimateDoc";
 import { changeOrderCount } from "@/data/changeOrders";
 import type { ChangeOrder, ChangeOrderLine, DB, EstimateDoc, Expense, ExpenseCategory } from "@/data/types";
@@ -103,8 +103,19 @@ describe("a receipt is not a second cost of the same purchase", () => {
     expect([p.revenueCents, p.costCents, p.profitCents, p.planned]).toEqual([1000000, 36000, 964000, false]);
     expect([profitWords(p, t, usd), costWords(p, t, usd), fromWords(p, t)]).toEqual(["не больше $9640", "не меньше $360", "по чекам"]);
     const none = of({ doc: null });
-    expect([profitWords(none, t, usd), costWords(none, t, usd), none.marginPct]).toEqual(["не больше $10000", "не меньше $0", null]);
+    expect([profitWords(none, t, usd), costWords(none, t, usd), none.marginPct]).toEqual(["не больше $10000", "Расходов пока нет", null]);
+    expect([visitSum(none, "Цена", t, usd), visitSum(p, "Цена", t, usd)]).toEqual(["Цена $10000. Расходов пока нет.", "Цена $10000 − расходы не меньше $360."]);
+    expect([costWords(none, tFor("en"), usd), costWords(none, tFor("es"), usd)]).toEqual(["No costs yet", "Aún no hay gastos"]);
     for (const x of [p, none]) expect(missingWords(x, t)).toBe("Сметы нет, поэтому не знаем, во что обходится сама работа. Прибыль может быть меньше показанной.");
+  });
+  it("an old quick estimate with no lines: «В смете нет позиций», not «Сметы нет» (red before)", () => {
+    const d = db({ doc: null, job: { estimateId: "old" }, expenses: [X(30000)] });
+    d.estimates = [{ id: "old", customerId: "c", propertyId: "p", title: "E", status: "approved", totalCents: 1000000 }] as unknown as DB["estimates"];
+    const p = jobProfit(d, "j")!;
+    expect([profitWords(p, t, usd), p.marginPct]).toEqual(["не больше $9700", null]);
+    expect(missingWords(p, t)).toBe("В смете нет позиций, поэтому не знаем, во что обходится сама работа. Прибыль может быть меньше показанной.");
+    Object.assign(d.estimates[0]!, { lines: [{ name: "Gutters", qty: "1", totalCents: 1000000 }] });
+    expect(missingWords(jobProfit(d, "j")!, t)).toMatch(/^В смете нет себестоимости, поэтому не знаем/);
   });
 });
 
@@ -132,7 +143,7 @@ describe("change orders", () => {
   });
   it("no estimate, work taken off: «не больше» too (red before: «не меньше»)", () => {
     const p = of({ doc: null, changeOrders: [{ ...CO([typed({ name: "Old faucet", unitPriceCents: 10000 }, true)]), amountCents: -10000, taxCents: 0 }] });
-    expect([profitWords(p, t, usd), costWords(p, t, usd), p.marginPct, p.missing]).toEqual(["не больше $9900", "не меньше $0", null, []]);
+    expect([profitWords(p, t, usd), costWords(p, t, usd), p.marginPct, p.missing]).toEqual(["не больше $9900", "Расходов пока нет", null, []]);
   });
 });
 

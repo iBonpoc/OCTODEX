@@ -24,9 +24,16 @@ export function profitWords(p: JobProfit, t: Tr, money: Money): string {
   return [sum(p.sure, money(p.profitCents), t), ...(p.marginPct !== null ? [`${pct(p.marginPct)}%`] : [])].join(" · ");
 }
 
-/** the same of the costs: they are wrong the other way («не меньше $6,000») */
+/** no estimate and nothing written down: there is no sum to say («не меньше $0» tells nothing) */
+const noCosts = (p: JobProfit): boolean => p.open && !p.blank && p.parts.length === 0;
+
+/** the same of the costs: they are wrong the other way («не меньше $6,000»); none yet — «Расходов пока нет» */
 export const costWords = (p: JobProfit, t: Tr, money: Money): string =>
-  p.blank ? "—" : sum(p.sure === "atMost" ? "atLeast" : p.sure === "atLeast" ? "atMost" : p.sure, money(p.costCents), t);
+  p.blank ? "—" : noCosts(p) ? t("jc5475.noCosts") : sum(p.sure === "atMost" ? "atLeast" : p.sure === "atLeast" ? "atMost" : p.sure, money(p.costCents), t);
+
+/** a finished visit, in one line: «Цена $10,000 − расходы $6,000.»; none yet — «Цена $10,000. Расходов пока нет.» */
+export const visitSum = (p: JobProfit, price: string, t: Tr, money: Money): string =>
+  noCosts(p) ? `${price} ${money(p.revenueCents)}. ${costWords(p, t, money)}.` : t("jc5475.sum", { price, v: money(p.revenueCents), c: costWords(p, t, money) });
 
 const planKey = (p: JobMoney): DictKey => (p.estimated ? "jc5475.byEstimate" : "jc5475.byChanges");
 
@@ -48,8 +55,11 @@ export function partWords(x: CostPart, p: JobMoney, t: Tr, money: Money): { labe
   };
 }
 
+/** an old quick estimate: it is there, «Сметы нет» would not be true */
+const QUICK: Record<NonNullable<JobMoney["quick"]>, DictKey> = { noLines: "jc5475.missingLines", noCosts: "jc5475.missingCosts" };
+
 /** «Не знаем себестоимость: Plumbing hookup (1 из 4). Прибыль может быть меньше показанной.»; null — every cost is known */
-export function missingWords(p: JobProfit, t: Tr): string | null {
+export function missingWords(p: JobProfit & Pick<JobMoney, "quick">, t: Tr): string | null {
   const list = (gaps: JobProfit["missing"]) => {
     const names = gaps.map((x) => x.name || "—");
     const shown = names.length > 3 ? names.slice(0, 2) : names;
@@ -58,7 +68,7 @@ export function missingWords(p: JobProfit, t: Tr): string | null {
   const added = p.missing.filter((x) => !x.removed);
   const off = p.missing.filter((x) => x.removed);
   const out = [
-    ...(p.open ? [t("jc5475.missingJob")] : []),
+    ...(p.open ? [t(p.quick ? QUICK[p.quick] : "jc5475.missingJob")] : []),
     ...(added.length ? [t("jc5475.missing", { names: list(added), k: added.length, n: p.counted })] : []),
     ...(off.length ? [t("jc5475.missingOff", { names: list(off) })] : []),
     ...(p.sure === "atMost" ? [t("jc5475.mayBeLess")] : p.sure === "atLeast" ? [t("jc5475.mayBeMore")] : []),
