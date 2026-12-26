@@ -201,9 +201,14 @@ export default function VisitScreen() {
     toast.show(queuedHint() ?? msg, undo);
   };
   const removePhoto = (photoId: string) => toast.show(queuedHint() ?? t("photo.deleted"), store.removePhoto(v.id, photoId));
-  const addPhoto = (kind: Photo["kind"]) => (uri?: string, small?: true) => toast.show(queuedHint() ?? t("toast.photo"), store.addPhoto(v.id, kind, uri && small ? { uri, small } : uri));
+  // #5473: one of a batch is not said on its own — its «Вернуть» goes into the batch's one toast
+  const added = (text: string, undo: ReturnType<typeof store.addPhoto>, batch?: boolean) => {
+    if (!batch) toast.show(text, undo);
+    return undo;
+  };
+  const addPhoto = (kind: Photo["kind"]) => (uri?: string, small?: true, batch?: boolean) => added(queuedHint() ?? t("toast.photo"), store.addPhoto(v.id, kind, uri && small ? { uri, small } : uri), batch);
   // #1558: not made anew yet — kept on this phone as «preparing» (the original never sent), the phone tries again by itself
-  const addPreparing = (kind: Photo["kind"]) => (got: Extract<PickedPhoto, { preparing: unknown }>) => toast.show(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got));
+  const addPreparing = (kind: Photo["kind"]) => (got: Extract<PickedPhoto, { preparing: unknown }>, batch?: boolean) => added(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got), batch);
   const sign = (path: string) => {
     // #4986 PR-3: the client's signature on another person's deal is not this salesman's (the store refuses it) — said, never a silent «done»
     if (foreign) return toast.show(t("foreign.refused"));

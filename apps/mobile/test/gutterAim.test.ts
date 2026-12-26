@@ -3,8 +3,8 @@
  * поставьте вторую точку»; «увеличительное стекло сбоку пальца»). Before: a picked photo had two points on it at once, and the finger covered them.
  */
 import { describe, expect, it } from "vitest";
-import { size } from "@octo/design-tokens";
-import { aimAt, loupeAt, STROKE_PX } from "../src/modules/gutters/canvas/aim";
+import { drawing, size } from "@octo/design-tokens";
+import { aimAt, aimLine, loupeAt, STROKE_PX } from "../src/modules/gutters/canvas/aim";
 import type { P } from "../src/modules/gutters/geometry";
 
 const A: P = [100, 100], B: P = [300, 140];
@@ -47,5 +47,19 @@ describe("the loupe is never under the finger and never off the screen", () => {
     expect(loupeAt([200, 400], f, Z, GAP, R)).toEqual([94, 294]);
     expect(loupeAt([40, 400], f, Z, GAP, R)).toEqual([146, 294]);
     expect(loupeAt([200, 40], f, Z, GAP, R)).toEqual([94, 146]);
+  });
+});
+
+describe("the red line between two aims (founder 26.12.2026)", () => {
+  const nums = (d: string | null) => d!.match(/-?[\d.]+/g)!.map(Number);
+  it("runs from ring to ring: the measured points stay open", () => {
+    expect(nums(aimLine([100, 50], [300, 50]))).toEqual([100 + drawing.aim / 2, 50, 300 - drawing.aim / 2, 50]);
+    const [x0, y0, x1, y1] = nums(aimLine([0, 0], [-60, 80])) as [number, number, number, number];
+    expect(Math.hypot(x0, y0)).toBeCloseTo(drawing.aim / 2, 6);
+    expect(Math.hypot(x1 + 60, y1 - 80)).toBeCloseTo(drawing.aim / 2, 6);
+  });
+  it("the rings meet, or both points in one place: no line", () => {
+    expect(aimLine([0, 0], [drawing.aim, 0])).toBeNull();
+    expect(aimLine([5, 5], [5, 5])).toBeNull();
   });
 });

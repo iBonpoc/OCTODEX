@@ -31,7 +31,7 @@ exports.run = async (h) => {
   await tid("job-create-changeOrder").click();
   await tid("chg-sheet").waitFor({ timeout: 4000 });
   await tid("chg-new-line").click();
-  await p.waitForFunction(() => document.activeElement?.tagName === "INPUT", null, { timeout: 3000 });
+  await p.waitForFunction(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName), null, { timeout: 3000 });
   const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   // what of the sheet stands outside [top, top + height] (the part of the window the keyboard leaves)
@@ -67,7 +67,7 @@ exports.run = async (h) => {
   };
   const settled = async (what, shot) => {
     // the sheet follows the viewport within a frame or two; the field is brought into view by the body's scroll
-    await p.waitForFunction(() => document.activeElement?.tagName === "INPUT", null, { timeout: 2000 });
+    await p.waitForFunction(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName), null, { timeout: 2000 });
     for (let i = 0; i < 20; i++) {
       await frame();
       if ((await outside()).length === 0) break;

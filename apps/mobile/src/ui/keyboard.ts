@@ -1,21 +1,28 @@
 import { useEffect, useState } from "react";
 import { Keyboard, Platform } from "react-native";
-import { keyboardBox, type KeyboardBox } from "./keyboardRule";
+import { keyboardBox, keyboardCover, keyboardHeight, type KeyboardBox } from "./keyboardRule";
 
 export type { KeyboardBox };
 
 /** Height of the on-screen keyboard (0 when hidden). iOS reports before the animation, Android after. */
 export function useKeyboardHeight(): number {
+  return useKeyboard(keyboardHeight);
+}
+
+/** What the keyboard covers at the window's bottom (`keyboardCover`); natively — its height. */
+export function useKeyboardCover(): number {
+  return useKeyboard(keyboardCover);
+}
+
+/** `web` — how a phone browser's visual viewport is read; a module-level function (the listeners are set once). */
+function useKeyboard(web: typeof keyboardHeight): number {
   const [h, setH] = useState(0);
   useEffect(() => {
     if (Platform.OS === "web") {
-      // a phone's browser: the keyboard shrinks the VISUAL viewport, not the window. Not while the page is pinch-zoomed (it shrinks then too).
+      // a phone's browser: the keyboard shrinks the VISUAL viewport, not the window
       const vv = typeof window !== "undefined" ? window.visualViewport : null;
       if (!vv) return;
-      const on = () => {
-        const covered = Math.round(window.innerHeight - vv.height - vv.offsetTop);
-        setH(vv.scale <= 1.01 && covered > 120 ? covered : 0);
-      };
+      const on = () => setH(web(window.innerHeight, vv));
       vv.addEventListener("resize", on);
       vv.addEventListener("scroll", on);
       on();
@@ -32,7 +39,7 @@ export function useKeyboardHeight(): number {
       a.remove();
       b.remove();
     };
-  }, []);
+  }, [web]);
   return h;
 }
 

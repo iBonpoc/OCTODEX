@@ -7,6 +7,16 @@
  *    else the file picker.
  * Pure: the platform and the answer in, the way out.
  */
+/**
+ * #5473: what a press on «Фото» opens. The phone — the sheet «Снять фото» / «Выбрать из галереи»; a browser on an Android phone
+ * too (its Chrome may offer no camera for a picker without `capture`); the other browsers (iPhone, desktop) — the file picker at
+ * once, with no `capture` (the browser itself offers its camera or the photos; `capture` would open only the camera).
+ */
+export function photoSource(os: string, userAgent: string = globalThis.navigator?.userAgent ?? ""): "sheet" | "library" {
+  if (os !== "web") return "sheet";
+  return /Android/i.test(userAgent) ? "sheet" : "library";
+}
+
 export type PhotoPickRoute = "camera" | "library" | "ask";
 
 export function photoPickRoute(os: string, perm: { granted?: boolean } | null | undefined): PhotoPickRoute {
