@@ -241,6 +241,9 @@ function pageOf(r: Raw): PortalData {
   };
 }
 
+/** #5381: the moment, if it went out by the link of now — not by one that ended (the server: revoked_link_tokens) */
+const byThisLink = (e: Pick<Estimate, "linkEndedAt">, at?: string): string | undefined => (at && !(e.linkEndedAt && at < e.linkEndedAt) ? at : undefined);
+
 /** `demo`: the phone's demo data (no cloud) — the page works as the client's; otherwise («open as client» of a cloud
  *  company) it is a preview that only shows (`preview`, no simulated card). Off by default: a preview unless told demo. */
 export function localPortal(db: DB, token: string, companyName: string, demo = false): PortalData | null {
@@ -248,7 +251,7 @@ export function localPortal(db: DB, token: string, companyName: string, demo = f
   // the same rule as the server (founder 05.11): revoked → nothing; past "valid until" (unsigned) → only who to call (E2b)
   if (!e) return null;
   // #5381: being changed — past «valid until» too, as the server
-  if (e.status === "draft" && !e.linkRevokedAt) return whileChanged({ ...portalFromEstimate(db, e, companyName, demo), sentAt: sentOnceAt(e) });
+  if (e.status === "draft" && !e.linkRevokedAt) return whileChanged({ ...portalFromEstimate(db, e, companyName, demo), sentAt: byThisLink(e, sentOnceAt(e)) });
   // the same as the server: a declined estimate shows only who declined and who to call
   if (e.status === "declined" && linkOpen(e, new Date())) {
     const p = portalFromEstimate(db, e, companyName, demo);
@@ -270,7 +273,7 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
     title: e.title,
     status: e.status,
     sentAt: e.sentAt,
-    ...(e.status === "sent" && e.sentAt && e.lastSentAt && e.lastSentAt < e.sentAt ? { updatedAt: e.sentAt } : {}),
+    ...(e.status === "sent" && e.sentAt && e.lastSentAt && e.lastSentAt < e.sentAt && byThisLink(e, e.lastSentAt) ? { updatedAt: e.sentAt } : {}),
     doc: e.doc ? clientDoc(e.doc) : null,
     company: companyForPortal(db, companyName),
     customer: { name: cust?.name ?? "", phone: cust?.phone || undefined, email: cust?.email || undefined },

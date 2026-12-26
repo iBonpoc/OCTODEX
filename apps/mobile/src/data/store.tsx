@@ -3976,7 +3976,7 @@ export function StoreProvider({
             const next: Estimate = {
               ...(prev ?? {}),
               // #5243: the link made for the first client is not the second one's (the server: t28_estimate_link_client)
-              ...(prev && prev.customerId !== customerId ? { token: undefined } : {}),
+              ...(prev && prev.customerId !== customerId ? { token: undefined, linkEndedAt: savedAt } : {}),
               id, customerId, propertyId, clientUnsent: unsentClient(prev, { customerId, propertyId }, clientFrom), title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
               // who made it (the server's created_by: a tech keeps seeing his own, estimates_select — #1138)
               createdBy: prev ? prev.createdBy : d.me,
@@ -4075,7 +4075,7 @@ export function StoreProvider({
         if (!e?.token || e.linkRevokedAt || !canManageLink(dbRef.current, dbRef.current.me)) return NO_UNDO;
         const now = new Date().toISOString();
         // the phone keeps the old token marked revoked: the page says "not valid" at once, the next send makes a new one
-        return mutate("estimate.revoke", (d) => ({ ...d, estimates: d.estimates.map((x) => (x.id === id ? { ...x, linkRevokedAt: now } : x)) }), {
+        return mutate("estimate.revoke", (d) => ({ ...d, estimates: d.estimates.map((x) => (x.id === id ? { ...x, linkRevokedAt: now, linkEndedAt: now } : x)) }), {
           k: "estimate.revoke", id,
         });
       },

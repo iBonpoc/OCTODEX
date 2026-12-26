@@ -7,9 +7,12 @@
 --   accept_on_site name the option: an option is a row of one version, a sent version's rows never change (t40_child_lock) — T816.
 -- Rule 16: two bodies replaced; the third function is made anew with one more optional argument — a phone that does not send it signs as before.
 -- A page of an older build reads the `draft` answer as before («being updated»): `doc` is one empty option, never missing.
--- Rule 18: the grants stand, repeated here. No table, policy or sum is changed. Test: core_rls.sql T816.
+-- * an index on revoked_link_tokens (estimate_id): every opening of a client's link reads the revoked links of its estimate now.
+-- Rule 18: the grants stand, repeated here. No policy or sum is changed, no column. Test: core_rls.sql T816.
 
 set lock_timeout = '5s';
+
+create index if not exists revoked_link_tokens_estimate_id_idx on public.revoked_link_tokens (estimate_id);
 
 create or replace function app.portal_estimate_base(p_token text)
  RETURNS jsonb

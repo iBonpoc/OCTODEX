@@ -1,7 +1,7 @@
 import type { Mode } from "@/data/store";
 import { estimateCents } from "./estimate/sumText";
 import { estimateWaitOf } from "./estimateRemind";
-import { draftWentOut, laterIso, sentOnceAt } from "./estimateStatus";
+import { changedAfterSend, draftWentOut } from "./estimateStatus";
 import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
 import { mayCopyRejected, seeCosts } from "./access";
@@ -423,11 +423,11 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
         out.push({ id: `decl-${e.id}`, kind: "estimateDeclined", refId: e.id, name: who, label: "att.declined", params: { name: who, text: e.declinedText }, chip: "att.declinedChip", status: "warn", amountCents: estimateCents(e), score: 640 });
       continue;
     }
-    // #5381: from the edit, or from the send when it was only taken back to change («Не подписывать — изменить»)
+    // #5381: from the edit. Only taken back to change («Не подписывать — изменить») — nothing yet: the moment it was taken back is not kept
     if (draftWentOut(e)) {
       const lead = e.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
-      const since = Date.parse(laterIso(e.doc?.savedAt ?? e.savedAt, sentOnceAt(e))!);
-      if (office3 && now - since >= UNSENT_AFTER_MS && !(lead && (["lost", "declined"].includes(lead.status) || lead.archivedAt))) {
+      const since = changedAfterSend(e) ? Date.parse((e.doc?.savedAt ?? e.savedAt)!) : now;
+      if (office3 && now - since >= UNSENT_AFTER_MS && !(lead && (["won", "lost", "declined"].includes(lead.status) || lead.archivedAt))) {
         if (e.leadId) pairedLeads.add(e.leadId);
         out.push({ id: `uns-${e.id}`, kind: "estimateUnsent", refId: e.id, name: who, label: "c5381.att", params: { name: who }, chip: "c5381.attChip", status: "warn", amountCents: e.pricesHidden ? undefined : estimateCents(e), score: 690 });
       }

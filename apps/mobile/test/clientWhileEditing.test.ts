@@ -22,6 +22,7 @@ import { rejectedOf } from "../src/data/outboxRejected";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate } from "../src/data/types";
 import { attentionHref, attentionTier, buildAttention } from "../src/features/attention";
+import { clientWaitsForChange } from "../src/features/estimateStatus";
 
 const DOC = { options: [{ id: "o1", name: "Secret option", lines: [{ id: "l", name: "Secret line", group: "labor", quantity: "1", unit: "ea", unitPriceCents: 77700 }] }], settings: { discount: null, tax: { enabled: false, rateBps: 0, groups: {} }, deposit: { kind: "none" } } };
 const raw = (x: object) => fromRaw({ number: "EST-9", title: "Secret title", company: { name: "Acme", phone: "(323) 555-0100" }, customer: { name: "Ann", phone: "(323) 555-0101" }, property: { address: "9 Secret St" }, doc: DOC, doc_language: "es", ...x } as never);
@@ -60,6 +61,19 @@ describe("unit:clientWhileEditing — the page (С1, С2)", () => {
     expect(draft).toMatchObject({ status: "draft", number: e6.number, sentAt: "2026-12-20T20:00:00Z", doc: null, title: "" });
     expect(page({ status: "sent", validUntil: undefined, sentAt: "2026-12-22T20:00:00Z", lastSentAt: "2026-12-20T20:00:00Z" }).updatedAt).toBe("2026-12-22T20:00:00Z");
     expect(page({ status: "sent", validUntil: undefined, sentAt: "2026-12-22T20:00:00Z", lastSentAt: undefined }).updatedAt).toBeUndefined();
+  });
+  it("the demo's page — what went out by a link that ended (revoked, another client) is not this link's, as on the server", () => {
+    const ended = { linkEndedAt: "2026-12-21T20:00:00Z", lastSentAt: "2026-12-20T20:00:00Z", validUntil: undefined };
+    expect(page({ ...ended, status: "sent", sentAt: "2026-12-22T20:00:00Z" }).updatedAt).toBeUndefined();
+    expect(page({ ...ended, status: "sent", sentAt: "2026-12-23T20:00:00Z", lastSentAt: "2026-12-22T20:00:00Z" }).updatedAt).toBe("2026-12-23T20:00:00Z");
+    const draft = page({ ...ended, status: "draft", sentAt: undefined });
+    expect([draft.sentAt, draft.number, draft.customer.name]).toEqual([undefined, undefined, ""]);
+  });
+  it("the card: the client waits — not while the change itself waits for the network (the edit, «Не подписывать — изменить»)", () => {
+    const e = { status: "draft" as const, lastSentAt: "2026-12-20T20:00:00Z", token: "t" };
+    expect(clientWaitsForChange(e, [])).toBe(true);
+    expect(clientWaitsForChange(e, [{ label: "estimate.save" }])).toBe(false);
+    expect(clientWaitsForChange(e, [{ label: "estimate.reopen" }])).toBe(false);
   });
 });
 
@@ -129,17 +143,21 @@ describe("unit:clientWhileEditing — «Требует внимания» (С4)"
     expect(of({ savedAt: ago(30) }, "tech")).toEqual([]);
     expect(of({ savedAt: ago(30), moneyHidden: true })).toEqual([]);
   });
-  it("never sent, sent again — nothing; reopened without an edit — the client waits all the same", () => {
+  it("never sent, sent again — nothing; reopened without an edit — nothing until the edit, its day counts from the edit", () => {
     expect(of({ savedAt: ago(30), lastSentAt: undefined })).toEqual([]);
     expect(of({ savedAt: ago(30), status: "sent", sentAt: ago(1) })).toEqual([]);
-    expect(of({ savedAt: ago(80) })).toHaveLength(1);
+    expect(of({ savedAt: ago(80) })).toEqual([]);
+    expect(of({ savedAt: ago(80), sentAt: ago(72), lastSentAt: undefined })).toEqual([]);
+    expect(of({ savedAt: ago(2), sentAt: ago(72), lastSentAt: undefined })).toEqual([]);
+    expect(of({ savedAt: ago(25), sentAt: ago(72), lastSentAt: undefined })).toHaveLength(1);
   });
   it("the lead is closed — nobody waits for it", () => {
-    const lost = (d: DB) => {
+    const closed = (status: DB["leads"][number]["status"]) => (d: DB) => {
       const e = d.estimates[0]!;
       e.leadId = d.leads[0]!.id;
-      d.leads[0] = { ...d.leads[0]!, status: "lost" };
+      d.leads[0] = { ...d.leads[0]!, status };
     };
-    expect(of({ savedAt: ago(30) }, "director", lost)).toEqual([]);
+    for (const status of ["lost", "declined", "won"] as const) expect(of({ savedAt: ago(30) }, "director", closed(status)), status).toEqual([]);
+    expect(of({ savedAt: ago(30) }, "director", closed("estimate_sent"))).toHaveLength(1);
   });
 });

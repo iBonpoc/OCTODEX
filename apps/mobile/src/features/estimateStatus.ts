@@ -58,11 +58,11 @@ export const isFirstSend = (e: { status: EstimateStatus; sentAt?: string; lastSe
 export const draftWentOut = (e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string }): boolean => e.status === "draft" && !!sentOnceAt(e);
 
 /**
- * #5381: the client opens his link and reads «being updated» — he cannot sign until the changed estimate is sent. Not while the save itself
- * waits for the network (`queue` — this phone's waiting changes): the server still has what was sent, he can sign that
+ * #5381: the client opens his link and reads «being updated» — he cannot sign until the changed estimate is sent. Not while the save
+ * or «Не подписывать — изменить» waits for the network (`queue` — this phone's waiting changes): the server still has what was sent or signed
  */
 export const clientWaitsForChange = (e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string; token?: string; linkRevokedAt?: string }, queue: readonly { label: string }[]): boolean =>
-  draftWentOut(e) && !!e.token && !e.linkRevokedAt && !queue.some((x) => x.label === "estimate.save");
+  draftWentOut(e) && !!e.token && !e.linkRevokedAt && !queue.some((x) => x.label === "estimate.save" || x.label === "estimate.reopen");
 
 /** the words of a draft's send button on the card (its step and the panel's button, 1280): went out — «Отправить изменения», else «Отправить» */
 export const draftSendKey = (e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string }): "r1.est.sendChanges" | "ue.send" =>
