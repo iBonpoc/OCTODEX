@@ -7,7 +7,7 @@
 const { settle } = require("../settle.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { objSection } = require("../objectScreen.cjs");
-const { openedDoc, closeDoc } = require("../docView.cjs");
+const { sendByPdf } = require("../poSend.cjs");
 exports.moduleDemo = "on";
 
 exports.run = async (h) => {
@@ -230,7 +230,7 @@ exports.run = async (h) => {
     await h.shot(shot);
     await press1();
     await p.waitForFunction((r) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => new RegExp(r).test(e.innerText)), words.source, { timeout: 5000 }).catch(() => h.expect(false, `the toast says what happened (${words.source})`));
-    h.expect(!/Сохранено|Отправлено/.test(await p.locator("body").innerText()), "never «Сохранено» over an order that is not a draft");
+    h.expect(!/Сохранено|Отправлено|Отмечен отправленным/.test(await p.locator("body").innerText()), "never «Сохранено» over an order that is not a draft");
     await tid("po-gone").waitFor({ state: "hidden", timeout: 5000 });
     const d = await store();
     h.expect(d.purchaseOrders.find((o) => o.id === gOrder.id).status === status, "the order stays as it is");
@@ -247,9 +247,8 @@ exports.run = async (h) => {
   for (const o of live(await store())) {
     await h.go(`/purchase-order/${o.id}`);
     await press("po-send");
+    await sendByPdf(p);
     await dbWhen((d) => d.purchaseOrders.find((x) => x.id === o.id).status === "sent", "sent");
-    await openedDoc(p);
-    await closeDoc(p);
   }
   db = await store();
   const count = live(db).length;

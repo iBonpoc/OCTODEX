@@ -1,10 +1,10 @@
 /**
  * A purchase order (docs/specs/37 §6). The office: the supplier, delivery or pickup, the lines (a draft or a sent order;
- * a change of a sent one is a new revision when sent again), «Отправить» (the PDF in English to share), «Отменить
+ * a change of a sent one is a new revision when sent again), «Отправить поставщику» (a sheet:
+ * letter / SMS / PDF / by phone, then «Отправили?», features/PoSendSheet), «Отменить
  * заказ» (asked first). The tech of the job: where to pick it up, the lines without prices, «Отметить получение».
  */
 import { seeCosts } from "@/features/access";
-import { APP_NAME } from "@/config/product";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { router, type Href, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -20,15 +20,13 @@ import { SupplierPicker } from "@/features/SupplierParts";
 import { isUnreadOrder } from "@/data/purchaseOrderVersion";
 import { useConfirm } from "@/ui/confirmDialog";
 import { lineLeft, shownNote, packUnknown, canEditOrders, canReceive, fillCostsFromCatalog, isoDate, lineOfItem, linesEditable, linesWithoutCost, packCost, variantAsk, type VariantAsk, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
-import { poHtml } from "@/features/poPdf";
+import { usePoSend } from "@/features/PoSendSheet";
 import { poTaxPpm } from "@/features/purchaseOrderRows";
 import { QtyField, RatePctField, useWrongNumbers } from "@/features/fields";
 import { sumQty, DEFAULT_PO_TAX_PPM, orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import { keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { useTypedRows } from "@/features/estimate/typedRows";
 import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
-import { saveEstimatePdf } from "@/features/estimatePdf";
-import { companyForPortal } from "@/cloud/portal";
 import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { Press, T } from "@/ui/primitives";
 import { Menu, Sheet, type MenuItem } from "@/ui/overlays";
@@ -73,7 +71,6 @@ export default function PurchaseOrderScreen() {
   const found = stored ?? (isNew ? blank : undefined);
   const [o, setO] = useState<PurchaseOrder | undefined>(found);
   const [touched, setTouched] = useState(false);
-  const sending = useRef(false);
   const help = useHelp("purchaseOrder");
   const { device } = useDevice();
   const { c } = useTheme();
@@ -142,6 +139,19 @@ export default function PurchaseOrderScreen() {
     guard.lift();
     back();
   };
+  const flow = usePoSend({
+    order: stored,
+    prices: !!found && seeCosts(db, role, store.mode) && canEditOrders(role),
+    check: () => sendable(),
+    gone: (status) => t(status === "sent" ? "stock90.goneSent" : status === "cancelled" ? "stock90.goneCancelled" : "stock90.goneReceiving"),
+    onMarked: () => done(),
+    // a new order saved by «Отправить» and not sent: its own screen now, as after «Сохранить»
+    onClosed: () => {
+      if (!isNew || !stored) return;
+      guard.lift();
+      router.replace(`/purchase-order/${stored.id}`);
+    },
+  });
   if (!found || !o) {
     return (
       <Screen title={t("po.order")} back={back}>
@@ -336,53 +346,46 @@ export default function PurchaseOrderScreen() {
       router.replace(`/purchase-order/${o.id}`);
     }
   };
-  const send = () => {
+  /** may the order go to the supplier now; false — said why (or brought to the job first) */
+  const sendable = (): boolean => {
     if (gone) {
       openAsItIs();
-      return;
+      return false;
     }
     if (refused) {
       if (dirty) keptInCard(refused);
       else toast.show(refused);
       // the card says the sending is not done either
       if (unread) store.sendPurchaseOrder(o.id);
-      return;
+      return false;
     }
-    // one tap is one send (review SUP2-б №2)
-    if (sending.current || stopTyped("send")) return;
+    if (stopTyped("send")) return false;
     // a question of colour open — the order is closed, as in the list (spec 90 §3.10)
     const colorless = draftOfJob ? o.lines.find((l) => needNoColor(l) || needsColor(l)) : undefined;
     if (colorless) {
       toast.show(t("stock90.draftNoColor", { name: colorless.name }), undefined, "keep");
-      return;
+      return false;
     }
     // #5318: a draft behind the job is brought to it first — the person looks and sends again (spec 90 §3.9)
     if (stale) {
       // never over what the job needs now: with edits — save and recount first; without — recounted here, the person looks again
       if (dirty) {
         toast.show(t("stock90.saveRecount"), undefined, "keep");
-        return;
+        return false;
       }
-      if (recount()) return;
+      if (recount()) return false;
     }
-    sending.current = true;
-    if (dirty || isNew) store.savePurchaseOrder(o, basket);
-    const sent = store.sendPurchaseOrder(o.id);
-    if (!sent) {
-      sending.current = false;
-      return;
+    return true;
+  };
+  // #5411: the form is saved first — the text, the PDF and the marked order are one; the sheet asks the rest
+  const send = () => {
+    if (!sendable()) return;
+    if (dirty || isNew) {
+      store.savePurchaseOrder(o, basket);
+      setTouched(false);
+      setBasket([]);
     }
-    setTouched(false);
-    toast.show(t("po.sent", { name: sup?.name ?? "" }));
-    // the paper is of what went, not of the form (#5318): a line that came from another phone is in it, the supplier's snapshot is his now
-    const html = poHtml(
-      db,
-      sent,
-      companyForPortal(db, store.companyName ?? APP_NAME),
-      { lang: "en", prices: costs },
-    );
-    saveEstimatePdf(html, `PO ${found.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
-    done();
+    flow.open();
   };
   const cancel = () => {
     store.cancelPurchaseOrder(o.id);
@@ -736,6 +739,7 @@ export default function PurchaseOrderScreen() {
           </View>
         </View>
       </Sheet>
+      {flow.sheet}
       {guard.sheet}
       {dialog}
     </Screen>
