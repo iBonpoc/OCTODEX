@@ -2,6 +2,7 @@
  * Purchase orders (docs/specs/37, SUP2): what a job needs to buy, grouped by supplier, in packs of the purchase unit;
  * the moves of an order; who may do what. Pure (no React). Quantities only through the engine (purchasePacks, sumQty).
  */
+import { lineTitle, noteWith, splitNote } from "./itemName";
 import type { OrderEdit, OrderUndone } from "@/data/outboxRejected";
 import { dec, orderCostCents, orderNeed, packCostCents, packsToUnits, ppmToPctText, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
@@ -333,8 +334,10 @@ export function honestNotes(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]
     const r = found && resolveMerged(db.catalog, found);
     const n = r && needs.get(needKey(r.item.id, normVariant(l.variant) ?? r.variant));
     if (!n || !(Number(l.qty) >= 0) || Number(packsToUnits(l.qty, l.packSize ?? needPackSize(n))) >= Number(l.bomQty)) return l;
-    const note = lineNote(n, false, words);
-    if (note === l.note) return l;
+    const had = splitNote(l.note);
+    const base = lineNote(n, false, words);
+    if (base === had.base) return l;
+    const note = noteWith(base, had.word);
     changed = true;
     const { note: _n, ...rest } = l;
     return { ...rest, ...(note ? { note } : {}) };
@@ -442,13 +445,15 @@ export function fillCostsFromCatalog<L extends Pick<PurchaseOrderLine, "costCent
 }
 
 /** #5318: a refused save or sending of an order (outboxRejected orderEdit): what the form had that the order does not. No prices */
-export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEdit, suppliers: DB["suppliers"], t: OrderRejectedSay, day: (iso: string) => string): string[] {
+export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEdit, suppliers: DB["suppliers"], t: OrderRejectedSay, day: (iso: string) => string, catalog: DB["catalog"] = []): string[] {
+  // #5457: two lines of one name are told apart: by the word the order went with, else by the price list
+  const mine = { status: "draft" as const, lines: edit.lines };
   /** a field of the form that is another one in the order; "" — he took it out; with no order here only what was filled in is said */
   const other = (k: "note" | "neededOn" | "supplierId" | "deliverTo" | "fulfillment") => edit[k] !== undefined && edit[k] !== (now?.[k] ?? "");
   const supplier = (suppliers ?? []).find((x) => x.id === edit.supplierId)?.name ?? (edit.supplierId ? "…" : t("po.noSupplier", {}));
   return [
-    ...edit.lines.filter((l) => !now?.lines.some((x) => x.id === l.id && x.name === l.name && x.unit === l.unit && Number(x.qty) === Number(l.qty))).map((l) => t("po.rej.line", { name: l.name, qty: l.qty, unit: l.unit })),
-    ...(now?.lines ?? []).filter((x) => !edit.lines.some((l) => l.id === x.id)).map((x) => t("po.rej.lineOut", { name: x.name })),
+    ...edit.lines.filter((l) => !now?.lines.some((x) => x.id === l.id && x.name === l.name && x.unit === l.unit && Number(x.qty) === Number(l.qty))).map((l) => t("po.rej.line", { name: lineTitle(mine, l, catalog), qty: l.qty, unit: l.unit })),
+    ...(now?.lines ?? []).filter((x) => !edit.lines.some((l) => l.id === x.id)).map((x) => t("po.rej.lineOut", { name: lineTitle(now!, x, catalog) })),
     ...(other("supplierId") ? [t("po.rej.supplier", { v: supplier })] : []),
     ...(edit.fulfillment && other("fulfillment") ? [t("po.rej.fulfillment", { v: t(`po.fulfillment.${edit.fulfillment}`, {}) })] : []),
     ...(other("deliverTo") ? [t("po.rej.deliverTo", { v: edit.deliverTo || "—" })] : []),
@@ -458,11 +463,11 @@ export function orderRejectedLines(now: PurchaseOrder | undefined, edit: OrderEd
   ];
 }
 /** #5318: …and what he did after that and is not done: the cancel, the material that came — until the order says it is */
-export function orderUndoneLines(now: PurchaseOrder | undefined, undone: OrderUndone, t: OrderRejectedSay): string[] {
+export function orderUndoneLines(now: PurchaseOrder | undefined, undone: OrderUndone, t: OrderRejectedSay, catalog: DB["catalog"] = []): string[] {
   const left = (undone.received ?? []).filter((l) => !now || Number(now.lines.find((x) => x.id === l.id)?.receivedQty ?? 0) !== Number(l.qty));
   return [
     ...(undone.cancel && now?.status !== "cancelled" ? [t("po.rej.undoneCancel", {})] : []),
-    ...(left.length ? [t("po.rej.undoneReceive", {}), ...left.map((l) => t("po.rej.line", { name: l.name, qty: l.qty, unit: l.unit }))] : []),
+    ...(left.length ? [t("po.rej.undoneReceive", {}), ...left.map((l) => t("po.rej.line", { name: now ? lineTitle(now, { id: l.id, name: l.name }, catalog) : l.name, qty: l.qty, unit: l.unit }))] : []),
   ];
 }
 type OrderRejectedSay = (k: "po.rej.undoneCancel" | "po.rej.undoneReceive" | "po.rej.line" | "po.rej.lineOut" | "po.rej.note" | "po.rej.date" | "po.rej.supplier" | "po.rej.fulfillment" | "po.rej.deliverTo" | "po.rej.tax" | "po.noSupplier" | "po.fulfillment.delivery" | "po.fulfillment.pickup", p: Record<string, string>) => string;
@@ -535,7 +540,7 @@ export const isEmptyDraft = (o: Pick<PurchaseOrder, "status" | "lines" | "jobId"
   o.status === "draft" && !o.lines.length && !!o.jobId && !o.note && !o.neededOn;
 
 /** a line's note as the supplier and the screen read it: «… code not set» is our own gap, not his (the colour is in the name, in words) */
-export const shownNote = (note: string | undefined): string => (note ?? "").replace(/(^|, )[^,·]*? code not set(?=, |$)/g, "").replace(/^, /, "");
+export const shownNote = (note: string | undefined): string => splitNote(note).base.replace(/(^|, )[^,·]*? code not set(?=, |$)/g, "").replace(/^, /, "");
 
 /** a line bought in another unit than the item is counted in, with no pack size: how many packs it takes is not known */
 export const packUnknown = (l: Pick<PurchaseOrderLine, "checkPack" | "unit" | "itemUnit">): boolean => l.checkPack && !!l.itemUnit && word(l.unit) !== word(l.itemUnit);

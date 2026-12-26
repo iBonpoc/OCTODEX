@@ -5,7 +5,7 @@
  * prices are always printed (no «print prices» switch) — from who sees costs: a pack's price and the line's sum before tax, a line
  * without a price says «—» and «N items not priced» under the sums; Subtotal · Tax at the order's rate · Total — `poTotals` (engine).
  */
-import { orderApart } from "./itemName";
+import { orderWords } from "./itemName";
 import { shownNote } from "./purchaseOrders";
 import { orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import type { PortalData } from "@/cloud/portal";
@@ -45,7 +45,7 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
     : [t("doc.po.jobDeliver"), [jobNo, o.deliverTo ? mapLink([o.deliverTo]) : "—"].filter(Boolean).join("<br>")];
   const head = [t("po.pdf.qty"), t("po.pdf.item"), t("po.pdf.sku"), ...(prices ? [t("po.pdf.price"), t("po.pdf.amount")] : []), t("doc.po.received")];
   const cols = ["q", "it", "sku", ...(prices ? ["p", "a"] : []), "rc"];
-  const apart = orderApart(o.lines, db.catalog);
+  const apart = orderWords(o, db.catalog);
   const noteOf = (l: PurchaseOrder["lines"][number]) => [shownNote(l.note), apart.get(l.id)].filter(Boolean).join(", ");
   const rows: SheetRow[] = o.lines.map((l) => ({
     cells: [

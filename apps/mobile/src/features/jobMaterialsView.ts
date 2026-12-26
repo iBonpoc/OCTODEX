@@ -26,7 +26,7 @@ export const orderHold = (db: DB, o: Pick<PurchaseOrder, "jobId" | "status" | "l
   o.jobId && o.status === "draft" && o.lines.some((l) => l.bomQty !== undefined) && db.jobs.find((j) => j.id === o.jobId)?.status !== "done" ? modulePurchaseHold(db, o.jobId) : null;
 
 /** as the order's line is named (draftsForJob) */
-export const rowName = (r: Pick<JobMaterialRow, "item" | "variant">) => (r.variant ? `${r.item.name} · ${r.variant.value}` : r.item.name);
+export const rowName = (r: Pick<JobMaterialRow, "item" | "variant" | "apart">) => [r.item.name, r.variant?.value, r.apart].filter(Boolean).join(" · ");
 /** an item with colours whose need names none */
 export const rowNoColor = (r: Pick<JobMaterialRow, "item" | "variant">) => !r.variant && !!variantAsk(r.item);
 

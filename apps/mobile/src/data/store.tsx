@@ -138,6 +138,7 @@ import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } fr
 import { answerEarlier, answerNeed, decide, refuseUnits, type Decided, type DecideRefusal } from "@/features/jobMaterials";
 import { orderHold } from "@/features/jobMaterialsView";
 import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
+import { linesToSend } from "@/features/itemName";
 import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive, withoutSending } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
@@ -4525,7 +4526,7 @@ export function StoreProvider({
         // #5314: something in the job's drawing is not chosen: the order would go without it (the screen leads to the choice)
         if (orderHold(d0, o)) return null;
         const sent: PurchaseOrder = {
-          ...o, lines: honest(o), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
+          ...o, lines: linesToSend({ status: o.status, lines: honest(o) }, d0.catalog), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
         };
         putOrder(sent, [], undefined, true);

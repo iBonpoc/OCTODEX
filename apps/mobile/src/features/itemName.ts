@@ -3,7 +3,7 @@
  * while orders, change orders and drafts keep the old text — so a name is never compared to `item.name` alone. Also the words that tell apart
  * two items that read the same, and the search of a list. No trade words here: a module gives them (`ModuleDef.formerNames`, `apart`). Pure.
  */
-import type { CatalogItem, ID, PurchaseOrderLine } from "@/data/types";
+import type { CatalogItem, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { coNameOf } from "@/data/changeOrders";
 import type { DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
@@ -41,7 +41,7 @@ export const isItemName = (it: CatalogItem, name: string, suffix = ""): boolean 
 /** a note that starts with a module's name of the item (the part before its properties), with that name taken out: two notes that differ
  *  only in which of the module's names they start with read the same here */
 export function noteOfItem(it: CatalogItem, note: string | undefined): string {
-  const n = nameKey(note ?? "");
+  const n = nameKey(splitNote(note).base);
   const heads = [...new Set(moduleNames(it).map((x) => nameKey(x.split(" · ")[0]!)))].sort((a, b) => b.length - a.length);
   const head = heads.find((h) => n === h || n.startsWith(`${h} · `) || n.startsWith(`${h},`));
   return head ? `§${n.slice(head.length)}` : n;
@@ -77,10 +77,68 @@ export function listNames(all: readonly CatalogItem[], t: Tr): (it: CatalogItem)
   return (it) => (apart.has(it.id) ? `${it.name} · ${apart.get(it.id)}` : it.name);
 }
 
-/** what the supplier reads under a line of an order besides its note: what tells it from another line of the same name. Said when shown,
- *  printed and sent — nothing is stored (a draft is not rewritten for a word). In English (rule 7) */
-export function orderApart(lines: readonly PurchaseOrderLine[], catalog: readonly CatalogItem[] = []): ReadonlyMap<ID, string> {
-  return apartWords(lines.map((l) => ({ key: l.id, name: l.name, item: catalog.find((c) => c.id === l.catalogItemId) })), tFor("en"));
+/** in a line's note, before the word that went to the supplier with it: not seen and not printed (U+2060, the database takes it) */
+const SENT_WORD = "\u2060";
+/** a line's note: what the app wrote of the line, and the word recorded at the sending */
+export function splitNote(note: string | undefined): { base: string; word?: string } {
+  const [base = "", word] = (note ?? "").split(SENT_WORD);
+  return word ? { base: base.replace(/, $/, ""), word } : { base };
+}
+/** the note with that word after it, within the 200 characters the database takes */
+export function noteWith(base: string, word: string | undefined): string {
+  if (!word) return base;
+  const head = base.slice(0, Math.max(0, 200 - word.length - 3));
+  return `${head}${head ? ", " : ""}${SENT_WORD}${word}`;
+}
+
+/** a line as far as its word goes (also a line of a form that was refused) */
+type NamedLine = Pick<PurchaseOrderLine, "id" | "name"> & Partial<Pick<PurchaseOrderLine, "catalogItemId" | "note">>;
+type OrderLike = { status: PurchaseOrder["status"]; lines: readonly NamedLine[] };
+
+/** the name the line's item is counted under: a line that still has the old name of the item and one with the new name read the same */
+function lineKeyName(l: NamedLine, it: CatalogItem | undefined): string {
+  if (!it) return l.name;
+  for (const v of Object.values(it.variants ?? {}).flatMap((x) => Object.keys(x))) if (isItemName(it, l.name, ` · ${v}`)) return `${it.name} · ${v}`;
+  return isItemName(it, l.name) ? it.name : l.name;
+}
+
+/** what tells each line from another of the same name, by the price list as it is now. In English (rule 7) */
+function orderApart(lines: readonly NamedLine[], catalog: readonly CatalogItem[]): Map<ID, string> {
+  return apartWords(lines.map((l) => {
+    const item = catalog.find((c) => c.id === l.catalogItemId);
+    return { key: l.id, name: lineKeyName(l, item), item };
+  }), tFor("en"));
+}
+
+/**
+ * The word of each line that needs one. A draft — counted now, nothing is stored. Sent, received or cancelled — only what was recorded when
+ * it went (`linesToSend`): a later change or removal in the price list does not rewrite an order that is with the supplier.
+ */
+export function orderWords(o: OrderLike, catalog: readonly CatalogItem[] = []): ReadonlyMap<ID, string> {
+  if (o.status === "draft") return orderApart(o.lines, catalog);
+  return new Map(o.lines.flatMap((l) => { const { word } = splitNote(l.note); return word ? [[l.id, word] as const] : []; }));
+}
+
+/** the lines as they go to the supplier, the word of each in its note — written by the same change that marks the order sent. A new
+ *  revision keeps what a line went with; the same lines again give the same array */
+export function linesToSend(o: Pick<PurchaseOrder, "status" | "lines">, catalog: readonly CatalogItem[] = []): PurchaseOrderLine[] {
+  const fresh = orderApart(o.lines, catalog);
+  let changed = false;
+  const out = o.lines.map((l) => {
+    const had = splitNote(l.note);
+    const note = noteWith(had.base, (o.status !== "draft" ? had.word : undefined) ?? fresh.get(l.id));
+    if (note === (l.note ?? "")) return l;
+    changed = true;
+    const { note: _n, ...rest } = l;
+    return { ...rest, ...(note ? { note } : {}) };
+  });
+  return changed ? out : o.lines;
+}
+
+/** the name of a line where it stands alone (a warning, a toast, a label): with its word when it has one */
+export function lineTitle(o: OrderLike, l: Pick<PurchaseOrderLine, "id" | "name">, catalog: readonly CatalogItem[] = []): string {
+  const word = orderWords(o, catalog).get(l.id);
+  return word ? `${l.name} · ${word}` : l.name;
 }
 
 const forSearch = (s: string): string => s.replace(/[\u00a0\u2010-\u2015·-]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();

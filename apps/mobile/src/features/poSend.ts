@@ -9,7 +9,7 @@ import { tFor } from "@/i18n/translate";
 import { cleanEmail, cleanPhone } from "./contactLinks";
 import { docMoney } from "./docPdf";
 import { dayWithWeekday } from "./poPdf";
-import { orderApart } from "./itemName";
+import { linesToSend, orderWords } from "./itemName";
 import { shownNote } from "./purchaseOrders";
 import { poTaxPpm } from "./purchaseOrderRows";
 
@@ -25,8 +25,8 @@ export const poWays = (sup: Pick<Supplier, "email" | "phone">): PoWay[] => [
 
 /** the order as sendPurchaseOrder will mark it (the next revision, the supplier's snapshot) — for the paper made BEFORE the
  *  marking; nothing is written */
-export const poAsSending = (o: PurchaseOrder, sup: Supplier, now: string): PurchaseOrder => ({
-  ...o, status: "sent", revision: o.revision + 1, sentAt: now,
+export const poAsSending = (o: PurchaseOrder, sup: Supplier, now: string, catalog: DB["catalog"] = []): PurchaseOrder => ({
+  ...o, lines: linesToSend(o, catalog), status: "sent", revision: o.revision + 1, sentAt: now,
   supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
 });
 
@@ -43,7 +43,7 @@ export function poMessage(db: DB, o: PurchaseOrder, company: string, prices: boo
     o.fulfillment === "pickup" ? t("po.pdf.pickup") : o.deliverTo ? `${t("po.pdf.deliver")}: ${o.deliverTo}` : "",
     o.neededOn ? `${t("po.pdf.needed")}: ${dayWithWeekday(o.neededOn)}` : "",
   ].filter(Boolean);
-  const apart = orderApart(o.lines, db.catalog);
+  const apart = orderWords(o, db.catalog);
   const lines = o.lines.map((l) => {
     const cost = prices && l.costCents !== undefined
       ? `${docMoney(l.costCents)} / ${l.unit} · ${docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}`

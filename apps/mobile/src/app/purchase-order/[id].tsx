@@ -4,7 +4,7 @@
  * letter / SMS / PDF / by phone, then «Отправили?», features/PoSendSheet), «Отменить
  * заказ» (asked first). The tech of the job: where to pick it up, the lines without prices, «Отметить получение».
  */
-import { orderApart } from "@/features/itemName";
+import { orderWords } from "@/features/itemName";
 import { seeCosts } from "@/features/access";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
@@ -198,7 +198,7 @@ export default function PurchaseOrderScreen() {
     setBasket((x) => [...x, l.id]);
     // «Вернуть» 5 s (rule 5): the line back where it was
     // a line of the job's material taken out of its draft is «do not order» (on «Сохранить»)
-    toast.show(t(found.status === "draft" && plan && !db.jobMaterialsLegacy && (rowOfLine(db, plan.rows, l) || ((block === "not_chosen" || block === "need_unknown") && Number(l.bomQty) > 0 && lineKey(db, l)?.key)) ? "stock90.toastSkip" : "po.lineRemoved", { name: l.name }), localUndo(() => { set({ lines: before }); setBasket((x) => x.filter((y) => y !== l.id)); }));
+    toast.show(t(found.status === "draft" && plan && !db.jobMaterialsLegacy && (rowOfLine(db, plan.rows, l) || ((block === "not_chosen" || block === "need_unknown") && Number(l.bomQty) > 0 && lineKey(db, l)?.key)) ? "stock90.toastSkip" : "po.lineRemoved", { name: named(l) }), localUndo(() => { set({ lines: before }); setBasket((x) => x.filter((y) => y !== l.id)); }));
   };
   // #5318 (spec 90): the job's materials behind a draft — the line's window, what differs, what is not ordered
   const plan = job && office && !db.purchaseOrdersLegacy ? store.jobOrderPlan(job.id) : undefined;
@@ -248,7 +248,10 @@ export default function PurchaseOrderScreen() {
     else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"), undefined, "keep");
   };
   // #5457: two lines of one name say what differs (the thickness…)
-  const apart = orderApart(o.lines, db.catalog);
+  // #5457: a draft — the words are counted now; an order with the supplier — what it went with
+  const words = orderWords(o, db.catalog);
+  const named = (l: Pick<PurchaseOrderLine, "id" | "name">) => (words.has(l.id) ? `${l.name} · ${words.get(l.id)}` : l.name);
+  const says = (l: PurchaseOrderLine) => [shownNote(l.note), words.get(l.id)].filter(Boolean).join(", ");
   const attrName = (attr: string) => variantWordOf(db, attr, (k) => t(k as DictKey));
   /** «Добавить позицию»: an item with several colours is asked about first */
   const addItem = (it: CatalogItem, variant?: { attr: string; value: string }) => {
@@ -425,7 +428,7 @@ export default function PurchaseOrderScreen() {
     // more than ordered is taken, but said first
     const over = totals.flatMap((x) => {
       const l = found.lines.find((y) => y.id === x.id);
-      return l && Number(x.received) > Number(l.qty) && Number(x.received) > Number(l.receivedQty) ? [t("stock90.overLine", { name: l.name, got: x.received, qty: `${l.qty} ${l.unit}` })] : [];
+      return l && Number(x.received) > Number(l.qty) && Number(x.received) > Number(l.receivedQty) ? [t("stock90.overLine", { name: named(l), got: x.received, qty: `${l.qty} ${l.unit}` })] : [];
     });
     if (over.length && (await ask({ title: t("stock90.overTitle"), text: over.join("\n"), actions: [{ key: "ok", label: t("stock90.overOk"), tone: "primary", testID: "po-recv-over-ok" }, { key: "back", label: t("common.cancel"), tone: "cancel", testID: "po-recv-over-back" }], testID: "po-recv-over" })) !== "ok") return;
     const undo = store.receivePurchaseOrder(o.id, totals);
@@ -542,7 +545,7 @@ export default function PurchaseOrderScreen() {
               <View style={{ flex: 1 }}>
                 <T v="body">{l.name}</T>
                 <T v="caption" tone="mut">
-                  {[l.supplierSku, [shownNote(l.note), apart.get(l.id)].filter(Boolean).join(", "), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
+                  {[l.supplierSku, says(l), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
                 </T>
                 {unpricedLines.includes(l) ? (
                   <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>
@@ -553,7 +556,7 @@ export default function PurchaseOrderScreen() {
           );
           const openable = row ? (
             // spec 90 §3.1: the name opens the material's window
-            <Press testID={`po-line-${i}-open`} accessibilityRole="button" accessibilityLabel={l.name} onPress={() => openMaterial(row.key)} containerStyle={{ flex: 1, minWidth: 0 }}>
+            <Press testID={`po-line-${i}-open`} accessibilityRole="button" accessibilityLabel={named(l)} onPress={() => openMaterial(row.key)} containerStyle={{ flex: 1, minWidth: 0 }}>
               <RowView>
                 {words}
                 <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
@@ -563,7 +566,7 @@ export default function PurchaseOrderScreen() {
           const controls = edit ? (
             <>
               <View style={{ width: component.qtyFieldW }} testID={`po-qty-${i}`}>
-                <QtyField qty={l.qty} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={qtys.on(l.id)} place={form.field(`qty-${l.id}`)} onChange={(q) => setLine(l.id, { qty: q })} />
+                <QtyField qty={l.qty} a11yLabel={`${t("ue.qty")}: ${named(l)}`} onBad={qtys.on(l.id)} place={form.field(`qty-${l.id}`)} onChange={(q) => setLine(l.id, { qty: q })} />
               </View>
               <T v="caption" tone="mut">{l.unit}</T>
               <IconButton icon="trash" label={t("po.removeLine")} onPress={() => removeLine(l)} />
@@ -588,10 +591,10 @@ export default function PurchaseOrderScreen() {
             )}
             {edit && qtys.wrong[l.id] ? <FieldError text={t("est.row.needQty")} testID={`po-qty-${i}-bad`} /> : null}
             {color ? (
-              <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: l.name })} hint={t("stock90.draftNoColorHint")} action={{ label: t("stock90.chooseColor", { what: attrName(color.ask.attr) }), onPress: () => setColorAsk(color) }} />
+              <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: named(l) })} hint={t("stock90.draftNoColorHint")} action={{ label: t("stock90.chooseColor", { what: attrName(color.ask.attr) }), onPress: () => setColorAsk(color) }} />
             ) : null}
             {needNoColor(l) ? (
-              <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: l.name })} hint={t(job?.estimateId ? "stock90.noColorHint" : "stock90.noColorHintJob")} action={toSource} />
+              <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: named(l) })} hint={t(job?.estimateId ? "stock90.noColorHint" : "stock90.noColorHintJob")} action={toSource} />
             ) : null}
             {behind ? (
               // the two answers side by side: the action and the decision to keep (the banner's own two words, rule 33)
@@ -612,7 +615,7 @@ export default function PurchaseOrderScreen() {
               <StatusNote tone="warn" testID={`po-line-${i}-over`} action={toSource ? { ...toSource, testID: `po-line-${i}-over-action` } : undefined}>{t(overWords(overRow).key, overWords(overRow).vars)}</StatusNote>
             ) : null}
             {away?.supplierId ? (
-              <Banner tone="warn" testID={`po-line-${i}-elsewhere`} title={t("stock90.elsewhere", { name: l.name })} hint={t("stock90.elsewhereHint", { supplier: (db.suppliers ?? []).find((x) => x.id === away.supplierId)?.name ?? t("po.noSupplier") })} action={{ label: t("stock90.move"), onPress: () => settle(l.id, "move") }} />
+              <Banner tone="warn" testID={`po-line-${i}-elsewhere`} title={t("stock90.elsewhere", { name: named(l) })} hint={t("stock90.elsewhereHint", { supplier: (db.suppliers ?? []).find((x) => x.id === away.supplierId)?.name ?? t("po.noSupplier") })} action={{ label: t("stock90.move"), onPress: () => settle(l.id, "move") }} />
             ) : null}
           </View>
           );
@@ -738,10 +741,11 @@ export default function PurchaseOrderScreen() {
                 <View style={{ flex: 1 }}>
                   {/* the name whole, the numbers on a line of their own: a long name never cuts them */}
                   <T v="body">{l.name}</T>
+                  {says(l) ? <T v="caption" tone="mut">{says(l)}</T> : null}
                   <T v="caption" tone="mut">{[t("stock90.recvOrdered", { qty: `${l.qty} ${l.unit}` }), Number(l.receivedQty) > 0 ? t("stock90.recvGot", { qty: l.receivedQty }) : "", t("stock90.recvLeft", { qty: lineLeft(l) })].filter(Boolean).join(" · ")}</T>
                 </View>
                 <View style={{ width: component.qtyFieldW }}>
-                  <QtyField key={filled} optional qty={receiving?.[l.id] ?? ""} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={recv.on(l.id)} place={recvForm.field(`qty-${l.id}`)} onChange={(q) => setReceiving((r) => ({ ...(r ?? {}), [l.id]: q }))} />
+                  <QtyField key={filled} optional qty={receiving?.[l.id] ?? ""} a11yLabel={`${t("ue.qty")}: ${named(l)}`} onBad={recv.on(l.id)} place={recvForm.field(`qty-${l.id}`)} onChange={(q) => setReceiving((r) => ({ ...(r ?? {}), [l.id]: q }))} />
                 </View>
               </RowView>
               {recv.wrong[l.id] ? <FieldError text={t("num.bad.qty")} testID={`po-recv-${i}-bad`} /> : null}
