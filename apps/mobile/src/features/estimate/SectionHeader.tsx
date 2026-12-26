@@ -73,7 +73,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
       ...(p.depth === 0 ? [{ key: "addSub" as const, label: t("est.sec.addSub"), icon: "plus" as const, testID: `est-sec-act-addSub-${s.id}` }] : []),
       // #4590 (rule 34, DS §8.2а): adding a line here is the group's own «＋ Позиция · Каталог» row at its end — not again in «⋯»
     ] as MenuItem<SectionAction>[])),
-    { key: "delete", label: t("est.sec.delete"), icon: "trash", destructive: true, testID: `est-sec-act-delete-${s.id}` },
+    { key: "delete", label: t("est.sec.delete"), icon: "trash", destructive: true, undoable: true, testID: `est-sec-act-delete-${s.id}` },
   ];
   const commit = () => p.api.rename(s.id, draft);
   return (

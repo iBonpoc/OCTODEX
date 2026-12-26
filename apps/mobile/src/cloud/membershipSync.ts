@@ -57,7 +57,8 @@ export const sameMemberships = (a: readonly Membership[], b: readonly Membership
 /** spec 42 §14 (П3): the switch is to be written to the server (users.last_active_company_id) — kept until it is */
 export const pendingLastKey = (userId: string) => `octo.company.pending.v1.${userId}`;
 
-const ROLES: readonly string[] = ["owner", "admin", "office", "sales", "tech", "subcontractor"];
+export const DB_ROLES: readonly DbRole[] = ["owner", "admin", "office", "sales", "tech", "subcontractor"];
+const ROLES: readonly string[] = DB_ROLES;
 /**
  * the server's memberships rows → the app's. null — not an answer: not a list, or a row that is broken (no company, a
  * role this build does not know) — a list with a row left out would read as «removed» and wipe that company's cache
@@ -78,6 +79,21 @@ export function parseMemberships(rows: unknown): Membership[] | null {
     });
   }
   return out;
+}
+
+/**
+ * #5387: the person's own rows of these companies → the ones the server says he is NOT in: his row is there and none is his place in the
+ * company (switched off, deleted). No row says nothing: a request without the sign-in reads none either. A broken row — nothing at all
+ */
+export function saidLeft(rows: unknown): Set<string> {
+  if (!Array.isArray(rows)) return new Set();
+  const left = new Set<string>();
+  const here = new Set<string>();
+  for (const r of rows as ({ company_id?: unknown; status?: unknown; deleted_at?: unknown } | null)[]) {
+    if (typeof r?.company_id !== "string" || typeof r.status !== "string") return new Set();
+    (r.deleted_at != null || r.status === "disabled" || r.status === "deleted" ? left : here).add(r.company_id);
+  }
+  return new Set([...left].filter((c) => !here.has(c)));
 }
 
 /** how the app shows a server role (repo.ts appRoles): owner and admin are both «director» */

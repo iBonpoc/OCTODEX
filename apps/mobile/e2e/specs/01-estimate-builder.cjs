@@ -1,5 +1,6 @@
 /** Custom line + catalog line + kit, tax 9.5% on the whole amount (a new estimate, РС-3) → totals match a hand calculation. */
 exports.run = async (h) => {
+  await require("../estimateTotals.cjs").companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   const line = require("../estimateLine.cjs");
   await line.addCustom(h, "Вывезти мусор", "150");
@@ -18,9 +19,9 @@ exports.run = async (h) => {
   await h.page.evaluate(() => [...document.querySelectorAll('[data-testid="est-tax-row"]')].find((e) => e.offsetParent !== null)?.scrollIntoView({ block: "center" }));
   const y0 = await pageY();
   await h.page.waitForFunction(() => document.querySelectorAll('[aria-modal="true"]').length === 0, null, { timeout: 5000 });
-  // 30 frames after the sheet has gone: the same place of the page, the same frame of the bar (the capsule or the card)
+  // 30 frames after the sheet has gone: the same place of the page, the same frame of the bar (folded or whole)
   const still = await h.page.evaluate(() => new Promise((res) => {
-    const box = () => { const b = document.querySelector('[data-testid="ue-save-capsule"], [data-testid="ue-save-bar"]'); const r = b && b.getBoundingClientRect(); return r ? `${b.getAttribute("data-testid")} ${r.x},${r.y},${r.width},${r.height}` : "none"; };
+    const box = () => { const b = document.querySelector('[data-testid="ue-save-bar"]'); const r = b && b.getBoundingClientRect(); return r ? `${b.getAttribute("data-testid")} ${r.x},${r.y},${r.width},${r.height}` : "none"; };
     const seen = new Set(); let n = 0;
     const f = () => { seen.add(box()); if (++n < 30) requestAnimationFrame(f); else res([...seen]); };
     requestAnimationFrame(f);
@@ -35,7 +36,7 @@ exports.run = async (h) => {
   await h.expectText(/Сумма \| \$725\.56/, "subtotal");
   h.expect((await require("../estimateTotals.cjs").sumOf(h, "est-tax-row")) === "$68.93", "tax on the whole amount");
   h.expect(!/9\.5% · /.test(await h.text()), "no kinds listed after the rate (the tax is on the whole amount, Р6)");
-  // optional: #2363 q72 — scrolled down, «Итого» is the capsule (the sum alone); a tap opens the bar with its word «Итого»
+  // optional: #2363 q72 — scrolled down, «Итого» is folded into one line; a tap opens the bar with its word «Итого»
   await require("../estimateLine.cjs").wholeBar(h);
   await h.expectText(/Итого(?: · налог \$[\d,.]+)?[ |]*\$794\.49/, "total");
   // DS §8.7а: the deposit row — «%», 10 in its field, $79.45 on the right

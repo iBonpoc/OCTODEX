@@ -15,7 +15,7 @@ import { Menu, Sheet, type MenuItem } from "../overlays";
 import { T } from "../primitives";
 import { RowView } from "../surfaces";
 import type { CreateAction, IconAction, MoreAction } from "./types";
-import { asksFirst } from "./templateRules";
+import { asksFirst, confirmWord } from "./templateRules";
 import type { HeaderKind } from "./headerMath";
 import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderStill } from "./screenHeader";
 
@@ -75,14 +75,15 @@ export function ConfirmSheet({ ask, onClose }: { ask: { title: string; text: str
   );
 }
 
-/** «⋯» of the header: always the last on the right; a `destructive` item asks in a sheet before it runs */
+/** «⋯» of the header: always the last on the right; a `destructive` item for good asks in a sheet before it runs (`asksFirst`) */
 export function MoreButton({ items, onMore, a11y, testID = "tpl-more" }: { items: MoreAction; onMore: (key: string) => void; a11y?: string; testID?: string }) {
   const { t } = useI18n();
   const [ask, setAsk] = useState<{ title: string; text: string; yes: string; onYes: () => void } | null>(null);
   if (!items.length) return null;
   const pick = (k: string) => {
     const item = items.find((i) => i.key === k);
-    if (asksFirst(item)) setAsk({ title: t("tpl.confirmTitle", { x: item!.label }), text: t("tpl.confirmText"), yes: item!.label, onYes: () => onMore(k) });
+    const word = confirmWord(item?.label ?? "");
+    if (asksFirst(item)) setAsk({ title: t("tpl.confirmTitle", { x: word }), text: t("tpl.confirmText"), yes: word, onYes: () => onMore(k) });
     else onMore(k);
   };
   return (

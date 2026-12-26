@@ -63,9 +63,13 @@
 | `c.status.neutral.on` | `#17181B` | `#EEEFF1` |
 | `c.drawing.node` | `#111215` | `#F4F5F7` |
 | `c.drawing.story.0` | `#0B6290` | `#7FD4FF` |
-| `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
-| `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
-| `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
+| `c.drawing.story.1` | `#A81E6C` | `#FF90C6` |
+| `c.drawing.story.2` | `#5B3FD6` | `#C0A2FE` |
+| `c.drawing.story.3` | `#401E0B` | `#F0D2BC` |
+| `c.drawing.part.ds` | `#1F5A12` | `#8FE86A` |
+| `c.drawing.part.fitting` | `#111215` | `#F4F5F7` |
+| `c.drawing.part.guard` | `#111215` | `#F4F5F7` |
+| `c.drawing.part.remove` | `#42454B` | `#B3B6BE` |
 | `c.tape.value` | `#B10011` | `#FF817A` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»
@@ -168,7 +172,6 @@
 | `radius.round.count` | 999 |
 | `radius.round.radio` | 999 |
 | `radius.round.done` | 999 |
-| `radius.round.switch` | 999 |
 | `radius.pill` | 999 |
 | `radius.chip` | 999 |
 | `radius.nestMin` | 4 |
@@ -246,8 +249,6 @@
 | `motion.liftTilt` | -2 |
 | `motion.menuScale` | 0.96 |
 | `motion.alertScale` | 1.06 |
-| `motion.foldShift` | 12 |
-| `motion.foldScale` | 0.92 |
 | `motion.skeletonCycle` | 1800 |
 | `motion.skeletonMinMs` | 500 |
 | `motion.spring.damping` | 16 |
@@ -413,7 +414,7 @@
 | `component.estRow.qty` | 80 |
 | `component.estRow.unit` | 88 |
 | `component.cardBar.h` | 52 |
-| `component.cardBar.side` | 52 |
+| `component.cardBar.side` | 44 |
 | `component.cardBar.icon` | 20 |
 | `component.cardBar.mainText` | 16 |
 | `component.cardBar.hintIcon` | 15 |
@@ -546,7 +547,7 @@
 | `component.header.root.titleFadeFrom` | 40 |
 | `component.header.root.miniFrom` | 40 |
 | `component.header.root.miniShift` | 8 |
-| `component.header.root.plateFrom` | 48 |
+| `component.header.root.avatarFrom` | 48 |
 | `component.header.root.hold` | 16 |
 | `component.header.object.end` | 112 |
 | `component.header.object.actionsEnd` | 48 |
@@ -559,7 +560,6 @@
 | `component.header.object.parentEnd` | 80 |
 | `component.header.object.miniFrom` | 80 |
 | `component.header.object.miniShift` | 8 |
-| `component.header.object.plateFrom` | 96 |
 | `component.header.object.plusFrom` | 96 |
 | `component.header.object.hold` | 56 |
 | `component.header.object.shiftX` | 48 |

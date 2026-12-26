@@ -1,8 +1,10 @@
 /**
- * e2e 5390 (#5230; docs/specs/87 §3, §5 п.5) — «Поставщики» and «Заказы поставщикам» are one screen «Закупки» with a switch
+ * e2e 5230 «Закупки» (#5230; docs/specs/87 §3, §5 п.5) — «Поставщики» and «Заказы поставщикам» are one screen «Закупки» with a switch
  * «Заказы · Поставщики», the open orders first: one row in «Ещё» and in the side menu, the view stays after a reload, the old
  * /suppliers address opens the suppliers, an empty view has its button; sales has neither the row nor the screen.
  */
+const { pressEscUntilClosed } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width >= 820;
@@ -20,11 +22,19 @@ exports.run = async (h) => {
   h.expect((await view("orders").getAttribute("aria-selected")) === "true" && (await view("suppliers").getAttribute("aria-selected")) === "false", "it opens on the orders");
   h.expect((await p.getByText("Закупки", { exact: true }).locator("visible=true").count()) >= 1, "the title is the row's name");
   h.expect((await id("po-new").count()) === 1 && (await id("sup-new").count()) === 0, "«＋» makes an order here");
+  // «?» tells about the view that is open
+  const helpSays = async (words) => {
+    await p.getByRole("button", { name: /: Закупки$/ }).locator("visible=true").first().click();
+    await p.getByText(words).locator("visible=true").first().waitFor({ timeout: 5000 });
+    await pressEscUntilClosed(p, p.getByText(words).locator("visible=true").first());
+  };
+  await helpSays(/открыты «Заказы»/);
   await h.shot("orders");
   await view("suppliers").click();
   await id("sup-card-sup-hd").first().waitFor({ timeout: 5000 });
   h.expect(at("suppliers"), `the address keeps the view (${p.url()})`);
   h.expect((await id("sup-new").count()) === 1 && (await id("po-new").count()) === 0, "«＋» makes a supplier here");
+  await helpSays(/открыты «Поставщики»/);
   await h.shot("suppliers");
   await p.reload();
   await id("sup-card-sup-hd").first().waitFor({ timeout: 8000 });

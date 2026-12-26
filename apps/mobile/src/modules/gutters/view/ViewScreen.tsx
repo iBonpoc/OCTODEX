@@ -7,9 +7,9 @@
  * total, the estimates, the estimate action — canSeeClientMoney).
  */
 import { APP_NAME } from "@/config/product";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { router, useLocalSearchParams, type Href } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import { layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -33,6 +33,8 @@ import { DocSheet } from "@/features/DocPagesView";
 import { gutterDocLang } from "../docLang";
 import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
+import { anyOpen, countable, openOf } from "../canvas/undecided";
+import { openList, recountedText } from "../openText";
 import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
@@ -135,7 +137,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
   const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt, rules.over), [drawing, settings, rules]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
-  const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
+  const parts = useMemo<PartQty[]>(() => (measured ? countable(computeGutterParts(measured, rules.over).parts) : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
   const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
@@ -171,6 +173,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
 
   /** one press at a time; the screen is left after a made estimate (a second press would make a second one) */
   const busy = useRef(false);
+  // #5358: the editor is pushed OVER this screen, it stays mounted — on the way back the one-press guard lets go (without it
+  // «Открыть смету» was dead); while the screen is in front it holds, so a double press makes no second estimate
+  useFocusEffect(useCallback(() => {
+    busy.current = false;
+  }, []));
   /** where it is, on the drawing sheet's title block (the screen's and the estimate's page): the job's address (the object's,
    *  else the lead's own), else the name, else «Черновик · без адреса» — in the sheet's language (#2159, code review) */
   const placeText = (tt: (k: DictKey) => string) => {
@@ -197,7 +204,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const writeEstimate = (silent: boolean, link?: LinkDone, answer?: LeadClientAnswer) => {
     if (!m) return;
     // #4472: one way to make it — the canvas's way out makes it the same (estimateInput.ts)
-    const r = estimateFromDrawing(store, m, elements ?? [], measured ? computeGutterParts(measured, toRulesOverride(settings)).parts : [], answer);
+    const r = estimateFromDrawing(store, m, elements ?? [], undefined, answer);
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
@@ -206,7 +213,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-    const said = r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made");
+    const said = recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made"));
     // review K1 #3186 №3: right after a link — one toast, one «Вернуть»: the estimate first, then the link and the new lead
     if (link) toast.show(`${t("mod.gutters.link.done", { who: link.who })} · ${said}`, undoAll(store, [...(link.undo ? [link.undo] : []), r.undo]));
     else toast.show(said, r.undo);
@@ -260,8 +267,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       date: docDay(new Date().toISOString(), company.timezone),
       rough: m?.accuracy !== "tape",
       fmt,
+      rules: rules.over,
     }, w);
-  }, [drawing, t, m, store.db, store.companyName, w, fmt]);
+  }, [drawing, t, m, store.db, store.companyName, w, fmt, rules]);
 
   /** a word of the dictionary, or the value itself when the company named it its own way (a colour of its own) */
   const word = (key: string, raw: string) => {
@@ -336,7 +344,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const html = drawingPdfHtml({
       kind,
       drawing,
-      spec: over && measured ? measureSpec(drawing, computeGutterParts(measured, over).parts, { rules: over, m: measured }) : spec,
+      spec: over && measured ? measureSpec(drawing, countable(computeGutterParts(measured, over).parts), { rules: over, m: measured }) : spec,
       t: tt,
       opts: { lang: docLang },
       company,
@@ -345,6 +353,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       rough,
       date: docDay(new Date().toISOString(), company.timezone),
       fmt,
+      rules: over ?? rules.over,
     });
     (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave")));
   };
@@ -490,7 +499,18 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   }, [toPrice, missingHere, toastShown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (seriesTimer.current) clearTimeout(seriesTimer.current); }, []);
   const noPriceN = preview?.noPrice ?? 0;
+  // #5314: what the client has not chosen comes before the prices — a part of them waits for it (DS Б9: one banner)
+  const openNow = openOf(drawing);
+  const openTop = anyOpen(openNow) ? (
+    <Banner
+      tone="info"
+      testID="view-open"
+      title={t("mod.gutters.open.title", { what: openList(t, openNow) })}
+      action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.open.choose"), onPress: () => router.push(`/module/gutters/draw?m=${encodeURIComponent(m.id)}&choose=1&from=doc` as Href) } : undefined}
+    />
+  ) : null;
   const priceTop = asking || hints.length ? null
+    : openTop ? openTop
     : priceBanner?.tone === "info" ? <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceTech")} />
     : priceBanner || samples.length ? (
       <Banner
@@ -511,6 +531,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const estNoneWhy = !drawing.runs.length ? t("mod.gutters.view.estNoneDraw")
     : !money$ ? t("mod.gutters.view.estNoneTech")
     : action.kind === "needLead" ? t("mod.gutters.view.estNoneLead")
+    : preview?.open ? t("est.open.sum")
     : preview?.noPrice && canPrice ? t("mod.gutters.view.estNonePrice", { n: preview.noPrice })
     : t("mod.gutters.view.estNoneMake");
   const content = (
@@ -545,7 +566,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           <Card style={{ gap: space[1] }}>
             <View testID="view-total" style={{ gap: space[1] }}>
               <T v="caption" tone="mut">{t(samples.length ? "mod.gutters.view.sumBySamples" : "mod.gutters.view.sumByPrices")}</T>
-              {shown!.kind === "sum" && !shown!.noPrice ? (
+              {preview.open ? (
+                <View testID="view-total-open"><T v="body">{t("est.open.sum")}</T></View>
+              ) : shown!.kind === "sum" && !shown!.noPrice ? (
                 <T v="title" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>
               ) : (
                 <View testID="view-total-noprice" style={{ gap: space[1] }}>

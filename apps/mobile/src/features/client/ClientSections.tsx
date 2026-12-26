@@ -7,6 +7,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
@@ -118,7 +119,8 @@ export function useClientFacts(c: Customer) {
   const status = statusOf(c);
   const state: ClientState = clientStateOf(status, { owesCents: office ? m.owesCents : 0, jobs: r.jobs.length, paidCents: office ? m.paidTotalCents : 0, toBillCents });
   const advanceCents = office ? (db.advances ?? []).filter((a) => a.customerId === c.id).reduce((s, a) => s + a.amountCents, 0) : 0;
-  const hasMoney = office && (r.invoices.length > 0 || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0 || (db.creditNotes ?? []).some((n) => n.customerId === c.id));
+  // #5432: a client whose only invoice is voided keeps «Счета» (it lists the voided ones)
+  const hasMoney = office && (r.invoices.length > 0 || (db.voidInvoices ?? []).some((i) => i.customerId === c.id) || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0 || (db.creditNotes ?? []).some((n) => n.customerId === c.id));
   const nextVisit = visits.find((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0);
   // the tech's own visit of today or tomorrow: his «В путь»
   const techVisit = !office ? visits.find((v) => isOpenVisit(v) && [0, 1].includes(dayOffsetOf(isoDayKey(v.start))) && v.jobId) : undefined;
@@ -213,7 +215,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
             <GroupRow
               key={waiting.id}
               testID={`client-ov-estimate-${waiting.id}`}
-              {...estimateRow(waiting, f.office ? cashOr(isForeign(waiting), waiting.totalCents, moneyWhole) : "", { status: estView[waiting.status].s, label: t(estView[waiting.status].l) }, words)}
+              {...estimateRow(waiting, f.office ? isForeign(waiting) ? cashOr(true, 0, moneyWhole) : estimateSum(waiting, moneyWhole, t) : "", { status: estView(waiting).s, label: t(estView(waiting).l) }, words)}
               onPress={() => router.push(`/estimate/${waiting.id}`)}
             />
           ) : null}
@@ -545,7 +547,7 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
             <GroupRow
               key={e.id}
               testID={`client-estimate-${e.id}`}
-              {...estimateRow(e, cashOr(isForeign(e), e.totalCents, moneyWhole), { status: estView[e.status].s, label: t(estView[e.status].l) }, words)}
+              {...estimateRow(e, (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t)), { status: estView(e).s, label: t(estView(e).l) }, words)}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
           ))}

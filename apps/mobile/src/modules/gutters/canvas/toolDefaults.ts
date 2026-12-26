@@ -11,6 +11,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MODULE_CHOICES, newDsAttrs, newRunAttrs, type Choices } from "../settings";
 import { changeDs, changeRun, dsChosen, dsOnGutter, type DsAttrs, type RunAttrs } from "./attrs";
+import { fromStored, toStored, withoutOpen } from "./undecided";
 
 /** what one drawing sets for its new objects; a kind not set — the company's defaults */
 export interface NewDefaults { run?: RunAttrs; ds?: DsAttrs }
@@ -151,6 +152,9 @@ export function newDefaultsFromJson(v: unknown): NewDefaults | undefined {
   const nd: NewDefaults = { ...(run && Object.keys(run).length ? { run: run as unknown as RunAttrs } : {}), ...(ds && Object.keys(ds).length ? { ds: ds as unknown as DsAttrs } : {}) };
   return hasAny(nd) ? nd : undefined;
 }
+/** #5314: a choice as the measurement keeps it (what is not chosen — `TBD`, spec 89 §4) and as the screen works with it */
+export const storedDefaults = (nd: NewDefaults): NewDefaults => ({ ...(nd.run ? { run: toStored(nd.run) } : {}), ...(nd.ds ? { ds: toStored(nd.ds) } : {}) });
+export const workingDefaults = (nd: NewDefaults | undefined): NewDefaults | undefined => nd && { ...(nd.run ? { run: fromStored(nd.run, "run") } : {}), ...(nd.ds ? { ds: fromStored(nd.ds, "ds") } : {}) };
 /** within the size the phone queues (utf-8 bytes of its JSON; below the column's) */
 export const newDefaultsFit = (nd: NewDefaults): boolean => new TextEncoder().encode(JSON.stringify(nd)).length <= PHONE_MAX_BYTES;
 

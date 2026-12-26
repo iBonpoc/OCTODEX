@@ -7,6 +7,9 @@
 #   a changed e2e helper — the full matrix (stop of 18.11, rule 26). Before stage 6: FAST_MODE = false in scripts/e2eScope.cjs
 #   (a push to main runs the full matrix again) and the lead merges only after the full run.
 # - a DRAFT PR without the label (#3117 А): no e2e and no bundle — only pause, fast, numbers, rule22, scenarios.
+# - the cloud scenarios (cloud.yml, a real Supabase): the nightly and a manual run; a PR, draft or not, only when it touches the
+#   server, the cloud scenarios, src/cloud, the client page /p/ or the store (scripts/e2eScope.cjs `CLOUD_RE`); not a push to main.
+#   Where they must run, «checks» is green only on their success (№222, №226).
 # - the iOS/Android bundle (#4779, rule 27 «only the web now») is built on main, the nightly, a manual run and a PR with the label «натив»;
 #   a plain PR does not build it (a skipped bundle is green in «checks» only there).
 #   «Ready for review» («ready_for_review») starts the usual run; «к-влитию» the full one, draft or not.
@@ -121,6 +124,7 @@ jobs:
     needs: pause
     if: needs.pause.outputs.light != 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: read
@@ -135,6 +139,8 @@ jobs:
       draft: ${{ steps.views.outputs.draft }}
       # #4838 (the fast lane, founder 19.12): a look-only PR (tokens, DS, src/ui, texts) = types, unit tests and guards only
       lane: ${{ steps.views.outputs.lane }}
+      # №226: does this PR touch what the cloud scenarios check? Only a plain «false» excuses them (job «cloud», gate in «checks»)
+      cloud: ${{ steps.views.outputs.cloud }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -442,6 +448,7 @@ jobs:
     # a look-only PR too: the picture guard below must see it; only the numbers step is skipped there
     if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -476,6 +483,7 @@ jobs:
     needs: pause
     if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -500,6 +508,7 @@ jobs:
     needs: [pause, changes]
     if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request' && needs.changes.outputs.lane != 'view'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -546,13 +555,14 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: node scripts/flakyIssue.cjs flaky-in
 
-  # The night and a run by hand also run the app against a real Supabase (cloud.yml) on this very commit: the phone batch
-  # (release.yml) starts from a green nightly «Checks», a store build (eas-build.yml, scripts/fullRunGate.cjs) from a green full
-  # run — neither goes out with a red or missing cloud run (CHECKS §9).
+  # The app against a real Supabase (cloud.yml) on the commit of this run (a PR: its merge commit). The night and a run by hand:
+  # the phone batch (release.yml) starts from a green nightly «Checks», a store build (eas-build.yml, scripts/fullRunGate.cjs) from
+  # a green full run — neither goes out with a red or missing cloud run. A PR: only when it touches what they check (№222, №226).
+  # The same condition stands in «All checks green» of «checks» (apps/mobile/test/workflowCloudPaths.test.ts holds them together).
   cloud:
-    name: Cloud scenarios (the full run)
-    needs: pause
-    if: needs.pause.outputs.light != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    name: Cloud scenarios
+    needs: [pause, changes]
+    if: needs.pause.outputs.light != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.cloud != 'false'))
     uses: ./.github/workflows/cloud.yml
 
   checks:
@@ -560,6 +570,7 @@ jobs:
     needs: [pause, changes, fast, unit, bundle, build-web, e2e, rule22, scenarios, numbers, cloud]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       checks: read
@@ -615,9 +626,10 @@ jobs:
           [ "${{ needs.scenarios.result }}" != "failure" ] && [ "${{ needs.scenarios.result }}" != "cancelled" ] || { echo "::error::scenarios=${{ needs.scenarios.result }}"; exit 1; }
           # numbers (#2099) runs on pull requests only, like rule22
           [ "${{ needs.numbers.result }}" != "failure" ] && [ "${{ needs.numbers.result }}" != "cancelled" ] || { echo "::error::numbers=${{ needs.numbers.result }}"; exit 1; }
-          # the full run (the phone batch and the store build start from it): the cloud scenarios of this commit must be green, not just «not red»
-          if [ "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}" = "true" ]; then
-            [ "${{ needs.cloud.result }}" = "success" ] || { echo "::error::cloud=${{ needs.cloud.result }}: без зелёных облачных спек полный прогон красный и на телефон ничего не уходит"; exit 1; }
+          # the cloud scenarios (№222, №226): where they must run — the nightly, a run by hand, a PR touching what they check — they
+          # must be green, not just «not red»: skipped, cancelled or failed is red
+          if [ "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.cloud != 'false') }}" = "true" ]; then
+            [ "${{ needs.cloud.result }}" = "success" ] || { echo "::error::cloud=${{ needs.cloud.result }}: облачные сценарии (задание «Cloud scenarios») обязательны здесь и должны быть зелёными"; exit 1; }
           fi
           [ "${{ needs.fast.result }}" = "success" ] && [ "${{ needs.unit.result }}" = "success" ] && [ "$e2e" = "success" ] && [ "$bundle" = "success" ] || { echo "::error::changes=${{ needs.changes.result }} fast=${{ needs.fast.result }} unit=${{ needs.unit.result }} bundle=${{ needs.bundle.result }} build-web=${{ needs.build-web.result }} e2e=${{ needs.e2e.result }}"; exit 1; }
 
@@ -628,6 +640,7 @@ jobs:
     # the nightly (#4506): the cron or a dispatch with nightly=true; a repeated one (same commit) does not open it again
     if: failure() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && needs.pause.outputs.nightly_dup != 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       issues: write
     env:

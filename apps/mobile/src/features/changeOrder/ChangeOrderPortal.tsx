@@ -11,7 +11,10 @@ import { space } from "@octo/design-tokens";
 import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
+import { tFor } from "@/i18n/translate";
+import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData, signedPaper } from "@/cloud/changeOrderPortal";
+import { docDay, signedChangeOrderHtml } from "@/features/docPdf";
+import { estimateFileName, saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { Button, StatusChip } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
@@ -19,7 +22,8 @@ import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { creditThen, creditThenKey, payRows, payWayText, showsPay } from "./jobTotal";
 import { backRows, noteBack } from "@/features/contractKind";
-import { portalJobTotal } from "./portalJobTotal";
+import { portalJobTotal, signedJobTotal } from "./portalJobTotal";
+import type { ConsentShown } from "@/data/esign";
 import { ChangeOrderSign } from "./ChangeOrderSign";
 import { DeclineSheet } from "./DeclineSheet";
 import { changeOrderPortalFail } from "./changeOrderPortalFail";
@@ -73,12 +77,12 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
   };
   // the demo's store refusals in the client's words, as the server's (no «Try again.» for an ended link)
   const localFail = (reason: string) => new Error(reason === "below_billed" ? reason : "change order: the link is not valid");
-  const sign = (svg: string) =>
+  const sign = (svg: string, shown: ConsentShown) =>
     void answer(async () => {
       if (data.source === "local" && data.id) {
-        const r = store.approveChangeOrder(data.id, "portal", svg);
+        const r = store.approveChangeOrder(data.id, "portal", svg, shown);
         if (!r.ok) throw localFail(r.reason);
-      } else await acceptChangeOrderPortal(token, svg, data.amountCents);
+      } else await acceptChangeOrderPortal(token, svg, data.amountCents, shown);
     });
   const decline = (why: string | undefined) => {
     setDeclining(false);
@@ -88,6 +92,20 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         if (!r.ok) throw localFail(r.reason);
       } else await declineChangeOrderPortal(token, why);
     });
+  };
+
+  // #5330: the signed copy the consent promises — only when the server gives the signature
+  const copy = data.signedCopy;
+  const pdf = async () => {
+    if (!copy) return;
+    // the paper is built inside the try: a bad answer of the server says so too, never a press without an answer
+    try {
+      const paper = signedPaper(data);
+      // #5378: the view's buttons — in the language of the client's page
+      await saveEstimatePdf(signedChangeOrderHtml(paper, copy, signedJobTotal(data, tFor(paper.lang)), { lang: paper.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }), data.lang);
+    } catch {
+      toast.show(t("err.pdfSave"));
+    }
   };
 
   // #5161: the card does not repeat the refunds the table above shows; with nothing to say it is not drawn
@@ -161,11 +179,17 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       </View>
 
       {approved && data.signed ? (
-        <View testID="cop-signed">
+        <View testID="cop-signed" style={{ gap: space[3] }}>
           <Card status="ok">
             <StatusChip status="ok" label={t("chg.p.signedTitle")} />
-            {data.approvedAt ? <T v="body">{t("chg.p.signedOn", { date: day(data.approvedAt) })}</T> : null}
+            {/* #5330: the day of the signature itself, on the company's clock; an older server tells only when it was agreed */}
+            {copy ? <T v="body">{t("chg.p.signedOn", { date: docDay(copy.signedAt, copy.company.timezone) })}</T> : data.approvedAt ? <T v="body">{t("chg.p.signedOn", { date: day(data.approvedAt) })}</T> : null}
           </Card>
+          {copy ? (
+            <View testID="cop-pdf">
+              <Button label={t("est.portal.downloadSigned")} icon="invoice" variant="secondary" full onPress={() => void pdf()} />
+            </View>
+          ) : null}
         </View>
       ) : approved ? (
         <View testID="cop-agreed">
@@ -291,7 +315,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
           <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>
           {/* E-SIGN consent first; the field and the button only after it (the estimate's page, #5146) */}
-          <ChangeOrderSign testID="cop-consent" busy={busy} onSign={sign} />
+          <ChangeOrderSign company={data.company.name} testID="cop-consent" busy={busy} onSign={sign} />
           {data.status === "sent" ? (
             <View testID="cop-decline">
               <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />

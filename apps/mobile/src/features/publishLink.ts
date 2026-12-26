@@ -8,7 +8,7 @@
  */
 import type { PublishLink } from "@/cloud/estimateLink";
 
-export interface PublishDeps {
+export interface PublishDeps<R = never> {
   cloud: boolean;
   online: () => boolean;
   localToken: () => string;
@@ -16,13 +16,14 @@ export interface PublishDeps {
   /** the estimate's own changes still waiting: how many, and whether one is stuck */
   waiting: () => { count: number; stuck: boolean };
   nudge: () => void;
-  rpc: () => Promise<PublishLink>;
+  rpc: () => Promise<PublishLink | R>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   waitMs: number;
 }
 
-export async function publishFlow(d: PublishDeps): Promise<PublishLink> {
+/** `R` — the answers of another link's call beside these (#5330: the signed copy's) */
+export async function publishFlow<R = never>(d: PublishDeps<R>): Promise<PublishLink | R> {
   if (!d.online()) return { ok: false, reason: "offline" };
   if (!d.cloud) return { ok: true, token: d.localToken() };
   if (d.waiting().stuck) return { ok: false, reason: "stuck" };

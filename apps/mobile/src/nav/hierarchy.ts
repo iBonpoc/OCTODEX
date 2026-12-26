@@ -132,6 +132,10 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
         const cid = one(params.customerId);
         return { section: cid ? "clients" : "jobs", kind: "job3.newJob", up: cid && client(cid) ? toClient(cid) : { href: "/jobs", label: K("jobs.title") } };
       }
+      if (id === "plan") {
+        const jid = one(params.jobId);
+        return { section: "clients", kind: "stock90.title", up: jid ? toJob(jid) : { href: "/jobs", label: K("jobs.title") } };
+      }
       if (id === "schedule") {
         const jid = one(params.jobId);
         return { section: "clients", kind: "sch.title", up: jid ? toJob(jid) : { href: "/jobs", label: K("jobs.title") } };

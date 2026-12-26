@@ -5,7 +5,7 @@
  * The main button «Отправить клиенту» stays on the page (`est-send`: the pinned bar on a phone, the top of the content from 820).
  * DS §12.11 (#2350): the estimate is the Object template — its «⋯» is the header's `estimate-screen-more`, and «PDF», «Изменить»,
  * «Изменить» stand on the page itself (`est-act-pdf` under the title, `est-act-edit` the pencil, #5105), not menu items: `estAct`
- * presses the button when it is on the page, else opens «⋯»; a dangerous item (`revoke`) is confirmed in the template's sheet.
+ * presses the button when it is on the page, else opens «⋯»; «Отозвать ссылку» runs at once, its toast has «Вернуть» (#5432).
  */
 const { pressEscUntilClosed } = require("./sheet.cjs");
 
@@ -35,10 +35,7 @@ async function estAct(p, key) {
   await vis(p, `est-act-${key}`).click();
   // the item runs once the menu is gone (menuPick)
   await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
-  // a dangerous item («Отозвать ссылку», red, last) asks first — the template's confirm sheet (DS MoreButton)
-  if (DANGEROUS.has(key)) await vis(p, "tpl-confirm-yes").click();
 }
-const DANGEROUS = new Set(["revoke"]);
 
 async function estHas(p, key) {
   if ((await more(p).count()) === 0) return false;

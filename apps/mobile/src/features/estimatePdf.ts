@@ -15,7 +15,7 @@ import { SIG_BOX, fitSignature } from "./signaturePath";
 import { lineTitleInline } from "./estimate/lineCard";
 import { signatureSvg } from "./signatureInk";
 import type { DictKey } from "@/i18n";
-import { tFor } from "@/i18n/translate";
+import { tFor, type DocLang } from "@/i18n/translate";
 import { showDocument } from "@/ui/docViewStore";
 import type { PortalData } from "@/cloud/portal";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
@@ -219,6 +219,10 @@ export function canSignOnline(e: { status: string; validUntil?: string }, today:
   return (e.status === "sent" || e.status === "viewed") && !(e.validUntil && e.validUntil < today);
 }
 
+/** #5381: the client's page has a PDF — not while the estimate is being updated: what is on the phone then was not sent, and the version sent
+ *  before is not to be signed any more */
+export const portalHasPdf = (status: string): boolean => status !== "draft";
+
 /** «EST-0012 Smith» — the estimate number and the client's last name; no characters a file system refuses. */
 export function estimateFileName(p: Pick<PortalData, "number" | "customer">): string {
   const last = p.customer.name.trim().split(/\s+/).pop() ?? "";
@@ -229,11 +233,11 @@ export function estimateFileName(p: Pick<PortalData, "number" | "customer">): st
  * Save/share the PDF (phone). The web: the document view (#4821, DS Б11) — nothing prints by itself, «Печать / PDF» is a press
  * inside it, in the document's own language (rule 7).
  */
-export async function saveEstimatePdf(raw: string, fileName: string): Promise<void> {
+export async function saveEstimatePdf(raw: string, fileName: string, /** #5378: `/p/` — the view's buttons in the client's language */ viewerLang?: DocLang): Promise<void> {
   // #4852: a v7 document gets its own font (Inter) at this moment — the document's HTML stays a pure function of the data
   const html = await withDocFonts(raw);
   if (Platform.OS === "web") {
-    showDocument({ html, title: fileName });
+    showDocument({ html, title: fileName, ...(viewerLang ? { lang: viewerLang } : null) });
     return;
   }
   const { uri } = await Print.printToFileAsync({ html, ...A4_PT });

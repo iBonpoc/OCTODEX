@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { REJECT_REASONS, rejectReasonOf, rejectedOf } from "../src/data/outboxRejected";
+import { isOrderSaveRefused, REJECT_REASONS, rejectReasonOf, rejectedOf } from "../src/data/outboxRejected";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import { buildAttention, rejectedHint, rejectedLabel } from "../src/features/attention";
 import { makeSeed } from "../src/data/seed";
@@ -38,6 +38,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       expense_not_allowed: "exp.rej.notAllowedWhy",
       invoice_over_contract: "inv.rej.overContract",
       invoice_has_payments: "inv.void.rej.paid",
+      invoice_paid_by_credit: "inv.void.rej.credit", // #5161: our own name, told by the server's message
       invoice_void_forbidden: "inv.void.rej.role",
       invoice_void: "inv.void.rej.payment",
       // step 17 C3: the merge of two clients (migration 20261109120000, db T134)
@@ -66,7 +67,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       tariff: "plan.rej.notPaid",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
-      po_cancelled: "po.rej.cancelled",
+      po_cancelled: "po.rej.cancelled", po_sent: "po.rej.sent", po_sent_twice: "po.rej.sentTwice",
       po_stale: "po.rej.stale",
       po_received_office: "po.rej.officeOnly",
       po_not_open: "po.rej.notOpen",
@@ -158,5 +159,17 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       .toMatchObject({ labelKey: "co.rej.declineTitle", reason: "change_order_locked" });
     for (const key of ["co.rej.sendTitle", "co.rej.revokeTitle", "co.rej.declineTitle"])
       for (const dict of [ru, en, es] as Record<string, string>[]) expect(dict[key], key).toMatch(/\S/);
+  });
+  it("#5318: the order was sent from another phone first: a card of the sending, with what this one had, and no prices; no words of the server", () => {
+    const order = { id: "po1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", note: "Gate", lines: [{ id: "l", position: 0, name: "Box", qty: "7", unit: "ea", receivedQty: "0", checkPack: false, costCents: 77 }] };
+    const op = { k: "po.save", order, removedLineIds: [], send: true } as unknown as Op;
+    expect(isOrderSaveRefused(op, "po_sent_twice")).toBe(true);
+    // being received there: the same every time too, and what he did after it does not go alone
+    expect(isOrderSaveRefused(op, "po_receiving")).toBe(true);
+    expect(isOrderSaveRefused(op, "po_not_open")).toBe(false);
+    const r = rejectedOf({ ...send, op } as OwnedItem, SERVER_TEXT, NOW, me, "po_sent_twice")!;
+    expect(r).toMatchObject({ href: "/purchase-order/po1", labelKey: "po.rej.sendTitle", reason: "po_sent_twice", orderEdit: { note: "Gate", fulfillment: "pickup", lines: [{ name: "Box", qty: "7" }] } });
+    expect(JSON.stringify(r)).not.toMatch(/77|cost/);
+    expect(rejectedHint(r, "director")).toBe("po.rej.sentTwice");
   });
 });

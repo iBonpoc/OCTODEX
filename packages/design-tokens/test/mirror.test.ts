@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { component, drawing, drawingPrint, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
+import { component, drawing, drawingPrint, houseInk, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
 
 /**
  * The founder's design system (design/gorix-ds/tokens/*.css, icons.json) is the source of truth.
@@ -103,10 +103,15 @@ describe("app tokens mirror the founder's DS css", () => {
     expect((shopSheet.textSm / shopSheet.capEm) * 72).toBeGreaterThanOrEqual(shopSheet.minPt);
     expect(shopSheet.minPt * Math.min(shopSheet.letterWIn / shopSheet.wIn, shopSheet.letterHIn / shopSheet.hIn)).toBeGreaterThanOrEqual(shopSheet.letterMinPt);
   });
+  it("the house in 3D", () => {
+    const at = (t: string, k: string) => ["lit", "dim"].map((e) => parseFloat(v(`house-ink-${t}-${k}-${e}`)));
+    expect(houseInk).toEqual(Object.fromEntries(["dark", "light"].map((t) => [t, Object.fromEntries(["wall", "upper", "roof"].map((k) => [k, at(t, k)]))])));
+  });
   it("drawing canvas sizes", () => {
     expect(drawing).toEqual({ ringW: px("draw-ring-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
-      guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
+      guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), behindW: px("draw-behind-w"), behindDash: px("draw-behind-dash"), behindGap: px("draw-behind-gap"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
       handle: px("draw-handle"), edgeW: px("draw-edge-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"), loupeCross: px("draw-loupe-cross"),
+      dsStripeW: px("draw-ds-stripe-w"), dsStripeGap: px("draw-ds-stripe-gap"),
       underlayOpacity: parseFloat(v("draw-underlay-opacity")), underlayOpacityDark: parseFloat(v("draw-underlay-opacity-dark")),
       underlayOpacityMin: parseFloat(v("draw-underlay-opacity-min")), underlayOpacityMax: parseFloat(v("draw-underlay-opacity-max")), underlayOpacityStep: parseFloat(v("draw-underlay-opacity-step")) });
   });
@@ -191,6 +196,9 @@ describe("app tokens mirror the founder's DS css", () => {
     it("drawing canvas: node and storeys (founder О3)", () => {
       expect(norm(c.drawing.node)).toBe(norm(v("draw-node", t)));
       c.drawing.story.forEach((s, i) => expect(norm(s), `story${i + 1}`).toBe(norm(v(`draw-story${i + 1}`, t))));
+    });
+    it("drawing canvas: the parts (#5149)", () => {
+      for (const [k, x] of Object.entries(c.drawing.part)) expect(norm(x), k).toBe(norm(v(`draw-part-${k}`, t)));
     });
     it("tape measure: the red number under the centre (#3319)", () => {
       expect(norm(c.tape.value)).toBe(norm(v("tape-value", t)));

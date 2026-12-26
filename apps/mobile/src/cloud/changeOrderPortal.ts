@@ -7,11 +7,16 @@
 import type { ChangeOrder, DB } from "@/data/types";
 import { billedByFinal } from "@/features/changeOrder/payWay";
 import { docLanguageFor } from "@/data/people";
-import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
 import { sumCents } from "@octo/estimating-engine";
 import { contractInvoices } from "@/features/contractKind";
+import { strokeCount } from "@/features/signatureInk";
 import { supabase } from "./client";
+import { rpcShown } from "./consentShown";
+import type { ConsentShown } from "@/data/esign";
+import type { PortalData } from "./portal";
+import { companyFromRaw, placeFromRaw } from "./signedHead";
 
 export interface ChangeOrderPortalLine {
   id: string;
@@ -93,7 +98,30 @@ export interface ChangeOrderPortalData {
   /** #4918 PR В: the raw facts of the job total (absent: an older server, or revoked / closed / declined) */
   jobTotal?: PortalJobTotalRaw;
   company: { name: string; phone?: string };
+  /** #5330: only when the client has signed and the server gives the signature — what «Download the signed PDF» prints; none — no button */
+  signedCopy?: ChangeOrderSignedCopy;
 }
+
+/** the client's own signature, the company's letterhead and where the work is — as an estimate's page gives them */
+export interface ChangeOrderSignedCopy {
+  signerName: string;
+  /** when the client signed — not `approvedAt`: the office may have agreed it by word days before */
+  signedAt: string;
+  /** the drawn signature, the stored path */
+  signature: string;
+  /** the client agreed to sign electronically (E-SIGN); `consentText` — the very words shown, when the server tells them */
+  consent: boolean;
+  consentText?: string;
+  company: PortalData["company"];
+  property: PortalData["property"];
+  /** the document as it was signed (`signed_copy`, migration 20261226360000); none — signed before it was kept: the paper is of today */
+  paper?: ChangeOrderPaperKept;
+}
+
+/** what the server kept of the document in the moment of the signature; `price` — the job's price by it (no invoice, no payment) */
+export type ChangeOrderPaperKept = Pick<ChangeOrderPortalData, "number" | "reason" | "lines" | "amountCents" | "taxCents" | "estimateNumber" | "jobTitle" | "lang"> & {
+  price?: Pick<PortalJobTotalRaw, "thisSeq" | "contractTotalCents" | "changeOrders">;
+};
 
 /** the demo's link of a change order (store.changeOrderLink outside the cloud) */
 export const DEMO_CO_PREFIX = "demo-";
@@ -102,26 +130,28 @@ const langOf = (x: unknown): DocLang => (x === "es" || x === "ru" ? x : "en");
 const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
 const str = (x: unknown): string | undefined => (typeof x === "string" && x.trim() ? x : undefined);
 
+const linesFrom = (x: unknown): ChangeOrderPortalLine[] =>
+  (Array.isArray(x) ? (x as Record<string, unknown>[]) : []).map((l, i) => ({
+    id: str(l.id) ?? String(i),
+    name: str(l.name) ?? "",
+    description: str(l.description),
+    quantity: String(l.quantity ?? "1"),
+    unit: str(l.unit),
+    unitPriceCents: num(l.unitPriceCents),
+  }));
+
 /** the server's answer → the page (an unknown status reads as an ended link: the page never shows what it does not know) */
 export function fromServer(r: Record<string, unknown> | null | undefined): ChangeOrderPortalData | null {
   if (!r || typeof r !== "object") return null;
   const company = (r.company ?? {}) as Record<string, unknown>;
   const s = r.status;
   const status: ChangeOrderPortalData["status"] = s === "sent" || s === "approved" || s === "declined" || s === "closed" ? s : "revoked";
-  const lines = Array.isArray(r.lines) ? (r.lines as Record<string, unknown>[]) : [];
   return {
     source: "cloud",
     status,
     number: str(r.number),
     reason: str(r.reason),
-    lines: lines.map((l, i) => ({
-      id: str(l.id) ?? String(i),
-      name: str(l.name) ?? "",
-      description: str(l.description),
-      quantity: String(l.quantity ?? "1"),
-      unit: str(l.unit),
-      unitPriceCents: num(l.unitPriceCents),
-    })),
+    lines: linesFrom(r.lines),
     amountCents: num(r.amount_cents),
     taxCents: num(r.tax_cents),
     estimateNumber: str(r.estimate_number),
@@ -137,7 +167,67 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     ...(typeof r.seq === "number" ? { seq: r.seq } : {}),
     ...jobTotalFrom(r.job_total),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
+    ...(status === "approved" ? signedCopyFrom(r) : {}),
   };
+}
+
+/** #5330: the server's `signature`, `company`, `property` → the signed copy; without the name, the moment or a drawn stroke — none */
+function signedCopyFrom(r: Record<string, unknown>): Pick<ChangeOrderPortalData, "signedCopy"> {
+  if (!r.signature || typeof r.signature !== "object") return {};
+  const s = r.signature as Record<string, unknown>;
+  const signerName = str(s.signer_name);
+  const signedAt = str(s.signed_at);
+  const signature = str(s.signature_svg);
+  const kept = keptFrom(r.signed_copy, r.doc_language);
+  if (!signerName || !signedAt || Number.isNaN(Date.parse(signedAt)) || !signature || strokeCount(signature) === 0) return {};
+  return {
+    signedCopy: {
+      signerName,
+      signedAt,
+      signature,
+      consent: s.esign_consent === true,
+      ...(str(s.consent_text) ? { consentText: str(s.consent_text) } : {}),
+      company: companyFromRaw((kept?.raw.company ?? r.company ?? undefined) as Parameters<typeof companyFromRaw>[0]),
+      property: placeFromRaw((kept?.raw.property ?? r.property ?? undefined) as Parameters<typeof placeFromRaw>[0]),
+      ...(kept ? { paper: kept.paper } : {}),
+    },
+  };
+}
+
+/** a kept line that can be printed: a bad one never takes the page down, nor the press of «Download» */
+const wholeLine = (x: unknown): boolean => {
+  if (!x || typeof x !== "object") return false;
+  const { quantity: q, unitPriceCents } = x as Record<string, unknown>;
+  return (typeof q === "string" || typeof q === "number") && /^-?\d+(\.\d+)?$/.test(String(q).trim()) && Number.isSafeInteger(unitPriceCents);
+};
+
+/** #5330: the server's `signed_copy` → the document as it was signed; not whole (no lines, no sum, no company) — none, never half of it */
+function keptFrom(x: unknown, langNow: unknown): { raw: { company: unknown; property: unknown }; paper: ChangeOrderPaperKept } | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const r = x as Record<string, unknown>;
+  if (!Array.isArray(r.lines) || !r.lines.every(wholeLine) || !Number.isSafeInteger(r.amount_cents) || !Number.isSafeInteger(r.tax_cents) || !r.company || typeof r.company !== "object" || !r.property || typeof r.property !== "object") return undefined;
+  const { jobTotal } = jobTotalFrom(r.job_total);
+  return {
+    raw: { company: r.company, property: r.property },
+    paper: {
+      number: str(r.number),
+      reason: str(r.reason),
+      lines: linesFrom(r.lines),
+      amountCents: num(r.amount_cents),
+      taxCents: num(r.tax_cents),
+      estimateNumber: str(r.estimate_number),
+      jobTitle: str(r.job_title),
+      lang: langOf(r.doc_language ?? langNow),
+      ...(jobTotal ? { price: { thisSeq: jobTotal.thisSeq, contractTotalCents: jobTotal.contractTotalCents, changeOrders: jobTotal.changeOrders } } : {}),
+    },
+  };
+}
+
+/** the page's data with the document as it was signed in their place — what the signed PDF prints; none kept — the page as it is */
+export function signedPaper(d: ChangeOrderPortalData): ChangeOrderPortalData {
+  if (!d.signedCopy?.paper) return d;
+  const { price: _price, ...paper } = d.signedCopy.paper;
+  return { ...d, ...paper };
 }
 
 /** the server's `job_total` → the raw facts (#4918 PR В); junk or a missing whole number — none (the block is not drawn) */
@@ -248,7 +338,8 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     seq: co.seq,
     // #3820: cleaned as the server's page (#3810) — the demo's data may be older than its checks
     reason: co.reason ? coTextOf(co.reason).trim() || undefined : undefined,
-    lines: co.lines.map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
+    // only what the client sees and what counts, as the card and the PDF (#5330)
+    lines: coShownLines(co).map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
     amountCents: co.amountCents,
     taxCents: co.taxCents,
     estimateNumber: est?.number,
@@ -337,8 +428,8 @@ export async function fetchChangeOrderPortal(token: string): Promise<ChangeOrder
 }
 
 /** the client signs: the server checks the sum it saw (`expectedCents`) — a change made meanwhile is refused, not signed */
-export async function acceptChangeOrderPortal(token: string, svg: string, expectedCents: number): Promise<void> {
-  const { error } = await supabase.rpc("portal_accept_change_order", { p_token: token, p_svg: svg, p_consent: true, p_expected_cents: expectedCents });
+export async function acceptChangeOrderPortal(token: string, svg: string, expectedCents: number, shown?: ConsentShown): Promise<void> {
+  const { error } = await rpcShown("portal_accept_change_order", { p_token: token, p_svg: svg, p_consent: true, p_expected_cents: expectedCents }, shown);
   if (error) throw new Error(error.message);
 }
 

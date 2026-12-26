@@ -2,6 +2,7 @@
  * The guard of the one filter rule (docs/specs/31-list-filters.md, director 07.11, step 10в PR 7).
  * - Every list screen draws its filters with FilterBar (the magnifier, one lane, «Фильтры» with the sheet) and nothing of
  *   its own over the list: no ChoiceChips, no Segmented, no search field. An exception is named here with its reason.
+ * - The views of one screen («Заказы · Поставщики», DS §9 А1) are not a filter: the common `ViewSwitch` in `Screen views`.
  * - DS §12.11 (wave 3, 21.11): a list built on the ListScreen template (src/ui/templates/ListScreen.tsx) keeps the rule by the
  *   template itself — search is the header's icon with its field, the chips ONE strip (ChoiceChips layout="strip"), other filters
  *   behind `filters` (FilterBar) — so `<ListScreen` stands for FilterBar; the screen file still draws no chips / search of its own.
@@ -38,8 +39,6 @@ const LISTS: Record<string, string[]> = {
 
 /** what a list screen may still draw over its list, and why (director 07.11) */
 const EXCEPTIONS: Record<string, { pattern: string; count: number; why: string }[]> = {
-  "app/(tabs)/messages.tsx": [{ pattern: "<Segmented", count: 1, why: "«Переписка · Звонки» — two views of one screen, not a filter (docs/specs/87 §3)" }],
-  "app/purchase-orders/index.tsx": [{ pattern: "<Segmented", count: 1, why: "«Заказы · Поставщики» — two views of one screen, not a filter (docs/specs/87 §3)" }],
   "app/(tabs)/plan.tsx": [
     { pattern: "<Segmented", count: 1, why: "exception №1: the views «Лента · День · Неделя · Месяц» in the header — a view, not a filter" },
     { pattern: "<ChoiceChips", count: 1, why: "the days of the week in the Day: moving to a day, not narrowing a list" },
@@ -93,6 +92,13 @@ describe("the one filter rule over every list (spec 31, PR 7 guard)", () => {
       }
     });
   }
+
+  it("ViewSwitch is the views of a screen, never a filter over the list: it stands only in `Screen views` (DS §9 А1)", () => {
+    for (const { file } of routes()) {
+      const s = read(file);
+      expect(count(s, "<ViewSwitch"), `${file}: ViewSwitch goes to \`const views\` of the screen; a filter is FilterBar`).toBe(count(s, /const views = \(\s*<ViewSwitch\b/g));
+    }
+  });
 
   it("every list screen is in LISTS or in NO_FILTER", () => {
     const lists = routes()

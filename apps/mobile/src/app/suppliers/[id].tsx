@@ -13,6 +13,7 @@ import { catalogCost } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import type { PaymentTerms, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
+import { useHelp } from "@/features/help/useHelp";
 import { uid } from "@/features/estimateDoc";
 import { applyTaxUndo, createdSupplier, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, newSupplier, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
 import { FieldRow } from "@/ui/pairs";
@@ -35,6 +36,7 @@ export default function SupplierScreen() {
   const store = useStore();
   const { t, money } = useI18n();
   const toast = useToast();
+  const help = useHelp("supplier");
   const found = (store.db.suppliers ?? []).find((x) => x.id === id);
   const [s, setS] = useState<Supplier>(() => found ?? newSupplier(uid()));
   const [ask, setAsk] = useState<{ n: number; pct: string } | null>(null);
@@ -123,7 +125,7 @@ export default function SupplierScreen() {
   const terms: TermsKey = s.terms ?? "none";
 
   return (
-    <Screen form title={found ? t("sup.edit") : t("sup.new")} back={guard.back}>
+    <Screen form title={found ? t("sup.edit") : t("sup.new")} help={help} back={guard.back}>
       <FieldGroup>
         <View testID="sup-name">
           <TextField type="company" value={s.name} onChangeText={(v) => set({ name: v })} label={t("sup.nameLabel")} float field={form.field("name")} />

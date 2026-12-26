@@ -34,6 +34,7 @@ import { offsetToShow } from "./segmentedScroll";
  * Off by default — every existing screen behaves as before. Buttons that save are hidden by the screen itself.
  */
 export { ReadOnly, useReadOnly } from "./readOnly";
+import { toggleShape } from "./toggleShape";
 import { useReadOnly } from "./readOnly";
 export { fieldSpec, type FieldType } from "./fieldTypes";
 
@@ -76,7 +77,8 @@ export function Button({
   mark?: "google";
   /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
   oneLine?: boolean;
-  /** #4750: a button that gives way in a tight row (the canvas header's name): shrinks to nothing wide, the words cut with «…» */
+  /** #4750: a button that gives way in a tight row (the canvas header's name): shrinks to nothing wide. First its side room gives way (from `space[3]`
+   *  down to `space[1]`, #5149: «Привязать» is whole at 375), only then the words are cut with «…» */
   shrink?: boolean;
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
@@ -155,11 +157,12 @@ export function Button({
           justifyContent: "center",
           gap: space[2],
           alignSelf: full || grow || shrink ? "stretch" : "flex-start",
-          ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const } : null),
+          ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const, paddingHorizontal: space[1], gap: 0 } : null),
         },
         style,
       ]}
     >
+      {shrink ? <View style={GIVES_WAY} /> : null}
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
       {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
         <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
@@ -172,6 +175,7 @@ export function Button({
       <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
         {slow ? t("btn.slow") : label}
       </T>
+      {shrink ? <View style={GIVES_WAY} /> : null}
       {spinner ? (
         <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator color={fg} size="small" />
@@ -180,6 +184,9 @@ export function Button({
     </Press>
   );
 }
+
+/** `shrink`: the side room beyond `space[1]` — it gives way long before the words do */
+const GIVES_WAY = { width: space[3] - space[1], flexShrink: 1_000_000 };
 
 /** #4661 PR-3: the press's own clock — a `waits` press's Promise is followed until it ends; `loading` from the screen the same way */
 function useButtonBusy(onPress: (() => unknown) | undefined, loading: boolean, waits: boolean) {
@@ -389,6 +396,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   const ro = useReadOnly();
   const reduce = useReducedMotion();
   const { w, h, knob } = component.switch;
+  const shape = toggleShape(component.switch);
   // inside the 1-px edge: (24 − 18) / 2 − 1 = 2 on each side; the knob travels the rest of the width
   const pad = (h - knob) / 2 - 1;
   const travel = w - knob - pad * 2 - 2;
@@ -401,7 +409,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   const track: ViewStyle = {
     width: w,
     height: h,
-    borderRadius: radius.round.switch,
+    borderRadius: shape.track,
     borderWidth: 1,
     borderColor: c.bd,
     // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): off — the light knob `knobOff` on the opaque `trackOff`; on — `onAcc` on `acc`.
@@ -410,7 +418,7 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
     padding: pad,
     justifyContent: "center",
   };
-  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: radius.round.switch, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
+  const knobView = <Animated.View style={[{ width: knob, height: knob, borderRadius: shape.knob, backgroundColor: on ? c.onAcc : c.knobOff }, a]} />;
   if (part)
     return (
       <View testID="toggle-part" pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={track}>
@@ -432,6 +440,21 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
       {knobView}
     </Press>
   );
+}
+
+/**
+ * The switch between the views of one screen («Переписка · Звонки», «Заказы · Поставщики»; DS §9 А1) — for `Screen views`, right
+ * under the title. Not a filter: it changes what the screen is about, a filter narrows one list (that is FilterBar). Two or three
+ * views; across the phone (the founder's picture, #5230), by its words from 820.
+ */
+export function ViewSwitch<K extends string>({ items, value, onChange, testID }: {
+  items: [{ key: K; label: string }, { key: K; label: string }] | [{ key: K; label: string }, { key: K; label: string }, { key: K; label: string }];
+  value: K;
+  onChange: (k: K) => void;
+  testID: string;
+}) {
+  const { wide } = useDevice();
+  return <Segmented full={!wide} items={items} value={value} onChange={onChange} testID={testID} />;
 }
 
 /* ---------- Segmented: "liquid" fill stretches to the new item (160ms) then settles with a spring (420ms) ---------- */

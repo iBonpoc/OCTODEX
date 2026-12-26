@@ -253,7 +253,6 @@
       "features/UpdateBar.tsx": 1,
       "features/VisitForm.tsx": 1,
       "features/comms/MessageSheet.tsx": 2,
-      "features/invoice/InvoiceCard.tsx": 1,
       "features/lead/SourcePicker.tsx": 1,
       "features/payments/PaySheet.tsx": 1
     },
@@ -289,20 +288,6 @@
   },
   "approved": [
     {
-      "list": "filterGuard.test.ts:EXCEPTIONS",
-      "key": "app/purchase-orders/index.tsx",
-      "count": 1,
-      "reason": "Переключатель вида «Заказы · Поставщики», не фильтр (DS §9 А1). Был на странице «как есть | как будет» (пара 7, shots/5230-more); основатель 24.12.2026: «там 9 пар как есть и будет - реши сам», решение оркестратора — делать все пары (#5230).",
-      "task": 5230
-    },
-    {
-      "list": "filterGuard.test.ts:EXCEPTIONS",
-      "key": "app/(tabs)/messages.tsx",
-      "count": 1,
-      "reason": "Переключатель вида «Переписка · Звонки», не фильтр (DS §9 А1). Был на странице «как есть | как будет» (пара 8, shots/5230-more); основатель 24.12.2026: «там 9 пар как есть и будет - реши сам», решение оркестратора — делать все пары (#5230).",
-      "task": 5230
-    },
-    {
       "list": "solutionNear.test.ts:NO_ACTION",
       "key": "features/estimate/LineProfit.tsx",
       "count": 2,
@@ -336,6 +321,13 @@
       "count": 1,
       "reason": "Без кнопки: выход уже на экране (цены, себестоимость и скидка; подписанную смету не меняют); вторая кнопка с тем же действием — дубль (DS §12.2а). Решил оркестратор 23.12.2026 (вариант А, #5151); слова основателя по этой строке нет — подтверждается при приёмке PR.",
       "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:PLACES",
+      "key": "OptionTiles",
+      "count": 4,
+      "reason": "Окна «Новый чертёж» и «Не выбрано» Gutters: профиль и вид downspout — теми же плитками, что в окне gutter. Это готовый общий компонент, вид одобрен основателем в пробе (#5314).",
+      "task": 5314
     }
   ]
 }

@@ -25,7 +25,7 @@ import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceH
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
-import { laterOrderOps } from "./purchaseOrderVersion";
+import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purchaseOrderVersion";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -36,7 +36,7 @@ import { canArchive, canServe, sameClient } from "@/features/clients";
 import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
-import { leadCols, type LeadPatch } from "@/cloud/leadCols";
+import { leadCols, leadWas, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
 import { changeOrderWriter, coBillInvoices } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
@@ -60,8 +60,8 @@ import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
 import { hasAddress } from "@/features/addressLine";
 import { cityLine, splitGateCodes, withGateCodes } from "@/features/properties";
-import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize } from "@/features/estimateDoc";
-import { salesTaxDiffers } from "@/features/estimateTax";
+import { docForSave, exemptDoc, newToken, normalizeDoc, storedDoc, summarize, unsummed } from "@/features/estimateDoc";
+import { companyTax, salesTaxDiffers } from "@/features/estimateTax";
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
@@ -82,19 +82,40 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
 import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
+/** #5387: how often a card the device refused is written again */
+const LAND_AGAIN_MS = 3000;
+/** #5387: only the refused changes in the queue the device holds (refusedHandover.heldOnDevice): their whole record, else as long as they are */
+async function holdOnDevice(groups: readonly RefusedGroup[], still: () => boolean): Promise<void> {
+  for (const whole of [true, false]) {
+    try {
+      const there = parseOutbox(await AsyncStorage.getItem(OUTBOX_KEY));
+      const next = JSON.stringify(heldOnDevice(there, groups, whole));
+      if (still() && next !== JSON.stringify(there)) await AsyncStorage.setItem(OUTBOX_KEY, next);
+      return;
+    } catch {
+      // not the whole: the shorter; not even that: noteSent keeps another window from it
+    }
+  }
+}
+/** money, and a signature: a second try could do it twice */
+const onceOnly = (o: OwnedItem) => isMoneyOp(o, MONEY_KINDS) || /\.(approve|sign|countersign)$/.test(o.op.k);
 const PUBLISH_WAIT_MS = 12_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
+import { signedCopyLinkRpc, type SignedCopyLink, type SignedDoc } from "@/cloud/signedCopyLink";
+import { changeOrderOps, settleSignedLink, signedNow } from "@/features/signedCopyRule";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
-import { copyMoves, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, keepRejected, withExpenseEdits, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { withLaterEdits } from "./rejectedForm";
+import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
+import { copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
-import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
+import { adoptLegacy, mineOf, onForgetRejected, onSharedForget, OUTBOX_KEY, parseOutbox, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem, type Touched } from "./outboxOwner";
 import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, parkTariffOps, planRowSig, sendableOf, tariffParked, tariffParkedCount, TARIFF_PROBE_MS, unparkTariff, unparkUsable } from "./outboxParked";
 import { planWrites } from "./selectors";
 import { keepWhilePlanParked, withKnownPlan } from "./plan";
@@ -105,7 +126,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseLines, variantWordOf, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -113,8 +134,10 @@ import { opOnForeignDeal } from "@/data/salesForeign";
 import { withoutTechPrices } from "@/data/techCache";
 import { groupPriceChanged, groupPriceLocked, joinedGroup, priceGroupOf, withoutGroupCosts, type GroupPriceInput } from "./priceGroup";
 import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } from "@/features/catalogCard";
-import { decide, type DecideRefusal } from "@/features/jobMaterials";
-import { canEditOrders, canMove, canReceive, draftsForJob, linesEditable, openDraft, statusAfterReceive } from "@/features/purchaseOrders";
+import { answerEarlier, answerNeed, decide, refuseUnits, type Decided, type DecideRefusal } from "@/features/jobMaterials";
+import { orderHold } from "@/features/jobMaterialsView";
+import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
+import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
 import { coalesceAt, coalesced } from "./outboxCoalesce";
@@ -185,6 +208,7 @@ import {
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
 import { withSignedOption } from "./signedOption";
+import type { ConsentShown } from "./esign";
 import { canAddItem, canAttachPhoto, canEditTemplates, canEditVisitItems, canEditVisitSettings, canRemoveItem, canReview, canSetRequired, canSkip, canTick, checklistFor, cleanTemplate, cleanText, itemKind, itemRequired, itemsFromTemplate, jobServices, moveItem, PHOTOS_PER_ITEM_MAX, photoStageOf, snapshotPhotoMins, templatesOfActiveModules, visitSettingsOf } from "@/features/checklist";
 
 /** every action's «Отменить» is a GuardedUndo (#1261): true — back, false — too late, undefined — nothing to take back */
@@ -293,6 +317,9 @@ export interface BookAt {
 const peopleOf = (at: { techId: ID | null; assigneeIds?: ID[] }): ID[] => [...new Set(at.assigneeIds ?? (at.techId ? [at.techId] : []))];
 const isOpenLeadStatus = (s: LeadStatus) => s !== "won" && s !== "lost" && s !== "declined";
 
+/** #5318: why the drafts are left as they are: not the office; an older server; the need cannot be told now (the estimate has no chosen
+ *  option, a module's data is not here); the job is done */
+export type DraftsRefusal = "role" | "old_server" | "need_unknown" | "job_closed" | "not_chosen";
 interface StoreCtx {
   db: DB;
   mode: Mode;
@@ -377,6 +404,9 @@ interface StoreCtx {
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
   publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
+  /** #5330: the link to a SIGNED document for the client `seen` — after its own changes reach the server, each when its
+   *  «Отменить» window has closed by itself; never sends anything */
+  signedCopyLink: (doc: SignedDoc, seen: ID) => Promise<SignedCopyLink>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -537,7 +567,7 @@ interface StoreCtx {
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
   /** #2009: correct an expense — `edit` against what the screen opened with (`was`); nothing changed — nothing is written */
   updateExpense: (id: ID, edit: ExpenseEdit, was: ExpenseEdit) => Undo;
-  signEstimate: (id: ID, path: string, seen: ID) => Undo;
+  signEstimate: (id: ID, path: string, seen: ID, shown?: ConsentShown) => Undo;
   /** fromClient: paid on the client page → unread notice for the office */
   payDeposit: (id: ID, method: PaymentMethod, fromClient?: boolean, methodLabel?: string) => Undo;
   /** any amount up to the invoice balance; every payment is a receipt */
@@ -576,7 +606,7 @@ interface StoreCtx {
    *  and its unpaid final grow at once (approveChangeOrder of the engine); a new invoice for a final paid in full comes from
    *  the server. A refusal — why (below_billed: the sum would drop below what is billed). «Вернуть» — `undo` (spec 82 С6). */
   /** «portal»: the client signs on /p/ — only the demo's page calls it (in the cloud the server signs by the link, #3131 В3б-2b) */
-  approveChangeOrder: (id: ID, method: "manual" | "on_site" | "portal", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
+  approveChangeOrder: (id: ID, method: "manual" | "on_site" | "portal", svg?: string, shown?: ConsentShown) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
   /** a draft only (the server: change_order_delete); «Вернуть» — the undo */
   deleteChangeOrder: (id: ID) => GuardedUndo;
   /** #3131 В2: «Отправить клиенту» — draft → sent, the document locked (send_change_order). Sent already — nothing sent.
@@ -656,7 +686,7 @@ interface StoreCtx {
   addNote: (n: Omit<Note, "id" | "at" | "authorId" | "pinned">) => Undo;
   updateNote: (id: ID, patch: { pinned?: boolean; body?: string; deleted?: boolean }) => Undo;
   /** client's choice + signature (on site or on the client page) → awaiting the company's signature (S8, docs/specs/07 §4) */
-  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID) => Undo;
+  approveEstimate: (id: ID, a: Omit<EstimateApproval, "at" | "totalCents" | "depositCents">, seen: ID, shown?: ConsentShown) => Undo;
   /* ---- wave E2a: the company signs (docs/specs/07 §2.2 А) ---- */
   /** an employee signs for the company in their own name (S8b): approved, lead won, client active, job, deposit invoice */
   countersignEstimate: (id: ID, signature: string | { savedId: ID }) => Undo;
@@ -688,15 +718,34 @@ interface StoreCtx {
   setSupplierActive: (id: ID, active: boolean) => GuardedUndo;
   /** spec 36: the supplier's purchase tax into its items that have another one (new estimate lines follow) */
   applySupplierTax: (id: ID) => GuardedUndo;
-  /** spec 37: the job's drafts per supplier (an open draft of that supplier is kept, not doubled); the ids to open */
-  makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; undo: Undo };
+  /** spec 37, #5318 (spec 90): the job's drafts per supplier — need − our own − ordered; the open ones are brought to the need, never doubled.
+   *  `ids` to open; `made` new, `updated` changed; `waits` — materials (row keys) with an earlier order not answered about, `unreadable` —
+   *  (names) whose quantity is not a number: not ordered. `reason` — nothing was made or changed, and why; `ids` — the drafts there are */
+  makeJobOrders: (jobId: ID) => { ids: ID[]; made: number; updated: number; waits: string[]; unreadable: string[]; reason?: DraftsRefusal; undo: Undo };
+  /** #5318: what the job needs, has and has ordered, and how its drafts differ from it (jobOrderPlan) — for the list and the draft */
+  jobOrderPlan: (jobId: ID) => JobOrderPlan;
+  /** #5318: the job's open drafts follow the need (an estimate, a measurement, a decision, another phone's order changed); none is made but
+   *  for a line whose item is another supplier's now.
+   *  Nothing to change — ok, updated 0. A screen calls it when it opens the list or a draft without unsaved edits */
+  syncJobDrafts: (jobId: ID) => { ok: false; reason: DraftsRefusal } | { ok: true; updated: number; gone: string[]; unreadable: string[]; undo: Undo };
+  /** #5318: a line a person changed, and the need is another now (plan.behind): «update» or «keep» his; «move» — a line of
+   *  plan.elsewhere to the draft of its item's supplier */
+  settleDraftLine: (orderId: ID, lineId: ID, how: "update" | "keep" | "move") => { ok: false; reason: DraftsRefusal | "not_behind" } | { ok: true; undo: Undo };
+  /** #5318: how much of the material is in the earlier orders that do not say it (row.checkOrderIds), in the item's unit; "0" — do not count */
+  answerEarlierOrders: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, qty: string) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
+  /** #5318: an approved change order and the drawing say two numbers of a material (row.two): which one the job needs */
+  answerNeed: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, by: "order" | "measured") => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
   /** #5318 (spec 90): what is decided about a material of the job — our own (in the item's unit), «do not order», or both off: order it
-   *  whole, the decision is taken out; the office only. ok: false — nothing happened, and why */
+   *  whole, the decision is taken out; the open drafts follow at once; the office only. ok: false — nothing happened, and why */
   setJobMaterial: (jobId: ID, what: { catalogItemId: ID; variant?: { attr: string; value: string } }, decision: { ownQty?: string; skipped?: boolean }) => { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo };
-  /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order) */
-  savePurchaseOrder: (o: PurchaseOrder) => Undo;
-  /** spec 37: sent — the supplier's snapshot, a new revision; false — not allowed (no supplier, no lines, a closed order) */
-  sendPurchaseOrder: (id: ID) => boolean;
+  /** spec 37: a new empty draft (for stock, or a job), or a changed order (lines of a draft / sent order). #5318: `basket` —
+   *  the lines the person took out of the draft: a material of the job among them is decided «do not order» (spec 90 §3.1), one undo for
+   *  both; a stored line that is neither in the order nor in the basket came while the form was open — kept. Not given: as before, a
+   *  missing line goes and nothing is decided */
+  savePurchaseOrder: (o: PurchaseOrder, basket?: ID[]) => Undo;
+  /** spec 37: sent — the supplier's snapshot, a new revision; the order as it went (its paper is made of it); null — not allowed (no supplier, no
+   *  lines, a closed order) */
+  sendPurchaseOrder: (id: ID) => PurchaseOrder | null;
   /** spec 37: cancelled (the screen asks first: it cannot be undone) */
   cancelPurchaseOrder: (id: ID) => void;
   /** spec 37: what came, line by line (the tech of the job or the office); «Отменить» sends what was before */
@@ -792,7 +841,7 @@ export function StoreProvider({
   // Demo data is kept as the person left it, any day — never reseeded silently at midnight (the founder's measurement was
   // wiped that way, 12.11; К1). Only «Сбросить тестовые данные» starts it over (with «Отменить»). Cloud data is a cache
   // of the server.
-  const [saved, setSaved, dbReady, dbHealth] = usePersistentState<{ day: string; db: DB; role?: DbRole }>(
+  const [saved, setSaved, dbReady, dbHealth, dbTabs] = usePersistentState<{ day: string; db: DB; role?: DbRole }>(
     cacheKey,
     // the demo's own texts (its checklist template) come in the app's language at the moment it starts (#1223)
     () => (mode === "cloud" ? { day: "cloud", db: emptyDB(auth.userId ?? "") } : { day: todayKey(), db: makeSeed(appLangNow() ?? "en") }),
@@ -925,7 +974,20 @@ export function StoreProvider({
     changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
   });
   // money changes the server refused (docs/specs/23 §3): kept until «Понятно»
-  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
+  const [rejected, setRejected, rejectedReady, rejectedHealth, rejectedTabs] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
+  /** #5318: the list as its own write has it (this effect runs right after the hook's) */
+  const rejectedKept = useRef(rejected);
+  useEffect(() => void (rejectedKept.current = rejected), [rejected]);
+  /** #5318: a card kept, and on the device before what it tells of leaves the queue: the app closed in between sends that again and gets the
+   *  same card — never neither. So is the company's copy (its order «not read», set in the same turn): opened again without the network, nothing
+   *  is made from the refused order. false — the device did not take the card: what it tells of has to stay in the queue */
+  const keepFirst = useCallback(async (rej: RejectedOp) => {
+    setRejected((prev) => keepRejected(prev, rej, Date.now()));
+    for (let i = 0; i < 50 && !rejectedKept.current.some((x) => x.id === rej.id && x.at === rej.at); i++) await new Promise((r) => setTimeout(r, 10));
+    if (!rejectedKept.current.some((x) => x.id === rej.id && x.at === rej.at)) return false;
+    await dbTabs.landed();
+    return rejectedTabs.landed();
+  }, [setRejected, rejectedTabs, dbTabs]);
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -970,6 +1032,8 @@ export function StoreProvider({
   const mismatchAt = useRef<number | null>(null);
   const mine = (items: readonly OwnedItem[]) => mineOf(items, whoRef.current);
   // a wipe that came while the outbox was still loading (the start repeat): applied to what the load brings
+  const rejectedRef = useRef(rejected);
+  rejectedRef.current = rejected;
   const rejectedReadyRef = useRef(rejectedReady);
   rejectedReadyRef.current = rejectedReady;
   // the people whose refused changes leave once the list is loaded (more than one: an older deletion still to filter, #911)
@@ -997,6 +1061,8 @@ export function StoreProvider({
     if (!outboxReady || !forgetOnLoad.current) return;
     const ids = forgetOnLoad.current;
     forgetOnLoad.current = null;
+    // at once too: what reads the ref before the next render (the cards of #5387) must not take the deleted person's
+    outboxRef.current = ids.reduce((l, id) => othersOf(l, id), outboxRef.current);
     setOutbox((prev) => (outboxRef.current = ids.reduce((l, id) => othersOf(l, id), prev)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outboxReady]);
@@ -1043,7 +1109,7 @@ export function StoreProvider({
   /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
    *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
   const takeDropped = () => {
-    const inQueue = new Set(outboxRef.current.map((x) => x.id));
+    const inQueue = new Set(outboxRef.current.filter((x) => !isRefused(x)).map((x) => x.id));
     const gone = [...runTouched.current].filter(([id]) => !inQueue.has(id));
     for (const [id] of gone) runTouched.current.delete(id);
     return gone.map(([, t]) => t);
@@ -1105,6 +1171,11 @@ export function StoreProvider({
   };
   /** #4725: when the changes waiting for the plan were last let go (0 — not since the app opened: the first read may probe) */
   const tariffProbeAt = useRef(0);
+  /** #5318: the jobs whose drafts are to be counted again after the next read: how many times in a row, and whether it is still to be done */
+  const recountJobs = useRef(new Map<ID, { n: number; wait: boolean }>());
+  const readAgain = useRef(false);
+  /** …and the order whose old form was refused in this very tap */
+  const staleForm = useRef<ID | null>(null);
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1117,7 +1188,7 @@ export function StoreProvider({
     const sentBefore = sentSeq.current;
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
-      const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId), dbRef.current);
+      const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId, staleRole.current?.key === cacheKeyRef.current ? undefined : dbRef.current.moduleData), dbRef.current);
       // signed out, another company or the device wiped while it loaded: the answer is not for this store (19 §6.12)
       if (stale(gen) || modeRef.current !== "cloud" || cacheKeyRef.current !== cloudCacheKey(company.companyId, auth.userId)) return;
       // #1633 A2: read with the role before (it changed meanwhile) — not this role's truth
@@ -1153,6 +1224,7 @@ export function StoreProvider({
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
+        readAgain.current = recountJobs.current.size > 0;
         // #808: the module is usable again (paid, switched on) — its waiting changes go in their order, its card goes
         if (parked.size && !fresh) {
           const back = unparkUsable(outboxRef.current, whoRef.current, (m) => moduleActive(next.company, m), (m) => moduleRowSig(next.company?.modules?.[m]));
@@ -1214,6 +1286,7 @@ export function StoreProvider({
   const dropPersonOps = (me: string | null) => {
     if (!outboxReadyRef.current) forgetOnLoad.current = [...(forgetOnLoad.current ?? []), me];
     // a functional update: the latest outbox, also one that is set but not yet rendered
+    outboxRef.current = othersOf(outboxRef.current, me);
     setOutbox((prev) => (outboxRef.current = othersOf(prev, me)));
     // the refused money changes: the deleted person's go, other people's stay (review #263 №2)
     if (!rejectedReadyRef.current) forgetRejectedOnLoad.current = [...(forgetRejectedOnLoad.current ?? []), me];
@@ -1224,16 +1297,25 @@ export function StoreProvider({
   useEffect(() => onSharedForget(dropPersonOps), []);
   // #5152: a sign-out that erases — the refused changes the person was asked about, the queue stays. Kept for the run: «Вернуть» of a card
   // or a list still loading never brings them back
-  const erasedRejected = useRef<{ userId: string; until: number }[]>([]);
-  const dropErased = () =>
+  const erasedRejected = useRef<{ userId: string; until: number; companies?: ReadonlySet<string> }[]>([]);
+  /** #5387: cards still in the queue that are done with (taken away, erased, on the list) */
+  const dropWaitingCards = (gone: (c: RejectedOp) => boolean) => {
+    const left = withoutCards(outboxRef.current, gone);
+    if (left === outboxRef.current) return;
+    outboxRef.current = left;
+    setOutbox((prev) => (outboxRef.current = withoutCards(prev, gone)));
+  };
+  const dropErased = () => {
     setRejected((prev) => {
-      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until), prev);
+      const kept = erasedRejected.current.reduce<RejectedOp[]>((l, e) => rejectedAfterErase(l, e.userId, e.until, e.companies), prev);
       return kept.length === prev.length ? prev : kept;
     });
+    dropWaitingCards((c) => erasedRejected.current.some((e) => !rejectedAfterErase([c], e.userId, e.until, e.companies).length));
+  };
   useEffect(
     () =>
-      onForgetRejected((userId, until) => {
-        erasedRejected.current.push({ userId, until });
+      onForgetRejected((userId, until, companies) => {
+        erasedRejected.current.push({ userId, until, companies });
         dropErased();
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1242,7 +1324,38 @@ export function StoreProvider({
   useEffect(() => {
     if (rejectedReady && erasedRejected.current.length) dropErased();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rejectedReady, rejected]);
+  }, [rejectedReady, rejected, outboxReady]);
+  // #5387: the cards still in the queue (just refused, or left there by a full device or an app closed in between) go on the list, and
+  // leave the queue once the device has them there: read back, not only «written»
+  const cardsWait = outboxReady && rejectedReady && cardsWaiting(outbox).length > 0;
+  useEffect(() => {
+    if (!cardsWait) return;
+    dropWaitingCards((c) => !freshRejected([c], Date.now()).length);
+    const cards = cardsWaiting(outboxRef.current);
+    if (cards.some((c) => !hasCard(rejected, c))) return setRejected((prev) => withWaiting(prev, cards));
+    let alive = true;
+    const gen = deviceGeneration();
+    const land = async () => {
+      if (!(await rejectedTabs.commit(rejected))) return;
+      const there = parseRejected(await AsyncStorage.getItem(REJECTED_KEY));
+      if (alive && gen === deviceGeneration()) dropWaitingCards((c) => hasCard(there, c));
+    };
+    void land().catch(() => {}); // not read: they stay in the queue until the next try
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardsWait, outbox, rejected]);
+  // the device refused the list (or the queue with the card in it): written again until it lands
+  const queueRefused = outboxHealth.writeFailed;
+  useEffect(() => {
+    if (!cardsWait) return;
+    const again = setInterval(() => {
+      setRejected((prev) => [...prev]);
+      if (queueRefused) setOutbox((prev) => (outboxRef.current = [...prev]));
+    }, LAND_AGAIN_MS);
+    return () => clearInterval(again);
+  }, [cardsWait, queueRefused, setRejected, setOutbox]);
   useEffect(
     () =>
       onDeviceForgotten((_wiped, info) => {
@@ -1322,6 +1435,25 @@ export function StoreProvider({
   const flushing = useRef(false);
   /** #4367: the op on its way to the server — from this window, or another window of the web that holds the lock */
   const sendingNow = () => inFlight.current ?? sendingElsewhere();
+  /** #5387: the server refused `item` (out of the queue already): its card is shown, and takes its place in the queue until the list has it
+   *  on the device (refusedHandover.ts). The caller writes the queue once, right after: the op out and the card in are one write.
+   *  `behind` — the later changes built on it that went with it: they must not be left on the device either (one could go over another
+   *  person's newer change) */
+  const refusedOps = useRef(new Map<string, { item: OwnedItem; cards: RejectedOp[]; gone: string[] }>());
+  const refused = useCallback((item: OwnedItem, add: (prev: RejectedOp[]) => readonly RejectedOp[], behind: readonly OwnedItem[] = []) => {
+    const before = rejectedRef.current;
+    const next = [...add(before)];
+    rejectedRef.current = next;
+    // by id and time: an old card may come back as another object (freshRejected takes an expired form off it)
+    const cards = next.filter((x) => !before.some((b) => b.id === x.id && b.at === x.at));
+    deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
+    if (cards.length) {
+      const waits = refusedItem(item.id, cards);
+      refusedOps.current.set(waits.id, { item, cards, gone: behind.map((x) => x.id).filter((id) => id !== item.id) });
+      outboxRef.current = [...outboxRef.current, waits];
+    }
+    setRejected((prev) => [...add(prev)]);
+  }, [setRejected]);
   /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
   const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
@@ -1339,8 +1471,10 @@ export function StoreProvider({
     outboxTabs.pull();
     // sent by a window whose outbox write the device refused (full): gone here too, never sent again (review of #4422 №1)
     const owed = sentOwed();
-    if (owed.length && outboxRef.current.some((x) => owed.includes(x.id))) {
-      outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
+    // #5387: a refused one held back is not sent anyway — it is the only copy of its card
+    const wasSent = (x: OwnedItem) => owed.includes(x.id) && !isRefused(x);
+    if (owed.length && outboxRef.current.some(wasSent)) {
+      outboxRef.current = outboxRef.current.filter((x) => !wasSent(x));
       setOutbox(outboxRef.current);
     }
     // #808: the card of a module whose changes wait says how many wait now (one made after the refusal waits with them)
@@ -1406,6 +1540,18 @@ export function StoreProvider({
           sentSeq.current += 1;
           if (sentT) sentLog.current.push({ n: sentSeq.current, t: sentT });
           setOutbox(outboxRef.current);
+          // #5318: the draft was changed by someone else: what this phone counted is not there — read, then count again. Sent three times in a
+          // row at most (two phones never chase each other); it is counted again when the job or the draft is opened
+          if (item.op.k === "po.save" && item.op.auto) {
+            const id = item.op.auto.jobId;
+            const { n, wait } = recountJobs.current.get(id) ?? { n: 0, wait: false };
+            if (!sent?.recount) {
+              if (!wait) recountJobs.current.delete(id);
+            } else if (wait) {
+              // another draft of the same job, the same round
+            } else if (n < 2) recountJobs.current.set(id, { n: n + 1, wait: true });
+            else recountJobs.current.delete(id);
+          }
           // #1431: the cloud refused a photo's file — the photo says so (and why); taken — the mark goes
           if (sent?.photo) {
             const marked = markPhoto(dbRef.current, sent.photo.id, sent.photo.failed, new Date().toISOString());
@@ -1562,7 +1708,7 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => settingsRejected(prev, mod, gone.length, msg, Date.now(), w));
+            refused(item, (prev) => settingsRejected(prev, mod, gone.length, msg, Date.now(), w), gone);
             setOutbox(outboxRef.current);
             // the phone's settings and version of this module are not the server's: no new save until this module is read
             // again — now, not after the whole queue (a live op in it holds the company's reload, review #374 №1)
@@ -1585,7 +1731,7 @@ export function StoreProvider({
             if (left.back) deadOps.current.add(left.back);
             else {
               const rej = rejectedOf(left.card, msg, Date.now(), w, hintOf);
-              if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+              if (rej) refused(left.card, (prev) => keepRejected(prev, rej, Date.now()), left.gone);
               dbRef.current = withFirstClient(dbRef.current, item.op);
               setDb(dbRef.current);
             }
@@ -1602,7 +1748,31 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
+            setOutbox(outboxRef.current);
+            continue;
+          }
+          // #5318: the order is not a draft any more, or was sent from another phone — the same every time: the card now, with what was typed. What
+          // he did with the order after that goes too, in one write (orderOpsGone); nothing new is made from his version until the server's is read
+          const orderNo = isOrderSaveRefused(item.op, hintOf) ? rejectReasonOf(hintOf) : undefined;
+          if (item.op.k === "po.save" && orderNo) {
+            const gone = orderOpsGone(outboxRef.current, item, w);
+            for (const g of gone) deadOps.current.add(g.id);
+            dbRef.current = withUnreadOrder(dbRef.current, item.op.order.id);
+            setDb(dbRef.current);
+            const kept = await keepFirst(orderRejected(gone.map((g) => g.op as PoOp), item.op.order, orderNo, msg, Date.now(), item.owner ?? w, item.id));
+            // the device was wiped meanwhile: the outbox is not this person's any more
+            if (stale(gen)) return;
+            // the storage is full: they wait with a pause of their own and are asked again
+            if (!kept) {
+              failedOnce(item, msg);
+              failedNow.add(item.id);
+              continue;
+            }
+            dropped = true;
+            gone.forEach((g) => opPause.current.delete(g.id));
+            const ids = new Set(gone.map((g) => g.id));
+            outboxRef.current = outboxRef.current.filter((x) => !ids.has(x.id));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1613,7 +1783,7 @@ export function StoreProvider({
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, "estimate_client_changed");
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1626,7 +1796,7 @@ export function StoreProvider({
             }
             dropped = true;
             const rej = templateRejected(item, msg, Date.now(), w);
-            setRejected((prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej]);
+            refused(item, (prev) => [...freshRejected(prev, Date.now()).filter((x) => x.id !== rej.id), rej], gone);
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1643,7 +1813,7 @@ export function StoreProvider({
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
             dropped = true;
-            setRejected((prev) => itemCostRejected(freshRejected(prev, Date.now()), item, msg, Date.now(), w, supplierTax ? "price.cost.rejSupplierTax" : undefined));
+            refused(item, (prev) => itemCostRejected(freshRejected(prev, Date.now()), item, msg, Date.now(), w, supplierTax ? "price.cost.rejSupplierTax" : undefined));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1655,7 +1825,7 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => groupPriceRejected(prev, gone, msg, Date.now(), w, groupDenied ? "price.group.rejRights" : undefined));
+            refused(item, (prev) => groupPriceRejected(prev, gone, msg, Date.now(), w, groupDenied ? "price.group.rejRights" : undefined), gone);
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1669,15 +1839,15 @@ export function StoreProvider({
               deadOps.current.add(g.id);
             }
             dropped = true;
-            setRejected((prev) => supplierTaxRejected(prev, gone, msg, Date.now(), w));
+            refused(item, (prev) => supplierTaxRejected(prev, gone, msg, Date.now(), w), gone);
             setOutbox(outboxRef.current);
             continue;
           }
           if (item.tries + 1 >= MAX_TRIES) {
             // Will never succeed: drop it and reload the truth from the server. A money change is not dropped
             // silently: it stays as «не записано на сервере» until the person says «Понятно» (docs/specs/23 §3)
-            // #2009: an expense the server refused takes its waiting corrections with it — one card, the expense as it was left
-            const all = withExpenseEdits(outboxRef.current, item, w);
+            // #2009, #5387: a new expense, lead or client refused takes its waiting edits with it — one card, the record as it was left
+            const all = withLaterEdits(outboxRef.current, item, w);
             for (const g of all.gone) {
               opPause.current.delete(g.id);
               deadOps.current.add(g.id);
@@ -1685,7 +1855,7 @@ export function StoreProvider({
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id && !all.gone.includes(x));
             dropped = true;
             const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) setRejected((prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(all.item, (prev) => keepRejected(prev, rej, Date.now()), all.gone);
           } else {
             outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
           }
@@ -1701,12 +1871,40 @@ export function StoreProvider({
     }
     // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again); the
     // device refused the write — they stay owed in the mark, the next window drops them (review of #4422 №1)
-    if (await outboxTabs.commit(outboxRef.current)) clearSent();
-    else noteSent([...owed, ...sentNow]);
+    let written = await outboxTabs.commit(outboxRef.current);
+    if (stale(gen)) return;
+    // #5387: no room for the cards of what was just refused: the ops themselves, as nobody sends them (refusedHandover.heldBack)
+    const short = written ? [] : outboxRef.current.flatMap((x) => refusedOps.current.get(x.id) ?? []);
+    if (short.length) {
+      const groups: RefusedGroup[] = [];
+      outboxRef.current = outboxRef.current.map((x) => {
+        const r = refusedOps.current.get(x.id);
+        if (!r) return x;
+        const held = holdsShorter(r.item, x) ? heldBack(r.item, r.cards) : x;
+        groups.push({ ...r, waits: held });
+        return held;
+      });
+      setOutbox(outboxRef.current);
+      written = await outboxTabs.commit(outboxRef.current);
+      if (stale(gen)) return;
+      // the queue still does not fit (another change made meanwhile): only the refused ones are changed in what the device holds — not longer
+      if (!written) {
+        await holdOnDevice(groups, () => !stale(gen));
+        if (stale(gen)) return;
+        // it went past persist.ts: taken in as another window's write, else each refused write would merge and write again without end
+        outboxTabs.pull();
+        setOutbox((prev) => (outboxRef.current = [...prev])); // the whole queue again, over it
+      }
+    }
+    refusedOps.current.clear();
+    // not even that: another window must not send a refused payment or signature again. The rest it may: refused again, and what was typed
+    // is nowhere else
+    if (written) clearSent();
+    else noteSent([...owed, ...sentNow, ...short.flatMap((r) => (onceOnly(r.item) ? [r.item.id, ...r.gone] : r.item.op.k === "estimate.save" ? [] : r.gone))]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  }, [setOutbox, setRejected, setDb, keepFirst, refused, refresh, sendWaitingPoints, outboxTabs]);
   // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
   // #4557: the round this window runs now (the tick's or anyone's) — `syncNow` waits for it, not skips it
   const flushRun = useRef<Promise<void> | null>(null);
@@ -1739,7 +1937,8 @@ export function StoreProvider({
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
     (id: ID, seen: ID): Promise<PublishLink> =>
-      publishFlow({
+      // #5314: no live link to an estimate whose price waits for a choice (the sheet shows why, in place of the ways to send)
+      dbRef.current.estimates.some((e) => e.id === id && unsummed(e)) ? Promise.resolve({ ok: false, reason: "server" }) : publishFlow({
         cloud: mode === "cloud",
         online: () => onlineRef.current,
         localToken: () => {
@@ -1763,6 +1962,47 @@ export function StoreProvider({
         waitMs: PUBLISH_WAIT_MS,
       }),
     [mode, flush, setOutbox, outboxTabs],
+  );
+
+  // #5330: as publishEstimateLink, but nothing is forced out of the «Undo» window — opening the sheet must not take «Undo»
+  // from a signature just drawn: the call waits until the queue has sent it, then asks the server
+  const signedCopyLink = useCallback(
+    async (doc: SignedDoc, seen: ID): Promise<SignedCopyLink> => {
+      const ofEstimate = doc.kind === "estimate";
+      const mineNow = () =>
+        ofEstimate ? opsAbout(outboxRef.current, whoRef.current, doc.id, clientOpsOf(dbRef.current, doc.id)) : changeOrderOps(outboxRef.current, whoRef.current, doc.id, seen);
+      const got = await publishFlow<SignedCopyLink>({
+        cloud: mode === "cloud",
+        online: () => onlineRef.current,
+        // the demo: the link of this phone; an estimate without one gets it here
+        localToken: () => {
+          if (!ofEstimate) return `demo-${doc.id}`;
+          const cur = dbRef.current.estimates.find((e) => e.id === doc.id);
+          if (cur?.token && !cur.linkRevokedAt) return cur.token;
+          const token = newToken();
+          dbRef.current = { ...dbRef.current, estimates: dbRef.current.estimates.map((e) => (e.id === doc.id ? { ...e, token, linkRevokedAt: undefined } : e)) };
+          setDb(dbRef.current);
+          return token;
+        },
+        // only the pause after a lost network goes; the ops keep their window
+        release: () => {
+          nextTry.current = 0;
+        },
+        waiting: () => {
+          const w = mineNow();
+          return { count: w.length, stuck: w.some((o) => !!o.stuck) };
+        },
+        nudge: () => void flush(),
+        // the signature was undone while we waited — nothing to ask
+        rpc: async () => (signedNow(dbRef.current, doc).signed ? signedCopyLinkRpc(doc, seen) : { ok: false, reason: "unsigned" }),
+        now: () => Date.now(),
+        sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+        waitMs: PUBLISH_WAIT_MS,
+      });
+      // `no_service` is publish's own answer — the signed copy's call never gives it
+      return settleSignedLink(dbRef.current, doc, seen, mineNow().length, got.ok || got.reason !== "no_service" ? (got as SignedCopyLink) : { ok: false, reason: "server" });
+    },
+    [mode, flush, setDb],
   );
 
   useEffect(() => {
@@ -2092,9 +2332,14 @@ export function StoreProvider({
   const dismissRejected = (id: ID): Undo => {
     const was = rejected.find((x) => x.id === id);
     setRejected((prev) => prev.filter((x) => x.id !== id));
+    dropWaitingCards((c) => c.id === id);
     return markUndo(() => {
       if (!was) return undefined;
       setRejected((prev) => (prev.some((x) => x.id === was.id) ? prev : [...prev, was]));
+      // the device may refuse the list: in the queue too, until it is there (#5387)
+      const waits = refusedItem(was.id, [was]);
+      outboxRef.current = [...outboxRef.current.filter((x) => x.id !== waits.id), waits];
+      setOutbox(outboxRef.current);
       return true;
     });
   };
@@ -2317,7 +2562,7 @@ export function StoreProvider({
     return mutate(
       "lead.update",
       (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-      { k: "lead.update", id, cols: leadCols(patch, l0) },
+      { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
     );
   };
 
@@ -2350,19 +2595,135 @@ export function StoreProvider({
   /** nothing to take back: the toast just closes */
   const noop = NO_UNDO;
   /** spec 37: an order on the phone and in the queue (header, lines, the lines taken out) */
-  const putOrder = (o0: PurchaseOrder, removedLineIds: ID[]): Undo => {
+  const putOrder = (o0: PurchaseOrder, removedLineIds: ID[], auto?: { jobId: ID; after?: DraftChange["after"] }, send?: true): Undo => {
     // the server moves row_version by one per save (a new order: the insert, then the update → 2) — mirrored here so a
     // marking after it is not refused as stale (po_receive p_row_version); unknown stays unknown
     const prev = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === o0.id);
-    const o: PurchaseOrder = prev ? (prev.rowVersion !== undefined ? { ...o0, rowVersion: prev.rowVersion + 1 } : o0) : { ...o0, rowVersion: 2 };
+    const o: PurchaseOrder = prev ? (prev.rowVersion !== undefined ? { ...o0, rowVersion: isUnreadOrder(prev) ? prev.rowVersion : prev.rowVersion + 1 } : o0) : { ...o0, rowVersion: 2 };
     return mutate(
       "po.save",
       (d) => {
         const list = d.purchaseOrders ?? [];
         return { ...d, purchaseOrders: list.some((x) => x.id === o.id) ? list.map((x) => (x.id === o.id ? o : x)) : [o, ...list] };
       },
-      { k: "po.save", order: o, removedLineIds },
+      {
+        k: "po.save", order: o, removedLineIds, ...(send ? { send } : {}),
+        // #5318: the app's own change of a draft — only what it changed, only over what it was counted from
+        ...(auto && prev ? { auto: draftChangeOf(auto.jobId, prev, o, auto.after) } : {}),
+      },
     );
+  };
+  /** #5318: the form he saved is not written here: the card says so, nothing goes to the queue */
+  const refuseOrder = (was: PurchaseOrder, op: PoOp, reason: RejectReason) => {
+    const rej = orderRejected([op], was, reason, reason, Date.now(), whoRef.current ?? undefined, "form");
+    setRejected((list) => keepRejected(list, rej, Date.now()));
+  };
+  /** …the phone's order is the one the server refused and the server's is not read yet (isUnreadOrder): what he did with it goes to the card of that
+   *  refusal, for its reason. Only a form takes the place of the form there: «send» and a cancel have none of their own */
+  const refuseUnread = (was: PurchaseOrder, op: PoOp) => {
+    const who = whoRef.current;
+    const cardIn = (list: readonly RejectedOp[]) => orderCardOf(rejectedMine(list, who).filter((r) => !who || sameOwner(r.owner ?? null, who)), was.id);
+    setRejected((list) => {
+      const card = cardIn(list);
+      const rej = orderRejected([op], was, card?.reason ?? (was.status === "draft" ? "po_sent" : "po_sent_twice"), "unread", Date.now(), who ?? undefined, "unread");
+      const { orderEdit, ...rest } = rej;
+      const noForm = op.k === "po.save" && op.send && card?.orderEdit;
+      return keepRejected(list, { ...rest, ...(orderEdit && !noForm ? { orderEdit } : {}), ...(card ? { id: card.id } : {}) }, Date.now());
+    });
+  };
+  /** #5318: how the job's order is counted on this phone */
+  const planOptions = () => {
+    const d = dbRef.current;
+    // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
+    const en = tFor("en");
+    return {
+      withCosts: keepCosts(d),
+      newId: uid,
+      words: {
+        variantNotSet: (w: string) => en("po.variantNotSet", { what: w }),
+        variantSkuNotSet: (w: string) => en("po.variantSkuNotSet", { what: w }),
+        attrWord: (attr: string) => variantWordOf(d, attr, (k) => en(k)),
+      },
+    };
+  };
+  /** what a job's needs are counted from, everywhere the same (#5314): the estimate with what was chosen after it was written, and the modules' lines by it */
+  const needOf = (jobId: ID): [DB, ID, ReturnType<typeof modulePurchaseLines>] => {
+    const d = withPurchaseEstimate(dbRef.current, jobId);
+    return [d, jobId, modulePurchaseLines(d, jobId)];
+  };
+  const orderPlan = (jobId: ID, how: Pick<PlanOptions, "noNew" | "move"> = {}): JobOrderPlan => planJobOrders(...needOf(jobId), { ...planOptions(), ...how });
+  /** the plan on the phone and to the server: new drafts, then the ones there are (the cancelled last) */
+  const applyPlan = (jobId: ID, plan: JobOrderPlan): { made: ID[]; undos: Undo[] } => {
+    const d0 = dbRef.current;
+    const job = d0.jobs.find((j) => j.id === jobId);
+    const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
+    const made: ID[] = [];
+    const undos: Undo[] = [];
+    for (const g of plan.make) {
+      const o: PurchaseOrder = {
+        id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
+        ...(g.supplierId ? { supplierId: g.supplierId } : {}),
+        ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
+        lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),
+      };
+      made.push(o.id);
+      undos.push(putOrder(o, []));
+    }
+    for (const c of plan.change) undos.push(putOrder(c.order, c.removed, { jobId, after: c.after }));
+    return { made, undos };
+  };
+  const draftsRefused = (jobId: ID): DraftsRefusal | null => {
+    const d = dbRef.current;
+    if (!canEditOrders(role)) return "role";
+    if (d.purchaseOrdersLegacy) return "old_server";
+    if (d.jobs.find((j) => j.id === jobId)?.status === "done") return "job_closed";
+    if (!needsKnown(d, jobId) || !modulePurchaseKnown(d, jobId, modeRef.current === "cloud")) return "need_unknown";
+    // #5314: something in the drawing is not chosen — no order (the screens say what and lead to the choice)
+    return modulePurchaseHold(d, jobId) ? "not_chosen" : null;
+  };
+  const syncJobDrafts: StoreCtx["syncJobDrafts"] = (jobId) => {
+    const no = draftsRefused(jobId);
+    if (no) return { ok: false, reason: no };
+    const plan = orderPlan(jobId, { noNew: true });
+    const { undos } = applyPlan(jobId, plan);
+    return { ok: true, updated: plan.change.length, gone: plan.gone, unreadable: plan.unreadable, undo: undos.length ? undoTogether(undos) : noop };
+  };
+  // the read that follows a change the server's draft was not ready for counts the job's drafts again (refresh)
+  useEffect(() => {
+    if (!readAgain.current) return;
+    readAgain.current = false;
+    for (const [id, x] of [...recountJobs.current].filter(([, y]) => y.wait)) {
+      x.wait = false;
+      syncJobDrafts(id);
+    }
+    // on the read's own data (dbRef is the render's)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db]);
+  /** a decision about a material of the job on the phone and to the server */
+  const writeDecision = (jobId: ID, r: Decided): { ok: false; reason: DecideRefusal } | { ok: true; undo: Undo } => {
+    if (!r.ok) return r;
+    const { save, gone, part } = r;
+    // nothing was decided and nothing is: as asked already
+    if (!save && !gone.length) return { ok: true, undo: noop };
+    const out = new Set(gone.map((m) => m.id));
+    const undo = mutate("job.material", (d) => {
+      const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
+      if (!save) return { ...d, jobMaterials: list };
+      return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
+    }, { k: "job.material", jobId, ...(save ? { save } : {}), gone, ...(part ? { part } : {}) });
+    return { ok: true, undo };
+  };
+  /** an order's lines without the runs and the pieces of what is not all ordered here (a person made the number less) */
+  const honest = (o: PurchaseOrder) => (o.jobId ? honestNotes(...needOf(o.jobId), o.lines, planOptions().words) : o.lines);
+  /** …and the open drafts follow it at once (one undo for both) */
+  const decideMaterial = (jobId: ID, make: (need: ReturnType<typeof needOf>) => Decided): { ok: false; reason: "role" | "old_server" | DecideRefusal } | { ok: true; undo: Undo } => {
+    const d0 = dbRef.current;
+    if (!canEditOrders(role)) return { ok: false, reason: "role" };
+    if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
+    const r = writeDecision(jobId, make(needOf(jobId)));
+    if (!r.ok || draftsRefused(jobId)) return r;
+    const { undos } = applyPlan(jobId, orderPlan(jobId, { noNew: true }));
+    return undos.length ? { ok: true, undo: undoTogether([r.undo, ...undos]) } : r;
   };
   /**
    * spec 36: change several price-list items at once (a supplier's tax or its new name) — each a catalog.save with its
@@ -2473,7 +2834,7 @@ export function StoreProvider({
         const moves = copyMoves(rec);
         const place = moves ? copyPlaceOf(dbRef.current, rec.estimateEdit) : rec.estimateEdit;
         if (!place) return null;
-        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid);
+        const copy = copyOfRejectedEstimate({ ...rec.estimateEdit, costs: sees() ? rec.estimateEdit.costs : undefined, customerId: place.customerId, propertyId: place.propertyId }, uid, companyTax(dbRef.current.company));
         // #5245: another client — the tax and the Terms by the rule of the editor when the client is changed there
         if (moves) {
           const leadId = rec.estimateEdit.leadId;
@@ -2507,6 +2868,7 @@ export function StoreProvider({
       refresh,
       syncNow,
       publishEstimateLink,
+      signedCopyLink,
       loading,
       setOnline: (v) => {
         setOnlineState(v);
@@ -2840,7 +3202,7 @@ export function StoreProvider({
         return mutate(
           "lead.update",
           (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, ...patch, lastActivityAt: new Date().toISOString() } : x)) }),
-          { k: "lead.update", id, cols: leadCols(patch, l0) },
+          { k: "lead.update", id, cols: leadCols(patch, l0), ...(l0 ? { was: leadWas(patch, l0) } : {}) },
         );
       },
       closeLead: (id, close, reason, text) => {
@@ -3192,7 +3554,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, ...(prep ? { receiptRaw: prep.uri } : {}), at },
         );
       },
       updateExpense: (id, edit, was) => {
@@ -3326,7 +3688,7 @@ export function StoreProvider({
         const undo = mutate("co.save", (d) => ({ ...d, changeOrders: [...(d.changeOrders ?? []).filter((c) => c.id !== coId), r.next] }), r.op);
         return { ok: true, id: coId, undo };
       },
-      approveChangeOrder: (id, method, svg) => {
+      approveChangeOrder: (id, method, svg, shown) => {
         const d0 = dbRef.current;
         const co = (d0.changeOrders ?? []).find((c) => c.id === id);
         const job = co ? findJob(d0, co.jobId) : undefined;
@@ -3339,7 +3701,7 @@ export function StoreProvider({
         // p_portal: the link is the right)
         if (coJobCancelled(d0, job.id)) return { ok: false, reason: "job_closed" };
         if (method !== "portal" && !changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
-        const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id));
+        const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id), shown);
         if (!a.ok) return a;
         if (a.op && !a.signatureOnly && job.status === "done") return { ok: false, reason: "job_closed" };
         // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
@@ -3519,6 +3881,8 @@ export function StoreProvider({
         const cur = dbRef.current.estimates.find((e) => e.id === id);
         // #5243: the message went to `seen`; the estimate is another client's by now
         if (seen && cur && !sameClient(dbRef.current, seen, cur.customerId)) return NO_UNDO;
+        // #5314: a price that waits for the client's choice — never sent, sent again or queued, whoever asks (the buttons say why)
+        if (cur && unsummed(cur)) return NO_UNDO;
         const customerId = seen ?? cur?.customerId;
         // a revoked token never comes back (the server refuses it too and makes its own)
         const token = (cur?.linkRevokedAt ? undefined : cur?.token) ?? tk ?? newToken();
@@ -3637,10 +4001,11 @@ export function StoreProvider({
           { k: "estimate.save", id, versionId, ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
-      approveEstimate: (id, a, seen) => {
+      approveEstimate: (id, a, seen, shown) => {
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (e && seen && !sameClient(dbRef.current, seen, e.customerId)) return NO_UNDO; // #5243
         if (!e?.doc || e.status === "approved" || e.status === "awaiting_countersign") return NO_UNDO;
+        if (unsummed(e)) return NO_UNDO; // #5314: nothing to sign until the client has chosen
         // on site the client signs on an employee's device: only someone who may sign contracts (server: the same)
         if (a.channel === "on_site" && !canCountersign(dbRef.current, dbRef.current.me)) return NO_UNDO;
         if (a.channel === "on_site") a = { ...a, deviceUserId: dbRef.current.me };
@@ -3648,7 +4013,7 @@ export function StoreProvider({
         const ids = { jobId: jobOfEstimate(dbRef.current, id)?.id ?? uid(), invoiceId: uid() };
         const now = new Date().toISOString();
         return mutate("estimate.approve", (d) => withTaxSplit(clientSigned(withFrozenTerms(d, id), id, a, ids, now, token), ids.invoiceId), {
-          k: "estimate.approve", id, customerId: seen ?? e.customerId, opId: uid(), token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId,
+          k: "estimate.approve", id, customerId: seen ?? e.customerId, opId: uid(), token, optionId: a.optionId, addonIds: a.addonIds, signer: a.signerName, svg: a.signature, channel: a.channel, jobId: ids.jobId, invoiceId: ids.invoiceId, ...(shown ? { shown } : {}),
           // #1147: on site, the total the client saw (the option with its add-ons, as summarize counts it — the server the same)
           ...(a.channel === "on_site" ? { totalCents: summarize(e.doc, a).totalCents } : {}),
         });
@@ -4066,83 +4431,107 @@ export function StoreProvider({
         return mutate("supplier.save", (d) => ({ ...d, suppliers: (d.suppliers ?? []).map((y) => (y.id === id ? next : y)) }), { k: "supplier.save", supplier: next });
       },
       makeJobOrders: (jobId) => {
-        const d0 = dbRef.current;
-        if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return { ids: [], made: 0, undo: noop };
-        // #2227: the order's words in the supplier's language (en, rule 7); the variant property's word from its module
-        const en = tFor("en");
-        const words = {
-          variantNotSet: (w: string) => en("po.variantNotSet", { what: w }),
-          variantSkuNotSet: (w: string) => en("po.variantSkuNotSet", { what: w }),
-          attrWord: (attr: string) => variantWordOf(d0, attr, (k) => en(k)),
+        const none = { made: 0, updated: 0, waits: [], unreadable: [], undo: noop };
+        const reason = draftsRefused(jobId);
+        if (reason === "role" || reason === "old_server") return { ids: [], ...none, reason };
+        // the need cannot be told: nothing is made or changed, the drafts there are can be opened
+        if (reason) return { ids: ordersOfJob(dbRef.current, jobId).filter((x) => x.status === "draft" && x.lines.length).map((x) => x.id), ...none, reason };
+        const plan = orderPlan(jobId);
+        const { made, undos } = applyPlan(jobId, plan);
+        return {
+          ids: [...made, ...plan.open], made: made.length, updated: plan.change.length, waits: plan.rows.filter((r) => !r.ready && !r.skipped).map((r) => r.key),
+          unreadable: plan.unreadable, undo: undoTogether(undos),
         };
-        const groups = draftsForJob(d0, jobId, modulePurchaseLines(d0, jobId), keepCosts(d0), words);
-        const job = d0.jobs.find((j) => j.id === jobId);
-        const addr = job ? d0.properties.find((x) => x.id === job.propertyId) : undefined;
-        const ids: ID[] = [];
-        const undos: Undo[] = [];
-        for (const g of groups) {
-          const open = openDraft(dbRef.current, jobId, g.supplierId);
-          if (open) {
-            ids.push(open.id);
-            continue;
-          }
-          const o: PurchaseOrder = {
-            id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
-            ...(g.supplierId ? { supplierId: g.supplierId } : {}),
-            ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
-            lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),
-          };
-          ids.push(o.id);
-          undos.push(putOrder(o, []));
+      },
+      jobOrderPlan: (jobId) => orderPlan(jobId),
+      syncJobDrafts,
+      settleDraftLine: (orderId, lineId, how) => {
+        const jobId = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === orderId)?.jobId;
+        const no = jobId ? draftsRefused(jobId) : "need_unknown";
+        if (!jobId || no) return { ok: false, reason: no ?? "need_unknown" };
+        if (how === "move") {
+          if (!orderPlan(jobId).elsewhere.some((x) => x.orderId === orderId && x.lineId === lineId)) return { ok: false, reason: "not_behind" };
+          const plan = orderPlan(jobId, { noNew: true, move: lineId });
+          // his number in another pack: still not moved by itself
+          if (plan.elsewhere.some((x) => x.lineId === lineId)) return { ok: false, reason: "not_behind" };
+          return { ok: true, undo: undoTogether(applyPlan(jobId, plan).undos) };
         }
-        return { ids, made: undos.length, undo: undoTogether(undos) };
+        const r = settledLine(...needOf(jobId), planOptions(), orderId, lineId, how);
+        return r ? { ok: true, undo: putOrder(r.order, r.removed, { jobId }) } : { ok: false, reason: "not_behind" };
       },
-      setJobMaterial: (jobId, what, decision) => {
-        const d0 = dbRef.current;
-        if (!canEditOrders(role)) return { ok: false, reason: "role" };
-        if (d0.purchaseOrdersLegacy || d0.jobMaterialsLegacy) return { ok: false, reason: "old_server" };
-        const r = decide(d0, jobId, modulePurchaseLines(d0, jobId), what, decision);
-        if (!r.ok) return r;
-        const { save, gone } = r;
-        // nothing was decided and nothing is: as asked already
-        if (!save && !gone.length) return { ok: true, undo: noop };
-        const out = new Set(gone.map((m) => m.id));
-        const undo = mutate("job.material", (d) => {
-          const list = (d.jobMaterials ?? []).filter((m) => !out.has(m.id));
-          if (!save) return { ...d, jobMaterials: list };
-          return { ...d, jobMaterials: list.some((m) => m.id === save.id) ? list.map((m) => (m.id === save.id ? save : m)) : [...list, save] };
-        }, { k: "job.material", jobId, ...(save ? { save } : {}), gone });
-        return { ok: true, undo };
-      },
-      savePurchaseOrder: (o) => {
+      answerEarlierOrders: (jobId, what, qty) => decideMaterial(jobId, (n) => answerEarlier(...n, what, qty)),
+      answerNeed: (jobId, what, by) => decideMaterial(jobId, (n) => answerNeed(...n, what, by)),
+      setJobMaterial: (jobId, what, decision) => decideMaterial(jobId, (n) => decide(...n, what, decision)),
+      savePurchaseOrder: (form, basket) => {
         const d0 = dbRef.current;
         if (!canEditOrders(role) || d0.purchaseOrdersLegacy) return noop;
-        const prev = (d0.purchaseOrders ?? []).find((x) => x.id === o.id);
+        const prev = (d0.purchaseOrders ?? []).find((x) => x.id === form.id);
+        // #5318: the form was opened on a draft, and the order is not one any more (sent, cancelled from another phone): it stays as it is, a
+        // card says so and keeps what was typed. The same: the phone's order is the refused one (isUnreadOrder), or the form was opened on one sending
+        // and another phone's is here now
+        const wasDraft = !!prev && form.status === "draft" && prev.status !== "draft";
+        const otherSending = prev?.status === "sent" && form.status === "sent" && !!prev.sentAt && !!form.sentAt && Date.parse(prev.sentAt) !== Date.parse(form.sentAt);
+        if (prev && (wasDraft || otherSending || isUnreadOrder(prev))) {
+          const op: PoOp = { k: "po.save", order: form, removedLineIds: [] };
+          if (isUnreadOrder(prev)) refuseUnread(prev, op);
+          else refuseOrder(prev, op, otherSending ? "po_sent_twice" : prev.status === "sent" ? "po_sent" : prev.status === "cancelled" ? "po_cancelled" : "po_receiving");
+          // «Отправить» saves and sends in one tap: its PDF would be of this form
+          staleForm.current = form.id;
+          queueMicrotask(() => { staleForm.current = null; });
+          return noop;
+        }
+        const came = basket ? (prev?.lines ?? []).filter((l) => !basket.includes(l.id) && !form.lines.some((x) => x.id === l.id)) : [];
+        const o = came.length ? { ...form, lines: [...form.lines, ...came] } : form;
         if (prev && !linesEditable(prev) && JSON.stringify(prev.lines) !== JSON.stringify(o.lines)) return noop;
+        // #5314: a save is no way round sendPurchaseOrder
+        if (o.status !== "draft" && (!prev || prev.status === "draft") && orderHold(d0, { ...o, status: "draft" })) return noop;
         const removed = (prev?.lines ?? []).filter((l) => !o.lines.some((x) => x.id === l.id)).map((l) => l.id);
-        return putOrder({ ...o, lines: o.lines.map((l, i) => ({ ...l, position: i })) }, removed);
+        // spec 90 §3.1: the basket in a draft is «do not order» — else the next «Order» would bring the line back
+        const jobId = o.jobId;
+        // …said and kept also while the drafts are not counted (a choice is open, the need is not known, the job is finished): they will be
+        const dropped = basket?.length && prev?.status === "draft" && o.status === "draft" && jobId && jobId === prev.jobId && !d0.jobMaterialsLegacy
+          ? droppedNeeds(...needOf(jobId), prev, o, /^(not_chosen|need_unknown)$/.test(draftsRefused(jobId) ?? "")) : [];
+        const undos = [putOrder({ ...o, lines: honest(o).map((l, i) => ({ ...l, position: i })) }, removed)];
+        for (const { units, ...what } of dropped) {
+          const r = writeDecision(jobId!, units ? refuseUnits(dbRef.current, jobId!, what, units) : decide(...needOf(jobId!), what, { skipped: true }));
+          if (r.ok) undos.push(r.undo);
+        }
+        return undos.length > 1 ? undoTogether(undos) : undos[0]!;
       },
       sendPurchaseOrder: (id) => {
         const d0 = dbRef.current;
         const o = (d0.purchaseOrders ?? []).find((x) => x.id === id);
         const sup = o?.supplierId ? (d0.suppliers ?? []).find((x) => x.id === o.supplierId) : undefined;
-        if (!o || !sup || !o.lines.length || !canEditOrders(role) || !(o.status === "draft" || o.status === "sent")) return false;
-        putOrder({
-          ...o, status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
+        if (staleForm.current === id) return null;
+        if (!o || !sup || !o.lines.length || !canEditOrders(role) || !(o.status === "draft" || o.status === "sent")) return null;
+        if (isUnreadOrder(o)) {
+          refuseUnread(o, { k: "po.save", order: o, removedLineIds: [], send: true });
+          return null;
+        }
+        // #5314: something in the job's drawing is not chosen: the order would go without it (the screen leads to the choice)
+        if (orderHold(d0, o)) return null;
+        const sent: PurchaseOrder = {
+          ...o, lines: honest(o), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
-        }, []);
-        return true;
+        };
+        putOrder(sent, [], undefined, true);
+        return sent;
       },
       cancelPurchaseOrder: (id) => {
         const o = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);
         if (!o || !canEditOrders(role) || !canMove(o.status, "cancelled")) return;
-        putOrder({ ...o, status: "cancelled" }, []);
+        if (isUnreadOrder(o)) refuseUnread(o, { k: "po.save", order: { ...o, status: "cancelled" }, removedLineIds: [] });
+        else putOrder({ ...o, status: "cancelled" }, []);
       },
       receivePurchaseOrder: (id, lines) => {
         const o = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);
         if (!o || !canReceive(role) || !["sent", "partially_received", "received"].includes(o.status)) return noop;
         // a received order is changed by the office only (director 08.11, #461 №3; po_receive refuses the tech)
         if (o.status === "received" && !canEditOrders(role)) return noop;
+        if (isUnreadOrder(o)) {
+          refuseUnread(o, { k: "po.receive", id, lines });
+          return noop;
+        }
         const apply = (src: PurchaseOrder, ls: { id: ID; received: string }[]) => {
           const next = { ...src, lines: src.lines.map((l) => { const r = ls.find((x) => x.id === l.id); return r ? { ...l, receivedQty: r.received } : l; }) };
           const st = statusAfterReceive(next);
@@ -4159,7 +4548,8 @@ export function StoreProvider({
         // «Отменить» (rule 5): the quantities as they were — the op may already be on the server, a reverse call
         return markUndo(() => {
           const cur = (dbRef.current.purchaseOrders ?? []).find((x) => x.id === id);
-          if (!cur) return undefined;
+          // #5318: the marking was refused with the order, or it is another phone's order now: not this marking to take back
+          if (!cur || isUnreadOrder(cur) || lines.some((l) => { const at = cur.lines.find((x) => x.id === l.id); return !!at && Math.abs(Number(at.receivedQty) - Number(l.received)) > 0.001; })) return undefined;
           apply(cur, before);
           return true;
         });
@@ -4348,9 +4738,11 @@ export function StoreProvider({
         if (!ids.length) return;
         mutate("notice.read", (d) => ({ ...d, notices: d.notices.map((n) => (n.read ? n : { ...n, read: true })) }), { k: "notice.read", ids }); // #5001: only the unread ones change (touched)
       },
-      signEstimate: (id, path, seen) =>
+      signEstimate: (id, path, seen, shown) =>
         // #5243: another client's by now — the one who signed is not under it
         (seen && !sameClient(dbRef.current, seen, dbRef.current.estimates.find((x) => x.id === id)?.customerId)) ||
+        // #5314: nothing to sign until the client has chosen
+        dbRef.current.estimates.some((x) => x.id === id && unsummed(x)) ||
         // #1126: a draft only by someone who may send it (the server signs only a sent, locked version)
         !canCountersign(dbRef.current, dbRef.current.me) || !canSignDraftOnSite(role, dbRef.current.estimates.find((x) => x.id === id)?.status ?? "draft") ? NO_UNDO : mutate(
           "estimate.sign",
@@ -4367,7 +4759,7 @@ export function StoreProvider({
             };
           },
           {
-            k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client",
+            k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client", ...(shown ? { shown } : {}),
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",
             // #1147: the total the client saw on the phone — the server refuses another (the office changed it meanwhile).
             // Not while this phone's own estimate.add of it is still queued: that op writes its lines' prices as

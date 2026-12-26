@@ -22,7 +22,7 @@ import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
 import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
+import { canWriteChangeOrder, cardSteps, changeOrderView, newInvoiceCents, seesJobMoney, signCents, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay } from "@/features/changeOrder/jobTotal";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -35,14 +35,25 @@ import { ObjectScreen } from "@/ui/templates";
 import { useState } from "react";
 import { View } from "react-native";
 import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
+import type { ConsentShown } from "@/data/esign";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
+import { SignedCopy, SignedCopyHost } from "@/features/SignedCopy";
+import { offersChangeOrderCopy } from "@/features/signedCopyRule";
 
 /** #5161: the lines under «Оплачено» — what became of the credit, what is left to pay, what is left to give back */
 const PAY_ROW = { credit: { id: "co-job-credited", icon: "receipt" }, left: { id: "co-job-left", icon: "wallet" }, due: { id: "co-job-credit", icon: "clients" } } as const;
 
 export default function ChangeOrderScreen() {
+  return (
+    <SignedCopyHost>
+      <ChangeOrderView />
+    </SignedCopyHost>
+  );
+}
+
+function ChangeOrderView() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const { db } = store;
@@ -63,7 +74,7 @@ export default function ChangeOrderScreen() {
   // another person's deal of a salesman: its sums are not real (#4986)
   // (#5146: or its prices did not come — a person made office before the first reload)
   const showMoney = seesJobMoney(db, store.role, job.id) && !co.priceHidden;
-  const v = CHANGE_ORDER_VIEW[co.status];
+  const v = changeOrderView(co);
   const title = t("chg.row", { n: co.seq ?? 1 });
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const cust = db.customers.find((c) => c.id === job.customerId);
@@ -71,7 +82,8 @@ export default function ChangeOrderScreen() {
   const how =
     co.status === "approved"
       ? [
-          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          // #5332: «Согласовано устно» is the status word over the name already — here only who said it
+          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : co.approvalMethod === "manual" ? cust?.name : t("chg.how.verbal", { name: cust?.name ?? "" }),
           co.approvedAt ? day(co.approvedAt) : null,
         ]
           .filter(Boolean)
@@ -93,15 +105,15 @@ export default function ChangeOrderScreen() {
   };
   // the steps by the status and the role — the rule is cardSteps (test/changeOrderSheet.test.ts)
   const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, signed: !!coSignedVia(co), role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney, sumUnknown: co.amountHidden, notHis: changeOrderNotHis(co) });
-  const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true }> = {
+  const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true; ownAsk?: true; undoable?: true }> = {
     sign: { label: t("chg.way.onSite"), icon: "signature" },
     agree: { label: t("chg.way.manual"), icon: "userCheck" },
     pdf: { label: co.status === "approved" ? t("chg.pdfToClient") : t("ue.pdf"), icon: "invoice" },
     send: { label: t("chg.sendMenu"), icon: "send" },
     link: { label: t("chg.copyLink"), icon: "copy" },
-    decline: { label: t("chg.declineMenu"), icon: "close", destructive: true },
-    revoke: { label: t("chg.revoke"), icon: "link", destructive: true },
-    delete: { label: t("chg.delete"), icon: "trash", destructive: true },
+    decline: { label: t("chg.declineMenu"), icon: "close", destructive: true, ownAsk: true },
+    revoke: { label: t("chg.revoke"), icon: "link", destructive: true, undoable: true },
+    delete: { label: t("chg.delete"), icon: "trash", destructive: true, undoable: true },
   };
   const main = steps.main ? { key: steps.main, label: STEP[steps.main].label } : null;
   // a replay (a second tap: nothing sent, NO_UNDO) says nothing — no toast without «Вернуть» over the real one (code review К1 п.2)
@@ -137,8 +149,8 @@ export default function ChangeOrderScreen() {
     said(t("chg.declined"), r.undo);
   };
   // «Подпись клиента» of a sent one: the client signs on this phone, over «Total +$X» in THEIR language (#3744, rule 7)
-  const sign = (svg: string) => {
-    const r = store.approveChangeOrder(co.id, "on_site", svg);
+  const sign = (svg: string, shown: ConsentShown) => {
+    const r = store.approveChangeOrder(co.id, "on_site", svg, shown);
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
     haptics.success();
     setSigning(false);
@@ -152,7 +164,7 @@ export default function ChangeOrderScreen() {
     said(t("chg.agreed"), r.undo);
   };
   const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "agree" ? agree() : setSigning(true));
-  const items = steps.more.map((k) => ({ key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, icon: STEP[k].icon, ...(STEP[k].destructive ? { destructive: true } : null), testID: `co-act-${k}` }));
+  const items = steps.more.map((k) => ({ ...STEP[k], key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const clientLang = docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt });
@@ -164,6 +176,9 @@ export default function ChangeOrderScreen() {
   // the office's view of the job total — sums only to who sees money (the tech: none)
   const jobTotal = showMoney ? changeOrderJobTotal(db, co, t, "office") : null;
   const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
+  // #5372: signed — «PDF клиенту» and the client's copy stand in ONE row in the content, the step's place; else the step as ever
+  const copyTo = job.customerId && offersChangeOrderCopy(db, store.role, co) ? job.customerId : undefined;
+  const paired = !!copyTo && main?.key === "pdf";
   return (
     <ObjectScreen help={help}
       testID="co-screen"
@@ -184,7 +199,7 @@ export default function ChangeOrderScreen() {
       // «Одна ДС» №4 (DS §1751 п.1, #2995): the sum first in the status line, as the invoice; the tech — no sum
       // #3975: the number is in the line over the name — not said twice in the status line
       subtitle={[showMoney ? signed(co.amountCents) : null, how].filter(Boolean).join(" · ")}
-      main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main", ...(yesNote && (main.key === "agree" || main.key === "sign") ? { reason: yesNote, note: true } : {}) } : undefined}
+      main={main && !paired ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main", ...(yesNote && (main.key === "agree" || main.key === "sign") ? { reason: yesNote, note: true } : {}) } : undefined}
       sections={[]}
       section=""
       onSection={() => {}}
@@ -201,12 +216,15 @@ export default function ChangeOrderScreen() {
         else if (k === "sign") setSigning(true);
       }}
     >
+      {paired && main ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={copyTo} lang={clientLang} main={{ label: main.label, icon: STEP.pdf.icon, onPress: () => onMain(main.key), testID: "co-main" }} /> : null}
       {/* what the extra work is for (design review п.3): the reason as written, under the step */}
       {co.reason?.trim() ? (
         <View testID="co-reason">
           <T v="body">{co.reason.trim()}</T>
         </View>
       ) : null}
+      {/* #5330: the client's copy of what they signed, by the word of the signature (under the name) */}
+      {copyTo && !paired ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={copyTo} lang={clientLang} /> : null}
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
         {shown.map((l) => (
@@ -310,7 +328,7 @@ export default function ChangeOrderScreen() {
             </T>
           </RowView>
           <I18nOverride lang={clientLang}>
-            <ChangeOrderSign key={`${job.customerId}:${signSum}`} testID="co-consent" onSign={sign} />
+            <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={`${job.customerId}:${signSum}`} testID="co-consent" onSign={sign} />
           </I18nOverride>
         </View>
       </Sheet>

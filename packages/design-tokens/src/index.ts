@@ -73,8 +73,8 @@ export const radius = {
   card: 16,
   /** a sheet's top corners */
   sheet: 24,
-  /** round only — a circle at any side (DS §6.1): avatar, status dot, unread count, radio, the done circle, the switch 51 × 31 */
-  round: { avatar: 999, dot: 999, count: 999, radio: 999, done: 999, switch: 999 },
+  /** round only — a circle at any side (DS §6.1): avatar, status dot, unread count, radio, the done circle (the switches are rounded squares, #5349) */
+  round: { avatar: 999, dot: 999, count: 999, radio: 999, done: 999 },
   /** a legacy capsule — only the niche module's own canvas and `src/nav/**` until their own PRs (#4694; the guard `radiusRoles.test.ts`) */
   pill: 999,
   /** legacy — the same: the niche module moves to `filter` in its PR (7857753905) */
@@ -155,10 +155,6 @@ export const motion = {
   menuScale: 0.96,
   /** DS §14 (Н-11): a dialog shrinks from this scale to 1 when it opens */
   alertScale: 1.06,
-  /** #2405 (founder 22.11: «коллапсирует без анимации, просто прыгает»): the estimate's «Итого» folding to the capsule and back —
-   *  the capsule slides in by `foldShift` from the right growing from `foldScale`, the card comes up by `foldShift` (durBase, easeOut) */
-  foldShift: 12,
-  foldScale: 0.92,
   /** DS §14.2 (Н-26): one pulse of a skeleton, ms */
   skeletonCycle: 1800,
   /** DS §13 (#5132): a skeleton once shown stays at least this long, ms — data that comes right after does not blink it */
@@ -215,9 +211,6 @@ export const z = { /** DS §14.6: the plain level — under its neighbours */ un
 export const gesture = {
   /** a finger holds a folded card / row this long to lift it (otherwise it is a scroll) */
   dragHoldMs: 230,
-  /** #2375 (founder 22.11: «срабатывает моментально, случайно хватаю позицию»; 21.11 «зажал ~0,5 с»): an estimate line is taken
-   *  by a finger only after this hold — its body and its «⠿» alike (the board keeps `dragHoldMs`) */
-  sortHoldMs: 500,
   /** a mouse (or a handle) moves this far to start a drag, px */
   dragStart: 5,
   /** near the top / bottom edge of the screen this wide the page scrolls while a row is held, px */
@@ -333,7 +326,7 @@ export const component = {
   /** #4692 (SPEC «Вёрстка шаблона», 18.12): the card's bottom bar `CardBar` — buttons `h` high; Call · Text · Route `side` wide each,
    *  their icon `icon` over the 12 label; the yellow main takes the rest, its words `mainText`/700; the hint's icon `hintIcon`;
    *  the bar's padding `padTop` over, `padBottom` under (the home bar; a larger device inset wins). Corners — `radius.field`. */
-  cardBar: { h: 52, side: 52, icon: 20, mainText: 16, hintIcon: 15, padTop: 8, padBottom: 30 },
+  cardBar: { h: 52, side: 44, icon: 20, mainText: 16, hintIcon: 15, padTop: 8, padBottom: 30 },
   /** hairline border */
   hairline: 1,
   /** drag preview handle */
@@ -486,8 +479,8 @@ export const component = {
      * the name waits while the quick actions and the two lines go, then goes into the row on 56–112); `shiftX` — the name slides right
      * to the row's title place, right of «←» (40 + 8). The block never shows above the row's bottom (`bigClip`).
      */
-    root: { end: 64, kickEnd: 24, titleFrom: 16, titleFadeFrom: 40, miniFrom: 40, miniShift: 8, plateFrom: 48, hold: 16 },
-    object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plateFrom: 96, plusFrom: 96, hold: 56, shiftX: 48 },
+    root: { end: 64, kickEnd: 24, titleFrom: 16, titleFadeFrom: 40, miniFrom: 40, miniShift: 8, avatarFrom: 48, hold: 16 },
+    object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plusFrom: 96, hold: 56, shiftX: 48 },
     flick: 1,
     slow: 0.25,
     /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (DS «Отпустил посередине») */
@@ -515,6 +508,11 @@ export interface GroundGradient {
   stops: { offset: number; color: string }[];
 }
 
+/** the drawing by part (#5149, the founder 24.12: «чтобы как-то элементы отличались по цвету»): a colour says the part, its form says it too; a line
+ *  and its end caps are in the colour of their storey (`drawing.story`, the founder 24.12: «выделить второй этаж тоже каким-то цветом»), with the word «эт 2»;
+ *  `ds` — a downspout of any storey, from the 2nd up with two stripes of the storey it comes from (`dsStripeW`, `dsStripeGap`); `guard` — the neutral of the
+ *  fittings, told by its ticks; `fitting` — elbow, outlet, corner (told apart by form); `remove` — it only comes off, dashed */
+export interface PartColors { ds: string; fitting: string; guard: string; remove: string }
 export interface ThemeColors {
   page: string;
   bg: string;
@@ -574,7 +572,7 @@ export interface ThemeColors {
   status: Record<StatusName, { fill: string; text: string; on: string }>;
   /** the drawing canvas only (founder О3, 07.11.2026 — the one exception to «colour only for status»): a node, and the
    *  storeys 1..4 of a drawn line, always with the label «эт N»; ≥ 3:1 to the canvas (bg) in both themes */
-  drawing: { node: string; story: readonly [string, string, string, string] };
+  drawing: { node: string; story: readonly [string, string, string, string]; part: PartColors };
   /** a module's tape measure only: `value` — the number or fraction right under the tape's centre, red and bold (founder 01.12.2026,
    *  #3319: «не красная полосочка… значения просто краснели и становились жирными»; the 5th exception of rule 2) = `status.bad.text`
    *  of the theme, ≥ 4.5:1 to the tape; no red line on the tape (was `needle`, 23.11, #2412). The yellow pill under the tape
@@ -661,7 +659,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#5E3E40", text: "#FF817A", on: "#FF9A95" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
-    drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF8FD0", "#D59BFF", "#7CEBC6"] },
+    drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
     tape: { value: "#FF817A" },
   },
   light: {
@@ -712,7 +710,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
-    drawing: { node: "#111215", story: ["#0B6290", "#A0327A", "#7A3DB8", "#0B6E50"] },
+    drawing: { node: "#111215", story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
     tape: { value: "#B10011" },
   },
 };
@@ -849,8 +847,9 @@ export const print = {
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */
 /** sizes on the drawing canvas (design/gorix-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
  *  the gap between a length label and its line; colours are themes[t].drawing;
- *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
- *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
+ *  a run's guard (a module's drawing, #3352): cross ticks of `part.guard` every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
+ *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick;
+ *  in 3D (#5149) what stands behind the house is seen through it in its own colour by a thin fine dash (`behindW`, `behindDash` / `behindGap`);
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
  *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — the canvas's handle ring (`labelGap`
  *  thick, `drawing.node`, `radius.chip`), `handle` across (the touch zone is `size.hitMin`); over a photo every mark (the ring, the sheet's
@@ -859,7 +858,14 @@ export const print = {
  *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
  *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
  *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
+/** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
+ *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.
+ *  The colours of `drawing` stand out from every shade of them by 3 : 1, a wall — from the ground (tested by the module) */
+export const houseInk = {
+  dark: { wall: [0.11, 0.05], upper: [0.15, 0.09], roof: [0.22, 0.16] },
+  light: { wall: [0.06, 0.1], upper: [0.1, 0.135], roof: [0.14, 0.18] },
+} as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;

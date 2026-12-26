@@ -80,12 +80,13 @@ export function ToggleRow({
             flexDirection: "row",
             alignItems: "center",
             gap: space[3],
-            // framed: the padding is the Press's own — the whole frame presses (design-reviewer #3970); a caption gets space[2] above and below
-            paddingVertical: framed && caption ? space[2] : space[1],
+            // framed: the padding is the Press's own — the whole frame presses (design-reviewer #3970)
+            paddingVertical: space[1],
             ...(framed ? { paddingHorizontal: space[3] } : null),
           }}
         >
-          <View style={{ flex: 1 }}>
+          {/* framed: words of two lines and more (a caption, the E-SIGN consent, #5146) stand space[2] off the frame; one line — the field's height as it was */}
+          <View style={{ flex: 1, paddingVertical: framed ? space[1] : 0 }}>
             <T v="body">{label}</T>
             {caption ? (
               <T v="caption" tone="mut">

@@ -14,7 +14,7 @@ import { useStore } from "@/data/store";
 import { uid } from "@/features/estimateDoc";
 import type { Job, JobLineItem, Role } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { jobClientExempt, jobPricesHidden, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
+import { jobClientExempt, jobPricesHidden, lineChangeRefusal, linesEditable, linesOf, nextLinePosition, jobRateText, jobTaxShown, percentToRate, rateOnSwitch, shownLineQty, totalOf, withJobLine, withJobTax, withoutJobLine, type LineRefusal } from "@/features/jobLines";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -104,7 +104,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
   /** the switch (`typed` absent) or the rate field's «Сохранить» — a typed 0 % stays 0 % */
   const setTax = (taxEnabled: boolean, typed?: string) => {
     // switched off: the rate stays as the job has it; on with no rate yet — the standard one (#5147)
-    const parsed = taxEnabled ? (typed === undefined ? rateOnSwitch(job) : percentToRate(typed)) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
+    const parsed = taxEnabled ? (typed === undefined ? rateOnSwitch(job, db.company) : percentToRate(typed)) : { taxRateBps: job.taxRateBps ?? 0, ...(job.taxRatePpm !== undefined ? { taxRatePpm: job.taxRatePpm } : {}) };
     if (parsed === null) return toast.show(t("job5.lines.err.rate"));
     const set = { taxEnabled, ...parsed };
     if (refuse(withJobTax(db, job.id, set))) return;
@@ -112,6 +112,9 @@ export function JobLinesBlock({ job }: { job: Job }) {
     setRate(jobRateText(set));
     done(t("job5.lines.taxSaved"), store.setJobTax(job.id, set));
   };
+
+  // #5154: the company does not charge sales tax and this job has none of its own — no switch
+  const taxRow = jobTaxShown(job, db.company);
 
   return (
     <View style={{ gap: space[2] }}>
@@ -122,7 +125,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
             <View key={l.id} testID={`job-line-${l.id}`}>
               <ListRow
                 title={l.name}
-                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable || (noPrice && !foreign) ? "" : ` · ${t("job5.lines.noTax")}`}`}
+                subtitle={`${shownLineQty(l.quantity)}${noPrice ? "" : ` × ${money(l.unitPriceCents)}`}${l.taxable || !taxRow || (noPrice && !foreign) ? "" : ` · ${t("job5.lines.noTax")}`}`}
                 right={noPrice ? undefined : <T v="body" tabular>{money(l.totalCents)}</T>}
                 onPress={editable ? () => open(l) : undefined}
                 minHeight={component.rowCompact}
@@ -155,10 +158,10 @@ export function JobLinesBlock({ job }: { job: Job }) {
       ) : (
         <T v="caption" tone="mut">{t(hidesPrices(store.role) ? "techPrice.noLines" : "job5.lines.empty")}</T>
       )}
-      {editable && lines.length && exempt && !job.taxEnabled ? (
+      {editable && lines.length && exempt && !job.taxEnabled && taxRow ? (
         <T v="caption" tone="mut">{t("job5.lines.exempt")}</T>
       ) : null}
-      {editable && lines.length && (!exempt || job.taxEnabled) ? (
+      {editable && lines.length && taxRow && (!exempt || job.taxEnabled) ? (
         <Card>
           <View testID="job-tax-toggle">
             {/* on / off of one property — a row with its switch (spec 56 §3 row 2) */}
@@ -189,7 +192,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
                 <TextField type="money" value={draft.price} onChangeText={(price) => setDraft({ ...draft, price })} placeholder={t("job5.lines.price")} icon="dollar" />
               </View>
             </RowView>
-            <ToggleRow testID="job-line-taxable" label={t("job5.lines.taxable")} value={draft.taxable} onChange={(taxable) => setDraft({ ...draft, taxable })} />
+            {taxRow ? <ToggleRow testID="job-line-taxable" label={t("job5.lines.taxable")} value={draft.taxable} onChange={(taxable) => setDraft({ ...draft, taxable })} /> : null}
             <ButtonPair
               main={{ label: t("ue.save"), icon: "check", disabled: !ready, onPress: save }}
               second={!draft.isNew ? { label: t("job5.lines.remove"), icon: "trash", variant: "ghost", onPress: remove } : null}

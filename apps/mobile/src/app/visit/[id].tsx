@@ -75,7 +75,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
 
 const haptic = () => haptics.medium();
-type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule" | "workOrder";
+type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule";
 
 /**
  * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», design/gorix-ds/GORIX-DS.md §12.11 №7; Jobber's visit:
@@ -347,10 +347,8 @@ export default function VisitScreen() {
     // main red after #4275 (founder's rule: nothing the office does often hides in «⌄»): «Когда и кто» went into «⌄», so «Перенести»
     // stands in «⋯» too whenever it is not the main step — one tap from «⋯», never only inside the folded panel
     ...(office && canReschedule(v) && step?.testID !== "visit-main-reschedule" ? [{ key: "reschedule" as const, label: t("vw.reschedule"), icon: "calendar" as const, place: "edit" as const, testID: "visit-act-reschedule" }] : []),
-    // #4295: «Наряд» of THIS visit — its window, crew and checklist; the same rights as the job's (no money, the gate code by role)
-    ...(v.jobId ? [{ key: "workOrder" as const, label: t("wo.open"), icon: "doc" as const, place: "send" as const, testID: "visit-act-work-order" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
-    ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
+    ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, ownAsk: true, testID: "visit-act-cancel" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "checklist") setEditingChecklist(true);
@@ -360,7 +358,6 @@ export default function VisitScreen() {
     else if (k === "backToWork") setSigning(false);
     else if (k === "cancel") setCancelling(true);
     else if (k === "reschedule") setMoving(true);
-    else if (k === "workOrder" && v.jobId) void makeWorkOrder(v.jobId, v.id);
   };
   // «＋»: photo · estimate (an inspection) · lead · expense (the visit's set, nav/sections)
   const makes = fabItems("visit", store.role, { visitId: v.id, customerId: servable ? customer?.id : undefined, propertyId: property?.id, leadId: v.leadId, inspection: v.kind === "inspection" });
@@ -558,6 +555,8 @@ export default function VisitScreen() {
         subtitle={facts}
         statusLine
         factsPlain
+        // #4295, #5305: «Наряд» of THIS visit — its window, crew and checklist; the job's button, word and icon (no money, the gate code by role)
+        subtitleAside={v.jobId ? <Button testID="visit-work-order" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void makeWorkOrder(v.jobId!, v.id)} /> : undefined}
         lead={lead}
         contact={footerOn ? undefined : contact}
         main={step ?? undefined}

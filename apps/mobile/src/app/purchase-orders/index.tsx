@@ -8,9 +8,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import type { PurchaseOrder, Supplier } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
+import { isEmptyDraft, PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
 import { itemsOfSupplier, sortedSuppliers, suppliersOf } from "@/features/suppliers";
-import { Button, Segmented } from "@/ui/controls";
+import { Button, ViewSwitch } from "@/ui/controls";
 import { FilterBar } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { usePersistentState } from "@/data/persist";
@@ -22,12 +22,9 @@ import { useHelp } from "@/features/help/useHelp";
 /** «Закупки»: one screen, two views — the supplier orders and the suppliers (docs/specs/87 §3; 36 §7; 37 §6). */
 export default function Purchasing() {
   const { t } = useI18n();
-  const { wide } = useDevice();
   const view = useLocalSearchParams().view === "suppliers" ? "suppliers" : "orders";
   const views = (
-    <Segmented
-      // as «Переписка · Звонки»: across the phone, by its words from 820
-      full={!wide}
+    <ViewSwitch
       testID="purchasing-view"
       value={view}
       // the address keeps the view: a reload and a link open the same one, without a step in the history
@@ -53,7 +50,8 @@ function Orders({ views }: { views: ReactNode }) {
   const [kept, setLane] = usePersistentState<OrderLane>(`${filterStoreKey("purchase-orders")}.lane`, "open");
   const lane: OrderLane = kept === "done" ? "done" : "open";
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
-  const all = db.purchaseOrders ?? [];
+  // an emptied draft is not listed — nor counted (#5318)
+  const all = useMemo(() => (db.purchaseOrders ?? []).filter((o) => !isEmptyDraft(o)), [db.purchaseOrders]);
   const supName = (o: PurchaseOrder) => (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? o.supplierName;
   const jobOf = (o: PurchaseOrder) => (o.jobId ? db.jobs.find((j) => j.id === o.jobId) : undefined);
   const list = useMemo(
@@ -73,7 +71,7 @@ function Orders({ views }: { views: ReactNode }) {
       <ListCard
         key={o.id}
         testID={`po-card-${o.id}`}
-        title={o.number ?? t("po.noNumber")}
+        title={o.number ?? t(o.status === "draft" ? "stock90.draftTitle" : "po.order")}
         lead={{ kind: "icon", icon: "truck" }}
         status={{ tone: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
         facts={{

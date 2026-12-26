@@ -88,6 +88,8 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
       onClose={onClose}
       onExited={onExited}
       title={t("price.quick.title")}
+      // #5280: a price the server counts from a cost this person does not see is only shown — nothing to explain about entering it
+      help={asksCost ? { body: t("c5280.quickCost") } : locked ? undefined : { body: t("c5280.quickPrice") }}
       dirty={changed}
       onSave={missing || wrong.length ? undefined : () => save()}
       footer={

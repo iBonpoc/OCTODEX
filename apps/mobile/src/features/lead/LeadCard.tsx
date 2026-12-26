@@ -9,7 +9,8 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
-import { cashOr, isForeign } from "@/features/foreignDeal";
+import { estimateSum } from "@/features/estimate/sumText";
+import { NO_MONEY, isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
@@ -68,6 +69,7 @@ import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
 import { CloseSheet, LeadEditSheets, LeadFacts, LeadHistory, LeadRequestCard, type LeadEdit } from "./LeadParts";
 import { matchReason, reasonText } from "./matchReason";
+import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
@@ -316,7 +318,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, testID: "lead-next-reply", label, onPress: () => setSheet("reply") };
       case "call_back":
         // the call, then its outcome (CallResultSheet); «SMS» stays beside it
-        return { ...base, testID: "lead-next-callback", label, onPress: call };
+        // #5331: no phone to call — the letter
+        return { ...base, testID: "lead-next-callback", label: tel ? label : t("inbox.reply"), onPress: tel ? call : () => setSheet("reply") };
       case "open_client":
         return { ...base, testID: "lead-next-client", label, onPress: () => (hiddenClient ? setSheet("next") : router.push(`/client/${l.customerId}`)) };
       case "next":
@@ -387,7 +390,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
+    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, ownAsk: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -438,6 +441,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       <View style={{ gap: rhythm.blockGap }}>
         {/* the list's panel at 1280 has no head: the request stands first in its body */}
         {frame ? <LeadRequestCard l={l} onPress={() => open_({ kind: "request" })} /> : null}
+        {/* #5381: this lead's estimate edited after the send and left without «Готово» — the client may sign the old price */}
+        <UnsentEdits list={estimates.filter((e) => e.leadId === l.id)} named />
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
@@ -763,8 +768,8 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
             lead={{ icon: "invoice" }}
             title={e.title || e.number || t("est.detail")}
             subtitle={[e.title ? e.number : undefined, e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined, e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : undefined].filter(Boolean).join(" · ") || undefined}
-            value={canSeeClientMoney(role) ? cashOr(isForeign(e), e.totalCents, money) : undefined}
-            status={canSeeClientMoney(role) ? undefined : { status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
+            value={canSeeClientMoney(role) ? (isForeign(e) ? NO_MONEY : estimateSum(e, money, t)) : undefined}
+            status={canSeeClientMoney(role) ? undefined : { status: estView(e).s, label: t(estView(e).l), draft: estView(e).d }}
             onPress={() => router.push(`/estimate/${e.id}`)}
           />
         ))}

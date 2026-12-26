@@ -128,8 +128,10 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
  */
-export function GroupHead({ title, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
+export function GroupHead({ title, sub, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
   title: string;
+  /** a group under a section's title (#5146 Б1, «What's in Better» → «Services»): quieter, `body` `mut` */
+  sub?: boolean;
   /** «?» right after the title (DS Б7): the row keeps its height — the mark is 18 to the eye, its zone 44 is the mark's own (hit area), it takes no room */
   help?: GroupHelp;
   helpTestID?: string;
@@ -151,7 +153,7 @@ export function GroupHead({ title, count, countTestID, all, icon, value, valueTe
       {fold ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /></View> : null}
       {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} s={size.iconSm} color={c.mut} /></View> : null}
       {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too) */}
-      <T v="heading" style={{ flexShrink: 1 }} numberOfLines={2}>
+      <T v={sub ? "body" : "heading"} w={sub ? "semibold" : undefined} tone={sub ? "mut" : undefined} style={{ flexShrink: 1 }} numberOfLines={2}>
         {title}
       </T>
       {count != null ? <CountPill n={count} testID={countTestID} /> : null}
@@ -672,7 +674,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
         <Menu
           visible={!!menu}
           anchor={menu}
-          items={more.map((a) => ({ key: a.key, label: a.label, icon: a.icon, destructive: a.tone === "bad", testID: a.testID ? `${a.testID}-menu` : undefined }))}
+          items={more.map((a) => ({ key: a.key, label: a.label, icon: a.icon, destructive: a.tone === "bad", undoable: true, dim: a.dim, testID: a.testID ? `${a.testID}-menu` : undefined }))}
           onSelect={(k) => more.find((a) => a.key === k)?.onPress()}
           onClose={() => setMenu(null)}
         />

@@ -10,7 +10,7 @@ import { createElement, useEffect, useRef, useState, useSyncExternalStore } from
 import { ActivityIndicator, Platform, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, print as P, space } from "@octo/design-tokens";
-import { useI18n } from "@/i18n";
+import { tFor, useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "./controls";
 import { FullscreenOverlay } from "./overlays";
@@ -43,8 +43,9 @@ export function DocViewerHost() {
 function DocViewer({ doc, onClose }: { doc: ShownDoc; onClose: () => void }) {
   const { c } = useTheme();
   // #4962 (rule 7): the window is the person's — its buttons speak the app's language; the client's (crew's, supplier's) language is
-  // only inside the document
-  const { t } = useI18n();
+  // only inside the document. #5378: opened by the client on `/p/` (`doc.lang`) the window is the client's — his language
+  const { t: appT } = useI18n();
+  const t = doc.lang ? tFor(doc.lang) : appT;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const frame = useRef<HTMLIFrameElement | null>(null);

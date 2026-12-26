@@ -15,7 +15,7 @@ import { advanceApply } from "@/cloud/advance";
 import { applicable, mayApplyAdvance } from "@/features/payments/advance";
 import { AdvanceSheet } from "@/features/payments/AdvanceSheet";
 import { canSeePayments } from "@/features/moneyLists";
-import { creditNoteHolds, mayRefund, refundable, viaStripe } from "@/features/payments/refund";
+import { creditNoteHolds, mayRefund, refundable, refundLimit, viaStripe } from "@/features/payments/refund";
 import { RefundSheet } from "@/features/payments/RefundSheet";
 import { useI18n } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
@@ -57,10 +57,14 @@ export default function ReceiptScreen() {
   const fee = canSeePayments(store.role) && p.feeCents ? p.feeCents : undefined;
   const cust = db.customers.find((c) => c.id === p.customerId);
   const company = companyForPortal(db, store.companyName ?? APP_NAME);
-  const canRefund = mayRefund(auth.company?.role, store.mode, store.role) && refundable(p) > 0;
+  const mayBack = mayRefund(auth.company?.role, store.mode, store.role) && refundable(p) > 0;
   // #3867 (spec 82 §15.7): the job has an open credit note — the money goes back through it (never twice; the server's
   // refund_credit_note_open): «Вернуть» opens the credit note
   const openNote = inv && creditNoteHolds(db, inv.jobId) ? (db.creditNotes ?? []).find((n) => n.jobId === inv.jobId && n.status === "open") : undefined;
+  // #5406: no more than the server takes back; nothing at all — the card says why instead of the menu's «Вернуть»
+  const limit = refundLimit(db, p);
+  const canRefund = mayBack && (!!openNote || limit > 0);
+  const noRefund = !mayBack || canRefund ? null : p.disputed ? t(p.disputed === "lost" ? "c5406.lost" : "mny.refund.err.refund_disputed") : t("c5406.noRefund");
   // the client's PDF and message know payments of invoices; an advance goes as one without an invoice (no invoice lines)
   const asPayment = { ...p, invoiceId: p.invoiceId ?? "" };
   const html = () => receiptHtml(db, asPayment, company, { lang: docLanguageFor(db, { customerId: p.customerId, sentAt: p.at }) });
@@ -164,6 +168,13 @@ export default function ReceiptScreen() {
             ) : null}
           </View>
         ) : null}
+        {noRefund ? (
+          <View testID="rcpt-no-refund">
+            <T v="caption" tone="mut">
+              {noRefund}
+            </T>
+          </View>
+        ) : null}
         {p.needsReview && !advance ? (
           <View testID="rcpt-review" style={{ gap: space[1] }}>
             <StatusChip status="warn" label={t("mny.refund.review")} />
@@ -180,11 +191,13 @@ export default function ReceiptScreen() {
       </Card>
       {/* #3065 (design + crm review): the sum and its status first, then «Связано» — as Wallet and Jobber put a payment */}
       <RelatedBlock of={{ type: "receipt", id: p.id }} />
-      {canRefund ? (
+      {/* open already: a read meanwhile that leaves nothing to refund does not take the sheet and the typed sum away */}
+      {canRefund || refund ? (
         <RefundSheet
           visible={refund}
           onClose={() => setRefund(false)}
           payment={p}
+          maxCents={limit}
           invoice={inv}
           online={store.mode === "demo" || store.online}
           feeCents={p.feeCents}

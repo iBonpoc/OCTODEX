@@ -62,20 +62,20 @@ export const SCREENS: ShowcaseScreen[] = [
 
 export const SECTIONS: ShowcaseSection[] = [
   { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog", "DocViewerHost"] },
-  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
+  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ViewSwitch", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
   { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "FactLine", "SumRow", "StatusChip", "DoneCircle", "DoneMark", "FracKeys"] },
   // #3388 (founder «да» 02.12.2026, #3429): the rows of choice windows — a value (ChoiceList) and do-now actions (ActionList)
   { id: "choice-windows", screen: "choice", ds: "§9в", title: "ds.cw.title", tokenGroups: [], components: ["ChoiceRow", "ChoiceList", "ChoiceGroup", "ActionList", "PeopleField", "PeoplePicker", "StatusMenu"] },
   { id: "fields", screen: "fields", ds: "§9", title: "ds.scr.fields", tokenGroups: [], components: ["RequiredMark", "FieldHint", "NumberField", "NumberBar", "TextField", "FieldGroup", "FormMain", "DateField", "FieldRow"] },
-  { id: "buttons", screen: "buttons", ds: "§7", title: "ds.scr.buttons", tokenGroups: [], components: ["Button", "IconButton", "Press", "ActionBar", "CardBar", "ButtonPair", "ButtonRow", "UnsavedAsk", "UnsavedAskSheet", "SummaryPlate", "PlateStat", "PlateSep", "Toolbar", "ToolButton"] },
+  { id: "buttons", screen: "buttons", ds: "§7", title: "ds.scr.buttons", tokenGroups: [], components: ["Button", "IconButton", "Press", "ActionBar", "CardBar", "ButtonPair", "ButtonRow", "UnsavedAsk", "UnsavedAskSheet", "SummaryPlate", "PlateStat", "Toolbar", "ToolButton"] },
   { id: "notices", screen: "notices", ds: "§15", title: "ds.scr.notices", tokenGroups: [], components: ["ToastProvider", "QueueLine", "SyncBadge", "Banner", "StatusNote", "Empty", "EmptyFilter", "EmptySearch", "NotFound", "PageNotFound", "LoadFailed", "Skeleton", "Arrive"] },
   { id: "rows", screen: "rows", ds: "§8.3", title: "ds.scr.rows", tokenGroups: [], components: ["SelectedCheck", "DashedFrame", "HiddenMark", "NestRadius", "SheetGround"] },
   { id: "haptics", screen: "haptics", ds: "§15.6", title: "ds.scr.haptics", tokenGroups: [], components: [] },
   { id: "brand", screen: "brand", ds: "§18.2", title: "ds.brand.title", tokenGroups: [], components: ["BrandMark", "BrandLogo", "BrandLaunch", "BrandWait", "BrandIntro"] },
   { id: "icons", screen: "icons", ds: "§18.1", title: "ds.scr.icons", tokenGroups: ["statusIcon"], components: ["Icon"] },
-  { id: "tokens-color", screen: "base", ds: "§3", title: "ds.sec.color", tokenGroups: ["themes", "highContrast", "statusIcon", "drawing"], components: [] },
+  { id: "tokens-color", screen: "base", ds: "§3", title: "ds.sec.color", tokenGroups: ["themes", "highContrast", "statusIcon", "drawing", "houseInk"], components: [] },
   { id: "tokens-text", screen: "base", ds: "§4", title: "ds.sec.text", tokenGroups: ["font"], components: [] },
   { id: "tokens-layout", screen: "spacing", ds: "§5", title: "ds.sec.layout", tokenGroups: ["space", "spaceHalf", "radius", "size", "breakpoint", "layout", "z", "component"], components: [] },
   { id: "tokens-motion", screen: "motion", ds: "§14", title: "ds.sec.motion", tokenGroups: ["motion", "timing"], components: [] },

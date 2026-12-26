@@ -1,5 +1,5 @@
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { PanResponder, Platform, View, type LayoutChangeEvent } from "react-native";
 import Svg from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
@@ -20,7 +20,7 @@ import { FieldError } from "@/ui/requiredForm";
 import { haptics } from "@/ui/haptics";
 
 /** Finger signature. Output is SVG path data (stored with the visit; PDF in wave 3). */
-export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent" }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null }) {
+export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent", confirmRow }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null; /** #5372: the confirm shares its row with a second button of the card — draws the confirm given to it */ confirmRow?: (confirm: ComponentProps<typeof Button>) => ReactNode }) {
   const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
@@ -101,7 +101,8 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   };
   // always on (DS §11 п.3): no stroke — the error under the pad; only the read-only preview and a form that is not ready keep it off
   // #4822 п.Б (design review М2): while it cannot be pressed it is `idle` (DS §7.4: the cell `surf2`, `mut` words) — the one yellow on the screen is a step you can take
-  const confirm = <Button label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={press} disabled={ro || disabled} idle={ro || disabled} testID="signature-confirm" />;
+  const confirmProps: ComponentProps<typeof Button> = { size: "bar", label: confirmLabel ?? t("visit.confirmSign"), icon: "check", full: device === "phone", onPress: press, disabled: ro || disabled, idle: ro || disabled, testID: "signature-confirm" };
+  const confirm = <Button {...confirmProps} />;
   return (
     <View style={{ gap: space[2] }}>
       <View
@@ -154,9 +155,9 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           </View>
         )}
         {/* a wide window: the confirm in the same row; a phone: its own full row — «Подтвердить подпись» never runs past the card */}
-        {device === "phone" ? null : confirm}
+        {device === "phone" || confirmRow ? null : confirm}
       </RowView>
-      {device === "phone" ? confirm : null}
+      {confirmRow ? confirmRow(confirmProps) : device === "phone" ? confirm : null}
       <SignatureFullscreen
         visible={full}
         d={d}

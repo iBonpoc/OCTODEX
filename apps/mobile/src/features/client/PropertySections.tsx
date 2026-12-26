@@ -3,7 +3,8 @@
  * the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history. One object — one card (rule 12).
  * The contents of the old tabs (docs/specs/04 §7.3, C2b) moved here unchanged.
  */
-import { cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { estimateSum } from "@/features/estimate/sumText";
+import { cashOr, NO_MONEY, foreignJob, isForeign } from "@/features/foreignDeal";
 import { visitWhen } from "@/features/schedule";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 import { useState } from "react";
@@ -138,8 +139,8 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
               lead={{ kind: "icon", icon: OBJECT_ICON.estimate }}
               title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
               when={e.title || undefined}
-              value={office ? cashOr(isForeign(e), e.totalCents, moneyWhole) : undefined}
-              status={{ tone: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
+              value={office ? (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t)) : undefined}
+              status={{ tone: estView(e).s, label: t(estView(e).l), draft: estView(e).d }}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
           ))}
@@ -234,7 +235,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 lead={{ kind: "icon", icon: "invoice" }}
                 title={h.estimate.title || h.estimate.number || t("prop.h.estimate")}
                 when={[t("prop.h.estimate"), h.estimate.title ? h.estimate.number : null, day(h.at)].filter(Boolean).join(" · ")}
-                status={{ tone: estView[h.estimate.status].s, label: t(estView[h.estimate.status].l), draft: estView[h.estimate.status].d }}
+                status={{ tone: estView(h.estimate).s, label: t(estView(h.estimate).l), draft: estView(h.estimate).d }}
                 onPress={() => router.push(`/estimate/${h.estimate.id}`)}
               />
             ) : h.kind === "added" ? (

@@ -1,5 +1,7 @@
 import { joinAddress } from "@/features/addressLine";
 import { useMemo } from "react";
+import { estimateCents } from "@/features/estimate/sumText";
+import { unsummed } from "@/features/estimateDoc";
 import { visitUrgency } from "@/features/urgency";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
@@ -129,7 +131,8 @@ export default function Today() {
   const got = receivedSoFar(idx, "today", today);
   // another salesman's deal (#4986) has no sum here — not counted, not added
   const sentEstimates = db.estimates.filter((e) => e.status === "sent" && !e.moneyHidden && !e.pricesHidden);
-  const estCents = sentEstimates.reduce((s, e) => s + e.totalCents, 0);
+  const estCents = sentEstimates.reduce((s, e) => s + (estimateCents(e) ?? 0), 0);
+  const estNoSum = sentEstimates.filter(unsummed).length; // #5314: their price waits for a choice — said beside, never a part of the sum
   const estDays = Math.max(0, ...sentEstimates.map((e) => daysSince(e.sentAt) ?? 0));
 
   // «Дальше»: the next visit of the day; the running ones are in «Сегодня у бригад»
@@ -152,7 +155,7 @@ export default function Today() {
     const tel = customer?.phone?.replace(/[^\d+]/g, "");
     const addr = joinAddress(property?.address, property?.city);
     // DS §12.12 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
-    const place = property ? [property.address, property.place?.city ?? property.city.split(",")[0]].filter(Boolean).join(", ") : undefined;
+    const place = property ? joinAddress(property.address, property.place?.city ?? property.city.split(",")[0]) : undefined;
     const soon = running ? undefined : startsIn(v.start, Date.now(), t);
     // «8:30–12:30 PM»: one «PM» when both ends share it (planSlots.plateHalves)
     const [a, b] = plateHalves(time(v.start), time(visitEnd(v)));
@@ -261,7 +264,7 @@ export default function Today() {
         testID="money-estimates"
         chevron
         title={t("proto.home.tile.estimates")}
-        subtitle={[tn("home5124.estN", sentEstimates.length), estDays ? t("home5124.longest", { n: estDays }) : ""].filter(Boolean).join(" · ")}
+        subtitle={[tn("home5124.estN", sentEstimates.length), estDays ? t("home5124.longest", { n: estDays }) : "", estNoSum ? t("est.open.count", { n: estNoSum }) : ""].filter(Boolean).join(" · ")}
         value={moneyWhole(estCents)}
         onPress={() => router.push("/estimates")}
       />

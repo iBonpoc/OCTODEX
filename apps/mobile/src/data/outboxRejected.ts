@@ -9,12 +9,14 @@
  * Pure: test/outboxRejected.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import { isMoneyOp } from "./outboxDeps";
+import { createdBy, isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
-import type { ExpenseEdit } from "./types";
+import { isUnreadOrder, laterOrderOps, type PoOp } from "./purchaseOrderVersion";
+import type { ExpenseEdit, PurchaseOrder } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
+import { formOf, mergeForm, type RejectedForm } from "./rejectedForm";
 
 export { REJECTED_KEY };
 /** a refused change older than this leaves the list by itself (review #263 №10) */
@@ -79,6 +81,10 @@ export const REJECT_REASONS = {
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",
+  // #5318: a draft's form saved after the order went to the supplier (cloud/ops.ts saveDraft, store savePurchaseOrder): the order stays as sent
+  po_sent: "po.rej.sent",
+  // …and the order sent from two phones: the first one's stays (sendOrder)
+  po_sent_twice: "po.rej.sentTwice",
   po_stale: "po.rej.stale",
   po_received_office: "po.rej.officeOnly",
   po_not_open: "po.rej.notOpen",
@@ -86,6 +92,9 @@ export const REJECT_REASONS = {
   invoice_over_contract: "inv.rej.overContract",
   // В1-5 (#1107): a void the server refused — a payment came in meanwhile, or the person may not void
   invoice_has_payments: "inv.void.rej.paid",
+  // #5161 (migration 20261226310000, t43): paid by another job's refund, and this job's own refund already paid another invoice with that
+  // money. Our own name: the server sends the hint above, for the released phones, and says the case in its message
+  invoice_paid_by_credit: "inv.void.rej.credit",
   invoice_void_forbidden: "inv.void.rej.role",
   // a payment into an invoice voided meanwhile (migration 20261112090000, t06_payment_not_void)
   invoice_void: "inv.void.rej.payment",
@@ -111,6 +120,8 @@ export const REJECT_REASONS = {
   tariff: "plan.rej.notPaid",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
+/** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
+export const PAID_BY_CREDIT = "was paid by another job's credit";
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
@@ -144,8 +155,74 @@ export interface RejectedOp {
   estimateEdit?: RejectedEstimateEdit;
   /** #4601: a client's edit refused because another phone changed the client first — kept for «Сохранить мои» (rejectedClientEdit) */
   clientEdit?: RejectedClientEdit;
+  /** #5318: the order as the person had it in the form (no prices: the card may outlive the right to see them) — the card says what was not saved */
+  orderEdit?: OrderEdit;
+  /** #5318: what he did with the order after that and it is not done either: cancelled it, marked the material received (how much came, by line) */
+  orderUndone?: OrderUndone;
+  /** #5387: a refused new expense: its receipt's file on this phone. Named here, the sweep of files (localFiles.ts) leaves it */
+  receiptUri?: string;
+  /** #5387: …its original instead, not prepared yet: the cloud never gets it as it is (#1558) */
+  receiptRaw?: string;
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
+  /** #5387: what was typed — a new lead or its edit, a new client, a new expense (rejectedForm.ts): the form opens with it */
+  form?: RejectedForm;
+  /** when it was typed and refused, if the card is newer (a call refused later): its own 30 days */
+  formAt?: string;
+}
+
+/** "" — nothing in the field; a field not here (a card kept by an older build) — not known */
+export type OrderEdit = Partial<Pick<PurchaseOrder, "note" | "neededOn" | "supplierId" | "fulfillment" | "deliverTo" | "taxRatePpm">> & { lines: Pick<PurchaseOrder["lines"][number], "id" | "name" | "qty" | "unit">[] };
+export type OrderUndone = { cancel?: true; received?: Pick<PurchaseOrder["lines"][number], "id" | "name" | "qty" | "unit">[] };
+/** #5318: a person's save of an order that cannot take it (sent, cancelled, being received there), or a sending after another phone's: one card
+ *  per order, with what he had */
+const isDraftRefusal = (reason?: RejectReason) => reason === "po_sent" || reason === "po_cancelled" || reason === "po_receiving";
+export const isOrderSaveRefused = (op: Op, hint: unknown) => op.k === "po.save" && !op.auto && (rejectReasonOf(hint) === "po_sent_twice" || isDraftRefusal(rejectReasonOf(hint)));
+
+/**
+ * #5318: a refused save or sending of an order takes the person's later ops on the same order with it: each was made on his version of the order,
+ * which the server does not have — sent alone, an edit would go over the other phone's order without a word, a cancel or a marking would be
+ * done to it. In their order, the refused one first
+ */
+export function orderOpsGone(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): OwnedItem[] {
+  const mine = mineOf(items, who);
+  const behind = mine.slice(mine.findIndex((x) => x.id === item.id) + 1);
+  const later = new Set<Op>(laterOrderOps(item.op, behind.map((x) => x.op)));
+  return [item, ...behind.filter((x) => later.has(x.op))];
+}
+
+/** the title says the loss that matters most: material that came and is not marked, then a cancel */
+const orderTitle = (r: { orderUndone?: OrderUndone }, or: string): string => (r.orderUndone?.received ? "po.rej.receiveTitle" : r.orderUndone?.cancel ? "po.rej.cancelTitle" : or);
+
+const orderCardId = (orderId: string, owner: Owner | undefined, of: string) => `po-${owner?.userId ?? "x"}-${orderId}-${of}`;
+const isOrderCard = (r: RejectedOp) => !!r.orderEdit || !!r.orderUndone;
+/** the newest card of the order among `list` (the person's own: rejectedMine) */
+export const orderCardOf = (list: readonly RejectedOp[], orderId: string): RejectedOp | undefined =>
+  list.filter((r) => isOrderCard(r) && r.href === `/purchase-order/${orderId}`).reduce<RejectedOp | undefined>((a, r) => (a && a.at > r.at ? a : r), undefined);
+
+/** the card of the refused ops of one order (orderOpsGone): the last form he typed, and what is not done. `was` — the order before them: the names
+ *  of the lines and what had been received. `of` — whose refusal it is (the refused op's id): the same again is the same card (keepRejected) */
+export function orderRejected(ops: readonly PoOp[], was: PurchaseOrder, reason: RejectReason, error: string, now: number, owner: Owner | undefined, of: string): RejectedOp {
+  const saves = ops.filter((x) => x.k === "po.save");
+  // the app's own change of a draft is not what he typed; a cancel is the order as it was
+  const own = saves.filter((x) => !x.auto).map((x) => x.order);
+  const form = own.filter((o) => o.status !== "cancelled").pop();
+  const lines = new Map([was, ...saves.map((x) => x.order)].flatMap((o) => o.lines).map((l) => [l.id, l]));
+  const came = new Map(ops.flatMap((x) => (x.k === "po.receive" ? x.lines : [])).map((l) => [l.id, l.received]));
+  const received = [...came]
+    // on an order not read yet the phone's own number may be the refused one: what he marks now is said all the same
+    .filter(([id, qty]) => Number(qty) !== Number(was.lines.find((l) => l.id === id)?.receivedQty ?? 0) || (isUnreadOrder(was) && Number(qty) !== 0))
+    .map(([id, qty]) => ({ id, qty, name: lines.get(id)?.name ?? "", unit: lines.get(id)?.unit ?? "" }));
+  const cancel = own[own.length - 1]?.status === "cancelled" && reason !== "po_cancelled";
+  const orderUndone: OrderUndone | undefined = cancel || received.length ? { ...(cancel ? { cancel } : {}), ...(received.length ? { received } : {}) } : undefined;
+  const { note = "", neededOn = "", supplierId = "", deliverTo = "", fulfillment, taxRatePpm } = form ?? was;
+  const sending = reason === "po_sent_twice" || saves.some((x) => x.send);
+  return {
+    id: orderCardId(was.id, owner, of), ...(owner ? { owner } : {}), kind: ops[0]!.k, error, at: new Date(now).toISOString(),
+    what: "change", href: `/purchase-order/${was.id}`, labelKey: orderTitle({ orderUndone }, sending ? "po.rej.sendTitle" : "po.rej.title"), reason,
+    ...(form ? { orderEdit: { note, neededOn, supplierId, deliverTo, fulfillment, ...(taxRatePpm !== undefined ? { taxRatePpm } : {}), lines: form.lines.map(({ id, name, qty, unit }) => ({ id, name, qty, unit })) } } : {}),
+    ...(orderUndone ? { orderUndone } : {}),
+  };
 }
 
 /** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
@@ -159,17 +236,23 @@ const CO_REJ_TITLE = {
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
  */
 export function rejectedOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
+  const card = cardOf(item, error, now, who, hint);
+  const form = card && formOf(item.op);
+  return form ? { ...card, form } : card;
+}
+function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
   const op = item.op;
   const owner = item.owner ?? who ?? undefined;
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
-  const reason = rejectReasonOf(hint);
+  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)
   // estimate.approve (the client signs on site / by link) sends first too (review #415 №3)
   if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_lines_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
+  if (op.k === "po.save" && reason && isOrderSaveRefused(op, hint)) return orderRejected([op], op.order, reason, error, now, owner, item.id);
   // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
   if (reason === "estimate_client_changed" && op.k !== "estimate.save") {
     if (op.k === "estimate.deposit") return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents, reason };
@@ -245,7 +328,7 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
     // the money in the tech's hand the server did not take (more than due, the visit cancelled meanwhile…): say it in
     // the tech's words — the office records it (record_visit_payment, #857 О1)
     case "visit.pay": return { ...base, what: "payment", href: `/visit/${op.visitId}`, amountCents: op.amountCents, labelKey: "visit.rej.moneyInHand" };
-    case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents };
+    case "expense.add": return { ...base, what: "expense", href: op.jobId ? `/job/${op.jobId}` : "/settings/profile", amountCents: op.amountCents, ...(op.receiptUri ? { receiptUri: op.receiptUri } : op.receiptRaw ? { receiptRaw: op.receiptRaw } : {}) };
     // #2009: one card per expense (a later edit of it waited too and is refused the same way) — the store replaces by id
     case "expense.update": {
       const rej = { ...base, id: `exp-${owner?.userId ?? "x"}-${op.id}`, what: "expense" as const, href: `/expense/${op.id}`, labelKey: "exp.rej.edit", expenseEdit: op.set };
@@ -316,33 +399,47 @@ export function changeHref(op: Op): string {
  * One card per record and person, not per change (review №1: twenty refused checklist marks of one visit — one card):
  * its id is the person's and the record's, so the store's «replace by id» keeps the latest refusal only
  */
+const ID_IN = /[0-9a-f]{8}-[0-9a-f]{4}-/i;
+const OWN_CARD: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["job.create", "property.save", "note.add", "note.update", "task.save", "calendarEvent.save", "estimate.add"]);
+/** the id of what the op writes; a module's changes are told together */
+const ownId = (op: Op): string | undefined =>
+  op.k === "module.op" ? undefined : ([...createdBy(op)][0] ?? ("id" in op && typeof op.id === "string" ? op.id : op.k === "calendarEvent.save" ? op.event.id : undefined));
 function changeRejected(op: Op, base: Omit<RejectedOp, "what" | "href">): RejectedOp | null {
   if (quiet(op)) return null;
   const href = changeHref(op);
-  return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${href.replace(/[^A-Za-z0-9]+/g, "-")}`, what: "change", href };
+  // #5387: a new record has no page of its own yet («/leads»): its own id tells two of them apart. The company too: «/company» is in each
+  // …and a new record under another one's page («/client/…» for a job, a note) is not that one
+  const own = OWN_CARD.has(op.k) || !ID_IN.test(href) ? ownId(op) : undefined;
+  const key = `${base.owner?.companyId ?? "x"}-${href}${own && !href.includes(own) ? `-${own}` : ""}`.replace(/[^A-Za-z0-9]+/g, "-");
+  return { ...base, id: `chg-${base.owner?.userId ?? "x"}-${key}`, what: "change", href };
 }
 
+const old = (at: string, now: number) => now - Date.parse(at) >= REJECTED_KEEP_MS;
 /** not older than REJECTED_KEEP_MS (a record without a readable time stays: never drop what cannot be dated) */
 export const freshRejected = (list: readonly RejectedOp[], now: number): RejectedOp[] =>
-  list.filter((r) => !(now - Date.parse(r.at) >= REJECTED_KEEP_MS));
+  list.filter((r) => !old(r.at, now)).map((r) => (r.formAt && old(r.formAt, now) ? { ...r, form: undefined, formAt: undefined } : r));
 
-/** a refused change kept: one card per id, the newest; an expense's card keeps what an earlier refused edit of it changed too (#2009) */
+/** a card in the place of an earlier one of the same record: what was typed and refused before is still not saved (#2009, #5387) */
+export function overCard(was: RejectedOp | undefined, rej: RejectedOp): RejectedOp {
+  const form = mergeForm(was?.form, rej.form);
+  return { ...rej, ...(was?.expenseEdit && rej.expenseEdit ? { expenseEdit: { ...was.expenseEdit, ...rej.expenseEdit } } : {}), ...(form ? { form } : {}), ...(was?.form && !rej.form ? { formAt: was.formAt ?? was.at } : {}) };
+}
+/** a refused change kept: one card per id, the newest, over what an earlier one held (overCard); an order's —
+ *  what the same refusal left not done (#5318). Another refusal of the order takes the place of a card that has only his form; one that
+ *  says what is not done (material that came, a cancel) stays, on its own, until he puts it away */
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
-  const was = rej.expenseEdit && list.find((x) => x.id === rej.id)?.expenseEdit;
-  return [...list.filter((x) => x.id !== rej.id), was ? { ...rej, expenseEdit: { ...was, ...rej.expenseEdit } } : rej];
+  const old = list.find((x) => x.id === rej.id);
+  const replaced = (x: RejectedOp) => x.id === rej.id || (isOrderCard(rej) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
+  return [...list.filter((x) => !replaced(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
-
-/**
- * #2009: the server refused the expense itself — its waiting edits go with it (sent, each would be refused as «changed or not
- * yours», with a card that opens nothing), and its card tells the expense as the person left it
- */
-export function withExpenseEdits(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): { item: OwnedItem; gone: OwnedItem[] } {
-  const op = item.op;
-  if (op.k !== "expense.add") return { item, gone: [] };
-  const gone = mineOf(items, who).filter((x) => x.op.k === "expense.update" && x.op.id === op.id);
-  const last = gone.reduce((a, x) => (x.op.k === "expense.update" ? { ...a, ...x.op.set } : a), op);
-  return { item: { ...item, op: last }, gone };
+function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
+  const [a, b] = [old.orderUndone, rej.orderUndone];
+  const received = [...(a?.received ?? []).filter((l) => !b?.received?.some((x) => x.id === l.id)), ...(b?.received ?? [])];
+  const cancel = a?.cancel || b?.cancel;
+  const orderUndone = cancel || received.length ? { ...(cancel ? { cancel } : {}), ...(received.length ? { received } : {}) } : undefined;
+  const orderEdit = rej.orderEdit ?? old.orderEdit;
+  return { ...rej, ...(orderEdit ? { orderEdit } : {}), ...(orderUndone ? { orderUndone, labelKey: orderTitle({ orderUndone }, rej.labelKey ?? "po.rej.title") } : {}) };
 }
 
 /** the signed-in person's, in this company, not older than 30 days (one without an owner — the person's, as in the outbox) */
@@ -355,8 +452,9 @@ export const rejectedOthers = (list: readonly RejectedOp[], userId: string | nul
 
 /** #5152: after the person's erasing sign-out: other people's stay, and theirs refused after they were asked (`until`) — nobody told them
  *  of those. One that cannot be dated goes; a card of changes still waiting in the queue stays with them */
-export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number): RejectedOp[] =>
-  list.filter((r) => (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
+export const rejectedAfterErase = (list: readonly RejectedOp[], userId: string, until: number, companies?: ReadonlySet<string>): RejectedOp[] =>
+  // #5387: `companies` — only of these; one without an owner stays (whose company it is, is not known)
+  list.filter((r) => (!!companies && !(r.owner && companies.has(r.owner.companyId))) || (!!r.owner && r.owner.userId !== userId) || Date.parse(r.at) > until || waitsInQueue(r));
 
 /** the stored text → the list (a broken value → none) */
 export function parseRejected(raw: string | null): RejectedOp[] {

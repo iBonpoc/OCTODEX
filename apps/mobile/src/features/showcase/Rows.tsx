@@ -170,7 +170,7 @@ function SwipeSample() {
   );
 }
 
-/** the tax of the estimate (DS §8.7, §8.7а): one totals row «% · Выкл.» with the rate by hand, 10.25 % put at once (#5147); under it
+/** the tax of the estimate (DS §8.7, §8.7а): one totals row «% · Выкл.» with the rate by hand, the company's rate put at once (#5154); under it
  *  the row of a tax-exempt client — read only, says why (nothing is saved) */
 function TaxSample() {
   const { t } = useI18n();

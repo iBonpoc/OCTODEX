@@ -34,10 +34,7 @@ async function visitAct(p, id) {
   await vis(p, id).click();
   // the item runs once the menu is gone (menuPick)
   await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
-  // a dangerous item (red, `destructive`) asks first — the template's confirm sheet (DS MoreButton)
-  if (DANGEROUS.has(id)) await vis(p, "tpl-confirm-yes").click();
 }
-const DANGEROUS = new Set(["visit-act-cancel"]);
 
 async function visitHas(p, id) {
   if ((await p.getByTestId("visit-screen-more").locator("visible=true").count()) === 0) return false;

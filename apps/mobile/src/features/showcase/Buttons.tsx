@@ -9,7 +9,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Fab } from "@/nav/Fab";
 import { ActionBar, CardBar } from "@/ui/actionBar";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
-import { PlateSep, PlateStat, SummaryPlate } from "@/ui/summaryPlate";
+import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { Toolbar, ToolButton } from "@/ui/toolbar";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -17,6 +17,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { Icon, Press, T } from "@/ui/primitives";
 import { DEFAULT_TAX, computeAllOptional, computeCustomOption, type CustomOption, type CustomSettings } from "@octo/estimating-engine";
 import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
+import { ownProfit } from "@/features/estimate/ownProfit";
 import { totalsRows } from "@/features/estimate/totalsRows";
 
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
@@ -51,7 +52,8 @@ export function ButtonsSection() {
   // #4661 PR-3 (DS §7.4): a press whose work goes — a send that answers in 1.5 s
   const work = () => new Promise<void>((res) => setTimeout(() => { press(); res(); }, 1500));
   const sampleTotals = computeCustomOption(SAMPLE, SAMPLE_SETTINGS);
-  const rows = totalsRows({ totals: sampleTotals, allOptional: computeAllOptional(SAMPLE, SAMPLE_SETTINGS), own: true, costKnown: true });
+  const rows = totalsRows({ totals: sampleTotals, allOptional: computeAllOptional(SAMPLE, SAMPLE_SETTINGS) });
+  const own = ownProfit({ option: SAMPLE, settings: SAMPLE_SETTINGS, show: true, title: (s) => s.title ?? "", loose: "" });
   const press = () => setN((x) => x + 1);
   const b = component.button;
   const { c } = useTheme();
@@ -78,19 +80,17 @@ export function ButtonsSection() {
         <View testID="showcase-btn-plate" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.plate")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="xsK" text="86′" />
-            <PlateSep />
-            <PlateStat icon="downspout" text="30′" />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
+            <PlateStat icon="downspout" text="drop 30′" color={c.drawing.part.ds} />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateNoDs")}</T>
           <SummaryPlate label="86′" onPress={press} then={{ children: <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}><Icon name="plus" s={size.iconSm} color={c.ink} /><Icon name="downspout" s={size.iconSm} color={c.ink} /></View>, onPress: press, label: t("ds.cv.putDs") }} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: press }}>
-            <PlateStat icon="xsK" text="86′" />
+            <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
           </SummaryPlate>
           <T v="caption" tone="mut">{t("ds.cv.plateOk")}</T>
           <SummaryPlate label="86′ · 30′" onPress={press}>
-            <PlateStat icon="xsK" text="86′" />
-            <PlateSep />
-            <PlateStat icon="downspout" text="30′" />
+            {[56, 30].map((n, j) => <PlateStat key={n} text={`line ${n}′`} color={c.drawing.story[j]!} />)}
+            <PlateStat icon="downspout" text="drop 30′" color={c.drawing.part.ds} />
           </SummaryPlate>
         </View>
         <View testID="showcase-btn-toolbar" style={{ gap: space[2] }}>
@@ -140,7 +140,7 @@ export function ButtonsSection() {
             summary={
               // «Итого ˅» (DS §8.9, #1362): live — the engine counts a sample estimate (тестовые цены)
               <View style={{ gap: space[1] }}>
-                {barOpen ? <TotalsBreakdown client={rows.client.filter((r) => r.key !== "total")} own={rows.own} testID="showcase-bar-breakdown" /> : null}
+                {barOpen ? <TotalsBreakdown client={rows.filter((r) => r.key !== "total")} own={own} testID="showcase-bar-breakdown" /> : null}
                 <Press onPress={() => setBarOpen((o) => !o)} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityState={{ expanded: barOpen }} {...({ "aria-expanded": barOpen } as object)} testID="showcase-bar-total">
                   <RowView style={{ justifyContent: "space-between", minHeight: size.hitMin }}>
                     <T v="body" tone="mut">{t("ue.total")}</T>
@@ -187,6 +187,8 @@ export function ButtonsSection() {
       <Card>
         <ButtonPair testID="showcase-btn-pair" main={{ label: t("ds.btn.primary"), icon: "check", onPress: press }} second={{ label: t("ds.btn.secondary"), variant: "secondary", onPress: press }} />
         <ButtonPair testID="showcase-btn-pair-long" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.ghost"), variant: "ghost", onPress: press }} />
+        {/* keepRow (#5372): never a column — a long label takes two lines in its half */}
+        <ButtonPair keepRow testID="showcase-btn-pair-kept" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.secondary"), variant: "secondary", onPress: press }} />
       </Card>
       {/* ButtonRow (#4892): four quiet ways to add in ONE row — the words alone on a phone, with icons from 480 */}
       <Card>

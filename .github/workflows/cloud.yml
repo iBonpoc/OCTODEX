@@ -5,35 +5,21 @@
 #   api-1 — two companies do not see each other through PostgREST and Storage;
 #   e2e 102 (and next 103, 104) — the app in a browser, built for the local stack, 390 dark (the director's exception);
 #   api-2 — «Удалить аккаунт»: the edge function + delete_account + Auth (S22).
-# In every nightly run of checks.yml (10:17 UTC, the cron or nightly=true — also the daytime phone batch), by hand, and on a PR
-# that changes the server or these scenarios, or the app code that talks to it (src/cloud). A red nightly is a red «Checks»:
-# no phone batch, and checks.yml opens the `nightly-red` issue.
+# Only checks.yml starts it (workflow_call): in every nightly run (10:17 UTC, the cron or nightly=true — also the daytime phone batch)
+# and run of checks.yml by hand, and on a PR that changes the server, these scenarios, the app code that talks to it or the client page
+# (scripts/e2eScope.cjs `CLOUD_RE`). There it is part of «checks», the one required check: red, cancelled or skipped = «checks» red
+# (CHECKS §9 №222, №226). It has no pull_request trigger of its own (that would run it twice). Also by hand: Actions → Cloud scenarios.
 name: Cloud scenarios
 
 on:
-  # the night: checks.yml calls this workflow in its nightly run, on the same commit; «checks» is red with it, so release.yml
-  # sends no phone batch (CHECKS §9)
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'supabase/**'
-      - 'scripts/cloud-seed.mjs'
-      - 'apps/mobile/e2e/cloud/**'
-      - 'apps/mobile/e2e/serve.cjs'
-      - 'apps/mobile/e2e/h.cjs'
-      - 'apps/mobile/src/cloud/**'
-      # #4881 (queue stop 20.12): src/data/** and src/features/** are NO LONGER here (almost every PR touched them: ~60 runs a day, 10 job-min each
-      # with `supabase start`). They are covered by the nightly of checks.yml and, on the PR, by the unit/database tests and Scenarios
-      - '.github/workflows/cloud.yml'
 
 # no secret of the repository is used here; jobs that need more declare their own rights
 permissions:
   contents: read
 
-concurrency:
-  group: cloud-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# no concurrency of its own: called, it lives and is cancelled with the run of checks.yml (its group)
 
 jobs:
   cloud:
@@ -55,6 +41,9 @@ jobs:
           version: 3.0.0
       - name: Start Supabase (db, auth, rest, storage, functions, mail)
         run: |
+          # the stack's ports (54320–54330) are in the runner's range for outgoing connections: one of them took 54324 while the
+          # images were pulled and the mail server did not start (25.12, #5353, twice) — keep them for us
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330
           supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,postgres-meta
           supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL|MAILPIT_URL)=' | tr -d '"' >> "$GITHUB_ENV"
       - name: cat — the auth stub's catalog equals Supabase's

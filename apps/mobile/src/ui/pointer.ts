@@ -18,11 +18,8 @@ export function holdConfig(fine: boolean): { minDistance?: number; activateAfter
   return fine ? { minDistance: gesture.dragStart } : { activateAfterLongPress: gesture.dragHoldMs };
 }
 
-/** #2375: an estimate line's body (SortableList) — a finger after a hold of `gesture.sortHoldMs` 500, a mouse after a move */
-export function sortHoldConfig(fine: boolean): { minDistance?: number; activateAfterLongPress?: number } {
-  return fine ? { minDistance: gesture.dragStart } : { activateAfterLongPress: gesture.sortHoldMs };
-}
-/** #2375: its «⠿» — a finger also waits for the hold (the handles stand where the thumb scrolls: a swipe must never take a line) */
-export function sortHandleConfig(fine: boolean): { minDistance?: number; activateAfterLongPress?: number } {
-  return sortHoldConfig(fine);
+/** #5381 (founder 25.12, instead of the 0.5 s of #2375): an estimate list's «≡» is taken at once by a move of `dragStart`, a finger
+ *  and a mouse alike; nothing else of a row drags, so a finger on it scrolls the page */
+export function sortHandleConfig(): { minDistance: number } {
+  return { minDistance: gesture.dragStart };
 }

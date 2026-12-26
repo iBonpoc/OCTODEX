@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { joinAddress } from "@/features/addressLine";
 import { paymentWayName } from "@/features/payments/payWays";
 import { openThen } from "@/features/sendOrder";
 import { findJob } from "@/data/jobs";
@@ -29,6 +30,7 @@ import { initialsOf, invoiceStep } from "@/features/invoice/moneySummary";
 import { useInvoiceRemind } from "@/features/invoice/useRemind";
 import { dueNotSure } from "@/features/payments/creditNote";
 import { PaySheet } from "@/features/payments/PaySheet";
+import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/controls";
 import { GroupRow, GroupedList, ListGroup } from "@/ui/groupedList";
 import { ButtonPair } from "@/ui/pairs";
@@ -62,8 +64,8 @@ import { docMoney } from "@/features/docPdf";
  * «Счёт» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
  * The screen's one job: how much is owed — and get the money.
  * #5105 (the approved pictures inv1 / inv2): «INV-0101 · status» over the job's name, the client with «PDF» under it → the sum
- * (`HeadSummary`: «К оплате · what for», at the right the invoice and what came in) → the reminder row (overdue, or once
- * reminded) → how to pay is missing → the change → the parts → the payments. The due day is said once: the bottom bar (a phone)
+ * (`HeadSummary`: «К оплате · what for», at the right the invoice and what came in) → how to pay is missing (#5305) → the reminder row (overdue,
+ * or once reminded) → the change → the parts → the payments. The due day is said once: the bottom bar (a phone)
  * or the summary's step (820 / 1280). «⌄» — a sheet: contacts, «Связано», sent / due / reminded. «⋯» — sending, the link,
  * «Аннулировать…» red last. The 1280 list panel has no head: its PDF stays in the summary.
  * `pay` — open the payment sheet at once (a swipe «Принять оплату» in the list: `/invoice/<id>?pay=1`).
@@ -123,14 +125,14 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
   const noHow = balance > 0 && !paymentHow(db, t) && canOpen(store.role, "/company/documents");
   const howHint = (inSheet: boolean) =>
     noHow ? (
-      <View testID={inSheet ? "remind-no-how" : "invoice-no-how"} style={{ gap: space[2] }}>
-        <StatusNote tone="warn">{t("invMsg.noHow")}</StatusNote>
-        {store.role === "director" ? (
-          <View testID={inSheet ? "remind-fill-how" : "invoice-fill-how"}>
-            <Button label={t("invMsg.fill")} icon="wallet" variant="secondary" size="phone" full={!inSheet && barMode} onPress={() => { if (inSheet) setRemindOpen(false); router.push("/company/documents"); }} />
-          </View>
-        ) : null}
-      </View>
+      <Banner
+        testID={inSheet ? "remind-no-how" : "invoice-no-how"}
+        tone="warn"
+        title={t("c5305.noHowTitle")}
+        // rule 33: no button for the others — the words say what to do
+        hint={t(store.role === "director" ? "c5305.noHowHint" : "c5305.noHowAskHint")}
+        action={store.role === "director" ? { label: t("invMsg.fill"), onPress: () => { if (inSheet) setRemindOpen(false); router.push("/company/documents"); } } : undefined}
+      />
     ) : null;
   const lastReminder = remindersOf(db, inv.id)[0];
   // reminders and sending are the office's (S20); the tech takes the payment on site and does not chase debts
@@ -225,7 +227,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       }}
       people={peopleOf(cust)}
       name={who}
-      places={place ? [{ id: place.id, title: propertyTitle(place) || t("lead.noAddress"), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
+      places={place ? [{ id: place.id, title: propertyTitle(place) || t("lead.noAddress"), sub: place.city || undefined, addr: joinAddress(place.address, place.city) ?? "" }] : []}
       related={{ of: { type: "invoice", id: inv.id }, hide: footerOn ? ["invoice"] : ["invoice", "property", "customer"] }}
       facts={
         <ListGroup testID="invoice-next">
@@ -339,8 +341,8 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       main={main ? { label: main.testID === "invoice-take-payment" ? t("card.main.collect", { amount: money(payCents) }) : main.label, onPress: main.onPress, testID: main.testID } : undefined}
     />
   ) : undefined;
-  // under the sum (inv2): the reminder — an overdue invoice with its button, once reminded the day it was — and what is missing to be
-  // paid. On a phone they are one block with the sum (`rhythm.cardGap` apart, as the picture); else they open the body
+  // under the sum (inv2): what is missing to be paid (#5305: first), the reminder — an overdue invoice with its button, once
+  // reminded the day it was. On a phone they are one block with the sum (`rhythm.cardGap` apart, as the picture); else they open the body
   const remindCard =
     balance > 0 && (overdue || lastReminder) ? (
       <Card style={{ paddingVertical: space[2], paddingRight: space[2] }}>
@@ -354,15 +356,12 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
         </RowView>
       </Card>
     ) : null;
-  const howCard =
-    pendingCents > 0 || noHow ? (
+  const pendingCard =
+    pendingCents > 0 ? (
       <Card>
-        {pendingCents > 0 ? (
-          <View testID="invoice-ach-pending">
-            <StatusNote tone="info">{t("pay.online.pending", { amount: money(pendingCents) })}</StatusNote>
-          </View>
-        ) : null}
-        {howHint(false)}
+        <View testID="invoice-ach-pending">
+          <StatusNote tone="info">{t("pay.online.pending", { amount: money(pendingCents) })}</StatusNote>
+        </View>
       </Card>
     ) : null;
   // #5303 (rule 33): owed, and the technician can not take it now — why, beside the step to his visit; no visit takes it — who does
@@ -373,12 +372,14 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
       </View>
     ) : null;
   const underSum =
-    deductedCard || remindCard || howCard || techNote ? (
+    deductedCard || remindCard || pendingCard || noHow || techNote ? (
       <View style={{ gap: rhythm.cardGap }}>
         {deductedCard}
         {techNote}
+        {/* #5305: what the message will lack — over «Напомнить», before it is pressed */}
+        {howHint(false)}
         {remindCard}
-        {howCard}
+        {pendingCard}
       </View>
     ) : null;
   const body = (
@@ -455,7 +456,7 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     <>
       {voiding.sheet}
 
-      <Sheet visible={remindOpen && canRemind} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")}>
+      <Sheet visible={remindOpen && canRemind} onClose={() => setRemindOpen(false)} title={t("mny.remind.title")} help={{ body: t("c5280.sheet.remind") }}>
         <View style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t("mny.remind.lang", { lang: DOC_LANG_LABEL[remindLang] })}</T>
           <Card>

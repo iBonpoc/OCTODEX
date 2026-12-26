@@ -17,19 +17,19 @@ describe("which fields are required", () => {
   it("the screens' forms: empty is not taken — «*»", () => {
     const got = Object.fromEntries(REQUIRED_FORMS.filter((f) => f.status === "done").map((f) => [f.file, requiredIds(f.file)]));
     expect(got).toEqual({
-      "lead/new.tsx": ["phone", "name"],
+      "lead/new.tsx": ["name"],
       "expense/new.tsx": ["amount"],
       "expense/[id].tsx": ["amount", "vendor"],
       // the email and the tax rate may stand empty: only a wrong text is refused
       "suppliers/[id].tsx": ["name"],
-      // a name or a company, a phone or an email, a street or a city: a hint under the group, no two «*»
+      // a name or a company, a phone or an email: a hint under the group, no two «*»; the address is not required (#5331)
       "client/edit.tsx": ["billing"],
       "f/[token].tsx": [],
     });
   });
   it("a «one of» group is marked as such, never required field by field", () => {
     const oneOf = REQUIRED_FORMS.flatMap((f) => f.fields.filter((x) => x.kind === "oneOf").map((x) => `${f.file}:${x.id}`));
-    expect(oneOf).toEqual(["client/edit.tsx:clientName", "client/edit.tsx:reach", "client/edit.tsx:address", "f/[token].tsx:phone"]);
+    expect(oneOf).toEqual(["lead/new.tsx:phone", "client/edit.tsx:clientName", "client/edit.tsx:reach", "f/[token].tsx:phone"]);
   });
   it("the sheets", () => {
     expect(SHEET_REQUIRED.event).toEqual(["title"]);
@@ -55,13 +55,13 @@ describe("a «one of» group's words", () => {
     expect(oneOfHint("one of", "", "a@example.com")).toBeUndefined();
   });
   it("every group's screen asks `oneOfHint`, never the bare words", () => {
-    for (const p of ["app/client/edit.tsx", "app/job/new.tsx", "app/f/[token].tsx"]) expect(src(p), p).not.toMatch(/(?<!oneOfHint\()t\("form\.oneOf\./);
+    for (const p of ["app/lead/new.tsx", "app/client/edit.tsx", "app/job/new.tsx", "app/f/[token].tsx"]) expect(src(p), p).not.toMatch(/(?<!oneOfHint\()t\("form\.oneOf\./);
   });
 });
 
 describe("«необязательно» does not come back", () => {
   // the client's own choice of an add-on in an estimate is not a form field
-  const ADDONS = new Set(["est.optional", "portal.addons", "px3.est.optional", "est.pdf.notIncluded", "ue.addonChip"]);
+  const ADDONS = new Set(["est.optional", "portal.addons", "b1.optionalIncluded", "px3.est.optional", "est.pdf.notIncluded", "ue.addonChip"]);
   for (const [lang, dict] of [["ru", ru], ["en", en], ["es", es]] as const) {
     it(`${lang}: no string says a field is optional`, () => {
       const bad = Object.entries(dict).filter(([k, v]) => !ADDONS.has(k) && /необязательн|\boptional\b|\bopcional\b/i.test(v));
@@ -77,7 +77,7 @@ describe("«Новый клиент»: the groups", () => {
   it("the wrong frame of «phone or email» stays on both lists, the words of the group under it", () => {
     const s = src("app/client/edit.tsx");
     expect(s).toMatch(/<Anchored field=\{reach\} frame=\{false\}>/);
-    expect(s).toMatch(/testID="client-emails"\s*invalid=\{!!reach\.error\}/);
+    expect(s).toMatch(/testID="client-emails"\s*invalid=\{!!reach\.error \|\| !!mail\.error\}/);
     expect(s).toMatch(/form\.oneOf\.reach/);
     expect(s).toMatch(/label=\{t\("w3772\.cityStateZip"\)\}/);
   });

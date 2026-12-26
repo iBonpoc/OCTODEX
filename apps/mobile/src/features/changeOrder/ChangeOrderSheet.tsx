@@ -5,6 +5,7 @@
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
+import { companyForPortal } from "@/cloud/portal";
 import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
@@ -44,6 +45,7 @@ import {
   overWholeJob,
 } from "./changeOrderSheetRule";
 import { ChangeOrderSign } from "./ChangeOrderSign";
+import type { ConsentShown } from "@/data/esign";
 
 export function ChangeOrderSheet({
   jobId,
@@ -179,20 +181,20 @@ export function ChangeOrderSheet({
   };
 
   /** false — refused, nothing is left behind: the next press may try again */
-  const add = (svg?: string) => {
+  const add = (svg?: string, shown?: ConsentShown) => {
     if (!ready || taken.current) return;
     taken.current = true;
-    if (!put(svg)) taken.current = false;
+    if (!put(svg, shown)) taken.current = false;
   };
   const refused = (key: DictKey) => {
     toast.show(t(key));
     return false;
   };
-  const put = (svg?: string): boolean => {
+  const put = (svg?: string, shown?: ConsentShown): boolean => {
     const saved = store.saveChangeOrder({ jobId, lines: coLines });
     if (!saved.ok) return refused(`chg.err.${saved.reason}`);
     if (way === "link") return sendLink(saved.id, saved.undo);
-    const ok = store.approveChangeOrder(saved.id, way, svg);
+    const ok = store.approveChangeOrder(saved.id, way, svg, shown);
     if (!ok.ok) {
       // the client's yes cannot be kept (below what is billed, the job closed): the draft just saved goes too — no draft
       // left behind with no way to it, and the next «Добавить» makes no second one (crm review п.1)
@@ -207,6 +209,9 @@ export function ChangeOrderSheet({
     );
     if (credit > 0 && showMoney) onCreditNote?.(saved.id);
     close();
+    // #5330: signed here — the card, where «Send the client a copy» stands by the signature (not the technician: no link for him;
+    // not over the credit note's choice, which the job opens)
+    if (way === "on_site" && store.role !== "tech" && !(credit > 0 && showMoney)) router.push(`/change-order/${saved.id}`);
     return true;
   };
 
@@ -252,6 +257,7 @@ export function ChangeOrderSheet({
       onClose={close}
       title={page === "catalog" ? t("ue.fromCatalog") : t("chg.title")}
       height="large"
+      help={page === "form" ? { body: t(showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") } : undefined}
       dirty={lines.length > 0}
       onBack={page === "catalog" ? () => setPage("form") : undefined}
       footer={footer}
@@ -447,7 +453,7 @@ export function ChangeOrderSheet({
               ) : null}
               {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
               <I18nOverride lang={docLanguageFor(db, { customerId })}>
-                <ChangeOrderSign key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg) => form.submit([...wrongNumbers(), ...problems], () => add(svg))} />
+                <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg, shown) => form.submit([...wrongNumbers(), ...problems], () => add(svg, shown))} />
               </I18nOverride>
             </View>
           ) : null}

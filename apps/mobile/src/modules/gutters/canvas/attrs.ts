@@ -11,6 +11,7 @@ import { DEFAULT_HANGER_KITS, DEFAULT_WALL_KIT_BY_WALL, DEFAULT_WALL_KITS, bendO
 import type { DrawnDownspout, DrawnRun } from "../geometry";
 import type { Choices } from "../settings";
 import { DENOM, MM_OF, MM_PER_IN, type LenUnit } from "./format";
+import { closePicked, DS_KEYS, noColorOpen, openWord, dsOpen, runOpen, RUN_KEYS } from "./undecided";
 import { isOwnDsSize, isOwnRunSize } from "./ownSize";
 
 export type RunAttrs = DrawnRun["attrs"];
@@ -163,7 +164,7 @@ function fixFinish<T extends { material: string; finish?: "mill" | "painted"; co
  * The same object back when nothing changes (no empty «назад» step).
  */
 export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): RunAttrs {
-  let n: RunAttrs = { ...a, ...patch };
+  let n: RunAttrs = closePicked({ ...a, ...patch }, patch, RUN_KEYS);
   const profile = pick(PROFILES, n.profile)!;
   n.profile = profile;
   // a size of its own (#2981) stays while the profile does
@@ -174,7 +175,7 @@ export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): 
     if (!gauges.length) delete n.gauge;
     else if (!n.gauge || !gauges.includes(n.gauge)) n.gauge = firstOf(ch?.offer.gauges[n.material], gauges, ch?.run.material === n.material ? ch.run.gauge : undefined);
   }
-  n = fixFinish(n, defaultColor(ch));
+  n = noColorOpen(fixFinish(n, defaultColor(ch)), MILL_ONLY.has(n.material));
   // #4463 PR-Б (founder 16.12: «крепление индивидуально, не должно зависеть от края крыши»): the roof edge is the drawing's note only and
   // never changes the hanger. A new profile takes a kit the company installs for it (review #372 №6); a kit of another family — the
   // company's usual one of the new family
@@ -198,16 +199,18 @@ export const dsChosen = (a: Pick<DsAttrs, "chosen">, key: "size" | "color"): boo
  * A new downspout as it is on ITS gutter — the one rule of the canvas (`addDownspout`) and of the windows that show it. What the person
  * picked stays (#5314); the rest by the gutter: 3×4 on a 6″ one (founder 11.11, #767: the default 2×3 only — a size the company set itself,
  * even 2×3, stays; 5″ is the company's size), the gutter's colour (founder 09.11) unless one of them is copper or zinc.
+ * What is not chosen (`tbd`) goes the same way: a colour taken from a gutter whose own is not chosen is not chosen either.
  */
-export function dsOnGutter(a: DsAttrs, run: Pick<RunAttrs, "size" | "material" | "finish" | "color">, ch?: Choices): DsAttrs {
+export function dsOnGutter(a: DsAttrs, run: Pick<RunAttrs, "size" | "material" | "finish" | "color" | "tbd">, ch?: Choices): DsAttrs {
   const { chosen: _c, ...n } = a;
   if (!dsChosen(a, "size") && run.size === "6" && n.shape === "rect" && n.size === "2x3" && (!ch || (!ch.dsSizeSet && ch.offer.dsSizes.rect.includes("3x4")))) n.size = "3x4";
   if (dsChosen(a, "color") || MILL_ONLY.has(n.material) || MILL_ONLY.has(run.material)) return n;
-  return { ...n, finish: run.finish ?? (run.color ? "painted" : "mill"), ...(run.color ? { color: run.color } : {}) };
+  const tbd = runOpen(run).includes("color") ? openWord([...dsOpen(n), "color"]) : n.tbd;
+  return { ...n, finish: run.finish ?? (run.color ? "painted" : "mill"), ...(run.color ? { color: run.color } : {}), ...(tbd ? { tbd } : {}) };
 }
 
 export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsAttrs {
-  let n: DsAttrs = { ...a, ...patch };
+  let n: DsAttrs = closePicked({ ...a, ...patch }, patch, DS_KEYS);
   const shape = pick(DS_SHAPES, n.shape)!;
   n.shape = shape;
   const dsOwnKept = isOwnDsSize(shape, n.size) && (patch.shape === undefined || patch.shape === a.shape); // #2981
@@ -219,7 +222,7 @@ export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsA
   const gauges = GAUGES_BY_MATERIAL[n.material];
   if (gauges && n.gauge && !gauges.includes(n.gauge)) n.gauge = firstOf(ch?.offer.gauges[n.material], gauges);
   if (gauges && !gauges.length) delete n.gauge;
-  n = fixFinish(n, ch?.ds.color ?? defaultColor(ch));
+  n = noColorOpen(fixFinish(n, ch?.ds.color ?? defaultColor(ch)), MILL_ONLY.has(n.material));
   // a wall type picked on the panel, or a new shape over a wall type: the company's kit for it (wallValue), so the engine
   // counts what the panel shows (review #372 №6)
   const shapeChanged = patch.shape !== undefined && patch.shape !== a.shape;
@@ -349,6 +352,16 @@ export function dsCode(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offset
   }
   for (const o of a.offsets ?? defaultOffsetsFor({ shape: round ? "round" : "rect" }, rules)) if (o.qty > 0) s += `O${sup(o.lengthIn)}`.repeat(o.qty);
   return s;
+}
+
+/** the same fittings one by one, for the words («3 elbow A», «1 offset 4″»; the designer's review of #5234: «AAA» tells a person nothing) */
+export type DsFitting = { what: "elbow" | "offset"; qty: number; /** the style's letter, the angle of a round one («45°»), an offset's inches («4″») */ of: string };
+export function dsFittings(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offsets" | "elbowBend">, rules: ElbowRules = DEFAULT_GUTTER_RULES): DsFitting[] {
+  const round = a.shape === "round";
+  return [
+    ...Object.entries(elbowCounts(a, rules)).filter(([, q]) => q > 0).map(([s, qty]) => ({ what: "elbow" as const, qty, of: round ? `${s}°` : s })),
+    ...(a.offsets ?? defaultOffsetsFor({ shape: round ? "round" : "rect" }, rules)).filter((o) => o.qty > 0).map((o) => ({ what: "offset" as const, qty: o.qty, of: `${o.lengthIn}″` })),
+  ];
 }
 
 const same = (a: object, b: object) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));

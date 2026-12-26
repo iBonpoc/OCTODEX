@@ -38,6 +38,10 @@ const VIEW: Record<EstimateStatus, { s: StatusName; l: DictKey; d?: true }> = {
   declined: { s: "bad", l: "st.declined" },
 };
 
+/** #5332 (founder 24.12: «если он ее подписал… подписано правильно»): the signed word comes from the FACT of the client's
+ *  signature, never from the status alone — its row (the picture is cut for another's deal, the row stays) or an old estimate's own */
+export const isClientSigned = (e: { approval?: unknown; signature?: string }): boolean => !!(e.approval || e.signature);
+
 /** the later of two ISO moments (either may be missing) */
 export const laterIso = (a?: string, b?: string): string | undefined => (a && b ? (a > b ? a : b) : a ?? b);
 
@@ -69,13 +73,13 @@ export function changedAfterSend(e: { status: EstimateStatus; sentAt?: string; l
 }
 
 /** the status chip of THIS estimate: a draft that went out before reads «Изменена после отправки» (warn), else the status's own */
-export function estimateView(e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string; savedAt?: string; doc?: { savedAt?: string } }): { s: StatusName; l: DictKey; d?: true } {
-  return e.status === "draft" && changedAfterSend(e) ? { s: "warn", l: "oc.est.changedAfterSend" } : VIEW[e.status];
+export function estimateView(e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string; savedAt?: string; doc?: { savedAt?: string }; approval?: unknown; signature?: string }): { s: StatusName; l: DictKey; d?: true } {
+  return e.status === "draft" && changedAfterSend(e) ? { s: "warn", l: "oc.est.changedAfterSend" } : estimateStatusView(e.status, isClientSigned(e));
 }
 
 /** Status chip for an estimate: colour only from the status, always with a word. */
-export function estimateStatusView(s: EstimateStatus): { s: StatusName; l: DictKey; d?: true } {
-  return VIEW[s];
+export function estimateStatusView(s: EstimateStatus, signed = false): { s: StatusName; l: DictKey; d?: true } {
+  return s === "approved" && signed ? { s: VIEW.approved.s, l: "c5332.signed" } : VIEW[s];
 }
 
 /**

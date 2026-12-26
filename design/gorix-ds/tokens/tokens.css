@@ -66,7 +66,6 @@
   --radius-round-count: 999px;
   --radius-round-radio: 999px;
   --radius-round-done: 999px;
-  --radius-round-switch: 999px;
   --radius-pill: 999px;
   --radius-chip: 999px;
   --radius-nest-min: 4px;
@@ -134,8 +133,6 @@
   --motion-lift-tilt: -2;
   --motion-menu-scale: 0.96;
   --motion-alert-scale: 1.06;
-  --motion-fold-shift: 12;
-  --motion-fold-scale: 0.92;
   --motion-skeleton-cycle: 1800;
   --motion-skeleton-min-ms: 500ms;
   --motion-spring-damping: 16;
@@ -281,7 +278,7 @@
   --component-est-row-qty: 80;
   --component-est-row-unit: 88;
   --component-card-bar-h: 52px;
-  --component-card-bar-side: 52;
+  --component-card-bar-side: 44;
   --component-card-bar-icon: 20px;
   --component-card-bar-main-text: 16;
   --component-card-bar-hint-icon: 15;
@@ -414,7 +411,7 @@
   --component-header-root-title-fade-from: 40;
   --component-header-root-mini-from: 40;
   --component-header-root-mini-shift: 8;
-  --component-header-root-plate-from: 48;
+  --component-header-root-avatar-from: 48;
   --component-header-root-hold: 16;
   --component-header-object-end: 112;
   --component-header-object-actions-end: 48;
@@ -427,7 +424,6 @@
   --component-header-object-parent-end: 80;
   --component-header-object-mini-from: 80;
   --component-header-object-mini-shift: 8;
-  --component-header-object-plate-from: 96;
   --component-header-object-plus-from: 96;
   --component-header-object-hold: 56;
   --component-header-object-shift-x: 48;
@@ -494,9 +490,13 @@
   --c-status-neutral-on: #17181B;
   --c-drawing-node: #111215;
   --c-drawing-story-0: #0B6290;
-  --c-drawing-story-1: #A0327A;
-  --c-drawing-story-2: #7A3DB8;
-  --c-drawing-story-3: #0B6E50;
+  --c-drawing-story-1: #A81E6C;
+  --c-drawing-story-2: #5B3FD6;
+  --c-drawing-story-3: #401E0B;
+  --c-drawing-part-ds: #1F5A12;
+  --c-drawing-part-fitting: #111215;
+  --c-drawing-part-guard: #111215;
+  --c-drawing-part-remove: #42454B;
   --c-tape-value: #B10011;
   color-scheme: light;
 }
@@ -559,9 +559,13 @@
     --c-status-neutral-on: #EEEFF1;
     --c-drawing-node: #F4F5F7;
     --c-drawing-story-0: #7FD4FF;
-    --c-drawing-story-1: #FF8FD0;
-    --c-drawing-story-2: #D59BFF;
-    --c-drawing-story-3: #7CEBC6;
+    --c-drawing-story-1: #FF90C6;
+    --c-drawing-story-2: #C0A2FE;
+    --c-drawing-story-3: #F0D2BC;
+    --c-drawing-part-ds: #8FE86A;
+    --c-drawing-part-fitting: #F4F5F7;
+    --c-drawing-part-guard: #F4F5F7;
+    --c-drawing-part-remove: #B3B6BE;
     --c-tape-value: #FF817A;
     color-scheme: dark;
   }
@@ -624,9 +628,13 @@
   --c-status-neutral-on: #EEEFF1;
   --c-drawing-node: #F4F5F7;
   --c-drawing-story-0: #7FD4FF;
-  --c-drawing-story-1: #FF8FD0;
-  --c-drawing-story-2: #D59BFF;
-  --c-drawing-story-3: #7CEBC6;
+  --c-drawing-story-1: #FF90C6;
+  --c-drawing-story-2: #C0A2FE;
+  --c-drawing-story-3: #F0D2BC;
+  --c-drawing-part-ds: #8FE86A;
+  --c-drawing-part-fitting: #F4F5F7;
+  --c-drawing-part-guard: #F4F5F7;
+  --c-drawing-part-remove: #B3B6BE;
   --c-tape-value: #FF817A;
   color-scheme: dark;
 }

@@ -104,7 +104,11 @@ describe("unit:undoBrand — the toast takes only the store's undo", () => {
       bodies.push(f.text.slice(m.index! + "localUndo(".length, end));
     }
     expect(bodies.length).toBeGreaterThan(10);
-    expect(bodies.filter((b) => !/\bcommit\(/.test(b) || /\bstore\.|moduleOp|undoTogether|asUndo/.test(b))).toEqual([]);
+    // #5314, by name: «Выбрано для всего чертежа» from the estimate — the canvas is already left (no «Назад» of it): the drawing before is
+    // written by the same `saver.flush`, the estimate's part goes by the store's own undo
+    const chosen = bodies.filter((b) => b.includes("saver.flush(mm, toElements(before, mm.id))"));
+    expect(chosen.length).toBe(1);
+    expect(bodies.filter((b) => !chosen.includes(b)).filter((b) => !/\bcommit\(/.test(b) || /\bstore\.|moduleOp|undoTogether|asUndo/.test(b))).toEqual([]);
   });
   it("no way around the types near the toast: no cast in what toast.show / an onUndo gets; asUndo only in a module's data.ts", () => {
     const bad: string[] = [];
@@ -125,6 +129,20 @@ describe("unit:undoBrand — the toast takes only the store's undo", () => {
       if (/\basUndo\(/.test(f.text) && !/^modules\/[^/]+\/data\.ts$/.test(f.rel)) bad.push(`${f.rel}: asUndo`);
     }
     expect(bad).toEqual([]);
+  });
+  it("#5386: an undo called by a screen — its answer is read (false — too late, nothing went back), never dropped", () => {
+    // `x?.undo();` as a statement: the screen goes on as if it went back. Left, not money: a new job and a
+    // drawing's estimate take back at once, before anything is sent; the imports list's `undo` is the screen's own (it says what the server answered)
+    const LEFT: Record<string, number> = { "app/client/imports.tsx": 1, "app/job/new.tsx": 1, "modules/gutters/estimateLink.ts": 1 };
+    const call = String.raw`(?:void\s+)?(?:\w+\??\.)*undo\w*(?:\?\.)?\(\)`;
+    // a statement of its own; or the whole body / the value of a press handler (React drops what it returns)
+    const statement = new RegExp(String.raw`(?:^|[;{)]|=>|&&|\|\|)\s*${call};`, "i");
+    const press = new RegExp(String.raw`\bon[A-Z]\w*(?:=\{|:\s*)(?:\(\)\s*=>\s*(?:\{\s*)?${call}\s*[},]|(?:\w+\??\.)+undo\s*[},])`, "i");
+    const dropped = (text: string) => text.split("\n").filter((l) => statement.test(l) || press.test(l)).length;
+    for (const l of ["  done?.undo();", "if (x) answer.undo?.();", "ok && done.undo();", "onPress={() => done?.undo()}", "onPress={() => { undo() }}", "onPress={done.undo}", "onPress: () => done.undo(),"]) expect([l, dropped(l)]).toEqual([l, 1]);
+    for (const l of ["if (done.undo() === false) return;", "const r = undo();", "return undo();", "toast.show(x, undo);"]) expect([l, dropped(l)]).toEqual([l, 0]);
+    const now = Object.fromEntries(all.filter((f) => f.rel !== "data/store.tsx").map((f) => [f.rel, dropped(f.text)] as const).filter(([, n]) => n > 0));
+    expect(now).toEqual(LEFT);
   });
   it("a module's asUndo: the store's undo as it is; any other function — NO_UNDO (review of #1279 Б2)", async () => {
     const { asUndo } = await import("../src/modules/gutters/data");

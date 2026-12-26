@@ -3,7 +3,8 @@ import { Platform } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
-import { SEARCH_GROUPS, hitCount, searchAll, type Hit, type SearchGroup, type Why } from "@/features/search";
+import { SEARCH_GROUPS, hitCount, looksLikeNumber, searchAll, type Hit, type SearchGroup, type Why } from "@/features/search";
+import { useHelp } from "@/features/help/useHelp";
 import { cleanPhone } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { Button } from "@/ui/controls";
@@ -39,6 +40,7 @@ export default function Search() {
   const { t } = useI18n();
   const { db, role, mode } = useStore();
   const dial = useDialThenAsk();
+  const help = useHelp("search");
   const params = useLocalSearchParams<{ q?: string }>();
   const [q, setQ] = useState(params.q ?? "");
   const [scope, setScope] = useState<Scope>("all");
@@ -74,7 +76,7 @@ export default function Search() {
       lead: { icon: GROUP[h.group].icon },
       title: h.title || h.number || "—",
       subtitle: [t(GROUP[h.group].kind), h.title ? h.number : undefined, h.subtitle, why(h.why)].filter(Boolean).join(" · "),
-      status: h.closed ? { status: "neutral", label: t("nav.search.closed") } : undefined,
+      status: h.state ? { status: h.state.status, label: t(h.state.label) } : undefined,
       actions: phone && !h.closed ? [{ icon: "phone", a11y: `${t("client.call")} ${h.title}`, onPress: () => dial(phone, () => router.push(h.href as Href)), testID: `search-call-${h.id}` }] : undefined,
       onPress: () => router.push(h.href as Href),
     };
@@ -93,6 +95,7 @@ export default function Search() {
   return (
     <ListScreen<Hit>
       testID="search"
+      help={help}
       title={t("nav.searchTab")}
       search={{ placeholder: t("nav.search.placeholder"), value: q, onChange: setQ, open: true }}
       chips={
@@ -114,7 +117,8 @@ export default function Search() {
             icon="search"
             title={t("nav.search.empty", { q: q.trim() })}
             hint={t("nav.search.emptyHint")}
-            action={<Button testID="search-new-client" label={t("proto.search.newClient", { q: q.trim() })} icon="plus" variant="secondary" onPress={() => router.push("/client/edit")} />}
+            // #5432: «INV-0102» is not a person — no «Создать клиента» for a document number
+            action={looksLikeNumber(q) ? undefined : <Button testID="search-new-client" label={t("proto.search.newClient", { q: q.trim() })} icon="plus" variant="secondary" onPress={() => router.push("/client/edit")} />}
           />
         )
       }

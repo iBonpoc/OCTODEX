@@ -46,7 +46,8 @@ const noAction = (src: string) =>
 const helpNoLink = (src: string) =>
   elements(src, /<\w*Screen\b/g).filter((el) => {
     if (!/\bhelp=/.test(el) || /\bto:/.test(el)) return false;
-    if (!/\bhelp=\{help\}/.test(el)) return true;
+    // a screen with a «?» on one of its steps only: `help={step ? help : undefined}`
+    if (!/\bhelp=\{(?:[^{}]*\? )?help(?: : undefined)?\}/.test(el)) return true;
     // every id the call may pick (`useHelp(calls ? "calls" : "messages")`) must have it
     const ids = [...(/const help = useHelp\(([^)]*)\)/.exec(src)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
     return !(ids.length && ids.every((id) => (HELP as Record<string, { to?: unknown }>)[id]?.to));
@@ -92,7 +93,6 @@ const NO_ACTION: Record<string, number> = {
   "features/UpdateBar.tsx": 1,
   "features/VisitForm.tsx": 1,
   "features/comms/MessageSheet.tsx": 2,
-  "features/invoice/InvoiceCard.tsx": 1,
   "features/lead/SourcePicker.tsx": 1,
   "features/payments/PaySheet.tsx": 1,
 };
@@ -130,6 +130,7 @@ describe("a screen's «?» leads where it is set (DS Б7, rule 33, #4341)", () =
     expect(helpNoLink(`<Screen title="A" help={t("a")}>`)).toBe(1);
     expect(helpNoLink(`<ListScreen help={{ body: t("a"), to: [{ href: "/company" }] }}>`)).toBe(0);
     expect(helpNoLink(`const help = useHelp(x ? "calls" : "messages"); <Screen help={help}>`)).toBe(0);
+    expect(helpNoLink(`const help = useHelp("calls"); <Screen help={x ? help : undefined}>`)).toBe(0);
     expect(helpNoLink(`const help = useHelp(x ? "calls" : "estimateSignature"); <Screen help={help}>`)).toBe(1);
   });
 });

@@ -12,15 +12,17 @@ import { GroupHairline } from "@/ui/groupedList";
 import { Icon } from "@/ui/primitives";
 import { useScreenScroll } from "@/ui/requiredForm";
 import { useScrollLock } from "@/ui/surfaces";
-import { finePointer, sortHandleConfig, sortHoldConfig } from "@/ui/pointer";
-import { dragEnd, holdStill, showsHandle } from "./estimate/rowGesture";
+import { holdTouchScroll, webTouch } from "@/ui/dragTouch";
+import { sortHandleConfig } from "@/ui/pointer";
+import { dragEnd } from "./estimate/rowGesture";
 import { rowClip, rowCorners } from "./rowCorners";
 import { canBegin, crossesSection, dragKind, dragWrite, edgeStep, feelOf, heldGone, ownsDrag, placeWithMargin, resolveDrop, rowKey, shiftOf, withoutBlock, type Drop, type DropResult } from "./sortable";
 import type { ViewRow } from "./sectionLayout";
 
 /**
- * The estimate's list you can drag in (DS §14.6, spec Р5): a row is taken by its handle «≡» (at once, after `gesture.dragStart`)
- * or — a folded one — by a hold of `gesture.sortHoldMs` 500 (a finger, the «⠿» too, #2375; a mouse: after a move of `dragStart`). It lifts (`motion.liftScale`,
+ * The estimate's list you can drag in (DS §14.6, spec Р5): a row is taken ONLY by its handle «≡», at once after a move of
+ * `gesture.dragStart` — a finger and a mouse alike, no hold (founder 25.12, #5381). The body of a row never lifts it: a finger on it,
+ * held or not, scrolls the page. The held row lifts (`motion.liftScale`,
  * `liftTilt`, shadow, frame `acc`), the rows make room (`durBase`) and a bar shows the place; near the top or bottom of the
  * screen the page scrolls (`gesture.autoScrollEdge`); let go over the list — it lands (`medium`), over nothing — it springs back.
  * A section is carried whole (it folds while held). Reduced motion: no lift, no spring.
@@ -71,7 +73,7 @@ export type { DropResult };
 
 export interface SortableListProps {
   rows: ViewRow[];
-  /** the open row: only its handle drags (a hold would fight the text selection) */
+  /** the open row: it is not clipped by its card corners (its handle stands in its header) */
   openKey?: string | null;
   /** a signed estimate: nothing drags */
   locked?: boolean;
@@ -90,10 +92,6 @@ export interface SortableListProps {
   /** before a section is taken (it folds, and an open row inside it would be unmounted): false — the drag does not start */
   beforeBegin?: (row: ViewRow) => boolean;
   renderRow: (row: ViewRow, index: number) => ReactNode;
-  /** DS §12.12 №5 (#2344): a folded LINE has no «≡» — it is taken by its body (a hold for a finger, a move for a mouse) */
-  quietLines?: boolean;
-  /** a finger held a folded line and let it go where it was (estimate/rowGesture holdStill): the screen opens the row's menu */
-  onHoldStill?: (key: string) => void;
   /** #2363: the look of a row's frame WITH its handle (a group's card drawn by its rows: the ground, the corners of the first/last) */
   rowLook?: (row: ViewRow, index: number) => ViewStyle | undefined;
   /** #2387: an inset hairline over the row (its left inset; `null` — none): the rule of a group's rows runs to the card's right edge, past the «≡» */
@@ -105,7 +103,7 @@ export interface SortableListProps {
   rowGap?: (row: ViewRow, index: number) => number;
 }
 
-export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, beforeBegin, renderRow, quietLines, onHoldStill, rowLook, rowRule, rowFrame, rowGap }: SortableListProps) {
+export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, beforeBegin, renderRow, rowLook, rowRule, rowFrame, rowGap }: SortableListProps) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const lock = useScrollLock();
@@ -151,8 +149,8 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
   const foldGap = useRef(0);
   /** how far the edge zone has scrolled the page since the row was taken (the finger's scroll; any other is the fold's) */
   const edgeScrolled = useRef(0);
-  const latest = useRef({ rows, onDrop, onHold, onLift, beforeBegin, state, scroll, openKey, locked, onHoldStill, quietLines });
-  latest.current = { rows, onDrop, onHold, onLift, beforeBegin, state, scroll, openKey, locked, onHoldStill, quietLines };
+  const latest = useRef({ rows, onDrop, onHold, onLift, beforeBegin, state, scroll, locked });
+  latest.current = { rows, onDrop, onHold, onLift, beforeBegin, state, scroll, locked };
 
   const place = useCallback((key: string, ty: number) => {
     const { rows: rs } = latest.current;
@@ -240,6 +238,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
     activeSV.value = "";
     stop();
     lock(false);
+    holdTouchScroll(false);
     held.value = 0;
     lift.value = 0;
     dragY.value = 0;
@@ -373,6 +372,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
         pendingFold.current = null;
         setFolded(null);
         lock(true);
+        holdTouchScroll(true);
         haptics.light();
         held.value = 1;
         // reduced motion: no lift (the frame and the ground still show which row is held)
@@ -442,6 +442,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
         lastT.current = endTy;
         stop();
         lock(false);
+        holdTouchScroll(false);
         const { rows: rs, onDrop: drop, onHold: hold } = latest.current;
         const ty = lastT.current + ((latest.current.scroll?.offset() ?? 0) - startOffset.current) + foldShift.current;
         const r = place(key, ty);
@@ -466,8 +467,6 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
         // what the drop CAME TO decides the feel, and it is known before the buzz: moved — «medium»; ended where it was — nothing;
         // refused — «warning» (never «medium» for a move that did not happen)
         const res: DropResult = d ? drop(d) : "same";
-        // a finger's hold let go where it was taken: the row's menu (DS §12.12 №5 — no «⋯» on a folded line)
-        if (res === "same" && latest.current.onHoldStill && holdStill({ canceled, ty: endTy, fine: finePointer(), key, open: latest.current.openKey === key })) latest.current.onHoldStill(key);
         if (res === "moved" && landAt !== null) pendingLand.current = { key, y: landAt - foldGap.current, at: liftAt.current };
         foldGap.current = 0;
         const feel = feelOf(res);
@@ -503,7 +502,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
     <SortCtx.Provider value={ctl}>
       <View ref={boxRef} collapsable={false} onLayout={(e) => (box.current.h = e.nativeEvent.layout.height)} style={{ position: "relative" }}>
         {rows.map((r, i) => (
-          <Item key={rowKey(r)} k={rowKey(r)} index={i} dragKind={dragKind(r) ? "x" : null} open={openKey === rowKey(r)} quiet={!!quietLines} look={rowLook?.(r, i)} rule={rowRule?.(r, i) ?? null} framed={!!rowFrame?.(r)} gap={rowGap?.(r, i) ?? 0}>
+          <Item key={rowKey(r)} k={rowKey(r)} index={i} dragKind={dragKind(r) ? "x" : null} open={openKey === rowKey(r)} look={rowLook?.(r, i)} rule={rowRule?.(r, i) ?? null} framed={!!rowFrame?.(r)} gap={rowGap?.(r, i) ?? 0}>
             {renderRow(r, i)}
           </Item>
         ))}
@@ -514,7 +513,10 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
   );
 }
 
-function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; quiet: boolean; look?: ViewStyle; rule: number | null; framed?: boolean; gap?: number; children: ReactNode }) {
+/** iOS Safari: a finger held on a folded row opens its menu — no callout and no text selection of the browser over it */
+const NO_CALLOUT = Platform.OS === "web" ? ({ WebkitTouchCallout: "none", userSelect: "none" } as ViewStyle) : null;
+
+function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; look?: ViewStyle; rule: number | null; framed?: boolean; gap?: number; children: ReactNode }) {
   const ctl = useContext(SortCtx)!;
   const { c } = useTheme();
   const { t } = useI18n();
@@ -542,11 +544,10 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
   const begin = ctl.begin;
   const move = ctl.move;
   const end = ctl.end;
-  // #2375: a finger takes the «⠿» only after the hold too (a mouse — a move of dragStart)
-  const handleCfg = useMemo(() => sortHandleConfig(finePointer()), []);
+  // #5381: the «≡» is taken at once by a move, a finger and a mouse alike; the gesture's default `touch-action: none` keeps the
+  // page still under it. Nothing else of the row drags
   const handle = usePanGesture({
-    minDistance: handleCfg.minDistance,
-    activateAfterLongPress: handleCfg.activateAfterLongPress,
+    minDistance: sortHandleConfig().minDistance,
     maxPointers: 1,
     onActivate: (e) => {
       "worklet";
@@ -564,29 +565,6 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
       runOnJS(end)(k, e.canceled, e.translationY);
     },
   });
-  // the body of a row: a mouse / pen starts after a move of `dragStart`, a finger only after a hold (else the page's scroll is lost)
-  const cfg = useMemo(() => sortHoldConfig(finePointer()), []);
-  const hold = usePanGesture({
-    minDistance: cfg.minDistance,
-    activateAfterLongPress: cfg.activateAfterLongPress,
-    maxPointers: 1,
-    onActivate: (e) => {
-      "worklet";
-      runOnJS(begin)(k, e.absoluteY);
-    },
-    onUpdate: (e) => {
-      "worklet";
-      const w = dragWrite(activeSV.value, k, e.translationY, scrolled.value);
-      if (w === null) return;
-      dragY.value = w;
-      runOnJS(move)(k, e.translationY, e.absoluteY);
-    },
-    onDeactivate: (e) => {
-      "worklet";
-      runOnJS(end)(k, e.canceled, e.translationY);
-    },
-  });
-
   // #2363 (founder 21.11: «прозрачные полоски» between a group's lines): the row's ground and corners are drawn by the OUTER view
   // (the one that is carried), so the rows of a group join into one card
   const { backgroundColor: lookBg, borderTopLeftRadius, borderTopRightRadius, borderBottomLeftRadius, borderBottomRightRadius, ...lookInner } = look ?? {};
@@ -648,9 +626,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
   // takes the whole width of the card); any other row has it in a column on the right
   const inHeader = k.startsWith("l:");
   const [headH, setHeadH] = useState<number>(component.listRow.h);
-  // the held row keeps its «≡» while it is carried (#2350): an open line taken by the «≡» of its header folds as the drag begins —
-  // a folded line has no «≡», and the handle leaving the page would end its own gesture (the drag never started)
-  const handleEl = canDrag && (!quiet || showsHandle(k, open) || mine) ? (
+  const handleEl = canDrag ? (
     <GestureDetector gesture={handle}>
       <View
         testID={`sort-handle-${k}`}
@@ -664,7 +640,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
     </GestureDetector>
   ) : null;
   const body = (
-    <View style={{ flex: 1 }} testID={`sort-row-${k}`}>
+    <View style={[{ flex: 1 }, open ? null : NO_CALLOUT]} testID={`sort-row-${k}`}>
       <HandleCtx.Provider value={inHeader && !!handleEl}>
         <HeadCtx.Provider value={setHeadH}>{children}</HeadCtx.Provider>
       </HandleCtx.Provider>
@@ -675,7 +651,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, ch
       {gap > 0 ? <View pointerEvents="none" style={{ height: gap }} /> : null}
       <Animated.View style={[{ position: "relative" }, card]}>
       <Animated.View style={[{ flexDirection: "row", alignItems: "center" }, lookInner, clip, clipStyle]}>
-        {canDrag && !open ? <GestureDetector gesture={hold}>{body}</GestureDetector> : body}
+        {body}
         {handleEl}
       </Animated.View>
       {rule !== null && !mine ? (

@@ -50,6 +50,8 @@ export const routeRoles: Record<string, readonly Role[]> = {
   // #2016: «Назначить выезд» — planning is the office's (canPlan; the server: visits_insert, t15_job_schedule_guard);
   // a two-part key: /job/<id> stays open to the tech of the job
   "job/schedule": PLANNERS,
+  // #5318: «Материалы для работы» — the office's (spec 90 §3.11)
+  "job/plan": ["director", "dispatcher"],
 };
 
 /** the first part of an address: "/company/hours?x=1" → "company", "/" → "" */

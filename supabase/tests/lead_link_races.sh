@@ -29,11 +29,32 @@ begin
     perform pg_sleep(0.02);
   end loop;
 end $$;
+-- …or, when the second must not wait at all: holds until it has come and gone (a pause of a second was missed on a busy machine)
+create or replace function tst.hold_through(p_race text) returns void language plpgsql security definer set search_path = '' as $$
+declare t0 timestamptz := clock_timestamp(); v_came boolean := false; v_here boolean;
+begin
+  perform pg_advisory_xact_lock_shared(4842, hashtext(p_race));   -- «do not start until I have seen you»: before «I hold»
+  perform pg_advisory_xact_lock_shared(4841, hashtext(p_race));   -- «I hold»
+  loop
+    perform pg_stat_clear_snapshot();
+    v_here := exists (select 1 from pg_stat_activity where application_name = 'race2 ' || p_race);
+    exit when v_came and not v_here;
+    if v_here and not v_came then
+      v_came := true;
+      perform pg_advisory_xact_lock_shared(4843, hashtext(p_race));   -- «seen»: it may come and go now, however fast
+    end if;
+    if clock_timestamp() - t0 > interval '60 s' then raise exception 'the second session never came, or waited'; end if;
+    perform pg_sleep(0.02);
+  end loop;
+end $$;
 -- the second session: starts when the first holds
 create or replace function tst.after_hold(p_race text) returns void language plpgsql security definer set search_path = '' as $$
 declare t0 timestamptz := clock_timestamp();
 begin
-  while not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4841 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted) loop
+  while not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4841 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)
+        -- held by tst.hold_through: only once the first has seen this session (else it came and went between two looks)
+        or (exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4842 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)
+            and not exists (select 1 from pg_locks where locktype = 'advisory' and classid = 4843 and objid = (hashtext(p_race)::bigint & 4294967295)::oid and granted)) loop
     if clock_timestamp() - t0 > interval '60 s' then raise exception 'the first session never held its locks'; end if;
     perform pg_sleep(0.02);
   end loop;
@@ -90,6 +111,20 @@ SQL
     insert into public.invoices (id, company_id, number, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values
       (tst.co_id('999', 'b2'), tst.co_id('999', '01'), 'T799-STAGE', tst.co_id('999', '21'), tst.co_id('999', '31'), 'progress', 'sent', 100000, 100000, now());
     set session_replication_role = origin;"
+  # T800 (#5161): a job's money is one for its notes and its refunds. $3,000.00 paid, a note of $500.00, +$800.00 not billed; an open invoice of another job
+  for k in 800 801 808 809; do
+    echo "select tst.t800_fix('$k'); reset request.jwt.claim.sub; select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000);"
+  done
+  # …a small one, another comes later
+  echo "select tst.t800_fix('810'); reset request.jwt.claim.sub; select tst.t800_inv('810', 'b3', '32', 'standalone', 20000);"
+  # …two notes: with $600.00 left; as they are
+  echo "select tst.t800_two('804'); select tst.cn_approve('804', 'a4', 80000); select tst.t800_refund('804', 240000, 'r804'); select tst.t800_two('805'); reset request.jwt.claim.sub;"
+  for k in 804 805; do echo "select tst.t800_inv('$k', 'b3', '32', 'standalone', 50000), tst.t800_inv('$k', 'b4', '33', 'standalone', 50000);"; done
+  # …a stage paid by another job's note, and a note of its own
+  for k in 806 807; do
+    echo "select tst.t800_fix('$k'); select tst.t800_inv('$k', 'b5', '32', 'progress', 50000), tst.t800_inv('$k', 'b6', '33', 'progress', 40000);
+      select tst.t800_apply('$k', 'b5', 50000); select tst.t800_note('$k', '9', '32', 40000); reset request.jwt.claim.sub;"
+  done
   # T5118: leads with an inspection planned at another place — the link moves the visit to the client's
   for k in 91 92 93 94 96 97 98; do
     echo "insert into public.customers (id, company_id, display_name, status) values ('$(cu $k)', '$CO', 'T5118 race $k', 'active');
@@ -111,7 +146,7 @@ SQL
     echo "insert into public.leads (id, company_id, source_id, contact_name, phone) values ('$(ml $k)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T789 race $k', '+13235580$k${k:1}');
       update public.leads set customer_id = '$(mc 1$k)', property_id = '$(ma 1$k)' where id = '$(ml $k)';
       insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values ('$(me $k)', '$CO', '$(mc 1$k)', '$(ma 1$k)', '$(ml $k)', 'move$k');
-      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}');
+      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule, created_by) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}', '$OWNER');  -- written last by who saves it below (#5249)
       update public.estimates set current_version_id = id where id = '$(me $k)';
       insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(mv_id $k)', '$CO', '$(ml $k)', '$(ma 1$k)', 'inspection', now() + interval '1 day');"
   done
@@ -122,6 +157,17 @@ SQL
   echo "insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(vi 99)', '$CO', '$(le 97)', '$(pr 11)', 'inspection', now() + interval '2 days');
     insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('$(vi 80)', '$CO', 'T5118 race 98', '$(cu 98)', '$(pr 98)', 'draft');
     set session_replication_role = replica; update public.visits set job_id = '$(vi 80)' where id = '$(vi 98)'; update public.jobs set status = 'scheduled' where id = '$(vi 80)'; set session_replication_role = origin;"
+  # T802 (#5330): a change order signed on site, no link yet
+  echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
+    select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+    select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
+  # T811 (#5384): an estimate sent to the client; the company card «A», its license «A», the client «A»
+  echo "select tst.co_fix('896', true, 200000); update public.companies set name = 'A', license_number = 'A' where id = tst.co_id('896', '01'); update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
+    insert into public.company_licenses (id, company_id, kind, number, on_documents) values (tst.co_id('896', '24'), tst.co_id('896', '01'), 'cslb', 'A', true);
+    update public.estimates set current_version_id = tst.co_id('896', '52') where id = tst.co_id('896', '51');
+    insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values (tst.co_id('896', '01'), tst.co_id('896', '53'), 'labor', 'Work', 1, 40000);
+    select tst.co_as('896', '11'); set role authenticated; select public.send_estimate(tst.co_id('896', '51'), repeat('9', 44) || '0896');
+    select public.change_order_save(tst.co_id('896', 'a1'), tst.co_id('896', '31'), tst.co_doc(tst.co_line('a', '1', 100)), null, 100); reset role; reset request.jwt.claim.sub;"
 } | "${P[@]}" >/dev/null
 
 as() { echo "select set_config('request.jwt.claim.sub', '$1', false);"; }
@@ -195,7 +241,7 @@ race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update;
 move() { echo "select public.move_lead_client('$(ml "$1")', '$(mc "$2")', '$(mc "$3")', '$(ma "$3")');"; }
 at() { echo "(select l.customer_id = '$(mc "$2")' and e.customer_id = l.customer_id and e.property_id = l.property_id and (v.id is null or v.property_id = l.property_id) from public.leads l join public.estimates e on e.lead_id = l.id left join public.visits v on v.lead_id = l.id where l.id = '$(ml "$1")')"; }
 # the estimate is being sent: the move does not wait, nothing is written
-race move-send-first "select public.send_estimate('$(me 01)'); select pg_advisory_xact_lock_shared(4841, hashtext('move-send-first')); select pg_sleep(1);" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
+race move-send-first "select public.send_estimate('$(me 01)'); select tst.hold_through('move-send-first');" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
 # …the other way round: it goes to the new client
 race move-send-second "$(at_write move-send-second) $(move 02 102 202)" "select public.send_estimate('$(me 02)');" ok ok "$(at 02 202) and (select status = 'sent' from public.estimates where id = '$(me 02)')" & pids+=($!)
 race move-cancel-first "$(at_write move-cancel-first) update public.leads set status = 'inspection_scheduled' where id = '$(ml 03)'; select public.cancel_visit('$(mv_id 03)', 'client_cancelled');" "$(move 03 103 203)" ok ok \
@@ -227,7 +273,7 @@ race save-lead-moved "$(at_write save-lead-moved) $(move 15 115 215)" "$(saveto 
 # …and against a merge of the chosen client: it holds the clients, the save waits for them BEFORE the estimate (no deadlock) and goes to the kept card
 race save-merge "select 1 from public.customers where id in ('$(mc 217)', '$(mc 117)') order by id for update; $(hold save-merge) select public.merge_customers('$(mc 117)', '$(mc 217)');" "$(saveto 17 117 217)" ok ok \
   "(select e.customer_id = '$(mc 117)' and e.title = 'T791 raced' from public.estimates e where e.id = '$(me 17)')" & pids+=($!)
-race save-first "$(saveto 16 116 201) select pg_advisory_xact_lock_shared(4841, hashtext('save-first')); select pg_sleep(1);" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
+race save-first "$(saveto 16 116 201) select tst.hold_through('save-first');" "$(move 16 116 216)" ok 40001 "(select e.customer_id = '$(mc 201)' and e.title = 'T791 raced' and l.customer_id = '$(mc 116)' from public.estimates e join public.leads l on l.id = e.lead_id where e.id = '$(me 16)')" & pids+=($!)
 # T798 (#5161): $30.00 handed over by one invoice's payment while a $60.00 refund by the other's fails: the note counts both
 race note-two-refunds "select tst.co_as('898', '11'); set role authenticated; select public.credit_note_refund((tst.cn_of('898')).id, tst.co_id('898', 'd2'), 3000, 'x', 'key-t898-0004'); reset role; $(hold note-two-refunds)" \
   "update public.refunds set status = 'failed' where id = tst.co_id('898', 'e1');" ok ok "(select refunded_cents = 3000 and status = 'open' and pay_back from public.credit_notes where job_id = tst.co_id('898', '31'))" & pids+=($!)
@@ -243,8 +289,87 @@ race credit-then-visit "select 1 from public.invoices where id = tst.co_id('999'
   "(select applied_cents = 50000 from public.credit_notes where job_id = tst.co_id('999', '31')) and (select (paid_cents, credited_cents) = (31000::bigint, 1000::bigint) from public.invoices where id = tst.co_id('999', 'b2'))" & pids+=($!)
 race invoice-then-refund "$(send 899) $(hold invoice-then-refund)" "$(give 899)" ok credit_note \
   "(select (refunded_cents, applied_cents, status) = (0::bigint, 50000::bigint, 'closed') from public.credit_notes where job_id = tst.co_id('899', '31')) and (select credited_cents = 50000 from public.invoices where id = tst.co_id('899', 'b2'))" & pids+=($!)
+# T802 (#5330): two phones ask for the signed copy's first link at one moment: one link, the second waits and gets the same
+copylink() { echo "select tst.co_as('897', '$1'); set role authenticated; select public.signed_change_order_link(tst.co_id('897', 'a1'), tst.co_id('897', '21')); reset role;"; }
+race copy-link-twice "$(copylink 11) $(hold copy-link-twice)" "$(copylink 12)" ok ok "(select count(*) = 1 from app.change_order_tokens where change_order_id = tst.co_id('897', 'a1'))" & pids+=($!)
+# T800 (#5161): the refund first — the credit sees no money; the credit first — the refund is no more than what is left
+own() { echo "select tst.co_as('$1', '11'); set role authenticated; $2 reset role;"; }
+back() { own "$1" "select public.refund_record(tst.t800_pay('$1'), 300000, 'other', 'x', 'key-t800-r$1');"; }
+credit() { own "$1" "select public.credit_note_apply($2, tst.co_id('$1', '$3'), $4);"; }
+void() { own "$1" "update public.invoices set status = 'void', void_reason = 'x' where id = tst.co_id('$1', '$2');"; }
+race refund-then-credit "$(back 800) $(hold refund-then-credit)" "$(credit 800 "(tst.cn_of('800')).id" b3 50000)" ok credit_note_above_job_money \
+  "tst.t800m('800') = 0 and tst.t799n('800') = '(0,50000,open)'" & pids+=($!)
+race credit-then-refund "$(credit 801 "(tst.cn_of('801')).id" b3 50000) $(hold credit-then-refund)" "$(back 801)" ok refund_credited_elsewhere \
+  "tst.t800m('801') = 250000 and tst.t799n('801') = '(50000,0,closed)'" & pids+=($!)
+# two notes of one job into two invoices: together no more than its money
+race two-notes "$(credit 804 "(tst.cn_of('804')).id" b3 50000) $(hold two-notes)" "$(credit 804 "tst.t800_second('804')" b4 50000)" ok credit_note_above_job_money \
+  "tst.t800m('804') = 10000" & pids+=($!)
+# one note is credited while the other is given back: one order of locks, both go through
+race credit-and-give-back "$(credit 805 "(tst.cn_of('805')).id" b3 50000) $(hold credit-and-give-back)" \
+  "$(own 805 "select public.credit_note_refund(tst.t800_second('805'), tst.t800_pay('805'), 50000, 'x', 'key-t800-r805');")" ok ok \
+  "tst.t800m('805') = 200000 and (select bool_and(status = 'closed') from public.credit_notes where job_id = tst.co_id('805', '31'))" & pids+=($!)
+# the invoice that brought the credit is voided while the job's own note goes on, and the other way round
+race void-then-credit "$(void 806 b5) $(hold void-then-credit)" "$(credit 806 "tst.co_id('806', 'c9')" b6 40000)" ok credit_note_above_job_money \
+  "tst.t800m('806', '32') = 0 and tst.t800m('806') = 300000" & pids+=($!)
+race credit-then-void "$(credit 807 "tst.co_id('807', 'c9')" b6 40000) $(hold credit-then-void)" "$(void 807 b5)" ok 'already credited elsewhere' \
+  "tst.t800m('807', '32') = 10000" & pids+=($!)
+# a payment is voided while the job's note is credited to another job, and the other way round: the job's money never goes below nothing
+unpay() { own "$1" "update public.payments set status = 'voided', void_reason = 'x' where id = tst.t800_pay('$1');"; }
+race pay-void-then-credit "$(unpay 808) $(hold pay-void-then-credit)" "$(credit 808 "(tst.cn_of('808')).id" b3 50000)" ok credit_note_above_job_money \
+  "tst.t800m('808') = 0 and tst.t799n('808') = '(0,50000,open)'" & pids+=($!)
+race credit-then-pay-void "$(credit 809 "(tst.cn_of('809')).id" b3 50000) $(hold credit-then-pay-void)" "$(unpay 809)" ok payment_credited_elsewhere \
+  "tst.t800m('809') = 250000 and tst.t799n('809') = '(50000,0,closed)'" & pids+=($!)
+# «to the next invoice» waits for the note while another invoice comes: only the invoices it has locked are credited
+race auto-and-new-invoice "select 1 from public.credit_notes where job_id = tst.co_id('810', '31') for update; select tst.t800_inv('810', 'b4', '33', 'standalone', 20000); $(hold auto-and-new-invoice)" \
+  "$(own 810 "select public.credit_note_auto((tst.cn_of('810')).id, true);")" ok ok \
+  "tst.t799i(tst.co_id('810', 'b3')) = '(20000,20000,20000,0,paid,sent)' and tst.t799i(tst.co_id('810', 'b4')) = '(20000,0,0,20000,unpaid,sent)' and tst.t799n('810') = '(20000,30000,open)'" & pids+=($!)
+# T811 С6: the client signs while the office saves the company's card, its license and the client's name: it waits for nothing and sees nothing of what
+# is not saved yet; «never half» is the loop after the races
+card() { echo "update public.companies set name = '$1', license_number = '$1' where id = tst.co_id('896', '01'); update public.company_licenses set number = '$1' where id = tst.co_id('896', '24'); update public.customers set display_name = '$1' where id = tst.co_id('896', '21');"; }
+race sign-while-card-saved "$(card B) select tst.hold_through('sign-while-card-saved');" \
+  "set request.jwt.claim.sub = ''; set role anon; select public.portal_accept(repeat('9', 44) || '0896', tst.co_id('896', '53'), '{}', 'x', 'M1 1 L2 2', true);" ok ok \
+  "(select concat_ws('', c #>> '{company,name}', c #>> '{company,license}', c #>> '{company,licenses,0,number}', c ->> 'customer_name') = 'AAAA' from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signature_svg is not null) x)" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo 'T4841, T5118, T789, T790, T791, T798, T799 the races of a lead, its client, its visits and of a credit note: no deadlock ok'
+# …and with no pause at all: the three cards change together again and again while an estimate and a change order are signed
+# (read by two statements, half of the copies were of two moments)
+"${P[@]}" >/dev/null <<'SQL'
+-- the race above left «B» on three of the cards: all four alike first — on a busy machine a signature comes before the first card is saved
+update public.companies set name = 'A' where id = tst.co_id('896', '01');
+update public.company_licenses set number = 'A' where id = tst.co_id('896', '24');
+update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
+update public.jobs set title = 'A' where id = tst.co_id('896', '31');
+create procedure tst.t811_cards() language plpgsql as $$
+declare i int := 0; n text; t0 timestamptz := clock_timestamp();
+begin
+  while clock_timestamp() - t0 < interval '2.5 s' loop
+    i := i + 1; n := case when i % 2 = 0 then 'A' else 'B' end;
+    update public.companies set name = n where id = tst.co_id('896', '01');
+    update public.company_licenses set number = n where id = tst.co_id('896', '24');
+    update public.customers set display_name = n where id = tst.co_id('896', '21');
+    update public.jobs set title = n where id = tst.co_id('896', '31');
+    commit;
+  end loop;
+end $$;
+create procedure tst.t811_signs() language plpgsql as $$
+declare t0 timestamptz := clock_timestamp();
+begin
+  while clock_timestamp() - t0 < interval '2 s' loop
+    insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, signature_svg, esign_consent, channel)
+    values (tst.co_id('896', '01'), tst.co_id('896', '51'), tst.co_id('896', '52'), tst.co_id('896', '53'), 'approved', 't811', 'M1', true, 'portal');
+    insert into public.change_order_approvals (company_id, change_order_id, decision, signer_name, signature_svg, esign_consent, channel, amount_cents)
+    values (tst.co_id('896', '01'), tst.co_id('896', 'a1'), 'approved', 't811', 'M1', true, 'portal', 100);
+    commit;
+  end loop;
+end $$;
+SQL
+"${P[@]}" -c "call tst.t811_cards()" & cards=$!
+"${P[@]}" -c "call tst.t811_signs()"; wait "$cards"
+got="$("${P[@]}" -At -c "select count(*) filter (where c ->> 'customer_name' = 'A') > 5 and count(*) filter (where c ->> 'customer_name' = 'B') > 5
+    and bool_and(c #>> '{company,name}' = c ->> 'customer_name' and c #>> '{company,licenses,0,number}' = c ->> 'customer_name')
+  from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signer_name = 't811'
+        union all select signed_copy || jsonb_build_object('customer_name', signed_copy -> 'job_title') from public.change_order_approvals where change_order_id = tst.co_id('896', 'a1') and signer_name = 't811') x")"
+[[ "$got" == t ]] || { echo "FAILED: T811 С6 a signed copy of two moments of the cards (or the cards did not change)" >&2; exit 1; }
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"

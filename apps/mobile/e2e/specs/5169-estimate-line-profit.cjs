@@ -75,6 +75,11 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-price-none-attention"]'), null, { timeout: 3000 });
   h.expect((await count('[data-testid="est-cost-none-attention"]')) === 1, "the price typed: only the cost is asked for");
   h.expect((await places()) === was, `the first digit moves no field (${was} → ${await places()})`);
+  // … nor does the save that follows it by itself: the header's state changes its words («сохранено вчера» → «на телефоне»), not its height
+  // (#5381; red before: the state took a second line at 390 and every field went 7 down)
+  if (h.layout.width < 820) await p.waitForFunction(() => /на телефоне/.test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), null, { timeout: 5000 });
+  else await p.waitForFunction(() => (localStorage.getItem("octo.drafts.v1.demo") || "").length > 2, null, { timeout: 5000 });
+  h.expect((await places()) === was, `the save by itself moves no field (${was} → ${await places()})`);
   await p.keyboard.press("Enter");
   await focused("cost", "none");
   await input("cost", "none").fill("0");
@@ -124,7 +129,7 @@ exports.run = async (h) => {
   const cut = (sel) => p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).flatMap((e) => [e, ...e.querySelectorAll("*")]).filter((x) => x.scrollHeight > x.clientHeight + 2 && getComputedStyle(x).webkitLineClamp !== "none" || (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis")).map((x) => x.textContent), sel);
   const lost = await cut('[data-testid^="est-title-"], [data-testid^="est-times-"], [data-testid^="est-var-total-"]');
   h.expect(!lost.length, `nothing cut in the lines and the variants (${lost.join(" / ")})`);
-  h.expect(/дороже Good/.test(await flat("est-var-rec-b")), "the variant says how much dearer it is");
+  h.expect(/дороже Good/.test(await flat("est-var-gap-b")), "the variant says how much dearer it is");
   const star = await tid("est-var-rec-b").locator("svg").first().boundingBox();
   h.expect(star.width >= 11, `the star keeps its size (${star.width})`);
   await h.shot("long");

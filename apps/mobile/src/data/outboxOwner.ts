@@ -45,12 +45,32 @@ export type OwnedItem = OutboxItem & {
 export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
 
 /**
+ * #5387: a record of the queue that is no change any more: the cards of one the server refused, until the list of refused changes has them on
+ * the device (refusedHandover.ts). It is never sent, counted or shown as waiting.
+ * The second shape — the op itself with a capital in its kind («Payment.record»), when the device has no room for the card (`heldBack`)
+ */
+export const REFUSED_MODULE = "core.refused";
+export const isHeldBack = (o: Pick<OwnedItem, "op">): boolean => /^[A-Z]/.test(o?.op?.k ?? "");
+export const isRefused = (o: Pick<OwnedItem, "op">): boolean => isHeldBack(o) || (o?.op?.k === "module.op" && o.op.module === REFUSED_MODULE);
+
+/**
  * The ops the signed-in person sends: theirs in this company, in order. Ops of older versions carry no owner: they go
  * as before — once, from whoever signs in after the update (nothing tells whose they were; the risk is only on a phone
  * where the outbox stayed and the person changed). The «не отправлено» counts and «Отменить» see only these.
  */
 export const mineOf = (items: readonly OwnedItem[], who: Owner | null): OwnedItem[] =>
-  who ? items.filter((o) => !o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId)) : [];
+  who ? items.filter((o) => !isRefused(o) && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId))) : [];
+
+/** #5370: how many changes of `me` wait on this phone (every company; an old one without an owner too), from the stored text — for a screen
+ *  without the store. Not a list — 0: nothing true can be said */
+export function unsentKept(raw: string | null, me: string | null): number {
+  try {
+    const v = JSON.parse(raw ?? "[]") as OwnedItem[];
+    return Array.isArray(v) ? v.filter((o) => !isRefused(o) && (!o?.owner || o.owner.userId === me)).length : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export const sameOwner = (a: Owner | null, b: Owner | null) => !!a && !!b && a.userId === b.userId && a.companyId === b.companyId;
 
@@ -68,7 +88,7 @@ export function adoptLegacy(items: readonly OwnedItem[], who: Owner | null): rea
  * the companies the person is still in (#1633 A2: a removed one's ops do not hold the deletion; an op without owner counts)
  */
 const unsentItems = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): OwnedItem[] =>
-  userId ? items.filter((o) => !o.owner || (o.owner.userId === userId && (!inCompany || inCompany(o.owner.companyId)))) : [];
+  userId ? items.filter((o) => !isRefused(o) && (!o.owner || (o.owner.userId === userId && (!inCompany || inCompany(o.owner.companyId))))) : [];
 export const unsentOf = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): number =>
   unsentItems(items, userId, inCompany).length;
 /** #786 Ф-1б: of the same unsent ops, the photos (each once) — «из них фото: K» in the sign-out window */
@@ -98,8 +118,10 @@ export function forgetSharedOps(userId: string | null): void {
 }
 
 /** #5152: a sign-out that erases («Выйти и стереть»): the open store drops that person's refused changes made up to `until` (the moment
- *  they were counted for the question) — only them, the queue stays. Told before the device is filtered: not written back */
-type RejectedForget = (userId: string, until: number) => void;
+ *  they were counted for the question) — only them, the queue stays. Told before the device is filtered: not written back. true — a store is
+ *  open: the cards still in its queue (#5387) are its own to take out */
+/* #5387: `companies` — only of these (the person is no longer in them) */
+type RejectedForget = (userId: string, until: number, companies?: ReadonlySet<string>) => void;
 const rejectedListeners = new Set<RejectedForget>();
 export function onForgetRejected(cb: RejectedForget): () => void {
   rejectedListeners.add(cb);
@@ -107,8 +129,9 @@ export function onForgetRejected(cb: RejectedForget): () => void {
     rejectedListeners.delete(cb);
   };
 }
-export function forgetRejected(userId: string, until: number): void {
-  for (const cb of [...rejectedListeners]) cb(userId, until);
+export function forgetRejected(userId: string, until: number, companies?: ReadonlySet<string>): boolean {
+  for (const cb of [...rejectedListeners]) cb(userId, until, companies);
+  return rejectedListeners.size > 0;
 }
 
 /** the keys the account deletion resets in memory: the device keys except the outbox, which is filtered (othersOf) */
