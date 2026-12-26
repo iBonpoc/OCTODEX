@@ -43,7 +43,7 @@ describe("moneyOverview", () => {
     expect(o.owed).toEqual({ cents: 184000 + 96000 + 30000, n: 3, overdue: 1 });
   });
   it("«Сметы открыты» — the estimates in work; «ждут ответа» — the sent ones", () => {
-    expect(o.estimates).toEqual({ cents: 175000, n: 3, waiting: 2 });
+    expect(o.estimates).toEqual({ cents: 175000, n: 3, noSum: 0, waiting: 2 });
   });
   it("«Сегодня», «Расходы, нед.», «Задатки» on the company's day, week and month", () => {
     expect(o.today).toEqual({ cents: 44000, n: 2 });

@@ -348,7 +348,7 @@ export default function VisitScreen() {
     // stands in «⋯» too whenever it is not the main step — one tap from «⋯», never only inside the folded panel
     ...(office && canReschedule(v) && step?.testID !== "visit-main-reschedule" ? [{ key: "reschedule" as const, label: t("vw.reschedule"), icon: "calendar" as const, place: "edit" as const, testID: "visit-act-reschedule" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
-    ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
+    ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, ownAsk: true, testID: "visit-act-cancel" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "checklist") setEditingChecklist(true);

@@ -9,8 +9,8 @@ const old = { id: "i1", number: "INV-1", kind: "final", total: 100000, paid: 100
 const full = {
   ...old, sent_at: "2026-12-01T10:00:00Z", closed_at: "2026-12-09T10:00:00Z", credited: 20000,
   payments: [
-    { at: "2026-12-05T10:00:00Z", method: "check", method_label: null, receipt_number: "RCT-1", cents: 30000, refunded: 0, refunded_note: 0, refund_on_way: 0, demo: false },
-    { at: "2026-12-09T10:00:00Z", method: "other", method_label: " Binance ", receipt_number: null, cents: 40000, refunded: 10000, refunded_note: 10000, refund_on_way: 4000, demo: true },
+    { at: "2026-12-05T10:00:00Z", method: "check", method_label: null, receipt_number: "RCT-1", cents: 30000, refunded: 0, refunded_note: 0, refund_on_way: 0, refunds: [], demo: false },
+    { at: "2026-12-09T10:00:00Z", method: "other", method_label: " Binance ", receipt_number: null, cents: 40000, refunded: 10000, refunded_note: 10000, refund_on_way: 4000, refunds: [{ at: "2026-12-10T10:00:00Z", cents: 4000, on_way: true }], demo: true },
   ],
   credits: [{ at: "2026-12-07T10:00:00Z", cents: 20000 }],
 };
@@ -24,8 +24,8 @@ describe("unit:portalInvoiceMoney — #5205", () => {
     expect(m).toEqual({
       sentAt: full.sent_at, closedAt: full.closed_at, creditedCents: 20000, refundedNoteCents: 10000,
       payments: [
-        { at: "2026-12-05T10:00:00Z", method: "check", methodLabel: undefined, receiptNumber: "RCT-1", amountCents: 30000, refundedCents: 0, refundOnWayCents: 0, demo: false },
-        { at: "2026-12-09T10:00:00Z", method: "other", methodLabel: "Binance", receiptNumber: undefined, amountCents: 40000, refundedCents: 10000, refundOnWayCents: 4000, demo: true },
+        { at: "2026-12-05T10:00:00Z", method: "check", methodLabel: undefined, receiptNumber: "RCT-1", amountCents: 30000, refundedCents: 0, refundOnWayCents: 0, refunds: [], demo: false },
+        { at: "2026-12-09T10:00:00Z", method: "other", methodLabel: "Binance", receiptNumber: undefined, amountCents: 40000, refundedCents: 10000, refundOnWayCents: 4000, refunds: [{ at: "2026-12-10T10:00:00Z", cents: 4000, onWay: true }], demo: true },
       ],
       credits: [{ at: "2026-12-07T10:00:00Z", amountCents: 20000 }],
     });
@@ -40,6 +40,8 @@ describe("unit:portalInvoiceMoney — #5205", () => {
   it("a row that cannot be read: none of it, never a paper with a sum left out; the page stands", () => {
     for (const bad of [{ payments: [null] }, { payments: [{ ...full.payments[0], cents: "300" }] }, { payments: [{ ...full.payments[0], at: "?" }] }, { payments: [{ ...full.payments[0], cents: 10.5 }] }, { credits: "x" }, { credited: -1 }])
       expect(invoiceMoneyFromRaw({ ...full, ...bad })).toBeUndefined();
+    // the refunds' days: a bad list or an older server — none, the sums stand
+    for (const refunds of [undefined, [{ at: "?", cents: 1, on_way: false }], [null]]) expect(invoiceMoneyFromRaw({ ...full, payments: [{ ...full.payments[1], refunds }] })!.payments[0]).toMatchObject({ refundedCents: 10000, refunds: [] });
     // a day that is not one is no day — the sums stay
     expect(invoiceMoneyFromRaw({ ...full, closed_at: "?", sent_at: 5 as never })).toMatchObject({ closedAt: undefined, sentAt: undefined, creditedCents: 20000 });
     expect(page([full], { company_today: "today" }).companyToday).toBeUndefined();

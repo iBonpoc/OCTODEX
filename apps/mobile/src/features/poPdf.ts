@@ -5,6 +5,7 @@
  * prices are always printed (no «print prices» switch) — from who sees costs: a pack's price and the line's sum before tax, a line
  * without a price says «—» and «N items not priced» under the sums; Subtotal · Tax at the order's rate · Total — `poTotals` (engine).
  */
+import { shownNote } from "./purchaseOrders";
 import { orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import type { PortalData } from "@/cloud/portal";
 import type { DB, PurchaseOrder } from "@/data/types";
@@ -41,14 +42,13 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
   const where = pickup
     ? [t("po.pdf.pickup"), [esc(company.name || "—"), jobNo].filter(Boolean).join("<br>")]
     : [t("doc.po.jobDeliver"), [jobNo, o.deliverTo ? mapLink([o.deliverTo]) : "—"].filter(Boolean).join("<br>")];
-  const head = [t("po.pdf.qty"), t("po.pdf.item"), t("po.pdf.sku"), t("doc.po.pack"), ...(prices ? [t("po.pdf.price"), t("po.pdf.amount")] : []), t("doc.po.received")];
-  const cols = ["q", "it", "sku", "", ...(prices ? ["p", "a"] : []), "rc"];
+  const head = [t("po.pdf.qty"), t("po.pdf.item"), t("po.pdf.sku"), ...(prices ? [t("po.pdf.price"), t("po.pdf.amount")] : []), t("doc.po.received")];
+  const cols = ["q", "it", "sku", ...(prices ? ["p", "a"] : []), "rc"];
   const rows: SheetRow[] = o.lines.map((l) => ({
     cells: [
       `<b>${esc(l.qty)}</b> ${esc(l.unit)}`,
-      `${esc(l.name)}${l.note ? `<div class="d">${esc(l.note)}</div>` : ""}`,
+      `${esc(l.name)}${shownNote(l.note) ? `<div class="d">${esc(shownNote(l.note))}</div>` : ""}`,
       esc(l.supplierSku ?? ""),
-      l.checkPack ? `<span class="s">${esc(t("doc.po.checkPack"))}</span>` : "",
       ...(prices ? (l.costCents !== undefined ? [docMoney(l.costCents), docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))] : ["—", "—"]) : []),
       `<span class="box"></span>`,
     ],
@@ -58,7 +58,7 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
   const unpriced = sums && sums.unpriced > 0 ? `<div class="s">${esc(t("po.tax.pdfUnpriced", { n: sums.unpriced }))}</div>` : "";
   const items = block(
     t("doc.po.items", { n: o.lines.length }),
-    sheetTable({ cols, head, rows, num: 0, numCols: prices ? [0, 4, 5] : [0], cls: prices ? "flush po priced" : "flush po" }) + (sums
+    sheetTable({ cols, head, rows, num: 0, numCols: prices ? [0, 3, 4] : [0], cls: prices ? "flush po priced" : "flush po" }) + (sums
         ? sumsList(
             [
               { label: t("po.tax.subtotal"), value: docMoney(sums.subtotalCents) },

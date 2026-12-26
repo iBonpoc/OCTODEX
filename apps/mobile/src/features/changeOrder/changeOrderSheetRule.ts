@@ -76,6 +76,8 @@ export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean, remove =
   taxable: true,
   ...(l.optional ? { isOptional: true, selected: !!l.selected } : {}),
   ...(costsVisible && l.unitCostCents !== undefined ? { unitCostCents: l.unitCostCents } : {}),
+  // #5318: what the job needs more of, or less
+  ...(l.catalogItemId ? { item: { id: l.catalogItemId, unit: l.unit, ...(remove ? { out: true as const } : {}) } } : {}),
 });
 
 /** the sheet may add: at least one line, each with a name and a quantity above zero */

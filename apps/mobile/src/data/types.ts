@@ -1,5 +1,6 @@
 import type { DocAttachPage } from "@/features/docPages";
 import type { CustomOption, CustomSettings, LineGroup } from "@octo/estimating-engine";
+import type { PortalData } from "@/cloud/portal";
 
 /**
  * Local domain types (subset of docs/04-domain-model.md v0.3.1).
@@ -714,6 +715,17 @@ export interface EstimateDoc {
   pages?: DocAttachPage[];
 }
 
+/** #5384: the head of a document as it was when the client signed it — kept by the server in the signature's record (`signed_copy`), never
+ *  written here. Its PDF prints this, not today's cards. No logo and no phone or mail of the client: those are of today */
+export interface SignedHead {
+  number?: string;
+  title?: string;
+  clientName?: string;
+  company: PortalData["company"];
+  property: PortalData["property"];
+  lang: PortalData["lang"];
+}
+
 /** What the client chose and signed (on site or on the client page). */
 export interface EstimateApproval {
   optionId: string;
@@ -732,6 +744,8 @@ export interface EstimateApproval {
   invoiceId?: ID;
   /** on site: the employee whose device the client signed on (signature record, security-check 05.11) */
   deviceUserId?: ID;
+  /** #5384: absent — signed before it was kept, or the signature has not reached the server: the PDF is of today's cards */
+  signedHead?: SignedHead;
 }
 
 /* ---------- Company signature on the contract (docs/specs/07 §2.2 А, §3, wave E2a) ---------- */
@@ -916,7 +930,7 @@ export interface PurchaseOrderLine {
   /** a module's words (colour, width) */
   note?: string;
   /** the quantity in the item's own unit (from the job), decimal text */
-  bomQty?: string;
+  bomQty?: string; // #5318: what was to be ordered when the line was counted, in the item's unit; absent — added by hand
   /** packs of the purchase unit to buy, decimal text */
   qty: string;
   unit: string;
@@ -929,6 +943,8 @@ export interface PurchaseOrderLine {
   variant?: { attr: string; value: string };
   /** #5318: the item's unit in one pack WHEN ORDERED (the price list may change after); absent — not known («check the pack», an older line) */
   packSize?: string;
+  /** #5318: the item's own unit WHEN ORDERED: the item counted in «ft» now says nothing about 2 boxes of 50 «pc»; absent — not known */
+  itemUnit?: string;
 }
 /**
  * #5318 (spec 90 §4.1): what a person decided about a material of a job. One per job + item + variant — `id` is that key
@@ -943,8 +959,17 @@ export interface JobMaterial {
   ownQty: string;
   /** «do not order» */
   skipped: boolean;
+  /** #5318: «do not order» said when some was ordered already: only so much of it (the item's unit) is not to be ordered; absent — nothing */
+  skipQty?: string;
   /** how much the job needed when it was decided */
   needSeen: string;
+  /** #5318 PR 90-3: the answer about the earlier orders whose lines do not say how much they are of: `qty` of this material (the item's unit)
+   *  is in them, all together; "0" — do not count them. Holds while those lines and their quantities are the same (`basis` —
+   *  jobMaterialRecord.ts answerBasis); absent — not answered */
+  ordered?: { qty: string; basis: string };
+  /** #5318: an approved change order and the drawing say two numbers of it (jobNeedChanges.ts NeedTwo): the two, and which one a person chose.
+   *  Holds while both are the same */
+  pick?: { order: string; measured: string; by: "order" | "measured" };
 }
 export interface PurchaseOrder {
   id: ID;
@@ -1227,6 +1252,9 @@ export interface ChangeOrderLine {
   clientVisible?: boolean;
   /** only who sees costs (the server keeps it in change_order_line_costs, never in the document) */
   unitCostCents?: number;
+  /** #5318: the price-list item it is of and the unit its quantity is in — the job needs that much more of it (jobNeedChanges.ts); `out` —
+   *  taken out of the job. Never on the client's page (it gets the printed keys only) */
+  item?: { id: ID; unit: string; out?: true };
 }
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
 
@@ -1260,6 +1288,8 @@ export interface CreditNote {
   status: CreditNoteStatus;
   createdAt: string;
 }
+/** #5205: one refund off a payment; `method` — how it went back (public.refunds.method), absent when it was not written down */
+export type RefundDay = { at: string; cents: number; onWay: boolean; method?: PaymentMethod };
 /** #5161: one refund of a credit note (public.refunds, pending or succeeded); `sent` — the payment it goes back by was taken by Stripe */
 export interface CreditRefund {
   id: ID;
@@ -1300,6 +1330,8 @@ export interface ChangeOrder {
   signed?: boolean;
   /** where that signature was made: at the job (on_site) or on the client's page (portal, the demo) */
   signedVia?: "on_site" | "portal";
+  /** #5384: absent — not signed by the client, or before it was kept: the PDF is of today's cards */
+  signedHead?: SignedHead;
   approvedAt?: string;
   /** declined (by the client on /p/ or by the office on the client's word; #3131 В2) — when and why, as the server keeps it */
   declinedAt?: string;
@@ -1342,6 +1374,10 @@ export interface Payment {
   feeCents?: number;
   /** refunds on their way that are not in refundedCents yet (as app.refund_available): not refundable twice (spec 35 §4г) */
   refundPendingCents?: number;
+  /** #5205: of refundedCents — Stripe took it, the bank has not settled it (the client's page says the same: refund_on_way) */
+  refundOnWayCents?: number;
+  /** #5205: the refunds off this payment by their day, oldest first; one made before they had rows of their own is not here. For the paper */
+  refunds?: RefundDay[];
   /** #5406: the bank holds the money (open) or took it back (lost; payments.dispute_status): it is not refunded and pays nothing else */
   disputed?: "open" | "lost";
   /** a refund of it is still «pending», or went less than 30 days ago (the bank may send it back): an advance is not applied
@@ -1563,6 +1599,9 @@ export interface DB {
   pendingPayments?: PendingPayment[];
   /** the clients' advances (payments without an invoice, spec 35 §4г) — filled by the cloud load; absent in old saved data */
   advances?: Advance[];
+  /** #5205: payments of invoices given back in full (amountCents 0, refundedCents — all of it) — for the invoice's paper only («came, went
+   *  back»), never in `payments` and never in a sum; filled by the cloud load, absent in old saved data */
+  refundedPayments?: Payment[];
   /** employees' saved signatures (wave E2a); absent in old saved data */
   memberSignatures?: MemberSignature[];
   /** spec 33 П21: each add-on module's own data by module key (its shape is the module's: ModuleDef.load reads it,

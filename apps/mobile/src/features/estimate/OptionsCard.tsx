@@ -74,7 +74,7 @@ export function OptionsCard(p: {
   const items: MenuItem<MoreKey>[] = [
     { key: "recommend", label: t(of.recommended ? "est.var.recommendOff" : "est.var.recommend", { name: of.name }), icon: "star", selected: !!of.recommended, testID: "est-var-act-recommend" },
     { key: "rename", label: t("est.var.rename", { name: of.name }), icon: "pencil", testID: "est-var-act-rename" },
-    { key: "delete", label: t("est.var.delete", { name: of.name }), icon: "trash", destructive: true, testID: "est-var-act-delete" },
+    { key: "delete", label: t("est.var.delete", { name: of.name }), icon: "trash", destructive: true, undoable: true, testID: "est-var-act-delete" },
   ];
   const onMore = (k: MoreKey) => {
     // never another option: its own is gone (deleted meanwhile) — nothing is done

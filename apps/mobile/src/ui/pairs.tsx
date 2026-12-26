@@ -6,7 +6,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Menu, type MenuItem } from "./overlays";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
-import { buttonPairLayout, fieldRowLayout, pairOrder, pairShell, pairLabels } from "./pairLayout";
+import { buttonPairLayout, fieldRowLayout, keptPairLayout, pairOrder, pairShell, pairLabels } from "./pairLayout";
 import { RowView } from "./surfaces";
 import { useFontScale } from "./fontScale";
 
@@ -23,13 +23,16 @@ const isMain = (b: ButtonProps) => b.variant === undefined || b.variant === "pri
  * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then at the end of the second's row). One button
  * (no `second`) — the whole width. The screen does not choose: the rule is here.
  */
-export function ButtonPair({ main, second, icon, equal = false, fill = false, layoutLabels, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+export function ButtonPair({ main, second, icon, equal = false, fill = false, layoutLabels, keepRow = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
   /** the whole width on any width — halves (or the column when the labels do not fit them), never «by words» from 560 (DS §12.13.0
    *  п.4 «парой во всю ширину», #4020: the object's summary) */
   fill?: boolean;
   /** more labels the pair is laid out by (halves or a column), as if they stood in it: a pair whose second changes with the place
    *  (the estimate's «Подписать здесь» → «Смета» on «Подпись на месте», #4015 PR 5) keeps one layout, so nothing under it moves */
   layoutLabels?: string[];
+  /** #5372 (founder 25.12, DS §7.3): never a column, both one height — `keptPairLayout`. Where the words do not fit a half: two
+   *  lines, no icons, nothing cut down to 320. For the signed document's buttons */
+  keepRow?: boolean;
   /** two equal ones, no preferred (two «secondary», an outline main): the reading order stays (pairOrder, DS §7.4). Said by the place,
    *  not guessed from the variants (#3780, code-review #3666: a NowCard with an outline main would flip) */
   equal?: boolean;
@@ -39,7 +42,13 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   // the round icon takes its 40 and a gap out of the row first
   const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
   const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
-  const how = buttonPairLayout(pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels), w ? w - reserve : w, { fill });
+  const labels = pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels);
+  const room = w ? w - reserve : w;
+  const kept = keepRow && second ? keptPairLayout(labels, room) : null;
+  const how = kept ? (kept === "wrap" ? "row" : kept) : buttonPairLayout(labels, room, { fill });
+  // keepRow in halves: both buttons take the row's height; wrapped — the words need the whole half: no icons, the small side padding
+  const stretch = !!kept && how === "row";
+  const half = stretch ? { size: "bar" as const, grow: true, style: { flexGrow: 1, ...(kept === "wrap" ? { paddingHorizontal: space[2] } : null) }, ...(kept === "wrap" ? { icon: undefined } : null) } : null;
   // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
   const box = useRef<ComponentRef<typeof View>>(null);
   useLayoutEffect(() => {
@@ -67,18 +76,18 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   const halves = {
     main: (
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button size={big ? "bar" : undefined} {...main} full />
+        <Button size={big ? "bar" : undefined} {...main} {...half} full />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} full />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} {...half} full />
       </View>
     ) : null,
   };
   return (
     // #3151: not shown, not pressable and hidden from VoiceOver/TalkBack until measured (pairShell) — the layout may jump to «words» right after the first measure
-    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity, ...(fill && how !== "column" ? { minHeight: component.mainBar } : null) }}>
+    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" || stretch ? "stretch" : "center", gap: space[2], opacity: shell.opacity, ...(fill && how !== "column" ? { minHeight: component.mainBar } : null) }}>
       {how === "words" ? (
         <>
           {mainFirst ? byWords.main : byWords.second}

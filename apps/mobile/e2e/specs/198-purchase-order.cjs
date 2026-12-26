@@ -30,22 +30,26 @@ exports.run = async (h) => {
   await objSection(p, "job-screen", "money"); // DS: the orders are a section of the job
   await p.getByTestId("job-orders").locator("visible=true").first().waitFor({ timeout: 5000 });
   await tap("job-orders-make");
+  await p.waitForURL(/\/job\/plan/, { timeout: 5000 });
+  await p.getByTestId("mat-make").locator("visible=true").first().click();
+  await p.getByTestId("mat-open-draft").locator("visible=true").first().click();
   await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
   let db = await dbWhen((d) => (d.purchaseOrders ?? []).some((o) => o.jobId === "j2"));
   const ord = db.purchaseOrders.find((o) => o.jobId === "j2");
   h.expect(ord.status === "draft" && ord.supplierId === "sup-hd", "a draft for the job's supplier");
   const br = ord.lines.find((l) => l.catalogItemId === "cat-bracket");
-  h.expect(br && br.qty === "12" && br.checkPack === true && ord.lines.some((l) => l.catalogItemId === "cat-led"), "the job's materials, in purchase units, «check the pack size»");
-  h.expect(/проверьте упаковку/.test(await p.getByTestId("po-line-0").locator("visible=true").first().innerText()) ||
-    /проверьте упаковку/.test(await p.getByTestId("po-line-1").locator("visible=true").first().innerText()), "the line says «проверьте упаковку»");
+  h.expect(br && br.qty === "12" && br.checkPack === true && ord.lines.some((l) => l.catalogItemId === "cat-led"), "the job's materials, in purchase units, the line keeps that the pack size is not known");
+  // #5318: our own gap is not a word on a line; it is said only where it can be set right (a pack of no known size makes the number wrong)
+  h.expect(!/проверьте упаковку/.test(await p.locator("body").innerText()), "no «проверьте упаковку» without a way to set it right"); // i18n-old: ok
   await h.shot("draft");
   // a second tap opens the same draft, no double
   await h.go("/job/j2");
   await objSection(p, "job-screen", "money"); // DS: the orders are a section of the job
   await tap("job-orders-make");
+  await p.getByTestId("mat-open-draft").locator("visible=true").first().click();
   await p.waitForURL(new RegExp(`/purchase-order/${ord.id}`), { timeout: 5000 });
   db = await h.db();
-  h.expect(db.purchaseOrders.filter((o) => o.jobId === "j2").length === 1, "a second «Заказ поставщику» opens the same draft");
+  h.expect(db.purchaseOrders.filter((o) => o.jobId === "j2").length === 1, "a second «+ Заказ» leads to the same draft");
 
   // add an item, change a quantity, send
   await tap("po-add");

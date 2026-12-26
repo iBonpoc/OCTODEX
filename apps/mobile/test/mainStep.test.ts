@@ -39,7 +39,8 @@ describe("mainStepLayout", () => {
   });
   it("#3348: the editor's `save` cannot be disabled (DS §11 п.3 — the main button of a form is always active)", () => {
     const s = readFileSync(join(__dirname, "..", "src", "ui", "templates", "EditorScreen.tsx"), "utf8");
-    expect(s).toMatch(/save: Omit<MainAction, "disabled">/);
+    // #5318: a screen may have no step at all (`save?`), but a step it has is never disabled
+    expect(s).toMatch(/save\??: Omit<MainAction, "disabled">/);
   });
 });
 

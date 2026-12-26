@@ -170,6 +170,8 @@ export interface SharedTabs<T> {
   pull: () => void;
   /** true — on the device (or nothing of it owed now); false — the device refused the write (full) */
   commit: (v: T) => Promise<boolean>;
+  /** #5318: what waits is written now; settled once the last write is over. false — the device refused it */
+  landed: () => Promise<boolean>;
 }
 
 /** the hook's state; `forgotten` — reset by a wipe, or a cache started empty after a failed read (#926): not written until the next real change; `readError` — the device
@@ -857,6 +859,10 @@ export function usePersistentState<T>(
   /** #4367 (`shared`): the window that sends — under the lock across windows — reads the device first and writes its
    *  record before it lets the lock go (the next window must find the ops sent here gone) */
   const tabs = useRef<SharedTabs<T>>({
+    landed: () => {
+      writer.current!.flush();
+      return writer.current!.idle();
+    },
     pull: () => {
       if (mergesRef.current) takeTheirs(keyRef.current);
     },
