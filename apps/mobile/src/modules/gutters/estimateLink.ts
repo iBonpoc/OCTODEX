@@ -21,6 +21,7 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
+import { ownCatalog } from "./prices/makeMissing";
 import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
@@ -226,7 +227,7 @@ export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "cat
   let out = new Map<string, ModuleLine & { source: LineSource }>();
   if (d.runs.length) {
     const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
-    const lines = linesFromParts(parts, catalog, () => "", () => "", undefined, measurementId);
+    const lines = linesFromParts(parts, ownCatalog(catalog, settings), () => "", () => "", undefined, measurementId);
     out = new Map(lines.filter((l): l is ModuleLine & { source: LineSource } => !!l.source && typeof l.source.key === "string").map((l) => [l.source.key, l]));
   }
   memo.byM.set(measurementId, out);
@@ -248,7 +249,9 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   const moved = (was ?? []).join() !== (n.source.open ?? []).join();
   // a price typed by hand stays; only what it waits for is said anew
   if (l.unitPriceCents !== s.priceCents || (s as LineSource).by?.p === l.unitPriceCents) return moved ? ({ ...l, source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } as typeof l) : null;
-  if (n.unitPriceCents === l.unitPriceCents && !moved) return null;
+  // #5428: an older line on an example price keeps it while the item is still an example; the company's since — its mark goes
+  if ((s as LineSource).testPrice && n.source.noPrice) return null;
+  if (n.unitPriceCents === l.unitPriceCents && !moved && !(s as LineSource).testPrice) return null;
   // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
   const out = {
     ...l,
@@ -560,7 +563,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const row = { ...ownFields(was), status: "ready" as const };
   const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
-  const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
+  const lines = linesFromParts(x.parts, ownCatalog(x.catalog, db.company?.modules?.gutters?.settings), x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
   const recounted: Recounted[] = [];
   // #5154: a NEW estimate takes the company's sales tax (a tax-exempt client — none); one already saved without a document (an old
   // quick estimate) comes here too and gets no tax it did not have

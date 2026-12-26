@@ -46,9 +46,9 @@ exports.run = async (h) => {
   await tid("gpr-samples").waitFor({ timeout: 8000 });
   // #4178: the founder's list gives most materials a real cost — this check is of SAMPLE prices: the made materials are samples again
   // (as before the list), the flow below is the same
-  await waitDb((db) => (db.catalog || []).some((c) => c.placeholder === false && c.attributes && c.attributes.part === "gutter"), "the made items are stored");
+  await waitDb((db) => (db.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter"), "the made items are stored");
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
-  raw.db.catalog = raw.db.catalog.map((c) => (c.kind === "material" && c.attributes && c.attributes.part && c.placeholder === false ? { ...c, placeholder: true, priceCents: 1000, costCents: 1000 } : c));
+  raw.db.catalog = raw.db.catalog.map((c) => (c.kind === "material" && c.attributes && c.attributes.part ? { ...c, placeholder: true, priceCents: 1000, costCents: 1000 } : c));
   await h.seed("octo.db.v5", raw);
   await h.go("/module/gutters/prices");
   await tid("gpr-screen").waitFor({ timeout: 5000 });

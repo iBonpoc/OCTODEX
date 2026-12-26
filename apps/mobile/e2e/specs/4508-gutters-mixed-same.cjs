@@ -31,6 +31,11 @@ exports.run = async (h) => {
   await tid("gpr-screen").waitFor({ timeout: 8000 });
   await tid("gpr-missing-n-action").getByRole("button").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).filter((x) => x.attributes && x.attributes.part === "gutter").length > 0, KEY, { timeout: 8000 });
+  // #5428: the company has written these prices — a made item is only an example until then
+  await h.go("/today");
+  const own = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  own.db.catalog = own.db.catalog.map((x) => (x.attributes && x.attributes.part ? { ...x, placeholder: false } : x));
+  await h.seed(KEY, own);
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   st.db.moduleData = st.db.moduleData || {};
   const g = st.db.moduleData.gutters || { measurements: [], elements: [] };

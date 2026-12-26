@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
+import { syncPriced, type Asked } from "@/features/checkPrices";
+import { priceLine, usePriceWay } from "@/features/usePriceWay";
 import { router, type Href, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
-import { canCopyRejectedEstimate, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
+import { canCopyRejectedEstimate, canEditCatalog, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
@@ -80,8 +82,8 @@ import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
-import { openIds } from "@/features/estimate/noPrice";
-import { estimateNotes } from "@/modules/registry";
+import { estimateNoPrice, openIds } from "@/features/estimate/noPrice";
+import { estimateNotes, examplePriceOf } from "@/modules/registry";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
@@ -121,7 +123,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const params = useLocalSearchParams<Params>();
   const store = useStore();
   const { db } = store;
-  const { t, money, time, day } = useI18n();
+  // #5428: an example price a module wrote is no price on a line
+  const isExample = (x: CatalogItem) => examplePriceOf(db.company, x);
+  const { t, tn, money, time, day } = useI18n();
   const toast = useToast();
   const existing = params.id ? db.estimates.find((e) => e.id === params.id) : undefined;
   // a new estimate opened from the same place as an unfinished one: it goes on (#760, audit Q-01)
@@ -178,7 +182,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // §12 №10: the builder edits a template's lines (no client; «Сохранить шаблон») — the director and the office only
   // fixed when the screen opens: a template archived meanwhile (a sync) must not turn this into a new estimate (security check №2)
   const [tplEdit] = useState(() => (!existing && !given && params.editTemplate && canEditEstimateTemplates(store.role) ? templates.find((x) => x.id === params.editTemplate) : undefined));
-  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices, companyTax(db.company)) : null));
+  const [fromTpl] = useState(() => (given ? fromTemplate(given.doc, db.catalog, given.costs ?? {}, keep, !!given.module, given.hiddenPrices, companyTax(db.company), isExample) : null));
   const [templateId, setTemplateId] = useState<string | undefined>(draft ? draft.templateId : given?.id);
   const [checkPrice, setCheckPrice] = useState<string[]>(draft?.checkPrice ?? fromTpl?.checkPrice ?? []);
   // lines that were hidden and came priced (a template line took the catalog price): shown to the client again — the mark stays until the row is opened
@@ -271,6 +275,21 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   // #2887: back from «Новый клиент» opened in the client sheet — the client made for THIS estimate is its client at once
   const focused = useIsFocused();
+  // #5428: back from «Проверьте цены» — the lines it was opened for take their items' prices (and give them back on «Вернуть»)
+  const priceAsked = useRef<Asked>(new Map());
+  const wayOf = usePriceWay();
+  useEffect(() => {
+    if (!focused || !priceAsked.current.size) return;
+    setDoc((d) => {
+      let any = false;
+      const options = d.options.map((o) => {
+        const lines = syncPriced(o.lines, priceAsked.current, db.catalog, priceLine(db));
+        any = any || !!lines;
+        return lines ? { ...o, lines } : o;
+      });
+      return any ? { ...d, options } : d;
+    });
+  }, [focused, db.catalog]);
   useEffect(() => {
     if (!focused) return;
     const made = takeNewClient(handoffKey(estimateId));
@@ -339,7 +358,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // typed before stay (DS §8.13 «набранное не теряется»; code review: the empty editor replaced them)
     if (x && (inEditor || hasContent(doc))) return void addTemplate(x, hasContent(doc));
     if (x) {
-      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices, companyTax(db.company));
+      const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices, companyTax(db.company), isExample);
       const ci = Math.max(0, r.doc.options.findIndex((o) => o.recommended));
       // the estimate's Terms stay: a template never carries them (spec 40 §7)
       setDoc(doc.terms !== undefined ? { ...r.doc, terms: doc.terms } : r.doc);
@@ -606,7 +625,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (picker === null || (typeof picker === "object" && "replace" in picker)) return;
     const addTo = typeof picker === "object" && "addTo" in picker ? picker.addTo : undefined;
     const items = keys.map((k) => db.catalog.find((x) => x.id === k)).filter((x): x is NonNullable<typeof x> => !!x);
-    const groups = items.map((it) => linesFromCatalog(it, db.catalog).map((l) => (addTo ? { ...l, sectionId: addTo } : l)));
+    const groups = items.map((it) => linesFromCatalog(it, db.catalog, "1", isExample).map((l) => (addTo ? { ...l, sectionId: addTo } : l)));
     const made = groups.flat();
     setPicker(null);
     if (!made.length) return;
@@ -625,7 +644,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (!it || picker === null) return;
     const target = typeof picker === "object" && "replace" in picker ? picker.replace : null;
     const addTo = typeof picker === "object" && "addTo" in picker ? picker.addTo : undefined;
-    const made = linesFromCatalog(it, db.catalog).map((l) => (addTo ? { ...l, sectionId: addTo } : l));
+    const made = linesFromCatalog(it, db.catalog, "1", isExample).map((l) => (addTo ? { ...l, sectionId: addTo } : l));
     setPicker(null);
     if (target) {
       const old = option.lines.find((x) => x.id === target);
@@ -931,7 +950,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
    * number; «Добавлено позиций: N · Вернуть» takes out only what came (the edits since stay); «Кол-во» of the first that came
    */
   const addTemplate = (x: EstimateTemplate, typed: boolean) => {
-    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices, companyTax(db.company));
+    const r = fromTemplate(x.doc, db.catalog, x.costs ?? {}, keep, !!x.module, x.hiddenPrices, companyTax(db.company), isExample);
     const a = appendTemplate(doc, r.doc, cur);
     const before = doc.options.length;
     setDoc(a.doc);
@@ -1019,6 +1038,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // both at once — «Нет цены: 1 · себестоимости: 2», one line on a phone; the screen reader hears both whole
   const problemSaid = [...(problems.noPrice.length ? [t("est5146.noPrice", { n: problems.noPrice.length })] : []), ...(problems.noCost.length ? [t("est5146.noCost", { n: problems.noCost.length })] : [])];
   const problemFacts = problemSaid.length > 1 ? [problemSaid[0]!, t("est5146.noCostAfter", { n: problems.noCost.length })] : problemSaid;
+  // #5428: lines with no price yet — «Вписать цены» (the one screen), and the prices come back to the lines
+  const way = !tplEdit ? wayOf(doc.options.flatMap((o) => o.lines), new Set(problems.noPrice.map((x) => x.lineId))) : undefined;
+  const openCheck = () => {
+    if (!way) return;
+    priceAsked.current = way.asked;
+    router.push(way.href as Href);
+  };
   // #5314 (rule 33): something is not chosen — the way to choose stands here, in place of the prices: the estimate is saved as it is, then the
   // module's window; chosen — the draft is counted again and its card opens
   const hold = existing && !signed && !clientScreen && !tplEdit && openIds(doc).size ? estimateNotes(db, existing).find((n) => n.hold)?.hold : undefined;
@@ -1033,7 +1059,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         wordsInMenu
         title={problemSaid.join(" · ")}
         facts={problemFacts}
-        action={{ label: t(problems.noPrice.length ? "est.np.action" : "est5146.setCost"), onPress: () => goProblem() }}
+        action={{ label: t(problems.noPrice.length ? (way ? "checkPrices.open" : "est.np.action") : "est5146.setCost"), onPress: () => (way ? openCheck() : goProblem()) }}
       />
     ) : null;
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
@@ -1518,7 +1544,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         <T v="body" w="semibold" tabular>{hintText}</T>
       </View>
     ) : null;
-  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
+  // #5428: an honest total — the lines with no price are not in it, and it says how many
+  const without = noSum ? 0 : estimateNoPrice(doc, option.id).noPrice;
+  const withoutText = without ? tn("est.np.part", without) : undefined;
+  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: [withoutText, totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined].filter(Boolean).join(" · ") || undefined, testID: "est-bar-total" };
   // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
@@ -1947,6 +1976,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     {noSum ? t("est.open.sum") : docMoney(totals.total)}
                   </T>
                 </RowView>
+                {withoutText ? <View testID="est-total-without" style={{ alignItems: "flex-end" }}><T v="caption" tone="mut">{withoutText}</T></View> : null}
               </View>
             )}
             <ModeRow

@@ -31,14 +31,14 @@ exports.run = async (h) => {
   await tid("gpr-missing-n-action").getByRole("button").click();
   // #4364: the labour has no supplier's price — its samples are the banner now
   await tid("gpr-samples").waitFor({ timeout: 8000 });
-  await waitDb((db) => (db.catalog || []).some((c) => c.placeholder === false && c.attributes && c.attributes.part === "gutter"), "the made items are stored");
+  await waitDb((db) => (db.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter"), "the made items are stored");
 
   // as a company made before the list: every made material a sample again, the end caps priced by the company
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   raw.db.catalog = raw.db.catalog.map((c) => {
     if (!(c.kind === "material" && c.attributes && c.attributes.part)) return c;
     if (c.attributes.part === "end_cap") return { ...c, placeholder: false, priceCents: 777, costCents: 777 };
-    return c.placeholder === false ? { ...c, placeholder: true, priceCents: 1000, costCents: 1000, markupBps: 1500 } : c;
+    return { ...c, placeholder: true, priceCents: 1000, costCents: 1000, markupBps: 1500 };
   });
   await h.seed(KEY, raw);
   await h.go("/module/gutters/prices");

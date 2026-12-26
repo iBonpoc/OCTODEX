@@ -28,6 +28,8 @@ export const HELP = {
   money: { body: "help.money", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   catalog: { body: "cat.help", tech: "c5280.tech.catalog", to: { href: "/company/documents", label: "helpscr.to.markup" } },
   purchaseOrders: { body: "po.help", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  // #5428: «Проверьте цены»
+  checkPrices: { body: "checkPrices.help", tech: "checkPrices.helpTech", to: { href: "/catalog", label: "helpscr.to.catalog" } },
   suppliers: { body: "sup.help", to: { href: "/catalog", label: "helpscr.to.catalog" } },
   reports: { body: "rpt.help", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   company: { body: "co.help", to: { href: "/company/profile", label: "helpscr.to.companyProfile" } },
@@ -148,6 +150,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "company/modules.tsx": { ids: ["modules"] },
   "company/modules/[key].tsx": { ids: ["module"] },
   "catalog/[id].tsx": { ids: ["catalogItem"] },
+  "catalog/edit.tsx": { ids: ["checkPrices"], at: ["src/features/CheckPricesScreen.tsx"] },
   "client/files/[id].tsx": { ids: ["clientFiles"] },
   "client/import.tsx": { ids: ["clientImport"] },
   "client/imports.tsx": { ids: ["clientImports"] },

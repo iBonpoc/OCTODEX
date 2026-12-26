@@ -10,6 +10,7 @@
  * - a tech (read only): the «read only» banner, and no card marked «test price».
  * Finds things by testID; waits on what it checks.
  */
+const { sheetGone } = require("../sheet.cjs");
 const { enableGutters } = require("../gutters.cjs");
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
 exports.moduleDemo = "off";
@@ -68,6 +69,10 @@ exports.run = async (h) => {
   await first.click();
   await tid("gpr-bind-make").getByRole("button").click();
   await tid(`gpr-test-${key}`).waitFor({ timeout: 8000 });
+  // #2155: its «Цена» opens by itself — closed here, so the press below does not land on the sheet
+  await tid("qp-sheet").waitFor({ timeout: 8000 });
+  await tid("sheet-close").click();
+  await sheetGone(p);
   h.expect(/в прайсе/.test(await tid(`gpr-test-${key}`).innerText()) && !/тестовая цена/.test(await tid(`gpr-test-${key}`).innerText()), "a made row: «в прайсе», no «test price» mark"); // i18n-old: ok — the old mark must be gone
   await tid("gpr-missing-n").waitFor({ timeout: 5000 });
 
@@ -75,7 +80,7 @@ exports.run = async (h) => {
   await tid("gpr-missing-n-action").getByRole("button").click();
   await tid("gpr-samples").waitFor({ timeout: 8000 });
   h.expect((await banners()) === 1, `one state banner after «Создать» (${await banners()})`);
-  h.expect(/цена-образец/.test(await tid("gpr-samples").innerText()), "the banner: the sample prices to set");
+  h.expect(/Впишите цены: осталось \d+/.test(await tid("gpr-samples").innerText()), "the banner: the prices to write");
   // no card and no banner names a «test price» (#1873)
   h.expect(!/тестов\S* цен/i.test(await text()), "no «test price» anywhere on the screen"); // i18n-old: ok — the old words must be gone
   await h.shot("prices-made");

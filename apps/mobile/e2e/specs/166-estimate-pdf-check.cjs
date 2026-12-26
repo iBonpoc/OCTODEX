@@ -34,7 +34,8 @@ exports.run = async (h) => {
     };
     const tp = () => line("l-tp", "Gutter 5in K", { unitPriceCents: 700, source: src({ testPrice: true, priceCents: 700 }) });
     make("e-e2e-166a", "EST-1661", "draft", [line("l-own", "Own line", {}), line("l-np", "Downspout 3x4", { unitPriceCents: 0, source: src({ noPrice: true }) }), tp()]);
-    make("e-e2e-166b", "EST-1662", "draft", [line("l-own", "Own line", {}), tp()]);
+    make("e-e2e-166b", "EST-1662", "draft", [line("l-own", "Own line", {}), line("l-g", "Gutter 5in K", { source: src({ gone: true }) })]);
+    make("e-e2e-166e", "EST-1665", "draft", [line("l-own", "Own line", {}), tp()]);
     make("e-e2e-166d", "EST-1664", "sent", [line("l-own", "Own line", {}), tp()], { token: "e2e166sent0000000000000000000000", sentAt: new Date().toISOString() });
     const opt = base.doc.options[0].id;
     make("e-e2e-166c", "EST-1663", "approved", [line("l-own", "Own line", {}), tp()], { approval: { optionId: opt, addonIds: [], signerName: "Test Client", at: new Date().toISOString(), channel: "on_site" } });
@@ -56,12 +57,20 @@ exports.run = async (h) => {
   await tid("pdf-check-edit").getByRole("button").click();
   await p.waitForURL(/\/estimate\/new\?id=e-e2e-166a/, { timeout: 8000 });
 
-  // only a test price: confirm → the PDF
+  // #5428: a line still on an example price — as an empty one: no «Всё равно»
+  await h.go("/estimate/e-e2e-166e");
+  await watchPrint(p);
+  await pressPdf();
+  await tid("pdf-check-blocked").waitFor({ timeout: 8000 });
+  h.expect((await tid("pdf-check-testPrice").count()) === 1 && (await tid("pdf-check-force").count()) === 0, "an example price: listed, no «Всё равно»");
+  h.expect((await tid("pdf-check-edit").count()) === 1, "a line on no item: the way out is the editor");
+
+  // only a line not in the measurement: confirm → the PDF
   await h.go("/estimate/e-e2e-166b");
   await watchPrint(p);
   await pressPdf();
   await tid("pdf-check-review").waitFor({ timeout: 8000 });
-  h.expect((await tid("pdf-check-testPrice").count()) === 1, "the sample price is listed");
+  h.expect((await tid("pdf-check-gone").count()) === 1, "the line not in the measurement is listed");
   h.expect((await p.getByTestId("doc-view").count()) === 0, "no PDF before the confirmation");
   await h.shot("review");
   await tid("pdf-check-force").getByRole("button").click();

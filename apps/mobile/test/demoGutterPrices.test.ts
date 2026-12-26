@@ -44,10 +44,10 @@ describe("unit:demoGutterPrices — the demo's Gutters price list (#4533)", () =
     expect(after.totalCents).toBeGreaterThan(0);
     expect(after.noPrice).toBe(0);
   });
-  it("the work is a sample (the founder's list has no labor), marked so the company changes it", () => {
+  it("#5428: the demo company has written its prices — its drafts have a sum", () => {
     const labor = makeSeed().catalog.filter((it) => it.kind === "labor" && it.attributes?.work);
     expect(labor.length).toBeGreaterThan(0);
-    expect(labor.every((it) => it.placeholder)).toBe(true);
+    expect(labor.every((it) => !it.placeholder)).toBe(true);
   });
   it("the same every day (the demo is reseeded): the same ids, nothing twice; a second pass makes nothing", () => {
     const a = makeSeed(), b = makeSeed();

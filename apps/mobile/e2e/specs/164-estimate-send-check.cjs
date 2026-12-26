@@ -54,9 +54,9 @@ exports.run = async (h) => {
   h.expect(/Downspout 3x4/.test(await tid("sign-check-noPrice").innerText()), "the «нет цены» line by name");
   h.expect(!/Leaf guard/.test(await tid("sign-check").innerText()), "the quantity-0 line is not listed");
   // #4134 (variant В): «нет цены» — «Отправить клиенту» stands greyed in place, one banner under the summary says why and leads to
-  // the editor (the quantity-0 line is not counted: N = 1)
+  // the editor (the quantity-0 line is not counted; #5428: the example-priced line is: N = 2)
   await tid("est-noprice").first().waitFor({ timeout: 8000 });
-  h.expect(/: 1\b/.test(await tid("est-noprice").first().innerText()), `the banner counts the one line without a price (${await tid("est-noprice").first().innerText()})`);
+  h.expect(/: 2\b/.test(await tid("est-noprice").first().innerText()), `#5428: the banner counts the empty line and the one on an example price (${await tid("est-noprice").first().innerText()})`);
   const sendOff = await tid("est-send").first().evaluate((el) => !!(el.closest('[aria-disabled="true"]') || el.querySelector('[aria-disabled="true"]')));
   h.expect(sendOff, "«Отправить клиенту» is greyed while a line has no price");
   await h.shot("blocked");
@@ -69,6 +69,12 @@ exports.run = async (h) => {
   await tid("est-price-l-np").locator("input").fill("12");
   await tid("est-collapse-l-np").getByRole("button").click();
   await waitFor(async () => (await tid("est-price-l-np").count()) === 0, "the row closed");
+  // #5428: the example price is written by hand — a real one now
+  await tid("ue-line-marks-l-tp").click();
+  await tid("est-price-l-tp").locator("input").waitFor({ timeout: 5000 });
+  await tid("est-price-l-tp").locator("input").fill("8");
+  await tid("est-collapse-l-tp").getByRole("button").click();
+  await waitFor(async () => (await tid("est-price-l-tp").count()) === 0, "the second row closed");
   // #4082 (CHECKS §9 №128, №11): the folded row scrolls the page — «Готово» slides in; a press on its tail is eaten by the scroll
   // (no save at all, trace 48170745267). Press it once it stands
   // #4403: the banners over the lines make the page longer — the page may stand scrolled down, «Итого» folded
@@ -78,7 +84,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await est())?.doc?.options?.[0]?.lines?.find((l) => l.id === "l-np")?.unitPriceCents === 1200, "the price is saved");
   await p.waitForURL(new RegExp(`/estimate/${EID}`), { timeout: 8000 });
 
-  // again: only a test price and a line not in the measurement → can force
+  // again: only a line not in the measurement → can force
   await h.go(`/estimate/${EID}`);
   await openSend();
   h.expect((await tid("send-check-review").count()) === 1, "«Проверьте перед отправкой»");

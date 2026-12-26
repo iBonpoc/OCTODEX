@@ -18,6 +18,7 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
 import { docLanguageFor } from "@/data/people";
 import { usableItems } from "@/features/catalogMatch";
+import { examplePriceOf } from "@/modules/registry";
 import { linesFromCatalog, newLine } from "@/features/estimateDoc";
 import { itemPrice, kindLabel } from "@/features/estimatePickers";
 import { rowFigures } from "@/features/estimateRows";
@@ -289,7 +290,7 @@ export function ChangeOrderSheet({
                         : t(kindLabel(it.kind))
                     }
                     onPress={() => {
-                      const got = linesFromCatalog(it, db.catalog);
+                      const got = linesFromCatalog(it, db.catalog, "1", (x) => examplePriceOf(db.company, x));
                       setLines((ls) => [...ls, ...got]);
                       setOpen(null);
                       linesField.clear();

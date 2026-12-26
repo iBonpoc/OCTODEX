@@ -65,10 +65,10 @@ exports.run = async (h) => {
   // #4331: the total first — above the folded drawing; no price for the demo's Gutters lines → no sum, the count and «Назначить цены»
   const totalText = (await tid("view-total").innerText()).replace(/\u00a0/g, " ");
   h.expect(/Смета по этому чертежу · по вашим ценам/.test(totalText), `#4331 the total's caption: no estimate yet, by your prices (${totalText})`);
-  h.expect(/Сумма появится, когда у всех позиций будет цена/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
+  h.expect(/без \d+ цен/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
   h.expect(!/\$/.test(totalText) && !/Без цены/.test(totalText), `#4331 no «$» and no «Без цены» word in the total (${totalText})`); // i18n-old: ok — the old word must be gone
-  // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
-  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Поставить цены \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Поставить цены (N)»); no «Назначить цены» next to it");
+  // #4373: while the banner offers «Проверить цены» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
+  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Вписать цены$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373, #4791: the banner sets the prices («Вписать цены»); no «Назначить цены» next to it");
   const fold = tid("view-drawing-fold").first();
   // #4331: the total comes first — on a phone above the drawing; from 820 (two columns, #4925: the drawing tops the right one) to its left
   // (this spec opens the measurement as a page of its own: two columns from 820; the 1280 list panel is one column — not this spec)
@@ -91,9 +91,9 @@ exports.run = async (h) => {
   h.expect(!/по стене|по лицевой|эт \d/.test(await tid("view-screen").innerText()), "no «по стене / по лицевой», no storey word on the screen"); // i18n-old: ok — the old words must be gone
   // #3459 / #4143 (variant B): the director is warned once, at the top right under «Сейчас» (before the sections), with «Открыть цены»
   const warn = tid("view-noprice").first();
-  h.expect(/Без цены в смете: \d+/.test(await warn.innerText()), "#3459 the warning «Без цены в смете: N»");
+  h.expect(/Впишите цены: осталось \d+/.test(await warn.innerText()), "#3459, #5428 the warning «Впишите цены: осталось N»");
   // #4171: the hint is true — an estimate with a line «нет цены» is never sent (П23.9), it does not «go out without them»
-  h.expect(/Смету нельзя отправить, пока у них нет цены/.test(await warn.innerText()) && !/выйдет без них/.test(await warn.innerText()), `#4171 «Смету нельзя отправить, пока у них нет цены» (${await warn.innerText()})`); // i18n-old: ok (#4171: the old words must be gone)
+  h.expect(/смету не отправить/.test(await warn.innerText()) && !/выйдет без них/.test(await warn.innerText()), `#4171 «Смету нельзя отправить, пока у них нет цены» (${await warn.innerText()})`); // i18n-old: ok (#4171: the old words must be gone)
   h.expect((await warn.getByRole("button").count()) >= 1, "#3459 «Открыть цены» for the director");
   h.expect((await tid("view-noprice").count()) === 1, "#4143 one warning on the screen (DS Б9), not a second one in the total's card");
   const nowBox = await tid("view-now").first().boundingBox();

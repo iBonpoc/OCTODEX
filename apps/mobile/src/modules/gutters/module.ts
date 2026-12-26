@@ -5,6 +5,9 @@
  * the entry from a lead and a property is M5), /module/gutters/bench — the canvas speed check, /module/gutters/settings —
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
+import { workLabel } from "./prices/workLabel";
+import { exampleItem, itemExample } from "./prices/makeMissing";
+import { pricedLine, pricesHref } from "./prices/priceWay";
 import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
@@ -168,6 +171,10 @@ const gutters: ModuleDef = {
   // «Color code not set» in the order's language; the core itself never knows the word «color»
   variantWord: (attr, t) => (attr === "color" ? t("mod.gutters.attr.color") : undefined),
   madeUpCost: sampleCostInLine,
+  examplePrice: (company, it) => exampleItem(it, company?.modules?.gutters?.settings),
+  itemExample,
+  pricesHref,
+  pricedLine,
   estimateTemplates: [
     {
       key: "clean",
@@ -236,10 +243,11 @@ const gutters: ModuleDef = {
   rebuild: rebuildOp,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
-  fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],
+  fullScreen: ["draw", "check", ...(benchOfferedHere() ? ["bench"] : [])],
   // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
   // (the founder's starting costs) — a draft from a measurement in the demo has a sum
   demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
+  itemLabel: (it, t) => workLabel(it, t),
   screens: {
     draw: () => require("./draw/DrawScreen").default,
     view: () => require("./view/ViewScreen").default,
@@ -259,6 +267,8 @@ const gutters: ModuleDef = {
     "settings-estimate": () => require("./settings/EstimatePage").default,
     "settings-more": () => require("./settings/MorePage").default,
     prices: () => require("./prices/PricesScreen").default,
+    // #5428: «Проверьте цены»
+    check: () => require("./prices/CheckScreen").default,
   },
 };
 export default gutters;

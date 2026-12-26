@@ -45,9 +45,9 @@ export interface LineSource extends CoreLineSource {
    *  downspout's «3 × 10′ lengths»), in the client's language; none — the module wrote none */
   description?: string;
   unit: string;
-  /** no price: no item in the price list, or its price is broken, or a $0 sample price — price 0 until someone sets it */
+  /** no price: no item in the price list, or its price is broken, or only an example (#5428) — price 0 until someone sets it */
   noPrice?: true;
-  /** the item's price is a TEST one (rule 9): the check before sending says so (C5) */
+  /** written before #5428 on an example price: the check before sending says so; no new line has it */
   testPrice?: true;
   /** #5314: not chosen yet, the price waits for it («profile», «size», «kind») — a line with it is never sent, whatever price stands in it */
   open?: string[];
@@ -106,16 +106,16 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     // the core's price and cost of an item (a material: cost × supplier tax × markup) — as a line picked from the list
     const listPrice = it ? catalogUnitPrice(it) : undefined;
     const valid = listPrice !== undefined && Number.isSafeInteger(listPrice) && listPrice >= 0;
-    const priceCents = valid ? listPrice : 0;
-    // never a silent $0 (П23.1): no item, a broken price, or a $0 sample price is «нет цены»; a real $0 is the company's choice
-    const noPrice = !it || !valid || (priceCents === 0 && !!it.placeholder);
+    // never a silent $0 (П23.1): no item, a broken price or an example one (#5428) is «нет цены»; a real $0 is the company's choice
+    const noPrice = !it || !valid || !!it.placeholder;
+    const priceCents = noPrice ? 0 : listPrice;
     // a price borrowed from another degree's elbow (§2.7) keeps the part's own name: the client never reads «45°» on a 75° elbow
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
     // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
     // #5314: the colour alone is open — the item for every colour prices it; a company with a price for each colour has none until it is chosen
     const open = openInPart(part).length ? openInPart(part) : noPrice && pricedByColour(catalog, part) ? ["color"] : [];
-    const cost = it ? knownUnitCost(it) : undefined;
+    const cost = it && !it.placeholder ? knownUnitCost(it) : undefined;
     const description = openInPart(part).length ? undefined : describe?.(members, parts) || undefined;
     return {
       id: uid(),
@@ -130,7 +130,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
       source: {
         module: "gutters", key, section: part.section, qty: quantity, priceCents, name: lineName, ...(description ? { description } : {}), unit: part.unit,
         ...(variant ? { variant } : {}),
-        ...(noPrice ? { noPrice: true as const } : {}), ...(open.length ? { open } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
+        ...(noPrice ? { noPrice: true as const } : {}), ...(open.length ? { open } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
       },
     };
   });
@@ -776,11 +776,13 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     // review #2249 №2: a line of an old per-colour item keeps its name at this and every later update, and its source says that
     // name — the line is not «changed by hand» for it (else a part gone from the measurement would stay as «gone»)
     const keep = !ch.name && (onMerged(l) || !!l.source.keepName);
+    // #5428: a line on an example price keeps it (never erased) while the item is still an example; the send stays closed
+    const example = !ch.price && !!l.source.testPrice && !!n.source.noPrice;
     const merged: ModuleLine = {
       ...l,
       quantity: ch.qty ? l.quantity : n.quantity,
       name: ch.name || keep ? l.name : n.name,
-      unitPriceCents: ch.price ? l.unitPriceCents : n.unitPriceCents,
+      unitPriceCents: ch.price || example ? l.unitPriceCents : n.unitPriceCents,
       // what the module computed now: the base for the next update
       source: (keep ? { ...src, name: l.name, keepName: true } : src) as LineSource,
     };
@@ -792,7 +794,10 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       if (n.description) merged.description = n.description;
       else delete merged.description;
     }
-    if (!ch.price) takeItem(merged, l, n, catalog);
+    if (example) {
+      const { noPrice: _n, ...mine } = merged.source as LineSource;
+      merged.source = { ...mine, testPrice: true, priceCents: l.source.priceCents };
+    } else if (!ch.price) takeItem(merged, l, n, catalog);
     out.push(merged);
   }
   for (const n of next) {

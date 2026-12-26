@@ -80,12 +80,12 @@ describe("#4178: the founder's costs — each kind against the price list", () =
   });
 });
 
-describe("#4178: «Создать позиции сразу» — the founder's cost, markup 0, not a sample", () => {
+describe("#4178: «Создать позиции сразу» — the founder's cost, markup 0, an example (#5428)", () => {
   const en = tFor("en");
   const made = missingItems("co-4178", materialRows(undefined), [], (p) => partName(en, p));
-  it("С9 the default gutter: cost $1.68/ft = the client's price (no tax, no markup), not a sample", () => {
+  it("С9 the default gutter: cost $1.68/ft = the client's price (no tax, no markup), an example", () => {
     const g = made.find((x) => x.attributes?.part === "gutter")!;
-    expect(g).toMatchObject({ unit: "ft", costCents: 168, priceCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: false });
+    expect(g).toMatchObject({ unit: "ft", costCents: 168, priceCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: true });
   });
   it("С10 an item the list has no row for keeps the sample price, marked as one", () => {
     const ext = made.find((x) => x.attributes?.part === "extension");

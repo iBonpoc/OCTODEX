@@ -16,23 +16,11 @@ import { formatBps, MAX_BPS } from "@/ui/numberInput";
 import { Button, ReadOnly, useReadOnly } from "@/ui/controls";
 import { NumberField } from "@/ui/numberField";
 import { Sheet, useToast } from "@/ui/overlays";
-import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { StatusNote } from "@/ui/statusNote";
 import { priceLocked } from "./catalogEdit";
-import { quickAsksCost, quickChanged, quickGroupIds, quickKeeps, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
-
-/**
- * #4766 (the founder 19.12: «соглашаюсь, что 25, — и меня не пропускает дальше»; «сохранить и продолжить или выход»): the sheet opened
- * from a banner of sample prices goes through them. `items` — the samples left (the open one among them); `onKeep` — «Сохранить» on an
- * untouched sample keeps it as it is (the owner's «Оставить так», `samplesOk`) instead of doing nothing; `onNext` — open the next one.
- */
-export interface QuickSeries {
-  items: readonly CatalogItem[];
-  onKeep: (ids: string[]) => void;
-  onNext: (next: CatalogItem) => void;
-}
+import { quickAsksCost, quickChanged, quickGroupIds, quickNeed, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
 
 /** a rate as the US writes it (rule 7: numbers en-US in every language) */
 const pctText = (bps: number) => `${formatBps(bps)}%`;
@@ -41,7 +29,7 @@ const pctText = (bps: number) => `${formatBps(bps)}%`;
  * `item` — the item while the sheet is open and the last one while it goes out (the owner holds it: `useHeldSheet`, DS Б1
  * #1163); `visible` — open; `onExited` — it has left. The owner keys it by the opening, so each opening starts fresh.
  */
-export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { item: CatalogItem | null; visible: boolean; onClose: () => void; onExited: () => void; series?: QuickSeries }) {
+export function QuickPriceSheet({ item, visible, onClose, onExited }: { item: CatalogItem | null; visible: boolean; onClose: () => void; onExited: () => void }) {
   const store = useStore();
   const { t, tn, money } = useI18n();
   const toast = useToast();
@@ -60,7 +48,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   const locked = priceLocked(item, noCosts, store.db.catalog);
   const next = quickPriceItem(item, input, store.db.catalog, noCosts);
   const changed = quickChanged(item, input, noCosts, store.db.catalog);
-  const missing = series && quickKeeps(item, input, noCosts) ? null : quickNeed(item, input, noCosts);
+  const missing = quickNeed(item, input, noCosts);
   const pack = asksCost ? quickPack(item) : null;
   const unit = item.unit;
   const set = (p: QuickPriceInput) => {
@@ -69,17 +57,15 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   };
   // #4766: one price for the item's whole price group (#1913) — said in the sheet and in the toast, so a save that changes N items is no surprise
   const groupIds = quickGroupIds(item, store.db.catalog, store.mode === "cloud");
-  const nextOne = series ? quickNextOf(series.items, groupIds) : null;
   const wrong = (["cost", "markup", "price"] as const).filter((k) => bad[k]).map((k) => ({ id: k, text: bad[k] === "over" ? t("num.bad.over", { max: MAX_BPS / 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money") }));
-  const save = (go: "next" | "exit" = "exit") => {
+  const save = () => {
     if (wrong.length) return void form.submit(wrong, () => {});
     if (missing) return setNeed(true);
     if (changed) {
       const undo = store.saveCatalogItem(next);
       toast.show(store.online ? (groupIds.length > 1 ? tn("price.quick.savedN", groupIds.length) : t("price.quick.saved")) : t("offline.queued"), undo);
-    } else if (series && item.placeholder) series.onKeep(groupIds);
-    if (go === "next" && nextOne && series) series.onNext(nextOne);
-    else onClose();
+    }
+    onClose();
   };
 
   return (
@@ -91,38 +77,27 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
       // #5280: a price the server counts from a cost this person does not see is only shown — nothing to explain about entering it
       help={asksCost ? { body: t("c5280.quickCost") } : locked ? undefined : { body: t("c5280.quickPrice") }}
       dirty={changed}
-      onSave={missing || wrong.length ? undefined : () => save()}
+      onSave={missing || wrong.length ? undefined : save}
       footer={
-        nextOne ? (
-          // #4766 (crm- and design-review 19.12, DS §7.3, Б1): in a series of samples — the shared pair in one row, «Сохранить» (save and
-          // close) on the left, «Продолжить» (save, the next one) — the main — on the right; the last one of the series — «Сохранить цену»
-          <ButtonPair
-            testID="qp-series"
-            ids={{ second: "qp-save", main: "qp-save-next" }}
-            second={{ label: t("price.quick.saveExit"), icon: "check", variant: "secondary", size: "bar", onPress: () => save("exit") }}
-            main={{ label: t("price.quick.saveNext"), icon: "check", size: "bar", onPress: () => save("next") }}
-          />
-        ) : (
-          <View style={{ gap: space[1] }}>
-            <View testID="qp-save">
-              <Button label={t("price.quick.save")} icon="check" size="bar" full onPress={() => save("exit")} />
-            </View>
-            {/* the full editor; once something is typed it is saved here first (no way to lose it unasked); not in a series */}
-            {changed || series ? null : (
-              <View testID="qp-open">
-                <Button
-                  label={t("price.quick.open")}
-                  variant="ghost"
-                  full
-                  onPress={() => {
-                    onClose();
-                    router.push(`/catalog/${item.id}`);
-                  }}
-                />
-              </View>
-            )}
+        <View style={{ gap: space[1] }}>
+          <View testID="qp-save">
+            <Button label={t("price.quick.save")} icon="check" size="bar" full onPress={save} />
           </View>
-        )
+          {/* the full editor; once something is typed it is saved here first (no way to lose it unasked) */}
+          {changed ? null : (
+            <View testID="qp-open">
+              <Button
+                label={t("price.quick.open")}
+                variant="ghost"
+                full
+                onPress={() => {
+                  onClose();
+                  router.push(`/catalog/${item.id}`);
+                }}
+              />
+            </View>
+          )}
+        </View>
       }
     >
       <View testID="qp-sheet" style={{ gap: space[3] }}>
@@ -133,11 +108,6 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
         {groupIds.length > 1 ? (
           <View testID="qp-group">
             <T v="caption" tone="mut">{tn("price.quick.group", groupIds.length)}</T>
-          </View>
-        ) : null}
-        {series && series.items.length > 1 ? (
-          <View testID="qp-left">
-            <T v="caption" tone="mut">{t("price.quick.left", { n: series.items.length })}</T>
           </View>
         ) : null}
         {asksCost ? (

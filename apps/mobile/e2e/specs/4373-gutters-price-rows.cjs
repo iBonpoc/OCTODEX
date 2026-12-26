@@ -4,13 +4,11 @@
  * С2 КОГДА на обзоре замера плашка «Нет цены» → «Создать позиции» ТОГДА созданы позиции этого замера (тост «Создано N … — в «Цены и прайс»», #4364).
  * С3 КОГДА «Цены и прайс» → «Создать позиции сразу» ТОГДА «Всё есть в прайсе» (баннер gpr-all-found) — только теперь, не раньше.
  * С4 (#4364) КОГДА «Создать позиции» ТОГДА тост говорит, сколько с ценой поставщика / с образцом и где они («ниже в списке»).
- * С5 (#4364) КОГДА баннер «цена-образец» → «Поставить цены» ТОГДА шторка цены первой позиции-образца.
- * С6 (#4364) КОГДА «Оставить так» ТОГДА баннер уходит («Всё есть»), «Вернуть» — снова «цена-образец».
- * С7 (#4766, основатель 19.12: «соглашаюсь, что 25, — и не пропускает дальше»; «сохранить и продолжить или выход») КОГДА «Поставить цены» →
- *    «Сохранить и дальше» без правки ТОГДА образец оставлен, открыта следующая позиция; «Сохранить и выйти» — шторка ушла, образцов меньше.
+ * С5 (#5428) КОГДА баннер «Впишите цены: осталось N» → «Вписать цены» ТОГДА все они на одном экране.
+ * С6 КОГДА вписана одна и «Сохранить» ТОГДА баннер считает на одну меньше.
  * By testID (rule 19): `draw-surface`, `draw-done`, `view-noprice`, `gpr-missing-n`, `gpr-all-found`, `gpr-miss-*`.
  */
-const { skipLength, enableGutters, openView, sheetGone, pressUndo } = require("../gutters.cjs");
+const { skipLength, enableGutters, openView, sheetGone } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -62,12 +60,13 @@ exports.run = async (h) => {
   await tid("view-noprice").waitFor({ timeout: 8000 });
   await h.shot("view-noprice");
   await tid("view-noprice").getByRole("button").first().click();
+  // #5428: the screen of the prices; the items of THIS drawing are made by «Сохранить»
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  await p.locator('[data-testid="cp"] input').locator("visible=true").first().fill("3.50");
+  await tid("cp-save").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
-  const viewSaid = await p.getByTestId("toast-text").locator("visible=true").first().innerText();
-  // #4934 п.10: the price sheet opens next (the drawing's labour is made at a sample) — the toast says so in one line; without the sheet
-  // it says where the items are (unit test gutterMadeSummary)
-  h.expect(/^Создано \d+ · ставим цены$/.test(viewSaid.trim()), `С2 (#4364, #4934): the toast says what was made and what comes next (${viewSaid})`);
-  h.expect(true, "С2: items of the 6″ parts are in the price list");
+  await h.expectText(/Цены сохранены/, "С2: saved, said once with «Вернуть»");
 
   // С3: what is left, made from the list; only then «Всё есть»
   await toPrices();
@@ -78,55 +77,25 @@ exports.run = async (h) => {
     const toast = p.getByTestId("toast-text").locator("visible=true").first();
     await toast.waitFor({ timeout: 5000 });
     const said = await toast.innerText();
-    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с ценой поставщика|образцов|ценой-образцом/.test(said), `С4: the toast says what was made and where (${said})`);
+    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с ценой|впишите/.test(said), `С4: the toast says what was made and where (${said})`);
   }
   await tid("gpr-samples").waitFor({ timeout: 8000 });
-  h.expect(true, "С3: nothing is missing — said only now (#4364: the samples left to set)");
+  h.expect(true, "С3: nothing is missing — said only now (#4364: the prices left to write)");
   await h.shot("samples");
 
-  // С5: «Поставить цены» opens the first sample's price, right here
-  await tid("gpr-samples-action").getByRole("button").click();
-  await tid("qp-sheet").waitFor({ timeout: 8000 });
-  h.expect(true, "С5: the price sheet of a sample is open");
-  await tid("sheet-close").click();
-  await sheetGone(p);
-
-  // С6: «Оставить так» keeps the samples; «Вернуть» asks again
-  if (await p.getByTestId("gpr-samples-dismiss").locator("visible=true").count()) await tid("gpr-samples-dismiss").getByRole("button").click();
-  else {
-    await tid("gpr-samples-more").click();
-    await tid("gpr-samples-dismiss").click();
-  }
-  await tid("gpr-all-found").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("gpr-samples").locator("visible=true").count()) === 0, "С6: «Оставить так» — the banner is gone");
-  await pressUndo(p);
-  await tid("gpr-samples").waitFor({ timeout: 8000 });
-  h.expect(true, "С6: «Вернуть» — the samples banner is back");
-
-  // С7 (#4766): the series — «Сохранить и дальше» on an untouched sample keeps it and opens the next one; «Сохранить и выйти» closes
+  // С5 (#5428): «Вписать цены» — every price left on one screen, empty
   const count = async () => Number(((await tid("gpr-samples").innerText()).match(/\d+/) ?? ["0"])[0]);
   const before = await count();
-  h.expect(before > 1, `С7: more than one sample to go through (${before})`);
   await tid("gpr-samples-action").getByRole("button").click();
-  await tid("qp-sheet").waitFor({ timeout: 8000 });
-  const first = await tid("qp-name").innerText();
-  await tid("qp-save-next").getByRole("button").click();
-  await p.waitForFunction((was) => [...document.querySelectorAll("[data-testid=qp-name]")].some((e) => e.offsetParent && e.textContent !== was), first, { timeout: 8000 });
-  const second = await tid("qp-name").innerText();
-  h.expect(second !== first, `С7: «Сохранить и дальше» — the next sample (${first} → ${second})`);
-  await h.shot("series-next");
-  // the series to its end: «Продолжить» while there is a next one; the last one — one «Сохранить цену» (no pair)
-  for (let i = 0; i < 60 && (await p.getByTestId("qp-save-next").locator("visible=true").count()); i++) {
-    const was = await tid("qp-name").innerText();
-    await tid("qp-save-next").getByRole("button").click();
-    await p.waitForFunction((w) => [...document.querySelectorAll("[data-testid=qp-name]")].some((e) => e.offsetParent && e.textContent !== w), was, { timeout: 8000 });
-  }
-  h.expect((await p.getByTestId("qp-save-next").locator("visible=true").count()) === 0, "С7: the last one of the series — no «Продолжить»");
-  await h.shot("series-last");
-  await tid("qp-save").getByRole("button").click();
-  await sheetGone(p);
-  await p.getByTestId("toast-text").locator("visible=true").first().waitFor({ timeout: 5000 });
-  await h.shot("series-toast");
-  const after = (await p.getByTestId("gpr-samples").locator("visible=true").count()) ? await count() : 0;
-  h.expect(after < before, `С7: «Сохранить» on an untouched sample keeps it — fewer samples (${before} → ${after})`);
+  await tid("cp-save").waitFor({ timeout: 8000 });
+  const inputs = p.locator('[data-testid="cp"] input').locator("visible=true");
+  h.expect((await inputs.count()) === before, `С5: a field for each of the ${before}`);
+  await h.shot("check");
+
+  // С6: one written and saved — the banner stays with the rest
+  await inputs.nth(0).fill("3.00");
+  await tid("cp-save").click();
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
+  await p.waitForFunction((n) => [...document.querySelectorAll('[data-testid="gpr-samples"]')].some((e) => e.getClientRects().length && e.textContent.includes(`осталось ${n}`)), before - 1, { timeout: 8000 });
+  h.expect((await count()) === before - 1, "С6: one less, the banner stays");
 };

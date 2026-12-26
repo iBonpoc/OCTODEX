@@ -64,7 +64,7 @@ export function EstimateView({
   /** #4986 PR-3: another person's deal of a salesman — its sums are not his: every sum reads «—» (never $0), a line its quantity */
   noMoney?: boolean;
 }) {
-  const { t, money: money0 } = useI18n();
+  const { t, tn, money: money0 } = useI18n();
   const money = (cents: number) => (noMoney ? NO_MONEY : money0(cents));
   const { c } = useTheme();
   // #5105 (est1/est2, DS §8.3а): inside a block's card («Документ клиенту») the document lies on that card — no second card round a
@@ -98,7 +98,7 @@ export function EstimateView({
     if (openMarks?.size) return { none: false, value: t("est.open.total"), out: undefined };
     const x = draftShown(withAddons(o, addonsFor(o)), total, noPriceMarks);
     const none = x?.kind === "noPrice";
-    return { none, value: none ? t("est.np.total") : money(total), out: x?.kind === "sum" && x.noPrice > 0 ? t("est.np.part", { n: x.noPrice }) : undefined };
+    return { none, value: none ? t("est.np.total") : money(total), out: x?.kind === "sum" && x.noPrice > 0 ? tn("est.np.part", x.noPrice) : undefined };
   };
   const choose = (o: CustomOption) => {
     onAddons?.(carryAddons(addonIds, base, o));
@@ -343,7 +343,7 @@ export function EstimateView({
           {shown?.kind === "sum" && shown.noPrice > 0 && !openMarks?.size ? (
             <View testID="est-client-total-noprice" style={{ alignItems: "flex-end" }}>
               <T v="caption" tone="mut">
-                {t("est.np.part", { n: shown.noPrice })}
+                {tn("est.np.part", shown.noPrice)}
               </T>
             </View>
           ) : null}
@@ -375,7 +375,7 @@ export function EstimateView({
 /** #5146 Б1: «You're signing: Better», under it «Total» and «Deposit due» as in the totals — by the signature and after it (only when
  *  there was a choice); the sums are the engine's, as the total above; after the signature — the stored ones */
 export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCents, signed, totalLabel, noPriceMarks, testID }: { /** as in EstimateView: a draft's lines without a price (#5146) */ noPriceMarks?: ReadonlySet<string>; /** #3880: «Estimate total» where the job has change orders beside it */ totalLabel?: string; doc: EstimateDoc; optionId: string; addonIds: string[]; totalCents?: number; depositCents?: number; signed?: boolean; testID: string }) {
-  const { t, money } = useI18n();
+  const { t, tn, money } = useI18n();
   const o = doc.options.find((x) => x.id === optionId);
   if (!o || doc.options.length < 2) return null;
   const chosen = withAddons(o, addonIds);
@@ -390,7 +390,7 @@ export function ChosenVariant({ doc, optionId, addonIds, totalCents, depositCent
       <Line label={totalLabel ?? t("ue.total")} v={x?.kind === "noPrice" ? t("est.np.total") : money(totalCents ?? tot.total)} />
       {x?.kind === "sum" && x.noPrice > 0 ? (
         <T v="caption" tone="mut">
-          {t("est.np.part", { n: x.noPrice })}
+          {tn("est.np.part", x.noPrice)}
         </T>
       ) : null}
       {deposit > 0 ? <Line label={t("portal.depositDue")} v={money(deposit)} /> : null}

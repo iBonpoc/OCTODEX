@@ -85,9 +85,9 @@ exports.run = async (h) => {
   await view();
   for (const at of [`est-client-option-${best}`, "portal-chosen"]) {
     const s = await flat(at);
-    h.expect(/\$10\.00/.test(s) && /no price: 1 — not in the sum/.test(s), `${at}: the priced sum says one line is out (${s})`);
+    h.expect(/\$10\.00/.test(s) && /without 1 price/.test(s), `${at}: the priced sum says one line is out (${s})`);
   }
-  h.expect(!/no price: /i.test(await flat(`est-client-option-${good}`)), "Good has every price");
+  h.expect(!/without \d+ price/i.test(await flat(`est-client-option-${good}`)), "Good has every price");
   await h.shot("part");
   await closeView();
 

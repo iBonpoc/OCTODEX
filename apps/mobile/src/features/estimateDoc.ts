@@ -233,13 +233,14 @@ export function catalogUnitCost(it: CatalogItem): number | undefined {
   return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
-/** Lines from a catalog item; a kit expands into its components (each lands in its own group). */
-export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = "1"): CustomLine[] {
+/** Lines from a catalog item; a kit expands into its components (each lands in its own group). #5428: an `example` price (a
+ *  module wrote it, not the company) is no price — the line waits for it, «нет цены». */
+export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = "1", example?: (it: CatalogItem) => boolean): CustomLine[] {
   if (it.kind === "kit") {
     return (it.components ?? []).flatMap((c) => {
       const sub = catalog.find((x) => x.id === c.itemId);
       if (!sub || sub.kind === "kit") return [];
-      return linesFromCatalog(sub, catalog, c.qty);
+      return linesFromCatalog(sub, catalog, c.qty, example);
     });
   }
   return [
@@ -248,8 +249,7 @@ export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = 
       description: it.description,
       unit: it.unit,
       quantity: qty,
-      unitPriceCents: catalogUnitPrice(it),
-      unitCostCents: catalogUnitCost(it),
+      ...(example?.(it) ? { unitPriceCents: 0, source: noPriceMark() } : { unitPriceCents: catalogUnitPrice(it), unitCostCents: catalogUnitCost(it) }),
       catalogItemId: it.id,
     }),
   ];
@@ -436,19 +436,20 @@ export type SendIssueLine = { lineId: string; optionId: string; name: string };
 export type SendIssues = Record<SendIssueKind, SendIssueLine[]>;
 /** `firstSend` (#1873): a sample catalog price is reminded about once — before the estimate first goes to the client (a
  *  draft); a sent estimate sent again, or its PDF, says nothing about it. */
-export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean } = {}): SendIssues {
+export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean; /** #5428: the line's example price is still an example (features/sendEstimate `exampleLine`); not given — it is */ example?: (l: CustomLine) => boolean } = {}): SendIssues {
   const samples = opts.firstSend !== false;
   const out: SendIssues = { open: [], noPrice: [], testPrice: [], gone: [] };
   for (const o of doc.options)
     for (const l of activeLines(o.lines)) {
       if (zeroQty(l)) continue;
       const marks = lineMarks(l);
-      for (const k of SEND_ISSUE_KINDS) if (marks.includes(k) && (k !== "testPrice" || samples)) out[k].push({ lineId: l.id, optionId: o.id, name: l.name.trim() || "—" });
+      for (const k of SEND_ISSUE_KINDS) if (marks.includes(k) && (k !== "testPrice" || (samples && (opts.example?.(l) ?? true)))) out[k].push({ lineId: l.id, optionId: o.id, name: l.name.trim() || "—" });
     }
   return out;
 }
-/** «Всё равно» (the send, the signing on site, the PDF): never past a price nobody has set or one that waits for a choice (#5314) */
-export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.open.length === 0;
+/** «Всё равно» (the send, the signing on site, the PDF): never past a price nobody has set, an example one (#5428) or one that
+ *  waits for a choice (#5314) */
+export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.open.length === 0 && i.testPrice.length === 0;
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**

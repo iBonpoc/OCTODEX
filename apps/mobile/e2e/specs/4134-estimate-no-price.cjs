@@ -7,6 +7,7 @@
  * - С2 some lines without a price: the engine's total and «нет цены: 1 — не в сумме» under it (the sum's card and the document);
  * - С3 the technician: the banner is info «Цены ставит офис», no action;
  * - in a narrow column (≤ 360, the right column on 1280) the banner's action stands under its words (DS Б9).
+ * - С4 (#5428): the editor's banner «Проверить цены» → the screen of the prices → the line is priced on the way back;
  * The core reads only the source flags — the estimates are seeded, no module needed. By testID; waits on what it checks.
  */
 const DB_KEY = "octo.db.v5";
@@ -30,6 +31,9 @@ exports.run = async (h) => {
     };
     mk("e-4134-all", "EST-4134", [np("a1", "Gutter 5in K"), np("a2", "Downspout 3x4"), np("a3", "End cap", { quantity: "4", unit: "ea" })], 0);
     mk("e-4134-part", "EST-4135", [line("b1", "Gutter 5in K", { unitPriceCents: 900 }), np("b2", "Downspout 3x4"), line("b3", "End cap", { quantity: "4", unit: "ea", unitPriceCents: 1200 })], 13800);
+    // С4 (#5428): a line of a price-list item that has no price yet
+    s.db.catalog.push({ ...s.db.catalog.find((x) => x.kind === "service"), id: "cat-5428", name: "Haul 5428", unit: "ft", priceCents: 0, costCents: undefined, placeholder: false });
+    mk("e-4134-cat", "EST-4136", [np("c1", "Haul 5428", { catalogItemId: "cat-5428" })], 0);
     localStorage.setItem(k, JSON.stringify(s));
   }, DB_KEY);
 
@@ -68,11 +72,23 @@ exports.run = async (h) => {
   await tid("est-noprice").first().waitFor({ timeout: 8000 });
   h.expect(/Нет цены в смете: 1/.test(await tid("est-noprice").first().innerText()), "С2 the banner counts 1 line");
   const sum2 = await tid("est-money").first().innerText();
-  h.expect(/\$138(?![\d,])/.test(sum2) && /нет цены: 1 — не в сумме/.test(sum2), `С2 the sum's card: the sum and «нет цены: 1 — не в сумме» (${sum2})`);
+  h.expect(/\$138(?![\d,])/.test(sum2) && /без 1 цены/.test(sum2), `С2 the sum's card: the sum and «без 1 цены» (${sum2})`);
   h.expect((await tid("est-client-total-noprice").count()) === 1, "С2 the document's total says what is not in it");
   h.expect((await tid("est-client-line-b2-noprice").count()) === 1 && (await tid("est-client-line-b1-noprice").count()) === 0, "С2 only the line without a price says so");
   h.expect(await off("est-send"), "С2 «Отправить клиенту» is greyed");
   await h.shot("part");
+
+  // С4 (#5428): the editor's «Нет цены» opens the screen of the prices; the price written there is in the line on the way back
+  await h.go("/estimate/new?id=e-4134-cat");
+  await tid("est-problems").first().waitFor({ timeout: 8000 });
+  await tid("est-problems").first().click({ position: { x: 60, y: 22 } }); // the compact line: a press on it is its action (#4403)
+  await p.waitForURL(/\/catalog\/edit\?ids=cat-5428/, { timeout: 8000 });
+  await tid("cp-field-cat-5428").first().locator("input").fill("4.00");
+  await tid("cp-save").first().click();
+  await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="est-problems"]')].some((e) => e.getClientRects().length && /Нет цены/.test(e.textContent)), null, { timeout: 8000 });
+  await h.expectText(/\$40/, "С4: 10 ft × $4.00 in the estimate");
+  await h.shot("editor-priced");
 
   // С3: the technician — info, no action
   await h.seed("octo.role.v1", "tech");

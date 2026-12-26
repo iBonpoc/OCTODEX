@@ -144,6 +144,7 @@ import { ChecksSheet } from "./ChecksSheet";
 import { SameSheet } from "./SameSheet";
 import { sameDownspouts, sameGutters } from "../canvas/same";
 import { variantNoPrice } from "./checksPrice";
+import { ownCatalog } from "../prices/makeMissing";
 
 type Tool = "line" | "ds";
 /** a finger's reach on the glass, whatever the zoom: half the 44 pt touch target */
@@ -2871,7 +2872,7 @@ function DrawCanvas() {
       <SameSheet
         hint={sameFor}
         fmt={ch.lenFormat}
-        noPrice={(code, key) => variantNoPrice(store.role, settledParts, store.db.catalog, code, key)}
+        noPrice={(code, key) => variantNoPrice(store.role, settledParts, ownCatalog(store.db.catalog, store.db.company?.modules?.gutters?.settings), code, key)}
         onClose={() => setSameFor(null)}
         onKeep={(h) => {
           setSameFor(null);

@@ -22,6 +22,7 @@ import { ABOUT, fmtLen } from "./canvas/format";
 import { drawingOf, drawingSigned, rowsIn } from "./canvas/readDrawing";
 import { anyOpen, countable, openInSize, openOf, openWord, withChoiceOf } from "./canvas/undecided";
 import { billQty, handChanges, kindOfKey, linesFromParts, openKey, settleLots, waitedForChoice, type DrawingCount, type LineSource, type LotMemo, type ModuleLine } from "./estimate";
+import { ownCatalog } from "./prices/makeMissing";
 import { deletedOf, ofMeasurement, withLots } from "./deletedLines";
 import { countOfDrawing } from "./drawingCount";
 import type { GutterData, RevisionRow } from "./data";
@@ -317,7 +318,7 @@ function settledEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Est
     const src = lastSource(e, id);
     const over = rulesOfVersion(settings, linesVersion(e, id));
     const parts = d.runs.length ? computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), over).parts : [];
-    return { id, lines: linesFromParts(parts, db.catalog, () => "", () => "", src?.revisionId, id, src?.at, src?.engineVersion) as Ours[], d, signed, drawing: countOfDrawing(d, settings, over), count: (x: Drawing) => countOfDrawing(x, settings, over) };
+    return { id, lines: linesFromParts(parts, ownCatalog(db.catalog, settings), () => "", () => "", src?.revisionId, id, src?.at, src?.engineVersion) as Ours[], d, signed, drawing: countOfDrawing(d, settings, over), count: (x: Drawing) => countOfDrawing(x, settings, over) };
   });
   const added = new Set(e.approval?.addonIds ?? []);
   const kept = (l: { source?: unknown }) => Array.isArray((l.source as LineSource | undefined)?.els);

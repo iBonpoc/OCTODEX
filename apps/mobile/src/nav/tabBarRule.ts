@@ -16,6 +16,8 @@ export const NO_TAB_BAR = [
   "auth/callback", "auth/company", "auth/invite", "auth/sign-in", "auth/terms", "auth/trade",
   // a catalog item is a form («Новая позиция» / edit, «Сохранить»): a tab would drop what is not saved (review #274)
   "catalog/[id]",
+  // #5428 «Проверьте цены»: a form with its one «Сохранить»
+  "catalog/edit",
   // founder 21.11 (#2350): an object's card keeps the tab bar — its next step lives in the «Сейчас» card at the top, no pinned slab
   "client/edit", "client/import",
   "company/[section]", "company/schedule",
