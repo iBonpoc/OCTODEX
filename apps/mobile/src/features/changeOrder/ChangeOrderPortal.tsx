@@ -101,7 +101,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     // the paper is built inside the try: a bad answer of the server says so too, never a press without an answer
     try {
       const paper = signedPaper(data);
-      await saveEstimatePdf(signedChangeOrderHtml(paper, copy, signedJobTotal(data, tFor(paper.lang)), { lang: paper.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }));
+      // #5378: the view's buttons — in the language of the client's page
+      await saveEstimatePdf(signedChangeOrderHtml(paper, copy, signedJobTotal(data, tFor(paper.lang)), { lang: paper.lang }), estimateFileName({ number: data.number, customer: { name: copy.signerName } }), data.lang);
     } catch {
       toast.show(t("err.pdfSave"));
     }
