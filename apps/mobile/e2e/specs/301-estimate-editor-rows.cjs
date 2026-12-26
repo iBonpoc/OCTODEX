@@ -69,6 +69,6 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-price-"]').first().waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-cost-"]')) === 0, "the tech: no cost field");
-  h.expect(!/прибыль/i.test(await vis('[data-testid^="est-figures-"]').first().innerText()), "the tech: no profit");
+  h.expect((await count('[data-testid^="est-figures-"]')) === 0, "the tech: no profit under the fields");
   await h.seed("octo.role.v1", "director");
 };

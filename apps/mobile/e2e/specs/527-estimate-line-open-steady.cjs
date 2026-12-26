@@ -1,8 +1,8 @@
 /**
  * #2421 / #2426 (founder 23.11, TestFlight: «я раздвигал позицию… слова и шрифты оставались на тех же местах… ничего мне не
  * дёргается»; «сдвинуто там, где себестоимость за единицу, потом единица»), every view:
- * - a line opens in place: its name, «кол-во × цена» and its sum stay where they stood (the open line's head is its folded face),
- *   no «˄ Свернуть» row; a tap on the head folds it back to the same place;
+ * - a line opens in place: its top and the column of its sum stay where they stood (#5481: the head of the open line has no name
+ *   and no «кол-во × цена»), no «˄ Свернуть» row; a tap on the head folds it back to the same place;
  * - the open line's two rows are one grid: «Вид» starts under «Кол-во» and ends under «Ед.», the cost stands exactly under the
  *   price; the frames of a row stand on one line (one label size over every field).
  */
@@ -22,17 +22,18 @@ exports.run = async (h) => {
 
   // folded: where the name, the line «кол-во × цена» and the sum stand
   const [t0, s0, v0] = [await box(`est-title-${id}`), await box(`est-times-${id}`), await box(`est-sum-${id}`)];
+  const r0 = await box(`est-line-${id}`);
   await tid(`est-line-${id}`).click();
   await tid(`est-collapse-${id}`).waitFor({ timeout: 3000 });
   await tid(`est-cost-${id}`).waitFor({ timeout: 3000 });
-  const [t1, s1, v1] = [await box(`est-title-${id}`), await box(`est-times-${id}`), await box(`est-sum-${id}`)];
-  h.expect(near(t0.x, t1.x) && near(t0.y, t1.y), `the name stays in place when the line opens (${Math.round(t0.x)},${Math.round(t0.y)} → ${Math.round(t1.x)},${Math.round(t1.y)})`);
-  h.expect(near(s0.x, s1.x) && near(s0.y, s1.y), `«кол-во × цена» stays in place ${JSON.stringify([s0, s1])}`);
-  h.expect(near(v0.x + v0.width, v1.x + v1.width) && near(v0.y, v1.y), "the sum stays in place");
-  h.expect(near(t0.height, t1.height), "the name keeps its size (no field in its place)");
+  const v1 = await box(`est-sum-${id}`);
+  // #5481: the head of the open line has no name and no «кол-во × цена» (the name stands once, in its field); the sum keeps its column
+  h.expect((await p.locator(`[data-testid="est-title-${id}"], [data-testid="est-times-${id}"]`).locator("visible=true").count()) === 0, "no name over the fields");
+  h.expect(near(v0.x + v0.width, v1.x + v1.width), "the sum stays in its column");
+  h.expect(Math.abs((await box(`est-line-${id}`)).y - r0.y) <= 1.5, "the row's top does not move");
   h.expect((await p.locator(`[data-testid="est-collapse-${id}"] button, [data-testid="est-collapse-${id}"] [role="button"]`).count()) === 1, "the head is one button — no «˄ Свернуть» row of its own");
   const name = await box(`est-name-${id}`);
-  h.expect(name.y >= t1.y + t1.height, "the name field comes under the head");
+  h.expect(name.y >= v1.y + v1.height, "the name field comes under the head");
 
   // one grid: «Вид» = «Кол-во» … «Ед.»; the cost = the price
   // «Себестоимость за ед.» wraps in the narrow column and «Вид» takes its height a layout later (onLayout → state): on a slow

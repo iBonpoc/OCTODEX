@@ -27,7 +27,7 @@ exports.run = async (h) => {
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("3");
   // the price typed: the sum changes before the field is left
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("10");
-  await p.waitForFunction((id) => /\$30\.00\b/.test(document.querySelector(`[data-testid="est-figures-${id}"]`)?.textContent || ""), a, { timeout: 3000 });
+  await p.waitForFunction((id) => /\$30\.00\b/.test(document.querySelector(`[data-testid="est-sum-${id}"]`)?.textContent || ""), a, { timeout: 3000 });
   // one row of numbers: the quantity, the unit and the price stand side by side
   const box = async (id) => (await vis(`[data-testid="${id}"]`).first().boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   const [q, u, pr] = [await box(`est-qty-${a}`), await box(`est-unit-${a}-button`), await box(`est-price-${a}`)];

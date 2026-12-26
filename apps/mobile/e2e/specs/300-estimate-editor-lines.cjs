@@ -25,7 +25,8 @@ exports.run = async (h) => {
   await nameBox.fill("Gutter");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("10");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("3");
-  const figures = vis('[data-testid^="est-figures-"]').first();
+  // the sum stands in the head of the open line (#5481)
+  const figures = vis('[data-testid^="est-sum-"]').first();
   await figures.waitFor({ timeout: 3000 });
   h.expect(/\$30\.00/.test(await figures.innerText()), `the sum of the open row: 3 × $10.00 (${await figures.innerText()})`);
 
