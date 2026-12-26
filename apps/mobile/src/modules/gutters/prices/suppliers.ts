@@ -32,7 +32,7 @@ export const PART_GROUP: Record<string, SupplierGroup> = {
   gutter: "gutter", section: "gutter",
   downspout: "downspouts", elbow: "downspouts", offset: "downspouts", rain_chain: "downspouts", dsstick: "downspouts",
   end_cap: "corners_caps", miter: "corners_caps", strip_miter: "corners_caps", slip_joint: "corners_caps", expansion_joint: "corners_caps",
-  hanger: "fasteners", wedge: "fasteners", shank: "fasteners", circle: "fasteners", bolt: "fasteners", spike: "fasteners", ferrule: "fasteners", flat_coil: "fasteners", ds_strap: "fasteners",
+  hanger: "fasteners", wedge: "fasteners", shank: "fasteners", circle: "fasteners", bolt: "fasteners", spike: "fasteners", ferrule: "fasteners", flat_coil: "fasteners", ds_strap: "fasteners", ds_strap_made: "fasteners",
   guard: "guards", guard_run: "guards", outlet_screen: "guards",
   screw: "consumables", anchor: "consumables", rivet: "consumables", sealant: "consumables", soldering_kit: "consumables", touch_up_paint: "consumables",
   outlet: "adapters", end_outlet: "adapters", reducer: "adapters", funnel: "adapters", conductor_head: "adapters", y_funnel: "adapters", leader_head: "adapters",

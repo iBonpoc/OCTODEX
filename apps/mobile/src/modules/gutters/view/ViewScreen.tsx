@@ -10,7 +10,7 @@ import { APP_NAME } from "@/config/product";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
-import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, DEFAULT_GUTTER_RULES, type PartQty } from "@octo/estimating-engine";
 import { layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useDevice } from "@/theme/ThemeProvider";
@@ -54,7 +54,7 @@ import type { CatalogItem } from "@/data/types";
 import { linesFromParts, measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
-import { findPriced, laborRows, makeItems, matchKey, missingItems, partName, priceFromOtherDegree } from "../prices";
+import { findPriced, laborRows, makeItems, matchKey, missingItems, partName, pricedWork, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
 import { madeSummary, madeText, seriesAfterMake, sampleItems, samplesKept, seriesNext, supplierForParts, withSamplesKept, withSuppliers, type QuickAt } from "../prices/makeMissing";
 import { QuickPriceSheet, type QuickSeries } from "@/features/QuickPriceSheet";
@@ -371,7 +371,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const set = shopSheets(drawing, {
       t: tt,
       job: shopJob(company, { client: dw.who, address: dw.address, date: docDay(new Date().toISOString(), company.timezone) }),
-      rules: { hangerSpacingIn: r.hangerSpacingIn, hangerStepIn: r.hangerStepIn, hangerExtra: r.hangerExtra, wasteFt: r.wasteFt, dsStickFt: r.dsStickFt, storyFt: r.storyFt, corner: r.corner, engine: rules.over },
+      rules: { hangerSpacingIn: r.hangerSpacingIn, hangerStepIn: r.hangerStepIn, hangerExtra: r.hangerExtra, wasteFt: rules.over.wasteFt ?? r.wasteFt, dsStickFt: (rules.over.dsStickIn ?? DEFAULT_GUTTER_RULES.dsStickIn) / 12, storyFt: r.storyFt, corner: r.corner, engine: rules.over },
       parts,
       fmt,
     });
@@ -387,7 +387,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // right here, one «Вернуть»; what is left without a price (a sample $0) goes on to «Цены». Who changes prices, module on, only.
   // #4791 (crm-review): the drawing's LABOUR too (install by storey…) — made here as the price list makes it (`laborRows`), so one press leaves
   // nothing that must be priced elsewhere
-  const laborHere = useMemo(() => { const own = new Set(parts.filter((x) => x.kind === "labor").map((x) => matchKey(x))); return laborRows().filter((r) => own.has(r.key)); }, [parts]);
+  const laborHere = useMemo(() => { const own = new Set(pricedWork(parts, store.db.catalog).filter((x) => x.kind === "labor").map((x) => matchKey(x))); return laborRows().filter((r) => own.has(r.key)); }, [parts, store.db.catalog]);
   const missingHere = useMemo(
     () => (priceBanner?.tone === "warn" && parts.length ? missingItems(store.db.company?.id ?? "demo", [...laborHere, ...rowsOfParts(parts)], store.db.catalog, (p) => partName(t, p, fmt), supplierForParts(settings, store.db.catalog)) : []),
     [priceBanner, parts, laborHere, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps

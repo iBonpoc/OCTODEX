@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { computeGutterParts } from "@octo/estimating-engine";
-import { AUTO_DS_EDGE_IN, AUTO_DS_SPACING_IN, chains, commitAuto, fixHint, shortChains } from "../src/modules/gutters/canvas/autoDs";
-import { drawingChecks, dsNeed, shownHints, waterPath } from "../src/modules/gutters/canvas/checks";
+import { AUTO_DS_EDGE_IN, chains, commitAuto, fixHint, shortChains } from "../src/modules/gutters/canvas/autoDs";
+import { drawingChecks as drawingChecksBy, dsNeed, shownHints as shownHintsBy, waterPath } from "../src/modules/gutters/canvas/checks";
 import { dsLengthLine } from "../src/modules/gutters/canvas/dsLength";
 import { MAX_STEPS, moveDownspouts, newMeter, placesFor } from "../src/modules/gutters/canvas/dsPlaces";
 import { dsStep, takeBackDs } from "../src/modules/gutters/canvas/dsUndo";
@@ -20,6 +20,11 @@ import { runLengthIn, toMeasurement, type Drawing, type DrawnDownspout, type Dra
 import { rulesOfVersion, toRulesOverride } from "../src/modules/gutters/settings";
 import { partGroups } from "../src/modules/gutters/view/spec";
 import { tFor } from "../src/i18n/translate";
+
+// a company of 40 ft a downspout (the rule by default until #5445; the default of 50 — gutterCounts5445.test.ts)
+const AUTO_DS_SPACING_IN = 40 * 12;
+const drawingChecks = (d: Parameters<typeof drawingChecksBy>[0], ft = 40, ...rest: [kept?: boolean]) => drawingChecksBy(d, ft, ...rest);
+const shownHints = (d: Parameters<typeof shownHintsBy>[0], ft = 40, ...rest: [over?: Parameters<typeof shownHintsBy>[2]]) => shownHintsBy(d, ft, ...rest);
 
 const ft = (n: number) => n * 12;
 const attrs = { profile: "k" as const, size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden" as const };

@@ -25,13 +25,15 @@ const FROM_DRAWING = new Set([
   "extension", "splash_block", "flex", "drain", "splash_pan", "lower_roof", "wye", "rain_chain",
 ]);
 /** what a reason may carry, by rule (the spec's table §2.13, as the screen reads it) — a new number is a row there first */
+/** what the joints of a downspout are (#5445) */
+const DS_JOINTS = ["elbows", "offsets", "reducers", "sticks", "straps", "bottoms"];
 const PARAMS: Partial<Record<string, string[]>> = {
   hangers_spacing: ["runs", "lengthIn", "spacingIn", "atEnds", "hangers"],
   guard_pieces: ["runs", "coveredIn", "pieceIn", "pieces"],
   expansion_joint: ["runs", "lengthIn", "everyIn", "joints"],
   ds_straps_per_ds: ["downspouts", "lengthIn", "everyIn", "straps"],
   ds_sticks: ["downspouts", "lengthIn", "stickIn", "shared", "sticks", "extensionIn"],
-  ds_joint_screws: ["joints", "perJoint", "screws"],
+  ds_joint_screws: ["joints", "perJoint", "screws", ...DS_JOINTS],
   kit_screws: ["part", "screw", "units", "perUnit", "screws"],
   kit_anchors: ["wall", "units", "perUnit", "anchors"],
   kit_per_hanger: ["part", "hangers", "per"],
@@ -52,9 +54,9 @@ const PARAMS: Partial<Record<string, string[]>> = {
   solder_work: ["points"],
 };
 /** a line of the drawing whose quantity the engine changed says how («Расход v2»: the downspout rounded up, the bends on site) */
-const DRAWN_WITH_REASON = new Set(["ds_per_story", "ds_round_up", "bend_in_place", "solder_work"]);
+const DRAWN_WITH_REASON = new Set(["ds_per_story", "ds_round_up", "bend_in_place", "solder_work", "ds_straps_per_ds"]);
 const JOINT_KEYS = ["sections", "perSection", "endcaps", "perEndcap", "outlets", "perOutlet", "dsJoints", "perDsJoint", "cutCorners", "perCutCorner", "stripCorners", "perStripCorner", "prefabCorners", "perPrefabCorner"];
-PARAMS.rivets_per_joints = [...JOINT_KEYS, "rivets"];
+PARAMS.rivets_per_joints = [...JOINT_KEYS, ...DS_JOINTS, "rivets"];
 PARAMS.sealant_points = [...JOINT_KEYS, "points", "perTube", "tubes"];
 PARAMS.solder_points = [...JOINT_KEYS, "points", "perLb", "lb"];
 const fromDrawing = (p: PartQty) => p.use === "estimate" || FROM_DRAWING.has(p.attrs.part ?? "");
@@ -122,7 +124,7 @@ describe("every derived part says why (§2.13)", () => {
     }
   });
   it("the parts version is 8 (spec 73; 7 — G2; 6 was «Расход v2» PR-2, which changed what a copper or zinc drawing counts (the soldering kit and work, fasteners' metal, expansion joints by metal)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("16"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
+    expect(GUTTER_PARTS_VERSION).toBe("17"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
   });
   it("a big drawing still fits the revision (the server takes elements + parts up to 512 KB): the parts of 200 runs and 200 downspouts stay under 384 KB", () => {
     const colors = ["white", "brown", "black", "almond", "bronze"];

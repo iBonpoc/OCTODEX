@@ -7,10 +7,14 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { computeGutterParts } from "@octo/estimating-engine";
-import { drawingChecks } from "../src/modules/gutters/canvas/checks";
-import { autoDownspouts, shortChains, AUTO_DS_EDGE_IN, AUTO_DS_SPACING_IN } from "../src/modules/gutters/canvas/autoDs";
+import { drawingChecks as drawingChecksBy } from "../src/modules/gutters/canvas/checks";
+import { autoDownspouts, shortChains, AUTO_DS_EDGE_IN } from "../src/modules/gutters/canvas/autoDs";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
 import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+
+// a company of 40 ft a downspout (the rule by default until #5445; the default of 50 — gutterCounts5445.test.ts)
+const AUTO_DS_SPACING_IN = 40 * 12;
+const drawingChecks = (d: Parameters<typeof drawingChecksBy>[0], ft = 40, ...rest: [kept?: boolean]) => drawingChecksBy(d, ft, ...rest);
 
 const attrs = { profile: "k" as const, size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden" as const };
 const run = (id: string, a: P, b: P, over: Partial<DrawnRun["attrs"]> = {}): DrawnRun => ({ id, a, b, attrs: { ...attrs, ...over } });

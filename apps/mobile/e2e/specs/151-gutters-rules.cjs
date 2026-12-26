@@ -61,21 +61,18 @@ exports.run = async (h) => {
   await tid("gset-rule-storyFt").getByRole("button", { name: "Высота этажа +1" }).click();
   await waitFor(async () => (await settings()).rules?.storyFt === 11, "story height 11 ft saved");
   await openSetPage(h, "estimate");
-  // waste (#1355): a fixed length for every gutter stock; #4704 (founder 19.12): none by default, the «Запас» row stays — switched on it
-  // takes 10 ft (WASTE_ON_FT), the number can be changed; switched off — 0 («без запаса»)
+  // waste (#1355): a fixed length for every gutter stock; 3 ft by default (#5445, the founder 26.12; none since #4704); the number can be
+  // changed; switched off — 0 («без запаса»), on again — what it was
   await tid("gset-rule-wasteOn").scrollIntoViewIfNeeded();
-  h.expect((await tid("gset-rule-wasteFt").count()) === 0, "waste: none by default — no number under the switch");
-  await tid("gset-rule-wasteOn").getByRole("switch").click();
-  await waitFor(async () => (await settings()).rules?.wasteFt === 10, "«Считать запас» on: 10 ft saved");
-  await waitFor(async () => /10/.test(await tid("gset-rule-wasteFt").innerText()), "…and the number 10 is shown");
+  h.expect(/3/.test(await tid("gset-rule-wasteFt").innerText()), "waste: 3 ft by default");
   await tid("gset-rule-wasteFt").getByRole("button", { name: "Запас на отход +1" }).click();
-  await waitFor(async () => (await settings()).rules?.wasteFt === 11, "waste 11 ft saved");
+  await waitFor(async () => (await settings()).rules?.wasteFt === 4, "waste 4 ft saved");
   await tid("gset-rule-wasteOn").getByRole("switch").click();
   await waitFor(async () => (await settings()).rules?.wasteFt === 0, "«Считать запас» off: 0 ft saved");
   await waitFor(async () => (await settings()).rules?.wastePct === 0, "…and the old field too (rule 16: a phone with the old app buys the same)");
   await waitFor(async () => (await tid("gset-rule-wasteFt").count()) === 0, "…and the number goes away");
   await tid("gset-rule-wasteOn").getByRole("switch").click();
-  await waitFor(async () => (await settings()).rules?.wasteFt === 11, "on again: the 11 ft the company had, not the default");
+  await waitFor(async () => (await settings()).rules?.wasteFt === 4, "on again: the 4 ft the company had, not the default");
   await waitFor(async () => (await settings()).rules?.wastePct === 10, "…and the old field is back to its default 10 %");
   await openSetPage(h, "more");
   // the corner allowance by kind: an outside corner 14″, an inside one 6″

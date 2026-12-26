@@ -99,7 +99,7 @@ describe("shop drawings: the sheets of the reference job", () => {
     expect(row(/Hanger/).qty).toBe(`${qty("hanger.")} ea`);
     expect(row(/Hanger/).basis).toBe('24" o.c. + ends');
     expect(row(/^Coil /).qty).toBe(fi(qty("coil.") * 12));
-    expect(row(/^Coil /).basis).toBe("251'-4\", no waste"); // #4704: no waste by default
+    expect(row(/^Coil /).basis).toBe("251'-4\" + 3 ft waste per gutter stock"); // #5445: 3 ft of the coil by default
     expect(rows.slice(0, 4).map((r) => [r.tag, r.qty, r.basis])).toEqual([["A", "2 ea", "Plan tag A"], ["B", "2 ea", "Plan tag B"], ["C", "2 ea", "45° cut each side"], ["D", "2 ea", "27° cut each side"]]);
     // every material of the estimate is on the list, none twice
     expect(rows.length).toBe(x.parts.filter((p) => p.kind === "material" && Number(p.qty) > 0).length + 2);
@@ -257,17 +257,17 @@ describe("#1355: the coil's basis says the waste the engine counts", () => {
     const d = { ...REF, runs: REF.runs.map((r) => (r.id === "e" || r.id === "f" ? { ...r, attrs: { ...r.attrs, size: "6", color: "white" } } : r)) } as Drawing;
     const x2 = ctxOf(d);
     const coils = materialRows(x2, shopModel(d)).filter((r) => /^Coil /.test(r.item));
-    // #4704: no waste by default
-    expect(coils.map((r) => [r.color, r.basis]).sort()).toEqual([["Black", "146'-7\", no waste"], ["White", "104'-9\", no waste"]]);
-    expect(orderRows(x2, shopModel(d)).filter((r) => /^Coil /.test(r.item)).map((r) => r.basis).sort()).toEqual(["104'-9\", no waste", "146'-7\", no waste"]);
+    // #5445: 3 ft of each coil by default
+    expect(coils.map((r) => [r.color, r.basis]).sort()).toEqual([["Black", "146'-7\" + 3 ft waste per gutter stock"], ["White", "104'-9\" + 3 ft waste per gutter stock"]]);
+    expect(orderRows(x2, shopModel(d)).filter((r) => /^Coil /.test(r.item)).map((r) => r.basis).sort()).toEqual(["104'-9\" + 3 ft waste per gutter stock", "146'-7\" + 3 ft waste per gutter stock"]);
   });
 });
 
 describe("#1973: the downspout schedule takes the engine's default elbows", () => {
   const one = (o: Record<string, unknown>) => ({ runs: [{ id: "a", a: [0, 0], b: [240, 0], lengthIn: 240, attrs: { profile: "k", size: "5", material: "aluminum", gauge: ".027", color: "white", story: 1, mount: "fascia", hanger: "hidden" } }], downspouts: [{ id: "1", runId: "a", atIn: 12, size: "2x3", material: "aluminum", color: "white", bottom: { kind: "none" }, ...o }] }) as unknown as Drawing;
   const ds = (o: Record<string, unknown>, rules?: object) => shopModel(one(o), 10, "cut", rules).ds[0]!;
-  it("a round one without elbows: 1 × 75° and a 2″ offset; a corrugated one: A × 3; a plain one: bent on site × 3", () => {
-    expect(ds({ shape: "round", size: "3" })).toMatchObject({ elbows: [{ style: "75", qty: 1 }], offsets: [{ lengthIn: 2, qty: 1 }] });
+  it("a round one without elbows: 3 × 75°, no offset (#5457); a corrugated one: A × 3; a plain one: bent on site × 3", () => {
+    expect(ds({ shape: "round", size: "3" })).toMatchObject({ elbows: [{ style: "75", qty: 3 }], offsets: [] });
     expect(ds({ shape: "round", size: "3" }).bends).toBeUndefined();
     expect(ds({ shape: "rect", dsStyle: "corrugated" })).toMatchObject({ elbows: [{ style: "A", qty: 3 }], offsets: [] });
     expect(ds({ shape: "rect", dsStyle: "plain" }).bends).toBe(3);
@@ -280,11 +280,11 @@ describe("#1973: the downspout schedule takes the engine's default elbows", () =
     expect(ds({ shape: "rect", dsStyle: "plain" }, { fieldBends: 2 }).bends).toBe(2);
     expect(ds({ shape: "round", size: "3" }, { defaultElbowsRound: [{ style: "45", qty: 1 }] }).elbows).toEqual([{ style: "45", qty: 1 }]);
   });
-  it("the words on the sheet: «75 ×1» and 2\" for a round one, «Bent on site × 3» for a plain one", () => {
+  it("the words on the sheet: «75 ×3» for a round one, 2 and a 1\" offset into a drain, «Bent on site × 3» for a plain one", () => {
     const words = (o: Record<string, unknown>) => shopSheets(one(o), ctxOf(one(o))).drawings.flatMap((s) => text(s.svg()));
     const round = words({ shape: "round", size: "3" });
-    expect(round).toContain("75 ×1");
-    expect(round).toContain('2"');
+    expect(round).toContain("75 ×3");
+    expect(words({ shape: "round", size: "3", bottom: { kind: "drain" } })).toEqual(expect.arrayContaining(["75 ×2", '1"']));
     expect(words({ shape: "rect", dsStyle: "plain" })).toContain("Bent on site × 3");
   });
 });

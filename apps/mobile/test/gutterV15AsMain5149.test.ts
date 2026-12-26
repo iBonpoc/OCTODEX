@@ -65,7 +65,7 @@ function numbers(x: (typeof CASES)[string], version: string) {
     review: houseCards(t, tn, spec, "ftin"),
     client: pdf("client").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<style[\s\S]*?<\/style>/g, ""),
     crew: pdf("crew").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<style[\s\S]*?<\/style>/g, ""),
-    sheet: orderRows({ t: tFor("en"), rules: { ...r, engine: over }, parts, fmt: "ftin" } as never, shopModel(d, r.storyFt, r.corner, over)),
+    sheet: orderRows({ t: tFor("en"), rules: { ...r, wasteFt: over.wasteFt, dsStickFt: over.dsStickIn! / 12, engine: over }, parts, fmt: "ftin" } as never, shopModel(d, r.storyFt, r.corner, over)),
     // #5318: `grown`, `noteAny` — what the core is told besides the line itself; the line is main's
     order: gutterPurchaseLines(job as never, { ...db, catalog: [item] } as never, { elements }).map(({ grown: _g, noteAny: _n, ...l }) => l),
     appendix: gutterDocPages({ job: job as never, lang: "en" }, { ...db, catalog: [item] } as never, { elements }),

@@ -52,16 +52,17 @@ exports.run = async (h) => {
   await tid("attr-elbow-round").waitFor({ timeout: 5000 });
   h.expect((await tid("attr-elbow-A").count()) === 0 && (await tid("attr-elbow-B").count()) === 0, "a round one has no «Elbow A / B» rows");
   h.expect((await tid("attr-offset-qty").count()) === 1 && (await tid("attr-offset-B-qty").count()) === 0, "one «Смещение» row, no B");
-  h.expect((await qtyOf("attr-elbow-round")) === 1, `the default elbow: 1 (${await qtyOf("attr-elbow-round")})`);
-  h.expect((await qtyOf("attr-offset-qty")) === 1, `the default offset: 1 (${await qtyOf("attr-offset-qty")})`);
+  h.expect((await qtyOf("attr-elbow-round")) === 3, `the default elbows: 3 (#5445; ${await qtyOf("attr-elbow-round")})`);
+  h.expect((await qtyOf("attr-offset-qty")) === 0, `no offset by default (#5445; ${await qtyOf("attr-offset-qty")})`);
   await h.shot("round-window");
 
   // to 0: stays 0, the default never comes back
-  await minus("attr-offset-qty");
-  await stored("the offset 0 is kept as a 0", "Array.isArray(a.offsets) && a.offsets.length === 1 && a.offsets[0].qty === 0");
-  await minus("attr-elbow-round");
+  for (let i = 2; i >= 0; i--) {
+    await minus("attr-elbow-round");
+    await stored(`the elbows: ${i}`, `Array.isArray(a.elbows) && a.elbows.reduce((n, e) => n + e.qty, 0) === ${i}`);
+  }
   await stored("the elbow 0 is kept as a 0", "Array.isArray(a.elbows) && a.elbows.every((e) => e.qty === 0)");
-  h.expect((await qtyOf("attr-offset-qty")) === 0 && (await qtyOf("attr-elbow-round")) === 0, "both rows say 0, not 1 × 2″ / 1 × 75° again");
+  h.expect((await qtyOf("attr-offset-qty")) === 0 && (await qtyOf("attr-elbow-round")) === 0, "both rows say 0, not 3 × 75° again");
 
   // an old drawing: two angles and two lengths — the first in the row, the rest said under it, never rewritten
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);

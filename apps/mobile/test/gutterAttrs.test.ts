@@ -31,11 +31,11 @@ describe("наборы", () => {
       }
   });
   it("wallOf: тип стены, id набора, пусто и чужое", () => {
-    expect(wallOf("rect", "stucco")).toEqual({ wall: "stucco", kit: "ds_strap_masonry" });
+    expect(wallOf("rect", "stucco")).toEqual({ wall: "stucco", kit: "ds_strap_made" });
     expect(wallOf("rect", "sickle_hook")).toEqual({ wall: "wood", kit: "sickle_hook" });
-    expect(wallOf("round", "brick")).toEqual({ wall: "brick", kit: "conductor_band_masonry" });
-    expect(wallOf("rect", undefined)).toEqual({ wall: "wood", kit: "ds_strap" });
-    expect(wallOf("rect", "nope")).toEqual({ wall: "wood", kit: "ds_strap" });
+    expect(wallOf("round", "brick")).toEqual({ wall: "brick", kit: "ds_strap_made" });
+    expect(wallOf("rect", undefined)).toEqual({ wall: "wood", kit: "ds_strap_made" });
+    expect(wallOf("rect", "nope")).toEqual({ wall: "wood", kit: "ds_strap_made" });
   });
 });
 
@@ -94,16 +94,16 @@ describe("changeDs: зависимые поля", () => {
   });
   it("набор стены другой формы → та же стена, набор формы по умолчанию", () => {
     const a = changeDs({ ...DEFAULT_DS_ATTRS, wall: "sickle_hook" }, { shape: "round" });
-    expect(wallOf(a.shape, a.wall)).toEqual({ wall: "wood", kit: "hinged_hook" });
+    expect(wallOf(a.shape, a.wall)).toEqual({ wall: "wood", kit: "ds_strap_made" });
     const b = changeDs({ ...DEFAULT_DS_ATTRS, wall: "brick_hook_hd" }, { shape: "round" });
     expect(b.wall).toBe("brick_hook_hd"); // fits both shapes
   });
-  it("колена без записи — умолчание движка по виду (#1776, «Расход v2»): без вида 0, гладкий — 3 гиба по месту, ребристый 3 × A, круглый 1 × 75°", () => {
+  it("колена без записи — умолчание движка по виду (#1776, «Расход v2»): без вида 0, гладкий — 3 гиба по месту, ребристый 3 × A, круглый 3 × 75° (#5457)", () => {
     expect(elbowCounts(DEFAULT_DS_ATTRS)).toEqual({ A: 0, B: 0 });
     expect(elbowCounts({ ...DEFAULT_DS_ATTRS, dsStyle: "corrugated" })).toEqual({ A: 3, B: 0 });
     expect(elbowCounts({ ...DEFAULT_DS_ATTRS, dsStyle: "plain" })).toEqual({ A: 3, B: 0 });
     expect(elbowCounts({ ...DEFAULT_DS_ATTRS, dsStyle: "plain", elbowBend: "ready" })).toEqual({ A: 0, B: 0 });
-    expect(elbowCounts({ shape: "round" })).toEqual({ "30": 0, "45": 0, "60": 0, "75": 1, "90": 0 });
+    expect(elbowCounts({ shape: "round" })).toEqual({ "30": 0, "45": 0, "60": 0, "75": 3, "90": 0 });
   });
 });
 
