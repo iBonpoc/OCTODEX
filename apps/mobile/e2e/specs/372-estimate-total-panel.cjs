@@ -25,14 +25,14 @@ exports.run = async (h) => {
   // a line in the red: $1,000, cost $1,200
   await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${a}"] input`).first().fill("Install gutters (тестовые)");
+  await vis(`[data-testid="est-name-${a}"] textarea`).first().fill("Install gutters (тестовые)");
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("1000");
   await vis(`[data-testid="est-cost-${a}"] input`).first().fill("1200");
   await line.fold(h);
   // an add-on «на выбор клиента»: $500
   await require("../estimateLine.cjs").press(h, "new");
   const b = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${b}"] input`).first().fill("Gutter guards (тестовые)"); // i18n-old: ok — a name the person types, not the dictionary's
+  await vis(`[data-testid="est-name-${b}"] textarea`).first().fill("Gutter guards (тестовые)"); // i18n-old: ok — a name the person types, not the dictionary's
   await vis(`[data-testid="est-price-${b}"] input`).first().fill("500");
   await vis(`[data-testid="est-cost-${b}"] input`).first().fill("200");
   await tid(`est-optional-toggle-${b}`).getByRole("switch").click();

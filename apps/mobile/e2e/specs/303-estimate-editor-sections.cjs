@@ -109,7 +109,7 @@ exports.run = async (h) => {
   await typeSectionName("Двор");
   const yard = (await p.locator('[data-testid^="est-section-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).map((x) => x.replace("est-section-", "")).find((x) => x !== sid && x !== sub);
   await addRow(yard, 0);
-  await vis('[data-testid^="est-name-"]').first().locator("input").fill("Yard work");
+  await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Yard work");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("5");
   await line.fold(h);
   h.expect(await line.undo(h), "the toast of the delete: «Вернуть» pressed");

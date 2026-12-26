@@ -414,7 +414,7 @@
 | `component.brand.about` | 160 |
 | `component.brand.splash` | 120 |
 | `component.brand.intro` | 200 |
-| `component.estRow.qty` | 80 |
+| `component.estRow.qty` | 96 |
 | `component.estRow.unit` | 88 |
 | `component.cardBar.h` | 52 |
 | `component.cardBar.side` | 44 |
