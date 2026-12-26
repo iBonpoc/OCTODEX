@@ -850,7 +850,7 @@ export const print = {
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
  *  «Обвести по фото» (#3557, DS §19а): the photo's ruler — a thin straight line `rulerW`; a point put on the photo — an aim: a ring `aim`
  *  across with four ticks `aimTick`, `aimW` thick, a dot `aimDot` across right on the point, all `drawing.photoAim.mark` with a light edge and a
- *  dark one round it, `aimEdgeW` each; over a photo every other mark has an `edgeW` edge of the theme's `bg`
+ *  dark one round it, `aimEdgeW` each — the line between two aims is the same red with the same edges; over a photo every other mark has an `edgeW` edge of the theme's `bg`
  *  outside — one of the two is ≥ 3:1 over ANY photo (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo
  *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
