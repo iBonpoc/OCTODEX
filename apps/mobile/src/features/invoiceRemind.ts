@@ -36,6 +36,5 @@ export function reminderMessage(
   };
 }
 
-/** reminders already sent about this invoice, newest first (events of the client's feed linked by meta.invoiceId) */
-export const remindersOf = (db: Pick<DB, "activities">, invoiceId: string) =>
-  db.activities.filter((a) => a.subjectType === "customer" && a.meta?.reminder === "1" && a.meta?.invoiceId === invoiceId).sort((a, b) => b.at.localeCompare(a.at));
+// the records of what was already sent — a pure module of its own (the money lists ask it too)
+export { remindedToday, remindersOf } from "./invoiceReminders";

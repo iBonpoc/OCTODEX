@@ -29,6 +29,7 @@ import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purc
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, versionSeen, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
+import { reminderMeta } from "@/features/invoiceReminders";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
@@ -483,7 +484,7 @@ interface StoreCtx {
   /** a reminder went to the client: starts the "lost or wait?" countdown */
   markReminded: (id: ID) => Undo;
   /** S20 (wave 8): «Напомнить» about an invoice — an outgoing SMS / email in the client's feed, linked to the invoice */
-  remindInvoice: (invoiceId: ID, channel: "sms" | "email") => Undo;
+  remindInvoice: (invoiceId: ID, channel: "sms" | "email" | "call") => Undo;
   /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
   remindEstimate: (estimateId: ID, channel: "sms" | "email") => Undo;
   /** answer "wait" to "lost or wait?": ask again in N days */
@@ -3180,7 +3181,7 @@ export function StoreProvider({
         const at = new Date().toISOString();
         return mutate(
           "invoice.remind",
-          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { invoiceId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: reminderMeta(invoiceId, channel), at, actorId: d.me }, ...d.activities] }),
           { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
         );
       },

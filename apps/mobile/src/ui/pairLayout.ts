@@ -39,7 +39,8 @@ export function keptPairLayout(buttons: readonly { label: string; icon?: boolean
   if (!width) return "row";
   const need = buttons.map((b) => buttonNeed(b.label, !!b.icon));
   if (width >= layout.formMax && need.reduce((a, b) => a + b, 0) + space[2] * (need.length - 1) <= width) return "words";
-  return need.every((n) => n <= (width - space[2]) / 2) ? "row" : "wrap";
+  // two or three equal shares (`ButtonPair first`, #5374)
+  return need.every((n) => n <= (width - space[2] * (need.length - 1)) / need.length) ? "row" : "wrap";
 }
 
 /**

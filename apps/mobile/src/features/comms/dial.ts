@@ -11,14 +11,24 @@ let pending: { remove: () => void } | null = null;
  * under the system dialog; «Отменить» in that dialog (inactive → active) asks nothing. On the web there is no
  * system dialog over the app, so the sheet opens right away.
  */
-export function dialThenAsk(phone: string, ask: () => void): () => void {
+export function dialThenAsk(phone: string, ask: () => void, failed?: () => void): () => void {
   pending?.remove();
   pending = null;
-  Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`).catch(() => {});
+  const open = Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`);
   if (Platform.OS === "web") {
-    ask();
+    // #5374: who wants to know that the dialer did not open (`failed`) is asked only after it opened
+    if (failed) void open.then(ask, failed);
+    else {
+      open.catch(() => {});
+      ask();
+    }
     return () => {};
   }
+  open.catch(() => {
+    if (!failed) return;
+    done();
+    failed();
+  });
   let away = false;
   const sub = AppState.addEventListener("change", (s) => {
     if (s === "background") away = true;
@@ -42,14 +52,14 @@ export function dialThenAsk(phone: string, ask: () => void): () => void {
  * dialThenAsk for a screen: the wait is dropped when the screen goes away (no sheet on a screen that is gone),
  * and one call asks once — a second tap replaces the wait instead of adding a second sheet.
  */
-export function useDialThenAsk(): (phone: string, ask: () => void) => void {
+export function useDialThenAsk(): (phone: string, ask: () => void, failed?: () => void) => void {
   const cancel = useRef<(() => void) | null>(null);
   useEffect(() => () => cancel.current?.(), []);
-  return useCallback((phone: string, ask: () => void) => {
+  return useCallback((phone: string, ask: () => void, failed?: () => void) => {
     cancel.current?.();
     cancel.current = dialThenAsk(phone, () => {
       cancel.current = null;
       ask();
-    });
+    }, failed);
   }, []);
 }
