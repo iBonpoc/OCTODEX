@@ -56,8 +56,8 @@ const withJobs = (l: Ours, jobs: Jobs, from?: Ours): Ours => {
   const { was, kept }: Kept = from?.source ?? l.source;
   return { ...l, source: {
     ...src, ...(Object.keys(jobs).length > 1 && !src.gone ? { removal: jobs } : {}), ...(was ? { was } : {}),
-    // (said while it is so: the price is the same one, and the list's is another)
-    ...(kept !== undefined && kept === l.unitPriceCents && src.priceCents > 0 && src.priceCents !== kept ? { kept } : {}),
+    // (while the line is at that price; said only once the list has another — `keptPrice`)
+    ...(kept !== undefined && kept === l.unitPriceCents ? { kept } : {}),
   } };
 };
 
@@ -315,8 +315,8 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
 
 /**
  * «Обновить» would change the lines of the services, though the measurement's own count is the same (`keys` — of its lines now): a line for each measurement
- * from before the one line; the person's own line with no price; the removal has no line though nobody deleted one (works by the foot with a typed price
- * held it back and are gone now, or the person's own line was).
+ * from before the one line; the person's own line with no price, or beside the module's; no line though nobody deleted one (works by the foot with a typed
+ * price held it back and are gone now, the person's own line was, or an older build took the one line out with its measurement).
  */
 export function servicesBehind(o: Option, measurementId: string, keys: Iterable<string>, catalog: readonly CatalogItem[]): boolean {
   const now = [...keys];
@@ -325,10 +325,12 @@ export function servicesBehind(o: Option, measurementId: string, keys: Iterable<
     if (key === undefined) return false;
     const { live, extra } = linesOf(v, o, measurementId);
     if (extra.length) return true;
-    if (live || o.lines.some((l) => is(v, l)) || deletedByHand(v, o)) return false;
     const own = ownService(v, o.lines, catalog);
+    // the person's own line beside the module's untouched one: billed twice, the update leaves one
+    if (live && own && !touched(live) && !live.source.was) return true;
+    if (live || o.lines.some((l) => is(v, l)) || deletedByHand(v, o)) return false;
     if (own) return !covers(own, storeyOf(key));
-    return v === REMOVAL && Array.isArray(sectionOf(o, measurementId)?.keys);
+    return Array.isArray(sectionOf(o, measurementId)?.keys);
   });
 }
 /** a key of the drawing the person's own line stands for: it is not a difference of the count */

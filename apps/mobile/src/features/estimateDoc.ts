@@ -414,7 +414,7 @@ export type LineMark = "module" | "open" | "noPrice" | "testPrice" | "gone" | "p
 /** the price that stayed and the one the list has now — while the line is still at the first (`LineSource.kept`) */
 export const keptPrice = (l: CustomLine): { was: number; now: number } | null => {
   const s = l.source;
-  return isSource(s) && s.kept !== undefined && s.kept === l.unitPriceCents && typeof s.priceCents === "number" && s.priceCents !== s.kept ? { was: s.kept, now: s.priceCents } : null;
+  return isSource(s) && s.kept !== undefined && s.kept === l.unitPriceCents && typeof s.priceCents === "number" && s.priceCents > 0 && s.priceCents !== s.kept ? { was: s.kept, now: s.priceCents } : null;
 };
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;

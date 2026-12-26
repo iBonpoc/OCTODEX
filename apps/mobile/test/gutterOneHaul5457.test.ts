@@ -109,6 +109,63 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
     expect(hauls(doc).map((l) => l.unitPriceCents).sort()).toEqual([33300, 44400]);
     expect(told(doc, { house: [1], wing: [1] }, "house")).toBe(false);
   });
+  it("billed twice — the module's untouched line and the person's ordinary one (a measurement deleted from an old draft; picked from the price list): it says so, the update leaves one", () => {
+    const left = detachDoc(oldDraft(), "house", catalog);
+    const picked = edit(house, (l) => l);
+    picked.options[0]!.lines.push(own());
+    const old = put(undefined, "house", [2]);
+    old.options[0]!.lines.push(own({ name: "Old gutter system removal", catalogItemId: "svc1" }));
+    for (const [doc, m, off] of [[left, "wing", 1], [picked, "house", 1], [old, "house", 2]] as const) {
+      expect(told(doc, { [m]: [off] }, m)).toBe(true);
+      const now = put(doc, m, [off]);
+      expect(said(now)).toHaveLength(1);
+      expect(all(now).filter((l) => /system_removal/.test(src(l)?.key ?? "") || /^svc/.test(l.catalogItemId ?? ""))).toHaveLength(1);
+      expect(told(now, { [m]: [off] }, m)).toBe(false);
+    }
+    // a line the person changed is their decision: both stay, nothing to say
+    const hand = edit(picked, (l) => (/work=haul/.test(src(l)?.key ?? "") ? { ...l, unitPriceCents: 25000 } : l));
+    expect(told(hand, { house: [1] }, "house")).toBe(false);
+  });
+  it("an older build took the one line out with its measurement: the other one says so and brings it back; deleted by a person — silent", () => {
+    const two = put(house, "wing", [2]);
+    const cut = edit(two, (l) => (/work=haul/.test(src(l)?.key ?? "") ? null : l));
+    expect(told(cut, { house: [1], wing: [2] }, "wing")).toBe(false);
+    const lost = { ...cut, options: cut.options.map((o) => ({ ...o, sections: o.sections!.map((s) => ({ ...s, keys: (s as { keys?: string[] }).keys?.filter((k) => !/work=haul/.test(k)) })) as typeof o.sections })) };
+    expect(told(lost, { house: [1], wing: [2] }, "wing")).toBe(true);
+    const back = put(lost, "wing", [2]);
+    expect(said(back)).toEqual([["wing", "1", 10000]]);
+    expect(told(back, { house: [1], wing: [2] }, "wing")).toBe(false);
+  });
+  it("any draft with a measurement deleted: two hauls nobody changed are never silent, and the update leaves one that is", () => {
+    let seed = 5500;
+    const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
+    for (let run = 0; run < 150; run++) {
+      const ms: Record<string, number[]> = { house: [1], wing: [1] }, log: string[] = [];
+      let doc = oldDraft();
+      for (let i = 0; i < 6; i++) {
+        const m = ["house", "wing", "shed"][rnd(3)]!;
+        if (ms[m] && Object.keys(ms).length > 1 && !rnd(2)) {
+          doc = detachDoc(doc, m, catalog);
+          delete ms[m];
+          log.push(`delete ${m}`);
+        } else if (!rnd(4)) {
+          doc = edit(doc, (l) => l);
+          doc.options[0]!.lines.push(own({ id: `own${i}` }));
+          log.push("picked");
+        } else {
+          doc = put(doc, m, (ms[m] = [1 + rnd(3)]));
+          log.push(`${m} ${ms[m]}`);
+        }
+        const mod = all(doc).filter((l) => /work=haul/.test(src(l)?.key ?? "")).length, plain = hauls(doc).length - mod + all(doc).filter((l) => !src(l)?.module && /^own\d/.test(l.id) && l.catalogItemId !== "haul").length;
+        for (const k of Object.keys(ms)) {
+          if (mod && mod + plain > 1) expect(told(doc, ms, k), log.join("; ")).toBe(true);
+          const now = put(doc, k, ms[k]!);
+          expect(told(now, ms, k), `${log.join("; ")}; ${k}`).toBe(false);
+          expect(all(now).filter((l) => /work=haul/.test(src(l)?.key ?? "")).length + (plain ? 1 : 0), log.join("; ")).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  }, 30000);
   it("whatever is counted, deleted, typed, started with: one haul at most, one when something comes off", () => {
     let seed = 5458;
     const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
@@ -182,6 +239,12 @@ describe("unit:gutterOneHaul5457 — the person's own line and its price", () =>
       const settled = put(edit(doc, (x) => (x.id === "own" ? { ...x, source: source as never } : x)), "house", [2]);
       expect([removal(settled)[0]!.unitPriceCents, keptPrice(removal(settled)[0]!)]).toEqual([9000, null]);
     }
+    // the new storey has no price yet: nothing to ask with — asked once it has
+    const none = catalog.map((c) => (c.id === "svc2" ? { ...c, priceCents: 0, placeholder: true } : c)) as CatalogItem[];
+    const wait = put(put(withOwn(svc(1, 9000)), "house", [2], { cat: none }), "house", [2], { cat: none });
+    expect([removal(wait)[0]!.unitPriceCents, keptPrice(removal(wait)[0]!)]).toEqual([9000, null]);
+    expect(lineMarks(removal(wait)[0]!)).toEqual(["module"]);
+    expect(keptPrice(removal(put(wait, "house", [2]))[0]!)).toEqual({ was: 9000, now: 20000 });
     // high enough: the line is the person's, nothing to ask
     expect(lineMarks(removal(put(withOwn(svc(2, 9000)), "house", [2]))[0]!)).toEqual([]);
   });

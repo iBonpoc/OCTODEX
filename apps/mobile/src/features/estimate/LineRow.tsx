@@ -340,7 +340,7 @@ function LineRowView(p: LineRowProps) {
         );
   if (!open) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
-    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, right === "—" ? null : right, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
+    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
     const body = (
       <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}

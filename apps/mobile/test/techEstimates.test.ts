@@ -180,6 +180,10 @@ describe("Gutters: the parts of a sent or signed estimate are counted by the rul
     const read = signed(docWithoutPrices({ ...bare, options: [{ id: "o1", name: "Good", lines: [{ ...line({}), source: kept }] }] }).doc);
     const cleaned = signed(withoutTechPrices({ ...whole, me: ME, members: [], jobs: [], invoices: [], activities: [], notices: [], catalog: [], estimates: whole.estimates.map((x) => ({ ...x, createdBy: "u-office" })) } as unknown as DB, "tech").estimates[0]!.doc);
     expect(estimateRules(whole, "m-1")).toBeTruthy();
+    // no price in the mark either: the one kept, the line it was, the hand price (#5457)
+    const marked = withoutTechPrices({ ...whole, me: ME, members: [], jobs: [], invoices: [], activities: [], notices: [], catalog: [], estimates: whole.estimates.map((x) => ({ ...x, createdBy: "u-office", doc: { ...x.doc!, options: [{ id: "o1", name: "Good", lines: [line({ priceCents: 200, kept: 7771, was: { name: "Mine", unitPriceCents: 7772 }, by: { p: 7773 } })] }] } })) } as unknown as DB, "tech").estimates[0]!.doc;
+    expect(JSON.stringify(marked)).not.toMatch(/777\d/);
+    expect(JSON.stringify(marked)).toContain('"engineVersion":"16"');
     expect(estimateRules(read, "m-1")).toEqual(estimateRules(whole, "m-1"));
     expect(estimateRules(cleaned, "m-1")).toEqual(estimateRules(whole, "m-1"));
     expect(lastWrite(read.estimates[0]!, "m-1")).toBe("2026-12-20T20:00:00Z");

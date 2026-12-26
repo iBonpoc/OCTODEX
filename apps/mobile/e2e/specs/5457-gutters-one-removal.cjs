@@ -99,6 +99,7 @@ exports.run = async (h) => {
   await tid("ue-line-mark-priceKept-e2e-own").waitFor({ timeout: 4000 });
   await tid("est-title-e2e-own").scrollIntoViewIfNeeded();
   await h.shot("price-kept-folded");
+  h.expect(/Проверьте цену/.test(await tid("est-line-e2e-own").getAttribute("aria-label")), "the screen reader says it on the folded line");
   await tid("est-title-e2e-own").click();
   await tid("est-kept-e2e-own").waitFor({ timeout: 4000 });
   await tid("est-kept-e2e-own").scrollIntoViewIfNeeded();
