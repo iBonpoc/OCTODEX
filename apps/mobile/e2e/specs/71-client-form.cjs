@@ -48,7 +48,7 @@ exports.run = async (h) => {
   await p.getByTestId("client-phones-row-1-value").locator("input").fill("(818) 555-0177");
 
   // source
-  await p.getByRole("button", { name: new RegExp(src0 ? src0.name : "Выберите источник") }).last().click(); await p.waitForTimeout(300);
+  await p.getByRole("button", { name: new RegExp(src0 ? src0.name : "Источник.*Выберите") }).last().click(); await p.waitForTimeout(300);
   await h.sheet().getByText("Google", { exact: true }).click(); await p.waitForTimeout(300);
 
   // billing: «Счета на другой адрес» — a switch, the address fields right under it

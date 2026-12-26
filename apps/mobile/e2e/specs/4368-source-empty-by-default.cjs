@@ -18,7 +18,7 @@ exports.run = async (h) => {
   // ---- С1: a lead
   await h.go("/lead/new");
   await vis("new-lead-source").waitFor({ timeout: 5000 });
-  h.expect(/Выберите источник/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
+  h.expect(/Выберите/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
   await input("field-phone").fill("(555) 203-4368");
   await input("field-name").fill("Lena Park");
   await vis("lead-save").click();
@@ -39,7 +39,7 @@ exports.run = async (h) => {
   // ---- С2: a client
   await h.go("/client/edit");
   await vis("client-source").waitFor({ timeout: 5000 });
-  h.expect(/Выберите источник/.test(await vis("client-source").innerText()), "the client's source is empty by default");
+  h.expect(/Выберите/.test(await vis("client-source").innerText()), "the client's source is empty by default");
   const before = new Set(((await h.db()).customers ?? []).map((c) => c.id));
   await input("field-clientName").fill("Ivan Cole");
   await p.getByTestId("client-phones-row-0-value").locator("visible=true").first().locator("input").fill("(555) 204-4368");

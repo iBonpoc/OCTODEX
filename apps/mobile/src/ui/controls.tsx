@@ -25,6 +25,7 @@ import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
 import { useFontScale } from "./fontScale";
+import { useInRow } from "./inRow";
 import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
@@ -875,6 +876,7 @@ export function TextField({
   // the phone's bigger text (Dynamic Type): the frame and the label's places grow with the line; the text styles keep the unscaled
   // line height — the system scales it by itself
   const textLine = Math.round(font.size.input * font.lineHeight.body);
+  const inRow = useInRow();
   const line = Math.round(textLine * Math.max(1, useFontScale()));
   const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
@@ -965,7 +967,7 @@ export function TextField({
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, paddingTop: 0 }}>
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, marginBottom: isFloat && inRow ? labelOverhang(line) : 0, paddingTop: 0 }}>
     <View
       style={{
         minHeight: h,

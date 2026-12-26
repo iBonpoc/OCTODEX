@@ -283,7 +283,7 @@ export function TagsSheet({ visible, customer, onClose }: { visible: boolean; cu
       <SectionTitle title={t("tag.new")} />
       <RowView>
         <View style={{ flex: 1 }}>
-          <TextField type="title" value={name} onChangeText={setName} label={t("tag.new")} placeholder={t("tag.newPlaceholder")} />
+          <TextField type="title" value={name} onChangeText={setName} label={t("tag.name")} placeholder={t("tag.newPlaceholder")} />
         </View>
         <Button
           label={t("tag.add")}

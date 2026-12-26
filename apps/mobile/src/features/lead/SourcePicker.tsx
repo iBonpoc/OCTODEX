@@ -33,7 +33,6 @@ export function SourceField({ value, onChange, label, field, testID }: { value: 
         value={s ? value : null}
         items={s ? [{ key: value, label: s.name }] : []}
         // the label says what is chosen; «· необязательно» leaves no room for «Выберите источник» (RU) — one word
-        placeholder={t("src.choose")}
         onChange={onChange}
         onOpen={() => setOpen(true)}
         opens="list"

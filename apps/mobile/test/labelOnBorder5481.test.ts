@@ -65,9 +65,9 @@ describe("#5481: the label of a field stands on its frame", () => {
     expect(withoutLabel(), "a field needs `label` (DS §11 п.5)").toEqual(ROW);
   });
 
-  it("the label floats by itself; `float={false}` is for a field a row names, none other", () => {
+  it("the label floats by itself; `float={…}` is not for a screen: `fields.tsx` alone passes it through (`QtyField`, the line quantity)", () => {
     expect(fs.readFileSync(path.join(SRC, "ui/controls.tsx"), "utf8")).toMatch(/\n  float = true,\n/);
-    const off = files(SRC).filter((f) => /\sfloat=\{false\}/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(SRC, f).split(path.sep).join("/"));
+    const off = files(SRC).filter((f) => /\sfloat=\{/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(SRC, f).split(path.sep).join("/"));
     expect(off).toEqual(["features/fields.tsx"]); // `QtyField`: the quantity at the end of a line
   });
 

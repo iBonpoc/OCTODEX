@@ -310,7 +310,6 @@ export default function EditClient() {
           label={t("lead.source")}
           value={sourceId}
           items={sourceOf(store.db, sourceId) ? [{ key: sourceId, label: sourceOf(store.db, sourceId)!.name }] : []}
-          placeholder={t("src.choose")}
           onChange={setSourceId}
           onOpen={() => setSourceOpen(true)}
           // #4740: the company's list opens — «›», as the lead's source (one look for one field)

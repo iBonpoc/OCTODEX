@@ -6,6 +6,7 @@ import { component, font, radius, size, space } from "@octo/design-tokens";
 import { Platform } from "react-native";
 import { BorderLabel } from "./borderLabel";
 import { labelOverhang } from "./floatLabelRule";
+import { useInRow } from "./inRow";
 import { useI18n } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Menu, Sheet, useSheetBody, type MenuItem } from "./overlays";
@@ -112,6 +113,7 @@ export function SelectField<K extends string>({
   const long = way !== "menu";
   const { wide } = useDevice();
   const onBorder = !!labelOnBorder && !bare;
+  const inRow = useInRow();
   // the phone's bigger text: the frame grows with the line, as the text field beside it
   const textLine = Math.round(font.size.input * font.lineHeight.body);
   const line = Math.round(textLine * Math.max(1, useFontScale()));
@@ -134,7 +136,7 @@ export function SelectField<K extends string>({
   const press = useSharedValue(1);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
-    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(line) : 0 }} testID={testID ?? field?.testID}>
+    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(line) : 0, marginBottom: onBorder && inRow ? labelOverhang(line) : 0 }} testID={testID ?? field?.testID}>
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
         {/* beside the button, not in it: the button's text stays the chosen value; first in reading order, drawn over (zIndex) */}
         {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} scale={press} dim={disabled || ro} testID={testID ? `border:${testID}` : undefined} /> : null}

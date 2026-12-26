@@ -195,8 +195,10 @@ export function PeopleField<K extends string>(
         testID={testID}
         label={label}
         labelOnBorder={labelOnBorder}
-        value={"v"}
-        items={[{ key: "v", label: shown }]}
+        // nobody chosen and no «Не назначать»: the field is empty — its «Выберите» is not a value (`ph`)
+        value={chosen.length || none ? "v" : null}
+        items={chosen.length || none ? [{ key: "v", label: shown }] : []}
+        placeholder={shown}
         onChange={() => {}}
         onOpen={open}
         opens={mode === "menu" ? "menu" : "list"}
