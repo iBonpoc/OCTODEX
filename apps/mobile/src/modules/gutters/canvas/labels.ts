@@ -26,6 +26,8 @@ export interface LabelWant {
   /** the label may lie over a line when there is no clear place (a long gutter's length, the picked one's): the others are
    *  hidden instead — a word on a line it does not belong to reads as someone else's (#1185) */
   must?: boolean;
+  /** #3557: only a place free of every line and mark, tried far off its own line too; none — hidden (the ruler's word never lies on a wall or a corner) */
+  clear?: boolean;
   /** #4248: what the label says (a length, a downspout's word, a corner's degrees): labels of different kinds keep `apart` px between them,
    *  so «AAA» beside «№2 · 20′ 9″» never reads as one label (design-review #4248); none — no extra room */
   kind?: string;
@@ -141,7 +143,7 @@ export function candidates(l: LabelWant, gap: number): [number, number][] {
   // every place on the preferred side (outside from the house) first, near then far; only then the other side (#1352 review)
   const pre = l.side ? (l.sidePad ?? 0) : 0;
   const other: [number, number][] = [];
-  for (const far of [1, 1.8]) {
+  for (const far of l.clear ? [1, 1.8, 2.6, 3.4, 4.2] : [1, 1.8]) {
     for (const t of along) {
       const cx = ax + dx * t;
       const cy = ay + dy * t;
@@ -401,8 +403,8 @@ export function layoutLabels(want: readonly LabelWant[], viewport: LabelScreen, 
     // a word is never lost for it — e2e 210, «AAA» between «№1» and «90°» by a corner)
     const pick = () =>
       cs.find(([x, y]) => ok(x, y) && clear(x, y, true, true)) ??
-      cs.find(([x, y]) => ok(x, y) && clear(x, y, false, true)) ??
-      (l.must || lines.length === 0 ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined);
+      (l.clear ? undefined : cs.find(([x, y]) => ok(x, y) && clear(x, y, false, true)) ??
+      (l.must || lines.length === 0 ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined));
     const at = (apart > 0 ? pick() ?? ((d = 0), pick()) : pick()) ?? (keepAll ? cs[0] : undefined);
     if (!at) continue;
     put(l, at[0], at[1]);

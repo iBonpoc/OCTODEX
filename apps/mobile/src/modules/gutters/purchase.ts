@@ -17,13 +17,14 @@ import { computeGutterParts, dec, GUTTER_PARTS_VERSION, type GutterRulesOverride
 import type { DB, Estimate, Job } from "@/data/types";
 import { needKey } from "@/features/jobMaterialRecord";
 import type { ModulePurchaseLine } from "@/features/purchaseOrders";
+import { soldOption } from "@/features/soldLines";
 import { tFor } from "@/i18n/translate";
-import { fmtLen } from "./canvas/format";
+import { ABOUT, fmtLen } from "./canvas/format";
+import { drawingOf, drawingSigned, rowsIn } from "./canvas/readDrawing";
 import { anyOpen, countable, openInSize, openOf, openWord, withChoiceOf } from "./canvas/undecided";
 import { billQty, handChanges, kindOfKey, linesFromParts, openKey, settleLots, waitedForChoice, type DrawingCount, type LineSource, type LotMemo, type ModuleLine } from "./estimate";
 import { deletedOf, ofMeasurement, withLots } from "./deletedLines";
 import { countOfDrawing } from "./drawingCount";
-import { fromElements } from "./canvas/model";
 import type { GutterData, RevisionRow } from "./data";
 import { toMeasurement, type Drawing } from "./geometry";
 import { findPriced, matchKey, partView } from "./prices";
@@ -35,11 +36,9 @@ const en = tFor("en");
 const q4 = (n: number) => String(Math.round(n * 10000) / 10000);
 const len = (inches: number) => fmtLen(inches, "ftin");
 
-const signedOption = (est: Estimate | undefined) =>
-  est?.doc ? (est.doc.options.find((o) => o.id === est.approval?.optionId) ?? (est.doc.options.length === 1 ? est.doc.options[0] : undefined)) : undefined;
 /** the measurements behind the job: the ones whose lines are in its estimate (the approved option, or the only one) */
 export function jobMeasurements(db: Pick<DB, "estimates">, job: Pick<Job, "estimateId">): string[] {
-  const opt = signedOption(job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined);
+  const opt = soldOption(job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined);
   const ids = new Set<string>();
   for (const l of opt?.lines ?? []) {
     const s = l.source as { module?: unknown; measurementId?: unknown } | undefined;
@@ -56,7 +55,7 @@ const sameStock = (r: MeasurementInput["runs"][number], a: Record<string, string
  * The lines of one measurement's parts. `m` — the measurement as the engine reads it (its runs give the note's lengths); `catalog` —
  * the company's price list.
  */
-export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0): ModulePurchaseLine[] {
+export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0, /** #3557: the gutters read off a photo — «≈» and one line: what is ordered is not measured yet */ byPhoto: ReadonlySet<string> = new Set()): ModulePurchaseLine[] {
   const out: ModulePurchaseLine[] = [];
   for (const p of parts) {
     // #4305: a splash guard made of the coil is bought as coil — its estimate line goes from the order (0 replaces it; the core leaves a
@@ -77,7 +76,8 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
       // the estimate's gutter item: the stock's properties without the buying ones
       const { buy: _b, lengthIn: secIn, ...attrs } = p.attrs;
       lookup = { ...p, key: `gutter.${p.key.slice(head.length + 1)}`, unit: "ft", attrs };
-      const runs = m.runs.filter((r) => sameStock(r, p.attrs)).map((r) => len(r.lengthIn));
+      const mine = m.runs.filter((r) => sameStock(r, p.attrs));
+      const runs = mine.map((r) => `${byPhoto.has(r.id) ? ABOUT : ""}${len(r.lengthIn)}`);
       const b = p.coilBreakdown;
       const bits = [
         head === "coil" ? partView(en, p).title : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
@@ -85,6 +85,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
         b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",
         b && b.cornersIn > 0 ? en("mod.gutters.po.corner", { len: len(b.cornersIn) }) : "",
         b?.splashIn && splashEachIn > 0 ? en("mod.gutters.po.splash", { n: Math.round(b.splashIn / splashEachIn), len: len(splashEachIn) }) : "",
+        mine.some((r) => byPhoto.has(r.id)) ? en("mod.gutters.pdf.byPhoto") : "",
       ].filter(Boolean);
       note = bits.join(" · ");
       if (head === "coil") noteAny = bits[0];
@@ -108,7 +109,7 @@ type Src = Partial<LineSource>;
 /** the drawing the lines were made from: the revision they name (the one written last). None — it is not on the phone */
 function lastSource(est: Estimate | undefined, id: string): Src | undefined {
   let last: Src | undefined;
-  for (const l of signedOption(est)?.lines ?? []) {
+  for (const l of soldOption(est)?.lines ?? []) {
     const s = l.source as Src | undefined;
     if (s?.module === "gutters" && s.measurementId === id && s.revisionId && !s.gone && (!last || (s.at ?? "") > (last.at ?? ""))) last = s;
   }
@@ -133,7 +134,7 @@ interface Grown { line: ModulePurchaseLine; instead: boolean }
  *   changed; so does one he has a line of his own for.
  */
 function grownSince(est: Estimate | undefined, id: string, parts: readonly PartQty[], then: readonly PartQty[] | undefined, catalog: DB["catalog"]): Map<string, Grown> {
-  const lines = signedOption(est)?.lines ?? [];
+  const lines = soldOption(est)?.lines ?? [];
   const taken = (l: (typeof lines)[number]) => !l.optional || (est?.approval?.addonIds ?? []).includes(l.id);
   const src = (l: (typeof lines)[number]) => { const s = l.source as Src | undefined; return s?.module === "gutters" ? s : undefined; };
   const mine = lines.filter((l) => src(l)?.measurementId === id && src(l)!.key);
@@ -210,7 +211,7 @@ type Method = ReturnType<typeof readRules>["corner"];
 type Signed = Counted & { kept: PartQty[] };
 const signedCounts = new WeakMap<RevisionRow, { of: string; signed: Signed }>();
 function countSigned(rev: RevisionRow, now: Drawing, over: GutterRulesOverride, method: Method): Signed | undefined {
-  const then = fromElements(rev.elements);
+  const then = drawingSigned(rev);
   if (!then.runs.length) return undefined;
   const d = withChoiceOf(then, now);
   const of = JSON.stringify([method, over, d === then ? null : d]);
@@ -235,7 +236,7 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const ids = jobMeasurements(db, job);
   if (!ids.length) return [];
   const all = (data as Partial<GutterData> | undefined) ?? {};
-  const elements = Array.isArray(all.elements) ? all.elements : [];
+  const g = rowsIn(data);
   const settings = db.company?.modules?.gutters?.settings;
   const method = readRules(settings).corner;
   const written = db.estimates.find((e) => e.id === job.estimateId);
@@ -243,7 +244,7 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const est = written && chosenEstimate(job, db, written);
   const drawings = ids.map((id) => {
     const over = rulesOfVersion(settings, linesVersion(written, id));
-    const d = fromElements(elements.filter((e) => e.measurementId === id));
+    const d = drawingOf(g, id);
     return { id, over, d, now: d.runs.length ? count(d, method, over) : undefined };
   });
   // no drawing of the job is left: nothing to count by — the estimate as signed
@@ -253,7 +254,8 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     const was = rev && countSigned(rev, d, over, method);
     const then = was?.parts;
     const sameRule = String(linesVersion(written, id)) === GUTTER_PARTS_VERSION;
-    const bought = (x: Counted) => purchaseLinesOf(boughtParts(x.parts, then, was?.kept, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0);
+    const near = new Set(d.runs.filter((r) => r.byPhoto).map((r) => r.id));
+    const bought = (x: Counted) => purchaseLinesOf(boughtParts(x.parts, then, was?.kept, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0, near);
     const signed = new Map<string, number>();
     for (const l of was ? bought(was) : []) signed.set(needKey(l.catalogItemId, l.variant), (signed.get(needKey(l.catalogItemId, l.variant)) ?? 0) + Number(l.qty));
     const parts = now?.parts ?? [];
@@ -304,10 +306,11 @@ function settledEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Est
   const ids = jobMeasurements({ estimates: [e] }, job);
   const settings = db.company?.modules?.gutters?.settings;
   const g = (db.moduleData?.gutters as Partial<GutterData> | undefined) ?? {};
+  const rows = rowsIn(g);
   const next = ids.map((id) => {
-    const now = fromElements((Array.isArray(g.elements) ? g.elements : []).filter((x) => x.measurementId === id));
+    const now = drawingOf(rows, id);
     const rev = signedRevision(g, e, id);
-    const then = rev && fromElements(rev.elements);
+    const then = rev && drawingSigned(rev);
     const signed = then && anyOpen(openOf(then)) ? then : undefined;
     const d = signed ? withChoiceOf(signed, now) : now;
     const src = lastSource(e, id);

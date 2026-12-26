@@ -29,8 +29,10 @@ exports.run = async (h) => {
   // the measurement's estimate: the client's gutter line is the drawn 56 ft
   await h.go("/module/gutters/view?m=gm-demo-1&estimate=1");
   await tid("view-estimate-ask-action").getByRole("button").first().click();
-  let db = await dbWhen((d) => (d.estimates || []).some((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters"))), "the estimate of the measurement");
-  const est = db.estimates.find((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters")));
+  // (#5173: the demo has another gutters estimate, of its own measurement)
+  const ofIt = (e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters" && l.source.measurementId === "gm-demo-1"));
+  let db = await dbWhen((d) => (d.estimates || []).some(ofIt), "the estimate of the measurement");
+  const est = db.estimates.find(ofIt);
   const gutterItem = db.catalog.find((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.profile);
   const lines = est.doc.options[0].lines;
   // #4373: «Создать позиции сразу» now makes the parts of every drawn measurement too — several downspout items: the one this estimate uses

@@ -6,6 +6,7 @@ import type { OrderEdit, OrderUndone } from "@/data/outboxRejected";
 import { dec, orderCostCents, orderNeed, packCostCents, packsToUnits, ppmToPctText, purchasePacks, sumQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, PoStatus, PurchaseOrder, PurchaseOrderLine, Role } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
+import { soldLines } from "./soldLines";
 import { decisionsOf, needKey, normVariant } from "./jobMaterialRecord";
 import { approvedChanges, withChange, type Dec, type NeedTwo } from "./jobNeedChanges";
 import { poTaxPpm } from "./purchaseOrderRows";
@@ -82,10 +83,8 @@ function materialLines(db: DB, jobId: ID): { item: CatalogItem; variant?: { attr
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const raw: { catalogItemId?: ID; variant?: { attr: string; value: string }; qty: string }[] = [];
   if (est?.doc) {
-    const opt = est.doc.options.find((o) => o.id === est.approval?.optionId) ?? (est.doc.options.length === 1 ? est.doc.options[0] : undefined);
-    for (const l of opt?.lines ?? []) {
+    for (const l of soldLines(est)) {
       if (l.group !== "material") continue;
-      if (l.optional && !(est.approval?.addonIds ?? []).includes(l.id)) continue;
       raw.push({ catalogItemId: l.catalogItemId, variant: normVariant(l.source?.variant), qty: String(l.quantity) });
     }
   } else {

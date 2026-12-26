@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Size = { width: number; height: number };
-const log: { resized: Size[]; saved: { compress?: number; format?: string }[]; renders: number; released: number; refsReleased: number; failSave: boolean; fail: boolean; failRenders: number; src: Size } = {
-  resized: [], saved: [], renders: 0, released: 0, refsReleased: 0, failSave: false, fail: false, failRenders: 0, src: { width: 0, height: 0 },
+const log: { cropped: object[]; resized: Size[]; saved: { compress?: number; format?: string }[]; renders: number; released: number; refsReleased: number; failSave: boolean; fail: boolean; failRenders: number; src: Size } = {
+  cropped: [], resized: [], saved: [], renders: 0, released: 0, refsReleased: 0, failSave: false, fail: false, failRenders: 0, src: { width: 0, height: 0 },
 };
 vi.mock("expo-image-manipulator", () => ({
   SaveFormat: { JPEG: "jpeg", PNG: "png" },
@@ -14,6 +14,11 @@ vi.mock("expo-image-manipulator", () => ({
         resize(s: Size) {
           log.resized.push(s);
           cur = s;
+          return this;
+        },
+        crop(c: { originX: number; originY: number } & Size) {
+          log.cropped.push(c);
+          cur = { width: c.width, height: c.height };
           return this;
         },
         async renderAsync() {
@@ -187,7 +192,7 @@ describe("shrinkPhoto", () => {
       createElement: () => ({
         width: 0,
         height: 0,
-        getContext: () => ({ drawImage: (_b: unknown, x: number, y: number, w: number, h: number) => drawn.push([x, y, w, h]) }),
+        getContext: () => ({ drawImage: (_b: unknown, ...at: number[]) => drawn.push(at) }),
         toBlob: (cb: (b: unknown) => void, type: string, q: number) => {
           types.push([type, q]);
           cb({ size: 5 });
@@ -197,7 +202,7 @@ describe("shrinkPhoto", () => {
     g.URL = Object.assign(Object.create(saved.URL as object), { createObjectURL: () => "blob:http://x/c3" });
     try {
       expect(await prepareForCloud({ uri: "blob:http://x/heic" }, true)).toEqual({ ok: true, uri: "blob:http://x/c3", way: "c3" });
-      expect(drawn).toEqual([[0, 0, 2048, 1536]]);
+      expect(drawn).toEqual([[0, 0, 4000, 3000, 0, 0, 2048, 1536]]); // the whole of it, made smaller
       expect(types).toEqual([["image/jpeg", 0.7]]);
       bitmapFails = true;
       expect(await prepareForCloud({ uri: "blob:http://x/heic" }, true)).toEqual({ ok: false, way: "c3", why: "bitmap: unsupported" });
@@ -252,5 +257,37 @@ describe("shrinkPicked", () => {
     expect(await shrinkPicked({ canceled: true, assets: null })).toBeUndefined();
     expect(await shrinkPicked({ canceled: false, assets: [] })).toBeUndefined();
     expect(await shrinkPicked(null)).toBeUndefined();
+  });
+});
+
+describe("the crop (#3557): cut from the picked photo, then made smaller — once", () => {
+  it("the frame in the picture's own pixels, whatever the picker said of its size; the long side of what is LEFT", async () => {
+    Object.assign(log, { cropped: [], resized: [], src: { width: 4000, height: 3000 } });
+    const got = await prepPicked({ canceled: false, assets: [{ uri: "file:///a.jpg", width: 1, height: 1, crop: { x: 0.25, y: 0, w: 0.75, h: 0.5 } }] }, false);
+    expect(log.cropped).toEqual([{ originX: 1000, originY: 0, width: 3000, height: 1500 }]);
+    expect(log.resized).toEqual([fitLongSide(3000, 1500, PHOTO_LONG_SIDE)]);
+    expect(got && "uri" in got).toBe(true);
+  });
+  it("the whole photo in the frame — nothing is cut", async () => {
+    Object.assign(log, { cropped: [], src: { width: 400, height: 300 } });
+    await prepPicked({ canceled: false, assets: [{ uri: "file:///a.jpg", width: 400, height: 300, crop: { x: 0, y: 0, w: 1, h: 1 } }] }, false);
+    expect(log.cropped).toEqual([]);
+  });
+  it("on the web — the browser's own way first: only what is left is drawn, already small (a 48 MP frame is blank on a whole canvas of an iPhone)", async () => {
+    const g = globalThis as Record<string, unknown>;
+    const was = [g.fetch, g.createImageBitmap, g.document, URL.createObjectURL] as const;
+    const drawn: number[][] = [];
+    const cv = { width: 0, height: 0, getContext: () => ({ drawImage: (_b: unknown, ...at: number[]) => drawn.push(at) }), toBlob: (cb: (b: unknown) => void) => cb({ size: 5 }) };
+    Object.assign(g, { fetch: async () => ({ blob: async () => ({ size: 10 }) }), createImageBitmap: async () => ({ width: 8064, height: 6048, close() {} }), document: { createElement: () => cv } });
+    URL.createObjectURL = () => "blob:http://x/cut";
+    log.renders = 0;
+    try {
+      expect(await prepareForCloud({ uri: "blob:http://x/48", crop: { x: 0, y: 0.5, w: 1, h: 0.5 } }, true)).toEqual({ ok: true, uri: "blob:http://x/cut", way: "c3" });
+      expect(drawn).toEqual([[0, 3024, 8064, 3024, 0, 0, 2048, 768]]);
+      expect([cv.width * cv.height < 4096 * 4096, log.renders]).toEqual([true, 0]);
+    } finally {
+      Object.assign(g, { fetch: was[0], createImageBitmap: was[1], document: was[2] });
+      URL.createObjectURL = was[3];
+    }
   });
 });

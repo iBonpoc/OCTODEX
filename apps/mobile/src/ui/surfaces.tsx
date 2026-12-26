@@ -575,7 +575,7 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  */
 /** the pinned bar (`footer`) stands only on a phone, and only where the route has no tab bar (NO_TAB_BAR — a form, an object of
  *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
-/** `barAway` — a focused screen has taken the tab bar away (useHideTabBar: a module's full-screen step — «Выпрямить лист», the canvas): no bar to meet */
+/** `barAway` — a focused screen has taken the tab bar away (useHideTabBar: a module's full-screen step — the canvas): no bar to meet */
 const footerShown = (wide: boolean, routeName: string, barAway = false) => !wide && (barAway || !showsTabBar(routeName));
 /** #4831: how far the stuck tabs band reaches up under the pinned header row (pt) — covers a rounding gap between them */
 export const STICK_OVERLAP = 2;

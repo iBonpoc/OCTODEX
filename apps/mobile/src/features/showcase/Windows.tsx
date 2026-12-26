@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { View } from "react-native";
-import { component, motion, space } from "@octo/design-tokens";
+import { component, drawingPrint, motion, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { HelpButton, Sheet, SheetScroll, useSheetClose } from "@/ui/overlays";
@@ -14,6 +14,8 @@ import { askCameraAccess } from "@/features/cameraAccess";
 import { showDocument } from "@/ui/docViewStore";
 import { docDay, docMoney, docPageLabel, esc } from "@/features/docPdf";
 import { block, keyBlock, sheetPage } from "@/features/docSheet";
+import { OwnSheet } from "@/features/DocPagesView";
+import type { OwnPrim } from "@/features/docPages";
 import { withDocFonts } from "@/features/docFonts";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { companyToday } from "@/features/zone";
@@ -61,6 +63,21 @@ const sampleDoc = (company: PortalData["company"], lang: DocLang, title: string)
       block(d("doc.notes"), `<div class="txt">${esc(title)}</div>`),
     ],
   });
+};
+
+/** #5173: a drawing of the company's own sheet — the shapes a crew's plan is made of, in the theme's ink */
+const D = drawingPrint;
+const OWN_SAMPLE: { w: number; h: number; items: OwnPrim[] } = {
+  w: D.pageW,
+  h: D.stampH + D.margin,
+  items: [
+    { t: "l", x1: D.margin * 2, y1: D.stampH, x2: D.pageW - D.margin * 2, y2: D.stampH, sw: D.runW, ink: "ink" },
+    { t: "l", x1: D.margin * 2, y1: D.margin, x2: D.pageW - D.margin * 2, y2: D.margin, sw: D.thinW, ink: "ink", dash: D.removeDash },
+    { t: "b", cx: D.margin * 2, cy: D.stampH, w: D.margin, h: D.font + D.tick, r: D.runW, sw: D.thinW, fill: "ink" },
+    { t: "s", x: D.margin * 2, y: D.stampH + D.tick, s: "D1", fs: D.fontSm, on: "ink" },
+    { t: "c", cx: D.pageW / 2, cy: D.stampH - D.margin, r: D.numR, sw: D.thinW, fill: "paper" },
+    { t: "s", x: D.pageW / 2, y: D.stampH - D.margin + D.tick, s: "1", fs: D.fontSm },
+  ],
 };
 
 /** Windows (DS §10): the sheet in every height, with the pinned bottom bar and with a page inside. */
@@ -188,6 +205,10 @@ export function WindowsSection() {
         {/* #4821 (DS Б11 «Просмотр документа»): a document on the web — the sheet first, «Печать / PDF» only by a press inside */}
         <View testID="showcase-doc-view">
           <Button label={t("ds.doc.view")} icon="doc" variant="secondary" onPress={() => void withDocFonts(sampleDoc(companyForPortal(store.db, store.companyName ?? APP_NAME), lang, t("ds.doc.sample"))).then((html) => showDocument({ html, title: t("ds.doc.sample") }))} />
+        </View>
+        <View testID="showcase-own-sheet" style={{ gap: space[1] }}>
+          <OwnSheet sheet={OWN_SAMPLE} label={t("ds.doc.own")} />
+          <T v="caption" tone="mut">{t("ds.doc.own")}</T>
         </View>
       </Card>
       <Card>

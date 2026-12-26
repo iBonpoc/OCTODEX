@@ -28766,7 +28766,7 @@ select tst.ok((select doc - 'sent_at' - 'locked_at' - 'row_version' from public.
                   '{"note": "Note 72", "terms": "Pay on time", "savedAt": "2026-12-20T20:00:00Z", "settings": {"tax": {"enabled": true, "rateBps": 1000, "groups": {}}},
                     "options": [{"id": "o1", "name": "Good", "recommended": true, "sections": [{"id": "s1", "title": "Front"}],
                       "lines": [{"id": "l1", "name": "Gutter", "description": "6 in", "group": "material", "quantity": "40", "unit": "ft", "sectionId": "s1",
-                                 "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "engineVersion": "16", "at": "2026-12-20", "section": "gutter", "qty": "40", "unit": "ft"}},
+                                 "source": {"module": "gutters", "key": "k", "measurementId": "m-1", "engineVersion": "16", "at": "2026-12-20", "section": "gutter", "qty": "40", "unit": "ft", "name": "Gutter"}},
                                 {"id": "l2", "name": "Clean up", "group": "labor", "quantity": "1", "unit": "ea", "clientVisible": false}]}]}'::jsonb), 'T795 the document: exactly these keys');
 select tst.ok((select array_agg(distinct k order by k) from public.tech_estimate_options(tst.co_id('795', '01')) r, jsonb_object_keys(r.doc) k) = array['created_at', 'id', 'name', 'position', 'version_id']
           and (select array_agg(distinct k order by k) from public.tech_estimate_line_items(tst.co_id('795', '01')) r, jsonb_object_keys(r.doc) k)
@@ -31293,5 +31293,27 @@ select public.catalog_set_group_price(tst.t813('cb'), 10000, false, 10000, 0, 0,
 select tst.ok(tst.t813_is('cw', 'cb') = '10000/10000/0 10000/10000/0', 'T813 a colour with no cost takes the chosen one: ' || tst.t813_is('cw', 'cb'));
 rollback;
 \echo 'T813 a supplier for a price group ok'
+
+-- ======================================================================================================================
+-- T815 (20261226500000, #5173): the technician reads the name the module gave its line — «Заменить» leaves the mark and changes the line's
+-- name, and only by the two names his crew sheet sees that another item is sold. No price, no cost, no catalog item with it
+-- ======================================================================================================================
+begin;
+:as_super
+create function tst.t815() returns jsonb language sql immutable as $$
+  select '{"settings": {}, "options": [{"id": "o1", "name": "A", "totalCents": 9000, "lines": [
+    {"id": "l1", "name": "6 in Copper Gutter", "group": "material", "quantity": "140", "unit": "ft", "unitPriceCents": 2815, "unitCostCents": 1190, "catalogItemId": "cat-815",
+     "source": {"module": "gutters", "key": "ft|part=gutter", "measurementId": "m-1", "engineVersion": "16", "qty": "140", "unit": "ft", "name": "5 in K-Style Gutter, White",
+                "priceCents": 815, "noPrice": true, "testPrice": true, "description": "d", "by": {"p": 2815, "n": "6 in Copper Gutter"}}}]}]}'::jsonb
+$$;
+select tst.ok(app.estimate_doc_no_prices(tst.t815(), false) #> '{options,0,lines,0}'
+              = '{"id": "l1", "name": "6 in Copper Gutter", "group": "material", "quantity": "140", "unit": "ft",
+                  "source": {"module": "gutters", "key": "ft|part=gutter", "measurementId": "m-1", "engineVersion": "16", "qty": "140", "unit": "ft", "name": "5 in K-Style Gutter, White"}}'::jsonb,
+              'T815 the line''s own name and the module''s; exactly these keys (red before: no name in the mark)');
+select tst.ok(app.estimate_doc_no_prices(tst.t815(), false)::text !~ '815|1190|Cents|catalog|cat-', 'T815 no price, no cost, no catalog item');
+select tst.ok(not app.estimate_doc_no_prices(tst.t815(), true) #> '{options,0,lines,0}' ? 'source', 'T815 a template: no mark at all, as before');
+select tst.ok(not has_function_privilege('anon', 'app.estimate_doc_no_prices(jsonb, boolean)', 'execute'), 'T815 the grants as they were');
+rollback;
+\echo 'T815 the technician reads the name of the module''s line ok'
 
 \echo 'ALL TESTS PASSED'

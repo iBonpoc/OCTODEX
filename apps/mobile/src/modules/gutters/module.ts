@@ -5,14 +5,17 @@
  * the entry from a lead and a property is M5), /module/gutters/bench — the canvas speed check, /module/gutters/settings —
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
-import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
+import type { Estimate } from "@/data/types";
+import { moduleHref, type ModuleAction, type ModuleDef, type ModuleNote, type PlaceCtx } from "../registry";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
 import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
-import { demoExample } from "./demo";
+import { crewMeasurements } from "./crew/crewSheet";
+import { demoExample, demoRecords } from "./demo";
 import { demoCatalog } from "./demoCatalog";
+import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { chosenEstimate, gutterPurchaseLines } from "./purchase";
 import { appendixDropped, gutterDocPages } from "./docAppendix";
 
@@ -32,6 +35,14 @@ function measure(data: unknown, by: { leadId?: string; propertyId?: string; lead
   }
   // a new one — «Замер gutter» (founder 09.11, #697) with the mark of «Новый замер» (`measure`); `pencil` is «Изменить» alone (#4443)
   return [{ id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const, href }];
+}
+
+/** #5173 «Лист для бригады» of a job: only when the job's estimate is made of a drawing — one that merely stands on the address is another job's
+ *  (reads only: also after a trial). On a job whose estimate this phone does not have the address's «Чертёж» stays as it was */
+function crewSheetAction(ctx: PlaceCtx, data: unknown): ModuleAction[] {
+  if (!ctx.jobId || !ctx.estimate || !crewMeasurements({ estimates: [ctx.estimate as Estimate], moduleData: { gutters: data } }, { estimateId: ctx.estimate.id }).length) return [];
+  const visit = ctx.visitId ? `&visit=${encodeURIComponent(ctx.visitId)}` : "";
+  return [{ id: "crew", labelKey: "mod.gutters.crew.title", icon: "list", href: `${moduleHref("gutters", "crew")}?job=${encodeURIComponent(ctx.jobId)}${visit}`, opens: true, aside: true }];
 }
 
 const gutters: ModuleDef = {
@@ -66,16 +77,22 @@ const gutters: ModuleDef = {
       return [{ ...base, href: start, pick: { titleKey: "mod.gutters.start.pick" as const, items: to.places.map((p) => ({ id: p.id, title: p.address || "—", ...(p.city ? { subtitle: p.city } : {}), href: p.href })) } }];
     },
     // П24 А7: a visit — the measurement of its lead, else of its address
-    visit: (ctx, data) => (ctx.leadId || ctx.propertyId ? measure(data, ctx.leadId ? { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) } : { propertyId: ctx.propertyId, leadIds: ctx.leadIds }) : []),
+    // #5173: a job with the crew's sheet — the drawing is in it, no second «Чертёж» beside it
+    visit: (ctx, data) => {
+      const crew = crewSheetAction(ctx, data);
+      if (crew.length || !(ctx.leadId || ctx.propertyId)) return crew;
+      return measure(data, ctx.leadId ? { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) } : { propertyId: ctx.propertyId, leadIds: ctx.leadIds });
+    },
     // #3247 (founder 01.12, spec 71 §4.2): «＋» only creates — «Новый замер» asks «Для кого замер?» (the one client picker: clients,
     // leads, «Без клиента — черновик», «Новый лид»); the list of measurements is no longer here
     home: () => [{ id: "here", labelKey: "mod.gutters.list.new", icon: "measure", href: moduleHref("gutters", "new") }],
-    // #3247: a job's card — the job's measurement for the crew (the drawing, the cut G-1, the shop drawings G-2 at once); a job with
-    // neither an estimate nor a measurement — a new one at the job's address
+    // #3247: a job's card — the crew's sheet (#5173); without one — the address's drawing; a job with neither an estimate nor a
+    // measurement — a new one at the job's address
     job: (ctx, data) => {
-      if (!ctx.propertyId) return [];
+      const crew = crewSheetAction(ctx, data);
+      if (crew.length || !ctx.propertyId) return crew;
       const m = latestFor(asGutterData(data), { propertyId: ctx.propertyId });
-      if (m) return [{ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1`, opens: true }];
+      if (m) return [{ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: `${view}?m=${encodeURIComponent(m.id)}`, opens: true }];
       if (ctx.estimateId) return [];
       return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${draw}?property=${encodeURIComponent(ctx.propertyId)}` }];
     },
@@ -226,21 +243,23 @@ const gutters: ModuleDef = {
     // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
     const dropped = appendixDropped(e, db);
     if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
+    // #3557: the lengths go to the client «≈» — said at the send, with the way to check them; what is sent already stays as it went
+    const about = e.status === "draft" ? measurementsOfEstimate(db.moduleData?.gutters, e).find((x) => drawingOf(rowsIn(db.moduleData?.gutters), x.id).runs.some((r) => r.byPhoto)) : undefined;
+    if (about) notes.push({ id: "by-photo", soft: true as const, labelKey: "mod.gutters.plan.ruler.about" as const, hintKey: "mod.gutters.pdf.byPhoto" as const, action: { id: "by-photo-check", labelKey: "mod.gutters.plan.check" as const, icon: "ruler" as const, href: `${draw}?m=${encodeURIComponent(about.id)}` } });
     return notes;
   },
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),
   rebuild: rebuildOp,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
-  fullScreen: ["draw", "plan", "scale", ...(benchOfferedHere() ? ["bench"] : [])],
+  fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],
   // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
   // (the founder's starting costs) — a draft from a measurement in the demo has a sum
-  demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
+  demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db), records: (db) => demoRecords(db) },
   screens: {
+    // #5173 «Лист для бригады» of a job (docs/specs/91)
+    crew: () => require("./crew/CrewScreen").default,
     draw: () => require("./draw/DrawScreen").default,
-    // «Чертёж по фото» (#3557, spec 83): «Выпрямить лист» — a full-screen step
-    plan: () => require("./draw/PlanScreen").default,
-    scale: () => require("./draw/ScaleScreen").default,
     view: () => require("./view/ViewScreen").default,
     list: () => require("./list/MeasurementsScreen").default,
     start: () => require("./list/StartScreen").default,

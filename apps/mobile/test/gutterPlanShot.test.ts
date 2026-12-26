@@ -1,18 +1,17 @@
 /**
- * «Чертёж по фото» — a screenshot (#3557): a straight picture of any proportion is never stretched to a paper's. The scale is set on ONE wall;
+ * «Обвести по фото» (#3557): a straight picture of any proportion is never stretched to a paper's. The scale is set on ONE wall;
  * a wall of the OTHER direction must come out with its true length (±0.5 %) — red before: the default corners took the nearest paper's proportion.
  */
 import { describe, expect, it } from "vitest";
-import { defaultCorners, guessKind, isShot, offered, shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { defaultScalePoints, moveScalePoint } from "../src/modules/gutters/canvas/planScale";
+import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
 import { apply, calibrate, PAPERS, straighten, underlayFits, underlayFromJson, type Pt } from "../src/modules/gutters/canvas/underlay";
 import { boxCorners, planArea, planBounds, UNDERLAY_BOX } from "../src/modules/gutters/canvas/underlayPlace";
 
 const near = (got: number, want: number) => expect(Math.abs(got / want - 1)).toBeLessThan(0.005);
-/** the screen's own path: what the step offers for the picture, then a wall of `w`×`h` px of the picture measured after the scale is set on the 60 ft one */
+/** the canvas's own path: how the picture lies, then a wall of `w`×`h` px of the picture measured after the scale is set on the 60 ft one */
 function lengths(aspect: number, H = 1950) {
   const W = H * aspect;
-  const u = guessKind(aspect) === "shot" ? shotSheet(aspect)! : { corners: defaultCorners(), ...offered(defaultCorners(), aspect)! };
+  const u = shotSheet(aspect)!;
   const s = straighten(boxCorners(u.corners), u.paper, u.landscape)!;
   const at = (x: number, y: number) => apply(s.h, [(x / W) * UNDERLAY_BOX, (y / H) * UNDERLAY_BOX])!;
   const d = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -40,37 +39,29 @@ describe("unit:gutterPlanShot — the format is the one every phone and the serv
       const u = { photoId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", ...s, scale: null };
       expect(underlayFromJson(u)).toEqual(u);
       expect(underlayFits(u)).toBe(true);
-      expect(isShot(JSON.parse(JSON.stringify(s)), aspect)).toBe(true);
     }
     expect(shotSheet(9 / 19.5)!.landscape).toBe(false);
     expect(shotSheet(19.5 / 9)!.landscape).toBe(true);
     expect(shotSheet(0)).toBeNull();
     expect(shotSheet(Number.NaN)).toBeNull();
   });
-  it("offered: the camera's 3:4 either way (±1 %) — a sheet, any other — a screenshot; a sheet's plan is not taken for a screenshot", () => {
-    for (const a of [0.75, 4 / 3, 0.756]) expect(guessKind(a)).toBe("sheet");
-    for (const a of [1, 9 / 19.5, 16 / 9, 0.77]) expect(guessKind(a)).toBe("shot");
-    expect(isShot({ corners: defaultCorners(), paper: "archC", landscape: false }, 1)).toBe(false);
-  });
 });
 
 describe("unit:gutterPlanShot — the whole picture is the plan", () => {
-  it("the points of the scale stand anywhere on it, outside the rectangle too; a point there is kept and read back", () => {
+  it("a ruler stands anywhere on it, outside the rectangle too; it is kept and read back", () => {
     const u = { photoId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", ...shotSheet(9 / 19.5)! };
     const size: Pt = [18, 24];
     const r = planArea(u, size);
     near(r.w / r.h, 9 / 19.5);
     expect(r.y).toBeLessThan(0);
-    const top = moveScalePoint(defaultScalePoints(size), 0, [3, -99], [r.w, r.h], [r.x, r.y]);
-    expect(top[0]).toEqual([3, r.y]);
-    const kept = { ...u, scale: { a: top[0], b: top[1], lengthIn: 240 } };
+    const kept = { ...u, scale: { a: [3, r.y] as Pt, b: [15, r.y] as Pt, lengthIn: 240 } };
     expect(underlayFromJson(JSON.parse(JSON.stringify(kept)))!.scale).toEqual(kept.scale);
     // the canvas opens on the whole picture: its top is above the sheet's
     const b = planBounds({ ...kept, at: [10, 20] });
     expect(b[0]![1]).toBeGreaterThan(20);
     near((b[1]![0] - b[0]![0]) / (b[0]![1] - b[3]![1]), 9 / 19.5);
   });
-  it("a sheet's plan — the sheet, as before", () => {
-    expect(planArea({ corners: defaultCorners(), paper: "archC" }, [18, 24])).toEqual({ x: 0, y: 0, w: 18, h: 24 });
+  it("a sheet straightened before (#4734) — the sheet, as it was", () => {
+    expect(planArea({ corners: [[0.08, 0.08], [0.92, 0.08], [0.92, 0.92], [0.08, 0.92]], paper: "archC" }, [18, 24])).toEqual({ x: 0, y: 0, w: 18, h: 24 });
   });
 });

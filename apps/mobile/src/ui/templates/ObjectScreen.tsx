@@ -162,9 +162,10 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   ) : null;
   const statusLine =
     p.statusLine && p.subtitleAside ? (
-      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "center", gap: space[3], marginTop: -space[2] }}>
+      <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[3], rowGap: space[2], marginTop: -space[2] }}>
         {/* only the words fade under the pinned row; the button goes with the page (faded, it left a hole) */}
-        <View style={{ flex: 1, minWidth: 0 }}>
+        {/* #5173: two buttons («Наряд», «Лист для бригады») leave the words no room on a phone — then they take the next line, the words keep theirs */}
+        <View style={{ flex: 1, minWidth: "40%" }}>
           <HeaderFade>
             <View testID={`${p.testID}-subtitle-text`}>{factWords}</View>
           </HeaderFade>

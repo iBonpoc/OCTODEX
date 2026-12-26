@@ -36,7 +36,7 @@ exports.run = async (h) => {
   const b = await p.getByTestId("draw-surface").boundingBox();
 
   // a corner of two short gutters (well under 40 ft together): one chain, one automatic downspout
-  const y = b.y + b.height * 0.3;
+  const y = b.y + b.height * 0.24;
   await stroke([b.x + b.width * 0.15, y], [b.x + b.width * 0.45, y]);
   await dsCount(1, "a new gutter has its downspout");
   const caps = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));

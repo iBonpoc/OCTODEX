@@ -3,7 +3,7 @@
  * С1 ДАНО Gutters включён; КОГДА открыть «Компания → Модули»; ТОГДА строка «Gutters» со своим значком; на её странице группы
  *    «Работа» (Замеры, Холст замера) и «Настройки» (Настройки, Цены и прайс).
  * С2 ДАНО работа без сметы и без замера; КОГДА нажать «＋ → Замер» работы (#4015 PR 6: из ряда значков — в «＋»); ТОГДА холст нового замера по её адресу;
- *    замер нарисован — тот же «Замер» открывает его с «Документами бригады» сразу.
+ *    замер нарисован — тот же «Замер» открывает его чертёж (#5173: без «Документов бригады» — они в «⋯» замера).
  */
 const { skipLength, enableGutters } = require("../gutters.cjs");
 const { objCreate } = require("../objectScreen.cjs");
@@ -28,7 +28,7 @@ exports.run = async (h) => {
   await h.shot("page");
 
   // С2: a job with neither an estimate nor a measurement → «Замер» opens a NEW one at the job's address; drawn and saved, the same
-  // icon opens that measurement with the crew's papers at once
+  // icon opens that measurement's drawing
   const db = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db, KEY);
   const ms = db.moduleData?.gutters?.measurements ?? [];
   const job = db.jobs.find((j) => !j.estimateId && j.propertyId && !ms.some((m) => m.propertyId === j.propertyId));
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await p.waitForFunction(([k, pid]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements ?? []).some((m) => m.propertyId === pid), [KEY, job.propertyId], { timeout: 8000 });
   await h.go(`/job/${job.id}`);
   await objCreate(p, "job-screen", "module-gutters-measure");
-  await p.waitForURL(/\/module\/gutters\/view\?.*crew=1/, { timeout: 8000 });
-  await tid("view-crew-docs").waitFor({ timeout: 8000 });
+  await p.waitForURL((u) => u.pathname.endsWith("/module/gutters/view") && !u.searchParams.has("crew"), { timeout: 8000 });
+  await tid("view-head").first().waitFor({ timeout: 8000 });
   await h.shot("crew");
 };

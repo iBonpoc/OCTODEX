@@ -21,10 +21,14 @@ exports.run = async (h) => {
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await h.go("/module/gutters/draw");
-  await tid("draw-help").waitFor({ timeout: 8000 });
-  const q = await side("draw-help");
-  h.expect(q && q[0] === 18 && q[1] === 18, `the canvas: «?» by the name is the mark 18 (${q})`);
+  const phone = h.layout.width < 820; // #3557: on a phone «?» is a row of «⋯»
+  await tid(phone ? "draw-who" : "draw-help").waitFor({ timeout: 8000 });
+  if (!phone) {
+    const q = await side("draw-help");
+    h.expect(q && q[0] === 18 && q[1] === 18, `the canvas: «?» by the name is the mark 18 (${q})`);
+  }
   await h.shot("canvas");
-  await tid("draw-help").click();
+  if (phone) await tid("draw-who").getByRole("button").click();
+  await tid(phone ? "draw-who-help" : "draw-help").click();
   await p.locator('[aria-modal="true"]').last().waitFor({ timeout: 5000 });
 };
