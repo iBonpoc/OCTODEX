@@ -51,7 +51,8 @@ exports.run = async (h) => {
   await sheet("invite-sheet").waitFor({ timeout: 3000 });
   await h.expectText(/nina@example\.com/, "the email on the invitation");
   await sheet("invite-sheet").getByRole("button", { name: "Отправить ещё раз" }).click();
-  await h.expectText(/Новая ссылка для Nina Invite/, "send again");
+  // #5478: one toast — this plain word waits while the invitation's «Вернуть» stands (≤ 5 s)
+  await p.getByText(/Новая ссылка для Nina Invite/).waitFor({ timeout: 9000 }).catch(() => h.expect(false, "send again"));
   await p.waitForTimeout(400);
   await cardOf("Nina Invite").click();
   await sheet("invite-sheet").waitFor({ timeout: 3000 });
