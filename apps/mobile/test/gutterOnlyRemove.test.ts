@@ -1,12 +1,14 @@
 /** Spec 73 (PR-A): «Только снять» on the drawing and the price list — what the engine gets and how its lines are priced. */
 import { describe, expect, it } from "vitest";
-import { computeCustomOption, computeGutterParts, DEFAULT_TAX, type PartQty } from "@octo/estimating-engine";
+import { computeCustomOption, computeGutterParts as count, DEFAULT_TAX, RULES_BEFORE_18, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import { goneLines, linesFromParts, resyncLines, type LineSource, type ModuleLine } from "../src/modules/gutters/estimate";
 import { findCorners, runEnds, toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
-import { findItem, LABOR_PARTS, missingItems, laborRows, priceFromOtherDegree, starterWant } from "../src/modules/gutters/prices";
+import { findItem, priceFromOtherDegree, starterWant } from "../src/modules/gutters/prices";
 import type { CatalogItem } from "../src/data/types";
 
+/** the old system by the foot — what versions 8–17 wrote; since 18 it is one service a job (#5457, gutterRemoval5457) */
+const computeGutterParts = (i: MeasurementInput) => count(i, RULES_BEFORE_18);
 const C = "11111111-1111-4111-8111-111111111111";
 const item = (o: Partial<CatalogItem>): CatalogItem => ({ id: "i", companyId: C, kind: "labor", name: "Tear-off", unit: "ft", priceCents: 200, ...o }) as CatalogItem;
 
@@ -38,20 +40,18 @@ describe("a straight gutter, half new, half only removed (review PR-A №1)", ()
 });
 
 describe("С5: a storey's tear-off and the company's old item without a storey", () => {
-  const t2 = LABOR_PARTS.find((x) => x.key === "labor.tearoff.story2")! as PartQty;
+  const t2 = { key: "labor.tearoff.story2", section: "labor", qty: "1", unit: "ft", use: "estimate", kind: "labor", attrs: { work: "tearoff", story: "2" } } as PartQty;
   const plain = item({ id: "plain", attributes: { work: "tearoff" } });
-  it("the price is borrowed, and said so: the line keeps its own name, the price list shows the storey's item missing", () => {
+  it("the price is borrowed, and said so: the line keeps its own name", () => {
     expect(findItem([plain], t2)?.id).toBe("plain");
     expect(priceFromOtherDegree([plain], t2)).toBe(true);
-    const made = missingItems(C, laborRows(), [plain], (p) => p.key);
-    expect(made.some((x) => x.attributes?.work === "tearoff" && x.attributes?.story === "2")).toBe(true);
   });
   it("its own storey's item is not borrowed", () => {
     expect(priceFromOtherDegree([item({ id: "s2", attributes: { work: "tearoff", story: "2" } })], t2)).toBe(false);
   });
-  it("«Замена» asks the 1st storey's tear-off first; a labor without storeys or with its own storey is left as is", () => {
-    expect(starterWant({}, { work: "tearoff" })).toEqual({ work: "tearoff", story: "1" });
-    expect(starterWant({}, { work: "tearoff", story: "3" })).toEqual({ work: "tearoff", story: "3" });
+  it("«Замена» asks the 1st storey's removal first; a labor without storeys or with its own storey is left as is", () => {
+    expect(starterWant({}, { work: "system_removal" })).toEqual({ work: "system_removal", story: "1" });
+    expect(starterWant({}, { work: "system_removal", story: "3" })).toEqual({ work: "system_removal", story: "3" });
     expect(starterWant({}, { work: "cleaning" })).toEqual({ work: "cleaning" });
   });
 });

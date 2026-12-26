@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { gutterPreview } from "../src/gutterPreview.js";
-import { computeGutterParts, RULES_BEFORE_17, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
+import { computeGutterParts, RULES_BEFORE_17, RULES_BEFORE_18, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
 
 /**
  * #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?… 2 гаттерса один над другим. Я делаю просто аутлет, и через аутлет
@@ -99,8 +99,8 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
   it("С5: «Только снять» wins — nothing goes up; the old downspout's tear-off is counted by its height", () => {
     const gone = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, install: false })] }).parts;
     expect(gone.some((p) => p.attrs.part === "outlet" || p.key === "labor.outlet_cut")).toBe(false);
-    const torn = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, tearOff: true })] }).parts;
-    const tornFull = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", tearOff: true })] }).parts;
+    const torn = computeGutterParts({ runs: [upper], corners: [], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, tearOff: true })] }, RULES_BEFORE_18).parts;
+    const tornFull = computeGutterParts({ runs: [upper], corners: [], downspouts: [ds({ id: "d", runId: "u", tearOff: true })] }, RULES_BEFORE_18).parts;
     expect(q(torn, "labor.tearoff_ds.story2")).toBeDefined();
     expect(q(torn, "labor.tearoff_ds.story2")).toBe(q(tornFull, "labor.tearoff_ds.story2"));
       });

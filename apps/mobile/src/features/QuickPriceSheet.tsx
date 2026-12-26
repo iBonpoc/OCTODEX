@@ -32,6 +32,8 @@ export interface QuickSeries {
   items: readonly CatalogItem[];
   onKeep: (ids: string[]) => void;
   onNext: (next: CatalogItem) => void;
+  /** #5457: a work with no price may be passed over (the price list); a measurement needs its price — asked */
+  passUnpriced?: boolean;
 }
 
 /** a rate as the US writes it (rule 7: numbers en-US in every language) */
@@ -60,7 +62,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   const locked = priceLocked(item, noCosts, store.db.catalog);
   const next = quickPriceItem(item, input, store.db.catalog, noCosts);
   const changed = quickChanged(item, input, noCosts, store.db.catalog);
-  const missing = series && quickKeeps(item, input, noCosts) ? null : quickNeed(item, input, noCosts);
+  const missing = series && quickKeeps(item, input, noCosts, series.passUnpriced) ? null : quickNeed(item, input, noCosts);
   const pack = asksCost ? quickPack(item) : null;
   const unit = item.unit;
   const set = (p: QuickPriceInput) => {

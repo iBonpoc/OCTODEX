@@ -4790,6 +4790,7 @@ export const es: Dict = {
   "mod.gutters.pr.w.guard_install": "Instalación de protectores (guards)",
   "mod.gutters.pr.w.tearoff_ds": "Retiro de bajante vieja",
   "mod.gutters.pr.w.guard_remove": "Retiro de protectores viejos",
+  "mod.gutters.pr.w.system_removal": "Retiro del sistema de canaletas viejo",
   "mod.gutters.pr.w.haul": "Retiro de escombros",
   // #5445, #5457: the counts of version 17
   "mod.gutters.pr.w.fabricate": "Fabricación de gutter en obra",
@@ -4807,7 +4808,7 @@ export const es: Dict = {
   "mod.gutters.est.tpl.guards.l2": "Instalación de guards",
   "mod.gutters.est.tpl.replace": "Reemplazo de canaletas",
   "mod.gutters.est.tpl.replace.opt": "Reemplazo",
-  "mod.gutters.est.tpl.replace.l1": "Retiro de canaletas viejas",
+  "mod.gutters.est.tpl.replace.l1": "Retiro del sistema de canaletas viejo",
   "mod.gutters.est.tpl.replace.l2": "Canalón (material)",
   "mod.gutters.est.tpl.replace.l3": "Tapas",
   "mod.gutters.est.tpl.replace.l4": "Bajante (material)",

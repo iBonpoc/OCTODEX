@@ -4790,6 +4790,7 @@ export const ru = {
   "mod.gutters.pr.w.guard_install": "Установка защиты (guards)",
   "mod.gutters.pr.w.tearoff_ds": "Демонтаж старого downspout",
   "mod.gutters.pr.w.guard_remove": "Снятие старой защиты",
+  "mod.gutters.pr.w.system_removal": "Демонтаж старой системы",
   "mod.gutters.pr.w.haul": "Вывоз мусора",
   // #5445, #5457: the counts of version 17
   "mod.gutters.pr.w.fabricate": "Изготовление gutter на месте",
@@ -4807,7 +4808,7 @@ export const ru = {
   "mod.gutters.est.tpl.guards.l2": "Установка guards",
   "mod.gutters.est.tpl.replace": "Замена gutters",
   "mod.gutters.est.tpl.replace.opt": "Замена",
-  "mod.gutters.est.tpl.replace.l1": "Демонтаж старых gutters",
+  "mod.gutters.est.tpl.replace.l1": "Демонтаж старой системы",
   "mod.gutters.est.tpl.replace.l2": "Gutter (материал)",
   "mod.gutters.est.tpl.replace.l3": "End Cap",
   "mod.gutters.est.tpl.replace.l4": "Downspout (материал)",

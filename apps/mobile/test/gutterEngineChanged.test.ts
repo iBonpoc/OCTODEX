@@ -22,7 +22,7 @@ import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 type DsPatch = { shape?: string; size?: string; dsStyle?: string; elbows?: { style: string; qty: number }[] };
 import { toMeasurement } from "../src/modules/gutters/geometry";
 import { readRules, toRulesOverride } from "../src/modules/gutters/settings";
-import { linesNowOf } from "../src/modules/gutters/estimateLink";
+import { docWithLines, linesNowOf } from "../src/modules/gutters/estimateLink";
 import { laborRows, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -195,5 +195,36 @@ describe("#1776: the engine's note only where «Обновить» changes the l
     const fmt = same.map((l) => ({ ...l, source: { ...l.source!, qty: Number(l.source!.qty).toFixed(4) } })) as ModuleLine[];
     const gone = [...fmt, { ...fmt[0]!, id: "kept", source: { ...fmt[0]!.source!, key: "ea|part=old", gone: true as const } }] as ModuleLine[];
     expect(engineChangedFor(estimate(gone), M, ENGINE_VERSION, db(d, estimate(gone)))).toBe(false);
+  });
+});
+
+describe("#5470 (review): the price of «Gutter fabrication» typed after the draft was made — the draft says so", () => {
+  // the work is a line only for a company with a price of its own: the drawing and the engine are the same, the price list gives one line more
+  const d = fromElements([{ id: "r1", measurementId: M, kind: "run", geom: { a: [0, 0], b: [240, 0] }, attrs: { story: 1 } }] as never);
+  const fab = catalog.filter((it) => it.attributes?.work === "fabricate");
+  const none = catalog.filter((it) => !fab.includes(it));
+  const fresh = () => ({ options: [{ id: "o1", name: "O", lines: [] }], settings: { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } } }) as unknown as EstimateDoc;
+  const written = (cat: CatalogItem[], prev?: EstimateDoc) => docWithLines(prev, linesFromParts(computeGutterParts(toMeasurement(d as never, { method: readRules(undefined).corner }), toRulesOverride(undefined)).parts, cat, name, uid, "rev1", M, "2026-12-26T10:00:00Z", ENGINE_VERSION) as ModuleLine[], M, fresh, cat, "Gutters");
+  const est = (doc: EstimateDoc, status: Estimate["status"] = "draft") => ({ id: "e1", status, doc }) as unknown as Estimate;
+  const dbWith = (e: Estimate, cat: CatalogItem[]) => ({ estimates: [e], catalog: cat, moduleData: { gutters: { measurements: [{ id: M, status: "ready" }], elements: toElements(d as never, M) } } }) as never;
+  const told = (e: Estimate, cat: CatalogItem[]) => engineChangedFor(e, M, ENGINE_VERSION, dbWith(e, cat));
+  const isFab = (l: { source?: unknown }) => !!(l.source as { key?: string } | undefined)?.key?.includes("work=fabricate");
+
+  it("no price — nothing said; the price is there — «update», and after it nothing more", () => {
+    const e = est(written(none));
+    expect(fab).toHaveLength(1);
+    expect(told(e, none)).toBe(false);
+    expect(told(e, [...none, { ...fab[0]!, placeholder: true }])).toBe(false); // a sample is not a price
+    expect(told(e, catalog)).toBe(true);
+    expect(estimateAction(dbWith(e, catalog), m, true)).toEqual({ kind: "update", estimateId: "e1" });
+    const after = est(written(catalog, e.doc!));
+    expect(after.doc!.options[0]!.lines.filter(isFab)).toHaveLength(1);
+    expect(told(after, catalog)).toBe(false);
+  });
+  it("a person deleted the line — not asked for again; a sent estimate — never told", () => {
+    const doc = written(catalog);
+    const without = { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.filter((l) => !isFab(l)) })) } as EstimateDoc;
+    expect(told(est(without), catalog)).toBe(false);
+    expect(told(est(written(none), "sent"), catalog)).toBe(false);
   });
 });

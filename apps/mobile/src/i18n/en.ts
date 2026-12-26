@@ -4790,6 +4790,7 @@ export const en: Dict = {
   "mod.gutters.pr.w.guard_install": "Guard installation",
   "mod.gutters.pr.w.tearoff_ds": "Tear-off of old downspout",
   "mod.gutters.pr.w.guard_remove": "Removal of old guards",
+  "mod.gutters.pr.w.system_removal": "Old gutter system removal",
   "mod.gutters.pr.w.haul": "Debris haul-away",
   // #5445, #5457: the counts of version 17
   "mod.gutters.pr.w.fabricate": "Gutter fabrication on site",
@@ -4807,7 +4808,7 @@ export const en: Dict = {
   "mod.gutters.est.tpl.guards.l2": "Guard installation",
   "mod.gutters.est.tpl.replace": "Gutter replacement",
   "mod.gutters.est.tpl.replace.opt": "Replacement",
-  "mod.gutters.est.tpl.replace.l1": "Tear-off of old gutters",
+  "mod.gutters.est.tpl.replace.l1": "Old gutter system removal",
   "mod.gutters.est.tpl.replace.l2": "Gutter (material)",
   "mod.gutters.est.tpl.replace.l3": "End caps",
   "mod.gutters.est.tpl.replace.l4": "Downspout (material)",
