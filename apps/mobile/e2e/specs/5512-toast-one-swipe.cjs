@@ -9,6 +9,8 @@
  * - the web: Esc closes the toast and leaves the screen where it is.
  * The showcase «Уведомления». Every view. Finds things by testID, waits on what it checks.
  */
+const { escOnPage } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
@@ -109,7 +111,7 @@ exports.run = async (h) => {
   await three();
   await says("Удалена позиция 3");
   const url = p.url();
-  await p.keyboard.press("Escape");
+  await escOnPage(p);
   await gone();
   h.expect(p.url() === url, `Esc closed the toast only (${p.url()})`);
 };
