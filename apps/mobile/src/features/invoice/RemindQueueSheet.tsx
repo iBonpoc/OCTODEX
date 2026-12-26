@@ -37,7 +37,8 @@ export function useRemindQueue() {
     const i = invoice(id);
     return !!i && i.status !== "void" && invoiceBalance(i).owesCents > 0 && remind.reachable(i.customerId);
   };
-  const view = run ? settle(run, eligible) : null;
+  const there = (id: string) => !!invoice(id);
+  const view = run ? settle(run, eligible, there) : null;
   const ended = !!view && view.i >= view.ids.length;
   useEffect(() => {
     if (!view || !ended) return;
@@ -48,7 +49,7 @@ export function useRemindQueue() {
 
   const inv: Invoice | undefined = view && !ended ? invoice(view.ids[view.i]) : undefined;
   const client = db.customers.find((c) => c.id === inv?.customerId);
-  const current = () => (live.current ? settle(live.current, eligible) : null);
+  const current = () => (live.current ? settle(live.current, eligible, there) : null);
   const send = (channel: RemindChannel) => {
     if (!inv) return;
     const mine = session.current;

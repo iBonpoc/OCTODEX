@@ -39,4 +39,10 @@ describe("«Напомнить всем» one by one (#5374)", () => {
     const run = skip(startRun(["a", "b"]));
     expect(opened(run, "a", "sms")).toBe(run);
   });
+  it("voided while the question stands: the run goes on to the next, nothing to record it on", () => {
+    const run = opened(startRun(["a", "b"]), "a", "sms");
+    const on = settle(run, (id) => id === "b", (id) => id === "b");
+    expect(on).toMatchObject({ i: 1, asked: null, sent: 0 });
+    expect(answer(on, true).mark).toBeUndefined();
+  });
 });
