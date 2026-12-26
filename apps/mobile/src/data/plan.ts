@@ -61,10 +61,12 @@ export function keepWhilePlanParked(next: DB, cur: DB): DB {
     members: next.members,
     notices: next.notices,
     invoices: serverFirst(next.invoices, cur.invoices),
-    payments: serverFirst(next.payments, cur.payments),
+    // a payment the server has given back in full is not kept from the phone beside itself (#5205)
+    payments: serverFirst(next.payments, cur.payments).filter((p) => !(next.refundedPayments ?? []).some((x) => x.id === p.id)),
     voidInvoices: serverFirst(next.voidInvoices, cur.voidInvoices),
     pendingPayments: serverFirst(next.pendingPayments, cur.pendingPayments),
     advances: serverFirst(next.advances, cur.advances),
+    refundedPayments: serverFirst(next.refundedPayments, cur.refundedPayments),
     creditNotes: serverFirst(next.creditNotes, cur.creditNotes),
     creditApplications: serverFirst(next.creditApplications, cur.creditApplications),
     creditRefunds: serverFirst(next.creditRefunds, cur.creditRefunds),
