@@ -30,6 +30,8 @@ export interface LineSource {
   testPrice?: true;
   /** no longer in the module's data, kept because someone changed it by hand */
   gone?: true;
+  /** #5461: the line's cost is the one the module wrote (never the sum: people who do not see costs read `source`); a cost typed by hand takes it off */
+  listed?: true;
   /**
    * #2227 (spec 33-price-key §11.3.6): the item's VARIANT this line is — one of the values of ONE property of the item (a
    * module chooses which; Gutters — the colour). The supplier order sums by item + variant and takes the variant's sku.

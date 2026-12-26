@@ -1476,6 +1476,17 @@ export async function loadPriceHistory(companyId: string, itemId: string, limit 
   return (data as Row[]).map(priceHistoryFromRow);
 }
 
+/** #5461: every row of the cost history of these items (a recount has to know whether a line's cost was ever the list's) */
+export async function loadCostHistoryOf(companyId: string, itemIds: readonly string[]): Promise<CostHistoryEntry[]> {
+  const parts = Array.from({ length: Math.ceil(itemIds.length / 100) }, (_, i) => itemIds.slice(i * 100, i * 100 + 100));
+  try {
+    const rows = await Promise.all(parts.map((some) => pages<Row>(() => supabase.from("catalog_cost_history").select("id, item_id, supplier_id, unit_cost_cents, vendor_tax_bps, source, at").eq("company_id", companyId).in("item_id", some), byId)));
+    return rows.flat().map(historyFromRow);
+  } catch (e) {
+    if (isMissingTable(e as { message: string })) return [];
+    throw e;
+  }
+}
 export async function loadCostHistory(companyId: string, where: { itemId?: string; supplierId?: string }, limit = 20): Promise<CostHistoryEntry[]> {
   let b = supabase.from("catalog_cost_history").select("id, item_id, supplier_id, unit_cost_cents, vendor_tax_bps, source, at").eq("company_id", companyId);
   if (where.itemId) b = b.eq("item_id", where.itemId);
