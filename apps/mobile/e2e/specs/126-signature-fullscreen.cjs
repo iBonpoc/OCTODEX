@@ -46,7 +46,7 @@ exports.run = async (h) => {
   h.expect((await full.count()) === 0 || !(await full.isVisible()), "«Готово» closes the full screen");
   const approve = p.getByRole("button", { name: /Одобрить и подписать|Approve and sign/ }).last();
   h.expect(await approve.isEnabled(), "the stroke is back in the field — «Одобрить и подписать» is on");
-  const fieldD = await allD(p.getByLabel(/расписывается|signs here/i).last());
+  const fieldD = await allD(p.getByLabel(/расписывается|signs here|подпись за компанию|signature for the company/i).last());
   const fx = (fieldD ?? "").match(/-?\d+(\.\d+)?/g)?.map(Number).filter((_, i) => i % 2 === 0) ?? [];
   // the same stroke, scaled evenly to the field: x and y shrink by one factor (the drawn ink splits a stroke into width
   // steps, so the drawn numbers are compared by extent, not one by one)
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await full.getByRole("button", { name: /^(Очистить|Clear|Borrar)/ }).last().click();
   await full.getByRole("button", { name: /^(Отмена|Cancel|Cancelar)$/ }).last().click();
   await p.waitForTimeout(400);
-  const after = await allD(p.getByLabel(/расписывается|signs here/i).last());
+  const after = await allD(p.getByLabel(/расписывается|signs here|подпись за компанию|signature for the company/i).last());
   h.expect(after === fieldD, "«Отмена» keeps the signature in the field");
 
   // the phone turned to landscape while the full screen is open: the pad is upright. (Opened first, then turned: in an

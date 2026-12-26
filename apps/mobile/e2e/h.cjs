@@ -47,7 +47,7 @@ function helpers(page, BASE, OUT, name, opts = {}) {
     sign: async (signer) => {
       await page.getByRole("switch", { name: /E-SIGN/ }).last().click();
       await page.getByPlaceholder(/Ваше имя|Your name/).last().fill(signer);
-      const pad = page.getByLabel(/расписывается|signs here/i).last();
+      const pad = page.getByLabel(/расписывается|signs here|подпись за компанию|signature for the company/i).last();
       await pad.scrollIntoViewIfNeeded(); await page.waitForTimeout(250);
       const bb = await pad.boundingBox();
       await page.mouse.move(bb.x + 30, bb.y + 90); await page.mouse.down();

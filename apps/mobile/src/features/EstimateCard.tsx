@@ -1548,6 +1548,7 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             <StackBackGestureOff />
             <SignaturePad
               label={t("est.countersign.padLabel")}
+              needText={t("est.countersign.padNeed")}
               consent={null}
               confirmLabel={t("est.countersign.sign")}
               confirmRow={copyInRow ? (confirm) => <EstimateCopy e={e} main={confirm} /> : undefined}

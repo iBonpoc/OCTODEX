@@ -51,7 +51,7 @@ async function estHas(p, key) {
  * Returns the pad, scrolled into view.
  */
 async function countersignPad(p, timeout = 8000) {
-  const pad = p.getByLabel(/расписывается|signs here/i).locator("visible=true");
+  const pad = p.getByLabel(/расписывается|signs here|подпись за компанию|signature for the company/i).locator("visible=true");
   await pad.last().waitFor({ timeout });
   await pad.last().scrollIntoViewIfNeeded();
   return pad.last();
