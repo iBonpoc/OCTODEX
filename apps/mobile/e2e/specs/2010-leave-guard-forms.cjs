@@ -24,7 +24,7 @@ exports.run = async (h) => {
 
   // the supplier, opened in the app (the browser's back is then the app's own)
   const openSupplier = async () => {
-    await h.go("/suppliers");
+    await h.go("/purchase-orders?view=suppliers");
     await tid("sup-card-sup-hd").click();
     await onPath(/^\/suppliers\/sup-hd$/, "the supplier is open from the list");
     await phone().waitFor({ state: "visible", timeout: 8000 });
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   // С1: nothing changed — the back goes at once
   await openSupplier();
   await p.goBack();
-  await onPath(/^\/suppliers$/, "С1: no edits — the back leaves at once");
+  await onPath(/^\/purchase-orders$/, "С1: no edits — the back leaves at once");
   await noAsk("С1: no question");
 
   // С2: the phone changed — the back is held and asks; «Продолжить правку» keeps it; «Не сохранять» goes on
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await askShown("С2: the back asks again");
   await tid("unsaved-discard").click();
   await sheetGone(p);
-  await onPath(/^\/suppliers$/, "С2: «Не сохранять» — the back goes on to the list");
+  await onPath(/^\/purchase-orders$/, "С2: «Не сохранять» — the back goes on to the list");
   const db = await h.db();
   h.expect((db.suppliers || []).find((s) => s.id === "sup-hd")?.phone === "(555) 010-0100", "С2: nothing was saved");
 

@@ -1,13 +1,13 @@
 /**
  * Spec 36 SUP1 (map S0c «позиция каталога ↔ поставщик»), in the demo (the server side is db T143–T146):
- * - «Ещё → Поставщики»: the demo suppliers as cards; a new one with phone, account and a 10.25% purchase tax;
+ * - «Ещё → Закупки → Поставщики» (the old /suppliers address opens it): the demo suppliers as cards; a new one with phone, account and a 10.25% purchase tax;
  * - a material of the catalog: «Поставщик ›» → the sheet → the new supplier → its tax is in the item (both sides of the
  *   stake: the item's price with the tax, and a new estimate line from it counts the same price);
  * - a new cost → «История цен» on the item and on the supplier;
  * - the supplier's tax changes → its item counts with the new tax at once (#1834: the server moves it in the same transaction, no
  *   question); «Отменить» puts the supplier's tax and the item back;
  * - archive → «Отменить»;
- * - sales and the tech: no «Поставщики» (the account number), the address is closed to them.
+ * - sales and the tech: no «Закупки» / «Поставщики» (the account number), the address is closed to them.
  * Everything by testID (CHECKS §9 №2); waits for what it checks.
  */
 const ITEM = "cat-bracket"; // «Railing bracket», a test material of the demo (Home Depot, $10.00 + 10.25% + 10%)
@@ -102,10 +102,10 @@ exports.run = async (h) => {
 
   // sales and the tech: no suppliers
   for (const role of ["sales", "tech"]) {
-    // the menu: no «Поставщики» (phone: «Ещё»; 820/1280: the side menu)
+    // the menu: no «Закупки» (phone: «Ещё»; 820/1280: the side menu)
     await p.evaluate((r) => localStorage.setItem("octo.role.v1", JSON.stringify(r)), role);
     await h.go("/more");
-    h.expect(!/Поставщики/.test(await p.locator("body").innerText()), `${role}: no «Поставщики» in the menu`);
+    h.expect(!/Закупки|Поставщики/.test(await p.locator("body").innerText()), `${role}: no «Закупки» in the menu`);
     await p.evaluate((r) => localStorage.setItem("octo.role.v1", JSON.stringify(r)), role);
     await h.go("/suppliers");
     h.expect((await p.getByTestId(`sup-card-${zed.id}`).count()) === 0, `${role}: «Поставщики» is closed`);

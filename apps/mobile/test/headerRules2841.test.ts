@@ -61,7 +61,7 @@ describe("#2841 titles", () => {
     expect(co).toMatch(/record: co\.reason\?\.trim\(\) \? recordLine\(title, co\.number\)/);
   });
   it("no word button in a header: «＋» is a round header icon (`headerIcons`, #4733 Г11)", () => {
-    for (const f of ["src/app/catalog/index.tsx", "src/app/purchase-orders/index.tsx", "src/app/money.tsx", "src/app/suppliers/index.tsx"]) {
+    for (const f of ["src/app/catalog/index.tsx", "src/app/purchase-orders/index.tsx", "src/app/money.tsx"]) {
       const s = read(f);
       expect(s, f).toMatch(/headerIcons=\{[^\n]*icon: "plus"/);
       expect(s, f).not.toMatch(/right=\{[^\n]*<Button label=/);

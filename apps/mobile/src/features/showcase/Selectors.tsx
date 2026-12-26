@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useI18n, type DictKey } from "@/i18n";
-import { Button, IconButton, ReadOnly, Segmented, Stepper, TextField } from "@/ui/controls";
+import { Button, IconButton, ReadOnly, Segmented, Stepper, TextField, ViewSwitch } from "@/ui/controls";
 import { component, space } from "@octo/design-tokens";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
@@ -58,6 +58,7 @@ export function SelectorsSection() {
   const [twenty, setTwenty] = useState<string | null>(null);
   const items = UNITS.map((u) => ({ key: u, label: u }));
   const [few, setFew] = useState<"a" | "b" | "c">("a");
+  const [views, setViews] = useState<"threads" | "calls">("threads");
   const [one, setOne] = useState<Unit | null>("ft");
   const [short, setShort] = useState<string | null>("ds.pick.s1");
   const [longPick, setLongPick] = useState<string | null>(null);
@@ -165,6 +166,8 @@ export function SelectorsSection() {
         <T v="heading">{t("ds.choice.title")}</T>
         <T v="caption" tone="mut">{t("ds.choice.hint")}</T>
         {/* А1: a view of a screen or a sheet, 2–3 — a segment; А2: a value of a form field — the field with a menu; А1в: chips never choose a value */}
+        {/* А1: the views of a screen («Переписка · Звонки») — `ViewSwitch` in `Screen views` */}
+        <ViewSwitch testID="showcase-view-switch" value={views} onChange={setViews} items={[{ key: "threads", label: t("more.msg.threads") }, { key: "calls", label: t("nav.calls") }]} />
         <View testID="showcase-choice-few" style={{ gap: space[1] }}>
           <T v="caption" tone="mut">{t("ds.choice.few")}</T>
           <Segmented full label={t("ds.choice.few")} value={few} onChange={setFew} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }, { key: "c", label: t("ds.choice.c") }]} />
