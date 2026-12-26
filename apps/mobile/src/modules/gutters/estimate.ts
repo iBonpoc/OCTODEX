@@ -14,6 +14,7 @@
  */
 import { dec, jobLineQty, lineTotal, wholeFt, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry } from "@/data/types";
+import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
 import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
 import { uuidV5 } from "./uuid5";
 import { wholeFeet } from "./settings";
