@@ -484,7 +484,7 @@ describe("the old system off: three works by the foot became one service (К1 se
     expect([h.saves.length, h.ops.length], what).toEqual([saves, ops]);
     expect(JSON.stringify(h.est().doc), what).toBe(was);
   };
-  const price = (h: ReturnType<typeof make>, cents: number) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.work === SERVICE ? { ...c, priceCents: cents, placeholder: false } : c)) }));
+  const price = (h: ReturnType<typeof make>, cents: number, storey?: string) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.work === SERVICE && (!storey || c.attributes.story === storey) ? { ...c, priceCents: cents, placeholder: false } : c)) }));
 
   it("the service has no price: the lines by the foot stay as they were, in their place, the rest is counted anew; again — nothing", () => {
     const h = before18([row("m1")], [100]);
@@ -553,6 +553,72 @@ describe("the old system off: three works by the foot became one service (К1 se
     expect((keepPrices(before, after).options[0]!.lines as ModuleLine[]).map((l) => l.id)).toEqual(h.lines().map((l) => l.id));
     const priced = { ...after, options: after.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.id === "service" ? { ...l, unitPriceCents: 45000 } : l)) })) } as EstimateDoc;
     expect(keepPrices(before, priced)).toEqual(priced);
+  });
+  /** only the 1st storey's service has a price: $100 */
+  const first = (h: ReturnType<typeof make>) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.work === SERVICE && c.attributes.story === "1" ? { ...c, priceCents: 10000, placeholder: false } : c)) }));
+  /** the options of the draft, each through `f`, the totals anew */
+  const options = (h: ReturnType<typeof make>, f: (o: EstimateDoc["options"][number]) => EstimateDoc["options"][number][]) => h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.flatMap(f) } as EstimateDoc; return { ...e, doc, ...summarize(doc) }; });
+  const better = (h: ReturnType<typeof make>) => options(h, (o) => [o, { ...structuredClone(o), id: "better", name: "Better", lines: structuredClone(o.lines).map((l) => ({ ...l, id: `b-${l.id}` })) }]);
+  /** the person's ordinary line of the 1st storey's service (the starter «Замена») */
+  const ordinary = (h: ReturnType<typeof make>) => ({ id: "own", name: "Old gutter system removal", group: "labor", quantity: "1", unit: "ea", unitPriceCents: 10000, catalogItemId: h.store.db.catalog.find((c) => c.attributes?.work === SERVICE && c.attributes.story === "1")!.id }) as unknown as CustomLine;
+  it("an ordinary line of the service, $100, and a house of 2 storeys with no price for them: the $100 stays as it was in every option; priced — it is the line", () => {
+    for (const foot of [false, true]) {
+      const h = before18([row("m1")], [100], [2]);
+      first(h);
+      if (!foot) {
+        // as this version wrote it, with the person's line instead of the service
+        recountDraft(h.store, none);
+        const by = new Set(off(h).map((l) => l.source!.key));
+        options(h, (o) => [{ ...o, sections: o.sections?.map((s) => ({ ...s, keys: ((s as { keys?: string[] }).keys ?? []).filter((k) => !by.has(k)) })) as never, lines: o.lines.filter((l) => !by.has((l as ModuleLine).source?.key ?? "")) }]);
+      }
+      const own = ordinary(h);
+      options(h, (o) => [{ ...o, lines: [own, ...o.lines] }]);
+      better(h);
+      const was = h.est().doc!.options.map((o) => (o.lines as ModuleLine[]).filter((l) => !l.source || off(h).some((x) => x.source!.key === l.source!.key)));
+      const total = h.est().totalCents, others = sum(rest(h)), ids = h.lines().map((l) => l.id);
+      h.saves.length = h.ops.length = 0;
+      recountDraft(h.store, none);
+      expect(h.est().doc!.options.map((o, i) => o.lines.filter((l) => was[i]!.some((x) => x.id === l.id))), String(foot)).toEqual(was);
+      for (const o of h.est().doc!.options) expect(o.lines.filter((l) => work(l as ModuleLine) === SERVICE), String(foot)).toEqual([]);
+      expect(h.lines().map((l) => l.id), String(foot)).toEqual(ids);
+      expect(h.est().totalCents - total).toBe(sum(rest(h)) - others);
+      quiet(h, String(foot));
+      price(h, 45000, "2");
+      expect(recountDraft(h.store, none)).toHaveLength(1);
+      for (const o of h.est().doc!.options) expect((o.lines as ModuleLine[]).filter((l) => !l.source || off(h).some((x) => x.id === l.id) || work(l) === SERVICE).map((l) => [l.id.replace("b-", ""), work(l), l.quantity, l.unitPriceCents]), String(foot)).toEqual([["own", SERVICE, "1", 45000]]);
+      quiet(h, `${foot} priced`);
+    }
+  });
+  it("the service of one measurement has its price, another's works by the foot are of a storey with none: both stay; priced — one line", () => {
+    const h = before18([row("m1"), row("m2")], [100, 30], [1, 2]);
+    first(h);
+    const foot = off(h).filter((l) => l.source!.measurementId === "m2");
+    const service: ModuleLine = { ...off(h)[0]!, id: "svc", name: "S", unitPriceCents: 10000, quantity: "1", unit: "ea", catalogItemId: ordinary(h).catalogItemId!, source: { ...off(h)[0]!.source!, key: "ea|story=1|work=system_removal", name: "S", qty: "1", unit: "ea", priceCents: 10000, engineVersion: GUTTER_PARTS_VERSION } };
+    options(h, (o) => [{ ...o, sections: o.sections?.map((s) => (s.id === "gutters:m1" ? { ...s, keys: [...((s as { keys?: string[] }).keys ?? []).filter((k) => !/work=(tearoff|guard_remove)/.test(k)), service.source!.key] } : s)) as never, lines: [service as CustomLine, ...o.lines.filter((l) => !off(h).some((x) => x.id === l.id && x.source!.measurementId === "m1"))] }]);
+    const was = [service, ...foot], total = h.est().totalCents, others = sum(rest(h));
+    recountDraft(h.store, none);
+    expect(sum(off(h))).toBe(sum(was));
+    expect(off(h)).toEqual(was);
+    expect(h.est().totalCents - total).toBe(sum(rest(h)) - others);
+    quiet(h);
+    price(h, 45000);
+    expect(recountDraft(h.store, none)).toHaveLength(1);
+    expect(off(h).map((l) => [l.id, work(l), l.unitPriceCents])).toEqual([["svc", SERVICE, 45000]]);
+    quiet(h, "priced");
+  });
+  it("Good / Better, the works by the foot: each option as it was, then each its one line", () => {
+    const h = before18([row("m1"), row("m2")], [100, 30], [1, 2]);
+    better(h);
+    const total = h.est().totalCents, was = off(h);
+    recountDraft(h.store, none);
+    expect(off(h)).toEqual(was);
+    expect((h.est().doc!.options[1]!.lines as ModuleLine[]).filter((l) => was.some((x) => `b-${x.id}` === l.id))).toHaveLength(was.length);
+    expect(h.est().totalCents).toBe(total);
+    quiet(h);
+    price(h, 45000);
+    recountDraft(h.store, none);
+    for (const o of h.est().doc!.options) expect((o.lines as ModuleLine[]).filter((l) => [SERVICE, "tearoff", "guard_remove"].includes(work(l))).map((l) => l.unitPriceCents)).toEqual([45000]);
+    quiet(h, "priced");
   });
   it("a line by the foot with no price either: the service comes and says «нет цены», as any new part", () => {
     const h = before18([row("m1")], [100]);

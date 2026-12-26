@@ -14,6 +14,7 @@ import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } fr
 import { costOfList, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
+import { isByFoot, isRemoval, ownRemoval, rememberRemoval } from "./removalLine";
 import { estimateFromDrawing, type EstimateStore } from "./view/estimateInput";
 
 /** the measurements of this draft to count again now */
@@ -35,37 +36,40 @@ function asPriced(l: Ours, b: Ours): ModuleLine {
   return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
 }
 
-const workOf = (l: Ours) => /(?:^|\|)work=([a-z_]+)/.exec(l.source.key)?.[1] ?? "";
-const BY_FOOT = new Set(["tearoff", "tearoff_ds", "guard_remove"]); // before version 18 (#5457): three works by the foot; since — one service
 /**
  * A line with a price is not replaced by one without (the second review А): the sum would fall in silence. The old lines stay as they were, with the
- * version that wrote them, the new one waits until the price list has its price — then the next arrival writes it. The old system off (#5457) is one
- * service of the whole option, whatever measurements it is of; a price typed by hand into a line by the foot holds the service back too — it would be
- * billed beside it. Of the other parts it is not known which new line stands for which old one: a measurement's all wait together.
+ * version that wrote them, the new one waits until the price list has its price — then the next arrival writes it.
+ * The old system off (#5457) is one service of the whole option, whatever measurements it is of (removalLine.ts): it takes in the works by the foot, a
+ * person's ordinary line of it, another storey's price. With no price for its storey none of that is done, and the option keeps what it had.
+ * Of the other parts it is not known which new line stands for which old one: a measurement's all wait together.
  */
-function keepReplaced(o0: Option, o1: Option): Option {
+function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"]): Option {
   const old = o0.lines as ModuleLine[], next = o1.lines as ModuleLine[];
-  const before = new Set(old.map((l) => l.id)), after = new Map(next.map((l) => [l.id, l]));
-  const went = old.filter(isOurs).filter((l) => !l.source.gone && (!after.has(l.id) || !!after.get(l.id)!.source?.gone));
+  const before = new Map(old.map((l) => [l.id, l])), after = new Set(next.map((l) => l.id));
+  const billed = (l: ModuleLine) => l.unitPriceCents > 0 && Number(l.quantity) > 0;
+  const bare = (l: ModuleLine) => l.unitPriceCents <= 0;
+  const off = (l: ModuleLine) => isByFoot(l) || isRemoval(l);
+  const went = old.filter(isOurs).filter((l) => !l.source.gone && !after.has(l.id));
   const came = next.filter(isOurs).filter((l) => !before.has(l.id));
-  const billed = (l: Ours) => l.unitPriceCents > 0 && Number(l.quantity) > 0;
-  const bare = (l: Ours) => l.unitPriceCents <= 0;
-  const back = new Set<Ours>(), drop = new Set<Ours>();
-  const byFoot = went.filter((l) => BY_FOOT.has(workOf(l))), service = came.filter((l) => workOf(l) === "system_removal");
-  if (service.length && byFoot.some(billed) && (service.some(bare) || byFoot.some((l) => after.has(l.id)))) {
-    byFoot.forEach((l) => back.add(l));
-    service.forEach((l) => drop.add(l));
+  const back = new Set<ModuleLine>(), drop = new Set<ModuleLine>();
+  const service = next.find((l) => isRemoval(l) && !l.source?.gone) ?? (ownRemoval(o1.lines, catalog)?.line as ModuleLine | undefined);
+  const was = service && before.get(service.id), taken = went.filter(off);
+  // (a line of the module that only moved to a storey with no price keeps its price by itself — `asPriced`)
+  if (service && bare(service) && (taken.some(billed) || (!!was && !was.source && billed(was)))) {
+    taken.forEach((l) => back.add(l));
+    if (was) back.add(was);
+    else drop.add(service);
   }
   for (const id of new Set(came.map((l) => l.source.measurementId))) {
-    const of = (l: Ours) => l.source.measurementId === id && !byFoot.includes(l) && !service.includes(l);
-    const lost = went.filter((l) => of(l) && billed(l) && !after.has(l.id)), none = came.filter((l) => of(l) && bare(l));
+    const of = (l: Ours) => l.source.measurementId === id && !off(l);
+    const lost = went.filter((l) => of(l) && billed(l)), none = came.filter((l) => of(l) && bare(l));
     if (!lost.length || !none.length) continue;
     lost.forEach((l) => back.add(l));
     none.forEach((l) => drop.add(l));
   }
   if (!back.size) return o1;
   const backIds = new Set([...back].map((l) => l.id));
-  const lines = next.filter((l) => !drop.has(l as Ours) && !backIds.has(l.id));
+  const lines = next.filter((l) => !drop.has(l) && !backIds.has(l.id));
   // each in its place: after the line it stood after
   old.forEach((b, i) => {
     if (!backIds.has(b.id)) return;
@@ -75,14 +79,17 @@ function keepReplaced(o0: Option, o1: Option): Option {
   });
   let out = { ...o1, lines: lines as Option["lines"] };
   // the section's memory of what the module wrote is of these lines: a key there with no line is a part a person deleted
-  for (const id of new Set([...back, ...drop].flatMap((l) => (l.source.measurementId ? [l.source.measurementId] : [])))) {
+  const kept = (l: ModuleLine, id: string) => isOurs(l) && l.source.measurementId === id;
+  for (const id of new Set([...back, ...drop].flatMap((l) => (l.source?.measurementId ? [l.source.measurementId] : [])))) {
     const x = sectionOf(out, id);
     if (!x) continue;
-    const gone = new Set([...drop].filter((l) => l.source.measurementId === id).map((l) => l.source.key));
-    const had = [...back].filter((l) => l.source.measurementId === id).map((l) => l.source.key);
+    const gone = new Set([...drop].filter((l) => kept(l, id)).map((l) => l.source!.key));
+    const had = [...back].filter((l) => kept(l, id)).map((l) => l.source!.key);
     const mine = { ...x, keys: [...new Set([...keysOf(x).filter((k) => !gone.has(k)), ...had])].slice(0, KEYS_MAX), ...("w" in x ? { w: writtenMarks(lines, id) } : {}) };
     out = { ...out, sections: (out.sections as ModuleSection[]).map((s) => (s === x ? mine : s)) };
   }
+  // the service was written and put back: no section remembers it as deleted
+  if (service && (drop.has(service) || (was && back.has(was)))) out = rememberRemoval(out);
   return out;
 }
 type Option = EstimateDoc["options"][number];
@@ -92,11 +99,11 @@ type Option = EstimateDoc["options"][number];
  * or has no price there now), nor is a priced line replaced by one without (`keepReplaced`); a line whose cost nobody can judge yet (`unknown`: no mark,
  * the item's history was not read) keeps the price and the cost both. The estimate's notes say it, a press decides. By the line's id: an update never changes it.
  */
-export function keepPrices(before: EstimateDoc, after: EstimateDoc, unknown: ReadonlySet<string> = new Set()): EstimateDoc {
+export function keepPrices(before: EstimateDoc, after: EstimateDoc, unknown: ReadonlySet<string> = new Set(), catalog: DB["catalog"] = []): EstimateDoc {
   const was = new Map((before.options.flatMap((o) => o.lines) as ModuleLine[]).map((l) => [l.id, l]));
   return { ...after, options: after.options.map((o1) => {
     const o0 = before.options.find((x) => x.id === o1.id);
-    const o = o0 ? keepReplaced(o0, o1) : o1;
+    const o = o0 ? keepReplaced(o0, o1, catalog) : o1;
     return { ...o, lines: (o.lines as ModuleLine[]).map((l) => {
       const b = was.get(l.id);
       if (!b || b === l || !isOurs(b) || !isOurs(l)) return l;
@@ -151,7 +158,7 @@ export function recountDraft(store: EstimateStore, skip: (estimateId: string) =>
     if (doc) step.saveEstimate({ id, customerId: e.customerId, propertyId: e.propertyId, title: counted.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) });
     const made = last as Parameters<EstimateStore["saveEstimate"]>[0] | null;
     if (!made) continue;
-    const saved = { ...made, doc: keepPrices(e.doc!, made.doc, unknown) };
+    const saved = { ...made, doc: keepPrices(e.doc!, made.doc, unknown, db.catalog) };
     if (said(saved.doc) === said(e.doc)) continue;
     // switched off meanwhile: nothing is written
     if (ops.some(([key, c]) => store.moduleOp(key, c) == null)) continue;

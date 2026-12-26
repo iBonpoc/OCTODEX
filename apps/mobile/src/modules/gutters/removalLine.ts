@@ -17,7 +17,7 @@ type Option = EstimateDoc["options"][number];
 type Ours = ModuleLine & { source: LineSource };
 type Jobs = NonNullable<LineSource["removal"]>;
 
-const isRemoval = (l: { source?: unknown }): boolean => {
+export const isRemoval = (l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && isRemovalKey(s.key);
 };
@@ -98,7 +98,7 @@ const autoNames = (): Map<string, number> => {
 interface Own { line: Line; item?: CatalogItem; /** the storey it is of; an item of the service with no storey — of any */ s: number }
 type Line = Option["lines"][number];
 /** the person's own line of the service, of the highest storey: whatever storey its item is of, it is the one service of the job */
-function ownRemoval(lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
+export function ownRemoval(lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
   const own = lines.flatMap((line): Own[] => {
     if (sourceOf(line)?.module) return [];
     const it = line.catalogItemId ? catalog.find((c) => c.id === line.catalogItemId) : undefined;
@@ -127,7 +127,7 @@ function asOurs({ line, item, s }: Own, measurementId: string | undefined, engin
 
 /* ---------- the works by the foot of a draft older than version 18 ---------- */
 const byFootKey = /(?:^|\|)work=(?:tearoff|tearoff_ds|guard_remove)(?:\||$)/;
-const isByFoot = (l: { source?: unknown }): boolean => {
+export const isByFoot = (l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && !s.gone && typeof s.key === "string" && byFootKey.test(s.key);
 };
