@@ -6,9 +6,9 @@
  * «Debris haul-away» is the same: one trip a job, one line an option, with no storeys.
  */
 import type { PartQty } from "@octo/estimating-engine";
-import type { CatalogItem, EstimateDoc, PriceHistoryEntry } from "@/data/types";
+import type { CatalogItem, CostHistoryEntry, EstimateDoc, PriceHistoryEntry } from "@/data/types";
 import { KEY, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, sectionOf, sourceOf } from "./deletedLines";
-import { handChanges, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, handChanges, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
 import { laborRows, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
 import { isHidden } from "@/features/estimateRows";
@@ -31,7 +31,7 @@ export const SERVICES: readonly Service[] = [REMOVAL, HAUL];
 const isKey = (v: Service, key: unknown): boolean => typeof key === "string" && key.split("|").includes(`work=${v.work}`);
 const serviceOfKey = (key: unknown) => SERVICES.find((v) => isKey(v, key));
 export const isServiceKey = (key: unknown): boolean => !!serviceOfKey(key);
-const is = (v: Service, l: { source?: unknown }): boolean => {
+export const isOf = (v: Service, l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && isKey(v, s.key);
 };
@@ -90,21 +90,23 @@ function handOver<O extends Option>(v: Service, o: O, line: Ours, jobs: Jobs, to
  * The module's sections remember the line (#536) only where it stands: deleted by a person there, it is deleted for every measurement. `now` — the
  * measurement just counted: its section keeps what it needs (`off`, `haul`), also while the line itself cannot be in the estimate.
  */
-export function rememberServices<O extends Option>(o: O, now?: { id: string; plan: Pick<ServicesPlan<O>, "said"> }): O {
+export function rememberServices<O extends Option>(o: O, now?: { id: string; plan: Pick<ServicesPlan<O>, "said"> }, /** the services whose line was written: another's memory (a person deleted it) is not touched */ only: readonly Service[] = SERVICES): O {
   if (!Array.isArray(o.sections)) return o;
   const counted = now ? sectionOf(o, now.id) : undefined;
   let sections = o.sections as ModuleSection[];
-  const own = SERVICES.map((v) => {
-    const line = o.lines.find((l) => is(v, l) && !sourceOf(l)?.gone) as Ours | undefined;
+  const own = only.map((v) => {
+    const line = o.lines.find((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours | undefined;
     return { v, line, at: line?.source.measurementId ? sectionOf(o, line.source.measurementId)?.id : undefined };
   });
+  // (two lines a person changed, or put back by a recount: each in the memory of its measurement)
+  const all = o.lines.filter((l) => isServiceKey(sourceOf(l)?.key) && sourceOf(l)?.module === KEY && !sourceOf(l)?.gone) as Ours[];
   sections = sections.map((s) => {
     if (s?.module !== KEY || !Array.isArray(s.keys)) return s;
     let keys = keysOf(s);
     const out: ModuleSection = { ...s };
     for (const { v, line, at } of own) {
       const said = now?.plan.said.get(v);
-      if (!said?.deleted) keys = [...keys.filter((k) => !isKey(v, k)), ...(line && s.id === at ? [line.source.key] : [])];
+      if (!said?.deleted) keys = [...keys.filter((k) => !isKey(v, k)), ...new Set(all.filter((l) => isOf(v, l) && (l === line ? s.id === at : sectionOf(o, l.source.measurementId ?? "")?.id === s.id)).map((l) => l.source.key))];
       if (now && s.id !== counted?.id) continue;
       if (now) {
         delete out[v.memo];
@@ -133,7 +135,7 @@ const autoNames = (v: Service): Map<string, number> => {
 };
 interface Own { line: Line; /** the item it was picked as, and the one that item is now */ picked?: CatalogItem; item?: CatalogItem; /** the storey it is of; an item of the service with no storey — of any */ s: number }
 /** the person's own line of the service, of the highest storey: whatever storey its item is of, it is the one service of the job */
-function ownService(v: Service, lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
+export function ownService(v: Service, lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
   const own = lines.flatMap((line): Own[] => {
     if (sourceOf(line)?.module) return [];
     const picked = line.catalogItemId ? catalog.find((c) => c.id === line.catalogItemId) : undefined;
@@ -198,11 +200,23 @@ function asPlain(l: Ours, catalog: readonly CatalogItem[], sections: Option["sec
 
 /* ---------- the works by the foot of a draft older than version 18 ---------- */
 const byFootKey = /(?:^|\|)work=(?:tearoff|tearoff_ds|guard_remove)(?:\||$)/;
-const isByFoot = (l: { source?: unknown }): boolean => {
+export const isByFoot = (l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && !s.gone && typeof s.key === "string" && byFootKey.test(s.key);
 };
-const typedByFoot = (l: Line) => isByFoot(l) && touched(l as Ours) && l.unitPriceCents > 0 && !(Number(l.quantity) <= 0);
+/**
+ * #5461: the cost in the line is a person's for sure: on no item, or the item's history was read and has no such sum, nor has the item now. A phone that
+ * has no history (its own row of a change is not one) cannot say so: then the cost is the list's and holds nothing back.
+ */
+function typedCost(l: Ours, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[]): boolean {
+  if (costOfList(l, { ...l, unitCostCents: undefined }, catalog, history)) return false;
+  const rows = history.filter((h) => h.itemId === l.catalogItemId);
+  // (a work has no supplier's tax: the sum of a row is the cost, the item deleted or not)
+  return !l.catalogItemId || (rows.some((h) => !h.local) && !rows.some((h) => h.costCents === l.unitCostCents));
+}
+/** a price, a quantity, a name or a cost a person typed */
+const typedIn = (l: Ours, catalog: readonly CatalogItem[], costs: readonly CostHistoryEntry[]) => touched(l) || typedCost(l, catalog, costs);
+const typedByFoot = (l: Line, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[] = []) => isByFoot(l) && typedIn(l as Ours, catalog, history) && l.unitPriceCents > 0 && !(Number(l.quantity) <= 0);
 
 /** what the measurements of the option need of the service, but this one: the lines say it, else their sections, else their works by the foot */
 function othersOf(v: Service, o: Option, measurementId: string, lines: readonly Ours[], say: ServiceSay): Jobs {
@@ -223,16 +237,17 @@ function othersOf(v: Service, o: Option, measurementId: string, lines: readonly 
 }
 const idsIn = (o: Option): Set<string> => new Set(o.lines.map((l) => sourceOf(l)).filter((s) => s?.module === KEY).flatMap((s) => [s!.measurementId, ...Object.keys(s!.removal ?? {})]).filter((x): x is string => !!x));
 /** a person deleted the line: for every measurement of the option, whatever the storey */
-const deletedByHand = (v: Service, o: Option): boolean => !o.lines.some((l) => is(v, l)) && [...idsIn(o)].some((id) => keysOf(sectionOf(o, id)).some((k) => isKey(v, k)));
+const deletedByHand = (v: Service, o: Option): boolean => !o.lines.some((l) => isOf(v, l)) && [...idsIn(o)].some((id) => keysOf(sectionOf(o, id)).some((k) => isKey(v, k)));
 /**
  * The module's lines of the service, one a measurement (an estimate counted before the one line had one for each): which stays and which go. One a person
  * changed stays; two of them changed — both are the person's decisions, none goes. A second line of the same measurement is the person's copy.
  */
-function linesOf(v: Service, o: Option, measurementId: string): { live?: Ours; extra: Ours[] } {
+function linesOf(v: Service, o: Option, measurementId: string, catalog: readonly CatalogItem[], costs: readonly CostHistoryEntry[] = []): { live?: Ours; extra: Ours[] } {
+  const typed = (l: Ours) => typedIn(l, catalog, costs);
   const seen = new Set<unknown>();
-  const all = (o.lines.filter((l) => is(v, l) && !sourceOf(l)?.gone) as Ours[]).filter((l) => !seen.has(l.source.measurementId) && !!seen.add(l.source.measurementId));
-  const live = all.find(touched) ?? all.find((l) => l.source.was) ?? all.find((l) => l.source.measurementId === measurementId) ?? all[0];
-  return { ...(live ? { live } : {}), extra: all.filter((l) => l !== live && !touched(l)) };
+  const all = (o.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[]).filter((l) => !seen.has(l.source.measurementId) && !!seen.add(l.source.measurementId));
+  const live = all.find((l) => typed(l) && l.source.measurementId === measurementId) ?? all.find(typed) ?? all.find((l) => l.source.was) ?? all.find((l) => l.source.measurementId === measurementId) ?? all[0];
+  return { ...(live ? { live } : {}), extra: all.filter((l) => l !== live && !typed(l)) };
 }
 
 /** what the option cannot say itself: the line's name for a storey (the client's language), the storey a measurement's drawing takes the old system off on, the prices the list had */
@@ -255,22 +270,24 @@ export interface ServicesPlan<O> extends Omit<ServicePlan<O>, "deleted" | "job">
   said: ReadonlyMap<Service, Pick<ServicePlan<O>, "deleted" | "job">>;
 }
 /** «Смета / Обновить» of a measurement in an option: whose the one line of each service is */
-export function planServices<O extends Option>(o: O, measurementId: string, next: readonly ModuleLine[], catalog: readonly CatalogItem[], say?: ServiceSay): ServicesPlan<O> {
+export function planServices<O extends Option>(o: O, measurementId: string, next: readonly ModuleLine[], catalog: readonly CatalogItem[], say?: ServiceSay, costs: readonly CostHistoryEntry[] = []): ServicesPlan<O> {
   return SERVICES.reduce<ServicesPlan<O>>((was, v) => {
-    const p = planService(v, was.option, measurementId, was.next, catalog, say);
+    const p = planService(v, was.option, measurementId, was.next, catalog, say, costs);
     return { option: p.option, next: p.next, other: (l) => was.other(l) || p.other(l), after: (x) => p.after(was.after(x)), said: new Map([...was.said, [v, p]]) };
   }, { option: o, next, other: () => false, after: (x) => x, said: new Map() });
 }
-function planService<O extends Option>(v: Service, o0: O, measurementId: string, next: readonly ModuleLine[], catalog: readonly CatalogItem[], say0?: ServiceSay): ServicePlan<O> {
-  const mine = next.find((l) => is(v, l)) as Ours | undefined;
+function planService<O extends Option>(v: Service, o0: O, measurementId: string, next: readonly ModuleLine[], catalog: readonly CatalogItem[], say0: ServiceSay | undefined, costs: readonly CostHistoryEntry[]): ServicePlan<O> {
+  const mine = next.find((l) => isOf(v, l)) as Ours | undefined;
   const job = mine ? { s: storeyOf(mine.source.key), n: mine.source.name } : undefined;
   const without = next.filter((l) => l !== mine);
   const plan = (x: Partial<ServicePlan<O>>): ServicePlan<O> => ({ option: o0, next, other: () => false, after: (y) => y, deleted: false, ...(job ? { job } : {}), ...x });
   if (deletedByHand(v, o0)) return plan({ next: without, deleted: true });
-  const { live, extra } = linesOf(v, o0, measurementId);
+  const { live, extra } = linesOf(v, o0, measurementId, catalog, costs);
+  // another measurement's own line a person changed: its need is that line's
+  const theirs = new Set((o0.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[]).filter((l) => l !== live && !extra.includes(l) && l.source.measurementId !== live?.source.measurementId).map((l) => l.source.measurementId));
   if (!mine && !live) return plan({});
   const say = say0 ?? { name: () => mine?.source.name ?? live?.source.name ?? "", off: () => undefined };
-  const others = othersOf(v, o0, measurementId, live ? [...extra, live] : [], say);
+  const others = Object.fromEntries(Object.entries(othersOf(v, o0, measurementId, live ? [...extra, live] : [], say)).filter(([id]) => !theirs.has(id)));
   const jobs: Jobs = { ...others, ...(job ? { [measurementId]: job } : {}) };
   const need = Object.keys(jobs).length ? Math.max(...Object.values(jobs).map((j) => j.s)) : 0;
   // the works by the foot of the other measurements are in the service now (this one's own go with its update)
@@ -280,12 +297,12 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
   // nothing needs it any more, and the line was the person's own before the drawing took it: it is again
   if (live && !need && live.source.was) return plan({ option: drop(o0, [live, ...extra]), next: without });
   let o = o0;
-  let line = live ?? (o0.lines.find((l) => is(v, l)) as Ours | undefined);
+  let line = live ?? (o0.lines.find((l) => isOf(v, l)) as Ours | undefined);
   // a price typed into a work by the foot: the service would be billed beside it — nothing is written, «the count changed» goes on saying it
-  if (v === REMOVAL && !live && o0.lines.some(typedByFoot)) return plan({ next: without, other: isByFoot });
+  if (v === REMOVAL && !live && o0.lines.some((l) => typedByFoot(l, catalog, costs))) return plan({ next: without, other: isByFoot });
   // the person's own line is this very service: high enough — it is the line; lower, or with no price — it becomes the module's, never a second one beside it
   // (a line of the module the person changed is a decision of theirs too: both stay)
-  const own = need && !(live && touched(live)) ? ownService(v, o0.lines, catalog) : undefined;
+  const own = need && !(live && typedIn(live, catalog, costs)) ? ownService(v, o0.lines, catalog) : undefined;
   if (covers(own, need)) return plan({ option: noFoot(drop(o0, live ? [live, ...extra] : [])), next: without });
   o = drop(o, extra);
   const take = own && !live?.source.was ? own : undefined;
@@ -296,7 +313,7 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
   }
   if (need) o = noFoot(o);
   const to = need ? top(jobs, [take ? undefined : line?.source.measurementId, measurementId])! : measurementId;
-  const find = (x: O) => (line ? x.lines.find((l) => l.id === line!.id) : x.lines.find((l) => is(v, l))) as Ours | undefined;
+  const find = (x: O) => (line ? x.lines.find((l) => l.id === line!.id) : x.lines.find((l) => isOf(v, l))) as Ours | undefined;
   const write = (x: O): O => ({ ...x, lines: x.lines.map((l) => (l === find(x) ? withJobs(l as Ours, jobs, line) : l)) as O["lines"] });
   const over = (x: O): O => (find(x) ? handOver(v, x, find(x)!, jobs, to, catalog, !!take) : x);
   if (!line) return plan({ option: o, after: to === measurementId ? write : over });
@@ -310,7 +327,7 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
     return plan({ option: { ...o, lines }, after: write });
   }
   const moves = !!take || line.source.gone || line.source.measurementId !== to || storeyOf(line.source.key) !== jobs[to]!.s;
-  return plan({ option: o, next: without, other: (l) => is(v, l), after: (x) => (moves ? over(x) : write(x)) });
+  return plan({ option: o, next: without, other: (l) => isOf(v, l), after: (x) => (moves ? over(x) : write(x)) });
 }
 
 /**
@@ -318,25 +335,25 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
  * from before the one line; the person's own line with no price, or beside the module's; no line though nobody deleted one (works by the foot with a typed
  * price held it back and are gone now, the person's own line was, or an older build took the one line out with its measurement).
  */
-export function servicesBehind(o: Option, measurementId: string, keys: Iterable<string>, catalog: readonly CatalogItem[]): boolean {
+export function servicesBehind(o: Option, measurementId: string, keys: Iterable<string>, catalog: readonly CatalogItem[], costs: readonly CostHistoryEntry[] = []): boolean {
   const now = [...keys];
   return SERVICES.some((v) => {
     const key = now.find((k) => isKey(v, k));
     if (key === undefined) return false;
-    const { live, extra } = linesOf(v, o, measurementId);
+    const { live, extra } = linesOf(v, o, measurementId, catalog, costs);
     if (extra.length) return true;
     const own = ownService(v, o.lines, catalog);
     // the person's own line beside the module's untouched one: billed twice, the update leaves one
-    if (live && own && !touched(live) && !live.source.was) return true;
-    if (live || o.lines.some((l) => is(v, l)) || deletedByHand(v, o)) return false;
+    if (live && own && !typedIn(live, catalog, costs) && !live.source.was) return true;
+    if (live || o.lines.some((l) => isOf(v, l)) || deletedByHand(v, o)) return false;
     if (own) return !covers(own, storeyOf(key));
     return Array.isArray(sectionOf(o, measurementId)?.keys);
   });
 }
-/** a key of the drawing the person's own line stands for: it is not a difference of the count */
+/** a key of the drawing the person's own line stands for, or a person deleted for every measurement: it is not a difference of the count */
 export const ownStandsFor = (o: Option, key: string, catalog: readonly CatalogItem[]): boolean => {
   const v = serviceOfKey(key);
-  return !!v && !o.lines.some((l) => is(v, l)) && covers(ownService(v, o.lines, catalog), storeyOf(key));
+  return !!v && !o.lines.some((l) => isOf(v, l)) && (deletedByHand(v, o) || covers(ownService(v, o.lines, catalog), storeyOf(key)));
 };
 /** the storey of the removal among the lines' keys; none — nothing comes off */
 export const removalStorey = (keys: Iterable<string>): number | undefined => {
@@ -347,13 +364,13 @@ export const removalStorey = (keys: Iterable<string>): number | undefined => {
 /** «Удалить замер»: the line stays with the measurements that need the service still, by their storey */
 export function leaveServices<O extends Option>(o0: O, measurementId: string, catalog: readonly CatalogItem[]): O {
   return SERVICES.reduce((o, v) => {
-    const { live, extra } = linesOf(v, o, measurementId);
+    const { live, extra } = linesOf(v, o, measurementId, catalog);
     // a line of its own beside it (from before the one line): it goes as every line of the measurement
     if (extra.length || !live) return o;
     const { [measurementId]: mine, ...jobs } = jobsOf(live);
     if (!mine || !Object.keys(jobs).length) return o;
     const to = top(jobs, [live.source.measurementId])!;
-    if (to !== live.source.measurementId) return rememberServices(handOver(v, o, live, jobs, to, catalog));
+    if (to !== live.source.measurementId) return rememberServices(handOver(v, o, live, jobs, to, catalog), undefined, [v]);
     return { ...o, lines: o.lines.map((l) => (l === live ? withJobs(live, jobs) : l)) as O["lines"] };
   }, o0);
 }

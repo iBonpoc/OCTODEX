@@ -69,6 +69,14 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
     expect(said(detachDoc(two, "house", catalog))).toEqual([["wing", "1", 10000]]);
     expect(said(detachDoc(two, "wing", catalog))).toEqual([["house", "1", 10000]]);
   });
+  it("deleted by hand, then a measurement deleted (the removal goes to the other one) — still deleted", () => {
+    const doc = edit(put(put(undefined, "house", [3]), "wing", [2]), (l) => (/work=haul/.test(src(l)?.key ?? "") ? null : l));
+    expect(hauls(put(detachDoc(doc, "wing", catalog), "house", [3]))).toEqual([]);
+    const other = put(put(undefined, "wing", [2]), "house", [3]);
+    const cut = edit(other, (l) => (/work=haul/.test(src(l)?.key ?? "") ? null : l));
+    expect(all(detachDoc(cut, "house", catalog)).filter((l) => /system_removal/.test(src(l)?.key ?? ""))).toHaveLength(1);
+    expect(hauls(put(detachDoc(cut, "house", catalog), "wing", [2]))).toEqual([]);
+  });
   it("deleted by hand — back from no measurement; the removal is not touched by it; taken out by the drawing — back", () => {
     let doc = edit(put(house, "wing", [2]), (l) => (hauls({ options: [{ lines: [l] }] } as never).length ? null : l));
     for (const [m, off] of [["house", [1]], ["wing", [2]], ["house", []], ["house", [3]]] as const) expect(hauls((doc = put(doc, m, [...off]))), m).toEqual([]);
