@@ -1,6 +1,6 @@
 /**
  * e2e 5506 — #5381: the contractor does not forget a changed estimate. Every view.
- * С1 ДАНО отправленную смету изменили и не отправили. КОГДА открыта её карточка. ТОГДА у шага «Отправить изменения» — что клиент видит сейчас
+ * С1 ДАНО отправленную смету изменили и не отправили. КОГДА открыта её карточка. ТОГДА у шага «Отправить снова» — что клиент видит сейчас
  *    и что подписать не может, слова видны целиком; ссылка отозвана — этих слов нет (клиент не видит ничего).
  * С2 ДАНО с правки прошли сутки. ТОГДА в «Требует внимания» строка об этой смете, она открывает смету; отправили — строки нет.
  */
@@ -29,11 +29,11 @@ exports.run = async (h) => {
   h.expect((await p.getByText(SEES).locator("visible=true").count()) === 1, "С1: said once");
   const cut = await words.evaluate((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1);
   h.expect(!cut, "С1: the words are not cut");
-  await p.getByText("Отправить изменения").locator("visible=true").first().waitFor({ timeout: 5000 });
+  await p.getByText("Отправить снова").locator("visible=true").first().waitFor({ timeout: 5000 });
   await h.shot("card");
   await put({ linkRevokedAt: new Date().toISOString() }, 30);
   await h.go("/estimate/e6");
-  await p.getByText("Отправить изменения").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByText("Отправить снова").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText(SEES).locator("visible=true").count()) === 0, "С1: the link ended — the client sees nothing");
 
   // С2

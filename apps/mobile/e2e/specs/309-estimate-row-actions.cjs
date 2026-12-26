@@ -13,7 +13,7 @@ exports.run = async (h) => {
   const count = (sel) => p.locator(sel).count();
   const rows = () => p.locator('[data-testid^="est-line-"]').locator("visible=true").count();
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
 
   await line.addCustom(h, "Courtesy check (тестовые)", 25);
   const id = (await vis('[data-testid^="est-line-"]').first().getAttribute("data-testid")).replace("est-line-", "");

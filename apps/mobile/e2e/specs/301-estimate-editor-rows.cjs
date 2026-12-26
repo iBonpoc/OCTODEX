@@ -20,12 +20,12 @@ exports.run = async (h) => {
   };
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
 
   // a blank row folds without a trace
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-name-"]').first().waitFor({ timeout: 3000 });
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-collapse-"]').length === 1, null, { timeout: 3000 });
   h.expect((await count('[data-testid^="est-line-"]')) === 1, "the blank row left no trace: one row, not two");
 
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   // the cost field: «abc» keeps the row open; empty is «unknown»
   await vis(`[data-testid="est-cost-${id}"] input`).first().fill("abc");
   await vis(`[data-testid="est-cost-${id}-error"]`).first().waitFor({ timeout: 3000 });
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   h.expect((await count('[data-testid^="est-collapse-"]')) === 1 && (await count(`[data-testid="est-collapse-${id}"]`)) === 1, "«abc» in the cost keeps the row open");
   await vis(`[data-testid="est-cost-${id}"] input`).first().fill("");
   await p.waitForFunction((i) => !document.querySelector(`[data-testid="est-cost-${i}-error"]`), id, { timeout: 3000 });
@@ -65,8 +65,8 @@ exports.run = async (h) => {
   // the tech: no cost field, no profit
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").ready(h);
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-price-"]').first().waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-cost-"]')) === 0, "the tech: no cost field");
   h.expect(!/прибыль/i.test(await vis('[data-testid^="est-figures-"]').first().innerText()), "the tech: no profit");

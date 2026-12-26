@@ -3,11 +3,15 @@
  * a downspout off its gutter; «Так задумано» keeps a hint away; every limit on both sides.
  */
 import { describe, expect, it } from "vitest";
-import { drawingChecks, shownHints, unmarkOk, waterChains, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
+import { drawingChecks as drawingChecksBy, shownHints as shownHintsBy, unmarkOk, waterChains, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
 import { findCorners, toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
+
+// a company of 40 ft a downspout (the rule by default until #5445; the default of 50 — gutterCounts5445.test.ts)
+const drawingChecks = (d: Parameters<typeof drawingChecksBy>[0], ft = 40, ...rest: [kept?: boolean]) => drawingChecksBy(d, ft, ...rest);
+const shownHints = (d: Parameters<typeof shownHintsBy>[0], ft = 40, ...rest: [over?: Parameters<typeof shownHintsBy>[2]]) => shownHintsBy(d, ft, ...rest);
 
 const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}, extra: Partial<DrawnRun> = {}): DrawnRun =>
   ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", story: 1, ...attrs }, ...extra }) as DrawnRun;

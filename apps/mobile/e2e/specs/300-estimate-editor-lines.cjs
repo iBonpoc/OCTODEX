@@ -14,11 +14,11 @@ exports.run = async (h) => {
   const rows = () => vis('[data-testid^="est-line-"]');
   const waitCount = (sel, n, what) => p.waitForFunction(([s, k]) => document.querySelectorAll(s).length === k, [sel, n], { timeout: 5000 }).catch(() => h.expect(false, what));
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   h.expect((await vis('[data-testid^="est-line-"]').count()) === 0, "a fresh estimate: no rows");
 
   // «Новая позиция»: open in place, the cursor in the name
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const nameBox = vis('[data-testid^="est-name-"]').first().locator("input");
   await nameBox.waitFor({ timeout: 3000 });
   await p.waitForFunction(() => document.activeElement?.closest('[data-testid^="est-name-"]'), null, { timeout: 3000 });
@@ -30,7 +30,7 @@ exports.run = async (h) => {
   h.expect(/\$30\.00/.test(await figures.innerText()), `the sum of the open row: 3 × $10.00 (${await figures.innerText()})`);
 
   // a second row; the first folds when the second opens, what is typed stays
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await waitCount('[data-testid^="est-name-"]', 1, "one open row: one name field");
   const folded = await rows().first().innerText();
   h.expect(/Gutter/.test(folded) && /\$30\.00/.test(folded), `the first row folded: «Кратко» — its name and sum (${folded.replace(/\n/g, " ")})`);
@@ -66,8 +66,16 @@ exports.run = async (h) => {
   // «Из каталога»: one thing — its row opens
   // wave 1 п.6: «Каталог» is one of the four add buttons over the lines (no «˅» menu any more)
   h.expect((await p.getByTestId("est-add-layers").count()) === 0, "no «˅» menu beside «＋ Позиция»");
-  for (const b of ["est-add-new", "est-add-section", "est-add-catalog", "est-from-template"]) h.expect((await p.getByTestId(b).locator("visible=true").count()) === 1, `the add button ${b} is there`);
-  await tid("est-add-catalog").getByRole("button").click();
+  // a phone: in «＋ Добавить» of the bar; from 820 (no bar) the four stand under the lines
+  if (h.layout.width < 600) {
+    await tid("est-add").click();
+    await tid("est-add-menu-new").waitFor({ timeout: 3000 });
+    for (const b of ["new", "section", "catalog", "template"]) h.expect((await p.getByTestId(`est-add-menu-${b}`).locator("visible=true").count()) === 1, `«＋ Добавить» holds ${b}`);
+    await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
+  } else {
+    for (const id of ["est-add-new", "est-add-section", "est-add-catalog", "est-from-template"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `under the lines: ${id}`);
+  }
+  await require("../estimateLine.cjs").press(h, "catalog");
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();
   // (the cursor in the quantity is the phone's: the browser gives the focus back to the button that opened the sheet)

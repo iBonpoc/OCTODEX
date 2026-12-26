@@ -501,9 +501,6 @@
 | `component.timeSlot.meridiemLg` | 8 |
 | `component.timeSlot.meridiemLineLg` | 6 |
 | `component.timeSlot.meridiemShiftLg` | 1 |
-| `component.totalFold.down` | 24 |
-| `component.totalFold.up` | 8 |
-| `component.totalFold.quiet` | 400 |
 | `component.roundButton.header` | 40 |
 | `component.roundButton.card` | 32 |
 | `component.roundButton.quick` | 44 |

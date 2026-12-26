@@ -21,7 +21,7 @@ exports.run = async (h) => {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-collapse-"]').length === 0, null, { timeout: 3000 });
   };
   const add = async (name, qty, price, cost) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     const id = await idOfOpen();
     await vis(`[data-testid="est-name-${id}"] input`).first().fill(name);
     await vis(`[data-testid="est-qty-${id}"] input`).first().fill(String(qty));
@@ -35,7 +35,7 @@ exports.run = async (h) => {
   const focusedIn = (id) => p.evaluate((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), id);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   const a = await add("Haul-away (тестовые)", 2, 0, 140); // no price
   const b = await add("Hangers (тестовые)", 4, 25); // no cost
 

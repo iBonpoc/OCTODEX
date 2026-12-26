@@ -27,7 +27,7 @@ exports.run = async (h) => {
   await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
 
   // «＋ Раздел» in the empty estimate: the section and its name field are seen
-  await tid("est-add-section").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "section");
   await p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.locator('[data-testid^="est-sec-name-"]').locator("visible=true").count()) === 1, "the new section's name field is on the screen");
 

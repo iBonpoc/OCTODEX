@@ -22,7 +22,7 @@ exports.run = async (h) => {
     await h.go("/");
     await h.seed("octo.drafts.v1.demo", []);
     await h.go("/estimate/new?customerId=c2&propertyId=p2");
-    await tid("est-add-new").waitFor({ timeout: 8000 });
+    await require("../estimateLine.cjs").ready(h);
     await line.addCustom(h, name, price);
     await tid("est-discount-row").waitFor({ timeout: 3000 });
   };

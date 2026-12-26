@@ -103,7 +103,8 @@ describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft
   it("a draft not updated, a declined one, none, another measurement: today's; the client's drawing of a draft — by its version", () => {
     expect(estimateRules(dbOf(est("e", "draft", src("15"))), "m")).toBeUndefined();
     expect(estimateRules(dbOf(est("e", "draft", src("15"))), "m", true)).toMatchObject({ dsPerStory: false });
-    expect(estimateRules(dbOf(est("e", "draft", src("16"))), "m", true)).toEqual(toRulesOverride({}));
+    expect(estimateRules(dbOf(est("e", "draft", src("16"))), "m", true)).toMatchObject({ counts17: false });
+    expect(estimateRules(dbOf(est("e", "draft", src("17"))), "m", true)).toEqual(toRulesOverride({}));
     expect(estimateRules(dbOf(est("e", "declined", src("15"))), "m", true)).toBeUndefined();
     expect(estimateRules(dbOf(est("e", "approved", src("15"))), "other")).toBeUndefined();
     expect(estimateRules(dbOf(), "m", true)).toBeUndefined();

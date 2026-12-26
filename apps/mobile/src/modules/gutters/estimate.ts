@@ -15,7 +15,7 @@
 import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
-import { findPriced, knownUnitCost, madeUpCost, matchKey, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
+import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
 import { uuidV5 } from "./uuid5";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
@@ -87,7 +87,12 @@ export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(
  * The module's lines for the parts of one measurement: one per item (the same item's parts add up — end caps left and
  * right), in section order. `name(p)` — the part's name in the app's language when no item has one; `uid()` — new ids.
  */
-export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
+export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], ...rest: LinesRest): ModuleLine[] {
+  return linesOfAll(pricedWork(parts, catalog), catalog, ...rest);
+}
+type LinesRest = Parameters<typeof linesOfAll> extends [unknown, unknown, ...infer R] ? R : never;
+/** …with every part counted, whatever the price list has (a count of the drawing: `drawingCount.ts`) */
+export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
   for (const p of countable(parts)) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
@@ -115,7 +120,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
     // #5314: the colour alone is open — the item for every colour prices it; a company with a price for each colour has none until it is chosen
     const open = openInPart(part).length ? openInPart(part) : noPrice && pricedByColour(catalog, part) ? ["color"] : [];
-    const cost = it ? knownUnitCost(it) : undefined;
+    const cost = partCost(catalog, part, it, parts);
     const description = openInPart(part).length ? undefined : describe?.(members, parts) || undefined;
     return {
       id: uid(),
@@ -730,6 +735,9 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     const hits = colouredOfBase(key);
     return hits.length === 1 && !oldKeys.has(hits[0]!.source.key) && !seen.has(hits[0]!.source.key) ? hits[0] : undefined;
   };
+  // #5470: the band of a draft of before version 17 is the strap of the coil now — one part under a new key: a person's price and quantity stay with it
+  const strapOfBand = (l: ModuleLine & { source: LineSource }) =>
+    l.source.gone ? undefined : [...nextByKey.values()].find((n) => bandKeyOf(n.source.key) === l.source.key && !oldKeys.has(n.source.key) && !seen.has(n.source.key));
   // review №2: a line written before #4164 (parts version < 9) whose extensions were of a mill AND a coloured downspout: its quantity
   // counted them all. Changed by hand, it can not be split — it goes as when two colours meet (kept «gone»), never billed again
   const before4164 = (v?: string) => !v || !/^\d+$/.test(v) || Number(v) < 9;
@@ -760,7 +768,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     }
     const exact = nextByKey.get(l.source.key);
     const split = !!exact && splitByColour(l) && handChanges(l).qty;
-    const n = split ? undefined : exact ?? colouredOf(l);
+    const n = split ? undefined : exact ?? colouredOf(l) ?? strapOfBand(l);
     if (n) seen.add(n.source!.key);
     if (!n) {
       // #5314: a line that waited for a choice waits for nothing once its part is gone from the drawing

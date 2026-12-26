@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { computeGutterParts, GUTTER_PARTS_VERSION } from "../src/gutterParts.js";
+import { computeGutterParts, GUTTER_PARTS_VERSION, RULES_BEFORE_17 } from "../src/gutterParts.js";
 import { GOLDEN } from "./fixtures/gutterGoldenInputs.js";
 import { V13_DEFAULTS } from "./fixtures/gutterV13Defaults.js";
 
@@ -28,9 +28,9 @@ type Part = { key: string; unit: string; qty: string };
 const flexByPiece = (out: { parts: Part[] }) => ({ ...out, parts: out.parts.map((p) => (p.key.startsWith("bottom.flex.") ? { ...p, unit: "ea", qty: "1" } : p)) });
 
 describe("unit:gutterV11Golden — no estimate changes without the switch (#4197 PR-2b)", () => {
-  it("the frozen parts are version 11's, the engine is 16 (#4704, #5149: new defaults, the goldens run on the v13 ones)", () => {
+  it("the frozen parts are version 11's, the engine is 17 (#4704, #5149: new defaults, the goldens run on the v13 ones)", () => {
     expect(frozen.version).toBe("11");
-    expect(GUTTER_PARTS_VERSION).toBe("16");
+    expect(GUTTER_PARTS_VERSION).toBe("17");
     expect(Object.keys(frozen.parts).sort()).toEqual(Object.keys(GOLDEN).sort());
   });
   for (const [name, input] of Object.entries(GOLDEN)) {
@@ -62,10 +62,12 @@ describe("unit:gutterV11Golden — #4191 golden было | стало: a flex ex
     const now = computeGutterParts(x).parts.find((p) => p.key === "bottom.flex.rect.3x4");
     expect([now?.unit, now?.qty]).toEqual(["ea", "1"]);
   });
-  it("a drain stays by the foot with its adapter (not asked)", () => {
+  it("a drain: the adapter, no feet of it (#5457; before version 17 — by the foot)", () => {
     const x = structuredClone(GOLDEN.outlets!);
     x.downspouts = x.downspouts.map((d) => (d.bottom.kind === "flex" ? { ...d, bottom: { kind: "drain" as const, lengthIn: 120 } } : d));
-    const parts = computeGutterParts(x).parts;
+    const parts = computeGutterParts(x, RULES_BEFORE_17).parts;
+    expect(computeGutterParts(x).parts.some((p) => p.attrs.part === "drain")).toBe(false);
+    expect(computeGutterParts(x).parts.find((p) => p.key === "bottom.drain_adapter.rect.3x4")?.qty).toBe("1");
     expect(parts.find((p) => p.key === "bottom.drain.rect.3x4")).toEqual(expect.objectContaining({ unit: "ft", qty: "10" }));
     expect(parts.find((p) => p.key === "bottom.drain_adapter.rect.3x4")?.qty).toBe("1");
   });

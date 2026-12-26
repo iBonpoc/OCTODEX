@@ -1,14 +1,13 @@
 /**
  * «Настройки Gutters → Downspout» (#4463): what every new downspout starts with — its shape and size, kind, metal, colour, what is at
- * the bottom and how long; «Стены обычно» — one line (founder 16.12: the drawing does not ask the wall any more), it gives the screws
- * or anchors of the client's estimate (#4335). «Что показывать на чертеже» — one row «›», a sheet of checks (DS А4).
+ * the bottom and how long. No wall since #5445: it changes neither the screws nor the anchors, and what holds a downspout is picked in its window
+ * (a wall and its kit saved before are still read — `choicesFor`). «Что показывать на чертеже» — one row «›», a sheet of checks (DS А4).
  */
 import { useState } from "react";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { T } from "@/ui/primitives";
 import { SelectField } from "@/ui/selectField";
 import { Card } from "@/ui/surfaces";
-import { DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, MILL_ONLY, WALLS } from "../canvas/attrs";
+import { DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, MILL_ONLY } from "../canvas/attrs";
 import { BOTTOM_HAS_LEN, BOTTOM_LEN_FT } from "../settings";
 import { sizeText } from "../sizeText";
 import { a, k, OfferSheet, SettingsPage, Step, useGutterSettings, v2, Warned } from "./useGutterSettings";
@@ -62,11 +61,6 @@ export default function DownspoutSettingsPage() {
         {BOTTOM_HAS_LEN.has(ds.bottom) ? (
           <Step id="gset-ds-bottomLen" label={t(k("dsBottomLen"))} unit="ft" value={ds.bottomLenFt} range={BOTTOM_LEN_FT} onChange={(v) => setDs("bottomLenFt", v)} />
         ) : null}
-        {/* #4335: the wall gives the screws or anchors of the estimate; one line here, never asked on the drawing (founder 16.12) */}
-        <Warned at="gset-ds-wall">
-          <SelectField label={t(v2("dsWall"))} testID="gset-ds-wall" items={WALLS.map((w) => ({ key: w, label: t(a(`w.${w}`)) }))} value={ds.wall} onChange={(v) => setDs("wall", v)} />
-        </Warned>
-        <T v="caption" tone="mut">{t(v2("dsWallHint"))}</T>
       </Card>
 
       <ListGroup title={t(v2("showOnDrawing"))} testID="gset-ds-offer">

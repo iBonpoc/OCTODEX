@@ -55,13 +55,13 @@ describe("the kits' wood screw and anchor (company choice)", () => {
     expect(part(parts, "anchor").map((p) => p.attrs.anchor)).toEqual(["masonry"]);
   });
   it("#10 × 2″ with a washer and a ¼ × 1 anchor: every kit's wood screw follows; #8 screws do not", () => {
-    const { parts } = one({ hanger: "fascia_strap" }, [{ wall: "stucco" }], { woodScrew: { screw: "10x2", washer: true }, anchor: "1/4x1" });
+    const { parts } = one({ hanger: "fascia_strap" }, [{ wall: "stucco" }], { woodScrew: { screw: "10x2", washer: true }, anchor: "1/4x1", dsJoin: "screw" });
     const screws = part(parts, "screw");
     expect(screws.some((p) => p.attrs.screw === "10x1.5")).toBe(false);
     const wood = screws.filter((p) => p.attrs.screw === "10x2");
     expect(wood.length).toBe(1);
     expect(wood[0]!.attrs.washer).toBe("washer");
-    expect(Number(wood[0]!.qty)).toBe(21 * 2 + 2 * 2 + 0); // 21 straps × 2 + the wall straps' 2 × 2
+    expect(Number(wood[0]!.qty)).toBe(21 * 2 + 2); // 21 straps × 2 + the two wall straps' one each (#5457; was 2)
     expect(screws.find((p) => p.attrs.screw === "8x0.5")!.attrs.washer).toBeUndefined();
     expect(part(parts, "anchor").map((p) => p.attrs.anchor)).toEqual(["1/4x1"]);
   });

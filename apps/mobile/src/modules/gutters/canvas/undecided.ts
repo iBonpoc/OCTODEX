@@ -177,7 +177,7 @@ export const openStockLine = (p: Pick<PartQty, "key" | "unit">) => p.unit === "f
 
 /** what counts by the choice though it carries none in its properties: sealant, screws, a cut corner of the gutter; an anchor, a bend of the pipe */
 const BY_RUN = /^(sealant|soldering_kit|screw\.|rivet\.|paint\.|labor\.(corner_cut|solder|outlet_cut)$)/;
-const BY_DS = /^(sealant|screw\.|rivet\.|anchor\.|labor\.(bend|outlet_cut)$)/;
+const BY_DS = /^(sealant|screw\.|rivet\.|paint\.|anchor\.|labor\.(bend|outlet_cut)$)/;
 /** the parts the estimate may write: of an open stock its feet alone, and nothing whose number depends on the choice (they come with it) */
 export function countable(parts: readonly PartQty[]): PartQty[] {
   const run = parts.some((p) => p.key.startsWith("gutter.") && openInPart(p).length);

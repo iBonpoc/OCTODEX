@@ -12,7 +12,7 @@ exports.run = async (h) => {
   const p = h.page;
   const vis = (sel) => p.locator(sel).locator("visible=true").first();
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await vis('[data-testid="est-add-new"]').waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   for (const n of ["A line", "B line", "C line", "D line", "E line", "F line", "G line"]) await line.addCustom(h, n, 10, 1);
   const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="est-line-"]')].map((e) => e.getAttribute("data-testid").replace("est-line-", "")));
   h.expect(ids.length === 7, `seven lines (${ids.length})`);

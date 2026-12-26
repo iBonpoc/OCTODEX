@@ -1,10 +1,13 @@
 /** v43 PR C: the fitting rows of the downspout window — «Elbow A · 75° ⌄ · − n +», «Offset B · 2″ ⌄ · − n +» (pure helpers) */
 import { describe, expect, it } from "vitest";
+import { resolveGutterRules, RULES_BEFORE_17 } from "@octo/estimating-engine";
 import { offsetRest, offsetRow, offsetsPatch, rectElbowAngle, rectElbowPatch, roundElbow, roundElbowPatch, roundElbowRest } from "../src/modules/gutters/canvas/fittingRows";
 
 const rectReady = { shape: "rect" as const, dsStyle: "corrugated" as const };
 const rectPlain = { shape: "rect" as const, dsStyle: "plain" as const };
 const round = { shape: "round" as const };
+/** what an estimate of version 16 is counted by */
+const RULES_16 = resolveGutterRules(RULES_BEFORE_17);
 
 describe("rect elbows: a count and an angle per style", () => {
   it("the angle is 75° until set; 75° is never written, another one is", () => {
@@ -24,17 +27,19 @@ describe("rect elbows: a count and an angle per style", () => {
 });
 
 describe("round elbow: one row, the angle is its style", () => {
-  it("1 × 75° by default; the angle moves the count; 0 is a style at 0", () => {
-    expect(roundElbow(round)).toEqual({ style: "75", qty: 1 });
-    expect(roundElbowPatch(round, { style: "45" }).elbows).toEqual([{ style: "45", qty: 1 }]);
+  it("3 × 75° by default (#5457); the angle moves the count; 0 is a style at 0", () => {
+    expect(roundElbow(round)).toEqual({ style: "75", qty: 3 });
+    expect(roundElbowPatch(round, { style: "45" }).elbows).toEqual([{ style: "45", qty: 3 }]);
     expect(roundElbowPatch({ ...round, elbows: [{ style: "45", qty: 2 }] }, { qty: 0 }).elbows).toEqual([{ style: "45", qty: 0 }]);
     expect(roundElbow({ ...round, elbows: [{ style: "45", qty: 0 }] })).toEqual({ style: "75", qty: 0 });
   });
 });
 
 describe("offsets A / B", () => {
-  it("a round one has the default 1 × 2″ and one row; a rect one has none", () => {
-    expect(offsetRow(round, "A")).toEqual({ lengthIn: 2, qty: 1 });
+  it("none by default, a round one too (#5457); into a drain — 1 × 1″ of either", () => {
+    expect(offsetRow(round, "A")).toEqual({ lengthIn: 2, qty: 0 });
+    expect(offsetRow(round, "A", RULES_16)).toEqual({ lengthIn: 2, qty: 1 });
+    for (const shape of ["rect", "round"] as const) expect(offsetRow({ shape, bottom: { kind: "drain" } }, "A"), shape).toEqual({ lengthIn: 1, qty: 1 });
     expect(offsetRow({ shape: "rect" }, "A")).toEqual({ lengthIn: 2, qty: 0 });
   });
   it("B is written with its style, A without; the other row stays", () => {
@@ -44,9 +49,17 @@ describe("offsets A / B", () => {
     expect(b.offsets).toEqual([{ lengthIn: 4, qty: 1 }, { lengthIn: 2, qty: 2, style: "B" }]);
     expect(offsetRow({ shape: "rect", ...b }, "B")).toEqual({ lengthIn: 2, qty: 2 });
   });
-  it("all at 0: a rect one — none; a round one keeps a 0 (else its default 1 × 2″ would come back)", () => {
+  it("all at 0: none; where a default would come back a 0 is kept — into a drain (1 × 1″), a round one by the rules before version 17 (1 × 2″)", () => {
     expect(offsetsPatch({ shape: "rect", offsets: [{ lengthIn: 2, qty: 1 }] }, "A", { qty: 0 }).offsets).toBeUndefined();
     expect(offsetsPatch(round, "A", { qty: 0 }).offsets).toEqual([{ lengthIn: 2, qty: 0 }]);
+    expect(offsetsPatch({ ...round, offsets: [{ lengthIn: 2, qty: 1 }] }, "A", { qty: 0 }, RULES_16).offsets).toEqual([{ lengthIn: 2, qty: 0 }]);
+    for (const shape of ["rect", "round"] as const) {
+      const drain = { shape, bottom: { kind: "drain" as const } };
+      const off = offsetsPatch(drain, "A", { qty: 0 });
+      expect(off.offsets, shape).toEqual([{ lengthIn: 1, qty: 0 }]);
+      expect(offsetRow({ ...drain, ...off }, "A").qty, shape).toBe(0);
+      expect(offsetsPatch(drain, "A", { lengthIn: 4 }).offsets, shape).toEqual([{ lengthIn: 4, qty: 1 }]);
+    }
   });
   it("a round one never gets a style B", () => {
     expect(offsetsPatch(round, "A", { qty: 2, lengthIn: 4 }).offsets).toEqual([{ lengthIn: 4, qty: 2 }]);
