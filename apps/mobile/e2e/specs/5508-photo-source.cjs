@@ -18,6 +18,16 @@ exports.run = async (h) => {
   const attrs = (ch) => ch.element().evaluate((el) => ({ capture: el.getAttribute("capture"), multiple: el.multiple }));
   const chooser = async (press) => (await Promise.all([p.waitForEvent("filechooser"), press()]))[0];
 
+  // the showcase shows the same sheet («Окна»); the picture of it is taken with nothing over it
+  await h.go("/settings/design-system/windows");
+  await tid("showcase-photo-source").getByRole("button").click();
+  await tid("photo-source").waitFor({ timeout: 5000 });
+  // the slide-in is over: the last row has stood still for a few frames
+  await p.waitForFunction(() => { const y = document.querySelector('[data-testid="photo-source-library"]').getBoundingClientRect().y; const w = (window.__y = window.__y?.y === y ? { y, n: window.__y.n + 1 } : { y, n: 0 }); return w.n >= 10; }, null, { timeout: 5000 });
+  await h.shot("sheet");
+  await tid("photo-source-camera").click();
+  await sheetGone(p);
+
   // the web as it is: the picker at once
   await h.go("/client/files/c1");
   const web = await chooser(() => tid("client-files-add").click());
@@ -34,7 +44,6 @@ exports.run = async (h) => {
   await tid("photo-source").waitFor({ timeout: 5000 });
   h.expect(/Снять фото/.test(await tid("photo-source-camera").innerText()), "«Снять фото»");
   h.expect(/Выбрать из галереи/.test(await tid("photo-source-library").innerText()), "«Выбрать из галереи»");
-  await h.shot("sheet");
   const cam = await chooser(() => tid("photo-source-camera").click());
   const c = await attrs(cam);
   h.expect(c.capture !== null && !c.multiple, "«Снять фото»: the camera, one shot");
