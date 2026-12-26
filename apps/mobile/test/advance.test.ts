@@ -134,3 +134,28 @@ describe("unit:advance — the server's answers (cloud/advance.ts)", () => {
     expect([advanceError("x advance_disputed"), advanceError("boom"), advanceError(null)]).toEqual(["advance_disputed", "failed", "failed"]);
   });
 });
+
+describe("unit:advance — #5205: a payment of an invoice given back", () => {
+  const row = (o: Record<string, unknown>) => ({ id: "p", customer_id: "c1", method: "card", status: "succeeded", amount_cents: 5000, refunded_cents: 0, received_at: "2026-11-08T18:00:00Z", fee_cents: 0, idempotency_key: "k", ...o });
+  const p = (o: object) => row({ id: "p1", invoice_id: "i1", amount_cents: 5000, ...o });
+  it("in full: not in the list and in no sum, kept apart for the invoice's paper", () => {
+    const r = paymentsFromRows([p({ refunded_cents: 5000, status: "refunded" })]);
+    expect(r.payments).toEqual([]);
+    expect(r.refundedPayments).toMatchObject([{ id: "p1", invoiceId: "i1", amountCents: 0, refundedCents: 5000 }]);
+    // money that did not come, an advance: not there
+    expect(paymentsFromRows([p({ refunded_cents: 5000, status: "voided" }), p({ id: "p2", invoice_id: null, refunded_cents: 5000, status: "refunded" })]).refundedPayments).toEqual([]);
+  });
+  it("on its way: only what Stripe already took off the payment", () => {
+    const rows = [p({ refunded_cents: 3000, status: "partially_refunded" })];
+    const ref = (id: string, status: string, amount_cents: number) => ({ id, payment_id: "p1", status, amount_cents, created_at: "2026-11-01T00:00:00Z" });
+    const of = (...r: object[]) => paymentsFromRows(rows, r as never).payments[0]!;
+    expect(of(ref("a", "succeeded", 1000), ref("b", "pending", 2000)).refundOnWayCents).toBe(2000);
+    expect(of(ref("a", "succeeded", 3000), ref("b", "pending", 500))).toMatchObject({ refundPendingCents: 500 });
+    expect(of(ref("a", "succeeded", 3000), ref("b", "pending", 500)).refundOnWayCents).toBeUndefined();
+    expect(of(ref("a", "succeeded", 3000)).refundOnWayCents).toBeUndefined();
+    // the days: only the refunds that are off it
+    expect(of(ref("a", "succeeded", 1000), ref("b", "pending", 2000)).refunds).toMatchObject([{ cents: 1000, onWay: false }, { cents: 2000, onWay: true }]);
+    expect(of(ref("a", "succeeded", 3000), ref("b", "pending", 500)).refunds).toMatchObject([{ cents: 3000, onWay: false }]);
+    expect(of(ref("a", "succeeded", 4000)).refunds).toBeUndefined();
+  });
+});

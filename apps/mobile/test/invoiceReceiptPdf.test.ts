@@ -79,6 +79,7 @@ describe("unit:invoiceReceiptPdf", () => {
     expect(late).toContain("Overdue since 12/15/2026");
     expect(late).toContain("View and pay:");
     fin.paidCents = fin.totalCents;
+    db.payments[0]!.amountCents = fin.totalCents; // the money is recorded: a part without a record gives no day (#5190, #5205)
     const paid = invoiceHtml(db, fin, co, { lang: "en", payUrl: PAY, now: AFTER_DUE });
     expect(paid).toContain(`<div class="state ok">`);
     expect(paid).toContain("Paid in full on 12/05/2026");
@@ -154,7 +155,7 @@ describe("unit:invoiceReceiptPdf", () => {
     fin.creditedCents = 20_000;
     const h = invoiceHtml(db, fin, companyForPortal(db, "Acme"), { lang: "en", now: BEFORE_DUE });
     expect(h).toMatch(/<dt>Paid to date<\/dt><dd>\$500\.00<\/dd>/);
-    expect(h).toMatch(/<dt>Credited \(credit memo\)<\/dt><dd>\$200\.00<\/dd>/);
+    expect(h).toMatch(/<dt>Credit applied<\/dt><dd>−\$200\.00<\/dd>/);
     expect(h).not.toContain("Other payments");
     expect(h).toContain("Amount due");
     // closed by the credit alone: «paid» is the money only
