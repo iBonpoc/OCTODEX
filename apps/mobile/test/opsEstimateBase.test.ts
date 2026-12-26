@@ -66,6 +66,23 @@ describe("unit:opsEstimateBase — #795", () => {
     expect(rpcs[0]!.args).toMatchObject({ p_base_version_id: "v-1", p_base_row_version: 3, p_version_id: "v-1" });
     expect(r).toEqual({ estimate: { id: "e-1", base: { versionId: "v-1", rowVersion: 7 } } });
   });
+  it("#5461: the app's own recount waited in the queue while the draft was sent or signed: nothing is written; a draft is saved as any", async () => {
+    for (const status of ["sent", "viewed", "awaiting_countersign", "approved", "declined"]) {
+      found.estimates = { status, current_version_id: "v-1" };
+      const e = await applyOp(op({ auto: true, base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1").then(() => undefined, (x: unknown) => x);
+      expect((e as PermanentError)?.hint, status).toBe("row_version_conflict");
+      expect([rpcs, writes], status).toEqual([[], []]);
+    }
+    found.estimates = { status: "draft", current_version_id: "v-1" };
+    await applyOp(op({ auto: true, base: { versionId: "v-1", rowVersion: 3 } }), "co-1", "u-1");
+    expect(rpcs.map((x) => x.fn)).toEqual(["save_estimate_version"]);
+    // the estimate is not on the server (deleted): the recount does not make it again
+    rpcs.length = writes.length = 0;
+    delete found.estimates;
+    const e = await applyOp(op({ auto: true }), "co-1", "u-1").then(() => undefined, (x: unknown) => x);
+    expect(e).toBeInstanceOf(PermanentError);
+    expect([rpcs, writes]).toEqual([[], []]);
+  });
   it("a sent estimate edited: the new version is the base the server answers for", async () => {
     found.estimates = { status: "sent", current_version_id: "v-1" };
     found.estimate_versions = { locked_at: "2026-12-17T08:00:00Z", version_no: 1, row_version: 3 };

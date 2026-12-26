@@ -150,6 +150,11 @@ export const isHidden = (l: Pick<CustomLine, "clientVisible">): boolean => l.cli
 /** a patch on a line: a price typed into a hidden line shows it again (the founder's #1100: a hidden line never changes the client's total) */
 export function applyPatch(l: CustomLine, patch: Partial<CustomLine>): { line: CustomLine; unhidden: boolean } {
   const next = { ...l, ...patch } as CustomLine;
+  // #5461: a cost typed by hand is the person's — a module's update never takes it for its own
+  if ("unitCostCents" in patch && next.source?.listed) {
+    const { listed: _c, ...source } = next.source;
+    next.source = source;
+  }
   if (isHidden(next) && next.unitPriceCents !== 0) {
     const { clientVisible: _v, ...rest } = next;
     return { line: rest, unhidden: true };
