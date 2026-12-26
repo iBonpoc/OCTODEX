@@ -15,7 +15,7 @@ import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } fr
 import { costOfList, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
-import { isByFoot, isRemoval, ownRemoval, rememberRemoval } from "./removalLine";
+import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
 import { estimateFromDrawing, partsOfElements, type EstimateStore } from "./view/estimateInput";
 
 /** not a draft, another person's deal, or it came without its prices (they would be written over with none) */
@@ -43,7 +43,8 @@ function asPriced(l: Ours, b: Ours): ModuleLine {
  * A line with a price is not replaced by one without (the second review А): the sum would fall in silence. The old lines stay as they were, with the
  * version that wrote them, the new one waits until the price list has its price — then the next arrival writes it.
  * The old system off (#5457) is one service of the whole option, whatever measurements it is of (removalLine.ts): it takes in the works by the foot, a
- * person's ordinary line of it, another storey's price. With no price for its storey none of that is done, and the option keeps what it had.
+ * person's ordinary line of it, another storey's price. The debris haul-away is the same: a line of each measurement became one. With no price for the
+ * service none of that is done, and the option keeps what it had.
  * Of the other parts it is not known which new line stands for which old one: a measurement's all wait together.
  */
 function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: Counted): Option {
@@ -51,14 +52,18 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   const before = new Map(old.map((l) => [l.id, l])), after = new Set(next.map((l) => l.id));
   const billed = (l: ModuleLine) => l.unitPriceCents > 0 && Number(l.quantity) > 0;
   const bare = (l: ModuleLine) => l.unitPriceCents <= 0;
-  const off = (l: ModuleLine) => isByFoot(l) || isRemoval(l);
+  const off = (l: ModuleLine) => isByFoot(l) || (isOurs(l) && isServiceKey(l.source.key));
   const went = old.filter(isOurs).filter((l) => !l.source.gone && !after.has(l.id));
   const came = next.filter(isOurs).filter((l) => !before.has(l.id));
   const back = new Set<ModuleLine>(), drop = new Set<ModuleLine>();
-  const service = next.find((l) => isRemoval(l) && !l.source?.gone) ?? (ownRemoval(o1.lines, catalog)?.line as ModuleLine | undefined);
-  const was = service && before.get(service.id), taken = went.filter(off);
-  // (a line of the module that only moved to a storey with no price keeps its price by itself — `asPriced`)
-  if (service && bare(service) && (taken.some(billed) || (!!was && !was.source && billed(was)))) {
+  const putBack: Service[] = [];
+  for (const v of SERVICES) {
+    const ours = next.filter((l) => isOf(v, l) && !l.source?.gone);
+    const service = ours.find(counts) ?? ours[0] ?? (ownService(v, o1.lines, catalog)?.line as ModuleLine | undefined);
+    const was = service && before.get(service.id), taken = went.filter((l) => isOf(v, l) || (v === REMOVAL && isByFoot(l)));
+    // (a line of the module that only moved to a storey with no price keeps its price by itself — `asPriced`)
+    if (!service || !bare(service) || !(taken.some(billed) || (!!was && !isOurs(was) && billed(was)))) continue;
+    putBack.push(v);
     taken.forEach((l) => back.add(l));
     if (was) back.add(was);
     else drop.add(service);
@@ -96,7 +101,7 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     out = { ...out, sections: (out.sections as ModuleSection[]).map((s) => (s === x ? mine : s)) };
   }
   // the service was written and put back: no section remembers it as deleted
-  if (service && (drop.has(service) || (was && back.has(was)))) out = rememberRemoval(out);
+  if (putBack.length) out = rememberServices(out, undefined, putBack);
   return out;
 }
 type Option = EstimateDoc["options"][number];
@@ -162,11 +167,11 @@ function sumsMoved(a: EstimateDoc, b: EstimateDoc): Pick<Recounted, "cents" | "o
 }
 
 /**
- * By itself nothing is taken on trust (a press may): a cost of a work by the foot nobody can judge yet — its item's history was not read — waits as a
+ * By itself nothing is taken on trust (a press may): a cost of a work by the foot, or of a service's line (one of two is to go), nobody can judge yet — its item's history was not read — waits as a
  * typed one does, and one that a read history of a live item does not have is typed. Said as a row with no sum: «the history is known, and not this».
  */
 const heldBack = (db: DB, e: Estimate, known: KnownCosts): CostHistoryEntry[] => unjudged(db, e)
-  .filter((l) => isByFoot(l) && (!known.read(l.catalogItemId!) || db.catalog.some((c) => c.id === l.catalogItemId)))
+  .filter((l) => (isByFoot(l) || isServiceKey(l.source.key)) && (!known.read(l.catalogItemId!) || db.catalog.some((c) => c.id === l.catalogItemId)))
   .map((l) => ({ id: `held:${l.id}`, itemId: l.catalogItemId!, source: "manual", at: "" }));
 
 export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ): Recounted[] {

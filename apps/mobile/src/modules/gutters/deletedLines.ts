@@ -38,6 +38,8 @@ export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections
   rules?: unknown;
   /** #5457: the storey this measurement takes the old system off on (`s`) and the line's name for it (`n`): the option has one line for all (removalLine.ts) */
   off?: unknown;
+  /** …and that it needs the debris hauled away (the same shape) */
+  haul?: unknown;
 };
 export const PINS_MAX = 200;
 export const KEYS_MAX = 400;

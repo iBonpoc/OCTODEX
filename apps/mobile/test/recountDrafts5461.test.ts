@@ -754,7 +754,8 @@ describe("the old system off: three works by the foot became one service (К1 se
     recountDraft(h.store, none);
     expect(off(h)).toEqual(was);
     expect((h.est().doc!.options[1]!.lines as ModuleLine[]).filter((l) => was.some((x) => `b-${x.id}` === l.id))).toHaveLength(was.length);
-    expect(h.est().totalCents).toBe(total);
+    // (the two hauls of the two measurements became one, #5457)
+    expect(h.est().totalCents).toBe(total - 1234);
     quiet(h);
     price(h, 45000);
     recountDraft(h.store, none);
@@ -785,6 +786,130 @@ describe("the old system off: three works by the foot became one service (К1 se
     expect(h.lines().filter((l) => l.source!.key.includes("end_cap")).map((l) => l.source!.key)).toEqual([caps.source!.key]);
     quiet(h);
   });
+  /* #5457: «Debris haul-away» — a line of each measurement became one of the option; by itself it goes as the removal does */
+  const hauls = (h: ReturnType<typeof make>) => h.lines().filter((l) => work(l) === "haul" || l.id === "own");
+  const haulItem = (h: ReturnType<typeof make>) => h.store.db.catalog.find((c) => c.attributes?.work === "haul")!;
+  const onHaul = (h: ReturnType<typeof make>, f: (l: ModuleLine) => ModuleLine) => options(h, (o) => [{ ...o, lines: (o.lines as ModuleLine[]).map((l) => (work(l) === "haul" ? f(l) : l)) as CustomLine[] }]);
+  const haulPrice = (h: ReturnType<typeof make>, x: Partial<CatalogItem>) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.work === "haul" ? { ...c, ...x } : c)) }));
+  /** the removal waits as it is (no price), so the hauls alone move the sum */
+  const twoHauls = () => { const h = before18([row("m1"), row("m2")], [100, 30]); expect(hauls(h).map((l) => l.unitPriceCents)).toEqual([1234, 1234]); return h; };
+  it("two hauls of two measurements: one, and the sums before and after are said; again — nothing", () => {
+    const h = twoHauls(), was = h.est().totalCents, others = sum(h.lines()) - 2468;
+    const [said, ...more] = recountDraft(h.store, none);
+    expect(more).toEqual([]);
+    expect(said).toEqual({ estimateId: h.est().id, cents: { was, now: h.est().totalCents } });
+    expect(hauls(h).map((l) => [l.quantity, l.unitPriceCents])).toEqual([["1", 1234]]);
+    expect(sum(h.lines()) - 1234).toBe(others);
+    expect(was - h.est().totalCents).toBe(1234);
+    quiet(h);
+  });
+  it("…the item has no price now, or is gone: both stay with what they had, nothing is said; priced — one", () => {
+    const gone = twoHauls(), it = haulItem(gone);
+    gone.change((d) => ({ ...d, catalog: d.catalog.filter((c) => c.id !== it.id) }));
+    const bare = twoHauls();
+    haulPrice(bare, { priceCents: 0, placeholder: true });
+    for (const h of [gone, bare]) {
+      const was = h.est().totalCents;
+      for (const r of recountDraft(h.store, none)) expect(r.cents!.now).toBe(r.cents!.was);
+      expect(hauls(h).map((l) => l.unitPriceCents)).toEqual([1234, 1234]);
+      expect(h.est().totalCents).toBe(was);
+      quiet(h);
+      // each is in the memory of its measurement: neither is taken for a deleted one
+      expect(h.est().doc!.options[0]!.sections!.map((s) => ((s as { keys?: string[] }).keys ?? []).filter((k) => /work=haul/.test(k)).length)).toEqual([1, 1]);
+    }
+    haulPrice(bare, { priceCents: 5000, placeholder: false });
+    expect(recountDraft(bare.store, none)).toHaveLength(1);
+    expect(hauls(bare).map((l) => l.unitPriceCents)).toEqual([5000]);
+    quiet(bare);
+  });
+  it("…a price typed into one — that one is left; into both — both stay, the sum does not move", () => {
+    const one = twoHauls(), id = hauls(one)[1]!.id;
+    onHaul(one, (l) => (l.id === id ? { ...l, unitPriceCents: 7700 } : l));
+    recountDraft(one.store, none);
+    expect(hauls(one).map((l) => [l.id, l.unitPriceCents])).toEqual([[id, 7700]]);
+    quiet(one);
+    const both = twoHauls();
+    onHaul(both, (l) => ({ ...l, unitPriceCents: 7700 }));
+    const was = both.est().totalCents;
+    recountDraft(both.store, none);
+    expect(hauls(both).map((l) => l.unitPriceCents)).toEqual([7700, 7700]);
+    expect(both.est().totalCents).toBe(was);
+    // each is of the count of now: no «the count changed» that a press can not answer
+    for (const m of ["m1", "m2"]) expect(hauls(both).find((l) => l.source!.measurementId === m)!.source!.engineVersion).toBe(GUTTER_PARTS_VERSION);
+    quiet(both);
+  });
+  it("…a cost nobody can judge: both wait for the item's history; read, and it is the list's — one; a person's — it is the one left", () => {
+    const h = twoHauls(), it = haulItem(h), [a, b] = hauls(h);
+    haulPrice(h, { costCents: 500 });
+    onHaul(h, (l) => ({ ...l, unitCostCents: l.id === a!.id ? 300 : 310 }));
+    expect(recountAsks(h.store.db)).toContain(it.id);
+    recountDraft(h.store, none);
+    expect(hauls(h).map((l) => [l.id, l.unitPriceCents, l.unitCostCents])).toEqual([[a!.id, 1234, 300], [b!.id, 1234, 310]]);
+    quiet(h);
+    const rows = (...costs: number[]) => ({ rows: costs.map((costCents, i) => ({ id: `r${i}`, itemId: it.id, costCents, source: "manual", at: "2026-12-01T00:00:00Z" })) as CostHistoryEntry[], read: () => true });
+    const typed = make([], []);
+    typed.change(() => h.store.db);
+    recountDraft(h.store, none, rows(300, 310));
+    expect(hauls(h).map((l) => l.unitCostCents)).toEqual([500]);
+    recountDraft(typed.store, none, rows(300));
+    expect(hauls(typed).map((l) => [l.id, l.unitCostCents])).toEqual([[b!.id, 310]]);
+  });
+  it("…an ordinary haul beside them: it is the line, and stays as it is; at $0 — takes the list's price; Good / Better each its own", () => {
+    for (const cents of [5000, 0]) {
+      const h = twoHauls();
+      options(h, (o) => [{ ...o, lines: [...o.lines, { id: "own", name: "Take it away", group: "labor", quantity: "1", unit: "ea", unitPriceCents: cents, catalogItemId: haulItem(h).id } as unknown as CustomLine] }]);
+      better(h);
+      const [said] = recountDraft(h.store, none);
+      expect(said!.cents ?? said!.others ?? cents === 0).toBeTruthy();
+      expect(hauls(h).map((l) => [l.id, l.unitPriceCents])).toEqual([["own", cents || 1234]]);
+      expect((h.est().doc!.options[1]!.lines as ModuleLine[]).filter((l) => work(l) === "haul" || l.id === "b-own").map((l) => [l.id, l.unitPriceCents])).toEqual([["b-own", cents || 1234]]);
+      quiet(h, String(cents));
+    }
+  });
+  it("…deleted by a person — it stays deleted", () => {
+    const h = twoHauls();
+    options(h, (o) => [{ ...o, lines: o.lines.filter((l) => work(l as ModuleLine) !== "haul") }]);
+    recountDraft(h.store, none);
+    expect(hauls(h)).toEqual([]);
+    quiet(h);
+  });
+  it("any draft: a price of the haul is never lost or changed in silence, a second arrival writes nothing", () => {
+    let seed = 5461;
+    const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
+    for (let i = 0; i < 120; i++) {
+      const count = 1 + rnd(3), ms = Array.from({ length: count }, (_, k) => row(`m${k + 1}`));
+      const h = before18(ms, ms.map(() => 20 + rnd(80)), ms.map(() => 1 + rnd(2)));
+      const log = [`${count}`];
+      if (!rnd(3)) { price(h, 45000); log.push("service priced"); }
+      if (!rnd(3)) { onHaul(h, (l) => (rnd(2) ? { ...l, unitPriceCents: 7700 } : l)); log.push("typed"); }
+      const aside = rnd(4);
+      if (!rnd(3)) { options(h, (o) => [{ ...o, lines: [...o.lines, { id: "own", name: "Take it away", group: "labor", quantity: aside === 2 ? "0" : "1", unit: "ea", unitPriceCents: [0, 1234, 6600][rnd(3)], ...(aside === 1 ? { optional: true, selected: false } : {}), catalogItemId: haulItem(h).id } as unknown as CustomLine] }]); log.push(`own ${aside}`); }
+      // a line of the module a person switched off
+      let left = h.lines().filter((l) => work(l) === "haul").length;
+      if (!rnd(2)) onHaul(h, (l) => { if (left < 2 || rnd(2)) return l; left--; return (rnd(2) ? { ...l, quantity: "0" } : { ...l, optional: true, selected: false }) as ModuleLine; });
+      const paid = (ls: ModuleLine[]) => ls.filter((l) => l.unitPriceCents > 0 && Number(l.quantity) > 0 && !((l as unknown as CustomLine).optional && !(l as unknown as CustomLine).selected));
+      const offs = hauls(h).filter((l) => l.id !== "own" && !paid([l]).length && l.unitPriceCents > 0).map((l) => l.id);
+      if (offs.length) log.push(`off ${offs.length}`);
+      const kind = rnd(4), out0 = (aside === 1 || aside === 2) && log.some((x) => x.startsWith("own"));
+      if (kind === 0) haulPrice(h, { priceCents: 0, placeholder: true });
+      if (kind === 1) haulPrice(h, { priceCents: 5000 });
+      log.push(`item ${kind}`);
+      const before = hauls(h), was = h.est().totalCents, hand = before.filter((l) => l.unitPriceCents === 7700).length;
+      const out = recountDraft(h.store, none), after = hauls(h), what = log.join("; ");
+      expect(after.length, what).toBeGreaterThan(0);
+      expect(after.length, what).toBeLessThanOrEqual(before.length);
+      expect(after.filter((l) => l.unitPriceCents === 7700).length, what).toBe(hand);
+      if (before.some((l) => l.unitPriceCents > 0)) expect(Math.max(...after.map((l) => l.unitPriceCents)), what).toBeGreaterThan(0);
+      if (kind !== 0 && hand < 2 && !(hand && before.some((l) => l.id === "own"))) expect(after.length, what).toBe((out0 ? 2 : 1) + offs.length);
+      if (paid(before).length) expect(paid(after).length, what).toBeGreaterThan(0);
+      expect(after.filter((l) => offs.includes(l.id)).length, what).toBe(offs.length);
+      // the paid one is not taken out for a line that is not in the sum
+      if (out0) expect(paid(after).some((l) => l.id !== "own"), what).toBe(true);
+      if (h.est().totalCents !== was && out[0]?.cents) expect(out[0].cents, what).toEqual({ was, now: h.est().totalCents });
+      if (h.est().totalCents !== was) expect(out, what).toHaveLength(1);
+      quiet(h, what);
+    }
+  }, 60000);
   it("nothing to save — nothing to the queue: 4 arrivals at a draft counted otherwise whose document stays the same — 0 operations (Б)", () => {
     const h = before18([row("m1"), row("m2")], [100, 30]);
     const seen: string[] = [];

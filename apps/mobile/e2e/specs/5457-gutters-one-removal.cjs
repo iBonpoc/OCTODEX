@@ -3,6 +3,8 @@
  * A lead's measurement: the 1st storey's gutter is replaced (its old guard off too), the 2nd storey's only comes off. «Готово» → the estimate has ONE line of
  * the removal, 1 ea, at the company's price for storey 2; the company's old prices by the foot give no line and stay in its list. The price list has the four rows.
  * A second measurement of the lead (storey 3 comes off) goes into the same estimate: still ONE line, by storey 3, at its price; the first counted again — one.
+ * «Debris haul-away» is one line for both of them too. Then the removal is the person's own ordinary line at a price nobody can place ($440): it keeps it, the
+ * line says «check the price», and one tap takes the list's.
  * The measurement is put in before the app loads (h.seed). Finds things by testID and the store; waits on what it checks.
  */
 const { freeLead, autoEstimateOf, openView, enableGutters } = require("../gutters.cjs");
@@ -66,13 +68,47 @@ exports.run = async (h) => {
       const { estimates, moduleData } = JSON.parse(localStorage.getItem(k)).db;
       return moduleData.gutters.measurements.find((x) => x.id === mid).status === "ready" && estimates.find((x) => x.id === id).doc.options[0].lines.some((l) => l.source?.measurementId === mid);
     }, [KEY, eid, m], { timeout: 8000 }).catch(() => h.expect(false, `its lines are in the estimate (${m}, ${i})`));
-    const off = (await state()).db.estimates.filter((e) => e.id === eid || e.leadId === lead.id).flatMap((e) => e.doc.options.flatMap((o) => o.lines)).filter((l) => /work=system_removal/.test(l.source?.key || ""));
+    const lines2 = (await state()).db.estimates.filter((e) => e.id === eid || e.leadId === lead.id).flatMap((e) => e.doc.options.flatMap((o) => o.lines));
+    const off = lines2.filter((l) => /work=system_removal/.test(l.source?.key || ""));
+    h.expect(lines2.filter((l) => /work=haul/.test(l.source?.key || "")).length === 1, `one haul for the job (${i})`);
     h.expect(JSON.stringify(off.map((l) => [l.quantity, l.unitPriceCents, l.source.measurementId])) === JSON.stringify([["1", 60000, M2]]), `one removal for the job, storey 3 (${i}): ${JSON.stringify(off)}`);
   }
   await h.go(`/estimate/${eid}`);
   await said.waitFor({ timeout: 8000 });
   await said.scrollIntoViewIfNeeded();
   await h.shot("estimate-two");
+
+  // the person's own line of the service, storey 2, at $440 — the drawing needs storey 3
+  const mine = await state();
+  mine.db.moduleData.gutters.measurements.find((x) => x.id === M2).status = "draft";
+  for (const o of mine.db.estimates.find((e) => e.id === eid).doc.options) {
+    o.lines = o.lines.map((l) => (/work=system_removal/.test(l.source?.key || "") ? { id: "e2e-own", group: "labor", name: "Old gutter system removal", quantity: "1", unit: "ea", unitPriceCents: 44000, catalogItemId: "e2e-removal-2" } : l));
+    for (const s of o.sections) if (s.keys) s.keys = s.keys.filter((k) => !/work=system_removal/.test(k));
+  }
+  await h.seed(KEY, mine);
+  await h.go(`/module/gutters/view?m=${M2}&estimate=1`);
+  await tid("view-estimate-ask-action").waitFor({ timeout: 8000 });
+  await tid("view-estimate-ask-action").getByRole("button").click();
+  const own = (ok) => p.waitForFunction(([k, id, price, kept]) => {
+    const l = JSON.parse(localStorage.getItem(k)).db.estimates.find((x) => x.id === id).doc.options[0].lines.find((x) => x.id === "e2e-own");
+    return l?.unitPriceCents === price && l.source?.kept === kept && /story=3/.test(l.source?.key || "");
+  }, [KEY, eid, ...ok], { timeout: 8000 });
+  await own([44000, 44000]).catch(() => h.expect(false, "the own line is the removal now, its price kept and said"));
+  await h.go(`/estimate/new?id=${eid}`);
+  await tid("est-title-e2e-own").waitFor({ timeout: 8000 });
+  await tid("ue-line-mark-priceKept-e2e-own").waitFor({ timeout: 4000 });
+  await tid("est-title-e2e-own").scrollIntoViewIfNeeded();
+  await h.shot("price-kept-folded");
+  h.expect(/Проверьте цену/.test(await tid("est-line-e2e-own").getAttribute("aria-label")), "the screen reader says it on the folded line");
+  await tid("est-title-e2e-own").click();
+  await tid("est-kept-e2e-own").waitFor({ timeout: 4000 });
+  await tid("est-kept-e2e-own").scrollIntoViewIfNeeded();
+  h.expect(/\$440\.00.*\$600\.00/s.test(await tid("est-kept-e2e-own").innerText()), "both prices are said");
+  await h.shot("price-kept");
+  await tid("est-kept-take-e2e-own").getByRole("button").click();
+  await p.getByTestId("est-kept-e2e-own").waitFor({ state: "detached", timeout: 4000 });
+  h.expect((await p.getByTestId("ue-line-mark-priceKept-e2e-own").count()) === 0, "answered: no question left");
+  h.expect(/600/.test(await tid("est-price-e2e-own").locator("input").inputValue()), "the list's price is in the line");
 
   await h.go("/module/gutters/prices");
   await tid("gpr-found-labor.system_removal.story2").waitFor({ timeout: 8000 });
