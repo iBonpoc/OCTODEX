@@ -817,7 +817,7 @@ export function HeaderBig({
  * status's tone `status[x].text` — the same colour as the record's badge in a list (#3770, the founder 03.12: «статусы покрасить
  * надо везде»); no plate (rule 2: an icon and a word, never a colour alone). A tap — the office's status menu.
  */
-export function HeadStatus({ status, icon, label, draft, onPress, testID }: { status: StatusName; icon?: IconKey; label: string; draft?: boolean; onPress?: () => void; testID?: string }) {
+export function HeadStatus({ status, icon, label, draft, onPress, testID, a11y, expanded }: { status: StatusName; icon?: IconKey; label: string; draft?: boolean; onPress?: () => void; testID?: string; /** with a status menu (`StatusMenu`): what is read and whether the menu is open */ a11y?: string; expanded?: boolean }) {
   const { c } = useTheme();
   // #3770: the status's own tone (as StatusPill in a list), not `mut` — the sum beside it stays quiet
   const tone = c.status[status].text;
@@ -837,7 +837,7 @@ export function HeadStatus({ status, icon, label, draft, onPress, testID }: { st
     </View>
   );
   return onPress ? (
-    <Press testID={testID} onPress={onPress} visibleHeight={component.statusPill.hMenu} accessibilityRole="button" accessibilityLabel={label} containerStyle={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+    <Press testID={testID} onPress={onPress} visibleHeight={component.statusPill.hMenu} accessibilityRole="button" accessibilityLabel={a11y ?? label} containerStyle={{ alignSelf: "flex-start", maxWidth: "100%" }} {...(expanded !== undefined ? ({ accessibilityState: { expanded }, "aria-haspopup": "menu", "aria-expanded": expanded } as object) : null)}>
       {line}
     </Press>
   ) : (

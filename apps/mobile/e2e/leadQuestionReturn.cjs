@@ -30,8 +30,8 @@ exports.returnToQuestion = async (h) => {
     return { client: d.leads.find((l) => l.id === lead.id).customerId, customers: d.customers.length, estimates: d.estimates.length };
   };
   const openEstimate = async () => {
-    await tid("lead-screen-more").getByRole("button").first().click();
-    await tid("lead-act-client").click();
+    await tid("lead-header-status").click();
+    await tid("lead-header-status-won").click();
     await tid("lead-match").waitFor({ timeout: 8000 });
   };
   /** the card in the question → the client → «Назад»: the same question */

@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const p = h.page;
   const lead = async (name) => (await h.db()).leads.find((x) => x.name === name);
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
-  const openStatus = async () => { await tid("lead-header-status").click(); await h.sheet().getByRole("button").first().waitFor(); };
+  const openStatus = async () => { await tid("lead-header-status").click(); await tid("lead-header-status-snooze").waitFor(); };
 
   // Tom Becker: in touch, no step yet
   await h.go("/inbox?tab=leads");
@@ -66,7 +66,7 @@ exports.run = async (h) => {
 
   // status sheet → snooze 3 months → leaves "open", shows under "snoozed", keeps its stage
   await openStatus();
-  await h.sheet().getByRole("button", { name: "Отложить" }).click();
+  await tid("lead-header-status-snooze").click();
   await h.sheet().getByPlaceholder("Позвонить весной").waitFor();
   await h.sheet().getByPlaceholder("Позвонить весной").fill("spring");
   await h.sheet().getByRole("button", { name: "Отложить" }).last().click(); await p.waitForTimeout(400);

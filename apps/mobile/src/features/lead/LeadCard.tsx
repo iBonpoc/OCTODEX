@@ -53,6 +53,7 @@ import { Button, ChoiceChips, TextField } from "@/ui/controls";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { useOpening } from "@/ui/heldSheet";
 import { ContactRow } from "@/ui/contactRow";
+import type { StatusMenuItem } from "@/ui/statusMenu";
 import { mapsUrl, type ContactAction, type OS } from "@/ui/listCardLayout";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -72,7 +73,7 @@ import { matchReason, reasonText } from "./matchReason";
 import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
-import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
+import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
 
 export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
@@ -87,7 +88,7 @@ const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
 /** `?tab=` of the address; an unknown one is the overview (an old `?tab=tasks` too: the tasks are in «Обзор» now, #4692) */
 export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
 
-type SheetName = "won" | "close" | "reply" | "remind" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
+type SheetName = "won" | "close" | "reply" | "remind" | "call" | "next" | "book" | "snooze" | "low" | null;
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
 /** the panel beside the list on 1280 (spec 06): the lead's own content — «⋯» in the panel's header row, then «Сейчас», the sections strip and the open section */
@@ -379,9 +380,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : void withClient("book"));
   const more: MoreAction = [
-    { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
-    ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
-    ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
+    // #5381 (rule 34): what the status badge's menu does is not said again here; the list's panel at 1280 has no head, no badge
+    ...(frame && open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
+    ...(frame && open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("s5381.snooze"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
     // #4530: the client's call we missed — a mark (the phone's own call log is out of reach); «Ответить» comes first again
     { key: "missedIn", label: t("lead.call.inMissed"), icon: "phone" as const, testID: "lead-act-missed-call" },
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
@@ -390,7 +391,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, ownAsk: true, testID: "lead-act-close" }] : []),
+    ...(frame && open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, ownAsk: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -403,6 +404,17 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     if (k === "won") return void withClient("won");
     setSheet(k as SheetName);
   };
+
+  /* ---------- the status at the badge (#5381, DS §9 А10): the rare moves as verbs; the funnel moves by itself («?») ---------- */
+  const statusItems: StatusMenuItem[] = open
+    ? [
+        ...(office ? [{ key: "won", title: t("lead.makeClient"), icon: "userCheck" as const, next: true, screen: true, onPress: () => void withClient("won") }] : []),
+        isSnoozed(l)
+          ? { key: "unsnooze", title: t("lead.unsnooze"), icon: "refresh" as const, done: q(t("lead.unsnoozed")), onPress: () => store.unsnoozeLead(l.id) }
+          : { key: "snooze", title: t("s5381.snooze"), icon: "clock" as const, next: true, screen: true, onPress: () => setSheet("snooze") },
+        { key: "close", title: t("s5381.close"), icon: "close" as const, next: true, screen: true, danger: true, onPress: () => setSheet("close") },
+      ]
+    : [];
 
   /* ---------- the strip ---------- */
   const sections = useMemo(
@@ -429,8 +441,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const body =
     section === "history" ? (
       <View style={{ gap: space[4] }}>
-        <NotesBlock subjectType="lead" subjectId={l.id} />
-        {events.length ? <LeadHistory l={l} /> : <Empty icon="sms" title={t("lead.conv.empty")} />}
+        <NotesBlock subjectType="lead" subjectId={l.id} composerOnly />
+        <LeadHistory l={l} />
       </View>
     ) : section === "estimates" ? (
       <LeadEstimatesList list={estimates} onNew={open && mayMakeEstimate ? makeEstimate : undefined} />
@@ -453,14 +465,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         {waits ? null : <LeadDups l={l} />}
         {/* the list's panel at 1280 has no head, so no «⌄»: the same panel stands in its body — every person, the address, «Сведения» */}
         {frame ? fold : null}
-        <View style={{ gap: rhythm.headGap }} testID="lead-recent">
-          <SectionTitle title={t("lead.recent")} right={events.length > 3 ? <Button testID="lead-recent-all" label={t("lead.recent.all")} size="sm" variant="ghost" tone="acc" onPress={() => onSection("history")} /> : undefined} />
-          <ListGroup separate>
-            {events.slice(0, 3).map((e) => (
-              <GroupRow key={e.id} lead={{ icon: e.icon }} title={timelineText(e, t)} subtitle={`${day(e.at)} ${time(e.at)}`} testID={`lead-event-${e.id}`} />
-            ))}
-          </ListGroup>
-        </View>
       </View>
     );
 
@@ -518,14 +522,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} answer={answer} unsure={unsure} hidden={match.pending} />
       {match.sheet}
       <SnoozeSheet key={`snooze-${openSnooze}`} l={l} visible={sheet === "snooze"} onClose={() => setSheet(null)} />
-      <StatusSheet
-        l={l}
-        visible={sheet === "status"}
-        onClose={() => setSheet(null)}
-        onMakeClient={office ? () => void withClient("won") : undefined}
-        onCloseLead={() => setSheet("close")}
-        onSnooze={() => setSheet("snooze")}
-      />
       <LostOrWaitSheet l={l} visible={sheet === "low"} onClose={() => setSheet(null)} />
       <CloseSheet key={`close-${openClose}`} l={l} visible={sheet === "close"} onClose={() => setSheet(null)} />
       <Sheet visible={sheet === "won"} onClose={() => setSheet(null)} title={t("lead.makeClient")}>
@@ -581,7 +577,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           // #3850: «LEA-0001» over the name — the number only, as the client (#3023: the kind word is not said twice — «‹ Лиды» says it)
           record: l.number?.trim() || undefined,
           avatar: initials(l.name),
-          status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
+          status: { name: sv.status, label: statusLabel, menu: { title: t("lead.status.title"), items: statusItems } },
           // #4259: one «⌄» on every object — the same panel in place and over the page; it says what it opens (founder 21.11)
           details: fold,
           open: info,

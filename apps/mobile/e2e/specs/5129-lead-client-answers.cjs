@@ -40,8 +40,8 @@ exports.run = async (h) => {
   const leadNow = async () => (await h.db()).leads.find((l) => l.id === lead.id);
   const linkedTo = (id) => p.waitForFunction(([k, lid, cid]) => JSON.parse(localStorage.getItem(k) || "null")?.db.leads.find((x) => x.id === lid)?.customerId === cid, [KEY, lead.id, id], { timeout: 8000 });
   const makeClient = async () => {
-    await tid("lead-screen-more").getByRole("button").first().click();
-    await tid("lead-act-client").click();
+    await tid("lead-header-status").click();
+    await tid("lead-header-status-won").click();
     await tid("lead-match").waitFor({ timeout: 8000 });
   };
   /** a client's card reads: the name, the status, the reason or explanation, what matched, the address, the last job */

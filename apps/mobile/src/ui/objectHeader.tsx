@@ -9,6 +9,7 @@ import { NestRadius } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { Avatar, IconButton, StatusChip } from "./controls";
 import { MetaLine } from "./metaLine";
+import { StatusMenu, type StatusMenuItem } from "./statusMenu";
 import { ButtonPair } from "./pairs";
 import { Press, T, type IconKey } from "./primitives";
 import { IconRow, type IconRowItem } from "./iconRow";
@@ -44,8 +45,8 @@ export interface ObjectHeaderProps {
   contacts?: ReactNode;
   /** the sum at the end of the meta line («$1,840») */
   amount?: string;
-  /** StatusPill; `onPress` — the office's StatusPicker */
-  status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; /** the icon of the status line instead of the status's own (DS «◷ Активный») */ icon?: IconKey };
+  /** StatusPill; `menu` — the transitions of the office at the badge (`StatusMenu`, DS А10); `onPress` — the old StatusPicker */
+  status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; menu?: { title: string; items: StatusMenuItem[] }; /** the icon of the status line instead of the status's own (DS «◷ Активный») */ icon?: IconKey };
   /** the address line 13 `accText` «›» — opens the route in the platform's maps (#2353); hidden while the panel is open */
   address?: { text: string; onPress: () => void };
   /** «Клиент ›» — the parent object */
@@ -82,7 +83,10 @@ export function objectHeadSub(p: ObjectHeaderProps): { line1?: string; line2?: R
   const id = (part: string) => `${p.testID}-${part}`;
   const line1 = [p.kindWord, ...(p.meta ?? []).map((m) => m.label), p.amount].filter(Boolean).join(" · ") || undefined;
   // DS: «◷ Активный» 13/500 — the status's icon and word, no plate
-  const line2 = p.status ? <HeadStatus testID={id("status")} status={p.status.name} draft={p.status.draft} icon={p.status.icon} label={p.status.label} onPress={p.status.onPress} /> : undefined;
+  const s = p.status;
+  const badge = (b?: { open?: () => void; expanded: boolean; a11y: string }) =>
+    s ? <HeadStatus testID={id("status")} status={s.name} draft={s.draft} icon={s.icon} label={s.label} onPress={b ? b.open : s.onPress} a11y={b?.open ? b.a11y : undefined} expanded={b?.open ? b.expanded : undefined} /> : null;
+  const line2 = s?.menu ? <StatusMenu testID={id("status")} status={s.name} draft={s.draft} label={s.label} title={s.menu.title} items={s.menu.items} trigger={badge} /> : s ? badge() : undefined;
   return { line1, line2 };
 }
 
