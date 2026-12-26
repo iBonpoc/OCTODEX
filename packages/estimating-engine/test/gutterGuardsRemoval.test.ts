@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeGutterParts, GUTTER_PARTS_VERSION, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
+import { computeGutterParts, computeGutterParts as count, GUTTER_PARTS_VERSION, RULES_BEFORE_18, type GutterRulesOverride, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
 import { DEFAULT_GUARD_KITS, GUARD_CHOICES } from "../src/gutterKits.js";
 
 /** docs/specs/73-gutters-guards-removal.md (PR-A) and 33-gutters-consumption.md З1–З5, С1–С6 — guards and tear-off on every gutter. */
@@ -17,7 +17,7 @@ const parts = (i: Partial<MeasurementInput> & Pick<MeasurementInput, "runs">) =>
 
 describe("version", () => {
   it("the parts rule is version 9 (8 — spec 73): estimates made by 7 say «расчёт изменился», their lines are not recounted", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("17"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only
+    expect(GUTTER_PARTS_VERSION).toBe("18"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only
   });
 });
 
@@ -47,7 +47,9 @@ describe("guards (З1–З5)", () => {
   });
 });
 
-describe("tear-off (С1–С6) and «Только снять»", () => {
+describe("tear-off (С1–С6) and «Только снять»: by the foot, versions 8–17 (`RULES_BEFORE_18`; since 18 one service — gutterRemoval5457)", () => {
+  const computeGutterParts = (i: MeasurementInput, over: GutterRulesOverride = {}) => count(i, { ...RULES_BEFORE_18, ...over });
+  const parts = (i: Partial<MeasurementInput> & Pick<MeasurementInput, "runs">) => computeGutterParts({ corners: [], downspouts: [], ...i }).parts;
   it("С1: a 2nd-storey run of 30 ft being replaced — «Снять старый желоб · этаж 2» 30 ft; the old storeyless line is gone", () => {
     const p = parts({ runs: [run({ id: "1", lengthIn: 360, story: 2, tearOff: true })] });
     expect(q(p, "labor.tearoff.story2")).toBe("30");

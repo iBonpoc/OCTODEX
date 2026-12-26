@@ -316,6 +316,19 @@ export const repriceRun = (estimateId: string) => (store: ModuleEstimateStore & 
 const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b.size && [...a].every(([k, q]) => b.has(k) && Number(b.get(k)) === Number(q));
 
 /**
+ * #5470 (review): «Gutter fabrication on site» is a line only with a price of the company's own (`pricedWork`) — a price typed after the draft was made
+ * gives it a line «Обновить» would write, though the engine is the same. A line the person deleted is not asked for again (no memory of the section —
+ * not known, nothing said).
+ */
+function workPricedSince(e: Estimate, measurementId: string, db?: Partial<Pick<DB, "moduleData" | "company" | "catalog">>): boolean {
+  if (!db?.catalog || !("moduleData" in db)) return false;
+  const opts = (e.doc?.options ?? []).filter((o) => o.lines.some((l) => ofMeasurement(l, measurementId)) && sectionOf(o, measurementId));
+  if (!opts.length) return false;
+  const key = [...linesNowOf(db, measurementId).keys()].find((k) => k.split("|").includes("work=fabricate"));
+  return !!key && opts.some((o) => !keysIn(o.lines, measurementId).has(key) && !isDeleted(deletedOf(o, measurementId).keys, key));
+}
+
+/**
  * «Расчёт изменился — обновите» (#1165): the measurement's lines in this estimate were computed by an older engine AND
  * «Обновить» would change them now (#1776, director №13 16.11: a rule that changes nothing here says nothing — a corrugated
  * downspout, a round one, elbows set by hand). Only a DRAFT is told: a sent estimate stays as it went to the client, a
@@ -325,7 +338,7 @@ const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b
 export function engineChangedFor(e: Estimate | undefined, measurementId: string, now: string = GUTTER_PARTS_VERSION, db?: Partial<Pick<DB, "moduleData" | "company" | "catalog">>): boolean {
   if (!e || e.status !== "draft") return false;
   const opts = (e.doc?.options ?? []).filter((o) => o.lines.some((l) => ofMeasurement(l, measurementId) && engineOlder(sourceOf(l)?.engineVersion, now)));
-  if (!opts.length) return false;
+  if (!opts.length) return workPricedSince(e, measurementId, db);
   if (!db || !("moduleData" in db)) return true;
   if (!gutterData(db).elements.some((x) => x.measurementId === measurementId && x.kind === "run")) return false;
   const willBe = linesNowOf(db, measurementId);

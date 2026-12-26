@@ -81,7 +81,7 @@ describe("only the look changes: a saved drawing and its estimate stay to the in
         "labor.haul": "1",
         "labor.install.story1": "70.58333333333333333333333333333333333333",
         "labor.install.story2": "30",
-        "labor.tearoff.story1": "70",
+        "labor.system_removal.story1": "1",
         "outlet.k.5.aluminum.027.white.rect.2x3": "3",
         "paint.white": "1",
         "rivet.42.aluminum.painted.white": "37",

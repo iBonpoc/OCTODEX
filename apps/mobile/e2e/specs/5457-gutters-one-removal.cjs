@@ -1,0 +1,61 @@
+/**
+ * e2e 5457 — «Old gutter system removal» is one service a job (#5457, #5445; the founder 26.12). Every view.
+ * A lead's measurement: the 1st storey's gutter is replaced (its old guard off too), the 2nd storey's only comes off. «Готово» → the estimate has ONE line of
+ * the removal, 1 ea, at the company's price for storey 2; the company's old prices by the foot give no line and stay in its list. The price list has the four rows.
+ * The measurement is put in before the app loads (h.seed). Finds things by testID and the store; waits on what it checks.
+ */
+const { freeLead, autoEstimateOf, openView, enableGutters } = require("../gutters.cjs");
+const KEY = "octo.db.v5";
+const M = "e2e5457";
+const OLD = ["tearoff", "tearoff_ds", "guard_remove"];
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const state = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+
+  await h.seed("octo.role.v1", "director");
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
+  await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.modules?.gutters?.enabled, KEY, { timeout: 5000 });
+  const st = await state(), lead = freeLead(st.db);
+  st.db.moduleData = st.db.moduleData || {};
+  const g = st.db.moduleData.gutters || { measurements: [], elements: [] };
+  g.measurements = [...(g.measurements || []), { id: M, label: null, status: "draft", propertyId: lead.propertyId ?? null, leadId: lead.id, accuracy: "tape", updatedAt: new Date().toISOString() }];
+  const run = (id, y, attrs) => ({ id: `${M}-${id}`, measurementId: M, kind: "run", geom: { a: [0, y], b: [360, y] }, attrs, confidence: "drawn" });
+  g.elements = [...(g.elements || []), run("r1", 0, { story: 1, tearOff: true, tearOffGuard: true }), run("r2", 240, { story: 2, install: false })];
+  st.db.moduleData.gutters = g;
+  const labor = (id, name, unit, priceCents, attributes) => ({ id, kind: "labor", name, unit, priceCents, attributes });
+  st.db.catalog = [...st.db.catalog,
+    labor("e2e-old-ft", "Tear-off by the foot", "ft", 200, { work: "tearoff" }),
+    labor("e2e-old-guard", "Old guard off", "ft", 100, { work: "guard_remove" }),
+    labor("e2e-removal-2", "Old gutter system removal", "ea", 45000, { work: "system_removal", story: "2" })];
+  await h.seed(KEY, st);
+
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await openView(p);
+  const eid = await autoEstimateOf(p, M);
+  const lines = (await state()).db.estimates.find((e) => e.id === eid).doc.options.flatMap((o) => o.lines);
+  const of = (w) => lines.filter((l) => new RegExp(`work=${w}(\\||$)`).test(l.source?.key || ""));
+  h.expect(JSON.stringify(of("system_removal").map((l) => [l.quantity, l.unit, l.unitPriceCents])) === '[["1","ea",45000]]', `one line of the removal: ${JSON.stringify(of("system_removal"))}`);
+  h.expect(OLD.every((w) => of(w).length === 0), "nothing by the foot");
+  await h.go(`/estimate/${eid}`);
+  const said = p.getByText("Old gutter system removal").locator("visible=true").first();
+  await said.waitFor({ timeout: 8000 });
+  await said.scrollIntoViewIfNeeded();
+  await h.shot("estimate");
+
+  await h.go("/module/gutters/prices");
+  await tid("gpr-found-labor.system_removal.story2").waitFor({ timeout: 8000 });
+  for (const s of [1, 3, 4]) h.expect((await p.getByTestId(`gpr-miss-labor.system_removal.story${s}`).locator("visible=true").count()) === 1, `storey ${s} waits for its price`);
+  h.expect((await p.locator('[data-testid*="labor.tearoff"], [data-testid*="labor.guard_remove"]').count()) === 0, "no rows by the foot");
+  h.expect((await state()).db.catalog.filter((x) => /^e2e-old/.test(x.id)).length === 2, "the company's old items stay");
+  // «Create the items»: the others are made with no price — said so, never $0
+  await tid("gpr-missing-n-action").getByRole("button").click();
+  const s1 = tid("gpr-test-labor.system_removal.story1");
+  await s1.waitFor({ timeout: 8000 });
+  h.expect(/Нет цены/.test(await s1.innerText()) && !/\$0/.test(await s1.innerText()), `storey 1 made: no price (${await s1.innerText()})`);
+  await tid("gpr-found-labor.system_removal.story2").scrollIntoViewIfNeeded();
+  await h.shot("prices");
+};
