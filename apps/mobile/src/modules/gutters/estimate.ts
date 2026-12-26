@@ -184,7 +184,8 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
     other: !!l.optional || (l.source.unit !== undefined && l.unit !== l.source.unit),
   };
 }
-const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
+/** a person changed something in the line */
+export const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
 
 /* ---------- #5314: a line that waited for a choice — counted anew from the drawing and the person's decisions ---------- */
 const keyParts = (key: string) => {

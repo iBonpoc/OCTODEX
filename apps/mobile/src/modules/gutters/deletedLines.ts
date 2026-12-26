@@ -34,12 +34,14 @@ export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections
   pins?: unknown;
   /** #5314: the quantities typed by hand into such lines, by what the line was of (`settleLots`) */
   hq?: unknown;
+  /** #5457: the storey this measurement takes the old system off on (`s`) and the line's name for it (`n`): the option has one line for all (removalLine.ts) */
+  off?: unknown;
 };
 export const PINS_MAX = 200;
 export const KEYS_MAX = 400;
 export const sectionOf = (o: EstimateDoc["options"][number], measurementId: string): ModuleSection | undefined => {
   const secs = Array.isArray(o.sections) ? (o.sections as ModuleSection[]) : [];
-  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId))?.sectionId;
+  const held = o.lines.find((l) => ofMeasurement(l, measurementId) && !!l.sectionId && secs.some((x) => x?.id === l.sectionId && x.module === KEY))?.sectionId;
   const id = held ?? sectionIdOf(measurementId);
   return secs.find((x) => x?.id === id && x.module === KEY);
 };
