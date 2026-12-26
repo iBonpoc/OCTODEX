@@ -314,7 +314,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 
       {/* #5381: edited after the send and left without «Готово» — the edits are on this phone only */}
       <UnsentEdits list={[e]} />
-      {canSend && clientWaitsForChange(e, store.queue) ? <StatusNote tone="warn" testID="est-client-waits">{t("c5381.clientSees")}</StatusNote> : null}
+      {canSend && clientWaitsForChange(e, store.queue) ? <StatusNote tone="info" testID="est-client-waits">{t("c5381.clientSees")}</StatusNote> : null}
       {closed ? <View testID={foreign ? "est-foreign" : "est-no-prices"}><StatusNote tone="info">{hiddenWords}</StatusNote></View> : null}
       {notes.filter((n) => n.hold).map((n) => (
         <Banner key={`${n.module}-${n.id}`} tone={n.hold!.stops ? "warn" : "info"} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={hidden ? undefined : { label: t(n.labelKey), onPress: () => router.push(n.hold!.href as never) }} />

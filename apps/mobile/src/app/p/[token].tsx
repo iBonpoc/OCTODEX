@@ -439,7 +439,8 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
                 ) : null}
                 <ChosenVariant testID="portal-chosen" doc={doc} optionId={base.id} addonIds={addons} noPriceMarks={noPriceMarks} />
                 {refused ? (
-                  <StatusNote tone="warn" v="body" testID="portal-refused">
+                  // what to do about it is right under: the new version is on the page, its signature — here
+                  <StatusNote tone="info" v="body" testID="portal-refused">
                     {t("c5381.refused")}
                   </StatusNote>
                 ) : null}
@@ -486,17 +487,12 @@ function UpdatingPage({ data, back, refused }: { data: PortalData; back?: () => 
           {t("portal.preview")}
         </T>
       ) : null}
-      {refused ? (
-        <StatusNote tone="warn" v="body" testID="portal-refused">
-          {t("c5381.refusedDraft")}
-        </StatusNote>
-      ) : null}
       <Empty
         testID="portal-updating"
         icon={data.sentAt ? "pencil" : "clock"}
         title={t(data.sentAt ? "c5381.updating" : "c5381.notReady")}
-        hint={t(data.sentAt ? "c5381.updatingHint" : "c5381.notReadyHint", { company })}
-        action={tel ? <Button label={t("client.call")} icon="phone" onPress={() => void Linking.openURL(tel).catch(() => undefined)} testID="portal-call" /> : undefined}
+        hint={[refused ? t("c5381.refusedDraft") : "", t(data.sentAt ? "c5381.updatingHint" : "c5381.notReadyHint", { company })].filter(Boolean).join(" ")}
+        action={tel ? <Button label={t("client.call")} icon="phone" variant="secondary" onPress={() => void Linking.openURL(tel).catch(() => undefined)} testID="portal-call" /> : undefined}
       />
       <CompanyHeader company={data.company} />
     </Screen>

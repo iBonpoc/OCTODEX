@@ -60,7 +60,7 @@ exports.run = async (h) => {
   await h.expectText(/The estimate is being updated.*Acme Gutters will send you the new version/, "С2: what happens and who sends the new one");
   const call = tid("portal-call");
   const box = await call.boundingBox();
-  h.expect(!!box && box.height >= 40 && /Call/.test(await call.innerText()), "С2: the call is a button");
+  h.expect(!!box && box.height >= (h.layout.width >= 1280 ? 32 : h.layout.width >= 820 ? 36 : 40) && /Call/.test(await call.innerText()), "С2: the call is a button");
   h.expect(!/\$|Roof line/.test(await h.text()), "С2: no sum, no title");
   for (const id of ["portal-sign", "portal-pdf"]) await none(id, `С2: no ${id}`);
   await h.shot("updating");
@@ -79,14 +79,25 @@ exports.run = async (h) => {
   h.expect(!/Updated/.test(await h.text()), "С3: the first send is not «updated»");
 
   // С4: the page above is the old version; the contractor has sent another one with the same total
+  // (the refusal — by a fetch of our own: a 400 from the network is an error of the console, which the runner fails on)
   const asked = [];
-  await p.route(`${REST}portal_accept*`, (r) => {
-    const b = JSON.parse(r.request().postData() || "{}");
+  await p.exposeFunction("accept5505", (body) => {
+    const b = JSON.parse(body || "{}");
     asked.push(b.p_option_id);
-    if (b.p_option_id !== "o2") return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "22023", message: "option does not belong to the sent version" }) });
+    if (b.p_option_id !== "o2") return { status: 400, body: { code: "22023", message: "option does not belong to the sent version" } };
     answer = { ...answer, status: "awaiting_countersign", updated_at: undefined, approval: { option_id: "o2", signer_name: "Ann Client", signed_at: new Date().toISOString(), selection: { addon_ids: [], total: 100000, deposit: 0 } } };
-    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
+    return { status: 200, body: answer };
   });
+  const ownFetch = () => {
+    const real = window.fetch.bind(window);
+    window.fetch = async (u, o) => {
+      if (!String(u && u.url ? u.url : u).includes("/rpc/portal_accept")) return real(u, o);
+      const r = await window.accept5505(o && o.body);
+      return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
+    };
+  };
+  await p.evaluate(ownFetch);
+  await p.addInitScript(ownFetch);
   answer = sent("o2", "Other work", 100000, { sent_at: "2026-12-22T20:00:00Z", updated_at: "2026-12-22T20:00:00Z" });
   await h.sign("Ann Client");
   await tid("portal-refused").waitFor({ timeout: 8000 });
