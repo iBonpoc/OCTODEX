@@ -2,11 +2,13 @@
  * e2e 5457 — «Old gutter system removal» is one service a job (#5457, #5445; the founder 26.12). Every view.
  * A lead's measurement: the 1st storey's gutter is replaced (its old guard off too), the 2nd storey's only comes off. «Готово» → the estimate has ONE line of
  * the removal, 1 ea, at the company's price for storey 2; the company's old prices by the foot give no line and stay in its list. The price list has the four rows.
+ * A second measurement of the lead (storey 3 comes off) goes into the same estimate: still ONE line, by storey 3, at its price; the first counted again — one.
  * The measurement is put in before the app loads (h.seed). Finds things by testID and the store; waits on what it checks.
  */
 const { freeLead, autoEstimateOf, openView, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e5457";
+const M2 = "e2e5457b";
 const OLD = ["tearoff", "tearoff_ds", "guard_remove"];
 
 exports.run = async (h) => {
@@ -24,12 +26,15 @@ exports.run = async (h) => {
   g.measurements = [...(g.measurements || []), { id: M, label: null, status: "draft", propertyId: lead.propertyId ?? null, leadId: lead.id, accuracy: "tape", updatedAt: new Date().toISOString() }];
   const run = (id, y, attrs) => ({ id: `${M}-${id}`, measurementId: M, kind: "run", geom: { a: [0, y], b: [360, y] }, attrs, confidence: "drawn" });
   g.elements = [...(g.elements || []), run("r1", 0, { story: 1, tearOff: true, tearOffGuard: true }), run("r2", 240, { story: 2, install: false })];
+  g.measurements.push({ ...g.measurements.at(-1), id: M2, updatedAt: "2026-01-01T00:00:00.000Z" });
+  g.elements.push({ ...run("w1", 480, { story: 1 }), id: `${M2}-r1`, measurementId: M2 }, { ...run("w3", 720, { story: 3, install: false }), id: `${M2}-r3`, measurementId: M2 });
   st.db.moduleData.gutters = g;
   const labor = (id, name, unit, priceCents, attributes) => ({ id, kind: "labor", name, unit, priceCents, attributes });
   st.db.catalog = [...st.db.catalog,
     labor("e2e-old-ft", "Tear-off by the foot", "ft", 200, { work: "tearoff" }),
     labor("e2e-old-guard", "Old guard off", "ft", 100, { work: "guard_remove" }),
-    labor("e2e-removal-2", "Old gutter system removal", "ea", 45000, { work: "system_removal", story: "2" })];
+    labor("e2e-removal-2", "Old gutter system removal", "ea", 45000, { work: "system_removal", story: "2" }),
+    labor("e2e-removal-3", "Old gutter system removal", "ea", 60000, { work: "system_removal", story: "3" })];
   await h.seed(KEY, st);
 
   await h.go(`/module/gutters/draw?m=${M}`);
@@ -46,9 +51,32 @@ exports.run = async (h) => {
   await said.scrollIntoViewIfNeeded();
   await h.shot("estimate");
 
+  // the second measurement joins the same estimate; then each of them is counted again
+  for (const [m, i] of [[M2, 0], [M, 1], [M2, 2]]) {
+    if (i) {
+      // its drawing changed: the measurement is a draft again
+      const now = await state();
+      now.db.moduleData.gutters.measurements.find((x) => x.id === m).status = "draft";
+      await h.seed(KEY, now);
+    }
+    await h.go(`/module/gutters/view?m=${m}&estimate=1`);
+    await tid("view-estimate-ask-action").waitFor({ timeout: 8000 });
+    await tid("view-estimate-ask-action").getByRole("button").click();
+    await p.waitForFunction(([k, id, mid]) => {
+      const { estimates, moduleData } = JSON.parse(localStorage.getItem(k)).db;
+      return moduleData.gutters.measurements.find((x) => x.id === mid).status === "ready" && estimates.find((x) => x.id === id).doc.options[0].lines.some((l) => l.source?.measurementId === mid);
+    }, [KEY, eid, m], { timeout: 8000 }).catch(() => h.expect(false, `its lines are in the estimate (${m}, ${i})`));
+    const off = (await state()).db.estimates.filter((e) => e.id === eid || e.leadId === lead.id).flatMap((e) => e.doc.options.flatMap((o) => o.lines)).filter((l) => /work=system_removal/.test(l.source?.key || ""));
+    h.expect(JSON.stringify(off.map((l) => [l.quantity, l.unitPriceCents, l.source.measurementId])) === JSON.stringify([["1", 60000, M2]]), `one removal for the job, storey 3 (${i}): ${JSON.stringify(off)}`);
+  }
+  await h.go(`/estimate/${eid}`);
+  await said.waitFor({ timeout: 8000 });
+  await said.scrollIntoViewIfNeeded();
+  await h.shot("estimate-two");
+
   await h.go("/module/gutters/prices");
   await tid("gpr-found-labor.system_removal.story2").waitFor({ timeout: 8000 });
-  for (const s of [1, 3, 4]) h.expect((await p.getByTestId(`gpr-miss-labor.system_removal.story${s}`).locator("visible=true").count()) === 1, `storey ${s} waits for its price`);
+  for (const s of [1, 4]) h.expect((await p.getByTestId(`gpr-miss-labor.system_removal.story${s}`).locator("visible=true").count()) === 1, `storey ${s} waits for its price`);
   h.expect((await p.locator('[data-testid*="labor.tearoff"], [data-testid*="labor.guard_remove"]').count()) === 0, "no rows by the foot");
   h.expect((await state()).db.catalog.filter((x) => /^e2e-old/.test(x.id)).length === 2, "the company's old items stay");
   // «Create the items»: the others are made with no price — said so, never $0

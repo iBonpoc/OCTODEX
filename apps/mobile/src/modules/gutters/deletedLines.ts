@@ -11,6 +11,11 @@ export const ofMeasurement = (l: { source?: unknown }, measurementId: string) =>
   const s = sourceOf(l);
   return !!s && s.module === KEY && s.measurementId === measurementId;
 };
+/** …or the option's one «Old gutter system removal» counts this measurement too (#5457, removalLine.ts): it may be all the measurement has there */
+export const countsIn = (l: { source?: unknown }, measurementId: string) => {
+  const s = sourceOf(l);
+  return ofMeasurement(l, measurementId) || (s?.module === KEY && !!s.removal && Object.hasOwn(s.removal, measurementId));
+};
 /** the measurement's own section in an option (spec 70 §4.3: «Gutters» — the measurement's lines; a person's own lines outside it) */
 export const sectionIdOf = (measurementId: string) => `${KEY}:${measurementId}`.slice(0, 64);
 

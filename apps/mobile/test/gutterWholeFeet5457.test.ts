@@ -75,6 +75,10 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
     const needs = needsOfJob(db as never, "j", mine).filter((x) => x.item.unit === "ft").map((x) => [x.item.name.split(".")[0], String(x.qty), ...(x.two ? [x.two] : [])]);
     return { ft: needs, grown: mine.filter((l) => catalog.find((c) => c.id === l.catalogItemId)?.unit === "ft" && (Number(l.grown ?? 0) !== 0 || l.adds)).map((l) => l.grown) };
   }
+  const whole = ([, q, two]: readonly unknown[], of = "") => {
+    expect(q, of).toMatch(/^\d+$/);
+    if (two) expect(`${(two as { order: string }).order} ${(two as { measured: string }).measured}`, of).toMatch(/^\d+ \d+$/);
+  };
   const guard = { guardsIn: 1000, guardType: "screen" };
   it("whole feet, the coil with its trimming rounded once: 83′ 4″ + 3′ → 87", () => {
     const o = order(elementsOf([1000]), elementsOf([1000]), "18");
@@ -93,6 +97,24 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
     expect(order(was, was, "18", 20).ft).toEqual([["gutter", "104"]]); // 80′ 11″ + 3′ → 84, + 20
     expect(order(was, elementsOf([1206]), "18", 20.5).ft).toEqual([["gutter", "105"]]); // 19′ 7″ drawn, 20′ 6″ agreed: up
   });
+  it("two colours, a change of 21 ft with no colour, 4′ 6″ of it drawn: the rest is whole feet (it was 16.5)", () => {
+    const was = elementsOf([480], [480, { color: "brown" }]), now = elementsOf([510], [504, { color: "brown" }]);
+    const ft = order(was, now, "18", 21).ft;
+    expect(ft.some(([, q, two]) => q === "17" && (two as { order: string }).order === "17")).toBe(true);
+    for (const l of ft) whole(l);
+  });
+  it("whatever is drawn, signed and agreed — every foot of the order is whole", () => {
+    let seed = 5457;
+    const rnd = (k: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % k;
+    const colors = ["white", "brown", "black"];
+    for (let i = 0; i < 60; i++) {
+      const runs = Array.from({ length: 1 + rnd(3) }, (): Run => [60 + rnd(1200) + rnd(16) / 16, { color: colors[rnd(3)], ...(rnd(3) ? {} : { guardsIn: 60 + rnd(300), guardType: "screen" }) }]);
+      const grown = runs.map(([len, a]): Run => [len + (rnd(2) ? rnd(300) / 2 : 0), a]);
+      if (!rnd(3)) grown.push([100 + rnd(500), { color: colors[rnd(3)] }]);
+      const agreed = [undefined, 21, 7.5, 20.25, 4][rnd(5)];
+      for (const l of order(elementsOf(...runs), elementsOf(...grown), "18", agreed).ft) whole(l, JSON.stringify([runs, grown, agreed]));
+    }
+  }, 60_000);
   it("signed by version 17: ordered and compared as it was signed — the rounding of now adds nothing", () => {
     expect(order(elementsOf([1000]), elementsOf([1000]), "17").grown).toEqual([]);
   });

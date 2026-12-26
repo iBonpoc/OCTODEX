@@ -249,7 +249,7 @@ function addChanges(db: DB, jobId: ID, needs: Map<string, Need>, said: { grown: 
     const variants = had ? [] : [...needs].filter(([, n]) => n.item.id === c.item.id).map(([key]) => key);
     const g = variants.length ? variants.map(grew).reduce((a, x) => (a && x ? a.plus(x) : undefined)) : grew(k);
     const counted = had ? needUnits(had) : "0";
-    const { qty, two } = withChange(dec(counted), g, c.qty, signed.get(k), whole.has(k));
+    const { qty, two } = withChange(dec(counted), g, c.qty, signed.get(k), [k, ...variants].some((x) => whole.has(x)));
     const p = decisions.get(k)?.pick;
     const chosen = two && p && Number(p.order) === Number(two.order) && Number(p.measured) === Number(two.measured) ? p.by : undefined;
     const now = two && chosen ? two[chosen] : qty;

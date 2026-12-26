@@ -221,6 +221,17 @@ describe("#5470 (review): the price of «Gutter fabrication» typed after the dr
     expect(after.doc!.options[0]!.lines.filter(isFab)).toHaveLength(1);
     expect(told(after, catalog)).toBe(false);
   });
+  it("the person put the work in from the price list themselves (or by an item merged into it) — nothing to update, before «Update» and after", () => {
+    const old = { ...fab[0]!, id: "fab-old", attributes: { ...fab[0]!.attributes, mergedInto: fab[0]!.id } } as CatalogItem;
+    for (const [id, cat] of [[fab[0]!.id, catalog], [old.id, [...catalog, old]]] as [string, CatalogItem[]][]) {
+      const doc = written(none);
+      const mine = { ...doc, options: doc.options.map((o) => ({ ...o, lines: [...o.lines, { id: "own", name: "Fabrication", quantity: "20", unit: "ft", group: "labor", unitPriceCents: 500, catalogItemId: id }] })) } as EstimateDoc;
+      expect(told(est(mine), cat), id).toBe(false);
+      const after = written(cat, mine);
+      expect(after.options[0]!.lines.filter(isFab), id).toEqual([]);
+      expect(told(est(after), cat), id).toBe(false);
+    }
+  });
   it("a person deleted the line — not asked for again; a sent estimate — never told", () => {
     const doc = written(catalog);
     const without = { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.filter((l) => !isFab(l)) })) } as EstimateDoc;
