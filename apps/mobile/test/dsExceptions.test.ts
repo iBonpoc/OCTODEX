@@ -19,7 +19,7 @@ const FILE = join(__dirname, "dsExceptions.json");
 
 /** the guards of the view and their lists of exceptions */
 const LISTS: Record<string, string[]> = {
-  "designSystem.test.ts": ["RULE29_MODAL", "RULE29_STYLED_PRESS", "UI_OWN_STYLED_PRESS", "PENDING", "LISTCARD_LEFT", "ALLOWED", "SUBMIT_ROWS", "DEBT", "BUTTON_COLUMNS_LEFT"],
+  "designSystem.test.ts": ["RULE29_MODAL", "RULE29_STYLED_PRESS", "UI_OWN_STYLED_PRESS", "PENDING", "LISTCARD_LEFT", "ALLOWED", "SUBMIT_ROWS", "RULE2_PLACES", "DEBT", "BUTTON_COLUMNS_LEFT"],
   "choiceControls.test.ts": ["CHECKED_ALLOWED", "CHECKED_LEGACY", "TOGGLE_LEGACY", "PLACES"],
   "brandGuard.test.ts": ["PLACES"],
   "chipsLabel.test.ts": ["NOWRAP_CHOICE", "LEGACY_MAX"],

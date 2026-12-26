@@ -110,7 +110,7 @@ describe("app tokens mirror the founder's DS css", () => {
   it("drawing canvas sizes", () => {
     expect(drawing).toEqual({ ringW: px("draw-ring-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
       guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), behindW: px("draw-behind-w"), behindDash: px("draw-behind-dash"), behindGap: px("draw-behind-gap"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
-      edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), aim: px("draw-aim"), aimTick: px("draw-aim-tick"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"),
+      edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), aim: px("draw-aim"), aimTick: px("draw-aim-tick"), aimW: px("draw-aim-w"), aimDot: px("draw-aim-dot"), aimEdgeW: px("draw-aim-edge-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"),
       dsStripeW: px("draw-ds-stripe-w"), dsStripeGap: px("draw-ds-stripe-gap"),
       underlayOpacity: parseFloat(v("draw-underlay-opacity")), underlayOpacityDark: parseFloat(v("draw-underlay-opacity-dark")),
       underlayShot: parseFloat(v("draw-underlay-shot")), underlayShotDark: parseFloat(v("draw-underlay-shot-dark")) });
@@ -195,6 +195,7 @@ describe("app tokens mirror the founder's DS css", () => {
     });
     it("drawing canvas: node and storeys (founder О3)", () => {
       expect(norm(c.drawing.node)).toBe(norm(v("draw-node", t)));
+      for (const [k, x] of Object.entries(c.drawing.photoAim)) expect(norm(x), k).toBe(norm(v(`draw-photo-aim-${k}`, t)));
       c.drawing.story.forEach((s, i) => expect(norm(s), `story${i + 1}`).toBe(norm(v(`draw-story${i + 1}`, t))));
     });
     it("drawing canvas: the parts (#5149)", () => {

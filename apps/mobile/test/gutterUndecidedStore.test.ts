@@ -97,7 +97,7 @@ vi.mock("@/data/outboxOwner", async (orig) => {
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
-import type { CatalogItem, DB, Estimate } from "../src/data/types";
+import type { CatalogItem, DB, Estimate, PurchaseOrder } from "../src/data/types";
 import type { ModuleEstimateStore, ModuleStore } from "../src/modules/registry";
 
 type Value = {
@@ -113,7 +113,12 @@ type Value = {
   approveEstimate: (id: string, a: object, seen: string) => () => void;
   signEstimate: (id: string, svg: string, seen?: string) => () => void;
   publishEstimateLink: (id: string, seen: string) => Promise<{ ok: boolean }>;
-  makeJobOrders: (jobId: string) => { ids: string[]; made: number };
+  makeJobOrders: (jobId: string) => { ids: string[]; made: number; reason?: string };
+  syncJobDrafts: (jobId: string) => { ok: boolean; reason?: string };
+  setJobMaterial: (jobId: string, what: { catalogItemId: string; variant?: { attr: string; value: string } }, d: { ownQty?: string; skipped?: boolean }) => { ok: boolean };
+  jobOrderPlan: (jobId: string) => { rows: { key: string }[] };
+  savePurchaseOrder: (o: PurchaseOrder, basket?: string[]) => () => boolean | undefined;
+  sendPurchaseOrder: (id: string) => PurchaseOrder | null;
   queue: { id: string; label: string }[];
 };
 type P = { children: null };
@@ -134,7 +139,7 @@ afterEach(() => {
   root = null;
 });
 
-import { computeGutterParts } from "@octo/estimating-engine";
+import { GUTTER_PARTS_VERSION, computeGutterParts } from "@octo/estimating-engine";
 import gutters from "../src/modules/gutters/module";
 import { gutterData } from "../src/modules/gutters/data";
 import { addDownspout } from "../src/modules/gutters/canvas/edit";
@@ -152,6 +157,7 @@ import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { choicesFor } from "../src/modules/gutters/settings";
 import { jobMaterialNeeds } from "../src/features/purchaseOrders";
 import { tFor } from "../src/i18n/translate";
+import { materialsBlock } from "../src/features/jobMaterialsView";
 import { moduleDef, modulePurchaseHold, registerModule } from "../src/modules/registry";
 
 if (!moduleDef("gutters")) registerModule(gutters);
@@ -174,7 +180,7 @@ const catalog = missingItems(
 ).map((i) => ({ ...i, priceCents: 900, supplierId: undefined }));
 /** the lines «Смета» writes for a drawing: a line that waits for a choice keeps the gutters it is of */
 const linesOf = (d: Drawing) =>
-  resyncAll([], linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => partName(en, p), () => globalThis.crypto.randomUUID(), undefined, MID, "2026-12-20T10:00:00.000Z"), undefined, catalog, undefined, countOfDrawing(d, undefined)).lines;
+  resyncAll([], linesFromParts(computeGutterParts(toMeasurement(d)).parts, catalog, (p) => partName(en, p), () => globalThis.crypto.randomUUID(), undefined, MID, "2026-12-20T10:00:00.000Z", GUTTER_PARTS_VERSION), undefined, catalog, undefined, countOfDrawing(d, undefined)).lines;
 
 /** a company with one measurement and an estimate of `written` in `status`; the drawing now — `drawn` */
 async function start(status: Estimate["status"], written: Drawing, drawn: Drawing = written, mStatus: "draft" | "ready" = "ready", edit: (ls: ReturnType<typeof linesOf>) => ReturnType<typeof linesOf> = (ls) => ls) {
@@ -262,12 +268,20 @@ describe("#5314 п.6: the supplier's order", () => {
     await settle();
     expect(ordered(v())).toEqual([]);
     expect(modulePurchaseHold(v().db, "j-5314")!.href).toMatch(/choose=1/);
+    // the same answer wherever the order is counted: the list, the drafts there are, a decision about a material
+    const job = v().db.jobs.find((j) => j.id === "j-5314")!;
+    expect([v().makeJobOrders("j-5314").reason, v().syncJobDrafts("j-5314"), materialsBlock(v().db, job, true)]).toEqual(["not_chosen", { ok: false, reason: "not_chosen" }, "not_chosen"]);
+    expect(v().setJobMaterial("j-5314", { catalogItemId: item("gutter", "6", "k").id, variant: { attr: "color", value: "white" } }, { ownQty: "5" })).toMatchObject({ ok: true });
+    await settle();
+    expect(ordered(v())).toEqual([]);
+    expect(v().jobOrderPlan("j-5314").rows.some((r) => /TBD|~/.test(r.key))).toBe(false);
     const saver = makeSaver(makeModuleStore(() => v() as never, MID));
     const m = gutterData(v().db).measurements[0]!;
     saver.seed(toElements(d, MID), m);
     await saver.flush(m, toElements(chooseOpen(d, { run: { color: "brown" }, ds: { color: "@run" } }, ch), MID));
     await settle();
     expect(modulePurchaseHold(v().db, "j-5314")).toBeNull();
+    expect(materialsBlock(v().db, job, true)).toBeNull();
     expect(v().makeJobOrders("j-5314").made).toBeGreaterThan(0);
     await settle();
     const ids = ordered(v()).map((l) => l.catalogItemId);
@@ -296,6 +310,73 @@ describe("#5314 п.6: the supplier's order", () => {
     if (taken) expect(got[0]!.join()).toMatch(/end cap/i);
     expect(got[1]).toEqual(got[0]);
     expect(got[2]).toEqual(got[0]);
+    }
+  });
+  /** the drafts are made, then a wall without a colour is drawn; `choose` — its colour is chosen, the drafts are counted again */
+  const heldDraft = async () => {
+    const was = drawing(CHOSEN), d = both(was, drawing(NO_COLOR, "r2", 300));
+    const { v } = await start("approved", was);
+    const sup = v().db.suppliers![0]!.id;
+    v().makeJobOrders("j-5314");
+    await settle();
+    const mine = () => v().db.purchaseOrders!.filter((o) => o.jobId === "j-5314");
+    for (const o of mine()) v().savePurchaseOrder({ ...o, supplierId: sup });
+    await settle();
+    const saver = makeSaver(makeModuleStore(() => v() as never, MID));
+    const m = gutterData(v().db).measurements[0]!;
+    saver.seed(toElements(was, MID), m);
+    const draw = async () => { await saver.flush(m, toElements(d, MID)); await settle(); };
+    const choose = async () => {
+      await saver.flush(m, toElements(chooseOpen(d, { run: { color: "brown" }, ds: { color: "@run" } }, ch), MID));
+      await settle();
+      expect(v().syncJobDrafts("j-5314")).toMatchObject({ ok: true });
+      await settle();
+    };
+    return { v, sup, mine, draw, choose };
+  };
+  it("ревью 4 п.1: a draft is not sent while a wall has no colour, whoever asks; chosen — it is; sent already — again; an order a person wrote — as before", async () => {
+    const { v, sup, mine, draw, choose } = await heldDraft();
+    const id = mine()[0]!.id;
+    await draw();
+    expect(modulePurchaseHold(v().db, "j-5314")).not.toBeNull();
+    expect(v().sendPurchaseOrder(id)).toBeNull();
+    // «Сохранить» and then «Отправить», and a save that says «sent» by itself
+    v().savePurchaseOrder({ ...mine()[0]!, note: "to the gate" });
+    expect(v().sendPurchaseOrder(id)).toBeNull();
+    v().savePurchaseOrder({ ...mine()[0]!, status: "sent" });
+    await settle();
+    expect(mine()[0]).toMatchObject({ status: "draft", revision: 0, note: "to the gate" });
+    // …not of the drawing
+    const own: PurchaseOrder = { ...mine()[0]!, id: "po-own", rowVersion: undefined, lines: [{ id: "l-own", position: 0, name: "Ladder", qty: "1", unit: "ea", receivedQty: "0", checkPack: false }] };
+    v().savePurchaseOrder(own);
+    v().savePurchaseOrder({ ...own, id: "po-stock", jobId: undefined });
+    expect(v().sendPurchaseOrder("po-own")).toMatchObject({ status: "sent" });
+    expect(v().sendPurchaseOrder("po-stock")).toMatchObject({ status: "sent", supplierId: sup });
+    await choose();
+    expect(v().sendPurchaseOrder(id)).toMatchObject({ status: "sent", revision: 1 });
+    // a new choice open after it went: sending it again is allowed
+    await draw();
+    expect(modulePurchaseHold(v().db, "j-5314")).not.toBeNull();
+    expect(v().sendPurchaseOrder(id)).toMatchObject({ status: "sent", revision: 2 });
+  });
+  it("ревью 4 п.2: the basket while a choice is open is «do not order»: chosen — it does not come back; «Вернуть» — it does", async () => {
+    // an outlet (its colour is not asked) and the gutter itself
+    for (const part of ["outlet", "gutter"]) for (const back of [false, true]) {
+      const { v, mine, draw, choose } = await heldDraft();
+      const it = catalog.find((c) => c.attributes?.part === part && ordered(v()).some((l) => l.catalogItemId === c.id))!;
+      await draw();
+      const o = mine().find((x) => x.lines.some((l) => l.catalogItemId === it.id))!;
+      const out = o.lines.filter((l) => l.catalogItemId === it.id);
+      const undo = v().savePurchaseOrder({ ...o, lines: o.lines.filter((l) => !out.includes(l)) }, out.map((l) => l.id));
+      await settle();
+      expect(v().db.jobMaterials?.filter((x) => x.jobId === "j-5314")).toMatchObject([{ catalogItemId: it.id, skipped: true }]);
+      if (back) expect(undo()).toBe(true);
+      await settle();
+      await choose();
+      const v0 = out[0]!.variant?.value;
+      expect(ordered(v()).some((l) => l.catalogItemId === it.id && l.variant?.value === v0), `${part} ${back ? "back" : "not ordered"}`).toBe(back);
+      root?.unmount();
+      root = null;
     }
   });
   it("the colour chosen after the signature: each part once, in the chosen colour, as much as the estimate has", async () => {

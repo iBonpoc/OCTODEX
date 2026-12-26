@@ -28,7 +28,10 @@ import { linesFromParts } from "../src/modules/gutters/estimate";
 import { docWithLines, makeEstimate } from "../src/modules/gutters/estimateLink";
 import { runLengthIn, toMeasurement, type Drawing, type P } from "../src/modules/gutters/geometry";
 import { openOfEstimate } from "../src/modules/gutters/openChoices";
-import { chosenEstimate } from "../src/modules/gutters/purchase";
+import { chosenEstimate, gutterPurchaseLines } from "../src/modules/gutters/purchase";
+import { matchKey, missingItems, partName } from "../src/modules/gutters/prices";
+import { tFor } from "../src/i18n/translate";
+import { jobMaterialRows } from "../src/features/jobMaterials";
 import { choicesFor } from "../src/modules/gutters/settings";
 
 const M = "m-photo", ch = choicesFor({}), seed = makeSeed();
@@ -92,5 +95,53 @@ describe("what waited for a choice, the ruler corrected on another phone", () =>
     const e = est("draft");
     expect(anyOpen(openOfEstimate(db(e, "@later"), e)!.open)).toBe(true);
     expect(openOfEstimate(db(e, "brown"), e)).toBeNull();
+  });
+});
+
+/**
+ * Signed from a photo, then the ruler corrected (#5379): the order is the signed lines and what the drawing changed since. The signed drawing is read at the
+ * length it was signed at, the drawing of now — at the ruler of now: the difference is the correction, once. The measure of every case — the same job drawn at
+ * the right length from the start.
+ */
+describe("signed from a photo, then the ruler corrected: the order is that of the length of now", () => {
+  const long = (d: Drawing) => drawnNow(m, toElements(d, M));
+  const parts = (d: Drawing) => computeGutterParts(toMeasurement(d)).parts;
+  const catalog = missingItems("co", [drawn("white"), drawn("brown"), long(drawn("white"))].flatMap(parts).filter((p) => p.kind !== "labor" && p.use !== "purchase").filter((p, i, a) => a.findIndex((q) => matchKey(q) === matchKey(p)) === i).map((p) => ({ key: matchKey(p), part: p })), [], (p) => partName(tFor("en"), p), ((n) => () => `i${++n}`)(0)).map((c) => ({ ...c, priceCents: 100 }));
+  const gutterItem = catalog.find((c) => c.attributes?.part === "gutter")!, hanger = catalog.find((c) => c.attributes?.part === "hanger")!;
+  /** `was` — signed with; `rows` — the drawing now */
+  const world = (was: Drawing, rows: Drawing, kept: MeasurementRow["underlay"] = after): DB => {
+    const lines = linesFromParts(parts(was), catalog, (p) => p.key, ((n) => () => `y${++n}`)(0), "rev-1", M, "t", undefined);
+    const doc = docWithLines(undefined, lines, M, () => newDoc(undefined), catalog, "Gutters", undefined, countOfDrawing(was, undefined));
+    const e = { ...est("approved", doc), approval: { optionId: doc.options[0]!.id, addonIds: [] } } as unknown as Estimate;
+    return {
+      ...db(e), catalog, changeOrders: [], purchaseOrders: [], jobMaterials: [], jobs: [{ ...seed.jobs[0]!, id: "j-photo", estimateId: e.id }],
+      moduleData: { gutters: { measurements: [{ ...m, underlay: kept }], elements: toElements(rows, M), revisions: [{ id: "rev-1", measurementId: M, elements: toElements(was, M), parts: parts(was) }] } },
+    } as unknown as DB;
+  };
+  const need = (d0: DB, item: { id: string }) => {
+    const job = d0.jobs[0]!, d = { ...d0, estimates: d0.estimates.map((e) => chosenEstimate(job, d0, e)) };
+    return jobMaterialRows(d, job.id, gutterPurchaseLines(job, d, d.moduleData!.gutters)).filter((r) => r.item.id === item.id).map((r) => Number(r.need ?? 0)).reduce((a, b) => a + b, 0);
+  };
+  const right = (color: string) => { const d = long(drawn(color)); return world(d, d); };
+  it("a gutter that is twice as long now takes twice the feet: the check itself tells the two apart", () => {
+    const asSigned = world(drawn("white"), drawn("white"), before);
+    expect(need(right("white"), gutterItem)).toBeGreaterThan(1.8 * need(asSigned, gutterItem));
+    expect(need(right("white"), hanger)).toBeGreaterThan(1.8 * need(asSigned, hanger));
+  });
+  it("the colour waited at the signing and is chosen after the correction", () => {
+    const d = world(drawn("@later"), drawn("brown"));
+    expect([need(d, gutterItem), need(d, hanger)]).toEqual([need(right("brown"), gutterItem), need(right("brown"), hanger)]);
+  });
+  it("nothing waited", () => {
+    const d = world(drawn("white"), drawn("white"));
+    expect([need(d, gutterItem), need(d, hanger)]).toEqual([need(right("white"), gutterItem), need(right("white"), hanger)]);
+  });
+  it("«Создать смету» on the phone with the new length and the old rows: the revision keeps the drawing that was counted — nothing is new after the signature", () => {
+    const els = toElements(drawn("white"), M);
+    let kept: Drawing | undefined;
+    const undo = markUndo(() => undefined);
+    const store = { db: db(est("draft"), "white"), saveEstimate: () => undo, moduleOp: (_: string, o: { payload?: { r?: { elements: typeof els } } }) => { if (o.payload?.r) kept = drawnNow(null, o.payload.r.elements); return undo; } } as unknown as Parameters<typeof makeEstimate>[0];
+    expect(makeEstimate(store, { m, elements: els, parts: parts(long(drawn("white"))), catalog: seed.catalog, name: (p) => p.key, fallbackTitle: "T" }).ok).toBe(true);
+    expect(Math.ceil(runLengthIn(kept!.runs[0]!) / 12)).toBe(NOW);
   });
 });

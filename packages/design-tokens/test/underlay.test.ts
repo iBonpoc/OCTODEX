@@ -44,6 +44,18 @@ describe("drawing.edgeW — a mark over a photo (design review #4713 №2)", () 
       for (const x of photo) expect(Math.max(ratio(rgb(th.drawing.node), x), ratio(rgb(th.bg), x)), `${t} ${x}`).toBeGreaterThanOrEqual(3);
     }
   });
+  it("the aim (#3557, founder 25.12.2026: a very bright red ring, cross and dot) is the same in both themes, and the red, its light or its dark edge is ≥ 3:1 over every colour of a photo; the red to its edges too", () => {
+    const { mark, edge, shade } = themes.light.drawing.photoAim;
+    expect(themes.dark.drawing.photoAim).toEqual({ mark, edge, shade });
+    const [r, g, b] = rgb(mark);
+    expect([r, g! < 32, b! < 32]).toEqual([255, true, true]); // red itself, not a pink or a brick
+    for (const x of photo) expect(Math.max(...[mark, edge, shade].map((c) => ratio(rgb(c), x))), `${x}`).toBeGreaterThanOrEqual(3);
+    for (const c of [edge, shade]) expect(ratio(rgb(mark), rgb(c))).toBeGreaterThanOrEqual(3);
+  });
+  it("the aim's dot stands free: nothing of the cross or the ring reaches it", () => {
+    const dot = drawing.aimDot / 2 + 2 * drawing.aimEdgeW, tick = drawing.aim / 2 - drawing.aimTick / 2;
+    expect(tick - dot).toBeGreaterThanOrEqual(4);
+  });
   it("a gutter over a photo of a house (its storey's colour or the edge round it) is ≥ 3:1 at the default and with nothing transparent, both themes", () => {
     for (const [t, o] of [["light", drawing.underlayShot], ["light", 1], ["dark", drawing.underlayShotDark], ["dark", 1]] as const) {
       const th = themes[t];

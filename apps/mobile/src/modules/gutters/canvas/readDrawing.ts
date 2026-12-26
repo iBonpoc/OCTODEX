@@ -21,6 +21,10 @@ export function rowsNow(m: Pick<MeasurementRow, "underlay"> | null | undefined, 
 export const drawingOf = (g: { measurements: readonly MeasurementRow[]; elements: readonly ElementRow[] }, id: string): Drawing =>
   drawnNow(g.measurements.find((m) => m.id === id), g.elements.filter((e) => e.measurementId === id));
 
+/** the drawing an estimate was made from (a revision, #5318), at the length it was counted at: what is signed is signed, a ruler corrected since is a change of
+ *  the drawing NOW — read at the length of now it would hide that change, and the order would stay at the signed feet. The rows are kept whole for it (`rowsNow`, makeEstimate) */
+export const drawingSigned = (rev: { elements: readonly ElementRow[] }): Drawing => fromElements(rev.elements);
+
 /** the module's rows out of what a place is given (unknown to the core), without data.ts (it pulls the cloud client) */
 export const rowsIn = (data: unknown): { measurements: MeasurementRow[]; elements: ElementRow[] } => {
   const x = data as { measurements?: unknown; elements?: unknown } | undefined;

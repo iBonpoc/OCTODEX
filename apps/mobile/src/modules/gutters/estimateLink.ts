@@ -19,12 +19,12 @@ import { moduleActive, type ModuleEstimateStore } from "../registry";
 import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
-import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
+import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
-import { drawingOf, drawnNow } from "./canvas/readDrawing";
+import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
 import { countOfDrawing } from "./drawingCount";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
@@ -543,10 +543,12 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   if (!target) return { ok: false, reason: "noClient" };
 
   const revisionId = uid();
+  // the snapshot is of what was counted (`x.parts`): a row another phone's ruler has not reached yet is kept at the length of now (#3557)
+  const drawn = [...rowsNow(x.m, x.elements)];
   const rev = store.moduleOp(KEY, {
     kind: K.rAdd,
-    payload: { r: { id: revisionId, measurementId: x.m.id, elements: x.elements, parts: x.parts, engineVersion: ENGINE_VERSION } },
-    apply: (d) => d,
+    payload: { r: { id: revisionId, measurementId: x.m.id, elements: drawn, parts: x.parts, engineVersion: ENGINE_VERSION } },
+    apply: (d) => withGutterData(d, putRevision({ id: revisionId, measurementId: x.m.id, elements: drawn, parts: [...x.parts] })),
     made: [revisionId],
   });
   if (rev == null) {

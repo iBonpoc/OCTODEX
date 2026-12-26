@@ -7,27 +7,32 @@ import { seeCosts } from "@/features/access";
 import { APP_NAME } from "@/config/product";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { space, component } from "@octo/design-tokens";
+import { router, type Href, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { space, component, size } from "@octo/design-tokens";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { Icon } from "@/ui/primitives";
 import { useStore } from "@/data/store";
 import type { PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { CatalogPicker } from "@/features/estimatePickers";
 import { SupplierPicker } from "@/features/SupplierParts";
-import { canEditOrders, canReceive, fillCostsFromCatalog, isoDate, linesEditable, linesWithoutCost, packCost, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
+import { isUnreadOrder } from "@/data/purchaseOrderVersion";
+import { useConfirm } from "@/ui/confirmDialog";
+import { lineLeft, shownNote, packUnknown, canEditOrders, canReceive, fillCostsFromCatalog, isoDate, lineOfItem, linesEditable, linesWithoutCost, packCost, variantAsk, type VariantAsk, PO_DRAFT, PO_TONE, receivedCount, usDate } from "@/features/purchaseOrders";
 import { poHtml } from "@/features/poPdf";
 import { poTaxPpm } from "@/features/purchaseOrderRows";
 import { QtyField, RatePctField, useWrongNumbers } from "@/features/fields";
-import { DEFAULT_PO_TAX_PPM, orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
+import { sumQty, DEFAULT_PO_TAX_PPM, orderCostCents, poTotals, ppmToPctText } from "@octo/estimating-engine";
 import { keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { useTypedRows } from "@/features/estimate/typedRows";
 import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { companyForPortal } from "@/cloud/portal";
 import { Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
-import { T } from "@/ui/primitives";
-import { Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
+import { Press, T } from "@/ui/primitives";
+import { Menu, Sheet, type MenuItem } from "@/ui/overlays";
+import { useDraftToast } from "@/features/useDraftToast";
 import { Card, Divider, Empty, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { useLeaveGuard } from "@/ui/templates";
 import { NotFound } from "@/ui/emptyStates";
@@ -35,6 +40,16 @@ import { localUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
 import { ButtonPair } from "@/ui/pairs";
+import { ChoiceList } from "@/ui/choiceList";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { useHelp } from "@/features/help/useHelp";
+import { useSyncDrafts } from "@/features/useSyncDrafts";
+import { JobMaterialSheet } from "@/features/JobMaterialSheet";
+import { OrderHold } from "@/features/JobOrderNotices";
+import { materialsBlock, orderHold, overWords, rowChoice, rowOfLine, rowOver } from "@/features/jobMaterialsView";
+import { lineKey } from "@/features/jobMaterials";
+import { variantWordOf } from "@/modules/registry";
+import type { CatalogItem, ID } from "@/data/types";
 
 /** #5314: a new order opened from a job: the job and its address are in it */
 function blankOf(db: { jobs: { id: string; propertyId?: string | null }[]; properties: { id: string; address: string; city?: string | null }[] }, jobId?: string): Partial<PurchaseOrder> {
@@ -49,7 +64,7 @@ export default function PurchaseOrderScreen() {
   const store = useStore();
   const { db, role } = store;
   const { t, money } = useI18n();
-  const toast = useToast();
+  const toast = useDraftToast();
   // «new» — an order for stock made on the first «Сохранить» / «Отправить» (not on opening: no empty numbered orders —
   // review SUP2-б №4)
   const isNew = id === "new";
@@ -59,16 +74,28 @@ export default function PurchaseOrderScreen() {
   const [o, setO] = useState<PurchaseOrder | undefined>(found);
   const [touched, setTouched] = useState(false);
   const sending = useRef(false);
+  const help = useHelp("purchaseOrder");
+  const { device } = useDevice();
+  const { c } = useTheme();
+  /** #5318: the lines the person took out with the basket — «do not order» for the job's material (spec 90 §3.1) */
+  const [basket, setBasket] = useState<ID[]>([]);
+  /** #5318: the job's material whose window is open */
+  const [material, setMaterial] = useState<string | null>(null);
+  /** #5318: «which colour» — an item being added, or a line without one */
+  const [colorAsk, setColorAsk] = useState<{ item: CatalogItem; ask: VariantAsk; lineId?: ID } | null>(null);
   const [dateText, setDateText] = useState(() => usDate(found?.neededOn));
   // the form follows the store until it is edited: the server's number, a marking, another phone's send, a late load
   // (review SUP2-б №1)
   useEffect(() => {
     if (!touched && stored) {
       setO(stored);
+      setBasket([]);
       setDateText(usDate(stored.neededOn));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stored, touched]);
+  // #5318: an untouched draft of a job follows the need when it is opened (a sent order is never changed)
+  useSyncDrafts(stored?.jobId, !touched && stored?.status === "draft" && canEditOrders(role));
   // #4900 (DS §13.2): «Указать цену» opened the catalog item — back here, the lines with no cost take the item's cost (never a
   // cost a line already has); the form then has an edit to save with «Сохранить»
   const costAsked = useRef(false);
@@ -93,6 +120,8 @@ export default function PurchaseOrderScreen() {
   const [receiving, setReceiving] = useState<Record<string, string> | null>(null);
   // #5065: «Всё получено» puts the quantities — the fields start again with them, also when one held a wrong text of the same quantity
   const [filled, setFilled] = useState(0);
+  const [recvTotal, setRecvTotal] = useState(false);
+  const [dialog, ask] = useConfirm();
   const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const moreRef = useRef<ComponentRef<typeof View>>(null);
   const back = () =>
@@ -150,9 +179,94 @@ export default function PurchaseOrderScreen() {
   const removeLine = (l: PurchaseOrderLine) => {
     const before = o.lines;
     set({ lines: o.lines.filter((x) => x.id !== l.id) });
+    setBasket((x) => [...x, l.id]);
     // «Вернуть» 5 s (rule 5): the line back where it was
-    toast.show(t("po.lineRemoved", { name: l.name }), localUndo(() => set({ lines: before })));
+    // a line of the job's material taken out of its draft is «do not order» (on «Сохранить»)
+    toast.show(t(found.status === "draft" && plan && !db.jobMaterialsLegacy && (rowOfLine(db, plan.rows, l) || ((block === "not_chosen" || block === "need_unknown") && Number(l.bomQty) > 0 && lineKey(db, l)?.key)) ? "stock90.toastSkip" : "po.lineRemoved", { name: l.name }), localUndo(() => { set({ lines: before }); setBasket((x) => x.filter((y) => y !== l.id)); }));
   };
+  // #5318 (spec 90): the job's materials behind a draft — the line's window, what differs, what is not ordered
+  const plan = job && office && !db.purchaseOrdersLegacy ? store.jobOrderPlan(job.id) : undefined;
+  const block = job ? materialsBlock(db, job, store.mode === "cloud") : null;
+  const draftOfJob = !!plan && found.status === "draft";
+  // #5314 (spec 90 §3.10): a choice is open in the drawing — «Выбрать» in the place of «Отправить» (the order would go without it)
+  const hold = isUnreadOrder(found) ? null : orderHold(db, { ...o, status: found.status });
+  const toSource = job?.estimateId
+    ? { label: t("stock90.openEstimate"), onPress: () => router.push(`/estimate/${job.estimateId}`) }
+    : { label: t("stock90.openJob"), onPress: () => router.push(`/job/${o.jobId}`) };
+  const waits = draftOfJob ? plan.rows.filter((r) => !r.ready && !r.skipped) : [];
+  const twoNumbers = draftOfJob && plan && !block ? plan.rows.filter((r) => r.two && !r.two.by && !r.skipped && o.lines.some((l) => l.catalogItemId === r.item.id)) : [];
+  // #5318: the draft is not what the job needs now (changed on another device, the server refused the app's own change — `recount`, or the
+  // measurement moved while it is open): said, with «Пересчитать»; nothing is sent over it
+  const stale = draftOfJob && !block && plan.change.some((x) => x.order.id === o.id);
+  const recount = () => {
+    const r = store.syncJobDrafts(o.jobId!);
+    if (r.ok) toast.show(t("stock90.refreshed"), r.undo);
+    return r.ok;
+  };
+  // edits and a draft behind: the edits are saved first, then it is counted again
+  const saveAndRecount = () => {
+    if (stopTyped("save")) return;
+    if (refused) {
+      keptInCard(refused);
+      return;
+    }
+    store.savePurchaseOrder(o, basket);
+    setTouched(false);
+    setBasket([]);
+    recount();
+  };
+  const openMaterial = (key: string) => {
+    if (dirty) {
+      toast.show(t("stock90.saveFirst"), undefined, "keep");
+      return;
+    }
+    setMaterial(key);
+  };
+  const settle = (lineId: ID, how: "update" | "keep" | "move") => {
+    if (dirty) {
+      toast.show(t("stock90.saveFirst"), undefined, "keep");
+      return;
+    }
+    const r = store.settleDraftLine(o.id, lineId, how);
+    if (r.ok) toast.show(t(how === "move" ? "stock90.moved" : how === "keep" ? "stock90.kept" : "stock90.synced"), r.undo);
+    else toast.show(t(how === "move" ? "stock90.cannotMove" : "stock90.cannot"), undefined, "keep");
+  };
+  const attrName = (attr: string) => variantWordOf(db, attr, (k) => t(k as DictKey));
+  /** «Добавить позицию»: an item with several colours is asked about first */
+  const addItem = (it: CatalogItem, variant?: { attr: string; value: string }) => {
+    const { line, ask } = lineOfItem(it, costs, variant);
+    if (ask) {
+      setColorAsk({ item: it, ask });
+      return;
+    }
+    set({ lines: [...o.lines, { id: uid(), position: o.lines.length, ...line }] });
+  };
+  const pickColor = (value: string) => {
+    if (!colorAsk) return;
+    const { item, ask, lineId } = colorAsk;
+    const variant = { attr: ask.attr, value };
+    setColorAsk(null);
+    if (!lineId) {
+      addItem(item, variant);
+      return;
+    }
+    const { line } = lineOfItem(item, costs, variant);
+    set({ lines: o.lines.map((l) => (l.id === lineId ? { ...l, ...line, qty: l.qty, receivedQty: l.receivedQty, costCents: l.costCents ?? line.costCents } : l)) });
+  };
+  /** a line of the plan's «no colour» that still names none in the form */
+  const needsColor = (l: PurchaseOrderLine) => {
+    if (l.variant || !plan?.noVariant.some((x) => x.lineId === l.id)) return undefined;
+    const found0 = lineKey(db, l);
+    const ask = found0 && !found0.key ? variantAsk(found0.item) : undefined;
+    return ask ? { item: found0!.item, ask, lineId: l.id } : undefined;
+  };
+  // the need itself names no colour: it is chosen where the need comes from — on the line it would be another material (spec 90 §3.10)
+  const needNoColor = (l: PurchaseOrderLine) => {
+    if (!draftOfJob || l.variant || plan.noVariant.some((x) => x.lineId === l.id)) return false;
+    const f = lineKey(db, l);
+    return !!f && !f.key && !!variantAsk(f.item);
+  };
+  const notOrdered = draftOfJob ? plan.rows.filter((r) => rowChoice(r) !== "order").length : 0;
   const noCostAction = !firstNoCost
     ? undefined
     : takeable
@@ -167,7 +281,10 @@ export default function PurchaseOrderScreen() {
             },
           }
         : { label: t("po.noCost.remove"), icon: "trash" as const, onPress: () => removeLine(firstNoCost) };
-  const title = found.number ? t("po.number", { number: found.number }) : isNew ? t("po.new") : t("po.noNumber");
+  // a number comes from the server, on sending: until then the order is called in words
+  const title = found.number ? t("po.number", { number: found.number }) : isNew ? t("po.new") : found.status === "draft" ? t("stock90.draftTitle") : t("po.order");
+  // «Черновик заказа»: the status is in the title, the supplier and the job are rows right under it
+  const plainDraft = found.status === "draft" && !found.number && !isNew;
 
   const wrongQty = (w: Partial<Record<string, unknown>>, ls: PurchaseOrderLine[]): Problem[] => ls.filter((l) => w[l.id]).map((l) => ({ id: `qty-${l.id}`, text: t("est.row.needQty") }));
   const stopTyped = (did: "send" | "save"): boolean => {
@@ -178,30 +295,89 @@ export default function PurchaseOrderScreen() {
     form.submit([...lines, ...(tax ? [{ id: "tax", text: `${stopText(t, did, "tax")}. ${keptRate(t, rate, tax.over)}` }] : [])], () => {});
     return true;
   };
-  const save = () => {
-    if (stopTyped("save")) return;
-    toast.show(t("po.saved"), store.savePurchaseOrder(o));
+  // #5318: the form is of a draft and the order is not one any more (sent, cancelled or being received from another phone): the store keeps
+  // what was typed in its card and changes nothing — said so, and the screen shows the order as it is
+  const gone = !!o && o.status === "draft" && found.status !== "draft";
+  const goneWords = t(found.status === "sent" ? "stock90.goneSent" : found.status === "cancelled" ? "stock90.goneCancelled" : "stock90.goneReceiving");
+  const openAsItIs = () => keptInCard(goneWords);
+  // …the server refused this person's last change and its order is not read yet (isUnreadOrder), or the form was opened on one sending and
+  // another phone's is here now: nothing is done with it — said, with why; the store keeps what was wanted in its card
+  const unread = isUnreadOrder(found);
+  const otherSending = !!o && o.status === "sent" && found.status === "sent" && !!o.sentAt && !!found.sentAt && Date.parse(o.sentAt) !== Date.parse(found.sentAt);
+  const refused = unread ? t("stock90.unread") : otherSending ? t("stock90.otherSent") : undefined;
+  const keptInCard = (words: string) => {
+    store.savePurchaseOrder(o, basket);
     setTouched(false);
+    setBasket([]);
+    toast.show(words);
+  };
+  const save = () => {
+    if (gone) {
+      openAsItIs();
+      return;
+    }
+    if (refused) {
+      keptInCard(refused);
+      return;
+    }
+    // a sent order's edits, and it is being received or cancelled meanwhile: nothing is written — never «Заказ сохранён»
+    if (o.status === "sent" && !linesEditable(found)) {
+      setTouched(false);
+      setBasket([]);
+      toast.show(t(found.status === "cancelled" ? "po.rej.cancelled" : "po.rej.receiving"));
+      return;
+    }
+    if (stopTyped("save")) return;
+    toast.show(t("po.saved"), store.savePurchaseOrder(o, basket));
+    setTouched(false);
+    setBasket([]);
     if (isNew) {
       guard.lift();
       router.replace(`/purchase-order/${o.id}`);
     }
   };
   const send = () => {
+    if (gone) {
+      openAsItIs();
+      return;
+    }
+    if (refused) {
+      if (dirty) keptInCard(refused);
+      else toast.show(refused);
+      // the card says the sending is not done either
+      if (unread) store.sendPurchaseOrder(o.id);
+      return;
+    }
     // one tap is one send (review SUP2-б №2)
     if (sending.current || stopTyped("send")) return;
+    // a question of colour open — the order is closed, as in the list (spec 90 §3.10)
+    const colorless = draftOfJob ? o.lines.find((l) => needNoColor(l) || needsColor(l)) : undefined;
+    if (colorless) {
+      toast.show(t("stock90.draftNoColor", { name: colorless.name }), undefined, "keep");
+      return;
+    }
+    // #5318: a draft behind the job is brought to it first — the person looks and sends again (spec 90 §3.9)
+    if (stale) {
+      // never over what the job needs now: with edits — save and recount first; without — recounted here, the person looks again
+      if (dirty) {
+        toast.show(t("stock90.saveRecount"), undefined, "keep");
+        return;
+      }
+      if (recount()) return;
+    }
     sending.current = true;
-    if (dirty || isNew) store.savePurchaseOrder(o);
-    if (!store.sendPurchaseOrder(o.id)) {
+    if (dirty || isNew) store.savePurchaseOrder(o, basket);
+    const sent = store.sendPurchaseOrder(o.id);
+    if (!sent) {
       sending.current = false;
       return;
     }
     setTouched(false);
     toast.show(t("po.sent", { name: sup?.name ?? "" }));
-    // the snapshot is the supplier's now (a re-send after a change of supplier — review SUP2-б №3)
+    // the paper is of what went, not of the form (#5318): a line that came from another phone is in it, the supplier's snapshot is his now
     const html = poHtml(
       db,
-      { ...o, status: "sent", revision: found.revision + 1, sentAt: new Date().toISOString(), supplierName: sup?.name, supplierPhone: sup?.phone, supplierEmail: sup?.email, supplierAddress: sup?.address },
+      sent,
       companyForPortal(db, store.companyName ?? APP_NAME),
       { lang: "en", prices: costs },
     );
@@ -211,17 +387,40 @@ export default function PurchaseOrderScreen() {
   const cancel = () => {
     store.cancelPurchaseOrder(o.id);
     setAskCancel(false);
+    // not read yet: the cancel went to the card — the order stays on the screen
+    if (unread) {
+      toast.show(t("stock90.unread"));
+      return;
+    }
     toast.show(t("po.cancelled"));
     done();
   };
-  const saveReceive = () => {
+  // #5318: what is typed is this delivery (added to what came before); «Всего получено» — the total, to set right an earlier marking
+  const totalsOf = (typed: Record<string, string>) => Object.entries(typed).map(([lid, q]) => {
+    const before = found.lines.find((l) => l.id === lid)?.receivedQty ?? "0";
+    return { id: lid, received: recvTotal ? q || "0" : sumQty([before, q || "0"]) };
+  });
+  const saveReceive = async () => {
     if (!receiving) return;
-    const undo = store.receivePurchaseOrder(o.id, Object.entries(receiving).map(([lid, received]) => ({ id: lid, received: received || "0" })));
+    const totals = totalsOf(receiving);
+    // more than ordered is taken, but said first
+    const over = totals.flatMap((x) => {
+      const l = found.lines.find((y) => y.id === x.id);
+      return l && Number(x.received) > Number(l.qty) && Number(x.received) > Number(l.receivedQty) ? [t("stock90.overLine", { name: l.name, got: x.received, qty: `${l.qty} ${l.unit}` })] : [];
+    });
+    if (over.length && (await ask({ title: t("stock90.overTitle"), text: over.join("\n"), actions: [{ key: "ok", label: t("stock90.overOk"), tone: "primary", testID: "po-recv-over-ok" }, { key: "back", label: t("common.cancel"), tone: "cancel", testID: "po-recv-over-back" }], testID: "po-recv-over" })) !== "ok") return;
+    const undo = store.receivePurchaseOrder(o.id, totals);
     setReceiving(null);
+    if (unread) {
+      toast.show(t("stock90.unread"));
+      return;
+    }
     toast.show(store.online ? t("po.receivedToast") : t("offline.queued"), undo);
   };
   const canRecv = canReceive(role) && ["sent", "partially_received", "received"].includes(found.status);
-  const startReceive = () => setReceiving(Object.fromEntries(found.lines.map((l) => [l.id, l.receivedQty === "0" ? "" : l.receivedQty])));
+  const someCame = found.lines.some((l) => Number(l.receivedQty) > 0);
+  const fieldsOf = (total: boolean) => Object.fromEntries(found.lines.map((l) => [l.id, total && l.receivedQty !== "0" ? l.receivedQty : ""]));
+  const startReceive = () => { setRecvTotal(false); setReceiving(fieldsOf(false)); };
   // DS §7.5 (#3065): at most one main + one second button under the order; the rest — «⋯» in the header.
   const canCancel = office && ["draft", "sent", "partially_received"].includes(found.status);
   // design + crm review (#3065): a sent order without changes — the next step «Отметить получение» is the one main; «Отправить снова»
@@ -239,14 +438,17 @@ export default function PurchaseOrderScreen() {
   ) : undefined;
 
   return (
-    <Screen form title={title} back={guard.back} right={more} subtitle={[supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
+    <Screen form title={title} help={help} back={guard.back} right={more} subtitle={plainDraft ? undefined : [supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
       <Card>
-        <RowView style={{ justifyContent: "space-between" }}>
-          <View testID="po-status">
-            <StatusChip status={PO_TONE[found.status]} draft={PO_DRAFT[found.status]} label={t(`po.status.${found.status}` as DictKey)} />
-          </View>
-          {found.lines.length && found.status !== "draft" ? <T v="caption" tone="mut">{t("po.receivedOf", { done: receivedCount(found), n: found.lines.length })}</T> : null}
-        </RowView>
+        {plainDraft ? null : (
+          <RowView style={{ justifyContent: "space-between" }}>
+            <View testID="po-status">
+              <StatusChip status={PO_TONE[found.status]} draft={PO_DRAFT[found.status]} label={t(`po.status.${found.status}` as DictKey)} />
+            </View>
+            {found.lines.length && found.status !== "draft" ? <T v="caption" tone="mut">{t("po.receivedOf", { done: receivedCount(found), n: found.lines.length })}</T> : null}
+          </RowView>
+        )}
+        {plainDraft ? <View testID="po-number-later"><T v="caption" tone="mut">{t("stock90.numberLater")}</T></View> : null}
         {edit ? (
           <View testID="po-supplier">
             <ListRow title={supName ?? t("po.noSupplier")} subtitle={t("po.supplier")} onPress={() => setPickSup(true)} />
@@ -258,7 +460,7 @@ export default function PurchaseOrderScreen() {
         {edit ? (
           <>
             <ChoiceChips value={o.fulfillment} onChange={(k) => set({ fulfillment: k })} items={(["delivery", "pickup"] as const).map((k) => ({ key: k, label: t(`po.fulfillment.${k}`) }))} />
-            {o.fulfillment === "delivery" ? <TextField type="street" value={o.deliverTo ?? ""} onChangeText={(v) => set({ deliverTo: v })} placeholder={t("po.deliverTo")} /> : null}
+            {o.fulfillment === "delivery" ? <TextField type="street" multiline value={o.deliverTo ?? ""} onChangeText={(v) => set({ deliverTo: v })} placeholder={t("po.deliverTo")} /> : null}
             <TextField type="date" value={dateText} onChangeText={(v) => { setDateText(v); set({ neededOn: isoDate(v) }); }} placeholder={t("po.neededOn")} />
             {dateBad ? <StatusNote tone="bad">{t("po.neededOn")}</StatusNote> : null}
             <TextField type="note" value={o.note ?? ""} onChangeText={(v) => set({ note: v })} placeholder={t("po.note")} multiline />
@@ -274,6 +476,10 @@ export default function PurchaseOrderScreen() {
         )}
       </Card>
 
+      {gone ? <Banner tone="warn" testID="po-gone" title={goneWords} hint={t("stock90.goneHint")} action={{ label: t("stock90.openOrder"), onPress: openAsItIs }} /> : null}
+
+      {unread ? <Banner tone="warn" testID="po-unread" title={t("stock90.unreadTitle")} hint={t("stock90.unreadHint")} action={{ label: t("stock90.openCards"), onPress: () => router.push("/triage") }} /> : null}
+
       <Card>
         <T v="heading">{t("po.lines")}</T>
         {/* #4900 / #4985 (rule 33): a line without a price is not in the total — said here, with the way out */}
@@ -286,14 +492,38 @@ export default function PurchaseOrderScreen() {
             action={noCostAction}
           />
         ) : null}
-        {o.lines.map((l, i) => (
-          <View key={l.id} style={{ gap: space[1] }} testID={`po-line-${i}`}>
-            {i > 0 ? <Divider /> : null}
-            <RowView>
+        {stale ? (
+          <Banner tone="warn" testID="po-recount" title={t(dirty ? "stock90.saveRecount" : "stock90.stale")} hint={t("stock90.staleHint")} action={dirty ? { label: t("stock90.saveRecountDo"), onPress: saveAndRecount } : { label: t("stock90.recount"), onPress: () => void recount() }} />
+        ) : null}
+        {draftOfJob && job && block === "not_chosen" ? <OrderHold job={job} testID="po-hold" said={!!hold && edit} /> : draftOfJob && block ? (
+          <Banner tone="warn" testID="po-need-unknown" title={t(block === "job_closed" ? "stock90.closed" : "stock90.unknown")} hint={t(block === "job_closed" ? "stock90.closedHint" : "stock90.unknownHint")} action={toSource} />
+        ) : null}
+        {draftOfJob && plan.spare.some((x) => x.orderId === o.id) ? (
+          <Banner tone="info" testID="po-spare" title={t("stock90.spare")} hint={t("stock90.spareHintHere")} action={{ label: t("po.cancel"), onPress: () => setAskCancel(true) }} />
+        ) : null}
+        {draftOfJob && plan.unreadable.length ? (
+          <Banner tone="warn" testID="po-unreadable" title={t("stock90.unreadable", { name: plan.unreadable.join(", ") })} hint={t("stock90.unreadableHint")} action={toSource} dismiss={job?.estimateId ? { label: t("stock90.openJob"), onPress: () => router.push(`/job/${job.id}`) } : undefined} />
+        ) : null}
+        {job && twoNumbers.length ? (
+          <Banner tone="warn" testID="po-two" title={t("stock90.twoN", { n: twoNumbers.length })} hint={t("stock90.twoNHint")} action={{ label: t("stock90.openMaterials"), onPress: () => router.push(`/job/plan?jobId=${job.id}`) }} />
+        ) : null}
+        {waits.length ? (
+          <Banner tone="warn" testID="po-waits" title={t("stock90.waits", { n: waits.length })} hint={t("stock90.checkHint")} action={{ label: t("stock90.answer"), onPress: () => openMaterial(waits[0]!.key) }} />
+        ) : null}
+        {found.status === "draft" && !isNew && !o.lines.length ? (
+            <Banner tone="info" testID="po-empty" title={t("stock90.emptyDraft")} hint={t(job ? "stock90.emptyDraftHint" : "po.needLines")} action={job ? { label: t("stock90.openMaterials"), onPress: () => router.push(`/job/plan?jobId=${job.id}`) } : undefined} />
+          ) : null}
+        {o.lines.map((l, i) => {
+          const row = draftOfJob ? rowOfLine(db, plan.rows, l) : undefined;
+          const behind = draftOfJob ? plan.behind.find((x) => x.orderId === o.id && x.lineId === l.id) : undefined;
+          const away = draftOfJob ? plan.elsewhere.find((x) => x.orderId === o.id && x.lineId === l.id) : undefined;
+          const color = edit ? needsColor(l) : undefined;
+          const overRow = plan && found.status !== "draft" && found.status !== "cancelled" ? rowOfLine(db, plan.rows, l) : undefined;
+          const words = (
               <View style={{ flex: 1 }}>
-                <T v="body" numberOfLines={2}>{l.name}</T>
+                <T v="body">{l.name}</T>
                 <T v="caption" tone="mut">
-                  {[l.supplierSku, l.note, l.checkPack ? t("po.checkPack") : "", costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
+                  {[l.supplierSku, shownNote(l.note), costs && l.costCents !== undefined ? `${money(l.costCents)} / ${l.unit} · ${money(orderCostCents([{ qty: l.qty, costCents: l.costCents }]))}` : ""].filter(Boolean).join(" · ")}
                 </T>
                 {unpricedLines.includes(l) ? (
                   <View testID={`po-line-${i}-no-cost`} style={{ alignSelf: "flex-start" }}>
@@ -301,25 +531,78 @@ export default function PurchaseOrderScreen() {
                   </View>
                 ) : null}
               </View>
-              {edit ? (
-                <>
-                  <View style={{ width: component.qtyFieldW }} testID={`po-qty-${i}`}>
-                    <QtyField qty={l.qty} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={qtys.on(l.id)} place={form.field(`qty-${l.id}`)} onChange={(q) => setLine(l.id, { qty: q })} />
-                  </View>
-                  <T v="caption" tone="mut">{l.unit}</T>
-                  <IconButton
-                    icon="trash"
-                    label={t("po.removeLine")}
-                    onPress={() => removeLine(l)}
-                  />
-                </>
-              ) : (
-                <T v="body" tabular>{`${found.status === "draft" || found.status === "cancelled" ? "" : `${found.lines.find((x) => x.id === l.id)?.receivedQty ?? l.receivedQty} / `}${l.qty} ${l.unit}`}</T>
-              )}
-            </RowView>
+          );
+          const openable = row ? (
+            // spec 90 §3.1: the name opens the material's window
+            <Press testID={`po-line-${i}-open`} accessibilityRole="button" accessibilityLabel={l.name} onPress={() => openMaterial(row.key)} containerStyle={{ flex: 1, minWidth: 0 }}>
+              <RowView>
+                {words}
+                <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+              </RowView>
+            </Press>
+          ) : words;
+          const controls = edit ? (
+            <>
+              <View style={{ width: component.qtyFieldW }} testID={`po-qty-${i}`}>
+                <QtyField qty={l.qty} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={qtys.on(l.id)} place={form.field(`qty-${l.id}`)} onChange={(q) => setLine(l.id, { qty: q })} />
+              </View>
+              <T v="caption" tone="mut">{l.unit}</T>
+              <IconButton icon="trash" label={t("po.removeLine")} onPress={() => removeLine(l)} />
+            </>
+          ) : (
+            <T v="body" tabular>{`${found.status === "draft" || found.status === "cancelled" ? "" : `${found.lines.find((x) => x.id === l.id)?.receivedQty ?? l.receivedQty} / `}${l.qty} ${l.unit}`}</T>
+          );
+          return (
+          <View key={l.id} style={{ gap: space[1] }} testID={`po-line-${i}`}>
+            {i > 0 ? <Divider /> : null}
+            {/* a phone: the name keeps the width, the quantity and the basket under it */}
+            {device === "phone" && edit ? (
+              <>
+                <RowView>{openable}</RowView>
+                <RowView style={{ justifyContent: "flex-end" }}>{controls}</RowView>
+              </>
+            ) : (
+              <RowView>
+                {openable}
+                {controls}
+              </RowView>
+            )}
             {edit && qtys.wrong[l.id] ? <FieldError text={t("est.row.needQty")} testID={`po-qty-${i}-bad`} /> : null}
+            {color ? (
+              <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: l.name })} hint={t("stock90.draftNoColorHint")} action={{ label: t("stock90.chooseColor", { what: attrName(color.ask.attr) }), onPress: () => setColorAsk(color) }} />
+            ) : null}
+            {needNoColor(l) ? (
+              <Banner tone="warn" testID={`po-line-${i}-color`} title={t("stock90.draftNoColor", { name: l.name })} hint={t(job?.estimateId ? "stock90.noColorHint" : "stock90.noColorHintJob")} action={toSource} />
+            ) : null}
+            {behind ? (
+              // the two answers side by side: the action and the decision to keep (the banner's own two words, rule 33)
+              <Banner
+                tone="warn"
+                testID={`po-line-${i}-behind`}
+                title={behind.now === "0" ? t(row?.skipped ? "stock90.behindSkipped" : Number(row?.own) > 0 ? "stock90.behindOwn" : "stock90.behindGone") : t("stock90.behind", { qty: `${behind.now} ${behind.unit}` })}
+                action={{ label: t(behind.now === "0" ? "stock90.drop" : "stock90.update"), onPress: () => settle(l.id, "update") }}
+                dismiss={{ label: t("stock90.keepQty", { qty: `${behind.qty} ${behind.unit}` }), onPress: () => settle(l.id, "keep") }}
+              />
+            ) : null}
+            {/* #5318 (rule 33): said only where it can be set right — a pack of no known size makes the number wrong */}
+            {edit && packUnknown(l) && itemOf(l) ? (
+              <StatusNote tone="warn" testID={`po-line-${i}-pack`} action={{ label: t("stock90.setPack"), testID: `po-line-${i}-pack-action`, onPress: () => router.push(`/catalog/${l.catalogItemId}`) }}>{t("stock90.packUnknown", { unit: l.unit, itemUnit: l.itemUnit! })}</StatusNote>
+            ) : null}
+            {/* more is ordered than the job takes now: said, nothing is cancelled by itself */}
+            {overRow && rowOver(overRow) ? (
+              <StatusNote tone="warn" testID={`po-line-${i}-over`} action={toSource ? { ...toSource, testID: `po-line-${i}-over-action` } : undefined}>{t(overWords(overRow).key, overWords(overRow).vars)}</StatusNote>
+            ) : null}
+            {away?.supplierId ? (
+              <Banner tone="warn" testID={`po-line-${i}-elsewhere`} title={t("stock90.elsewhere", { name: l.name })} hint={t("stock90.elsewhereHint", { supplier: (db.suppliers ?? []).find((x) => x.id === away.supplierId)?.name ?? t("po.noSupplier") })} action={{ label: t("stock90.move"), onPress: () => settle(l.id, "move") }} />
+            ) : null}
           </View>
-        ))}
+          );
+        })}
+        {draftOfJob && notOrdered ? (
+          <ListGroup>
+            <GroupRow testID="po-not-ordered" title={t("stock90.notOrdered", { n: notOrdered })} chevron onPress={() => router.push(`/job/plan?jobId=${o.jobId}`)} />
+          </ListGroup>
+        ) : null}
         {edit ? (
           <View testID="po-add">
             <Button label={t("po.addItem")} icon="plus" variant="ghost" size="sm" onPress={() => setPickItem(true)} />
@@ -355,8 +638,8 @@ export default function PurchaseOrderScreen() {
 
       {edit && !receiveMain ? (
         <ButtonPair
-          ids={{ main: "po-send", second: "po-save" }}
-          main={{ label: found.status === "sent" ? t("po.sendAgain", { n: found.revision + 1 }) : t("po.send"), icon: "send", disabled: !o.supplierId || !o.lines.length || dateBad, onPress: send }}
+          ids={{ main: hold ? "po-choose" : "po-send", second: "po-save" }}
+          main={hold ? { label: t("po.holdChoose"), onPress: () => router.push(hold.href as Href) } : { label: found.status === "sent" ? t("po.sendAgain", { n: found.revision + 1 }) : t("po.send"), icon: "send", disabled: !o.supplierId || !o.lines.length || dateBad, onPress: send }}
           second={dirty ? { label: t("ue.save"), icon: "check", variant: "secondary", disabled: dateBad, onPress: save } : null}
         />
       ) : canRecv ? (
@@ -364,8 +647,8 @@ export default function PurchaseOrderScreen() {
           <Button label={t("po.receive")} icon="check" full onPress={startReceive} />
         </View>
       ) : null}
-      {edit && !o.supplierId ? <T v="caption" tone="mut">{t("po.needSupplier")}</T> : null}
-      {edit && !o.lines.length ? <T v="caption" tone="mut">{t("po.needLines")}</T> : null}
+      {edit && !o.supplierId && !hold ? <T v="caption" tone="mut">{t("po.needSupplier")}</T> : null}
+      {edit && isNew && !o.lines.length ? <T v="caption" tone="mut">{t("po.needLines")}</T> : null}
       <Menu
         visible={!!moreAt}
         anchor={moreAt}
@@ -404,19 +687,16 @@ export default function PurchaseOrderScreen() {
         exclude={["service", "labor", "kit"]}
         onClose={() => setPickItem(false)}
         onPick={(it) => {
-          const cost = costs ? packCost(it) : undefined;
-          set({
-            lines: [
-              ...o.lines,
-              {
-                id: uid(), position: o.lines.length, catalogItemId: it.id, name: it.name, qty: "1", unit: it.purchaseUnit?.trim() || it.unit,
-                receivedQty: "0", checkPack: !it.packSize, ...(it.packSize ? { packSize: it.packSize } : {}), ...(it.supplierSku ? { supplierSku: it.supplierSku } : {}), ...(cost !== undefined ? { costCents: cost } : {}),
-              },
-            ],
-          });
           setPickItem(false);
+          addItem(it);
         }}
       />
+      <Sheet visible={!!colorAsk} onClose={() => setColorAsk(null)} title={colorAsk ? t("stock90.chooseColor", { what: attrName(colorAsk.ask.attr) }) : ""}>
+        {colorAsk ? (
+          <ChoiceList testID="po-color" label={attrName(colorAsk.ask.attr)} value={null} onChange={pickColor} items={colorAsk.ask.values.map((v) => ({ key: v, title: v }))} />
+        ) : null}
+      </Sheet>
+      {job && plan ? <JobMaterialSheet job={job} rows={plan.rows} rowKey={material} onClose={() => setMaterial(null)} readOnly={!!block || !!db.jobMaterialsLegacy} /> : null}
       <Sheet visible={askCancel} onClose={() => setAskCancel(false)} title={t("po.cancel")}>
         <View style={{ gap: space[3] }}>
           <T v="body">{t("po.cancelAsk")}</T>
@@ -427,10 +707,20 @@ export default function PurchaseOrderScreen() {
       </Sheet>
       <Sheet visible={!!receiving} onClose={() => setReceiving(null)} title={t("po.receive")}>
         <View style={{ gap: space[3] }}>
+          {someCame ? (
+            <View testID="po-recv-mode">
+              <ChoiceChips value={recvTotal ? "total" : "this"} onChange={(k) => { setRecvTotal(k === "total"); setReceiving(fieldsOf(k === "total")); setFilled((n) => n + 1); }} items={[{ key: "this" as const, label: t("stock90.recvModeThis") }, { key: "total" as const, label: t("stock90.recvModeTotal") }]} />
+            </View>
+          ) : null}
+          <T v="caption" tone="mut">{t(recvTotal ? "stock90.recvTotalHint" : "stock90.recvThis")}</T>
           {found.lines.map((l, i) => (
             <View key={l.id} testID={`po-recv-${i}`}>
               <RowView>
-                <T v="body" style={{ flex: 1 }} numberOfLines={2}>{`${l.name} · ${l.qty} ${l.unit}`}</T>
+                <View style={{ flex: 1 }}>
+                  {/* the name whole, the numbers on a line of their own: a long name never cuts them */}
+                  <T v="body">{l.name}</T>
+                  <T v="caption" tone="mut">{[t("stock90.recvOrdered", { qty: `${l.qty} ${l.unit}` }), Number(l.receivedQty) > 0 ? t("stock90.recvGot", { qty: l.receivedQty }) : "", t("stock90.recvLeft", { qty: lineLeft(l) })].filter(Boolean).join(" · ")}</T>
+                </View>
                 <View style={{ width: component.qtyFieldW }}>
                   <QtyField key={filled} optional qty={receiving?.[l.id] ?? ""} a11yLabel={`${t("ue.qty")}: ${l.name}`} onBad={recv.on(l.id)} place={recvForm.field(`qty-${l.id}`)} onChange={(q) => setReceiving((r) => ({ ...(r ?? {}), [l.id]: q }))} />
                 </View>
@@ -439,14 +729,15 @@ export default function PurchaseOrderScreen() {
             </View>
           ))}
           <View testID="po-recv-all">
-            <Button label={t("po.receiveAll")} variant="secondary" full onPress={() => { setReceiving(Object.fromEntries(found.lines.map((l) => [l.id, l.qty]))); setFilled((n) => n + 1); }} />
+            <Button label={t("po.receiveAll")} variant="secondary" full onPress={() => { setReceiving(Object.fromEntries(found.lines.map((l) => [l.id, recvTotal ? l.qty : lineLeft(l) === "0" ? "" : lineLeft(l)]))); setFilled((n) => n + 1); }} />
           </View>
           <View testID="po-recv-save">
-            <Button label={t("po.receiveSave")} icon="check" full onPress={() => recvForm.submit(wrongQty(recv.wrong, found.lines).map((x) => ({ ...x, text: t("num.bad.qty") })), saveReceive)} />
+            <Button label={t("po.receiveSave")} icon="check" full onPress={() => recvForm.submit(wrongQty(recv.wrong, found.lines).map((x) => ({ ...x, text: t("num.bad.qty") })), () => void saveReceive())} />
           </View>
         </View>
       </Sheet>
       {guard.sheet}
+      {dialog}
     </Screen>
   );
 }

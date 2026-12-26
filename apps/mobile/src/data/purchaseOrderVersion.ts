@@ -8,7 +8,7 @@
  * Pure: test/opsPurchaseOrderRepeat.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import type { PurchaseOrder } from "./types";
+import type { DB, PurchaseOrder, PurchaseOrderLine } from "./types";
 import { PO_LINE_SNAPSHOT, poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable } from "@/features/purchaseOrders";
 
@@ -26,6 +26,16 @@ export function laterOrderOps(op: Op, behind: readonly Op[]): PoOp[] {
   return behind.filter((x): x is PoOp => isPoOp(x) && orderIdOf(x) === id);
 }
 
+/**
+ * #5318: the server refused this person's save or sending of the order (the store took it and what was built on it out of the queue): the phone
+ * still shows his version, the server has another one. Until it is read nothing made from it is written — the version says so (as
+ * estimateClient STALE_ROW); a read puts the server's.
+ */
+const UNREAD_ROW = -1;
+export const isUnreadOrder = (o: Pick<PurchaseOrder, "rowVersion"> | undefined): boolean => o?.rowVersion === UNREAD_ROW;
+export const withUnreadOrder = (d: DB, id: string): DB =>
+  d.purchaseOrders?.some((o) => o.id === id) ? { ...d, purchaseOrders: d.purchaseOrders.map((o) => (o.id === id ? { ...o, rowVersion: UNREAD_ROW } : o)) } : d;
+
 /** the version the order has right after the op (undefined — the phone did not know the version) */
 const versionAfter = (op: PoOp): number | undefined =>
   op.k === "po.save" ? op.order.rowVersion : op.rowVersion === undefined ? undefined : op.rowVersion + 1;
@@ -39,6 +49,7 @@ const same = (key: string, mine: unknown, theirs: unknown): boolean => {
   // the server writes a time its own way (+00:00, no trailing zeros)
   if (key === "sent_at") return Date.parse(String(mine)) === Date.parse(String(theirs));
   if (key === "qty") return sameQty(mine, theirs);
+  if (key === "bom_qty") return Number(mine) === Number(theirs);
   // #5318: numeric(14, 4) both ways
   if (key === "pack_size") return Number(mine) === Number(theirs);
   // the receiving statuses are po_receive's: a save never moves an order between them (t26_po_guard)
@@ -49,14 +60,17 @@ const same = (key: string, mine: unknown, theirs: unknown): boolean => {
 const notYet = (key: string, theirs: Record<string, unknown>) => !(key in theirs) && (PO_LINE_SNAPSHOT as readonly string[]).includes(key);
 const sameRow = (mine: Record<string, unknown>, theirs: Record<string, unknown>) => Object.entries(mine).every(([k, x]) => notYet(k, theirs) || same(k, x, theirs[k]));
 
+/** the line on the server is this one */
+export const poLineIsThere = (l: PurchaseOrderLine, theirs: Record<string, unknown>, orderId: string, companyId: string): boolean => sameRow(poLineToRow(l, orderId, companyId), theirs);
 /** the order's lines on the server are the ones this save writes */
 export const poLinesAreThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean =>
-  now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && sameRow(poLineToRow(l, o.id, companyId), x)));
+  now.lines.length === o.lines.length && o.lines.every((l) => now.lines.some((x) => x.id === l.id && poLineIsThere(l, x, o.id, companyId)));
 
+export const poHeaderIsThere = (o: PurchaseOrder, now: PoOnServer, companyId: string): boolean => sameRow(poToRow(o, companyId), now.row);
 /** the header and the lines on the server are the ones this save writes (the lines — only when it writes them) */
 export function poContentIsThere(op: Extract<PoOp, { k: "po.save" }>, now: PoOnServer, companyId: string): boolean {
   const o = op.order;
-  return sameRow(poToRow(o, companyId), now.row) && (!linesEditable(o) || poLinesAreThere(o, now, companyId));
+  return poHeaderIsThere(o, now, companyId) && (!linesEditable(o) || poLinesAreThere(o, now, companyId));
 }
 
 /**
