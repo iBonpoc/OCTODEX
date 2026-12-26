@@ -70,6 +70,11 @@ export function Slider({ value, min = 0, max = 100, step = 1, label, valueText, 
         accessibilityRole="adjustable"
         accessibilityLabel={label}
         accessibilityValue={{ min, max, now: value, text: valueText }}
+        // RN Web drops `accessibilityValue` (as in `arcColorPicker`)
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={valueText}
         accessibilityState={{ disabled: !!disabled }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(e) => set(onStep(value + (e.nativeEvent.actionName === "increment" ? step : -step), r))}

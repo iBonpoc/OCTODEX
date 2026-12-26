@@ -40,7 +40,9 @@ exports.run = async (h, { browser, BASE, layout, installClock }) => {
     t.expect((await said()) === was, `and the value stands: ${was} → ${await said()}`);
 
     await s.evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await frames(5);
+    // the page still glides after the finger let go
+    let at = null;
+    await until(async () => { const n = (await box()).y, ok = n === at; at = n; return ok; }, "the page has stopped");
     const c = await box(), y = c.y + c.height / 2;
     await touch("touchStart", c.x + c.width * 0.8, y);
     await touch("touchEnd");
@@ -51,7 +53,7 @@ exports.run = async (h, { browser, BASE, layout, installClock }) => {
     await until(async () => Math.abs((await said()) - 28) <= 4, "a finger that rested there too");
     await pull(c.x + c.width * 0.3, y, c.width * 0.7, 0);
     await until(async () => (await said()) === 100, "a sideways pull goes with the finger to the end");
-    t.expect(Math.abs((await box()).y - c.y) < 1, "and the page stands");
+    t.expect(Math.abs((await box()).y - c.y) < 1, `and the page stands: ${c.y} → ${(await box()).y}`);
     await t.shot("slider");
   } finally {
     await ctx.close();
