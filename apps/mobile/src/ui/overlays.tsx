@@ -398,6 +398,7 @@ export function Sheet({
   dirty,
   onSave,
   onExited,
+  onDismiss,
   onEscape,
   canClose,
   noClose,
@@ -433,6 +434,8 @@ export function Sheet({
   onSave?: () => void;
   /** the sheet has left the screen (after the way out): an owner that mounts it by data lets the data go now (`useHeldSheet`) */
   onExited?: () => void;
+  /** iOS only (#5473): the Modal is really gone — what the system shows next (camera, gallery) waits for it (`menuPick`) */
+  onDismiss?: () => void;
   /** Esc / Android «Назад» first asks the content: true — it took the key (a search to clear), the sheet stays (DS А3) */
   onEscape?: () => boolean;
   /** #4661 PR-3: no «✕» in the header — the content has its own way back (the one unsaved question's «Продолжить правку»: one action,
@@ -894,7 +897,7 @@ export function Sheet({
   const fullH = winH - insets.top - space[2];
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
   return (
-    <Modal visible={open} transparent animationType="none" onRequestClose={() => { if (leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+    <Modal visible={open} transparent animationType="none" onDismiss={onDismiss} onRequestClose={() => { if (leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       {/* a form in a sheet scrolls the sheet's own body, never the screen under it (DS §11 п.3) */}
       <ScreenScrollCtx.Provider value={null}>
       <SheetEscapeCtx.Provider value={escapeApi}>

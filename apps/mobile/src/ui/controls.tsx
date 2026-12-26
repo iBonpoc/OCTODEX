@@ -772,6 +772,7 @@ export function TextField({
   icon,
   multiline,
   rows,
+  wrap,
   onSubmit,
   autoFocus,
   selectOnFocus,
@@ -806,6 +807,9 @@ export function TextField({
   multiline?: boolean;
   /** a multi-line field: how many lines it shows empty (2 by default); it grows with the text either way */
   rows?: 1 | 2;
+  /** #5481: one value that may be long (a line's name): empty one line, it grows by words; no line breaks in it — Enter does what it
+   *  does in a one-line field (`onSubmit`, the keyboard goes), pasted breaks become a space */
+  wrap?: boolean;
   /** return key on the keyboard */
   onSubmit?: () => void;
   /** focus (and the keyboard) as soon as the field appears — a sheet opened for one value */
@@ -863,7 +867,7 @@ export function TextField({
   const { c } = useTheme();
   const { wide } = useDevice();
   const f = FIELD[type];
-  const multi = multiline ?? f.multiline ?? false;
+  const multi = wrap || (multiline ?? f.multiline ?? false);
   // #3430: the floating label — only with a label, never on the one big value of a sheet
   const isFloat = !!float && !!label && !big;
   const [focused, setFocused] = useState(false);
@@ -872,7 +876,7 @@ export function TextField({
   const [textH, setTextH] = useState(0);
   // one line empty: the text's own line height, the frame padded to the field's height (44 phone / 36 wide)
   const line = Math.round(font.size.input * font.lineHeight.body);
-  const one = multi && rows === 1;
+  const one = multi && (wrap || rows === 1);
   const minH = one ? line : multi ? h * (rows ?? 2) : h;
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const len = useRef(value.length);
@@ -1048,7 +1052,8 @@ export function TextField({
         }}
         onChangeText={(v) => {
           typed.current = true;
-          const nv = f.fmt ? f.fmt(v) : v;
+          const typedText = wrap ? v.replace(/\s*[\r\n]+\s*/g, " ") : v;
+          const nv = f.fmt ? f.fmt(typedText) : typedText;
           // text taken away: measure again from the smallest height (a textarea's scrollHeight never drops below its height)
           if (multi && nv.length < len.current) setTextH(0);
           field?.edit(nv);
@@ -1071,13 +1076,15 @@ export function TextField({
         spellCheck={f.correct ?? true}
         secureTextEntry={f.secure}
         maxLength={f.max}
-        returnKeyType={multi ? "default" : chain ? "next" : f.ret ?? (onSubmit ? "done" : "next")}
-        onSubmitEditing={onSubmit}
+        returnKeyType={multi && !wrap ? "default" : chain ? "next" : f.ret ?? (onSubmit ? "done" : "next")}
+        // a wrapping field always has a handler: without one the web's textarea would put the line break in before it blurs
+        onSubmitEditing={wrap ? onSubmit ?? (() => {}) : onSubmit}
+        {...((wrap ? { blurOnSubmit: true } : null) as object)}
         autoFocus={plan.autoFocus}
         // the phone's own select-on-focus (no round trip to the app); not the web's: it selects only a moment later, and then over a
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
-        submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
+        submitBehavior={multi && !wrap ? "newline" : chain ? "submit" : "blurAndSubmit"}
         accessibilityLabel={[requiredName(a11yLabel ?? label ?? placeholder, required, "input"), asks].filter(Boolean).join(". ")}
         {...((required ? { "aria-required": true } : null) as object)}
         aria-invalid={badFrame ? true : undefined}

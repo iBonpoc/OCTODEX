@@ -7,7 +7,7 @@
 exports.run = async (h) => {
   const p = h.page;
   const vis = (sel) => p.locator(sel).locator("visible=true").first();
-  const field = (pre) => vis(`[data-testid^="${pre}"]`).locator("input");
+  const field = (pre) => vis(`[data-testid^="${pre}"]`).locator("input, textarea"); // the line's name wraps (#5481)
   const valueIs = (pre, v, what) =>
     p
       .waitForFunction(([s, want]) => document.querySelector(`[data-testid^="${s}"] input`)?.value === want, [pre, v], { timeout: 3000 })

@@ -11,7 +11,7 @@ import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { drawSnap, moveEnd, setLength, SNAP_PHOTO_DEG, swingEnd } from "../src/modules/gutters/canvas/edit";
 import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { anchor, follow, mapHistory, nearLine, photoPoint, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, tooClose, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { anchor, follow, mapHistory, nearLine, photoPoint, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, tooClose, unitTick, waitingPlan } from "../src/modules/gutters/canvas/planSide";
 import { drawingOf, drawnNow, rowsNow } from "../src/modules/gutters/canvas/readDrawing";
 import { buildScene } from "../src/modules/gutters/canvas/scene";
 import { underlayFits, underlayFromJson, type Pt, type Underlay } from "../src/modules/gutters/canvas/underlay";
@@ -294,5 +294,23 @@ describe("over the photo", () => {
     const step = rescale(d, u, again(u, 200));
     expect(step.downspouts.length).toBe(d.downspouts.length);
     expect(commitAuto(setLength(step, "top", 1600), step, false, o).downspouts.length).toBeGreaterThan(step.downspouts.length);
+  });
+});
+
+describe("a map's bar of feet and metres on one line: the left end belongs to the unit (review of #5468)", () => {
+  const from = { ft: [100, 50] as [number, number], m: [118, 50] as [number, number] };
+  it("goes to the picked unit's tick from either of them", () => {
+    expect(unitTick(from.ft, from, "m")).toEqual(from.m);
+    expect(unitTick(from.m, from, "ft")).toEqual(from.ft);
+    expect(unitTick(from.m, from, "m")).toEqual(from.m);
+  });
+  it("put right by hand by less than half the way between the ticks: goes with the unit, the correction with it", () => {
+    expect(unitTick([105, 52], from, "m")).toEqual([123, 52]);
+    expect(unitTick([123, 52], from, "ft")).toEqual([105, 52]);
+    expect(unitTick([92, 50], from, "m")).toEqual([110, 50]);
+    expect(unitTick([105, 52], from, "ft")).toEqual([105, 52]); // the unit it is of
+  });
+  it("farther from both — put there by hand: it stays", () => {
+    for (const a of [[90, 50], [128, 50], [109, 60]] as [number, number][]) for (const u of ["ft", "m"] as const) expect(unitTick(a, from, u)).toEqual(a);
   });
 });

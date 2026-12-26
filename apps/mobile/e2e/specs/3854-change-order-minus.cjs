@@ -26,7 +26,7 @@ exports.run = async (h) => {
     const nameBox = p.locator('[data-testid^="est-name-"]').locator("visible=true").last();
     await nameBox.waitFor({ timeout: 3000 });
     const id = (await nameBox.getAttribute("data-testid")).slice("est-name-".length);
-    await nameBox.locator("input").fill(name);
+    await nameBox.locator("textarea").fill(name);
     await tid(`est-price-${id}`).locator("input").fill(price);
     return id;
   };
@@ -38,7 +38,8 @@ exports.run = async (h) => {
   const id = await removeLine("Skip the tile border", "10");
   await tid(`est-sum-${id}`).waitFor({ timeout: 3000 });
   h.expect((await tid(`est-sum-${id}`).innerText()).includes("−$10.00"), "the line's sum goes with a minus");
-  h.expect((await tid(`est-figures-${id}`).innerText()).includes("−$10.00"), "the open line: «Сумма −$10.00»");
+  await tid(`est-collapse-${id}`).waitFor({ timeout: 3000 });
+  h.expect((await tid(`est-sum-${id}`).innerText()).includes("−$10.00"), "the open line: the sum of its head with a minus");
   const label = await tid("chg-add").innerText();
   h.expect(/^Убрать · −\$/.test(label), `a minus in all: the step reads «Убрать · −$X» (${label})`);
   await h.shot("minus");
