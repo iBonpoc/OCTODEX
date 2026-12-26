@@ -68,7 +68,7 @@ import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { joinAddress } from "@/features/addressLine";
 import { ClientView } from "@/features/estimate/ClientView";
-import { useRecountHold } from "./recountHold";
+import { heldWhile, useRecountHold } from "./recountHold";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -1199,7 +1199,8 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   /** the row closes the sheet itself (ActionList); the send goes into the queue at once (rule 6) and its toast says what happened */
   const go = (how: "sms" | "email" | "copy") => {
     if (link.state !== "ready") return;
-    void send(how);
+    // #5461: the sheet is closed by now, the SMS is not open yet — no draft is counted again until the estimate is marked sent
+    void heldWhile(() => send(how));
   };
   // while the link is not ready (or could not be made) the ways are pale with the reason (ActionItem.dim)
   const why = link.state === "ready" ? undefined : t(`estSend.${link.state}` as DictKey);

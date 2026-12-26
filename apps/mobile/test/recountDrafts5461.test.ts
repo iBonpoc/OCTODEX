@@ -10,8 +10,8 @@ vi.mock("expo-clipboard", () => ({}));
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
-import { DEFAULT_HANGER_KITS, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
-import type { DB, Estimate, EstimateDoc } from "../src/data/types";
+import { computeGutterParts, DEFAULT_HANGER_KITS, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
+import type { CatalogItem, CostHistoryEntry, DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { markUndo, NO_UNDO } from "../src/data/undo";
 import { autoKey, autoRefused, rejectedOf } from "../src/data/outboxRejected";
@@ -22,13 +22,15 @@ import { holdRecount, isRecountHeld, onRecountFree } from "../src/features/recou
 import { editedEstimates, mayRecount, recountHere, recountSaid } from "../src/features/recountRule";
 import { tFor } from "../src/i18n/translate";
 import gutters from "../src/modules/gutters/module";
-import { withHangerStep } from "../src/modules/gutters/settings";
-import { toElements, type MeasurementRow } from "../src/modules/gutters/canvas/model";
+import { rulesOfVersion, withHangerStep } from "../src/modules/gutters/settings";
+import { toElements, type ElementRow, type MeasurementRow } from "../src/modules/gutters/canvas/model";
 import { fromElements } from "../src/modules/gutters/canvas/model";
 import { engineChangedFor, ofMeasurement, rulesMark, stalePriceCount } from "../src/modules/gutters/estimateLink";
-import type { ModuleLine } from "../src/modules/gutters/estimate";
+import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
+import { toMeasurement } from "../src/modules/gutters/geometry";
+import { drawnNow } from "../src/modules/gutters/canvas/readDrawing";
 import { laborRows, materialRows, missingItems } from "../src/modules/gutters/prices";
-import { recountDraft } from "../src/modules/gutters/recount";
+import { keepPrices, recountAsks, recountDraft } from "../src/modules/gutters/recount";
 import { estimateFromDrawing, type EstimateStore } from "../src/modules/gutters/view/estimateInput";
 import { registerModule, type ModuleEstimateStore } from "../src/modules/registry";
 
@@ -39,18 +41,18 @@ const list = () => missingItems("11111111-1111-4111-8111-111111111111", [...mate
 const seed = makeSeed();
 const P = seed.properties[0]!;
 const row = (id: string, x: Partial<MeasurementRow> = {}): MeasurementRow => ({ id, label: null, status: "ready", propertyId: P.id, leadId: null, ...x });
-const drawn = (mid: string, ft: number) =>
+const drawn = (mid: string, ft: number, attrs: object = {}) =>
   toElements(fromElements([
-    { id: `${mid}-r`, measurementId: mid, kind: "run", geom: { a: [0, 0], b: [ft * 12, 0] }, attrs: { story: 1 } },
+    { id: `${mid}-r`, measurementId: mid, kind: "run", geom: { a: [0, 0], b: [ft * 12, 0] }, attrs: { story: 1, ...attrs } },
     { id: `${mid}-d`, measurementId: mid, kind: "downspout", geom: { runId: `${mid}-r`, atIn: 60 }, attrs: {} },
   ] as never) as never, mid);
 type Saved = Parameters<ModuleEstimateStore["saveEstimate"]>[0];
 /** a store that applies what it is told; `saves` and `ops` — what would go to the queue */
-const make = (ms: MeasurementRow[], fts: number[], settings: object = {}) => {
+const make = (ms: MeasurementRow[], fts: number[], settings: object = {}, attrs: object = {}) => {
   let db = {
     ...seed, estimates: [], catalog: list(),
     company: { ...seed.company!, modules: { gutters: { enabled: true, plan: "paid", paidUntil: "2099-01-01T00:00:00Z", trialEndsAt: "2099-01-01T00:00:00Z", settings, rowVersion: 1 } } },
-    moduleData: { gutters: { measurements: ms, elements: ms.flatMap((m, i) => drawn(m.id, fts[i]!)) } },
+    moduleData: { gutters: { measurements: ms, elements: ms.flatMap((m, i) => drawn(m.id, fts[i]!, attrs)) } },
   } as unknown as DB;
   const saves: Saved[] = [], ops: string[] = [];
   const store: EstimateStore = {
@@ -287,20 +289,69 @@ describe("a cost typed by hand stays (К1 review №2)", () => {
       expect(lineCost(h, b!.id), how).toBe(3000);
     }
   });
-  it("a line of an older build (no mark): the sum the item cost before, by the history on the phone — the list's; no history, another sum — the person's; none — filled", () => {
-    for (const [cost, history, want] of [[1234, true, 2000], [1234, false, 1234], [777, true, 777], [undefined, false, 2000]] as const) {
-      const h = make([row("m1")], [40]);
-      const a = h.lines().find((l) => l.group === "material" && !l.source!.key.includes("ds_strap_made"))!;
-      set(h, (l) => {
-        const { listed: _l, ...source } = l.source!;
-        const { unitCostCents: _c, ...rest } = l;
-        return { ...rest, ...(cost === undefined ? {} : { unitCostCents: cost }), source } as CustomLine;
-      });
+  /** what was read of the server's history of every item */
+  const read = (rows: CostHistoryEntry[] = []) => ({ rows, read: () => true });
+  const was = (id: string, costCents = 1234): CostHistoryEntry => ({ id: "h", itemId: id, costCents, vendorTaxBps: 0, source: "manual", at: "2026-12-01T00:00:00Z" });
+  /** a line as an older build wrote it: no mark whose its cost is */
+  const legacy = (cost: number | undefined) => {
+    const h = make([row("m1")], [40]);
+    const a = h.lines().find((l) => l.group === "material" && !l.source!.key.includes("ds_strap_made"))!;
+    set(h, (l) => {
+      if (l.id !== a.id) return l as CustomLine;
+      const { listed: _l, ...source } = l.source!;
+      const { unitCostCents: _c, ...rest } = l;
+      return { ...rest, ...(cost === undefined ? {} : { unitCostCents: cost }), source } as CustomLine;
+    });
+    return { h, a, now: () => h.lines().find((l) => l.id === a.id)! };
+  };
+  it("a line of an older build, the history read: the sum the item cost before — the list's; another — the person's, the price moves; none — filled", () => {
+    for (const how of ["price", "rule"] as const)
+      for (const [cost, rows, want] of [[1234, true, 2000], [1234, false, 1234], [777, true, 777], [undefined, false, 2000]] as const) {
+        const { h, a, now } = legacy(cost);
+        if (how === "rule") h.age();
+        dearer(h);
+        recountDraft(h.store, none, read(rows ? [was(a.catalogItemId!)] : []));
+        expect([now().unitPriceCents, now().unitCostCents], JSON.stringify([how, cost, rows])).toEqual([2000, want]);
+      }
+  });
+  it("the history is not read: that line keeps the price AND the cost, the others are counted; read the next time — both move (К1 second review В)", () => {
+    for (const how of ["price", "rule"] as const) {
+      const { h, a, now } = legacy(1234);
+      if (how === "rule") h.age();
       dearer(h);
-      if (history) h.change((d) => ({ ...d, costHistory: [{ id: "h", itemId: a.catalogItemId!, costCents: 1234, vendorTaxBps: 0, source: "manual", at: "2026-12-01T00:00:00Z" }] }));
-      recountDraft(h.store, none);
-      expect(lineCost(h, a.id), JSON.stringify([cost, history])).toBe(want);
+      expect(recountAsks(h.store.db), how).toEqual([a.catalogItemId]);
+      expect(recountDraft(h.store, none), how).toHaveLength(1);
+      expect([now().unitPriceCents, now().unitCostCents], how).toEqual([1234, 1234]);
+      for (const l of h.lines().filter((x) => x.group === "material" && x.id !== a.id && !x.source!.key.includes("ds_strap_made"))) expect([l.unitPriceCents, l.unitCostCents], l.name).toEqual([2000, 2000]);
+      // no answer again: nothing written, nothing in the queue
+      h.saves.length = h.ops.length = 0;
+      expect(recountDraft(h.store, none), how).toEqual([]);
+      expect(h.saves.length + h.ops.length, how).toBe(0);
+      expect(recountDraft(h.store, none, read([was(a.catalogItemId!)])), how).toHaveLength(1);
+      expect([now().unitPriceCents, now().unitCostCents, now().source!.listed], how).toEqual([2000, 2000, true]);
+      expect(recountAsks(h.store.db), how).toEqual([]);
+      expect(recountDraft(h.store, none, read()), how).toEqual([]);
     }
+  });
+  it("the price in the list is typed and only the cost moved: not read — the old one stays, read — the cost follows, the total does not move", () => {
+    const { h, a, now } = legacy(1234);
+    h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === a.catalogItemId ? { ...c, costCents: 2000, markupBps: undefined, priceFromCost: false } : c)) }));
+    const it = h.store.db.catalog.find((c) => c.id === a.catalogItemId)!;
+    if (catalogUnitPrice(it) !== 1234) h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === it.id ? { ...c, kind: "service", priceCents: 1234 } : c)) }));
+    expect(catalogUnitPrice(h.store.db.catalog.find((c) => c.id === it.id)!)).toBe(1234);
+    recountDraft(h.store, none);
+    expect(now().unitCostCents).toBe(1234);
+    const [x] = recountDraft(h.store, none, read([was(a.catalogItemId!)]));
+    expect(x!.cents!.was).toBe(x!.cents!.now);
+    expect([now().unitPriceCents, now().unitCostCents]).toEqual([1234, 2000]);
+    expect(recountDraft(h.store, none, read())).toEqual([]);
+  });
+  it("asked only for drafts of this phone's own measurements, never for a sent one or a marked line", () => {
+    const { h } = legacy(777);
+    expect(recountAsks(h.store.db)).toHaveLength(1);
+    h.edit((e) => ({ ...e, status: "sent" }));
+    expect(recountAsks(h.store.db)).toEqual([]);
+    expect(recountAsks(make([row("m1")], [40]).store.db)).toEqual([]);
   });
 });
 
@@ -398,5 +449,145 @@ describe("who, where and what is said (recountRule)", () => {
     expect(autoRefused(save({}), "other")).toBeNull();
     expect(autoRefused(save({ auto: true }), "other")).toBe(autoKey("e1", { versionId: "v", rowVersion: 1 }));
     expect(autoKey("e1", { versionId: "v", rowVersion: 2 })).not.toBe(autoKey("e1", { versionId: "v", rowVersion: 1 }));
+  });
+});
+
+describe("the old system off: three works by the foot became one service (К1 second review А)", () => {
+  const rate = (id: string, work: string, priceCents: number) => ({ id, companyId: "c", kind: "labor", name: id, unit: "ft", priceCents, attributes: { work } }) as unknown as CatalogItem;
+  const SERVICE = "system_removal";
+  /** the drafts as version 17 wrote them, the service in the price list with no price of its own (as `missingItems` makes it) */
+  const before18 = (ms: MeasurementRow[], fts: number[], stories: number[] = []) => {
+    const h = make(ms, fts, {}, { tearOff: true, tearOffGuard: true });
+    h.change((d) => {
+      const catalog = [...d.catalog.map((c) => (c.attributes?.work === SERVICE ? { ...c, priceCents: 0, placeholder: true } : c)), rate("tear", "tearoff", 200), rate("tds", "tearoff_ds", 150), rate("guard", "guard_remove", 100)];
+      const g = d.moduleData!.gutters as { measurements: MeasurementRow[]; elements: ElementRow[] };
+      const elements = g.elements.map((x) => (x.kind === "run" && stories.length ? { ...x, attrs: { ...x.attrs, story: stories[ms.findIndex((m) => m.id === x.measurementId)] } } : x)) as ElementRow[];
+      const all = ms.map((m) => ({ m, lines: linesFromParts(computeGutterParts(toMeasurement(drawnNow(m, elements.filter((x) => x.measurementId === m.id))), rulesOfVersion({}, "17")).parts, catalog, name, () => `v17-${m.id}-${++n}`, "rev17", m.id, "2026-12-20T00:00:00Z", "17") }));
+      const estimates = d.estimates.map((e) => {
+        const doc = { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o,
+          sections: o.sections?.map((s) => { const of = all.find((x) => s.id === `gutters:${x.m.id}`); return of ? { ...s, rules: undefined, keys: of.lines.map((l) => l.source!.key) } : s; }),
+          lines: all.flatMap((x) => x.lines.map((l) => ({ ...l, sectionId: `gutters:${x.m.id}` }))) as CustomLine[] })) } as EstimateDoc;
+        return { ...e, doc, ...summarize(doc) };
+      });
+      return { ...d, catalog, estimates, moduleData: { gutters: { ...g, elements } } } as DB;
+    });
+    return h;
+  };
+  let n = 0;
+  const work = (l: ModuleLine) => /work=([a-z_]+)/.exec(l.source?.key ?? "")?.[1] ?? "";
+  const off = (h: ReturnType<typeof make>) => h.lines().filter((l) => [SERVICE, "tearoff", "tearoff_ds", "guard_remove"].includes(work(l)));
+  const rest = (h: ReturnType<typeof make>) => h.lines().filter((l) => !off(h).includes(l));
+  const sum = (ls: ModuleLine[]) => ls.reduce((a, l) => a + Math.round(l.unitPriceCents * Number(l.quantity)), 0);
+  const quiet = (h: ReturnType<typeof make>, what = "") => {
+    const saves = h.saves.length, ops = h.ops.length, was = JSON.stringify(h.est().doc);
+    for (let i = 0; i < 4; i++) expect(recountDraft(h.store, none), what).toEqual([]);
+    expect([h.saves.length, h.ops.length], what).toEqual([saves, ops]);
+    expect(JSON.stringify(h.est().doc), what).toBe(was);
+  };
+  const price = (h: ReturnType<typeof make>, cents: number) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.work === SERVICE ? { ...c, priceCents: cents, placeholder: false } : c)) }));
+
+  it("the service has no price: the lines by the foot stay as they were, in their place, the rest is counted anew; again — nothing", () => {
+    const h = before18([row("m1")], [100]);
+    const old = off(h), places = h.lines().map((l) => l.id);
+    expect(old.map((l) => [work(l), l.quantity, l.unitPriceCents])).toEqual(expect.arrayContaining([["tearoff", "100", 200], ["guard_remove", "100", 100]]));
+    // the rest was counted otherwise by the older version
+    h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => ((l as ModuleLine).source?.section === "gutter" ? ({ ...l, quantity: "90", source: { ...l.source, qty: "90" } } as CustomLine) : l)) })) }; return { ...e, doc, ...summarize(doc) }; });
+    const was = sum(rest(h)), total = h.est().totalCents;
+    expect(recountDraft(h.store, none)).toHaveLength(1);
+    expect(off(h)).toEqual(old);
+    expect(h.lines().map((l) => l.id).filter((id) => places.includes(id))).toEqual(places);
+    expect(h.est().totalCents - total).toBe(sum(rest(h)) - was);
+    expect(sum(rest(h)) - was).toBe(12340);
+    for (const l of rest(h)) expect(l.source!.engineVersion, l.name).toBe(GUTTER_PARTS_VERSION);
+    quiet(h);
+  });
+  it("a price is typed into the list: one line of the service, the lines by the foot go; again — nothing", () => {
+    const h = before18([row("m1")], [100]);
+    recountDraft(h.store, none);
+    price(h, 45000);
+    expect(recountDraft(h.store, none)).toHaveLength(1);
+    expect(off(h).map((l) => [work(l), l.quantity, l.unitPriceCents])).toEqual([[SERVICE, "1", 45000]]);
+    quiet(h);
+  });
+  it("priced from the start: one line at once", () => {
+    const h = before18([row("m1")], [100]);
+    price(h, 45000);
+    recountDraft(h.store, none);
+    expect(off(h).map((l) => [work(l), l.unitPriceCents])).toEqual([[SERVICE, 45000]]);
+    quiet(h);
+  });
+  it("a price typed by hand into a line by the foot: never lost, and never billed beside the service", () => {
+    for (const listed of [0, 45000]) {
+      const h = before18([row("m1")], [100]);
+      if (listed) price(h, listed);
+      const guard = off(h).find((l) => work(l) === "guard_remove")!;
+      h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.id === guard.id ? { ...l, unitPriceCents: 175 } : l)) })) }; return { ...e, doc, ...summarize(doc) }; });
+      const old = off(h), was = sum(old);
+      recountDraft(h.store, none);
+      expect(off(h), String(listed)).toEqual(old);
+      expect(sum(off(h))).toBe(was);
+      quiet(h, String(listed));
+    }
+  });
+  it("two measurements: neither's sum falls; one service with a price and the other without — both wait", () => {
+    for (const stories of [[1, 1], [1, 2]]) {
+      const h = before18([row("m1"), row("m2")], [100, 30], stories);
+      if (stories[1] === 2) h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.work === SERVICE && c.attributes.story === "1" ? { ...c, priceCents: 30000, placeholder: false } : c)) }));
+      const old = off(h), total = h.est().totalCents, was = sum(rest(h));
+      expect(new Set(old.map((l) => l.source!.measurementId)).size).toBe(2);
+      recountDraft(h.store, none);
+      expect(off(h)).toEqual(old);
+      expect(h.est().totalCents - total).toBe(sum(rest(h)) - was);
+      quiet(h, String(stories));
+      price(h, 45000);
+      expect(recountDraft(h.store, none)).toHaveLength(1);
+      expect(new Set(off(h).map(work))).toEqual(new Set([SERVICE]));
+      quiet(h, `${stories} priced`);
+    }
+  });
+  it("the service is one line of the option, written by one of its measurements: the lines by the foot of the others wait with it", () => {
+    const h = before18([row("m1"), row("m2")], [100, 30]);
+    const before = h.est().doc!, old = off(h);
+    const service: ModuleLine = { ...old[0]!, id: "service", unitPriceCents: 0, quantity: "1", unit: "ea", source: { ...old[0]!.source!, key: "ea|work=system_removal|story=1", priceCents: 0, noPrice: true, measurementId: "m1" } };
+    const after = { ...before, options: before.options.map((o) => ({ ...o, lines: [...o.lines.filter((l) => !old.some((x) => x.id === l.id)), service] })) } as EstimateDoc;
+    expect((keepPrices(before, after).options[0]!.lines as ModuleLine[]).map((l) => l.id)).toEqual(h.lines().map((l) => l.id));
+    const priced = { ...after, options: after.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.id === "service" ? { ...l, unitPriceCents: 45000 } : l)) })) } as EstimateDoc;
+    expect(keepPrices(before, priced)).toEqual(priced);
+  });
+  it("a line by the foot with no price either: the service comes and says «нет цены», as any new part", () => {
+    const h = before18([row("m1")], [100]);
+    h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => (off(h).some((x) => x.id === l.id) ? ({ ...l, unitPriceCents: 0, source: { ...l.source, priceCents: 0, noPrice: true } } as CustomLine) : l)) })) }; return { ...e, doc, ...summarize(doc) }; });
+    recountDraft(h.store, none);
+    expect(off(h).map((l) => [work(l), l.unitPriceCents, l.source!.noPrice])).toEqual([[SERVICE, 0, true]]);
+    quiet(h);
+  });
+  it("any other part: a line with a price is not replaced by one without — until it has a price", () => {
+    const h = make([row("m1")], [40]);
+    const caps = h.lines().find((l) => l.source!.key.includes("end_cap"))!;
+    const was = "ea|part=end_cap_old";
+    h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((s) => ({ ...s, rules: undefined, keys: (s as { keys?: string[] }).keys?.map((k) => (k === caps.source!.key ? was : k)) })) as never, lines: o.lines.map((l) => ({ ...l, source: { ...(l as ModuleLine).source!, engineVersion: "17", ...(l.id === caps.id ? { key: was } : {}) } }) as CustomLine) })) } }));
+    const it = h.store.db.catalog.find((c) => c.id === caps.catalogItemId)!;
+    h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === it.id ? { ...c, priceCents: 0, costCents: undefined, placeholder: true } : c)) }));
+    const total = h.est().totalCents;
+    recountDraft(h.store, none);
+    expect(h.est().totalCents).toBe(total);
+    expect(h.lines().filter((l) => l.source!.key.includes("end_cap")).map((l) => [l.source!.key, l.unitPriceCents])).toEqual([[was, 1234]]);
+    quiet(h);
+    h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === it.id ? it : c)) }));
+    recountDraft(h.store, none);
+    expect(h.lines().filter((l) => l.source!.key.includes("end_cap")).map((l) => l.source!.key)).toEqual([caps.source!.key]);
+    quiet(h);
+  });
+  it("nothing to save — nothing to the queue: 4 arrivals at a draft counted otherwise whose document stays the same — 0 operations (Б)", () => {
+    const h = before18([row("m1"), row("m2")], [100, 30]);
+    const seen: string[] = [];
+    const store = { ...h.store, get db() { return h.store.db; }, moduleOp: ((k, c) => (seen.push(c.kind), h.store.moduleOp(k, c))) as EstimateStore["moduleOp"], saveEstimate: ((x) => (seen.push("save"), h.store.saveEstimate(x))) as EstimateStore["saveEstimate"] };
+    expect(recountDraft(store, none)).toHaveLength(1);
+    // the revision of each measurement goes before the estimate that is counted from it
+    expect(seen).toEqual(["revision.add", "revision.add", "save"]);
+    h.saves.length = h.ops.length = 0;
+    expect(engineChangedFor(h.est(), "m1", undefined, h.store.db)).toBe(true);
+    for (let i = 0; i < 4; i++) recountDraft(h.store, none);
+    expect([h.ops, h.saves]).toEqual([[], []]);
   });
 });

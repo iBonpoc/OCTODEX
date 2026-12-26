@@ -3,15 +3,16 @@
  * question. Asked once at every arrival on a screen: after the company's data was read (cloud), and again when an editor has closed. Nothing on screen; a short
  * toast only when the total changed.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useAuth } from "@/cloud/auth";
 import { flushAllWriters } from "@/data/persist";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { recountDrafts } from "@/modules/registry";
+import { recountAsks, recountDrafts } from "@/modules/registry";
 import { useToast } from "@/ui/overlays";
 import { draftsKey, isEditorOpen, onDraftsWritten, readDrafts } from "./estimateDraft";
+import { costMemory } from "./recountCosts";
 import { isRecountHeld, onRecountFree } from "./recountHold";
 import { editedEstimates, mayRecount, recountHere, recountSaid } from "./recountRule";
 
@@ -36,18 +37,24 @@ export function RecountDrafts() {
   }, []);
   const latest = useRef({ store, toast, t, money, moneyWhole });
   latest.current = { store, toast, t, money, moneyWhole };
+  // what was read of the items' cost history, of this company
+  const costs = useMemo(() => ({ key, of: costMemory() }), [key]);
   useEffect(() => {
     if (!may || !key) return;
     let on = true;
     // a step later: what the screen itself writes on arrival (the estimate after «Готово» on the drawing) is in the store by then
-    const id = setTimeout(() => {
+    const id = setTimeout(async () => {
+      const s = latest.current.store;
+      if (!mayRecount(s)) return;
+      const known = await costs.of(s.db.catalog, recountAsks(s.db), s.readCostHistory);
+      if (!on) return;
       // the last 250 ms of an editor left just now
       flushAllWriters();
       void readDrafts(key).then((drafts) => {
         const x = latest.current;
         if (!on || !mayRecount(x.store) || isEditorOpen() || isRecountHeld()) return;
         const edited = editedEstimates(drafts);
-        const said = recountSaid(recountDrafts(x.store, (e) => edited.has(e) || x.store.recountRefused(e)), x);
+        const said = recountSaid(recountDrafts(x.store, (e) => edited.has(e) || x.store.recountRefused(e), known), x);
         if (said) x.toast.show(said);
       });
     }, AFTER_ARRIVAL_MS);
@@ -55,6 +62,6 @@ export function RecountDrafts() {
       on = false;
       clearTimeout(id);
     };
-  }, [may, key, path, closed]);
+  }, [may, key, path, closed, costs]);
   return null;
 }

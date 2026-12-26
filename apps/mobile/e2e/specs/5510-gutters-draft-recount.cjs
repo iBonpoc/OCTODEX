@@ -5,6 +5,7 @@
  * - opened again: nothing is written, nothing is said; a changed hanger's step in the settings — counted again;
  * - opened to be sent (`?send=1`) or in its editor — not under the person's hands: after he left; a price list changed on another phone while the editor
  *   is open gives no «Кто-то изменил…» at «Готово», the cost typed there stays, the other lines take the new prices;
+ * - the old gutter off, by the foot and with a price: not replaced by the one service while that has none; priced — one line of it;
  * - with edits of the estimate waiting on this phone, for a technician and when it was sent — nothing changes.
  */
 const line = require("../estimateLine.cjs");
@@ -146,4 +147,30 @@ exports.run = async (h) => {
   s2.db.estimates.find((e) => e.id === eid).status = "sent";
   await h.seed(KEY, s2);
   await still("sent", ref);
+
+  // the old gutter off by the foot, with a price; the one service that came instead of it has none yet: the line stays, its sum too; priced — one service
+  const work = (l, w) => new RegExp(`work=${w}(\\||$)`).test(l.source.key);
+  await age((e) => {
+    e.status = "draft";
+    const o = e.doc.options.find((x) => x.lines.some((l) => l.source && l.source.measurementId === mid)), like = o.lines.find((l) => l.source && l.source.measurementId === mid);
+    o.lines.push({ id: "e2e-tear", name: "Old gutter off", group: "labor", quantity: "40", unit: "ft", unitPriceCents: 200, ...(like.sectionId ? { sectionId: like.sectionId } : {}), source: { module: "gutters", key: "ft|story=1|work=tearoff", section: "labor", qty: "40", priceCents: 200, name: "Old gutter off", engineVersion: "17", measurementId: mid } });
+    e.totalCents += 8000;
+  });
+  const s3 = await state();
+  for (const x of s3.db.moduleData.gutters.elements) if (x.measurementId === mid && x.kind === "run") x.attrs = { ...x.attrs, tearOff: true };
+  const less = ours(s3.db.estimates.find((e) => e.id === eid)).filter((l) => l.source.engineVersion === "16").length;
+  await h.seed(KEY, s3);
+  h.expect(less > 0, "the draft is of an older version");
+  await h.go("/today");
+  await p.waitForFunction(([k, i]) => !JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.options[0].lines.some((l) => l.source && l.source.engineVersion === "16"), [KEY, eid], { timeout: 8000 });
+  const waits = ours(await est(eid));
+  h.expect(waits.filter((l) => work(l, "tearoff")).map((l) => `${l.id} ${l.quantity} ${l.unitPriceCents}`).join() === "e2e-tear 40 200", "the priced line by the foot stays as it was");
+  h.expect(!waits.some((l) => work(l, "system_removal")), "no service without a price instead of it");
+  await still("the service has no price", JSON.stringify((await est(eid)).doc));
+  const s4 = await state();
+  for (const it of s4.db.catalog) if (it.attributes && it.attributes.work === "system_removal") Object.assign(it, { priceCents: 45000, placeholder: false });
+  await h.seed(KEY, s4);
+  await h.go("/today");
+  await p.waitForFunction(([k, i]) => !JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.options[0].lines.some((l) => l.id === "e2e-tear"), [KEY, eid], { timeout: 8000 });
+  h.expect(ours(await est(eid)).filter((l) => work(l, "system_removal")).map((l) => `${l.quantity} ${l.unitPriceCents}`).join() === "1 45000", "priced: one line of the service");
 };

@@ -31,8 +31,10 @@ const deferred = <T,>(): Deferred<T> => {
   return { promise, resolve, reject };
 };
 const server = { loads: [] as Deferred<unknown>[], sends: [] as { op: { k: string } & Record<string, unknown>; d: Deferred<void> }[] };
+const history = { read: async (_c: string, _ids: string[]): Promise<unknown[]> => [] };
 vi.mock("@/cloud/repo", async (orig) => ({
   ...(await orig<object>()),
+  loadCostHistoryOf: (c: string, ids: string[]) => history.read(c, ids),
   loadCompanyDB: () => {
     const d = deferred<unknown>();
     server.loads.push(d);
@@ -235,5 +237,19 @@ describe("unit:estimateSaveFromStatusStore — #5461 the app's own save of a dra
     server.loads.splice(0).forEach((d) => d.resolve(company()));
     await settle();
     expect(valueOf(r).serverRead).toBe(true);
+  });
+  it("the cost history for a recount: the server's rows; a failure or no right to costs — null, never «no history» (К1 second review В)", async () => {
+    const r = await signedIn({ costsVisible: true });
+    const ask = () => (valueOf(r).readCostHistory as (ids: string[]) => Promise<unknown>)(["i1"]);
+    const seen: unknown[] = [];
+    history.read = async (c, ids) => (seen.push([c, ids]), [{ id: "h1" }]);
+    expect(await ask()).toEqual([{ id: "h1" }]);
+    expect(seen).toEqual([["c1", ["i1"]]]);
+    history.read = async () => Promise.reject(new Error("down"));
+    expect(await ask()).toBeNull();
+    root!.unmount();
+    const r2 = await signedIn({ costsVisible: false });
+    history.read = async () => [{ id: "h1" }];
+    expect(await (valueOf(r2).readCostHistory as (ids: string[]) => Promise<unknown>)(["i1"])).toBeNull();
   });
 });

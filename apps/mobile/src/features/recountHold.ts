@@ -24,3 +24,12 @@ export function onRecountFree(cb: () => void): () => void {
 export function useRecountHold(active: boolean) {
   useEffect(() => (active ? holdRecount() : undefined), [active]);
 }
+/** held until the work is over, however it ends: a send whose sheet has closed already still opens the SMS and marks the estimate sent */
+export async function heldWhile<T>(work: () => Promise<T>): Promise<T> {
+  const free = holdRecount();
+  try {
+    return await work();
+  } finally {
+    free();
+  }
+}

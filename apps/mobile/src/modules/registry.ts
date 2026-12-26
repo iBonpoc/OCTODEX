@@ -199,6 +199,9 @@ export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEs
 
 /** #5461: a draft a module counted again by itself; the sums only when the estimate had a total before and has one now */
 export interface Recounted { estimateId: string; cents?: { was: number; now: number } }
+/** #5461: the cost history read for a recount: the rows, and whether an item's were read at all (not read — the item's lines are not judged) */
+export interface KnownCosts { rows: readonly import("@/data/types").CostHistoryEntry[]; read: (itemId: string) => boolean }
+export const NOT_READ: KnownCosts = { rows: [], read: () => false };
 
 /** what a module's load gets: the company's live rows of one of its own tables (deleted_at is null), page by page */
 export interface ModuleRead {
@@ -324,7 +327,9 @@ export interface ModuleDef {
    * #5461: the drafts whose lines the module would count otherwise now (its rule or the company's settings changed) are counted again and saved,
    * one save each; what was typed by hand stays. `skip` — estimates not to touch (edits of them wait on this phone). Drafts only. What was written; [] — nothing.
    */
-  recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean) => Recounted[];
+  recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known?: KnownCosts) => Recounted[];
+  /** #5461: the items whose cost history `recountDraft` has to know first (a line of an older build does not say whose its cost is) */
+  recountAsks?: (db: import("@/data/types").DB) => string[];
   /**
    * S11g (docs/specs/37 §3): what this trade adds to a job's supplier order — parts bought but not on the client's
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
@@ -516,13 +521,15 @@ export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/t
 }
 
 /** #5461: the usable modules' drafts counted again. The store here is the render's: after one module has written, the next waits for the next time */
-export function recountDrafts(store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, now = Date.now()): Recounted[] {
+export function recountDrafts(store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ, now = Date.now()): Recounted[] {
   for (const d of activeModules(store.db.company, now)) {
-    const r = d.recountDraft?.(store, skip) ?? [];
+    const r = d.recountDraft?.(store, skip, known) ?? [];
     if (r.length) return r;
   }
   return [];
 }
+
+export const recountAsks = (db: import("@/data/types").DB, now = Date.now()): string[] => [...new Set(activeModules(db.company, now).flatMap((d) => d.recountAsks?.(db) ?? []))];
 
 /** #2227: the word of a variant property from the modules that know it, else the property's own name */
 export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k: import("@/i18n").DictKey) => string, now = Date.now()): string {

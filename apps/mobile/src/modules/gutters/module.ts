@@ -233,7 +233,8 @@ const gutters: ModuleDef = {
     return notes;
   },
   // #5461: a draft an older parts rule (or other settings) counted is counted again by itself
-  recountDraft: (store, skip) => (require("./recount") as typeof import("./recount")).recountDraft(store as never, skip),
+  recountDraft: (store, skip, known) => (require("./recount") as typeof import("./recount")).recountDraft(store as never, skip, known),
+  recountAsks: (db) => (require("./recount") as typeof import("./recount")).recountAsks(db),
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),
   rebuild: rebuildOp,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
