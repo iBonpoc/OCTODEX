@@ -58,7 +58,7 @@ describe("parts for a person (#1090)", () => {
     const names = parts.map((q) => partName(en, q));
     expect(names.join("|")).toMatch(/Pop Rivet/);
     expect(names.join("|")).toMatch(/Touch Up Paint/);
-    expect(names.join("|")).toMatch(/(^|\|)Coil /);
+    expect(names.join("|")).toMatch(/(^|\|)Coil\s/);
     expect(names.join("|")).toMatch(/11 7\/8″|11′ 10 (7\/8|1\/2)″|11′ 7 7\/8″|0′|11′/);
     expect(partName(tFor("ru"), parts.find((q) => q.attrs.part === "touch_up_paint")!)).toContain("Touch Up Paint") // #1800: the supplier's name, the same in Russian;
     expect(partName(tFor("es"), parts.find((q) => q.attrs.part === "touch_up_paint")!)).toContain("Pintura");

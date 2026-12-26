@@ -4,17 +4,20 @@
  */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts, lineTotal, type PartQty } from "@octo/estimating-engine";
-import type { CatalogItem, Estimate } from "../src/data/types";
+import type { CatalogItem } from "../src/data/types";
 import { tFor } from "../src/i18n/translate";
 import { registerModule, withModuleNames } from "../src/modules/registry";
 import type { ModuleDef } from "../src/modules/registry";
-import { autoItemName, renamedDoc } from "../src/modules/gutters/autoNames";
+import { autoItemName } from "../src/modules/gutters/autoNames";
 import { linesFromParts } from "../src/modules/gutters/estimate";
 import { lineDescribe } from "../src/modules/gutters/lineDescribe";
 import { moduleNamed } from "../src/modules/gutters/moduleNamed";
 import { matchAttrs, matchKey, missingItems, partName, sampleJob } from "../src/modules/gutters/prices";
 import { nameBefore } from "../src/modules/gutters/prices/legacyNames";
 import { partGroups } from "../src/modules/gutters/view/spec";
+import { lineTitleInline, lineTitleParts } from "../src/features/estimate/lineCard";
+import { resyncLines } from "../src/modules/gutters/estimate";
+import type { CustomLine } from "@octo/estimating-engine";
 import { NAMED_PARTS } from "./fixtures/gutterPartNames";
 import BEFORE from "./fixtures/gutterPartNamesBefore.json";
 
@@ -85,9 +88,19 @@ const NOW: [string, string, string][] = [
   ["work fabricate", "Gutter fabrication on site", "Изготовление gutter на месте"],
 ];
 
+const plain = (s: string) => s.replace(/\u00a0/g, " ");
+
 describe("unit:gutterPartNames5457", () => {
+  it("the shut line's title: what it is, its size and style; the metal, the thickness and the colour open under it — the name alone says where", () => {
+    const title = (id: string) => plain(lineTitleParts(partName(tFor("en"), NAMED_PARTS.find(([x]) => x === id)![1])).title);
+    expect(["gutter", "end cap L", "hanger screw", "screw zip", "downspout smooth", "work install 1", "gutter guard", "coil"].map(title)).toEqual([
+      "Gutter · 5″ · K-Style", "End Cap · 5″ · K-Style", "Hidden Hanger with Screw · 5″", "Zip Screw · #8 × 1/2″", "Downspout · 2×3 · Smooth Square", "Gutter installation · 1st story", "Gutter Guard · 5″ · Micro-mesh", "Coil · 5″",
+    ]);
+    expect(lineTitleParts(partName(tFor("en"), NAMED_PARTS.find(([x]) => x === "gutter")![1])).props).toBe("Aluminum · 0.027″ · White");
+    expect(plain(lineTitleInline(partName(tFor("en"), NAMED_PARTS.find(([x]) => x === "end cap L")![1])))).toBe("End Cap · 5″ · K-Style (Aluminum, White)");
+  });
   it("every part and work by the table", () => {
-    expect(NAMED_PARTS.map(([id, p]) => [id, partName(tFor("en"), p), partName(tFor("ru"), p)])).toEqual(NOW);
+    expect(NAMED_PARTS.map(([id, p]) => [id, plain(partName(tFor("en"), p)), plain(partName(tFor("ru"), p))])).toEqual(NOW);
   });
   it("the names of before are read back as they were written (the frozen namer)", () => {
     expect(NAMED_PARTS.map(([id, p]) => [id, nameBefore("en", p, "ftin"), nameBefore("ru", p, "ftin"), nameBefore("es", p, "ftin")])).toEqual(BEFORE);
@@ -139,28 +152,22 @@ describe("unit:gutterPartNames5457 — only the words change", () => {
     expect(autoItemName(mine)).toBeUndefined();
   });
 
-  const estimate = (status: Estimate["status"]): Estimate => {
-    const parts = computeGutterParts(sampleJob({})).parts;
+  it("the ordinary recount: a line the person did not rename takes the new name, a renamed one stays", () => {
+    const parts = computeGutterParts(sampleJob({})).parts.filter((p) => p.use !== "purchase");
     let n = 0;
     const old = linesFromParts(parts, [], (p) => nameBefore("en", p, "ftin"), () => `l${n++}`);
-    old.push({ ...old[0]!, id: "mine", name: "Gutter the way I call it" });
-    return { id: "e", status, doc: { options: [{ id: "o", name: "", lines: old, sections: [] }] } } as unknown as Estimate;
-  };
-  it("a draft: the module's names become new, quantities, prices and keys stay, a typed name stays", () => {
-    const e = estimate("draft");
-    const was = e.doc!.options[0]!.lines;
-    const now = renamedDoc(e)!.options[0]!.lines;
-    expect(now.map((l) => [l.id, l.quantity, l.unitPriceCents, (l.source as { key: string }).key])).toEqual(was.map((l) => [l.id, l.quantity, l.unitPriceCents, (l.source as { key: string }).key]));
-    expect(now.find((l) => l.id === "mine")!.name).toBe("Gutter the way I call it");
-    expect(now.map((l) => l.name)).toContain("Gutter installation · 1st story");
-    expect(now.find((l) => l.name === "Screw · #10 × 1 1/2″")?.description ?? "for gutter hangers").toBe("for gutter hangers");
-    for (const l of now.filter((x) => x.id !== "mine")) expect(l.name).toBe((l.source as unknown as { name: string }).name);
-    expect(renamedDoc({ ...e, doc: { ...e.doc!, options: renamedDoc(e)!.options } })).toBeNull();
+    const next = linesFromParts(parts, [], (p) => partName(tFor("en"), p), () => `n${n++}`);
+    const key = (l: CustomLine) => (l as unknown as { source: { key: string } }).source.key;
+    const mine = old.map((l, i) => (i === 0 ? { ...l, name: "Gutter the way I call it" } : l));
+    const got = resyncLines(mine, next);
+    expect(got[0]!.name).toBe("Gutter the way I call it");
+    expect(got.length).toBeGreaterThan(3);
+    for (const l of got.slice(1)) expect(l.name).toBe(next.find((x) => key(x) === key(l))!.name);
+    expect(got.map((l) => [l.id, l.quantity, l.unitPriceCents])).toEqual(mine.map((l) => [l.id, l.quantity, l.unitPriceCents]));
+    expect(got.some((l, i) => i > 0 && l.name !== mine[i]!.name)).toBe(true);
   });
-  it.each(["sent", "approved", "declined", "awaiting_countersign"] as const)("a %s estimate is never changed", (status) => {
-    const e = estimate(status as Estimate["status"]);
-    const before = JSON.stringify(e);
-    expect(renamedDoc(e)).toBeNull();
-    expect(JSON.stringify(e)).toBe(before);
+  it("the whole-job removal of the old system has its name (#5491)", () => {
+    const p = { key: "labor.system_removal", kind: "labor", unit: "ea", qty: "1", section: "labor", use: "estimate", attrs: { work: "system_removal", story: "1" } } as unknown as PartQty;
+    expect([plain(partName(tFor("en"), p)), plain(partName(tFor("ru"), p))]).toEqual(["Old gutter system removal · 1st story", "Демонтаж старой системы · 1 этаж"]);
   });
 });

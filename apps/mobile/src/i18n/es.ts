@@ -4790,6 +4790,7 @@ export const es: Dict = {
   "mod.gutters.pr.w.guard_install": "Instalación de gutter guard",
   "mod.gutters.pr.w.tearoff_ds": "Retiro de bajante vieja",
   "mod.gutters.pr.w.guard_remove": "Retiro de gutter guard viejo",
+  "mod.gutters.pr.w.system_removal": "Retiro del sistema de canaletas viejo",
   "mod.gutters.pr.w.haul": "Retiro de escombros",
   // #5445, #5457: the counts of version 17
   "mod.gutters.pr.w.fabricate": "Fabricación de gutter en obra",
@@ -4939,10 +4940,6 @@ export const es: Dict = {
   "mod.gutters.pr.note.diverter": "desvía el agua de lluvia a un barril",
   "mod.gutters.pr.note.outlet_screen": "rejilla en la salida que detiene las hojas",
   "mod.gutters.pr.note.drain_adapter": "conecta la bajante con el tubo de drenaje",
-  "mod.gutters.est.names": "Cambiaron los nombres de las piezas",
-  "mod.gutters.est.namesHint": "Este borrador tiene los nombres anteriores. Cantidades y precios no cambian.",
-  "mod.gutters.est.namesUpdate": "Actualizar nombres",
-  "mod.gutters.est.namesDone": "Nombres actualizados",
   "mod.gutters.pr.v.guard.micromesh": "Micromalla",
   "mod.gutters.pr.v.guard.screen": "Malla",
   "mod.gutters.pr.v.guard.lock_screen": "Malla con cierre",

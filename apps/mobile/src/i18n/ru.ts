@@ -4790,6 +4790,7 @@ export const ru = {
   "mod.gutters.pr.w.guard_install": "Установка gutter guard",
   "mod.gutters.pr.w.tearoff_ds": "Демонтаж старого downspout",
   "mod.gutters.pr.w.guard_remove": "Демонтаж старого gutter guard",
+  "mod.gutters.pr.w.system_removal": "Демонтаж старой системы",
   "mod.gutters.pr.w.haul": "Вывоз мусора",
   // #5445, #5457: the counts of version 17
   "mod.gutters.pr.w.fabricate": "Изготовление gutter на месте",
@@ -4939,10 +4940,6 @@ export const ru = {
   "mod.gutters.pr.note.diverter": "отводит дождевую воду в бочку",
   "mod.gutters.pr.note.outlet_screen": "сетка в outlet, чтобы листья не попадали в downspout",
   "mod.gutters.pr.note.drain_adapter": "соединяет downspout с дренажом",
-  "mod.gutters.est.names": "Названия деталей изменились",
-  "mod.gutters.est.namesHint": "В черновике старые названия. Количества и цены не изменятся.",
-  "mod.gutters.est.namesUpdate": "Обновить названия",
-  "mod.gutters.est.namesDone": "Названия обновлены",
   "mod.gutters.pr.v.guard.micromesh": "Micro-mesh",
   "mod.gutters.pr.v.guard.screen": "Screen",
   "mod.gutters.pr.v.guard.lock_screen": "Lock-in screen",

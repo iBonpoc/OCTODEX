@@ -54,6 +54,7 @@ import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast } from "@/ui/overlays";
+import { ButtonPair } from "@/ui/pairs";
 import { Card, Divider, RowView, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
@@ -1387,18 +1388,13 @@ function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce
       <T v="caption" tone="mut">
         {t(onlyOpen ? "est.open.send" : !canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
       </T>
-      <RowView style={{ flexWrap: "wrap" }}>
-        {pick || onEdit ? (
-          <View testID={`${id}-${pick ? "choose" : "edit"}`}>
-            <Button label={t(pick ? "est.open.chooseAll" : "ue.check.edit")} icon={pick ? undefined : "pencil"} variant="secondary" onPress={pick || onEdit!} />
-          </View>
-        ) : null}
-        {canForce ? (
-          <View testID={`${id}-force`}>
-            <Button label={t(forceLabel)} icon={forceLabel === "ue.check.force" ? "send" : "invoice"} variant="secondary" onPress={onForce} />
-          </View>
-        ) : null}
-      </RowView>
+      {/* two ways on from the check — in one row, never one under another (the founder; DS §7.3 `ButtonPair keepRow`: long words wrap inside) */}
+      {(() => {
+        const edit = pick || onEdit ? { label: t(pick ? "est.open.chooseAll" : "ue.check.edit"), icon: pick ? undefined : ("pencil" as const), variant: "secondary" as const, onPress: pick || onEdit! } : null;
+        const force = canForce ? { label: t(forceLabel), icon: forceLabel === "ue.check.force" ? ("send" as const) : ("invoice" as const), variant: "secondary" as const, onPress: onForce! } : null;
+        const main = edit ?? force;
+        return main ? <ButtonPair main={main} second={edit ? force : null} equal keepRow ids={{ main: `${id}-${edit ? (pick ? "choose" : "edit") : "force"}`, second: `${id}-force` }} /> : null;
+      })()}
       <Divider />
     </View>
   );

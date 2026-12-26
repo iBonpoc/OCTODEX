@@ -4790,6 +4790,7 @@ export const en: Dict = {
   "mod.gutters.pr.w.guard_install": "Gutter guard installation",
   "mod.gutters.pr.w.tearoff_ds": "Old downspout removal",
   "mod.gutters.pr.w.guard_remove": "Old gutter guard removal",
+  "mod.gutters.pr.w.system_removal": "Old gutter system removal",
   "mod.gutters.pr.w.haul": "Debris haul-away",
   // #5445, #5457: the counts of version 17
   "mod.gutters.pr.w.fabricate": "Gutter fabrication on site",
@@ -4939,10 +4940,6 @@ export const en: Dict = {
   "mod.gutters.pr.note.diverter": "sends rain water into a barrel",
   "mod.gutters.pr.note.outlet_screen": "strainer in the outlet that keeps leaves out",
   "mod.gutters.pr.note.drain_adapter": "connects the downspout to the drain pipe",
-  "mod.gutters.est.names": "Part names have changed",
-  "mod.gutters.est.namesHint": "This draft has the old names. Quantities and prices stay as they are.",
-  "mod.gutters.est.namesUpdate": "Update names",
-  "mod.gutters.est.namesDone": "Names updated",
   "mod.gutters.pr.v.guard.micromesh": "Micro-mesh",
   "mod.gutters.pr.v.guard.screen": "Screen",
   "mod.gutters.pr.v.guard.lock_screen": "Lock-in screen",

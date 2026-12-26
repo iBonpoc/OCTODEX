@@ -6,7 +6,7 @@
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
 import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
-import { autoItemName, renamedDoc, renameRun } from "./autoNames";
+import { autoItemName } from "./autoNames";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
@@ -227,9 +227,6 @@ const gutters: ModuleDef = {
     // list — one press puts the prices of now on the module's lines nobody priced by hand, «Вернуть» 5 s. A changed drawing says
     // «Замер изменился» instead (its «Обновить смету» takes the new prices too — one action, one place)
     if (!m && !eng && stalePriceCount(db, e) > 0) notes.push({ id: "prices", labelKey: "mod.gutters.est.prices" as const, hintKey: "mod.gutters.est.pricesHint" as const, run: { id: "prices-update", labelKey: "mod.gutters.est.pricesUpdate" as const, icon: "refresh" as const, run: repriceRun(e.id) } });
-    // #5457: the draft still has the names of before — one press writes the new ones, «Вернуть» 5 s. An update from the measurement
-    // writes them too, so only when nothing else is offered
-    else if (!m && !eng && renamedDoc(e)) notes.push({ id: "names", labelKey: "mod.gutters.est.names" as const, hintKey: "mod.gutters.est.namesHint" as const, run: { id: "names-update", labelKey: "mod.gutters.est.namesUpdate" as const, icon: "refresh" as const, run: renameRun(e.id) } });
     // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
     const dropped = appendixDropped(e, db);
     if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });

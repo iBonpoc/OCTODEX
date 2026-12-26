@@ -64,7 +64,7 @@ describe("#1766 #1800 a part's name — the supplier's, the same in Russian — 
     expect(partView(ru, one((p) => p.attrs.part === "elbow" && p.attrs.shape === "round")).short).toMatch(/^Elbow · 3″ · Round · \d+°$/);
     // an outlet is its size only (founder 16.11)
     const outlet = partView(ru, one((p) => p.attrs.part === "outlet" && p.attrs.shape !== "round"));
-    expect(outlet).toEqual({ title: "Outlet", short: "Outlet · 2×3", props: ["2×3"] });
+    expect(outlet).toEqual({ title: "Outlet", short: "Outlet · 2×3", props: ["2×3"], lead: 1 });
     expect(sizeText("2x3")).toBe("2×3");
     expect(sizeText("3")).toBe("3″");
   });

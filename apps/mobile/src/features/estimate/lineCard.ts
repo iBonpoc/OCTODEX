@@ -8,12 +8,19 @@ import type { ClientRow } from "../clientLayout";
  * A line's name as the shut card shows it and the rest for the open one: a name written «title · property · property» (a module's part,
  * a price-list item it made — «5″ K-Style Part · Aluminum · 0.027″ · White») shows its title; the properties open under it with the
  * line's description. The « · » (a middle dot between spaces) is not on a keyboard: a name typed by hand keeps it whole.
+ * #5457: a title of several parts (what it is · size · style) is one — its dots are glued to the word before them (`lineName`), so
+ * the name itself says where the title ends, wherever it goes without the module (/p/, the PDF, an older app).
  */
 export function lineTitleParts(name: string): { title: string; props?: string } {
   const at = name.indexOf(" · ");
   if (at <= 0) return { title: name };
   const props = name.slice(at + 3).trim();
   return props ? { title: name.slice(0, at).trim(), props } : { title: name.slice(0, at).trim() };
+}
+
+/** #5457: a name written by a module — `head` stays in the title, `rest` opens under it. A long title still wraps, after a dot */
+export function lineName(head: readonly string[], rest: readonly string[] = []): string {
+  return [head.join("\u00a0· "), ...rest].join(" · ");
 }
 
 /**

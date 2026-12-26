@@ -33,6 +33,8 @@ const elementsOf = (...ds: Ds[]) => [
 ] as never[];
 const partsOf = (elements: never[], settings: unknown = {}) => computeGutterParts(toMeasurement(fromElements(elements), { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
 const name = (p: PartQty) => partName(en, p, "ftin");
+/** #5457: a title's dots are glued to the word before them (`lineName`) — read as plain text */
+const plain = (s: string) => s.replace(/\u00a0/g, " ");
 /** a price list with every part of these drawings in it (a coil and a stick are bought as the gutter and the downspout) */
 const listOf = (...of: PartQty[][]) => of.reduce<ReturnType<typeof missingItems>>((cat, parts) =>
   [...cat, ...missingItems("co", parts.filter((p) => !/^(coil|section|dsstick)\./.test(p.key)).map((p) => ({ key: matchKey(p), part: p })), cat, name)], [])
@@ -50,8 +52,8 @@ function papers(elements: never[], now = elements, settings: unknown = {}, known
   const revisions = known ? [{ id: "rev", measurementId: "m", revision: 1, elements, parts, engineVersion: "0.1" }] : [];
   const order = draftsForJob(db as never, "j", gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: now, revisions }), true).flatMap((g) => g.lines);
   return {
-    client: Object.fromEntries(lines.map((l) => [l.name, `${l.quantity} ${l.unit}`])),
-    order: Object.fromEntries(order.map((l) => [l.name, `${l.qty} ${l.unit}`])),
+    client: Object.fromEntries(lines.map((l) => [plain(l.name), `${l.quantity} ${l.unit}`])),
+    order: Object.fromEntries(order.map((l) => [plain(l.name), `${l.qty} ${l.unit}`])),
     notes: order.map((l) => l.note).filter(Boolean),
   };
 }
@@ -259,7 +261,7 @@ describe("unit:gutterCounts5445 — the order of a whole job (review of #5470)",
     };
     const revisions = of.map((x) => ({ id: `rev${x.id}`, measurementId: x.id, revision: 1, elements: x.els, parts: x.parts, engineVersion: "0.1" }));
     const order = draftsForJob(db as never, "j", gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: of.flatMap((x) => x.now), revisions }), true).flatMap((g) => g.lines);
-    return Object.fromEntries(order.map((l) => [l.name, `${l.qty} ${l.unit}`]));
+    return Object.fromEntries(order.map((l) => [plain(l.name), `${l.qty} ${l.unit}`]));
   }
   const BAND = /Downspout Band/, STRAP = /Downspout Strap/, EXT = /Extension/, made: Ds = {}, band: Ds = { wall: "ds_strap" };
   it("the house on straps of the coil, the garage on bought bands: the garage's 2 bands are ordered, whichever was measured first", () => {
@@ -296,11 +298,11 @@ describe("unit:gutterCounts5445 — a strap made of the coil: its name, its pric
   const line = (catalog: unknown[], ps = parts) => linesFromParts(ps, catalog as never, name, () => "x").find((l) => /Downspout (Strap|Band)/.test(l.name))!;
   it("the client reads «Downspout Strap»; a company with a price on the band only sells it by that price — nothing waits for a price", () => {
     const l = line([...all, item(bandPart, 350)]);
-    expect([l.name, l.unitPriceCents, l.source!.noPrice]).toEqual(["Downspout Strap · 2×3 · Aluminum", 350, undefined]);
+    expect([plain(l.name), l.unitPriceCents, l.source!.noPrice]).toEqual(["Downspout Strap · 2×3 · Aluminum", 350, undefined]);
   });
   it("its own price is its own, whatever the band costs; a sample one made for it does not take the band's place", () => {
     expect(line([...all, item(bandPart, 350), item(strapPart, 500)]).unitPriceCents).toBe(500);
-    expect(line([...all, item(bandPart, 350), item(strapPart, 0, { placeholder: true })])).toMatchObject({ name: "Downspout Strap · 2×3 · Aluminum", unitPriceCents: 350 });
+    expect(line([...all, item(bandPart, 350), item(strapPart, 0, { placeholder: true })])).toMatchObject({ name: "Downspout Strap\u00a0· 2×3 · Aluminum", unitPriceCents: 350 });
     expect(line([...all, item(bandPart, 350), item(strapPart, 500)], partsOf(elementsOf({ wall: "ds_strap" }))).unitPriceCents).toBe(350);
   });
   it("its cost is an inch of the coil, never the band's; the coil's cost not known — not known", () => {
@@ -312,10 +314,10 @@ describe("unit:gutterCounts5445 — a strap made of the coil: its name, its pric
     expect(line([...cost({ ...gutter, costCents: 240, vendorTaxBps: 0 }), item(strapPart, 500, { costCents: 45, vendorTaxBps: 0 })]).unitCostCents).toBe(45);
   });
   it("the price list has a row for each: the strap of the coil and the bought band", () => {
-    const rows = materialRows({}).map((r) => name(r.part));
+    const rows = materialRows({}).map((r) => plain(name(r.part)));
     expect(rows).toEqual(expect.arrayContaining(["Downspout Strap · 2×3 · Aluminum", "Downspout Band · 2×3 · Aluminum"]));
     // made for a company that has neither: a sample at the band's price of the list, to be set
-    expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [], name)[0]).toMatchObject({ name: "Downspout Strap · 2×3 · Aluminum", priceCents: 190, placeholder: true });
+    expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [], name)[0]).toMatchObject({ name: "Downspout Strap\u00a0· 2×3 · Aluminum", priceCents: 190, placeholder: true });
     expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [item(bandPart, 350)], name)[0]).toMatchObject({ priceCents: 350 });
   });
 });
@@ -331,7 +333,7 @@ describe("unit:gutterCounts5445 — a draft of version 16 updated: its band is t
     expect(straps(old)).toHaveLength(1);
     const got = straps(resyncLines(old, lines(now, "17"), undefined, catalog));
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatchObject({ id: (straps(old)[0] as { id: string }).id, name: "Downspout Strap · 2×3 · Aluminum", unitPriceCents: 777 });
+    expect(got[0]).toMatchObject({ id: (straps(old)[0] as { id: string }).id, name: "Downspout Strap\u00a0· 2×3 · Aluminum", unitPriceCents: 777 });
   });
   it("the band a person deleted does not come back as a strap", () => {
     const band = v16.find((p) => p.attrs.part === "ds_strap")!, strap = now.find((p) => p.attrs.part === "ds_strap_made")!;

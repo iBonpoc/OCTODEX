@@ -3,12 +3,10 @@
  * Every view; by testID.
  * - С1: a company's price-list item still named as the module named it is shown with the new name, its price as it was, one item; a name a
  *   person typed stays;
- * - С2: a draft estimate written before says «Названия деталей изменились»; one press of «Обновить названия» — the module's lines take the
- *   new names, quantities and prices stay, a hand-typed name stays; «Вернуть» puts the old names back;
+ * - С2: a draft estimate written before says nothing about names and has no button: opening it renames nothing (the recount writes them);
  * - С3: a sent estimate reads word for word as it was, with no word about names.
  */
-const { enableGutters, pressUndo } = require("../gutters.cjs");
-const { waited } = require("../sheet.cjs");
+const { enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 const DRAFT = "e2e-5507-draft";
@@ -20,7 +18,7 @@ const gutter = { ...paint, part: "gutter", profile: "k", size: "5" };
 const outlet = { ...paint, part: "outlet", profile: "k", size: "2x3", gutterSize: "5", shape: "rect" };
 const keyOf = (a) => ["ea", ...Object.keys(a).sort().map((k) => `${k}=${a[k]}`)].join("|");
 const OLD = { gutter: "5″ K-Style Gutter · Aluminum · 0.027″ · White", outlet: "Outlet 2×3" };
-const NEW = { gutter: "Gutter · 5″ · K-Style · Aluminum · 0.027″ · White", outlet: "Outlet · 2×3" };
+const NEW = { outlet: "Outlet · 2×3" };
 const mine = "Outlet by the garage";
 const line = (id, name, attrs, price, typed) => ({ id, group: "material", name: typed ?? name, quantity: "4", unit: "ea", unitPriceCents: price, sectionId: "S", source: { module: "gutters", measurementId: "e2e-5507-m", key: keyOf(attrs), name, qty: "4", unit: "ea", unitPriceCents: price } });
 
@@ -34,7 +32,6 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const linesOf = async (eid) => (await db()).estimates.find((e) => e.id === eid).doc.options[0].lines;
-  const said = async () => (await linesOf(DRAFT)).map((l) => l.name).join(" | ");
   const card = async (id) => (await tid(`est-client-line-${id}`).innerText()).replace(/\s+/g, " ");
 
   await h.go("/company/modules/gutters");
@@ -61,7 +58,7 @@ exports.run = async (h) => {
   await p.getByTestId("catalog-name").locator("visible=true").first().waitFor({ timeout: 8000 });
   const nameField = p.getByTestId("catalog-name").locator("visible=true").first();
   const shown = await nameField.evaluate((e) => (e.matches("input") ? e : e.querySelector("input"))?.value ?? e.textContent);
-  h.expect(shown === NEW.outlet, `С1: the item is shown under the new name (${shown})`);
+  h.expect(shown.replace(/\u00a0/g, " ") === NEW.outlet, `С1: the item is shown under the new name (${shown})`);
   await h.shot("item");
   const item = (await db()).catalog.filter((it) => it.attributes?.part === "outlet");
   h.expect(item.length === 1 && item[0].priceCents === 777 && item[0].costCents === 333, "С1: one item, its price and cost as they were");
@@ -74,17 +71,11 @@ exports.run = async (h) => {
 
   // С2: the draft
   await h.go(`/estimate/${DRAFT}`);
-  await tid("module-gutters-names").waitFor({ timeout: 8000 });
-  h.expect(/Названия деталей изменились/.test(await tid("module-gutters-names").innerText()), "С2: the draft says the names changed");
-  h.expect((await card("g")).includes("5″ K-Style Gutter"), "С2: nothing is renamed before the press");
-  await h.shot("draft-before");
-  await tid("module-gutters-names-update").getByRole("button").click();
-  await waitFor(async () => (await said()) === [NEW.gutter, NEW.outlet, mine].join(" | "), "С2: the module's lines take the new names, the typed one stays");
-  const after = await linesOf(DRAFT);
-  h.expect(after.map((l) => `${l.quantity}×${l.unitPriceCents}`).join() === "4×900,4×700,4×500", "С2: quantities and prices stay");
-  h.expect(await waited(tid("module-gutters-names").first().waitFor({ state: "detached", timeout: 8000 })), "С2: no word after the update");
-  await h.shot("draft-after");
-  await pressUndo(p, "Названия обновлены");
-  await waitFor(async () => (await said()) === [OLD.gutter, OLD.outlet, mine].join(" | "), "«Вернуть»: the old names are back");
+  await tid("est-client-line-g").waitFor({ timeout: 8000 });
+  // no word about names and no button: a draft takes the new names with its recount, never by itself on opening
+  h.expect((await tid("module-gutters-names").count()) === 0, "С2: a draft says nothing about names and has no button");
+  h.expect((await card("g")).includes("5″ K-Style Gutter"), `С2: opening renames nothing (${await card("g")})`);
+  await h.shot("draft");
+  h.expect((await linesOf(DRAFT)).map((l) => l.name).join(" | ") === [OLD.gutter, OLD.outlet, mine].join(" | "), "С2: the stored names are as they were");
   h.expect((await linesOf(SENT)).map((l) => l.name).join(" | ") === [OLD.gutter, OLD.outlet, mine].join(" | "), "С3: the sent estimate is not touched");
 };
