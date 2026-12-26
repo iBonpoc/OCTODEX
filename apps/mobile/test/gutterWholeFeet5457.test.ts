@@ -10,7 +10,7 @@ vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { computeGutterParts, GUTTER_PARTS_VERSION, type PartQty } from "@octo/estimating-engine";
 import type { Estimate } from "../src/data/types";
-import { draftsForJob } from "../src/features/purchaseOrders";
+import { needsOfJob } from "../src/features/purchaseOrders";
 import { fromElements } from "../src/modules/gutters/canvas/model";
 import { linesFromParts, resyncLines, type ModuleLine } from "../src/modules/gutters/estimate";
 import { engineChangedFor } from "../src/modules/gutters/estimateLink";
@@ -72,8 +72,8 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
       estimates: [{ id: "e", status: "approved", approval: { optionId: "o" }, doc: { options: [{ id: "o", lines }] } }],
     };
     const mine = gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: now, revisions: [{ id: "rev", measurementId: "m", revision: 1, elements: signed, parts: partsOf(signed, v), engineVersion: "0.1" }] });
-    const drafts = draftsForJob(db as never, "j", mine, true).flatMap((g) => g.lines).filter((l) => l.unit === "ft").map((l) => [l.name.split(".")[0], String(l.qty), ...(l.two ? [l.two] : [])]);
-    return { ft: drafts, grown: mine.filter((l) => catalog.find((c) => c.id === l.catalogItemId)?.unit === "ft" && (Number(l.grown ?? 0) !== 0 || l.adds)).map((l) => l.grown) };
+    const needs = needsOfJob(db as never, "j", mine).filter((x) => x.item.unit === "ft").map((x) => [x.item.name.split(".")[0], String(x.qty), ...(x.two ? [x.two] : [])]);
+    return { ft: needs, grown: mine.filter((l) => catalog.find((c) => c.id === l.catalogItemId)?.unit === "ft" && (Number(l.grown ?? 0) !== 0 || l.adds)).map((l) => l.grown) };
   }
   const guard = { guardsIn: 1000, guardType: "screen" };
   it("whole feet, the coil with its trimming rounded once: 83′ 4″ + 3′ → 87", () => {
