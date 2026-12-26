@@ -82,8 +82,8 @@ exports.run = async (h) => {
 
   // ---- С3: the lead made a client — the property has its state and ZIP
   await h.go(`/lead/${made.id}`);
-  await vis("lead-screen-more").getByRole("button").first().click();
-  await vis("lead-act-client").click();
+  await vis("lead-header-status").click();
+  await vis("lead-header-status-won").click();
   await vis("lead-make-client").click();
   await p.waitForFunction((id) => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.customerId, made.id, { timeout: 5000 });
   const d = await h.db();

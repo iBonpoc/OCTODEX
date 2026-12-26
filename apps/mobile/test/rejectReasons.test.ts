@@ -25,6 +25,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       estimate_not_saved: "est.rej.notSaved.why", // #5152: our own name, the server never sends it
       // #1147: the client signed on the phone another total than the server's (migration 20261112030000, db T195)
       estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
+      estimate_version_changed: "c5381.rejVersion", // #5381
       // #2474: the client signed while the phone's edit waited (cloud/ops.ts saveEstimate — the phone's own refusal)
       estimate_signed_meanwhile: "est.rej.signedMeanwhileWhy",
       // #795: another phone saved or sent it first

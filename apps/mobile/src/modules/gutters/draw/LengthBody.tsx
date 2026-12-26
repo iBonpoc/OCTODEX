@@ -4,7 +4,7 @@
  * of five at the title; the fields of the unit picked; the fraction typed by digits; one line under the fields for a wrong input (#3920);
  * the tape, its value red under the centre (rule 2, 5th exception). Kept in inches to 1/16″.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { component, font, size as sizes, space, spaceHalf } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
@@ -13,6 +13,7 @@ import { Button, TextField } from "@/ui/controls";
 import { FieldError } from "@/ui/requiredForm";
 import { NumberBar } from "@/ui/numberField";
 import { Icon, Press, T } from "@/ui/primitives";
+import { StatusNote } from "@/ui/statusNote";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Menu } from "@/ui/overlays";
 import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
@@ -87,9 +88,9 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
  * The state of the fields: the unit, what is typed, what it reads as. `start` — the length the fields start from; `firstOpen` — the
  * window right after drawing (new feet wipe the guessed inches, #2434); `onUnit` — the unit picked (#3919: the canvas remembers it).
  */
-function useLenEntry({ start, unit0, firstOpen, onUnit, blankOk = false }: { start: number; unit0: LenUnit; firstOpen: boolean; onUnit?: (u: LenUnit) => void; /** #4163: every field emptied is no mistake — the gutter's window takes the line's own length back */ blankOk?: boolean }) {
+function useLenEntry({ start, unit0, firstOpen, onUnit, blankOk = false, blank0 = false }: { /** the fields start empty: the length is asked, none is known (#3557) */ blank0?: boolean; start: number; unit0: LenUnit; firstOpen: boolean; onUnit?: (u: LenUnit) => void; /** #4163: every field emptied is no mistake — the gutter's window takes the line's own length back */ blankOk?: boolean }) {
   const [unit, setUnit] = useState<LenUnit>(unit0);
-  const [vals, setVals] = useState<LenVals>(() => lenVals(start, unit0));
+  const [vals, setVals] = useState<LenVals>(() => (blank0 ? {} : lenVals(start, unit0)));
   // the length in hand, exact (#922): what the fields show until one is edited; a unit picked shows THIS length
   const canon = useRef(start);
   const edited = useRef(false);
@@ -102,10 +103,10 @@ function useLenEntry({ start, unit0, firstOpen, onUnit, blankOk = false }: { sta
   const fields = FIELDS_OF[unit];
   const read = readVals(vals, unit);
   /** #4163: the fields emptied by hand (the gutter's window only) — not a wrong length: the line's own one again */
-  const blank = blankOk && edited.current && blankVals(vals, unit);
+  const blank = ((blankOk && edited.current) || blank0) && blankVals(vals, unit);
   const hint = !blank && read.bad && (read.bad !== "frac" || fracLeft) ? read.bad : null;
-  /** the good length the fields hold now (null — a wrong one is typed) */
-  const good = edited.current ? read.len : canon.current;
+  /** the good length the fields hold now (null — a wrong one is typed, or none yet) */
+  const good = edited.current ? read.len : canon.current || null;
   const lastLen = useRef(start);
   if (good !== null) lastLen.current = good;
   const focus = (f: LenField) => setFocusN((n) => ({ ...n, [f]: (n[f] ?? 0) + 1 }));
@@ -122,7 +123,7 @@ function useLenEntry({ start, unit0, firstOpen, onUnit, blankOk = false }: { sta
     setFracLeft(false);
     setUnit(u);
     onUnit?.(u);
-    setVals(lenVals(n, u));
+    setVals(n || !blank0 ? lenVals(n, u) : {});
     setAt(FIELDS_OF[u][0]);
     focus(FIELDS_OF[u][0]);
   };
@@ -154,7 +155,7 @@ type LenEntry = ReturnType<typeof useLenEntry>;
  * The body: the title with the unit's menu, the fields, the line under them, the tape. `id` — the testIDs' start («quick-length»,
  * «attr-length»); `onLast` — the last field's return key; `autoFocus` — the first field takes the focus (the window, not the column).
  */
-function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEntry; id: string; title: React.ReactNode; onLast: () => void; autoFocus: boolean; barID: string; /** #4163: the quiet line under the fields when nothing else stands there — «Длина с чертежа — наберите замер рулеткой» */ note?: string }) {
+function LengthBody({ e, id, title, onLast, autoFocus, barID, note, noTape, need }: { /** #3557: pressed with no number — said under the fields, the first one framed */ need?: string; /** #3557: no tape — the line asked about is seen under the window */ noTape?: boolean; e: LenEntry; id: string; title: React.ReactNode; onLast: () => void; autoFocus: boolean; barID: string; /** #4163: the quiet line under the fields when nothing else stands there — «Длина с чертежа — наберите замер рулеткой» */ note?: string }) {
   const { t } = useI18n();
   const short = useWindowDimensions().height < SHORT_WINDOW;
   const { unit, fields, hint, metric } = e;
@@ -180,7 +181,7 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEn
           onBlurText={frac ? e.leaveFrac : undefined}
           onSubmit={() => next(f)}
           focusNow={e.focusN[f]}
-          invalid={!!hint && badFields(hint, unit).includes(f)}
+          invalid={(!!hint && badFields(hint, unit).includes(f)) || (!!need && f === fields[0])}
           autoFocus={autoFocus && f === fields[0]}
           selectOnFocus
           chain={f !== fields[fields.length - 1]}
@@ -204,13 +205,15 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEn
       <View style={{ minHeight: Math.round(font.size.caption * font.lineHeight.body), justifyContent: "center" }}>
         {hint ? (
           <View testID={`${id}-bad`}><FieldError text={t(k(`len.bad.${hint}`))} /></View>
+        ) : need ? (
+          <View testID={`${id}-need`}><FieldError text={need} /></View>
         ) : unit === "in" && e.read.len !== null ? (
           <View testID={`${id}-in-eq`}><T v="caption" tone="mut">{t(k("len.inEq"), { len: ftInText(e.read.len) })}</T></View>
         ) : note ? (
           <View testID={`${id}-note`}><T v="caption" tone="mut">{note}</T></View>
         ) : null}
       </View>
-      <TapeStrip
+      {noTape ? null : <TapeStrip
         marks={e.marks}
         max={metric ? Math.floor(MAX_RUN_IN * MM_PER_IN) : Math.round(MAX_RUN_IN * DENOM)}
         scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
@@ -222,7 +225,7 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEn
         testID={`${id}-tape`}
         short={short}
         label={t(k("pull"))}
-      />
+      />}
     </>
   );
 }
@@ -245,30 +248,43 @@ const barOf = (pre: string, runId: string) => `${pre}-${runId.replace(/[^a-zA-Z0
  * number pad, the last field's return key applies. A wrong part is named under the fields and «Применить» waits.
  * «Отменить» (or a tap outside) takes a new gutter away — the screen shows «Gutter удалён · Вернуть» (#3881).
  */
-export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
+export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3557: the window asks the length of the picture's ruler — its own title, the line under the fields; `blank` — no length yet */ ask?: { title: string; note: string; need: string; blank: boolean; /** the length is not believable — what it makes, asked in the same window; the second «Готово» takes it */ doubt: (lengthIn: number) => string | null; /** grows — the fields take the focus again (an end of the line let go) */ focusN: number; /** the line can not be measured as it stands: said, «Готово» waits */ stop: { text: string; /** the points put anew */ label: string } | null }; /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
   const { t } = useI18n();
-  const drawn = start ?? drawnLengthIn(run);
-  const e = useLenEntry({ start: drawn, unit0: fmt, firstOpen: start === undefined, onUnit });
+  const drawn = ask?.blank ? 0 : (start ?? drawnLengthIn(run));
+  const e = useLenEntry({ start: drawn, unit0: fmt, firstOpen: start === undefined, onUnit, blank0: ask?.blank });
   // #3929: a unit picked after typing moves the typed length into `canon` — it is still the one typed, not the drawn one
   const typedNow = e.edited ? e.read.len : e.canon !== drawn ? e.canon : null;
   useEffect(() => { onTyped?.(typedNow); }, [typedNow]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the value only
   /** #4163: the fields hold the line's own length (nothing typed, none by tape before) — said under them */
   const fromDrawing = run.lengthIn === undefined && typedNow === null;
-  const keep = () => {
+  /** `sure` — «Применить»: a length read off the photo let go as it is, is measured («≈» goes, crm-review #3557); «Ещё свойства» only keeps what was typed */
+  const keep = (sure = false) => {
     const n = e.take();
     if (n === null) return false;
-    if (n !== drawn) onLength(n);
+    if (ask || n !== drawn || (run.byPhoto && (sure || e.edited))) onLength(n);
     return true;
   };
+  /** #3557: «Готово» is never grey (DS §11 п.3): with no number it says what is missing and gives the field */
+  const [pressed, setPressed] = useState(false);
+  const missing = !!ask && e.good === null;
+  const odd = ask && e.good !== null ? ask.doubt(e.good) : null;
+  const [asked, setAsked] = useState<string | null>(null); // what was asked: another number or the line moved — asked again
   const apply = () => {
-    if (keep()) onDone();
+    if (ask?.stop) return;
+    if (missing) { setPressed(true); e.focus(e.fields[0]!); return; }
+    if (odd && asked !== odd) return setAsked(odd);
+    if (keep(true)) onDone();
   };
+  const back = ask?.focusN ?? 0;
+  useEffect(() => { if (back) e.focus(e.at); }, [back]); // eslint-disable-line react-hooks/exhaustive-deps -- an end let go: the keyboard again
   const barID = barOf("qlen", run.id);
   return (
     // the body scrolls, the buttons stay under it in view (the input window gives it its room — InputWindow `scroll={false}`)
     <View testID="quick-length" style={{ gap: space[3], flexShrink: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
-        <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} note={fromDrawing ? t(k("drawnNote")) : undefined} />
+        <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{ask?.title ?? t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} noTape={!!ask} need={ask && pressed && e.blank ? ask.need : undefined} note={ask ? ask.note : run.byPhoto && typedNow === null ? t("mod.gutters.plan.ruler.wall") : fromDrawing ? t(k("drawnNote")) : undefined} />
+        {ask?.stop ? <StatusNote testID="quick-length-stop" tone="warn" action={{ label: ask.stop.label, testID: "quick-length-again", onPress: onCancel }}>{ask.stop.text}</StatusNote> : null}
+        {!ask?.stop && odd && asked === odd ? <StatusNote testID="quick-length-doubt" tone="warn" action={{ label: t("mod.gutters.plan.ruler.fix"), testID: "quick-length-fix", onPress: () => e.focus(e.fields[0]!) }}>{odd}</StatusNote> : null}
         {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7).
             #4163 (founder 10.12: «надпись по рисунку — что она значит?»): no row «По рисунку 14′ 8″» repeating the fields — the line under them says it */}
         {onMore ? (
@@ -278,8 +294,8 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
         ) : null}
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
-        <View testID="quick-length-cancel"><Button label={t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
-        <View testID="quick-length-apply"><Button label={t(k("apply"))} onPress={apply} disabled={!!e.read.bad && e.edited} /></View>
+        <View testID="quick-length-cancel"><Button label={ask ? t("common.cancel") : t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
+        <View testID="quick-length-apply"><Button label={ask ? t("mod.gutters.view.done") : t(k("apply"))} onPress={apply} disabled={!ask && !!e.read.bad && e.edited} /></View>
       </RowView>
       <Bar e={e} barID={barID} onLast={apply} />
     </View>
@@ -310,6 +326,10 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
   return (
     <>
       <LengthBody e={e} id="attr-length" title={<T v="caption" tone="mut" w="semibold" style={{ flexShrink: 1 }}>{t(k("length"))}</T>} onLast={done} autoFocus={false} barID={barID} note={note} />
+      {/* #3557: the number read off the photo is right — said by a press, it is measured now and «≈» goes (in the window «Применить» does it) */}
+      {run.byPhoto && e.good !== null ? (
+        <View testID="attr-length-sure" style={{ alignSelf: "flex-start" }}><Button size="sm" variant="secondary" label={t("mod.gutters.plan.sure")} onPress={() => onLength(e.good!)} /></View>
+      ) : null}
       <Bar e={e} barID={barID} onLast={done} />
     </>
   );

@@ -72,8 +72,8 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go(`/lead/${lindaLeads[0].id}`);
-  await p.getByTestId("lead-header-status").locator("visible=true").first().click(); // DS: the status of the header opens the sheet
-  await h.sheet().getByRole("button", { name: "Сделать клиентом" }).click(); await p.waitForTimeout(300);
+  await p.getByTestId("lead-header-status").locator("visible=true").first().click(); // DS А10: the status of the header opens its menu
+  await p.getByTestId("lead-header-status-won").locator("visible=true").first().click(); await p.waitForTimeout(300);
   await h.sheet().getByRole("button", { name: "Сделать клиентом" }).click(); await p.waitForTimeout(500);
   const db1 = await h.db();
   h.expect(db1.leads.find((l) => l.id === lindaLeads[0].id).status === "won", "lead won by hand");

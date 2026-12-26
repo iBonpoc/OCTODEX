@@ -4,7 +4,7 @@ vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 
 import { createHash } from "node:crypto";
-import { appleName, appleNonce, finishCallback, parseCallback, signInApple, signInGoogle, socialButtons, socialError, type AppleDeps, type GoogleDeps } from "../src/cloud/socialAuth";
+import { appleName, appleNonce, finishCallback, hasGoogleWindow, parseCallback, signInApple, signInGoogle, socialButtons, socialError, type AppleDeps, type GoogleDeps } from "../src/cloud/socialAuth";
 import { randomBytes } from "node:crypto";
 const nodeCrypto = { bytes: (n: number) => new Uint8Array(randomBytes(n)), sha256: async (x: string) => createHash("sha256").update(x).digest("hex") };
 import { PENDING_LEGAL_KEY, PENDING_SOCIAL_TTL_MS, peekAgreement, rememberAgreement, rememberSocialAgreement } from "../src/features/legal";
@@ -12,13 +12,25 @@ import { PENDING_LEGAL_KEY, PENDING_SOCIAL_TTL_MS, peekAgreement, rememberAgreem
 // #1822, spec 52 §15.6
 describe("socialButtons — С1", () => {
   it("Apple only on an iPhone / iPad build that has Apple's sheet; Google everywhere", () => {
-    expect(socialButtons({ os: "ios", appleAvailable: true })).toEqual({ apple: true, google: true });
-    expect(socialButtons({ os: "ios", appleAvailable: false })).toEqual({ apple: false, google: true }); // Expo Go, an old iOS
-    expect(socialButtons({ os: "web", appleAvailable: true })).toEqual({ apple: false, google: true }); // no web secret yet (#3396)
-    expect(socialButtons({ os: "android", appleAvailable: false })).toEqual({ apple: false, google: true });
+    expect(socialButtons({ os: "ios", appleAvailable: true, googleWindow: true })).toEqual({ apple: true, google: true });
+    expect(socialButtons({ os: "ios", appleAvailable: false, googleWindow: true })).toEqual({ apple: false, google: true }); // Expo Go, an old iOS
+    expect(socialButtons({ os: "web", appleAvailable: true, googleWindow: false })).toEqual({ apple: false, google: true }); // no web secret yet (#3396)
+    expect(socialButtons({ os: "android", appleAvailable: false, googleWindow: true })).toEqual({ apple: false, google: true });
     // a PR preview is not in Supabase's return list: Google would land on the main site — no button there
-    expect(socialButtons({ os: "web", appleAvailable: false, host: "gorix--pr1822.expo.app" })).toEqual({ apple: false, google: false });
-    expect(socialButtons({ os: "web", appleAvailable: false, host: "gorix.expo.app" }).google).toBe(true);
+    expect(socialButtons({ os: "web", appleAvailable: false, googleWindow: false, host: "gorix--pr1822.expo.app" })).toEqual({ apple: false, google: false });
+    expect(socialButtons({ os: "web", appleAvailable: false, googleWindow: false, host: "gorix.expo.app" }).google).toBe(true);
+  });
+});
+
+describe("#5455: a phone's build without the system window", () => {
+  it("no Google button there, never a tap that closes the app", () => {
+    expect(socialButtons({ os: "ios", appleAvailable: false, googleWindow: false })).toEqual({ apple: false, google: false });
+    expect(socialButtons({ os: "android", appleAvailable: false, googleWindow: false }).google).toBe(false);
+  });
+  it("asks for the native module by its name; none or a throw — no window", () => {
+    expect(hasGoogleWindow((n) => (n === "ExpoWebBrowser" ? {} : null))).toBe(true);
+    expect(hasGoogleWindow(() => null)).toBe(false);
+    expect(hasGoogleWindow(() => { throw new Error("no module"); })).toBe(false);
   });
 });
 

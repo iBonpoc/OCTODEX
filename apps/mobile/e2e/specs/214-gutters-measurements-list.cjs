@@ -57,7 +57,7 @@ exports.run = async (h) => {
   // a draft without a client
   await newDraft();
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await stroke(0.3);
+  await stroke(0.24);
   await stroke(0.5);
   await waitFor(async () => (await lines()) === 2, "two gutters");
 

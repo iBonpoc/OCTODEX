@@ -32,7 +32,7 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
 
   // the first gutter: the company's format (ft + in); «дюймы» picked
-  await draw(0.3);
+  await draw(0.24);
   await tid("quick-length-ft").waitFor({ timeout: 3000 });
   await tid("quick-length-unit").click();
   const inches = p.getByRole("menuitem", { name: "дюймы", exact: true });

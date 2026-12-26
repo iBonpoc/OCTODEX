@@ -7,24 +7,26 @@
  */
 import { memo } from "react";
 import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
-import { drawing, font, radius, size as sizes } from "@octo/design-tokens";
+import { drawing, font, iconMeta, icons, radius, size as sizes, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { dsMarkPath, guardTicks, OUTLET, SQUARE } from "./dsMark";
 import type { PartWork } from "./partKind";
-import { capLabelAt, capZoneHalf, kneePoints, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
+import { capLabelAt, capZoneHalf, kneePoints, LABEL_ICON, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
 
 const FS = font.size.caption;
 const NO_DASH: number[] = [];
 
 /** the dashes of what only comes off, on the plan and in the volume */
 export const REMOVE_DASH = `${drawing.removeDash} ${drawing.removeGap}`;
-const RunLine = memo(function RunLine({ r, color, halo, guard, old }: { r: SceneRun; color: string; halo: string; guard: string; /** the old gutter's colour («Замена») */ old: string }) {
+const RunLine = memo(function RunLine({ r, color, halo, guard, old, edge }: { r: SceneRun; color: string; halo: string; guard: string; /** over a photo (#3557): an `edgeW` edge of the canvas's ground — the line or its edge is seen over any roof */ edge?: string; /** the old gutter's colour («Замена») */ old: string }) {
   const w = r.selected ? drawing.runWSel : drawing.runW;
   const off = r.work === "remove";
   // the old gutter beside the new one, on the house's side (DS §19а «Замена»)
   const was = r.work === "replace" ? r.face.map((f, i) => { const p = i ? r.b : r.a; return `${2 * p[0] - f[0]} ${2 * p[1] - f[1]}`; }) : null;
   return (
     <G>
+      {/* a path, not a <line>: e2e count the gutters' lines */}
+      {edge ? <Path id={`edge-${r.id}`} d={`M${r.a[0]} ${r.a[1]}L${r.b[0]} ${r.b[1]}`} stroke={edge} strokeWidth={(r.selected || r.lifted ? w + drawing.labelGap : w) + 2 * drawing.edgeW} strokeLinecap="round" fill="none" /> : null}
       {/* picked up whole (#4099): the picked halo grows by the lift's scale, as a lifted end or downspout grows (#1272) */}
       {r.selected || r.lifted ? <Line id={`halo-${r.id}`} x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={halo} strokeWidth={(w + drawing.labelGap) * (r.lifted ? drawing.liftScale : 1)} strokeLinecap="round" /> : null}
       <Line x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={color} strokeWidth={w} strokeLinecap={off ? "butt" : "round"} strokeDasharray={off ? REMOVE_DASH : NO_DASH} />
@@ -138,17 +140,18 @@ const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: s
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
       {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275); a downspout's fittings — one under the other (#5149) */}
       {rows.map((row, i) => (
-        <SvgText key={i} x={l.x} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
+        <SvgText key={i} x={l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
           {row}
         </SvgText>
       ))}
+      {l.edit ? <G transform={`translate(${l.x + l.w / 2 - space[1] - sizes.iconXs} ${l.y - sizes.iconXs / 2}) scale(${sizes.iconXs / 24})`}><Path d={icons.pencil} fill="none" stroke={ink} strokeWidth={iconMeta.stroke} /></G> : null}
     </G>
   );
 });
 
 export const LABEL_FONT = FS;
 
-export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the words are turned back by it */ turnDeg?: number }) {
+export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhoto = false }: { /** a photo lies under the drawing */ overPhoto?: boolean; scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the words are turned back by it */ turnDeg?: number }) {
   const { c } = useTheme();
   const part = c.drawing.part, ofStory = (n: number) => c.drawing.story[n - 1] ?? c.drawing.story[0];
   const of = (color: string, x: { work: PartWork }) => (x.work === "remove" ? part.remove : color);
@@ -159,7 +162,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
     // side and its coordinates the same (the viewBox starts at −pad): a turned canvas has no empty corners
     <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={{ pointerEvents: "none", ...(pad ? { position: "absolute" as const, left: -pad, top: -pad } : {}) }} testID={testID}>
       {scene.runs.map((r) => (
-        <RunLine key={r.id} r={r} color={of(ofStory(r.story), r)} halo={c.drawing.node} guard={part.guard} old={part.remove} />
+        <RunLine key={r.id} r={r} color={of(ofStory(r.story), r)} halo={c.drawing.node} guard={part.guard} old={part.remove} edge={overPhoto ? c.bg : undefined} />
       ))}
       {scene.corners.map((k) => (k.arc ? <CornerArc key={k.id} id={k.id} arc={k.arc} color={of(part.fitting, k)} /> : null))}
       {/* the picked one last: its length lies over a neighbour's mark, not under it (#5234) */}

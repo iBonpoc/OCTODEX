@@ -96,6 +96,7 @@ function notes(s: Sheet, x: ShopCtx, m: ShopModel, story: number, schedules: str
     SW(t, "n.gutter", { g: gutterStock(t, segs) }),
     ...(ds.length ? [SW(t, "n.ds", { d: dsStock(t, ds) })] : []),
     SW(t, "n.lengths"),
+    ...(segs.some((sg) => sg.run.byPhoto) ? [t("mod.gutters.pdf.byPhoto").toLocaleUpperCase()] : []),
     ...(here.length > 1 ? [SW(t, "n.runs")] : []),
     ...(ds.length ? [SW(t, "n.dsLoc")] : []),
     ...(miters.length ? [`${SW(t, "n.miters")} ${miters.map((g) => SW(t, "n.miter", { tag: g.tag, kind: kind(g.cornerKind), deg: g.angleDeg!, cut: miterCutDeg(g.angleDeg!) })).join("; ")}.`] : []),

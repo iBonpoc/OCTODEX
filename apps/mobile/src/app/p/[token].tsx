@@ -1,8 +1,9 @@
 import { APP_NAME } from "@/config/product";
+import { telHref } from "@/features/contactLinks";
 import { logoBox } from "@/features/logoBox";
 import { joinAddress } from "@/features/addressLine";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Image, Platform, View } from "react-native";
+import { Image, Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
 import { invoiceOwes, sumCents } from "@octo/estimating-engine";
@@ -13,7 +14,7 @@ import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import type { ConsentShown } from "@/data/esign";
-import { acceptPortal, asSigned, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { acceptPortal, afterRefusal, asSigned, fetchPortal, isOffline, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
@@ -50,6 +51,8 @@ export default function ClientEstimatePage() {
   const [remote, setRemote] = useState<PortalData | null | undefined>(undefined);
   const [remoteCo, setRemoteCo] = useState<ChangeOrderPortalData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // #5381: his signature was for a version that is not there any more — said until he signs the one of now
+  const [refused, setRefused] = useState(false);
   // the answers of the link now open: a late answer for another link is dropped (security-check M1)
   const asked = useRef<string | undefined>(undefined);
   const load = () => {
@@ -59,6 +62,7 @@ export default function ClientEstimatePage() {
       setRemote(undefined);
       setRemoteCo(null);
       setError(null);
+      setRefused(false);
     }
     asked.current = of;
     void Promise.allSettled([fetchPortal(of), fetchChangeOrderPortal(of)]).then(([e, co]) => {
@@ -120,6 +124,14 @@ export default function ClientEstimatePage() {
       </I18nOverride>,
     );
   }
+  // #5381: being changed (or not sent yet) — what happens, who sends it and a way to ask
+  if (data?.status === "draft") {
+    return wrap(
+      <I18nOverride lang={data.lang}>
+        <UpdatingPage data={data} back={back} refused={refused} />
+      </I18nOverride>,
+    );
+  }
   if (!data || !data.doc || data.status === "revoked") {
     // rule 7: a revoked link speaks the client's language; with no answer at all (no network) the browser's — never the app's,
     // and never a raw «TypeError: Failed to fetch» (review «Лиды и клиенты» №13)
@@ -133,7 +145,7 @@ export default function ClientEstimatePage() {
   // Rule 7: the page, its sheets and toasts speak the client's language, not the app's (or the browser's).
   return wrap(
     <I18nOverride lang={data.lang}>
-      <PortalPage data={data} doc={data.doc} token={token!} back={back} setRemote={setRemote} officeNote={t("portalPreview.sign")} />
+      <PortalPage data={data} doc={data.doc} token={token!} back={back} setRemote={setRemote} refused={refused} onRefused={setRefused} officeNote={t("portalPreview.sign")} />
     </I18nOverride>,
   );
 }
@@ -149,7 +161,7 @@ function portalFail(t: (k: DictKey) => string, e: unknown): string {
   const m = String((e as Error)?.message ?? e);
   // #2020: a person of the company signing by the client's link — the server refuses; say who signs, not «try again»
   if (/not by the client's link/i.test(m)) return t("portalPreview.sign");
-  return /fetch|network|timeout|abort/i.test(m) ? t("portal.offline") : t("portal.failed");
+  return isOffline(e) ? t("portal.offline") : t("portal.failed");
 }
 
 /** #5132: the page is on its way from the server — its skeleton; the words are for a screen reader, in the client's language (rule 7) */
@@ -189,20 +201,24 @@ function PortalPage(p: ComponentProps<typeof PortalBody>) {
   );
 }
 
-/** «Estimate EST-0006 · 12/22/2026» under the company's name */
-export function portalSubtitle(data: PortalData, t: (k: DictKey) => string, day: (iso: string) => string): string {
+/** «Estimate EST-0006 · 12/22/2026» under the company's name; sent again after a change (#5381) — the day on its own line: «Updated 12/22/2026» */
+export function portalSubtitle(data: PortalData, t: (k: DictKey, p?: Record<string, string>) => string, day: (iso: string) => string): string {
+  if (data.updatedAt) return `${t("portal.estimate")}${data.number ? ` ${data.number}` : ""}\n${t("c5381.updated", { date: day(data.updatedAt) })}`;
   return [`${t("portal.estimate")}${data.number ? ` ${data.number}` : ""}`, data.sentAt ? day(data.sentAt) : ""].filter(Boolean).join(" · ");
 }
 
 /** The body of the client's page — here and, before anything is sent, in the editor's «Как увидит клиент» (#5146): one render, the
  *  screen around it is the caller's. `officeNote`: the preview's note for the office — in the APP's language (it is not for the
  *  client; rule 7) */
-export function PortalBody({ data, doc, token, back, setRemote, officeNote, view, noPriceMarks, openMarks }: {
+export function PortalBody({ data, doc, token, back, setRemote, refused, onRefused, officeNote, view, noPriceMarks, openMarks }: {
   data: PortalData;
   doc: EstimateDoc;
   token: string;
   back?: () => void;
   setRemote: (d: PortalData | null) => void;
+  /** #5381: the signature given was for an older version (`afterRefusal`) — said by the signature */
+  refused?: boolean;
+  onRefused?: (on: boolean) => void;
   officeNote?: string;
   /** #5146: the office looks before anything is sent — the client's page without the office's note, the «turn on the consent» hint
    *  and the PDF button (no dead buttons), nothing on it answers */
@@ -251,9 +267,13 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         store.approveEstimate(data.estimateId, { optionId: base.id, addonIds: addons, signerName: name, signature: svg, channel: "portal" }, store.db.estimates.find((x) => x.id === data.estimateId)?.customerId ?? "", shown);
       } else {
         setRemote(await acceptPortal(token, { optionId: base.id, addonIds: addons, signer: name, svg, shown }));
+        onRefused?.(false);
       }
     } catch (e) {
-      toast.show(portalFail(t, e));
+      const now = data.source === "local" ? undefined : await afterRefusal(token, base.id, e);
+      if (!now) return toast.show(portalFail(t, e));
+      onRefused?.(now.changed);
+      setRemote(now.data);
     } finally {
       setBusy(false);
     }
@@ -310,13 +330,11 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         <T v="body" tone="mut">
           {joinAddress(data.property.address, data.property.city)}
         </T>
-        {/* #5381: being updated — the name may be the new version's, which was not sent */}
-        {data.title && data.status !== "draft" ? <T v="body">{data.title}</T> : null}
+        {data.title ? <T v="body">{data.title}</T> : null}
       </Card>
 
-      {data.status === "draft" ? (
-        <Empty icon="pencil" title={t("portal.draft")} />
-      ) : (
+      {/* being changed (#5381) — `UpdatingPage`, never here */}
+      {data.status === "draft" ? null : (
         <>
           <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} openMarks={openMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
@@ -456,9 +474,16 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                   </View>
                 ) : null}
                 <ChosenVariant testID="portal-chosen" doc={doc} optionId={base.id} addonIds={addons} noPriceMarks={noPriceMarks} />
+                {refused ? (
+                  // what to do about it is right under: the new version is on the page, its signature — here
+                  <StatusNote tone="info" v="body" testID="portal-refused">
+                    {t("c5381.refused")}
+                  </StatusNote>
+                ) : null}
                 {/* the office's preview: the block as the client will see it, nothing in it answers */}
                 <ReadOnly value={!!data.preview}>
-                  <SignBlock company={data.company.name} onSign={sign} busy={busy} noHint={view} />
+                  {/* another version — a new block: the consent and the name were given to the one before */}
+                  <SignBlock key={mainOption(doc).id} company={data.company.name} onSign={sign} busy={busy} noHint={view} />
                 </ReadOnly>
               </Card>
             </>
@@ -483,6 +508,30 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         </T>
       ) : null}
     </>
+  );
+}
+
+/** #5381: the contractor is changing the estimate, or has not sent it yet: what happens, who sends it, and a call — nothing of the version nobody sent */
+function UpdatingPage({ data, back, refused }: { data: PortalData; back?: () => void; refused: boolean }) {
+  const { t } = useI18n();
+  const company = data.company.name || APP_NAME;
+  const tel = telHref(data.company.phone);
+  return (
+    <Screen title={company} back={back} subtitle={data.number ? `${t("portal.estimate")} ${data.number}` : undefined}>
+      {data.source === "local" && back ? (
+        <T v="caption" tone="mut">
+          {t("portal.preview")}
+        </T>
+      ) : null}
+      <Empty
+        testID="portal-updating"
+        icon={data.sentAt ? "pencil" : "clock"}
+        title={t(data.sentAt ? "c5381.updating" : "c5381.notReady")}
+        hint={[refused ? t("c5381.refusedDraft") : "", t(data.sentAt ? "c5381.updatingHint" : "c5381.notReadyHint", { company })].filter(Boolean).join(" ")}
+        action={tel ? <Button label={t("client.call")} icon="phone" variant="secondary" onPress={() => void Linking.openURL(tel).catch(() => undefined)} testID="portal-call" /> : undefined}
+      />
+      <CompanyHeader company={data.company} />
+    </Screen>
   );
 }
 

@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { T } from "@/ui/primitives";
 import type { ElbowRules } from "../canvas/attrs";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { dsWork, runWork } from "../canvas/partKind";
 import type { PartNos } from "../canvas/partNo";
 import { storyOf } from "../canvas/scene";
@@ -50,7 +50,7 @@ export function HouseView({ drawing, rules, canvasTurn, reset, onMoved, size, to
     const said = (...words: (string | undefined | false)[]) => words.filter(Boolean).join(" · ");
     // the plan's own words: «№ 6 · 36′ · эт 2», «D4 · 10′», «D3 · 10′ · эт 2», a chain — by its name
     const story = storyOf(r.attrs.story), off = (x ? dsWork(x, r) : runWork(r)) === "remove" && t("mod.gutters.three.off");
-    if (!x) return said(t("mod.gutters.runLen", { n: nos.run.get(r.id) ?? 1, len: fmtLen(runLengthIn(r), lenFormat) }), story > 1 && t("mod.gutters.story", { n: story }), off);
+    if (!x) return said(t("mod.gutters.runLen", { n: nos.run.get(r.id) ?? 1, len: `${r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), lenFormat)}` }), story > 1 && t("mod.gutters.story", { n: story }), off);
     return said(
       x.outletOnly ? t("mod.gutters.outlet.no", { n: nos.outlet.get(x.id) ?? 1 }) : t(x.chain ? "mod.gutters.chain.win" : "mod.gutters.ds", { n: nos.ds.get(x.id) ?? 1 }),
       dsLen(x, r.attrs),

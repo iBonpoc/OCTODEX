@@ -7,6 +7,7 @@
 import { contractStatement, sumCents } from "@octo/estimating-engine";
 import type { DB, Invoice } from "@/data/types";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
+import { remindedToday } from "@/features/invoiceReminders";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { owedGroup, paymentsIn } from "@/features/moneyLists";
 import type { DayKey } from "@/features/calendar";
@@ -66,14 +67,16 @@ export function invoiceStep(
   return can.pay ? "pay" : can.remind ? "remind" : "none";
 }
 
-/** «Напомнить всем · N»: the overdue invoices whose client can be written to (a phone or an email), oldest due first */
+/** «Напомнить всем · N»: the overdue invoices whose client can be written to (a phone or an email), oldest due first; one already
+ *  reminded on the company's today waits for tomorrow (#5374) */
 export function remindAll<I extends Pick<Invoice, "id" | "customerId" | "totalCents" | "paidCents" | "dueDate">>(
+  db: Pick<DB, "activities">,
   invoices: I[],
   reachable: (customerId: string) => boolean,
   now: number = Date.now(),
   tz?: string,
 ): I[] {
-  return invoices.filter((i) => owedGroup(i, now, tz) === "overdue" && reachable(i.customerId));
+  return invoices.filter((i) => owedGroup(i, now, tz) === "overdue" && reachable(i.customerId) && !remindedToday(db, i.id, now, tz));
 }
 
 /** the initials of a row's lead (36): «David Kim» → «DK», one word → its first letter, nothing → «·» */

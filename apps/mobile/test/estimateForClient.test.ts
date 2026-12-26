@@ -58,6 +58,7 @@ import { StoreProvider } from "../src/data/store";
 import type { DB } from "../src/data/types";
 import { sameClient } from "../src/features/clients";
 import { clientOpened } from "../src/data/estimateClient";
+import { localPortal } from "../src/cloud/portal";
 import { NO_UNDO } from "../src/data/undo";
 import { makeSeed } from "../src/data/seed";
 
@@ -225,6 +226,39 @@ describe("unit:estimateForClient — whom the person saw", () => {
     call(r, "saveEstimate", { id, customerId: b, propertyId: place, clientFrom: { customerId: d().estimates.find((x) => x.id === id)!.customerId, propertyId: d().estimates.find((x) => x.id === id)!.propertyId }, title: e.title, doc: e.doc });
     await settle();
     expect(d().estimates.find((x) => x.id === id)!.token).toBeUndefined();
+  });
+});
+
+describe("unit:estimateForClient — «Updated» on the client's page (#5381)", () => {
+  const page = (d: DB, id: string) => localPortal(d, d.estimates.find((x) => x.id === id)!.token!, "Co", true)!;
+  const edit = async (r: Root<P>, d: () => DB, id: string, over: object = {}) => {
+    const e = d().estimates.find((x) => x.id === id)!;
+    call(r, "saveEstimate", { id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: e.doc, leadId: e.leadId, ...over });
+    await settle();
+  };
+  const send = async (r: Root<P>, id: string, to: string) => {
+    call(r, "sendEstimate", id, undefined, to);
+    await settle();
+    await new Promise((f) => setTimeout(f, 5));
+  };
+  it("sent again by the same link — said; after a revoke or for another client — not", async () => {
+    const { r, id, a, b, d } = await cloud();
+    await send(r, id, a);
+    expect(page(d(), id).updatedAt).toBeUndefined();
+    await edit(r, d, id);
+    await send(r, id, a);
+    expect(page(d(), id).updatedAt).toBeTruthy();
+    call(r, "revokeEstimateLink", id);
+    await edit(r, d, id);
+    await send(r, id, a);
+    expect(page(d(), id)).toMatchObject({ status: "sent" });
+    expect(page(d(), id).updatedAt).toBeUndefined();
+    await edit(r, d, id); // the client changes in a draft only
+    const from = d().estimates.find((x) => x.id === id)!;
+    await edit(r, d, id, { customerId: b, propertyId: d().properties.find((p) => p.customerId === b)?.id ?? from.propertyId, clientFrom: { customerId: a, propertyId: from.propertyId } });
+    await send(r, id, b);
+    expect(page(d(), id)).toMatchObject({ status: "sent" });
+    expect(page(d(), id).updatedAt).toBeUndefined();
   });
 });
 
