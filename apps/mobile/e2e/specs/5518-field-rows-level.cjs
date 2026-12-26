@@ -1,5 +1,5 @@
 /**
- * e2e 5515 — #5481, review of #5497: in a row of fields every frame starts on one line — «Условия · Налог» of a supplier,
+ * e2e 5518 — #5481, review of #5497: in a row of fields every frame starts on one line — «Условия · Налог» of a supplier,
  * «Тип · Ед.» and «Цена · Налог» of a catalog item. (The downspout's «Этаж · Своя высота» — spec 148.)
  */
 const { level } = require("../fieldRows.cjs");
