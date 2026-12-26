@@ -36,7 +36,7 @@ exports.run = async (h) => {
   h.expect(name.y >= v1.y + v1.height, "the name field comes under the head");
 
   // one grid: «Вид» = «Кол-во» … «Ед.»; the cost = the price
-  // «Себестоимость за ед.» wraps in the narrow column and «Вид» takes its height a layout later (onLayout → state): on a slow
+  // the labels stand on the frames (#5481): the two boxes are measured a layout after the fields appear — on a slow
   // machine that is after the fields appear. Wait for the two frames to meet, then assert them as strictly as before.
   const frameTop = async (sel) => vis(sel).evaluate((el) => {
     let n = el;

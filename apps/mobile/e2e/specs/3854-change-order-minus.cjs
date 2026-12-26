@@ -23,7 +23,7 @@ exports.run = async (h) => {
   // a new «Убрать из работ» line: its id from the name field that opened (est-name-<id>)
   const removeLine = async (name, price) => {
     await tid("chg-remove-line").click();
-    const nameBox = p.locator('[data-testid^="est-name-"]').locator("visible=true").last();
+    const nameBox = p.locator('[data-testid^="est-name-"]:not([data-testid$="-label"]):not([data-testid$="-frame"])').locator("visible=true").last();
     await nameBox.waitFor({ timeout: 3000 });
     const id = (await nameBox.getAttribute("data-testid")).slice("est-name-".length);
     await nameBox.locator("textarea").fill(name);

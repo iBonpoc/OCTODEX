@@ -202,7 +202,7 @@ export default function CatalogItemScreen() {
             <SelectField<CatalogKind>
               testID="catalog-kind"
               label={t("cat.kindLabel")}
-              labelAbove
+              labelOnBorder
               value={it.kind}
               items={KINDS.map((k) => ({ key: k, label: t(kindLabel(k)) }))}
               onChange={(k) => {
@@ -215,7 +215,7 @@ export default function CatalogItemScreen() {
           <SelectField<string>
             testID="catalog-unit"
             label={t("cat.unitLabel")}
-            labelAbove
+            labelOnBorder
             value={ownUnit ? OWN : it.unit}
             items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn"), own: true }]}
             onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
@@ -271,7 +271,7 @@ export default function CatalogItemScreen() {
               <SelectField<string>
                 testID="catalog-supplier"
                 label={t("cat.supplier")}
-                labelAbove
+                labelOnBorder
                 value={sup?.id}
                 items={sup ? [{ key: sup.id, label: sup.active ? sup.name : t("sup.inArchive", { name: sup.name }) }] : []}
                 onChange={() => {}}

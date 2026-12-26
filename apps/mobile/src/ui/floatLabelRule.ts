@@ -8,8 +8,11 @@ import { component } from "@octo/design-tokens";
 
 export type FloatState = { focused: boolean; hasValue: boolean; hasAffix?: boolean };
 
+/** #5481, the founder's question 35 («подпись всегда на рамке, в пустом поле внутри ничего»): off until his «yes» — then this one line */
+export const LABEL_ALWAYS_UP: boolean = false;
+
 /** the label is up when the field has the focus, holds a value (typed, pasted, autofilled) or shows a unit «$» / «%» */
-export const labelUp = (s: FloatState): boolean => s.focused || s.hasValue || !!s.hasAffix;
+export const labelUp = (s: FloatState): boolean => LABEL_ALWAYS_UP || s.focused || s.hasValue || !!s.hasAffix;
 
 /**
  * The example (the placeholder) never shows in a field with a floating label: the label already says what to type, and a grey
@@ -72,7 +75,7 @@ export function framePath(w: number, h: number, r: number, sw: number, gap?: { f
 /**
  * #3760 wave 1 (DS §11 п.5): does a caption over a field go INSIDE it? Yes when the caption holds one element, and that element is a
  * text field that can float (`TextField`, or a field built on it — `MoneyField`, `PctField`, registered by `registerFloatField`), and
- * it is not the one big value of a sheet (`big`) nor a plate (`plate`, the estimate's title). Anything else — chips, a select, a date,
+ * it is not the one big value of a sheet (`big`). Anything else — chips, a select, a date,
  * a stepper, a row, a field wrapped in a `View`, several children — keeps the caption above it.
  */
 export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>): boolean {
@@ -80,7 +83,7 @@ export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>
   const el = children as { type?: unknown; props?: Record<string, unknown> };
   if (!floatTypes.has(el.type)) return false;
   const p = el.props ?? {};
-  return !p.big && !p.plate;
+  return !p.big;
 }
 
 export const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);

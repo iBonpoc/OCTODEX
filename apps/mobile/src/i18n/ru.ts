@@ -1035,7 +1035,7 @@ export const ru = {
   "est.row.collapse": "Свернуть",
   "est.row.unitOwn": "Своя…",
   "est.row.price": "Цена за ед.",
-  "est.row.cost": "Себестоимость за ед.",
+  "est.row.cost": "Себестоимость",
   "est.row.dollars": "долларов",
   "est.row.loss": "в минус",
   "est.row.needName": "Впишите, что делаем",

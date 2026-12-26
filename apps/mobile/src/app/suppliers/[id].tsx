@@ -146,7 +146,7 @@ export default function SupplierScreen() {
         <FieldRow testID="sup-terms-tax">
           <View testID="supplier-terms">
             <SelectField<TermsKey>
-              labelAbove
+              labelOnBorder
               label={t("sup.terms")}
               value={terms}
               onChange={(k) => set({ terms: k === "none" ? undefined : k })}

@@ -343,7 +343,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       <View testID="lead-when">
         <SelectField<Timeframe | "any">
           label={t("lead.when")}
-          labelAbove
+          labelOnBorder
           value={d.timeframe ?? "any"}
           onChange={(v) => set({ timeframe: v === "any" ? undefined : v })}
           items={[{ key: "any", label: t("lead.any") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}

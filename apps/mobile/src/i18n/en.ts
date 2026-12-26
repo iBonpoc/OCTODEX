@@ -1036,7 +1036,7 @@ export const en: Dict = {
   "est.row.collapse": "Collapse",
   "est.row.unitOwn": "Custom…",
   "est.row.price": "Unit price",
-  "est.row.cost": "Cost per unit",
+  "est.row.cost": "Unit cost",
   "est.row.dollars": "dollars",
   "est.row.loss": "at a loss",
   "est.row.needName": "Enter what we do",

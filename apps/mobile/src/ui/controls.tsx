@@ -789,7 +789,6 @@ export function TextField({
   a11yLabel,
   action,
   big,
-  plate,
   float,
   invalid,
   attention,
@@ -844,9 +843,6 @@ export function TextField({
   /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** DS §12.12 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
-   *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
-  plate?: boolean;
   /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
    *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
@@ -931,7 +927,7 @@ export function TextField({
   const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
   const up = labelUp(fState);
   const reduce = useReducedMotion();
-  const padTop = multi ? space[2] : 0;
+  const padTop = one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0;
   const rest = restTop(h, line, multi, padTop);
   const lift = useSharedValue(up ? 1 : 0);
   useEffect(() => {
@@ -962,9 +958,9 @@ export function TextField({
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : toned ? toned : plate ? "transparent" : c.bdField,
-        borderTopColor: isFloat ? "transparent" : toned ? toned : plate ? c.hl : c.bdField,
-        backgroundColor: plate ? c.surf : c.in,
+        borderColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        borderTopColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        backgroundColor: c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
         paddingHorizontal: space[3],
@@ -1005,7 +1001,8 @@ export function TextField({
             {
               position: "absolute",
               left: space[3] + iconShift,
-              maxWidth: Math.max(0, frameBox.w - 2 * space[3] - iconShift),
+              // up it is drawn smaller: its box before the scale may be that much wider — a long label in a narrow field is not cut
+              maxWidth: Math.max(0, up ? (frameBox.w - space[3] - component.floatField.notchPad) / component.floatField.labelScale : frameBox.w - 2 * space[3] - iconShift),
               top: rest - 1,
               color: c.mut,
               fontFamily: font.families.regular,
@@ -1097,7 +1094,7 @@ export function TextField({
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
           height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
           color: c.ink,
-          fontFamily: big ? font.families.bold : plate ? font.families.semibold : font.families.regular,
+          fontFamily: big ? font.families.bold : font.families.regular,
           fontSize: big ? font.size.title : font.size.input,
           lineHeight: one ? line : undefined,
           textAlignVertical: multi ? "top" : "center",

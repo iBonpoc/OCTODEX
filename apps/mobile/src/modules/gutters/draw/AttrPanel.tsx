@@ -65,7 +65,7 @@ export function useColorLabel() {
 function Choice<K extends string>({ label, testID, items, value, onChange, offered, list, placeholder }: { label: string; testID: string; items: PickerItem<K>[]; value: K | undefined; onChange: (v: K) => void; offered?: readonly string[]; list?: boolean; /** #5314: not chosen — no value, these words in its place */ placeholder?: string }) {
   const { t } = useI18n();
   const off = (it: PickerItem<K>) => (offered && !it.top && !offered.includes(it.key) ? { ...it, label: `${it.label} · ${t(k("notOffered"))}` } : it);
-  return <SelectField labelAbove list={list} label={label} testID={testID} items={items.map(off)} value={value} placeholder={placeholder} onChange={onChange} />;
+  return <SelectField labelOnBorder list={list} label={label} testID={testID} items={items.map(off)} value={value} placeholder={placeholder} onChange={onChange} />;
 }
 
 /**
@@ -130,7 +130,7 @@ function ColorPick<A extends { material: string; finish?: "mill" | "painted"; co
   const open = runOpen(a as { tbd?: string }).includes("color");
   const value = own && same === "@run" ? (isBare(a) ? "@mill" : a.color!) : same;
   return (
-    <ColorField labelAbove label={t(k("color"))} testID="attr-color" colors={colors} value={open ? null : value} placeholder={t("mod.gutters.open.sheetTitle")} onChange={(v) => {
+    <ColorField labelOnBorder label={t(k("color"))} testID="attr-color" colors={colors} value={open ? null : value} placeholder={t("mod.gutters.open.sheetTitle")} onChange={(v) => {
       if (v === "@run" && run) set({ ...(own === undefined ? {} : { chosen: "@run" }), ...((run.finish ?? (run.color ? "painted" : "mill")) === "mill" ? { finish: "mill" } : { finish: "painted", color: run.color }) } as unknown as Partial<A>);
       else if (v === "@mill") set({ finish: "mill" } as Partial<A>);
       else set({ finish: "painted", color: v } as Partial<A>);

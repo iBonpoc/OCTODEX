@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { View } from "react-native";
-import { component, radius, size, space } from "@octo/design-tokens";
+import { component, font, radius, size, space } from "@octo/design-tokens";
 import { Platform } from "react-native";
+import { BorderLabel } from "./borderLabel";
+import { labelOverhang } from "./floatLabelRule";
 import { useI18n } from "@/i18n";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Menu, Sheet, useSheetBody, type MenuItem } from "./overlays";
 import { LeadingMark, PickerSheet, type Leading, type PickerItem } from "./pickerSheet";
 import { ChoiceList } from "./choiceList";
@@ -37,8 +39,7 @@ export function SelectField<K extends string>({
   testID,
   disabled,
   field,
-  labelAbove,
-  labelHeight,
+  labelOnBorder,
   bare,
   onOpen,
   expanded,
@@ -65,11 +66,9 @@ export function SelectField<K extends string>({
   disabled?: boolean;
   /** a required field of a form (`useRequiredForm().field(id)`): its error and its place for the scroll */
   field?: FieldBinding;
-  /** the label over the field, as a number field has it (a row of narrow fields, DS §8.3 «Кол-во · Ед. · Цена»); the
-   *  field itself shows only the value */
-  labelAbove?: boolean;
-  /** #5146: with `labelAbove` — the height of a neighbour's label that wrapped (`NumberField onLabelHeight`): the frames stay level */
-  labelHeight?: number;
+  /** the label on the frame's top line, as a `TextField` with a value has it (DS §11 п.5, #5481: a row of fields «Кол-во · Ед. ·
+   *  Цена»); the field itself shows only the value */
+  labelOnBorder?: boolean;
   /** the field shows only its value and has no label of its own (the row names it: a part's count row «Elbow A · 75° ⌄ · − n +», DS §9б.2) —
    *  the label is still read aloud */
   bare?: boolean;
@@ -110,6 +109,9 @@ export function SelectField<K extends string>({
   // more than 6 values, the big text, a picture or the place's `list` are not a menu: a list (DS §9б.1, Б0); the field's «›» says so before the tap
   const way = onOpen ? "menu" : selectWay(items, { fontScale, list, maxItems: MENU_MAX });
   const long = way !== "menu";
+  const { wide } = useDevice();
+  const onBorder = !!labelOnBorder && !bare;
+  const height = onBorder ? (wide ? component.field.h : component.field.phone) : size.fieldPhone;
   const [picker, setPicker] = useState(false);
   // web: the focus goes back to the row when the sheet closes — Esc, a pick or the ✕ (DS А3), as the menu does
   const opener = useRef<Element | null>(null);
@@ -127,23 +129,15 @@ export function SelectField<K extends string>({
   useFieldGroup(field);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
-    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1] }} testID={testID ?? field?.testID}>
-      {/* a form field's label is `caption` (DS §4.1: «Подписи полей форм — caption, а не micro»): one size with NumberField / TextField
-          beside it in a row, so their frames stand on one line (#2426) */}
-      {labelAbove && !bare ? (
-        <View style={{ minHeight: labelHeight, justifyContent: "flex-end" }}>
-          <T v="caption" tone="mut" numberOfLines={1}>
-            {label}
-            <RequiredMark on={required} />
-          </T>
-        </View>
-      ) : null}
+    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(Math.round(font.size.input * font.lineHeight.body)) : 0 }} testID={testID ?? field?.testID}>
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
+        {/* beside the button, not in it: the button's text stays the chosen value; first in reading order, drawn over (zIndex) */}
+        {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} testID={testID} /> : null}
         <Press
           testID={testID ? `${testID}-button` : undefined}
           onPress={open}
           disabled={disabled || ro}
-          visibleHeight={size.fieldPhone}
+          visibleHeight={height}
           accessibilityRole="button"
           // the web reads the label instead of the button's text and ignores the value: the chosen one goes into the label
           accessibilityLabel={Platform.OS === "web" ? `${requiredName(label, required, "button")}, ${shown}${more ? ` ${more}` : ""}` : requiredName(label, required, "button")}
@@ -153,20 +147,21 @@ export function SelectField<K extends string>({
           {...({ "aria-expanded": !!anchor || picker || !!expanded } as object)}
           {...(expanded !== undefined && onOpen && controls ? ({ "aria-controls": controls } as object) : ({ "aria-haspopup": opens === "menu" ? "menu" : long || onOpen ? "dialog" : "menu" } as object))}
           style={{
-            minHeight: size.fieldPhone,
+            minHeight: height,
             flexDirection: "row",
             alignItems: "center",
-            // the label above (or none): the row holds only the value and «⌄» — they stand close, as a menu button's (#4707: Inter is wider,
+            // the label on the border (or none): the row holds only the value and «⌄» — they stand close, as a menu button's (#4707: Inter is wider,
             // «Onto lower roof» in a half-width field at 1280 had no room left at 8); a label in the row keeps 8 from its value
-            gap: labelAbove || bare ? space[1] : space[2],
+            gap: onBorder || bare ? space[1] : space[2],
             paddingHorizontal: space[3],
             borderRadius: radius.field,
             borderWidth: component.hairline,
-            borderColor: shownError ? c.status.bad.text : c.bdField,
+            // with the label on the border the frame is drawn by `BorderLabel`, cut under the label
+            borderColor: onBorder ? "transparent" : shownError ? c.status.bad.text : c.bdField,
             backgroundColor: c.in,
           }}
         >
-          {labelAbove || bare ? null : (
+          {onBorder || bare ? null : (
             // a field with a person («Кто», «Бригада»): the label is short and always whole — the names give way (#3539 review)
             <T v="body" style={lead || more ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 }} numberOfLines={1}>
               {label}
@@ -175,12 +170,12 @@ export function SelectField<K extends string>({
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading || "mark" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
           {lead ?? null}
-          <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={(labelAbove || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
+          <T v="body" tone={onBorder || bare ? "ink" : "mut"} numberOfLines={1} style={(onBorder || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
           </T>
           {more ? (
-            <View style={(labelAbove || bare) ? { flex: 1, flexShrink: 0 } : { flexShrink: 0 }}>
-              <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1}>
+            <View style={(onBorder || bare) ? { flex: 1, flexShrink: 0 } : { flexShrink: 0 }}>
+              <T v="body" tone={onBorder || bare ? "ink" : "mut"} numberOfLines={1}>
                 {more}
               </T>
             </View>

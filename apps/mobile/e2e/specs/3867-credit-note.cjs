@@ -28,7 +28,7 @@ exports.run = async (h) => {
   const billed = db0.invoices.filter((i) => i.jobId === "j1" && i.kind !== "standalone" && i.kind !== "recurring").reduce((s, i) => s + (i.kind === "final" ? Math.min(i.paidCents, i.totalCents) : i.totalCents), 0);
   const minus = job0 - billed + 2200; // $22.00 past what is left to bill
   await tid("chg-remove-line").click();
-  const nameBox = p.locator('[data-testid^="est-name-"]').locator("visible=true").last();
+  const nameBox = p.locator('[data-testid^="est-name-"]:not([data-testid$="-label"]):not([data-testid$="-frame"])').locator("visible=true").last();
   await nameBox.waitFor({ timeout: 3000 });
   const lineId = (await nameBox.getAttribute("data-testid")).slice("est-name-".length);
   await nameBox.locator("textarea").fill("Client keeps the old vanity");

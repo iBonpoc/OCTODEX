@@ -83,7 +83,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
       <RowView style={{ minHeight: size.rowMin }}>
         {p.renaming && ready ? (
           <View style={{ flex: 1, gap: space[1] }}>
-            <TextField type="title" value={draft} onChangeText={setDraft} placeholder={t("est.sec.nameLabel")} label={t("est.sec.nameLabel")} autoFocus selectOnFocus onSubmit={commit} onBlurText={commit} testID={`est-sec-name-${s.id}`} />
+            <TextField type="title" value={draft} onChangeText={setDraft} placeholder={t("est.sec.nameLabel")} label={t("est.sec.nameLabel")} float autoFocus selectOnFocus onSubmit={commit} onBlurText={commit} testID={`est-sec-name-${s.id}`} />
             <T v="caption" tone="mut">
               {t("est.sec.nameHint")}
             </T>
@@ -136,7 +136,7 @@ export function LooseHeader({ canName, onName }: { canName: boolean; onName: (ti
   if (naming && canName)
     return (
       <View style={{ gap: space[1] }}>
-        <TextField type="title" value={draft} onChangeText={setDraft} placeholder={t("est.sec.nameLabel")} label={t("est.sec.nameLabel")} autoFocus onSubmit={commit} onBlurText={commit} testID="est-sec-name-loose" />
+        <TextField type="title" value={draft} onChangeText={setDraft} placeholder={t("est.sec.nameLabel")} label={t("est.sec.nameLabel")} float autoFocus onSubmit={commit} onBlurText={commit} testID="est-sec-name-loose" />
         <T v="caption" tone="mut">
           {t("est.sec.nameHint")}
         </T>
