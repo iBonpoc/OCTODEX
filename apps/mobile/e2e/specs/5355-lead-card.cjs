@@ -1,7 +1,7 @@
 /**
  * e2e 5355 — the lead card by the approved pictures lead1 / lead2 (#5105), the director, every view.
  * С1. ДАНО новый лид l1. КОГДА открыт. ТОГДА под именем одной строкой источник, цена лида и кто ведёт; карточка запроса над
- *     вкладками: что нужно, «Срочно», слова клиента и где написаны; в «Обзоре» «Задачи», «Чего не хватает» и «Последние события»,
+ *     вкладками: что нужно, «Срочно», слова клиента и где написаны; в «Обзоре» «Задачи», «Чего не хватает» и «Последних событий» нет (#5381),
  *     а контактов и «Сведений» там нет (кроме панели списка на 1280).
  * С2. КОГДА нажата карточка запроса. ТОГДА шторка «Что нужно». КОГДА карандаш в шапке. ТОГДА она же.
  * С3. КОГДА открыт «⌄». ТОГДА контакты, адрес, «Связано»/«Сведения»; нажатие на адрес открывает его правку вместо шторки.
@@ -23,7 +23,7 @@ exports.run = async (h) => {
   h.expect(/Water heater replacement/.test(req) && /Срочно/.test(req) && /«Water heater/.test(req) && /написал в Thumbtack/.test(req), `С1: the request whole (${req})`);
   h.expect(/ZIP/.test(await text("lead-missing")), "С1: what is missing");
   await tid("lead-task-new").waitFor();
-  await tid("lead-recent").waitFor();
+  h.expect((await vis("lead-recent").count()) === 0, "С1: no «Последние события» (#5381)"); // i18n-old: ok
   h.expect((await vis("lead-source-row").count()) === 0, "С1: «Сведения» are not in the overview");
   await h.shot("overview");
 
