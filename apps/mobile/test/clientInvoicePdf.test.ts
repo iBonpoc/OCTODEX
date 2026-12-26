@@ -194,6 +194,9 @@ describe("unit:clientInvoicePdf — #5205", () => {
     expect(h).toMatch(/\$1,560\.00 Price reduction · Change order #1 · CO-0001 · 12\/22\/2026 −\$300\.00 New price: .* \$1,260\.00 Payments/);
     expect(h).toMatch(/Refunded in cash −\$150\.00 New price \$1,260\.00 Paid to date \$1,410\.00 Still to be refunded to you \$150\.00 Balance due \$0\.00/);
     expect(text(receiptHtml(d, pay, companyForPortal(d, "Acme"), { lang: "en" }))).toContain("Refunded in cash 12/23/2026 −$150.00");
+    // Stripe has not taken the refund: the memo is less by it, the payment is not — never «refunded on other invoices» (review Ж2)
+    const waits = text(invoiceHtml({ ...d, payments: [{ ...pay, amountCents: 156000, refundedCents: 0, refunds: [], refundPendingCents: 30000 }], creditNotes: [{ ...d.creditNotes![0]!, refundedCents: 30000, status: "closed" }] }, inv, companyForPortal(d, "Acme"), { lang: "en" }));
+    expect(waits).not.toMatch(/on other invoices|Still/);
     // given back past the memo: the money above the price is gone, the memo is still open — nothing is promised (review Ж1)
     const past = { ...inv, paidCents: 126000, paidAt: undefined };
     const g = text(invoiceHtml({ ...d, invoices: [past], payments: [{ ...pay, amountCents: 126000, refundedCents: 30000, refunds: [] }], creditNotes: [{ ...d.creditNotes![0]!, refundedCents: 0 }] }, past, companyForPortal(d, "Acme"), { lang: "en" }));

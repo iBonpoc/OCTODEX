@@ -50,6 +50,9 @@ function creditLeftOf(db: MoneyDb, inv: Invoice): InvoiceMoney["creditLeft"] {
   const open = (db.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => ({ n, cents: Math.max(0, sumCents([n.amountCents, -n.refundedCents, -n.appliedCents])) }));
   const of = (pick: (n: CreditNote) => boolean) => sumCents(open.filter((x) => pick(x.n)).map((x) => x.cents));
   const left = sumCents(open.map((x) => x.cents));
+  // a refund Stripe has not taken: the memo is less by it already, the payment is not — which of the memos is not told here
+  const own = new Set((db.invoices ?? []).filter((i) => i.jobId === job.id).map((i) => i.id));
+  if (open.length && db.payments.some((p) => own.has(p.invoiceId) && (p.refundPendingCents ?? 0) > 0)) return undefined;
   if (left > 0 && left > jobCreditBalance({ ...db, invoices: db.invoices ?? [] }, job.id) - job.amountCents) return undefined;
   return { refundCents: of((n) => !!n.payBack), nextCents: of((n) => !n.payBack && n.autoCredit), openCents: of((n) => !n.payBack && !n.autoCredit) };
 }
