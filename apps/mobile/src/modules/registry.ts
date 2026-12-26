@@ -197,6 +197,12 @@ export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEs
 /** what a module's load gets: the company's live rows of one of its own tables (deleted_at is null), page by page */
 export interface ModuleRead {
   live(table: string, cols: string): Promise<Record<string, unknown>[]>;
+  /** its rows by id (a table of snapshots: nothing there is taken out) */
+  byId?(table: string, cols: string, ids: readonly string[]): Promise<Record<string, unknown>[]>;
+  /** `source` of the lines (what a module wrote in them) of the estimates of the company's open jobs */
+  sources?: readonly unknown[];
+  /** this module's data as the phone has it: what never changes is not read again, and stays when only its own read failed */
+  had?: unknown;
 }
 
 /**
@@ -568,17 +574,40 @@ export function modulePurchaseHold(db: import("@/data/types").DB, jobId: string,
 }
 
 /**
+ * #5318: the module's part of the job's order can be told now. No — a module that failed, whose data is not on the phone (`cloud`), or
+ * that is not usable but has parts for this job (its trial ended): what is missing then is not «not needed any more», and a draft made
+ * with it stays as it is.
+ */
+export function modulePurchaseKnown(db: import("@/data/types").DB, jobId: string, cloud: boolean, now = Date.now()): boolean {
+  const job = db.jobs.find((j) => j.id === jobId);
+  if (!job) return false;
+  return allModules().every((d) => {
+    if (!d.purchaseLines || !db.company?.modules?.[d.key]) return true;
+    const data = db.moduleData?.[d.key];
+    try {
+      // first: without its data a module that is off says «no parts» as well
+      if (cloud && d.load && data === undefined) return false;
+      if (!moduleActive(db.company, d.key, now)) return !d.purchaseLines(job, db, data).length;
+      d.purchaseLines(job, db, data);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
  * every loading module's data the company has (spec 33 П21): modules with a load and a row in company_modules. A read
  * that fails leaves its key out — keepModuleData then keeps the phone's copy.
  */
-export async function loadModuleData(modules: Record<string, CompanyModule>, read: ModuleRead): Promise<Record<string, unknown>> {
+export async function loadModuleData(modules: Record<string, CompanyModule>, read: Omit<ModuleRead, "had">, had?: Readonly<Record<string, unknown>>): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   await Promise.all(
     allModules()
       .filter((d) => d.load && modules[d.key])
       .map(async (d) => {
         try {
-          out[d.key] = await d.load!(read);
+          out[d.key] = await d.load!({ ...read, ...(had?.[d.key] !== undefined ? { had: had[d.key] } : {}) });
         } catch {
           /* kept from the phone (keepModuleData) */
         }

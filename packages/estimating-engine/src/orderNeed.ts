@@ -9,8 +9,10 @@ export interface OrderNeedInput {
   need: DecLike;
   /** our own the person said he has (may be more than the need: the job became smaller) */
   own?: DecLike;
-  /** «do not order» */
+  /** «do not order»: nothing more is offered; what is ordered already is not «too much» by it */
   skipped?: boolean;
+  /** «do not order» about a part only — so much of what was still to order (some was ordered already) */
+  skip?: DecLike;
   /** the lines sent to a supplier: packs, and the pack size AS IT WAS in the line (none — one unit a pack) */
   ordered?: readonly { qty: DecLike; packSize?: DecLike | null }[];
   /** the item's pack size now */
@@ -25,6 +27,8 @@ export interface OrderNeed {
   ordered: string;
   /** still to order */
   order: string;
+  /** still missing, and not to be ordered: the person said so */
+  dropped: string;
   /** …in whole purchase units, rounded up */
   packs: string;
   checkPack: boolean;
@@ -61,11 +65,12 @@ function wholePacks(extra: Dec, bySize: Map<string, Dec>): Dec {
 export function orderNeed(i: OrderNeedInput): OrderNeed {
   const need = dec(i.need);
   const mine = dec(i.own ?? 0);
-  if (need.isNegative() || mine.isNegative()) throw new Error("quantity must be ≥ 0");
+  const skip = dec(i.skip ?? 0);
+  if (need.isNegative() || mine.isNegative() || skip.isNegative()) throw new Error("quantity must be ≥ 0");
   const zero = dec(0);
   const own = i.skipped ? zero : mine.gt(need) ? need : mine;
   // what the supplier is to bring in all
-  const want = i.skipped ? zero : need.minus(own);
+  const want = need.minus(own);
   let ordered = zero;
   const bySize = new Map<string, Dec>();
   for (const l of i.ordered ?? []) {
@@ -77,10 +82,12 @@ export function orderNeed(i: OrderNeedInput): OrderNeed {
     bySize.set(p.toString(), (bySize.get(p.toString()) ?? zero).plus(q));
   }
   const left = want.minus(ordered);
-  const order = left.gt(0) ? left : zero;
+  const missing = left.gt(0) ? left : zero;
+  const dropped = i.skipped || skip.gt(missing) ? missing : skip;
+  const order = missing.minus(dropped);
   const over = left.isNegative() ? wholePacks(left.negated(), bySize) : zero;
   return {
-    own: own.toString(), ownFree: mine.minus(own).toString(), ordered: ordered.toString(), order: order.toString(),
+    own: own.toString(), ownFree: mine.minus(own).toString(), ordered: ordered.toString(), order: order.toString(), dropped: dropped.toString(),
     ...purchasePacks(order, i.packSize), over: over.toString(),
   };
 }
