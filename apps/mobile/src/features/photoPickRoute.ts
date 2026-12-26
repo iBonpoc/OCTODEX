@@ -7,6 +7,16 @@
  *    else the file picker.
  * Pure: the platform and the answer in, the way out.
  */
+/**
+ * #5473: what a press on «Фото» opens. The phone — the sheet «Снять фото» / «Выбрать из галереи»; the web — the file picker at
+ * once, with no `capture` (the browser itself offers its camera or the photos; `capture` would open only the camera).
+ * `__e2ePhotoSource` (e2e only): the web build shows the phone's sheet.
+ */
+export function photoSource(os: string): "sheet" | "library" {
+  if ((globalThis as { __e2ePhotoSource?: string }).__e2ePhotoSource === "phone") return "sheet";
+  return os === "web" ? "library" : "sheet";
+}
+
 export type PhotoPickRoute = "camera" | "library" | "ask";
 
 export function photoPickRoute(os: string, perm: { granted?: boolean } | null | undefined): PhotoPickRoute {

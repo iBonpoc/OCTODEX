@@ -133,7 +133,7 @@ export default function JobScreen() {
     toast.show(store.online ? (prep ? t("photoUp.prep.toast") : t("ph4140.added", { what, date: v ? day(v.start) : "" })) : t("offline.queued"), undo);
   };
   const shotWhat = () => t(shotTo.current?.kind === "after" ? "visit.photosAfter" : shotTo.current?.kind === "during" ? "c4185.photosDuring" : "visit.photosBefore");
-  const takeShot = usePhotoPick(
+  const { pick: takeShot, sheet: shotSheet } = usePhotoPick(
     (uri, small) => {
       const to = shotTo.current;
       if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, uri && small ? { uri, small } : uri));
@@ -412,7 +412,7 @@ export default function JobScreen() {
     if (k === "photo") {
       if (photoTarget.to === "camera") {
         shotTo.current = photoTarget;
-        return void takeShot();
+        return takeShot();
       }
       return photoTarget.to === "visit" ? openVisit(photoTarget.visitId) : open("files");
     }
@@ -903,6 +903,7 @@ export default function JobScreen() {
   return (
     <>
       {dialog}
+      {shotSheet}
       {enRoute.sheet}
       <ObjectScreen<JobSectionKey>
         testID="job-screen"

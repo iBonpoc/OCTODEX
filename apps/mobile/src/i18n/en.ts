@@ -7240,6 +7240,11 @@ export const en: Dict = {
   "cam4186.text": "Allow GoRix to use the camera in your phone's settings — or choose a shot from your photos.",
   "cam4186.settings": "Open settings",
   "cam4186.library": "Choose from photos",
+  // #5473 (DS А12): a photo — the camera or the gallery
+  "c5473.camera": "Take photo",
+  "c5473.library": "Choose from gallery",
+  "c5473.notAdded": "Photos not added: {n}. Add them again",
+  "c5473.ds": "Photo source",
   // #4140: the shot from the job's «＋» — what and where
   "ph4140.added": "{what}: photo added · visit {date}",
   // #4093 п.б: why «Подписать здесь» is grey

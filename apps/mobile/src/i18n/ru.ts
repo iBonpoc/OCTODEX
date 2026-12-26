@@ -7241,6 +7241,11 @@ export const ru = {
   "cam4186.text": "Разрешите GoRix доступ к камере в настройках телефона — или выберите снимок из фото.",
   "cam4186.settings": "Открыть настройки",
   "cam4186.library": "Выбрать из фото",
+  // #5473 (DS А12): a photo — the camera or the gallery
+  "c5473.camera": "Снять фото",
+  "c5473.library": "Выбрать из галереи",
+  "c5473.notAdded": "Не добавлено фото: {n}. Добавьте их снова",
+  "c5473.ds": "Откуда фото",
   // #4140: the shot from the job's «＋» — what and where
   "ph4140.added": "{what}: снимок добавлен · выезд {date}",
   // #4093 п.б: why «Подписать здесь» is grey
