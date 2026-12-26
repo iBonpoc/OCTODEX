@@ -7967,6 +7967,8 @@ export const es: Dict = {
   "stock90.notOrdered": "Del almacén y sin pedir: {n}",
   // #5330 — the client's copy of a signed estimate / change order
   "copy5330.send": "Enviar copia al cliente",
+  "copy5330.sendShort": "Enviar copia",
+  "copy5330.sendShortA11y": "Enviar copia al cliente",
   "copy5330.noContact": "Sin teléfono ni email",
   "copy5330.none.estimate": "Aún no hay enlace: en el servidor el presupuesto no figura como firmado.",
   "copy5330.none.changeOrder": "No hay enlace: el trabajo se canceló, se acordó de palabra o la oficina cerró el enlace.",

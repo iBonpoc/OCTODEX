@@ -291,7 +291,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   const pdf = () => {
     const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
     const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
-    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper)).catch((e) => toast.show(portalFail(t, e)));
+    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper), paper.lang).catch((e) => toast.show(portalFail(t, e)));
   };
 
   return (
