@@ -30,7 +30,7 @@ exports.run = async (h) => {
   h.expect((await count('[data-testid^="est-line-"]')) === 1, "the blank row left no trace: one row, not two");
 
   // a real row; «Очистить позицию» then «Отменить»: the same row
-  await vis('[data-testid^="est-name-"]').first().locator("input").fill("Gutter run");
+  await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Gutter run");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("10");
   await line.fold(h);
   const [id] = await rowIds();
@@ -38,8 +38,8 @@ exports.run = async (h) => {
   await line.menu(h, id);
   await tid(`est-act-replace-${id}`).click();
   await h.sheet().getByText(/Очистить позицию/).first().click();
-  await p.waitForFunction((i) => document.querySelector(`[data-testid="est-name-${i}"] input`)?.value === "", id, { timeout: 4000 });
-  const back = await undo(async () => (await rowIds()).includes(id) && (await p.evaluate((i) => document.querySelector(`[data-testid="est-name-${i}"] input`)?.value, id)) === "Gutter run");
+  await p.waitForFunction((i) => document.querySelector(`[data-testid="est-name-${i}"] textarea`)?.value === "", id, { timeout: 4000 });
+  const back = await undo(async () => (await rowIds()).includes(id) && (await p.evaluate((i) => document.querySelector(`[data-testid="est-name-${i}"] textarea`)?.value, id)) === "Gutter run");
   h.expect(back, "«Отменить» of «Очистить»: the same row (id) with its name");
 
   // «Заменить» with a catalog thing: the new price stands
@@ -48,7 +48,7 @@ exports.run = async (h) => {
   await tid(`est-act-replace-${id}`).click();
   await h.sheet().locator("input").first().fill("railing bracket");
   await h.sheet().getByText("Railing bracket", { exact: true }).first().click();
-  await p.waitForFunction((i) => document.querySelector(`[data-testid="est-name-${i}"] input`)?.value === "Railing bracket", id, { timeout: 4000 });
+  await p.waitForFunction((i) => document.querySelector(`[data-testid="est-name-${i}"] textarea`)?.value === "Railing bracket", id, { timeout: 4000 });
   // (the price field takes the new value a frame after the name: wait for it, then say what stands)
   const priceNow = await p.waitForFunction((i) => document.querySelector(`[data-testid="est-price-${i}"] input`)?.value === "12.13", id, { timeout: 3000 }).then(() => "12.13", () => vis(`[data-testid="est-price-${id}"] input`).first().inputValue());
   h.expect(priceNow === "12.13", `replaced: the catalog price ($12.13) stands, not the old $10.00 (${priceNow})`);
@@ -69,6 +69,6 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-price-"]').first().waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-cost-"]')) === 0, "the tech: no cost field");
-  h.expect(!/прибыль/i.test(await vis('[data-testid^="est-figures-"]').first().innerText()), "the tech: no profit");
+  h.expect((await count('[data-testid^="est-figures-"]')) === 0, "the tech: no profit under the fields");
   await h.seed("octo.role.v1", "director");
 };

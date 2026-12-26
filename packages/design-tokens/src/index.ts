@@ -322,7 +322,7 @@ export const component = {
   /** DS §18.2 (#1156): the GoRix mark («Страницы нет», «Новая компания»), the full-screen wait, the «О приложении» logo, the splash, the first-launch intro */
   brand: { mark: 48, wait: 56, about: 160, splash: 120, intro: 200 },
   /** DS §8.3 (#1307): the open estimate line's numbers in one row — the quantity and the unit narrow, the price takes the rest */
-  estRow: { qty: 80, unit: 88 },
+  estRow: { qty: 96, unit: 88 },
   /** #4692 (SPEC «Вёрстка шаблона», 18.12): the card's bottom bar `CardBar` — buttons `h` high; Call · Text · Route `side` wide each,
    *  their icon `icon` over the 12 label; the yellow main takes the rest, its words `mainText`/700; the hint's icon `hintIcon`;
    *  the bar's padding `padTop` over, `padBottom` under (the home bar; a larger device inset wins). Corners — `radius.field`. */

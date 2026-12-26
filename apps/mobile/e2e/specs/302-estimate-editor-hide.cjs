@@ -26,7 +26,7 @@ exports.run = async (h) => {
 
   // a row with a price cannot be hidden: the pale «Скрыть от клиента» in «⋯» says why when pressed (#2424: no switch in «Ещё»)
   await require("../estimateLine.cjs").press(h, "new");
-  await vis('[data-testid^="est-name-"]').first().locator("input").fill("Courtesy check (тестовые)");
+  await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Courtesy check (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("25");
   const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   h.expect((await count(`[data-testid="est-hide-${id}"]`)) === 0, "«Ещё» has no switch «Скрыть от клиента» (#2424)");
@@ -92,7 +92,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
-  await vis('[data-testid^="est-name-"]').first().locator("input").fill("Fastener (тестовые)");
+  await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Fastener (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("9");
   const sid = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   // «Вид» is a list now (DS §8.3, #1307): open it, then pick «Материал»

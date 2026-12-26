@@ -20,7 +20,7 @@ exports.run = async (h) => {
   const add = async (name, price, cost) => {
     await require("../estimateLine.cjs").press(h, "new");
     const id = await openId();
-    await vis(`[data-testid="est-name-${id}"] input`).first().fill(name);
+    await vis(`[data-testid="est-name-${id}"] textarea`).first().fill(name);
     await vis(`[data-testid="est-price-${id}"] input`).first().fill(String(price));
     if (cost !== undefined) await vis(`[data-testid="est-cost-${id}"] input`).first().fill(String(cost));
     await p.keyboard.press("Tab");
@@ -46,7 +46,7 @@ exports.run = async (h) => {
   await secHead.waitFor({ timeout: 3000 });
   await vis('[data-testid^="est-add-here-"]').first().getByRole("button").click();
   const inSec = await openId();
-  await vis(`[data-testid="est-name-${inSec}"] input`).first().fill("Hanger");
+  await vis(`[data-testid="est-name-${inSec}"] textarea`).first().fill("Hanger");
   await fold();
   const line = tid(`est-line-${inSec}`);
   await line.scrollIntoViewIfNeeded();
