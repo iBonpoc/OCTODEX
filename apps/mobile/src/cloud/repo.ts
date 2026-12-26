@@ -1383,20 +1383,28 @@ export const REFUND_SETTLE_MS = 30 * 24 * 3600 * 1000;
  * its own list, never in sums. refundPendingCents — what refund rows hold back beyond refunded_cents, as
  * app.refund_available: amount − greatest(refunded, Σ pending + succeeded rows).
  */
-export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: number = Date.now()): { payments: Payment[]; advances: Advance[] } {
+export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: number = Date.now()): { payments: Payment[]; advances: Advance[]; refundedPayments: Payment[] } {
   const held = new Map<string, number>();
   // a refund still pending, or one that went less than 30 days ago (the bank may still send it back — t41
   // advance_refund_settling): an advance waits with its apply
   const settling = (r: Row) => s(r.status) === "succeeded" && now - Date.parse(s(r.created_at)) < REFUND_SETTLE_MS;
   const open = new Set(refundRows.filter((r) => s(r.status) === "pending" || settling(r)).map((r) => s(r.payment_id)));
+  const pendingOf = new Map<string, number>();
+  const rowsOf = new Map<string, Row[]>();
   for (const r of refundRows) {
     if (!["pending", "succeeded"].includes(s(r.status))) continue;
+    (rowsOf.get(s(r.payment_id)) ?? rowsOf.set(s(r.payment_id), []).get(s(r.payment_id))!).push(r);
+    if (s(r.status) === "pending") pendingOf.set(s(r.payment_id), (pendingOf.get(s(r.payment_id)) ?? 0) + n(r.amount_cents));
     held.set(s(r.payment_id), (held.get(s(r.payment_id)) ?? 0) + n(r.amount_cents));
   }
   const shown = rows.filter((p) => paymentShown(s(p.status)) && n(p.amount_cents) - n(p.refunded_cents) > 0);
+  // paymentDated: a payment given back in full (status refunded) is still money that came — the paper says both
+  const gone = rows.filter((p) => p.invoice_id && paymentDated(s(p.status)) && n(p.refunded_cents) > 0 && n(p.amount_cents) - n(p.refunded_cents) <= 0);
   const base = (p: Row) => {
     const refunded = n(p.refunded_cents);
     const net = n(p.amount_cents) - refunded;
+    // what is pending and already off the payment — Stripe took it; the rest of the pending is not in refunded_cents yet
+    const onWay = Math.max(0, Math.min(refunded, (pendingOf.get(s(p.id)) ?? 0) - Math.max(0, (held.get(s(p.id)) ?? 0) - refunded)));
     const pending = Math.min(net, Math.max(0, (held.get(s(p.id)) ?? 0) - refunded));
     return {
       id: s(p.id), customerId: s(p.customer_id), amountCents: net,
@@ -1408,6 +1416,8 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
       needsReview: p.needs_review === true || undefined,
       feeCents: n(p.fee_cents) > 0 ? n(p.fee_cents) : undefined,
       refundPendingCents: pending > 0 ? pending : undefined,
+      ...(onWay > 0 ? { refundOnWayCents: onWay } : {}),
+      ...refundDays(p, rowsOf.get(s(p.id)) ?? [], refunded, onWay),
       refundOpen: open.has(s(p.id)) || undefined,
       ...(p.dispute_status === "open" || p.dispute_status === "lost" ? { disputed: p.dispute_status as "open" | "lost" } : {}),
     };
@@ -1415,10 +1425,23 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
   const newest = <T extends { at: string }>(a: T, b: T) => b.at.localeCompare(a.at);
   return {
     payments: shown.filter((p) => p.invoice_id).map((p) => ({ ...base(p), invoiceId: s(p.invoice_id) })).sort(newest),
+    refundedPayments: gone.map((p) => ({ ...base(p), invoiceId: s(p.invoice_id) })).sort(newest),
     // an advance is Stripe's money kept without an invoice (key «stripe:pi_…»); a payment recorded by hand without an
     // invoice is not one (security review of spec 35 §4г) — it stays out, as before
     advances: shown.filter((p) => !p.invoice_id && s(p.idempotency_key).startsWith("stripe:")).map((p) => ({ ...base(p), invoiceId: null })).sort(newest),
   };
+}
+
+/** #5205: the days of the refunds that are off a payment (portal: payments[].refunds). A pending one counts only when all the pending is off
+ *  it (Stripe took them); rows that give more than was given back — no days, never a sum the payment has not */
+function refundDays(p: Row, rows: Row[], refunded: number, onWay: number): Pick<Payment, "refunds"> {
+  const waits = rows.filter((r) => s(r.status) === "pending");
+  const off = rows.filter((r) => s(r.status) === "succeeded" || (onWay > 0 && sumCents(waits.map((w) => n(w.amount_cents))) === onWay));
+  if (!off.length || sumCents(off.map((r) => n(r.amount_cents))) > refunded) return {};
+  // how: as the refund says; one made in Stripe's own dashboard says nothing — Stripe gives it back the way it came
+  const stripe = viaStripe({ method: paymentMethodFromDb(s(p.method)), reference: (p.reference as string | null) ?? undefined });
+  const how = (r: Row) => (r.method || stripe ? { method: paymentMethodFromDb(s(r.method ?? p.method)) } : {});
+  return { refunds: off.map((r) => ({ at: s(r.created_at), cents: n(r.amount_cents), onWay: s(r.status) === "pending", ...how(r) })).sort((a, b) => a.at.localeCompare(b.at)) };
 }
 
 /** ACH on its way (20в): payments.status = pending with an invoice — shown as «processing», never counted (statusMap.paymentShown) */

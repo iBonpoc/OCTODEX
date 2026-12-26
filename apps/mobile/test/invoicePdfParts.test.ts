@@ -136,7 +136,12 @@ describe("unit:invoicePdfParts — #5140: a final after a credit note adds up", 
   });
   it("the note after a paid final: the job's sum is lower, the final's is not — the line makes them agree", () => {
     const { db, fin } = after({ final: { totalCents: 80_000, paidCents: 80_000 }, note: { createdAt: "2026-12-06T18:00:00.000Z" } });
-    expect(table(invoiceHtml(db, fin, company(db), { lang: "en" }))).toEqual({ sum: 80_000, total: 80_000 });
+    // the money itself is on the phone: without it nothing is promised, the rows stay as issued
+    db.payments = [["p1", 300_000], ["fin", 80_000]].map(([id, c]) => ({ id: `pay-${id}`, invoiceId: id as string, customerId: fin.customerId, amountCents: c as number, method: "check" as const, at: "2026-12-02T18:00:00.000Z" }));
+    // #5205: the client reads the new price, the rows still give it: $3,300 − $3,000 = $300; paid $800 — $500 is still his
+    const h = invoiceHtml(db, fin, company(db), { lang: "en" }).replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(h).toMatch(/New price: .* \$3,300\.00 Less INV-0001 −\$3,000\.00 This invoice at the new price \$300\.00/);
+    expect(h).toMatch(/New price \$300\.00 Paid to date \$800\.00 Still owed to you \$500\.00/);
   });
   it("#5161: a change order billed on its own invoice after the final — that invoice is taken off, the final is still $300", () => {
     const { db, fin } = after({ note: null, final: { totalCents: 30_000, paidCents: 30_000 }, more: [{ id: "own", number: "INV-0011", totalCents: 20_000, sentAt: "2026-12-05T18:00:00.000Z" } as Invoice] });

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Image, Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
-import { invoiceOwes } from "@octo/estimating-engine";
+import { invoiceOwes, sumCents } from "@octo/estimating-engine";
 import { component, nestedRadius, radius, space } from "@octo/design-tokens";
 import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
@@ -31,6 +31,8 @@ import { useToast } from "@/ui/overlays";
 import { Arrive, Skeleton, useSkeleton } from "@/ui/skeleton";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { clientInvoiceHtml, clientReduced, docDay } from "@/features/docPdf";
+import { leftRows, refundRows, refundWord } from "@/features/invoiceStory";
 import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
 
 /**
@@ -299,6 +301,13 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   };
   // the real Payment Element: the company's Stripe takes charges, in the client's browser; the simulation only otherwise
   const canOnline = data.onlinePay && data.source !== "local" && Platform.OS === "web";
+  // #5205: a price reduced after its invoice was closed — the card says the new one, as its paper; what is still the client's — once, over the list
+  const cuts = new Map(data.invoices.map((i) => [i.id, clientReduced(data, i)]));
+  const stillYours = leftRows(data.invoices.find((i) => i.money?.creditLeft)?.money?.creditLeft, t);
+  const invoicePdf = (inv: PortalData["invoices"][number]) => {
+    const html = clientInvoiceHtml(data, inv.id, { lang: data.lang, payUrl: token && data.source !== "local" ? clientLink(token) : undefined });
+    if (html) saveEstimatePdf(html, estimateFileName({ number: inv.number, customer: data.customer })).catch((e) => toast.show(portalFail(t, e)));
+  };
   const pdf = () => {
     const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
     const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
@@ -345,10 +354,17 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
               )}
             </Card>
           ) : null}
-          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} invoices={data.invoices} /> : null}
+          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} invoices={data.invoices} reduced={[...cuts.values()].some(Boolean)} /> : null}
           {approved && data.invoices.length ? (
             <>
               <SectionTitle title={t("portal.invoices")} />
+              {stillYours.map((l) => (
+                <View key={l.label} testID="portal-still-yours">
+                  <StatusNote tone="info" v="body">
+                    {`${l.label}: ${money(l.cents)}`}
+                  </StatusNote>
+                </View>
+              ))}
               <CardList>
                 {data.invoices.map((inv) => {
                   const bal = invoiceOwes(inv);
@@ -367,8 +383,23 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
                           <StatusChip status={tone} label={bal === 0 ? t("money.paid") : waiting ? t("pay.online.processing") : t("money.awaiting")} />
                         </RowView>
                         <T v="title" tabular>
-                          {money(bal === 0 ? inv.totalCents : waiting ? bal : toPay)}
+                          {money(bal === 0 ? cuts.get(inv.id)?.nowCents ?? inv.totalCents : waiting ? bal : toPay)}
                         </T>
+                        {/* #5205: money went back — what came and when, then what went back, how and when: the client looks for both in the bank */}
+                        {(inv.money?.payments ?? []).some((x) => x.refundedCents > 0)
+                          ? inv.money!.payments.map((x, i) => (
+                              <View key={i} style={{ gap: space[1] }}>
+                                <View testID={`portal-paid-${inv.id}`}>
+                                  <T v="body">{[t("portal.paidRow", { amount: money(sumCents([x.amountCents, x.refundedCents])) }), docDay(x.at, data.company.timezone), x.demo ? t("portal.demoPay") : ""].filter(Boolean).join(" · ")}</T>
+                                </View>
+                                {refundRows(x).map((r, n) => (
+                                  <View key={n} testID={`portal-refund-${inv.id}`}>
+                                    <T v="body">{[refundWord(r, t), money(r.cents), r.at ? docDay(r.at, data.company.timezone) : ""].filter(Boolean).join(" · ")}</T>
+                                  </View>
+                                ))}
+                              </View>
+                            ))
+                          : null}
                         {inv.pendingCents > 0 ? (
                           <View testID={`portal-pending-${inv.id}`}>
                             <StatusNote tone="info" v="body">
@@ -400,6 +431,11 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
                           </View>
                         ) : toPay > 0 && !sent && !data.onlinePay && data.simulatedPay ? (
                           <Button label={t("pay.payByCard")} icon="wallet" full onPress={() => setPaying(inv.id)} />
+                        ) : null}
+                        {!view && inv.money ? (
+                          <View testID={`portal-invoice-pdf-${inv.id}`}>
+                            <Button label={t("portal.invoicePdf")} icon="invoice" variant="secondary" full onPress={() => invoicePdf(inv)} />
+                          </View>
                         ) : null}
                       </Card>
                       {online === inv.id ? (
