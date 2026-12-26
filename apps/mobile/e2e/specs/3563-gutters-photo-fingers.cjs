@@ -57,6 +57,17 @@ exports.run = async (h) => {
   const A = await where(50, 90), S = await p.getByTestId("draw-surface").boundingBox();
   const loupe = async () => { const b = await tid("draw-loupe").boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b.width / 2]; };
   const aside = async (at) => { await tid("draw-loupe").waitFor({ timeout: 5000 }); const [x, y, r] = await loupe(); h.expect(Math.hypot(x - at[0], y - at[1]) > r + 20 && x - r >= S.x - 1 && x + r <= S.x + S.width + 1 && y - r >= S.y - 1, `the loupe is beside the finger, whole on the screen: ${[x, y, r]} of ${at}`); };
+  /** the aim (founder 25.12.2026: bright red, a dot right on the point): red ring, cross and dot, the dot in the middle of `inside`'s mark; where it is */
+  const aim = async (inside) => {
+    const { colors, at } = await inside.evaluate((el) => {
+      const svg = [...(el.tagName === "svg" ? [el] : el.querySelectorAll("svg"))].filter((s) => s.querySelectorAll("circle").length).pop(), red = "rgb(255, 0, 0)";
+      const all = [...svg.querySelectorAll("circle, path")], dot = all.filter((e) => e.tagName === "circle" && getComputedStyle(e).fill === red).pop(), b = dot?.getBoundingClientRect();
+      return { colors: [all.filter((e) => getComputedStyle(e).stroke === red).map((e) => e.tagName).sort().join(), !!dot], at: b && [b.x + b.width / 2, b.y + b.height / 2, b.width] };
+    });
+    h.expect(colors.join() === "circle,path,true", "a red ring, a red cross and a red dot: " + JSON.stringify(colors));
+    return at;
+  };
+  const onPoint = (at, q, what) => h.expect(Math.hypot(at[0] - q[0], at[1] - q[1]) < 1.5, `${what}: the dot is right on the point — ${at} and ${q}`);
   // two fingers: a zoom, no point
   const cdp = await p.context().newCDPSession(p);
   const two = (type, d) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: d === null ? [] : [{ x: A[0] - d, y: A[1] + 60, id: 1 }, { x: A[0] + 40 + d, y: A[1] + 60, id: 2 }] });
@@ -68,7 +79,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await p.getByTestId("draw-loupe").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0 && (await hint()) === "Поставьте первую точку", "two fingers put no point");
   await stands();
   const [A1, B1] = [await where(50, 90), await where(190, 90)];
-  await finger([A1[0] + 14, A1[1] + 22], A1, async () => { await aside(A1); h.expect((await p.getByTestId("draw-ruler").count()) === 0, "one point — no line"); await h.shot("3-first-loupe"); });
+  await finger([A1[0] + 14, A1[1] + 22], A1, async () => { await aside(A1); h.expect((await p.getByTestId("draw-ruler").count()) === 0, "one point — no line"); onPoint(await aim(tid("draw-aim-a")), A1, "under the finger"); const [x, y] = await loupe(); onPoint(await aim(tid("draw-loupe")), [x, y], "in the loupe"); await h.shot("3-first-loupe"); });
   await waitFor(async () => (await p.getByTestId("draw-loupe").count()) === 0 && (await hint()) === "Поставьте вторую точку", "let go: the loupe is gone, the second is asked");
   h.expect((await tid("quick-length").count()) === 0, "no window yet");
   await h.shot("4-second");
@@ -76,6 +87,12 @@ exports.run = async (h) => {
   await win();
   await stillWin();
   h.expect((await p.getByTestId("draw-hint").count()) === 0, "the steps are over");
+  // the length is asked: each end is the same aim, a finger has its 44
+  for (const [end, q] of [["a", await where(50, 90)], ["b", await where(190, 90)]]) {
+    const z = await tid(`plan-ruler-end-${end}`).boundingBox();
+    h.expect(z.width >= 44 && z.height >= 44, `the end ${end} is taken by a finger: ${z.width}×${z.height}`);
+    onPoint(await aim(tid(`plan-ruler-end-${end}`)), q, `the end ${end}`);
+  }
 
   // «9 м»
   await tid("quick-length-unit").click();
