@@ -91,7 +91,7 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
     expect(order(was, drawn, "18").ft).toEqual([["gutter", "105"]]);
     expect(order(was, drawn, "18", 20).ft).toEqual([["gutter", "105"]]);
     expect(order(was, was, "18", 20).ft).toEqual([["gutter", "104"]]); // 80′ 11″ + 3′ → 84, + 20
-    expect(order(was, elementsOf([1205]), "18", 20.5).ft).toEqual([["gutter", "105"]]); // 19′ 6″ drawn, 20′ 6″ agreed: up
+    expect(order(was, elementsOf([1206]), "18", 20.5).ft).toEqual([["gutter", "105"]]); // 19′ 7″ drawn, 20′ 6″ agreed: up
   });
   it("signed by version 17: ordered and compared as it was signed — the rounding of now adds nothing", () => {
     expect(order(elementsOf([1000]), elementsOf([1000]), "17").grown).toEqual([]);

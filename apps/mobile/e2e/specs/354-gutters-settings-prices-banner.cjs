@@ -11,6 +11,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
+const { sheetGone } = require("../sheet.cjs");
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
 exports.moduleDemo = "off";
 
@@ -69,6 +70,10 @@ exports.run = async (h) => {
   await tid("gpr-bind-make").getByRole("button").click();
   await tid(`gpr-test-${key}`).waitFor({ timeout: 8000 });
   h.expect(/в прайсе/.test(await tid(`gpr-test-${key}`).innerText()) && !/тестовая цена/.test(await tid(`gpr-test-${key}`).innerText()), "a made row: «в прайсе», no «test price» mark"); // i18n-old: ok — the old mark must be gone
+  // #2155: its «Цена» opens by itself once the first sheet is gone — closed before the next press (it covered «Создать позиции» on a slow machine)
+  await tid("qp-sheet").waitFor({ timeout: 8000 });
+  await tid("sheet-close").click();
+  await sheetGone(p);
   await tid("gpr-missing-n").waitFor({ timeout: 5000 });
 
   // made: #4364 — the sample prices left to set, one banner again
