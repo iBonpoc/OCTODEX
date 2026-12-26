@@ -118,7 +118,8 @@ describe("«Обновить цены» — the marks a line carries (code revie
     const e = est(oldLines());
     const sample = { ...(dbOf(e, 2000) as { catalog: CatalogItem[] }), catalog: list(2000).map((it) => ({ ...it, placeholder: true })) };
     const out = repricedDoc({ ...(dbOf(e, 2000) as object), catalog: sample.catalog } as never, e)!.options[0]!.lines as unknown as ModuleLine[];
-    expect(out.every((l) => l.source!.testPrice)).toBe(true);
+    // #5470: the fabrication has a line only by the company's own price — a sample reprices nothing
+    expect(out.filter((l) => !l.source!.key.includes("work=fabricate")).every((l) => l.source!.testPrice)).toBe(true);
     const mat = (repricedDoc(dbOf(e, 2000), e)!.options[0]!.lines as unknown as ModuleLine[]).find((l) => l.unitCostCents !== undefined);
     expect(mat?.unitCostCents).toBe(2000);
   });

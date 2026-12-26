@@ -11,11 +11,11 @@
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
-import { bendOf, catalogPrice, computeGutterParts, DEFAULT_GUTTER_RULES, type CustomLine, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
+import { bendOf, catalogPrice, computeGutterParts, dec, DEFAULT_GUTTER_RULES, metalOf, type CustomLine, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
-import { catalogUnitCost } from "@/features/estimateDoc";
+import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { OPEN_COLOR, openInPart } from "./canvas/undecided";
@@ -56,10 +56,18 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
   const metalOk = (it: CatalogItem) => !METAL_FALLBACK_PARTS.has(want.part ?? "") || !it.attributes?.metal || it.attributes.metal === want.metal;
   const pool = catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === unit && metalOk(it));
   const own = plainFirst(want, catalogMatch(pool, want));
-  if (own) return own;
+  // #5470: a strap made of the coil sells by its own price once the company has set it; until then by the bought band's
+  const band = own && !own.placeholder ? undefined : bandOf(pool, want);
+  if (own && !(band && !band.placeholder)) return own;
+  if (band) return band;
   // #871: before the fix the engine counted «A» for a round downspout's elbows by default, and a company priced that row
   // («колено A round»). The 45° elbow takes that price until the company prices its own — nothing to move, no $0 line
   for (const alt of ROUND_ELBOW_FALLBACK(want)) {
+    const it = catalogMatch(pool, alt)[0];
+    if (it) return it;
+  }
+  // #5445: the leader head the window picks is priced as one since version 17; the price a company saved under its old name serves until it prices it
+  for (const alt of LEADER_HEAD_FALLBACK(want)) {
     const it = catalogMatch(pool, alt)[0];
     if (it) return it;
   }
@@ -153,7 +161,7 @@ export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "ke
   const base = catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === unit);
   const steps: { w: Record<string, string>; pool: CatalogItem[] }[] = [
     { w: want, pool: base.filter(metalOk) },
-    ...ROUND_ELBOW_FALLBACK(want).map((w) => ({ w, pool: base.filter(metalOk) })),
+    ...[...ROUND_ELBOW_FALLBACK(want), ...LEADER_HEAD_FALLBACK(want)].map((w) => ({ w, pool: base.filter(metalOk) })),
     ...(want.metal && METAL_FALLBACK_PARTS.has(want.part ?? "") ? [{ w: (({ metal: _m, ...x }) => x)(want), pool: base.filter((x) => !x.attributes?.metal) }] : []),
   ];
   // #2262 (second review №1): of a part without a finish, the item without colour in the part's price group before a plain one
@@ -200,6 +208,42 @@ const METAL_FALLBACK_PARTS = new Set(["screw", "anchor", "flat_coil"]);
 const ROUND_DEFAULT_STYLES = new Set(DEFAULT_GUTTER_RULES.defaultElbowsRound.map((e) => e.style).filter((s) => s !== "45"));
 const ROUND_ELBOW_FALLBACK = (w: Record<string, string>): Record<string, string>[] =>
   w.part !== "elbow" || w.shape !== "round" ? [] : w.style === "45" ? [{ ...w, style: "A" }] : ROUND_DEFAULT_STYLES.has(w.style ?? "") ? [{ ...w, style: "45" }, { ...w, style: "A" }] : [];
+/** the leader head with no kind of its own had the part `conductor_head` before version 17 (#5445) */
+const LEADER_HEAD_FALLBACK = (w: Record<string, string>): Record<string, string>[] => (w.part === "leader_head" && !w.head ? [{ ...w, part: "conductor_head" }] : []);
+/** the piece made of the coil (#5457) and the band bought in its place: another item, its price serves until the strap has one */
+const STRAP_MADE = "ds_strap_made";
+/** the key (`matchKey`) of the band a strap of the coil stood as before version 17 — the line a draft of then has of it; another part — none */
+export const bandKeyOf = (key: string): string | undefined => (key.split("|").includes(`part=${STRAP_MADE}`) ? key.replace(`part=${STRAP_MADE}`, "part=ds_strap") : undefined);
+const bandOf = (pool: readonly CatalogItem[], w: Record<string, string>): CatalogItem | undefined => (w.part === STRAP_MADE ? catalogMatch(pool, { ...w, part: "ds_strap" })[0] : undefined);
+/** the strap's own item of the price list, priced or a sample — the price list's row is about it, never about the band behind it */
+export const ownStrap = (catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): CatalogItem | undefined =>
+  p.attrs.part === STRAP_MADE ? catalogMatch(catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === p.unit), matchAttrs(p))[0] : undefined;
+
+/** of the coil a strap takes, inches of its length: it is cut across the coil (spec 33-gutters-consumption §2.13: «straps cut from coil, 1″ per strap») */
+const STRAP_COIL_IN = 1;
+/** #5470: what a part costs us: a strap made of the coil — the cost a person typed for it, else its inch of
+ *  the drawing's coil of that metal (not known — not known), never the band's; any other — its item's cost */
+export function partCost(catalog: readonly CatalogItem[], p: PartQty, it: CatalogItem | undefined, parts: readonly PartQty[]): number | undefined {
+  const typed = it && (p.attrs.part !== STRAP_MADE || it.attributes?.part === STRAP_MADE) ? knownUnitCost(it) : undefined;
+  if (typed !== undefined || p.attrs.part !== STRAP_MADE) return typed;
+  for (const g of parts) {
+    if (g.use === "purchase" || matchAttrs(g).part !== "gutter" || metalOf(g.attrs.material ?? "") !== p.attrs.metal) continue;
+    const coil = findPriced(catalog, g).it;
+    const foot = coil && knownUnitCost(coil);
+    // rounded up, as a price of the list (`rowCostCents`): never understated
+    if (foot !== undefined) return Math.ceil(dec(foot).mul(STRAP_COIL_IN).div(12).toNumber() - 1e-9);
+  }
+  return undefined;
+}
+
+/** #5470: «Gutter fabrication on site» is a line only for a company with a price of its own for it — no price or a sample: no line, nothing waits */
+export const pricedWork = (parts: readonly PartQty[], catalog: readonly CatalogItem[]): PartQty[] =>
+  parts.filter((p) => {
+    if (p.kind !== "labor" || p.attrs.work !== "fabricate") return true;
+    const it = findItem(catalog, p);
+    return !!it && !it.placeholder;
+  });
+
 /** the line's item is another degree's (see findItem): the estimate says «проверьте цену» for it */
 export function priceFromOtherDegree(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): boolean {
   // #2227 (review #2249 №3): the item the line really takes — of its colour or the one for every colour, by the same steps
@@ -211,20 +255,22 @@ export function priceFromOtherDegree(catalog: readonly CatalogItem[], p: Pick<Pa
   // С5 (spec 73): a storey's tear-off priced by the old item without a storey borrows it — the line keeps its own name, the price list
   // shows the storey's own item missing (its price may differ: §2.15 п.8)
   if (p.attrs.work === "tearoff" && p.attrs.story && !it.attributes?.story) return true;
+  // #5470: a strap of the coil on the band's price — its own name in the line; the price list has a row for its own price
+  if (p.attrs.part === STRAP_MADE && it.attributes?.part !== STRAP_MADE) return true;
   // the #871 «A» name of the 45° elbow is the same elbow under its old name — not another degree
   return p.attrs.part === "elbow" && p.attrs.shape === "round" && ROUND_DEFAULT_STYLES.has(p.attrs.style ?? "") && it.attributes?.style !== p.attrs.style;
 }
 
 /** parts with a word of their own; any other part (a kit's) shows its code — data, like an item's name */
 export const PART_WORDS = new Set([
-  "gutter", "downspout", "end_cap", "hanger", "ds_strap", "elbow", "outlet", "end_outlet", "extension", "splash_block", "flex", "drain", "drain_adapter", "splash_pan", "sealant",
+  "gutter", "downspout", "end_cap", "hanger", "ds_strap", "ds_strap_made", "elbow", "outlet", "end_outlet", "extension", "splash_block", "flex", "drain", "drain_adapter", "splash_pan", "sealant",
   "shank", "spike", "circle", "bolt", "screw", "anchor", "ferrule", "flat_coil",
   "rivet", "touch_up_paint", "flux", "solder", "soldering_kit", "strip_miter", "wedge", "guard",
   "slip_joint", "miter", "splash_guard", "expansion_joint", "guard_run", "offset", "reducer", "funnel", "conductor_head", "y_funnel", "leader_head", "diverter", "eave_box", "outlet_screen", "wye", "rain_chain", "rain_chain_adapter",
   // a downspout's wall fasteners: the kit is named by its part (#1805: they were shown as codes)
   "sickle_hook", "u_bracket", "conductor_bracket", "brick_hook", "brick_hook_hd", "conductor_band", "hinged_hook", "pipe_cleat",
 ]);
-export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul"]);
+export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul", "fabricate"]);
 
 /* ---------- the parts the company prices ---------- */
 
@@ -236,8 +282,8 @@ const labor = (key: string, unit: PartQty["unit"], attrs: Record<string, string>
 export const LABOR_PARTS: readonly PartQty[] = [
   ...LABOR_STORIES.map((s) => labor(`labor.install.story${s}`, "ft", { work: "install", story: s })),
   ...LABOR_STORIES.map((s) => labor(`labor.downspout.story${s}`, "ea", { work: "downspout", story: s })),
-  // #4160: an outlet cut in the gutter with no downspout under it (the water drops into a lower gutter), each
-  labor("labor.outlet_cut", "ea", { work: "outlet_cut" }),
+  // #5457: the gutter made from the coil on site, ft. Cutting an outlet is no line of the client's any more (the word stays for the old ones)
+  labor("labor.fabricate", "ft", { work: "fabricate" }),
   labor("labor.corner_cut", "ea", { work: "corner_cut" }),
   // «Гиб по месту» (Р4, «Расход v2»): a plain rectangular downspout's elbows bent on site, each
   labor("labor.bend", "ea", { work: "bend" }),
@@ -308,6 +354,11 @@ export function materialRows(raw: unknown): PriceRow[] {
     if (p.kind === "labor" || p.use === "purchase") continue;
     const key = matchKey(p);
     if (!seen.has(key)) seen.set(key, { key, part: p });
+    // the band bought ready too: the strap sells by its price until it has its own, and a downspout may be put on bands
+    if (p.attrs.part === STRAP_MADE) {
+      const band: PartQty = { ...p, key: p.key.replace(STRAP_MADE, "ds_strap"), attrs: { ...p.attrs, part: "ds_strap" }, use: "both", made: undefined };
+      seen.set(matchKey(band), { key: matchKey(band), part: band });
+    }
   }
   return [...seen.values()];
 }
@@ -400,6 +451,9 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     const id = stableItemId(companyId, plain ? matchKey(plain) : key);
     if (ids.has(id) || out.has(id)) continue;
     const founder = part.kind === "labor" ? undefined : founderCostCents(asPlainDs(matchAttrs(part)), part.unit);
+    // #5470: a strap of the coil is no row of the supplier's list: a sample at the band's price, to be set by the company
+    const w = matchAttrs(part), band = w.part === STRAP_MADE ? bandOf(catalog, w) : undefined;
+    const sample = w.part !== STRAP_MADE ? testPriceCents(part) : (band ? catalogUnitPrice(band) : founderCostCents({ ...w, part: "ds_strap" }, part.unit)) ?? testPriceCents(part);
     const made: CatalogItem = {
       id,
       kind: part.kind === "labor" ? "labor" : "material",
@@ -407,7 +461,7 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
       unit: part.unit,
       // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final); made with markup 0, then put on the
       // company's markup by `makeItems` (#4376, #2437); an item with no row keeps the sample price, marked as one
-      priceCents: founder ?? testPriceCents(part),
+      priceCents: founder ?? sample,
       // #5146: no row in the list — the cost is not known, and the estimate says so («нет себестоимости»): a sample price is never a cost
       ...(founder === undefined ? {} : { costCents: founder, vendorTaxBps: 0, markupBps: 0 }),
       placeholder: founder === undefined,

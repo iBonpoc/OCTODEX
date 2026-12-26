@@ -36,13 +36,13 @@ describe("the panel and the engine say the same default (#871, «Расход v2
       if (k.shape === "rect" && k.style === "plain") expect([counted, bends], k.key).toEqual([[], shown.reduce((n, [, q]) => n + q, 0)]);
       else expect([counted, bends], k.key).toEqual([shown, 0]);
     }
-    // the founder's numbers (16.11): a plain rectangular one 3 bends on site, a corrugated one 3 × A, a round one 1 × 75°; an old
+    // the founder's numbers (16.11): a plain rectangular one 3 bends on site, a corrugated one 3 × A, a round one 3 × 75° (26.12, #5457); an old
     // drawing without a kind — none (rule 16)
     expect(elbowCounts({ shape: "rect" })).toEqual({ A: 0, B: 0 });
     expect(elbowCounts({ shape: "rect", dsStyle: "plain" })).toEqual({ A: 3, B: 0 });
     expect(elbowCounts({ shape: "rect", dsStyle: "corrugated" })).toEqual({ A: 3, B: 0 });
-    expect(elbowCounts({ shape: "round" })).toEqual({ "30": 0, "45": 0, "60": 0, "75": 1, "90": 0 });
-    expect(elbowCounts({ shape: "round", dsStyle: "corrugated" })).toMatchObject({ "75": 1 });
+    expect(elbowCounts({ shape: "round" })).toEqual({ "30": 0, "45": 0, "60": 0, "75": 3, "90": 0 });
+    expect(elbowCounts({ shape: "round", dsStyle: "corrugated" })).toMatchObject({ "75": 3 });
   });
   it("the engine's round default is a style a round downspout offers; 30° is one of them (§2.1 п.7)", () => {
     expect(ELBOW_STYLES.round).toContain(String(elbows(computeGutterParts(job("round")).parts)[0]!.attrs.style));
@@ -90,14 +90,14 @@ describe("the money of the round elbow (#871, §2.7, rule 15)", () => {
   const elbowLines = (catalog: CatalogItem[], parts: readonly PartQty[] = fresh) => linesFromParts(parts, catalog, (p) => partName(tFor("en"), p), uid, "r1", "m1").filter((l) => l.source?.key?.includes("part=elbow"));
   const sum = (lines: ReturnType<typeof elbowLines>) => optionTotals(newDoc(), { id: "o", name: "o", lines: lines as never }).groupSubtotals.material;
 
-  it("the default is one 75° elbow: its own item gives its price — the material subtotal is 1 × price, in cents", () => {
+  it("the default is three 75° elbows (#5457): its own item gives the price — the material subtotal is 3 × price, in cents", () => {
     expect(elbow.attrs.style).toBe("75");
     const lines = elbowLines([item("i75", elbow, 1500)]);
     expect(lines).toHaveLength(1);
     expect(lines[0]!.unitPriceCents).toBe(1500);
-    expect(lines[0]!.quantity).toBe("1");
+    expect(lines[0]!.quantity).toBe("3");
     expect(lines[0]!.source!.noPrice).toBeUndefined();
-    expect(sum(lines)).toBe(1500);
+    expect(sum(lines)).toBe(4500);
   });
   it("§2.7: a company that priced its 45° elbow keeps that price on the 75° one — not $0; the line is «another degree's price»", () => {
     const c45 = [item("i45", elbow, 1450, "45")];
@@ -106,7 +106,7 @@ describe("the money of the round elbow (#871, §2.7, rule 15)", () => {
     const lines = elbowLines(c45);
     expect(lines[0]!.unitPriceCents).toBe(1450);
     expect(lines[0]!.source!.noPrice).toBeUndefined();
-    expect(sum(lines)).toBe(1450);
+    expect(sum(lines)).toBe(4350);
     // the line keeps the part's own name: the client never reads «45°» on a 75° elbow (review of PR-1б)
     expect(lines[0]!.name).not.toContain("Round elbow 45");
     expect(lines[0]!.name).toContain("75");
@@ -114,13 +114,13 @@ describe("the money of the round elbow (#871, §2.7, rule 15)", () => {
   it("…then the old «A» one (#871: priced before the 45° fix)", () => {
     const legacy = [item("iA", elbow, 1234, "A")];
     expect(findItem(legacy, elbow)?.id).toBe("iA");
-    expect(sum(elbowLines(legacy))).toBe(1234);
+    expect(sum(elbowLines(legacy))).toBe(3702);
   });
   it("its own 75° item wins over the 45° and the «A» ones; the 45° over the «A»", () => {
     const all = [item("iA", elbow, 1234, "A"), item("i45", elbow, 1450, "45"), item("i75", elbow, 1500)];
     expect(findItem(all, elbow)?.id).toBe("i75");
     expect(priceFromOtherDegree(all, elbow)).toBe(false);
-    expect(sum(elbowLines(all))).toBe(1500);
+    expect(sum(elbowLines(all))).toBe(4500);
     expect(findItem(all.slice(0, 2), elbow)?.id).toBe("i45");
   });
   it("only the round DEFAULT degree borrows, and only the 45° and «A» prices: a rectangular elbow never, a 90° price never lends, a 30° / 60° / 90° set by hand shows «нет цены» as before", () => {

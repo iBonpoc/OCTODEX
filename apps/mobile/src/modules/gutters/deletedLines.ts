@@ -1,6 +1,7 @@
 /** Whose measurement a line of an estimate is, and which of its parts a person deleted (#536, #5314). Pure: the estimate and the supplier's order read it. */
 import type { EstimateDoc } from "@/data/types";
 import type { HandQty, LineSource, LotMemo, Pin } from "./estimate";
+import { bandKeyOf } from "./prices";
 
 /** the module's key in the company's data */
 export const KEY = "gutters";
@@ -44,11 +45,13 @@ const extNoColour = (key: string) => {
   const ps = key.split("|");
   return ps[0] === "ea" && ps.includes("part=extension") ? ps.filter((x) => !x.startsWith("color=")).join("|") : undefined;
 };
-/** a new line is of a part a person deleted: its key, or an extension's key without its colour */
+/** a new line is of a part a person deleted: its key, or an extension's key without its colour, or the band a strap was */
 export const isDeleted = (gone: ReadonlySet<string>, key: unknown) => {
   if (typeof key !== "string") return false;
   const base = extNoColour(key);
-  return gone.has(key) || (!!base && gone.has(base));
+  // #5470: the band deleted from a draft of before version 17 is the strap of the coil now — it stays deleted
+  const band = bandKeyOf(key);
+  return gone.has(key) || (!!base && gone.has(base)) || (!!band && gone.has(band));
 };
 /** the keys of this measurement's lines in the option; `live` — without the lines marked «нет в замере» (`gone`): a person who
  *  deletes one only cleans up a part already gone from the drawing — when it is drawn again, it comes back (review #536 №1) */

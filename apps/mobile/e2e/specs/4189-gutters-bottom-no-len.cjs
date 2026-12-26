@@ -1,5 +1,6 @@
 /**
- * e2e 4189 — a Drain with no length (a drawing before #4193): the estimate has no drain at all (spec 79 §5.6, С17, С20). #4191: a Flex
+ * e2e 4189 — a Drain with no length (a drawing before #4193) in an estimate of version 16, which counts a drain by the foot: it has no drain at
+ * all (spec 79 §5.6, С17, С20). #5457: with no such estimate a drain has no feet — nothing is said, no length is asked (the last block). #4191: a Flex
  * extension is one piece (founder 12.12) — with no length it is in the estimate, nothing said (the last block).
  * - «Проверка чертежа»: the group «Смета» (was «Цены») — «Drain без длины» · «Downspout D1 · Gutter № 1» · «В смете — нет»,
  *   no «Оставить так»; counted by «Проверить N»;
@@ -35,6 +36,12 @@ exports.run = async (h) => {
     { id: D1, measurementId: M, kind: "downspout", geom: { runId: R1, atIn: 0 }, attrs: { bottom: { kind: "drain" } }, confidence: "drawn" },
   ];
   st.db.moduleData.gutters = g;
+  // the estimate a version before 17 wrote: its rules count this drawing
+  const signed = JSON.parse(JSON.stringify(st.db.estimates.find((x) => x.doc?.options?.length)));
+  signed.id = `${M}-e`;
+  signed.status = "approved";
+  signed.doc.options = [{ ...signed.doc.options[0], lines: [{ id: `${M}-l`, name: "Downspout", group: "material", quantity: "10", unit: "ft", unitPriceCents: 850, source: { module: "gutters", measurementId: M, engineVersion: "16", section: "downspouts" } }] }];
+  st.db.estimates = [...st.db.estimates, signed];
   await h.seed(KEY, st);
 
   await h.go(`/module/gutters/draw?m=${M}`);
@@ -93,4 +100,15 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid^="draw-check-ds_bottom_no_len:"]').count()) === 0, "#4191: a flex extension with no length — no hint");
   h.expect(!/без длины/.test(await tid("draw-checks-sheet").innerText()), "#4191: no «без длины» words");
   await h.shot("flex");
+
+  // #5457: no estimate of an older version — a drain with no length is right: no finding, no field of its length in the window
+  const st4 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  st4.db.estimates = st4.db.estimates.filter((x) => x.id !== `${M}-e`);
+  st4.db.moduleData.gutters.elements = st4.db.moduleData.gutters.elements.map((e) => (e.id === D1 ? { ...e, attrs: { ...e.attrs, bottom: { kind: "drain" } } } : e));
+  await h.seed(KEY, st4);
+  await h.go(`/module/gutters/draw?m=${M}&checks=1`);
+  await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+  await tid("draw-check-none").waitFor({ timeout: 5000 });
+  h.expect((await p.locator('[data-testid^="draw-check-ds_bottom_no_len:"]').count()) === 0, "#5457: a drain with no length — nothing is said");
+  await h.shot("drain-now");
 };

@@ -22,7 +22,7 @@ import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { linesFromParts, linesOfAll, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
 import { countOfDrawing } from "./drawingCount";
@@ -85,7 +85,7 @@ export function leadToAsk(db: Pick<DB, "estimates" | "leads">, m: Pick<Measureme
  * estimate, for joining an open one (a sent one too — #3048 А) and for a draft of its own the drawing changed after. A sent or a
  * signed one of its own is never changed by itself: the card's step asks («Перенести изменения» → «Отправить изменения»; «Доп. смета»).
  */
-export function autoEstimate(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): boolean {
+export function autoEstimate(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company" | "catalog">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): boolean {
   const a = estimateAction(db, m, hasElements);
   if (a.kind === "make") return true;
   if (a.kind !== "update") return false;
@@ -188,23 +188,25 @@ function writtenQty(lines: readonly { source?: unknown }[], measurementId: strin
  * The measurement's lines as «Обновить» would write them now, key → quantity (#1776): its drawing, the company's rules,
  * the same `linesFromParts` («как будет»; prices are not part of it — a price change is not the engine's).
  */
-export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company">>, measurementId: string): Map<string, string> {
+export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "catalog">>, measurementId: string): Map<string, string> {
   const g = gutterData(db);
   const all = g.elements;
   const settings = db.company?.modules?.gutters?.settings;
   // the list of measurements asks this for every old draft on every render: one count per drawing and settings (review of #1776)
   let memo = nowMemo.get(all);
-  if (!memo || memo.settings !== settings || memo.ms !== g.measurements) nowMemo.set(all, (memo = { settings, ms: g.measurements, byM: new Map() }));
+  if (!memo || memo.settings !== settings || memo.catalog !== db.catalog || memo.ms !== g.measurements) nowMemo.set(all, (memo = { settings, catalog: db.catalog, ms: g.measurements, byM: new Map() }));
   const hit = memo.byM.get(measurementId);
   if (hit) return hit;
   const d = drawingOf(g, measurementId);
+  // #5470: a work that is a line only with a price of its own needs the price list; not at hand — every part is counted
+  const count = db.catalog ? linesFromParts : linesOfAll;
   const out = d.runs.length
-    ? writtenQty(linesFromParts(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts, [], () => "", () => "", undefined, measurementId), measurementId)
+    ? writtenQty(count(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts, db.catalog ?? [], () => "", () => "", undefined, measurementId), measurementId)
     : new Map<string, string>();
   memo.byM.set(measurementId, out);
   return out;
 }
-const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: unknown; byM: Map<string, Map<string, string>> }>();
+const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; catalog: unknown; ms: unknown; byM: Map<string, Map<string, string>> }>();
 
 /**
  * #537 (founder 18.12, answer А: «Обновить цены. Да, надо делать»): the price list changed, the drawing did not — a DRAFT estimate of
@@ -320,7 +322,7 @@ const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b
  * signed one is never changed. An emptied drawing says nothing («Обновить» makes no lines of it, as `staleMeasurements`).
  * Without the module's data (`db` without `moduleData`) the drawing can not be read: an older engine alone says it (a draft).
  */
-export function engineChangedFor(e: Estimate | undefined, measurementId: string, now: string = GUTTER_PARTS_VERSION, db?: Partial<Pick<DB, "moduleData" | "company">>): boolean {
+export function engineChangedFor(e: Estimate | undefined, measurementId: string, now: string = GUTTER_PARTS_VERSION, db?: Partial<Pick<DB, "moduleData" | "company" | "catalog">>): boolean {
   if (!e || e.status !== "draft") return false;
   const opts = (e.doc?.options ?? []).filter((o) => o.lines.some((l) => ofMeasurement(l, measurementId) && engineOlder(sourceOf(l)?.engineVersion, now)));
   if (!opts.length) return false;
@@ -335,7 +337,7 @@ export function engineChangedFor(e: Estimate | undefined, measurementId: string,
  * (`engineChangedFor`) — the estimate is still theirs (no newer one took over). A hint «расчёт изменился — обновите», on a
  * draft only.
  */
-export function engineStaleMeasurements(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company">>, e: Estimate, now: string = GUTTER_PARTS_VERSION): MeasurementRow[] {
+export function engineStaleMeasurements(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate, now: string = GUTTER_PARTS_VERSION): MeasurementRow[] {
   return gutterData(db).measurements.filter((m) => hasLinesOf(e, m.id) && estimateOfMeasurement(db, m.id)?.id === e.id && engineChangedFor(e, m.id, now, db));
 }
 
@@ -362,7 +364,7 @@ export function recountsNow(db: Pick<DB, "estimates">, measurementId: string): b
 }
 
 /** what the estimate button does for a measurement now */
-export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): EstimateAction {
+export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company" | "catalog">>, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId"> | null, hasElements: boolean): EstimateAction {
   if (!m || !hasElements) return { kind: "none" };
   const e = estimateOfMeasurement(db, m.id);
   if (e && SIGNED.has(e.status)) return { kind: "open", estimateId: e.id, signed: true };
@@ -657,7 +659,7 @@ export function removeMeasurementDetached(store: ModuleEstimateStore & { role?: 
  * The card of the measurement opens with estimate=1 and asks (a press writes). Nothing drawn, in step with the drawing, signed — no step:
  * the core's own («Отправить смету») stands. `view` — the card's route. Pure.
  */
-export function gutterLeadStep(view: string, lead: { id: string }, db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, data: unknown): import("../registry").ModuleLeadStep | null {
+export function gutterLeadStep(view: string, lead: { id: string }, db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company" | "catalog">>, data: unknown): import("../registry").ModuleLeadStep | null {
   const g = asGutterData(data);
   const m = latestFor(g, { leadId: lead.id });
   if (!m) return null;
