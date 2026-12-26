@@ -89,13 +89,16 @@ export type Op =
   // #5318: `auto` — the app brought a draft to the job's need, nobody saved the order: only `lines` (changed or new) and the lines taken out go,
   // each only over what the phone saw (`seen`); the order changed on the server meanwhile — nothing goes, the phone reads and counts again.
   // `after` — what another draft must hold before this one is cancelled. `send` — the order went to the supplier: its PDF is made of these lines
-  | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto; send?: true }
+  // #5411: `of: "sent"` — an edit of an order sent already: on a server where it is a draft again it is refused, never a sending
+  | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto; send?: true; of?: "sent" }
   // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
   // one taken back, or older ones the new one takes the place of (their items were merged)
   /** `part` — the only thing changed in the record (jobMaterialToRow); none — the whole record */
   | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[]; part?: MaterialPart }
   /** spec 37: what came, line by line (public.po_receive) */
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
+  /** #5411: «Вернуть»: the first sending of the order taken back (public.po_unsend); rowVersion — the order's after that sending */
+  | { k: "po.unsend"; id: string; rowVersion: number }
   /** the company's photo rules, whole (owner, admin) */
   | { k: "company.visitSettings"; settings: VisitSettings }
   /** at: when the client signed on the phone — visits.signed_at (#866); an op queued by an older build has none — the send time */
@@ -1005,6 +1008,16 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       if (error && op.rowVersion !== undefined && ["po_stale", "po_received_office", "po_not_open"].includes(error.hint ?? "")) {
         const now = await orderOnServer(op.id, c);
         if (now && poOpsAreThere([op, ...later], now, c, userId)) return;
+      }
+      return run(Promise.resolve({ error, status }));
+    }
+    case "po.unsend": {
+      const { error, status } = await supabase.rpc("po_unsend", { p_po_id: op.id, p_row_version: op.rowVersion });
+      // sent again after it from this very queue, and that answer was lost: this one was done before
+      if (error?.hint === "po_unsend_stale" && later.length) {
+        const now = await orderOnServer(op.id, c);
+        const at = Date.parse(String(now?.row.sent_at ?? ""));
+        if (now && (poOpsAreThere([op, ...later], now, c, userId) || later.some((x) => x.k === "po.save" && Date.parse(x.order.sentAt ?? "") === at))) return;
       }
       return run(Promise.resolve({ error, status }));
     }
@@ -2555,7 +2568,16 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   }
   if (o.status === "sent") {
     // a save queued by an older build says nothing of sending: a draft there becomes sent only by it
-    const sends = op.send || (await read(supabase.from("purchase_orders").select("status").eq("id", o.id).eq("company_id", c).maybeSingle())).data?.status === "draft";
+    const there = async () => (await read(supabase.from("purchase_orders").select("status, row_version").eq("id", o.id).eq("company_id", c).maybeSingle())).data;
+    // #5411: this sending was there and «Вернуть» behind it too, both go again: a draft is what is wanted — it is not sent once more
+    if (op.send && later[0]?.k === "po.unsend" && o.rowVersion !== undefined) {
+      const at = await there();
+      if (at?.status === "draft" && Number(at.row_version) >= o.rowVersion) return;
+    }
+    const isDraft = !op.send && (await there())?.status === "draft";
+    // …and an edit of a sent order from a phone that does not know the sending was taken back never sends it
+    if (isDraft && op.of === "sent") throw new PermanentError("the order is a draft again", 400, "P0001", "po_unsent");
+    const sends = op.send || isDraft;
     if (sends && (await sendOrder(o, c, later, isThere))) return;
   }
   if (o.rowVersion !== undefined) {

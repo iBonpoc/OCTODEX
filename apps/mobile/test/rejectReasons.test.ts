@@ -69,6 +69,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       po_receiving: "po.rej.receiving",
       po_cancelled: "po.rej.cancelled", po_sent: "po.rej.sent", po_sent_twice: "po.rej.sentTwice",
       po_stale: "po.rej.stale",
+      // #5411: the sending taken back (migration 20261226490000, db T818)
+      po_unsent: "po.rej.unsent", po_unsend_stale: "po.rej.unsendStale",
       po_received_office: "po.rej.officeOnly",
       po_not_open: "po.rej.notOpen",
       // #2015: the cancel of a job the server refused (migration 20261117570000, db T383–T390)

@@ -78,6 +78,7 @@ type Value = {
   answerNeed: (jobId: string, what: { catalogItemId: string }, by: "order" | "measured") => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   setJobMaterial: (jobId: string, what: { catalogItemId: string }, d: { ownQty?: string; skipped?: boolean }) => { ok: true; undo: () => boolean | undefined } | { ok: false; reason: string };
   sendPurchaseOrder: (id: string) => PurchaseOrder | null;
+  unsendPurchaseOrder: (sent: PurchaseOrder) => () => boolean | undefined;
   cancelPurchaseOrder: (id: string) => void;
   receivePurchaseOrder: (id: string, lines: { id: string; received: string }[]) => () => void;
 };
@@ -685,6 +686,106 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     valueOf(r).savePurchaseOrder(withQty(one(r), "8"));
     await tick();
     expect(server.sends.map((x) => x.op)).toMatchObject([{ k: "po.save", order: { rowVersion: 6, sentAt: "2026-12-25T11:00:00Z", lines: [{ qty: "8" }] } }]);
+  }, 60000);
+  // #5411: «Отмечен отправленным · Вернуть»
+  it("#5411 С1, С6: sent and taken back without the network: a draft at once, both ops go in their order, each with its version", async () => {
+    const r = await offline();
+    const before = one(r);
+    const sent = valueOf(r).sendPurchaseOrder(PO1)!;
+    await settle();
+    const undo = valueOf(r).unsendPurchaseOrder(sent);
+    expect(undo()).toBe(true);
+    await settle();
+    expect(one(r)).toEqual({ ...before, rowVersion: 4 });
+    // a second tap does nothing
+    expect(undo()).toBeFalsy();
+    expect(queued()).toEqual(["po.save d1", "po.unsend d1"]);
+    await goOnline(r);
+    await drain();
+    expect(server.sends.map((x) => x.op)).toMatchObject([{ k: "po.save", send: true, order: { status: "sent", rowVersion: 3 } }, { k: "po.unsend", id: PO1, rowVersion: 3 }]);
+    expect(queued()).toEqual([]);
+    // С7: sent again as the first time
+    expect(valueOf(r).sendPurchaseOrder(PO1)).toMatchObject({ status: "sent", revision: 1, rowVersion: 5 });
+  }, 60000);
+  it("#5411: nothing to take back: «version 2», the tech; too late: the order was changed or received since", async () => {
+    const r = await offline();
+    const first = valueOf(r).sendPurchaseOrder(PO1)!;
+    await settle();
+    const late = valueOf(r).unsendPurchaseOrder(first);
+    const second = valueOf(r).sendPurchaseOrder(PO1)!;
+    await settle();
+    expect(second.revision).toBe(2);
+    expect(valueOf(r).unsendPurchaseOrder(second)()).toBeFalsy();
+    expect(late()).toBeFalsy();
+    const other = valueOf(r).sendPurchaseOrder(PO2)!;
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO2, [{ id: lineOf(PO2), received: "1" }]);
+    await settle();
+    expect(valueOf(r).unsendPurchaseOrder(other)()).toBeFalsy();
+    expect(queued().filter((x) => x.startsWith("po.unsend"))).toEqual([]);
+    expect([one(r).status, one(r, PO2).status]).toEqual(["sent", "partially_received"]);
+    root?.unmount();
+    const tech = await signedIn({ purchaseOrders: [byB()] }, "tech");
+    expect(valueOf(tech).unsendPurchaseOrder(byB())()).toBeFalsy();
+    expect(one(tech).status).toBe("sent");
+  }, 60000);
+  it("#5411 С2: the server refuses «Вернуть»: a card at once, what was built on it goes with it, the server's order is read", async () => {
+    const r = await offline();
+    const sent = valueOf(r).sendPurchaseOrder(PO1)!;
+    await settle();
+    valueOf(r).unsendPurchaseOrder(sent)();
+    await settle();
+    valueOf(r).savePurchaseOrder({ ...withQty(one(r), "9"), note: "Gate 12" });
+    await settle();
+    valueOf(r).sendPurchaseOrder(PO1);
+    await settle();
+    valueOf(r).receivePurchaseOrder(PO1, [{ id: lineOf(PO1), received: "9" }]);
+    await goOnline(r);
+    await tick();
+    server.sends.splice(0).forEach((s) => s.d.resolve(undefined));
+    expect(await serve("po_unsend_stale")).toEqual(["po.unsend d1"]);
+    expect(queued()).toEqual([]);
+    expect(cards(r)).toMatchObject([{ reason: "po_unsend_stale", labelKey: "po.rej.receiveTitle", orderEdit: { note: "Gate 12", lines: [{ qty: "9" }] }, orderUndone: { received: [{ qty: "9" }] } }]);
+    await readNow(r, { purchaseOrders: [byB({ status: "partially_received" })] });
+    expect(one(r)).toMatchObject({ status: "partially_received", rowVersion: 5 });
+    root?.unmount();
+    storage.clear();
+    // …alone
+    const r2 = await offline();
+    const s2 = valueOf(r2).sendPurchaseOrder(PO1)!;
+    await settle();
+    valueOf(r2).unsendPurchaseOrder(s2)();
+    await goOnline(r2);
+    await tick();
+    server.sends.splice(0).forEach((s) => s.d.resolve(undefined));
+    expect(await serve("po_unsend_stale")).toEqual(["po.unsend d1"]);
+    expect(cards(r2)).toMatchObject([{ kind: "po.unsend", reason: "po_unsend_stale", labelKey: "po.rej.unsendTitle" }]);
+    expect(cards(r2)[0]).not.toHaveProperty("orderUndone");
+  }, 90000);
+  it("#5411: an edit of a sent order says so (an old phone's never sends a draft again); a draft's and a sending do not", async () => {
+    const r = await signedIn({ purchaseOrders: [byB(), draftOf(PO2)] });
+    valueOf(r).savePurchaseOrder({ ...one(r), note: "x" });
+    valueOf(r).savePurchaseOrder({ ...one(r, PO2), note: "x" });
+    valueOf(r).sendPurchaseOrder(PO2);
+    await drain();
+    expect(server.sends.map((x) => x.op.of)).toEqual(["sent", undefined, undefined]);
+  }, 60000);
+  it("#5411, #5379: the materials of the job after «Вернуть» are as before the sending: the same draft, nothing is ordered twice", async () => {
+    const r = await signedIn();
+    const [id] = valueOf(r).makeJobOrders(JOB).ids;
+    await settle();
+    const before = valueOf(r).jobOrderPlan(JOB);
+    const lines = orders(r)[0]!.lines;
+    const sent = valueOf(r).sendPurchaseOrder(id!)!;
+    await settle();
+    expect(valueOf(r).jobOrderPlan(JOB)).not.toEqual(before);
+    valueOf(r).unsendPurchaseOrder(sent)();
+    await settle();
+    expect(valueOf(r).jobOrderPlan(JOB)).toEqual(before);
+    expect(valueOf(r).makeJobOrders(JOB)).toMatchObject({ ids: [id], made: 0, updated: 0 });
+    await settle();
+    expect(orders(r)).toHaveLength(1);
+    expect(orders(r)[0]!.lines).toEqual(lines);
   }, 60000);
   it("sent twice, then cancelled: the other phone's order is not cancelled; the card says the cancel is not done", async () => {
     const r = await offline();

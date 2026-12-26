@@ -4121,7 +4121,7 @@ begin
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)', 'move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
-                        'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
+                        'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'po_unsend(uuid,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid,text,text)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text,text)',
                         'portal_plan(text)',  -- #3371 PR-C: the link's page, signed in or not
@@ -31293,5 +31293,73 @@ select public.catalog_set_group_price(tst.t813('cb'), 10000, false, 10000, 0, 0,
 select tst.ok(tst.t813_is('cw', 'cb') = '10000/10000/0 10000/10000/0', 'T813 a colour with no cost takes the chosen one: ' || tst.t813_is('cw', 'cb'));
 rollback;
 \echo 'T813 a supplier for a price group ok'
+
+-- ---------------------------------------------------------------- T818: a purchase order marked sent by mistake is a draft again (#5411, 20261226490000)
+-- the office takes the first sending back; what came, another version, a second sending — refused, the order as it was; a save still never does it
+begin;
+:as_super
+create function tst.t818_send(p_rev int) returns void language sql as $$
+  update public.purchase_orders set status = 'sent', revision = p_rev, sent_at = now(), supplier_name = 'T818 Supply (test)', supplier_phone = '555', supplier_email = 'a@b.test',
+    supplier_address = '1 Main St' where id = '58180000-0000-4000-8000-000000000001' $$;
+create function tst.t818_v() returns bigint language sql security definer as $$ select row_version from public.purchase_orders where id = '58180000-0000-4000-8000-000000000001' $$;
+create function tst.t818_st() returns text language sql security definer as $$
+  select status || '/' || revision || '/' || (sent_at is null) || '/' || coalesce(supplier_name, '-') from public.purchase_orders where id = '58180000-0000-4000-8000-000000000001' $$;
+grant execute on function tst.t818_send(int), tst.t818_v(), tst.t818_st() to authenticated;
+:as_office_a
+insert into public.suppliers (id, company_id, name) values ('58180000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'T818 Supply (test)');
+insert into public.purchase_orders (id, company_id, supplier_id, job_id, note) values
+  ('58180000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '58180000-0000-4000-8000-0000000000a1', 'e1a00000-0000-0000-0000-000000000001', 'gate');
+insert into public.purchase_order_lines (id, company_id, po_id, name, qty, unit) values
+  ('58180000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', '58180000-0000-4000-8000-000000000001', 'Bracket (test)', 2, 'box');
+create temp table t818n as select number from public.purchase_orders where id = '58180000-0000-4000-8000-000000000001';
+select tst.t818_send(1);
+-- С3: a stale save of the draft from another phone's queue
+update public.purchase_orders set status = 'draft' where id = '58180000-0000-4000-8000-000000000001';
+select tst.ok(tst.t818_st() = 'sent/1/false/T818 Supply (test)', 'T818 С3 a save does not make a sent order a draft: ' || tst.t818_st());
+-- С4: the tech of the job, sales, another company
+:as_tech_a
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%not found%', 'T818 С4 the tech');
+:as_sales_a
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%not found%', 'T818 С4 sales');
+:as_owner_b
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%not found%', 'T818 С4 another company');
+reset role;
+set local role anon;
+select tst.fails($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', 1)$q$, 'T818 С4 nobody signed in');
+:as_office_a
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v() - 1)$q$, '%changed after%', 'T818 another version: refused');
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', null)$q$, '%changed after%', 'T818 no version: refused');
+select tst.ok(tst.t818_st() = 'sent/1/false/T818 Supply (test)', 'T818 …the order as it was: ' || tst.t818_st());
+-- С2: another phone marked what came
+:as_tech_a
+select public.po_receive('58180000-0000-4000-8000-000000000001', '[{"id":"58180000-0000-4000-8000-0000000000b1","received":1}]');
+:as_office_a
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%changed after%', 'T818 С2 something came: refused, also with its version');
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v() - 1)$q$, '%changed after%', 'T818 С2 …and with the one before it');
+select tst.ok(tst.t818_st() like 'partially_received/1/%', 'T818 С2 the marking stays: ' || tst.t818_st());
+select public.po_receive('58180000-0000-4000-8000-000000000001', '[{"id":"58180000-0000-4000-8000-0000000000b1","received":0}]');
+-- С1, С5
+create temp table t818v as select tst.t818_v() as v;
+select tst.ok(public.po_unsend('58180000-0000-4000-8000-000000000001', (select v from t818v)) = 'draft' and tst.t818_st() = 'draft/0/true/-', 'T818 С1 a draft again: ' || tst.t818_st());
+select tst.ok((select supplier_phone is null and supplier_email is null and supplier_address is null and note = 'gate' and supplier_id is not null and number = (select number from t818n)
+    and updated_by = 'a0000000-0000-0000-0000-000000000002' from public.purchase_orders where id = '58180000-0000-4000-8000-000000000001'), 'T818 С1 the number, the supplier, the note stay');
+select tst.ok(tst.t818_v() = (select v + 1 from t818v), 'T818 С1 one step of the version, as the phone counts it');
+select tst.ok(public.po_unsend('58180000-0000-4000-8000-000000000001', (select v from t818v)) = 'draft' and tst.t818_v() = (select v + 1 from t818v), 'T818 С5 the same call again changes nothing');
+select tst.ok(tst.cnt($q$select 1 from public.status_events where entity_id = '58180000-0000-4000-8000-000000000001' and from_status = 'sent' and to_status = 'draft'$q$) = 1, 'T818 the move is in status_events, once');
+:as_tech_a
+select tst.fails_like($q$select public.po_receive('58180000-0000-4000-8000-000000000001', '[{"id":"58180000-0000-4000-8000-0000000000b1","received":1}]')$q$, '%nothing to receive%', 'T818 a draft receives nothing');
+-- С7: its lines are edited and it is sent again, the same number
+:as_office_a
+update public.purchase_order_lines set qty = 3 where id = '58180000-0000-4000-8000-0000000000b1';
+select tst.t818_send(1);
+select tst.ok(tst.t818_st() like 'sent/1/false/%' and (select number = (select number from t818n) from public.purchase_orders where id = '58180000-0000-4000-8000-000000000001'), 'T818 С7 sent again, the same number');
+-- a second sending is not taken back
+select tst.t818_send(2);
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%changed after%', 'T818 «version 2»: refused');
+-- a cancelled order
+update public.purchase_orders set status = 'cancelled' where id = '58180000-0000-4000-8000-000000000001';
+select tst.fails_like($q$select public.po_unsend('58180000-0000-4000-8000-000000000001', tst.t818_v())$q$, '%changed after%', 'T818 a cancelled order stays cancelled');
+rollback;
+\echo 'T818 a sending taken back ok'
 
 \echo 'ALL TESTS PASSED'

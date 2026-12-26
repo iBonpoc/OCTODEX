@@ -70,7 +70,18 @@ const from = (table: string) => {
   for (const k of ["upsert", "update"]) c[k] = (b: unknown) => ((kind = k), (body = b), c);
   return c;
 };
+/** public.po_unsend (db T818) */
+const unsendRpc = (version: number) => {
+  const o = db.order!;
+  if (db.offline) return Promise.resolve({ data: null, error: { message: "Failed to fetch" }, status: 0 });
+  if (o.status !== "draft") {
+    if (o.status !== "sent" || o.revision !== 1 || version !== o.row_version || db.lines.some((l) => Number(l.received_qty) > 0)) return Promise.resolve({ data: null, error: { message: "changed", code: "23514", hint: "po_unsend_stale" }, status: 400 });
+    save(o, { status: "draft", revision: 0, sent_at: null, supplier_name: null, supplier_phone: null, supplier_email: null, supplier_address: null, row_version: version + 1, updated_by: caller });
+  }
+  return Promise.resolve({ data: "draft", error: null, status: 200 });
+};
 const rpc = (fn: string, a: { p_lines: { id: string; received: number }[]; p_row_version?: number }) => {
+  if (fn === "po_unsend") return unsendRpc(a.p_row_version!);
   expect(fn).toBe("po_receive");
   const no = (hint: string) => Promise.resolve({ data: null, error: { message: hint, code: "23514", hint }, status: 400 });
   const o = db.order!;
@@ -279,6 +290,56 @@ describe("unit:opsPurchaseOrderRepeat — #5257", () => {
     const { rowVersion: _v, ...old } = draft;
     await send([saveOp({ ...old, note: "x" })]);
     expect(db.order).toMatchObject({ note: "x", row_version: 3 });
+  });
+  describe("#5411: «Вернуть» after the sending (po.unsend)", () => {
+    const first = { ...saveOp(sent), send: true } as Op;
+    const unsend: Op = { k: "po.unsend", id: "po-1", rowVersion: 3 };
+    const again = { ...saveOp({ ...sent, sentAt: "2026-12-24T09:00:00.000Z", rowVersion: 5 }), send: true } as Op;
+    const isDraft = { status: "draft", revision: 0, sent_at: null, supplier_name: null, row_version: 4 };
+    it("С1, С6: the sending and «Вернуть», one after the other: a draft on the server, as before the sending", async () => {
+      await send([saveOp(draft), first, unsend]);
+      expect(db.order).toMatchObject(isDraft);
+      expect(db.lines).toMatchObject([{ qty: 2, deleted_at: null }]);
+    });
+    it("С5: all of it goes again (the answers were lost): nothing moves, it is never sent once more", async () => {
+      await send([saveOp(draft), first, unsend]);
+      const writes = db.headerWrites;
+      for (const ops of [[saveOp(draft), first, unsend], [first, unsend], [unsend]]) {
+        await send(ops);
+        expect(db.order).toMatchObject(isDraft);
+      }
+      expect(db.headerWrites).toBe(writes);
+    });
+    it("С5: …also when another phone changed the draft since: its note stays, the order stays a draft", async () => {
+      await send([saveOp(draft), first, unsend]);
+      foreign({ note: "theirs (test)" });
+      await send([first, unsend]);
+      expect(db.order).toMatchObject({ status: "draft", note: "theirs (test)", row_version: 5 });
+    });
+    it("С7: sent again after it; the three go again — no refusal, nothing moves", async () => {
+      await send([saveOp(draft), first, unsend, again]);
+      expect(db.order).toMatchObject({ status: "sent", revision: 1, row_version: 5 });
+      await send([first, unsend, again]);
+      await send([unsend, again]);
+      expect(db.order).toMatchObject({ status: "sent", revision: 1, row_version: 5 });
+      // …and received meanwhile
+      await send([receive(5, "1")], TECH);
+      await send([unsend, again]);
+      expect(db.order).toMatchObject({ status: "partially_received", row_version: 6 });
+    });
+    it("С2: marked received, or changed, on another phone: refused, the order as it was", async () => {
+      await send([saveOp(draft), first]);
+      await send([receive(3, "1")], TECH);
+      expect((await refusal(send([unsend])))?.hint).toBe("po_unsend_stale");
+      expect(db.order).toMatchObject({ status: "partially_received", revision: 1 });
+    });
+    it("С3: a phone that does not know it: an edit of the sent order is refused, it never sends the draft again (red before)", async () => {
+      await send([saveOp(draft), first, unsend]);
+      const edit = { ...saveOp({ ...sent, note: "stale (test)", rowVersion: 4 }), of: "sent" } as Op;
+      expect((await refusal(send([edit], "u-2")))?.hint).toBe("po_unsent");
+      expect(db.order).toMatchObject(isDraft);
+      expect(db.order!.note ?? null).toBeNull();
+    });
   });
   it("only this order's ops behind it are looked at", () => {
     const other = saveOp({ ...sent, id: "po-2" });

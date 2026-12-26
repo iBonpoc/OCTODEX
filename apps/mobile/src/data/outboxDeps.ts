@@ -81,7 +81,7 @@ const CREATES: Creates = {
   "chk.item.set": none, "chk.item.add": (o) => [o.item.id], "chk.item.remove": none, "chk.item.edit": none, "chk.visit.review": none, "chk.visit.mins": none,
   "chk.template.save": (o) => [o.template.id], "est.template.save": (o) => [o.template.id], "company.visitSettings": none,
   "supplier.save": (o) => [o.supplier.id], "supplier.tax": none,
-  "po.save": (o) => [o.order.id, ...o.order.lines.map((l) => l.id)], "po.receive": none,
+  "po.save": (o) => [o.order.id, ...o.order.lines.map((l) => l.id)], "po.receive": none, "po.unsend": none,
   // #5318: nothing refers to a decision; it refers to its job and item (it waits for them, and leaves with them)
   "job.material": none,
   "visit.pay": (o) => [o.invoiceId, o.paymentId, ...(o.parts ?? []).map((x) => x.paymentId)], "lead.reply": none,
