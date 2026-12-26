@@ -7,7 +7,7 @@
  */
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry, EstimateDoc, PriceHistoryEntry } from "@/data/types";
-import { KEY, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, sectionOf, sourceOf } from "./deletedLines";
+import { KEY, KEYS_MAX, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, sectionOf, sourceOf } from "./deletedLines";
 import { costOfList, handChanges, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
 import { laborRows, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
@@ -147,8 +147,17 @@ export function ownService(v: Service, lines: readonly Line[], catalog: readonly
     const s = Number(item.attributes.story);
     return [{ line, picked, item, s: v.storeys && Number.isInteger(s) && s > 0 ? s : Infinity }];
   });
-  return own.sort((a, b) => b.s - a.s || b.line.unitPriceCents - a.line.unitPriceCents)[0];
+  return own.sort((a, b) => Number(counts(b.line)) - Number(counts(a.line)) || b.s - a.s || b.line.unitPriceCents - a.line.unitPriceCents)[0];
 }
+/** the line is in the sum: not an add-on nobody chose, not quantity 0, not hidden from the client */
+const counts = (l: Line): boolean => !(l.optional && !l.selected) && Number(l.quantity) > 0 && !isHidden(l);
+/**
+ * The person's own line that may stand for the service. Where the option has a paid line of the module for it (or works by the foot of an older draft),
+ * only one that is in the sum: an add-on would take the paid service out of the total. With none there the add-on is the person's way to offer the service:
+ * no paid line is written beside it — chosen, the client would pay twice.
+ */
+const ownFor = (v: Service, o: Option, live: Ours | undefined, catalog: readonly CatalogItem[]): Own | undefined =>
+  ownService(v, live || (v === REMOVAL && o.lines.some((l) => isByFoot(l) && l.unitPriceCents > 0 && counts(l))) ? o.lines.filter(counts) : o.lines, catalog);
 /** $0 is «no price yet» (the starter before the prices were typed); in a line hidden from the client it is the person's decision */
 const unpriced = (l: Line): boolean => l.unitPriceCents === 0 && !isHidden(l);
 /** the person's own line is enough for the drawing: high enough, and priced */
@@ -302,7 +311,7 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
   if (v === REMOVAL && !live && o0.lines.some((l) => typedByFoot(l, catalog, costs))) return plan({ next: without, other: isByFoot });
   // the person's own line is this very service: high enough — it is the line; lower, or with no price — it becomes the module's, never a second one beside it
   // (a line of the module the person changed is a decision of theirs too: both stay)
-  const own = need && !(live && typedIn(live, catalog, costs)) ? ownService(v, o0.lines, catalog) : undefined;
+  const own = need && !(live && typedIn(live, catalog, costs)) ? ownFor(v, o0, live, catalog) : undefined;
   if (covers(own, need)) return plan({ option: noFoot(drop(o0, live ? [live, ...extra] : [])), next: without });
   o = drop(o, extra);
   const take = own && !live?.source.was ? own : undefined;
@@ -342,7 +351,7 @@ export function servicesBehind(o: Option, measurementId: string, keys: Iterable<
     if (key === undefined) return false;
     const { live, extra } = linesOf(v, o, measurementId, catalog, costs);
     if (extra.length) return true;
-    const own = ownService(v, o.lines, catalog);
+    const own = ownFor(v, o, live, catalog);
     // the person's own line beside the module's untouched one: billed twice, the update leaves one
     if (live && own && !typedIn(live, catalog, costs) && !live.source.was) return true;
     if (live || o.lines.some((l) => isOf(v, l)) || deletedByHand(v, o)) return false;
@@ -353,7 +362,7 @@ export function servicesBehind(o: Option, measurementId: string, keys: Iterable<
 /** a key of the drawing the person's own line stands for, or a person deleted for every measurement: it is not a difference of the count */
 export const ownStandsFor = (o: Option, key: string, catalog: readonly CatalogItem[]): boolean => {
   const v = serviceOfKey(key);
-  return !!v && !o.lines.some((l) => isOf(v, l)) && (deletedByHand(v, o) || covers(ownService(v, o.lines, catalog), storeyOf(key)));
+  return !!v && !o.lines.some((l) => isOf(v, l)) && (deletedByHand(v, o) || covers(ownFor(v, o, undefined, catalog), storeyOf(key)));
 };
 /** the storey of the removal among the lines' keys; none — nothing comes off */
 export const removalStorey = (keys: Iterable<string>): number | undefined => {
@@ -361,9 +370,18 @@ export const removalStorey = (keys: Iterable<string>): number | undefined => {
   return k === undefined ? undefined : storeyOf(k);
 };
 
+const passMemory = <O extends Option>(v: Service, o: O, measurementId: string): O => {
+  const ids = [...idsIn(o)];
+  if (!ids.includes(measurementId)) return o;
+  const key = ids.flatMap((id) => keysOf(sectionOf(o, id))).find((k) => isKey(v, k))!;
+  const rest = new Set(ids.filter((id) => id !== measurementId).map((id) => sectionOf(o, id)).filter((s) => Array.isArray(s?.keys) && !keysOf(s).some((k) => isKey(v, k))));
+  return rest.size ? { ...o, sections: (o.sections as ModuleSection[]).map((s) => (rest.has(s) ? { ...s, keys: [key, ...keysOf(s)].slice(0, KEYS_MAX) } : s)) } : o;
+};
 /** «Удалить замер»: the line stays with the measurements that need the service still, by their storey */
 export function leaveServices<O extends Option>(o0: O, measurementId: string, catalog: readonly CatalogItem[]): O {
   return SERVICES.reduce((o, v) => {
+    // deleted by a person for every measurement: the ones that stay remember it now
+    if (deletedByHand(v, o)) return passMemory(v, o, measurementId);
     const { live, extra } = linesOf(v, o, measurementId, catalog);
     // a line of its own beside it (from before the one line): it goes as every line of the measurement
     if (extra.length || !live) return o;

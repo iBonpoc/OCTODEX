@@ -876,14 +876,15 @@ describe("the old system off: three works by the foot became one service (К1 se
   it("any draft: a price of the haul is never lost or changed in silence, a second arrival writes nothing", () => {
     let seed = 5461;
     const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 120; i++) {
       const count = 1 + rnd(3), ms = Array.from({ length: count }, (_, k) => row(`m${k + 1}`));
       const h = before18(ms, ms.map(() => 20 + rnd(80)), ms.map(() => 1 + rnd(2)));
       const log = [`${count}`];
       if (!rnd(3)) { price(h, 45000); log.push("service priced"); }
       if (!rnd(3)) { onHaul(h, (l) => (rnd(2) ? { ...l, unitPriceCents: 7700 } : l)); log.push("typed"); }
-      if (!rnd(3)) { options(h, (o) => [{ ...o, lines: [...o.lines, { id: "own", name: "Take it away", group: "labor", quantity: "1", unit: "ea", unitPriceCents: [0, 1234, 6600][rnd(3)], catalogItemId: haulItem(h).id } as unknown as CustomLine] }]); log.push("own"); }
-      const kind = rnd(4);
+      const aside = rnd(4);
+      if (!rnd(3)) { options(h, (o) => [{ ...o, lines: [...o.lines, { id: "own", name: "Take it away", group: "labor", quantity: aside === 2 ? "0" : "1", unit: "ea", unitPriceCents: [0, 1234, 6600][rnd(3)], ...(aside === 1 ? { optional: true, selected: false } : {}), catalogItemId: haulItem(h).id } as unknown as CustomLine] }]); log.push(`own ${aside}`); }
+      const kind = rnd(4), out0 = (aside === 1 || aside === 2) && log.some((x) => x.startsWith("own"));
       if (kind === 0) haulPrice(h, { priceCents: 0, placeholder: true });
       if (kind === 1) haulPrice(h, { priceCents: 5000 });
       log.push(`item ${kind}`);
@@ -893,7 +894,9 @@ describe("the old system off: three works by the foot became one service (К1 se
       expect(after.length, what).toBeLessThanOrEqual(before.length);
       expect(after.filter((l) => l.unitPriceCents === 7700).length, what).toBe(hand);
       if (before.some((l) => l.unitPriceCents > 0)) expect(Math.max(...after.map((l) => l.unitPriceCents)), what).toBeGreaterThan(0);
-      if (kind !== 0 && hand < 2 && !(hand && before.some((l) => l.id === "own"))) expect(after.length, what).toBe(1);
+      if (kind !== 0 && hand < 2 && !(hand && before.some((l) => l.id === "own"))) expect(after.length, what).toBe(out0 ? 2 : 1);
+      // the paid one is not taken out for a line that is not in the sum
+      if (out0) expect(after.some((l) => work(l) === "haul" && l.id !== "own" && l.unitPriceCents > 0), what).toBe(true);
       if (h.est().totalCents !== was && out[0]?.cents) expect(out[0].cents, what).toEqual({ was, now: h.est().totalCents });
       if (h.est().totalCents !== was) expect(out, what).toHaveLength(1);
       quiet(h, what);

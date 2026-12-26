@@ -77,6 +77,33 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
     expect(all(detachDoc(cut, "house", catalog)).filter((l) => /system_removal/.test(src(l)?.key ?? ""))).toHaveLength(1);
     expect(hauls(put(detachDoc(cut, "house", catalog), "wing", [2]))).toEqual([]);
   });
+  it("the measurement whose section remembered a deleted line is deleted — still deleted for the others, the removal too", () => {
+    for (const off of [[1], [3]]) for (const work of ["haul", "system_removal"]) {
+      const re = new RegExp(`work=${work}`), of = (d: EstimateDoc) => all(d).filter((l) => re.test(src(l)?.key ?? ""));
+      const cut = edit(put(put(put(undefined, "house", off), "wing", [2]), "shed", [1]), (l) => (re.test(src(l)?.key ?? "") ? null : l));
+      for (const [first, then] of [["house", "wing"], ["wing", "house"]] as const) {
+        const one = detachDoc(cut, first, catalog), two = detachDoc(one, then, catalog);
+        for (const d of [put(one, then, [2]), put(one, "shed", [1]), put(two, "shed", [3])]) expect(of(d), `${work} ${off} ${first}`).toEqual([]);
+      }
+    }
+  });
+  it("a person's own line that is not in the sum (an add-on not chosen, quantity 0) takes no paid line out; with none there it is the line, never billed twice", () => {
+    for (const work of ["haul", "svc2"]) for (const x of [{ optional: true, selected: false }, { quantity: "0" }]) {
+      const line = own({ ...x, catalogItemId: work, unitPriceCents: 9900 } as Partial<Line>), is = (l: Line) => l.id === "own" || (work === "haul" ? /work=haul/ : /system_removal/).test(src(l)?.key ?? "");
+      const both = put(undefined, "house", [2]), paid = all(both).find(is)!;
+      both.options[0]!.lines.push(line);
+      expect(told(both, { house: [2] }, "house")).toBe(false);
+      expect(all(put(put(both, "house", [2]), "house", [1])).filter(is).map((l) => l.id).sort(), work).toEqual([paid.id, "own"].sort());
+      const alone = put(withOwn(line), "house", [2]);
+      expect(all(alone).filter(is), work).toEqual([line]);
+      expect(told(alone, { house: [2] }, "house")).toBe(false);
+    }
+    // the works by the foot of an older draft are paid too: the service takes them in, not the add-on
+    const old = put(undefined, "house", [2], { v: "17" });
+    old.options[0]!.lines.push(own({ optional: true, selected: false, catalogItemId: "svc3" } as Partial<Line>));
+    expect(told(old, { house: [2] }, "house")).toBe(true);
+    expect(all(put(old, "house", [2])).filter((l) => /tearoff|system_removal/.test(src(l)?.key ?? "")).map((l) => l.unitPriceCents)).toEqual([20000]);
+  });
   it("deleted by hand — back from no measurement; the removal is not touched by it; taken out by the drawing — back", () => {
     let doc = edit(put(house, "wing", [2]), (l) => (hauls({ options: [{ lines: [l] }] } as never).length ? null : l));
     for (const [m, off] of [["house", [1]], ["wing", [2]], ["house", []], ["house", [3]]] as const) expect(hauls((doc = put(doc, m, [...off]))), m).toEqual([]);
