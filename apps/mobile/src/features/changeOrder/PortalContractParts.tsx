@@ -13,11 +13,11 @@ import { useI18n } from "@/i18n";
 import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
 
-export function PortalContractParts({ contract, estimateNumber, invoices }: { contract: NonNullable<PortalData["contract"]>; estimateNumber?: string; invoices: PortalData["invoices"] }) {
+export function PortalContractParts({ contract, estimateNumber, invoices, reduced }: { contract: NonNullable<PortalData["contract"]>; estimateNumber?: string; invoices: PortalData["invoices"]; /** #5205: an invoice below already says the new price — the reduction is not taken back here */ reduced?: boolean }) {
   const { t, money } = useI18n();
   const base = sumCents([contract.totalCents, -sumCents(contract.changeOrders.map((c) => c.cents))]);
-  const credit = billedAgainCents(contract.totalCents, invoices, contract.creditCents ?? 0);
-  const invoiced = invoicedInTotal(contract.totalCents, invoices, contract.creditCents ?? 0);
+  const credit = reduced ? 0 : billedAgainCents(contract.totalCents, invoices, contract.creditCents ?? 0);
+  const invoiced = reduced ? null : invoicedInTotal(contract.totalCents, invoices, contract.creditCents ?? 0);
   const row = (label: string, value: string, testID: string) => (
     <View testID={testID}>
       <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
