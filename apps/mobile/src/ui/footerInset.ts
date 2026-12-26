@@ -6,18 +6,10 @@ import { size, space } from "@octo/design-tokens";
  * above it: a toast with «Отменить» that covers «Сохранить» for five seconds is a trap (review of #1277, DS §8.9).
  */
 let height = 0;
-let over = 0;
 const listeners = new Set<() => void>();
 export function setFooterInset(h: number): void {
   if (h === height) return;
   height = h;
-  listeners.forEach((l) => l());
-}
-/** what stands OVER the bar outside its layout (the folded estimate's «＋», #5146 А3): the toast stands above that too — a press on
- *  «＋» must not fall on «Вернуть» */
-export function setFooterOverhang(h: number): void {
-  if (h === over) return;
-  over = h;
   listeners.forEach((l) => l());
 }
 export const useFooterInset = (): number =>
@@ -26,7 +18,7 @@ export const useFooterInset = (): number =>
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => (height > 0 ? height + over : 0),
+    () => height,
     () => 0,
   );
 

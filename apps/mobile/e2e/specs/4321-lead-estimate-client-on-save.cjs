@@ -39,7 +39,7 @@ exports.run = async (h) => {
   await objSection(p, "lead-screen", "estimates");
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
-  await p.getByTestId("est-add-new").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await h.expectText(new RegExp(lead.name), "the builder shows the lead's name as the client");
   let s = await state();
   h.expect(!s.client && s.customers === n.customers && s.properties === n.properties, `opening the builder made no client (${JSON.stringify(s)})`);

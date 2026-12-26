@@ -15,14 +15,14 @@ exports.run = async (h) => {
   const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.map((e) => ({ id: e.id, status: e.status, token: e.token })) ?? []);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").ready(h);
+  await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await vis(`[data-testid="est-name-${a}"] input`).first().fill("Gutter clean (тестовые)");
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("100");
   await vis(`[data-testid="est-cost-${a}"] input`).first().fill("40");
   await line.fold(h);
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const b = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await vis(`[data-testid="est-name-${b}"] input`).first().fill("Haul-away (тестовые)");
   await vis(`[data-testid="est-price-${b}"] input`).first().fill("0");
@@ -31,7 +31,7 @@ exports.run = async (h) => {
   await tid(`est-act-hide-${b}`).click();
   await tid(`sort-frame-l:${b}`).waitFor({ timeout: 3000 });
   await line.fold(h);
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   const c = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
   await vis(`[data-testid="est-name-${c}"] input`).first().fill("Trim (тестовые)");
   await line.fold(h);

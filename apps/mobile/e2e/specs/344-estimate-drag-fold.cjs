@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const ids = async () => (await p.locator('[data-testid^="est-line-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).map((x) => x.replace("est-line-", ""));
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   for (const [n, v] of [["Alpha (тестовые)", 10], ["Bravo (тестовые)", 20], ["Charlie (тестовые)", 30], ["Delta (тестовые)", 40]]) await line.addCustom(h, n, v, 2);
   await line.editorMenu(h, "est-row-view"); // «⋯ → Позиции подробно» (DS: an item of the header menu)
   const [a, b, , d] = await ids();

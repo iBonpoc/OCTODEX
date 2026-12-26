@@ -43,6 +43,7 @@ export function FoldRow({
   whole,
   open,
   onToggle,
+  onOpen,
   aside,
   hint,
   children,
@@ -67,6 +68,8 @@ export function FoldRow({
   whole?: boolean;
   open: boolean;
   onToggle: () => void;
+  /** #5381: the press goes to the line's own screen instead of opening it in place — «›», no «expanded» */
+  onOpen?: () => void;
   aside?: ReactNode;
   /** what the tap does, said to VoiceOver («Показать подробности» / «Скрыть подробности») */
   hint?: string;
@@ -105,12 +108,12 @@ export function FoldRow({
     <View testID={testID} onLayout={flush ? (e) => setBlockW(e.nativeEvent.layout.width) : undefined} style={{ backgroundColor: c.surf }}>
       <RowView gap={0} style={{ alignItems: "flex-start" }}>
         <Press
-          onPress={onToggle}
+          onPress={onOpen ?? onToggle}
           accessibilityRole="button"
           accessibilityLabel={said}
           accessibilityHint={hint}
-          accessibilityState={{ expanded: open }}
-          {...({ "aria-expanded": open } as object)}
+          accessibilityState={onOpen ? undefined : { expanded: open }}
+          {...((onOpen ? {} : { "aria-expanded": open }) as object)}
           containerStyle={{ flex: 1, minWidth: 0 }}
         >
           <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : edge }}>
@@ -130,7 +133,7 @@ export function FoldRow({
             <View style={{ paddingTop: space[3], flexShrink: 0 }}>{sum}</View>
             {chevron ? (
               <View style={{ paddingTop: space[3], flexShrink: 0 }}>
-                <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
+                <Icon name={onOpen ? "chevronRight" : open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
               </View>
             ) : null}
           </RowView>

@@ -34,7 +34,7 @@ exports.run = async (h) => {
     return id;
   };
   const addOn = async (name, price) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
     await tid(`est-name-${id}`).locator("input").fill(name);
     await tid(`est-price-${id}`).locator("input").fill(String(price));
@@ -47,7 +47,7 @@ exports.run = async (h) => {
 
   // the owner: «Good»
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter run", 20, 10);
   await line.addCustom(h, "Haul away", 50);
   await addOn("Leaf guards", 300);

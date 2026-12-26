@@ -18,7 +18,7 @@ exports.run = async (h) => {
     await noOpen();
   };
   const add = async (name, price, cost) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     const id = await openId();
     await vis(`[data-testid="est-name-${id}"] input`).first().fill(name);
     await vis(`[data-testid="est-price-${id}"] input`).first().fill(String(price));
@@ -31,13 +31,13 @@ exports.run = async (h) => {
     // the new estimate is kept as a draft on the device: each part starts from an empty one
     if (p.url().startsWith("http")) await p.evaluate(() => localStorage.clear());
     await h.go("/estimate/new?customerId=c2&propertyId=p2");
-    await tid("est-add-new").waitFor({ timeout: 8000 });
+    await require("../estimateLine.cjs").ready(h);
   };
 
   /* п.1 — the menu of a hold, once */
   await start();
   await add("Loose", 10, 4);
-  await tid("est-add-section").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "section");
   const nameField = vis('[data-testid^="est-sec-name-"] input').first();
   await nameField.waitFor({ timeout: 3000 });
   await nameField.fill("Front");
