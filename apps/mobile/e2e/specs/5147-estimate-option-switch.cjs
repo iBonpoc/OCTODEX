@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const vis = (sel) => p.locator(sel).locator("visible=true");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
   await line.addCustom(h, "No price", 0);
   await line.addOption(h);

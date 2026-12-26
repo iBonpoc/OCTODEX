@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   if (h.layout.width >= 820) {
     h.expect((await p.getByTestId("est-bar-total").locator("visible=true").count()) === 0, "С3: from 820 there is no pinned bar «Итого»");
     return;

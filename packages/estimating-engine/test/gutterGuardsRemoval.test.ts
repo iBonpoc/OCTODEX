@@ -17,7 +17,7 @@ const parts = (i: Partial<MeasurementInput> & Pick<MeasurementInput, "runs">) =>
 
 describe("version", () => {
   it("the parts rule is version 9 (8 — spec 73): estimates made by 7 say «расчёт изменился», their lines are not recounted", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("16"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only
+    expect(GUTTER_PARTS_VERSION).toBe("17"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only
   });
 });
 
@@ -116,7 +116,7 @@ describe("tear-off (С1–С6) and «Только снять»", () => {
   });
   it("С7 (spec 73): a measurement without the new fields counts as before, but for the storey of its tear-off and the guard installation", () => {
     const p = parts({ runs: [run({ id: "1", lengthIn: 480, guardsIn: 480, guardType: "micromesh" })], downspouts: [ds({ id: "d1", runId: "1" })] });
-    expect(keys(p).filter((k) => k.startsWith("labor.")).sort()).toEqual(["labor.downspout.story1", "labor.guard_install", "labor.install.story1"]);
+    expect(keys(p).filter((k) => k.startsWith("labor.")).sort()).toEqual(["labor.downspout.story1", "labor.fabricate", "labor.guard_install", "labor.install.story1"]);
     expect(q(p, "gutter.k.6.alu_032.white")).toBe("40");
     expect(q(p, "guardpiece.micromesh.k.6")).toBe("10");
   });

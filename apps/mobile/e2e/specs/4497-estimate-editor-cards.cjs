@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Card one", 10);
   await line.addCustom(h, "Card two", 20);
   await line.addCustom(h, "Card three", 30);

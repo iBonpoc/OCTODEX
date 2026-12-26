@@ -24,6 +24,8 @@ export interface KitPart {
   stripInBySize?: Record<string, number>;
   /** default "purchase"; the visible part of a kit is "both" */
   use?: PartUse;
+  /** #5457: made on site of the coil — a part of its own (`<part>_made`), never ordered */
+  made?: boolean;
 }
 
 export interface HangerKit {
@@ -52,6 +54,8 @@ export interface JointRule {
   rivets: number;
   /** sealant points per joint (a tube = jointsPerSealantTube points); soldered metals take solder instead */
   sealant: number;
+  /** solder points per joint of a soldered metal; none — as many as the sealant's (#5445: the sealant's numbers changed, the soldering's did not) */
+  solder?: number;
   /** a field cut on painted stock: one touch-up can per color */
   paint?: boolean;
 }
@@ -86,7 +90,7 @@ export const DEFAULT_HANGER_KITS: Record<string, HangerKit> = {
   rafter: { spacingIn: 24, parts: [main(), { ...SCREW_WOOD }] },
   roof_bar: { spacingIn: 24, parts: [main(), { ...SCREW_WOOD }] },
   wrap_around: { spacingIn: 24, parts: [main(), { ...SCREW_WOOD }] },
-  tbar_strap: { spacingIn: 24, parts: [main(), { ...SCREW_WOOD }], laborWork: "tile" },
+  tbar_strap: { spacingIn: 24, parts: [main(), { ...SCREW_WOOD }] },
   hr_shank_fascia: shank("10"),
   hr_shank_rafter: shank("11"),
   hr_shank_sheathing: shank("12"),
@@ -118,8 +122,11 @@ const fastener = (part: string, ...rest: KitPart[]): WallKit => ({ parts: [{ par
 
 /** Downspout wall fasteners (spec П18.7), one kit per fastener. */
 export const DEFAULT_WALL_KITS: Record<string, WallKit> = {
-  ds_strap: fastener("ds_strap", { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }),
-  ds_strap_masonry: fastener("ds_strap", { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }),
+  // #5457 (the founder 26.12): one wall screw and one anchor a strap, whatever the wall. The usual strap is made on site of the coil: the client
+  // pays for the piece, the supplier is not asked for it; the ready one is the Downspout Band
+  ds_strap_made: { parts: [{ part: "ds_strap", per: 1, byDs: true, use: "estimate", made: true }, { ...ANCHOR, per: 1 }, { ...SCREW_WOOD, per: 1 }, { ...DS_SCREW }] },
+  ds_strap: fastener("ds_strap", { ...ANCHOR, per: 1 }, { ...SCREW_WOOD, per: 1 }, { ...DS_SCREW }),
+  ds_strap_masonry: fastener("ds_strap", { ...ANCHOR, per: 1 }, { ...SCREW_WOOD, per: 1 }, { ...DS_SCREW }),
   coil_strap: { parts: [{ part: "flat_coil", per: 1, stripInBySize: { "2x2": 10, "2x3": 12, "3x4": 16, "3": 12, "4": 15 } }, { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW }] },
   sickle_hook: fastener("sickle_hook"),
   u_bracket: fastener("u_bracket", { ...SCREW_WOOD }),
@@ -134,10 +141,10 @@ export const DEFAULT_WALL_KITS: Record<string, WallKit> = {
   pipe_cleat_masonry: fastener("pipe_cleat", { ...ANCHOR }, { ...SCREW_WOOD }),
 };
 
-/** The default wall kit by downspout shape and wall (company setting). */
+/** The default wall kit by downspout shape and wall. #5457 (the founder 26.12): the strap made of the coil on every wall — the wall decides nothing. */
 export const DEFAULT_WALL_KIT_BY_WALL: Record<string, Record<string, string>> = {
-  rect: { wood: "ds_strap", stucco: "ds_strap_masonry", brick: "brick_hook" },
-  round: { wood: "hinged_hook", stucco: "pipe_cleat_masonry", brick: "conductor_band_masonry" },
+  rect: { wood: "ds_strap_made", stucco: "ds_strap_made", brick: "ds_strap_made" },
+  round: { wood: "ds_strap_made", stucco: "ds_strap_made", brick: "ds_strap_made" },
 };
 
 /** Guards (spec П18.8): piece length and screws per piece («проверить»). */
@@ -170,13 +177,31 @@ export const DEFAULT_SPIKE_LENGTH_IN: Record<string, string> = { "5": "7", "6": 
 /** Rivets, sealant points and touch-up paint per joint (spec П18.8, «проверить»). #4704 (the founder 19.12: «На угол у нас идет пусть
  *  будет 5 заклепок»): every corner 5 (was 6 cut, 8 strip and prefab). #5149 (the founder 16.11, spec 33-gutters-consumption §2.14 п.1, 2,
  *  5, 8 and §2.15 п.13): an end cap goes on with a clip, no fasteners (was 2); an outlet 2 (was 4); every corner 1 sealant point (was 2); a
- *  section joint's screws come with the slip joint (was 4), its sealant stays 2. A company that saved its own numbers keeps them. */
+ *  section joint's screws come with the slip joint (was 4), its sealant stays 2. A company that saved its own numbers keeps them.
+ *  #5445 (the founder 25.12): a corner takes 2 points of sealant, a section joint 1; the soldering points stay (a corner 1, a section 2). */
 export const DEFAULT_JOINTS: Record<JointKind, JointRule> = {
   endcap: { rivets: 0, sealant: 1 },
   outlet: { rivets: 2, sealant: 1 },
-  corner_cut: { rivets: 5, sealant: 1, paint: true },
-  corner_strip: { rivets: 5, sealant: 1, paint: true },
-  corner_prefab: { rivets: 5, sealant: 1 },
-  section: { rivets: 0, sealant: 2 },
+  corner_cut: { rivets: 5, sealant: 2, solder: 1, paint: true },
+  corner_strip: { rivets: 5, sealant: 2, solder: 1, paint: true },
+  corner_prefab: { rivets: 5, sealant: 2, solder: 1 },
+  section: { rivets: 0, sealant: 1, solder: 2 },
   ds: { rivets: 2, sealant: 0 },
+};
+
+/**
+ * #5445, #5457: what the kits and joints were before version 17 — for a document an older version wrote (`RULES_BEFORE_17`), never for a new one.
+ */
+const strapBefore17 = (): WallKit => fastener("ds_strap", { ...ANCHOR }, { ...SCREW_WOOD }, { ...DS_SCREW });
+export const KITS_BEFORE_17 = {
+  hangerKits: { tbar_strap: { ...DEFAULT_HANGER_KITS.tbar_strap!, laborWork: "tile" } } as Record<string, HangerKit>,
+  wallKits: { ds_strap: strapBefore17(), ds_strap_masonry: strapBefore17() } as Record<string, WallKit>,
+  wallKitByWall: {
+    rect: { wood: "ds_strap", stucco: "ds_strap_masonry", brick: "brick_hook" },
+    round: { wood: "hinged_hook", stucco: "pipe_cleat_masonry", brick: "conductor_band_masonry" },
+  } as Record<string, Record<string, string>>,
+  /** sealant and solder points a joint */
+  joints: {
+    corner_cut: { sealant: 1, solder: 1 }, corner_strip: { sealant: 1, solder: 1 }, corner_prefab: { sealant: 1, solder: 1 }, section: { sealant: 2, solder: 2 },
+  } as Partial<Record<JointKind, Partial<JointRule>>>,
 };

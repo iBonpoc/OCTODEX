@@ -21,12 +21,12 @@ const estimate = (settings: unknown) => {
 };
 
 describe("#4335: the downspout's wall fasteners in the estimate", () => {
-  it("С4 ДАНО труба 10′ на штукатурке, настройки по умолчанию; КОГДА смета; ТОГДА строки: 2 хомута, 4 шурупа, 4 пластиковых дюбеля", () => {
+  it("С4 ДАНО труба 10′ на штукатурке, настройки по умолчанию; КОГДА смета; ТОГДА строки: 2 хомута, 2 шурупа, 2 пластиковых дюбеля (#5445: по одному на хомут)", () => {
     const lines = estimate({});
     const ps = partsOf({});
-    expect(ps.find((p) => p.attrs.part === "ds_strap")).toMatchObject({ qty: "2", use: "both" });
-    expect(ps.find((p) => p.attrs.part === "screw" && p.attrs.fastens === "ds")).toMatchObject({ qty: "4", use: "both" });
-    expect(ps.find((p) => p.attrs.part === "anchor")).toMatchObject({ qty: "4", use: "both", attrs: { anchor: "plastic", fastens: "ds" } });
+    expect(ps.find((p) => p.attrs.part === "ds_strap_made")).toMatchObject({ qty: "2", use: "estimate" }); // made of the coil: the client's, never the supplier's
+    expect(ps.find((p) => p.attrs.part === "screw" && p.attrs.fastens === "ds")).toMatchObject({ qty: "2", use: "both" });
+    expect(ps.find((p) => p.attrs.part === "anchor")).toMatchObject({ qty: "2", use: "both", attrs: { anchor: "plastic", fastens: "ds" } });
     // the client's estimate has a line for each, with its own catalog item (its price is the company's; #4178 gives the screw a cost)
     for (const k of ["screw.ds.10x15", "anchor.plastic.ds"]) {
       const l = lines.find((x) => x.name === k);

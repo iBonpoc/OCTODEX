@@ -26,7 +26,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, DS_STRAPS, strapOf, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { dsOpen, runOpen } from "../canvas/undecided";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices, isBare } from "./colorChoices";
@@ -410,6 +410,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
   const ln = dsLengthLine(ds, runStory, rulesOver);
   // #1974, #2664: the rows say the company's defaults (its bends, its round elbow and offset), as the estimate counts
   const elbowRules = useMemo(() => resolveGutterRules(rulesOver), [rulesOver]);
+  const strap = strapOf(ds, elbowRules);
   // the height by the storey is said in the empty field («По этажу: 10»), not on a line of its own under it (review #3090: two «высоты» in a row);
   // the line stays only where something has to be done — a pipe «onto the lower roof» from the 1st storey (`noRoof`)
   const auto = forNew ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
@@ -482,7 +483,11 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       <Choice label={t(k("bottom"))} testID="attr-bottom" offered={offered} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: bottomPicked(ds.bottom, kind, ch.ds.bottomLenFt) })} />
       <Choice label={t(k("head"))} testID="attr-head" items={DS_HEADS.map((h) => ({ key: h, label: t(k(`h.${h}`)), top: h === "none" }))} value={head} onChange={(h) => onAttrs({ head: h === "none" ? undefined : h, funnel: undefined })} />
       </FieldRow>
-      {BOTTOM_HAS_LEN.has(ds.bottom.kind) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}
+      {/* #5445: what holds it to the wall — by the piece in the estimate; one made of the coil is not in the supplier's order. An old drawing's other
+          kit stays named */}
+      {forNew ? null : <Choice label={t("mod.gutters.c17.strap")} testID="attr-strap" items={withCurrent<string>(DS_STRAPS, strap).map((x) => ({ key: x, label: strapWord(t, x) }))} value={strap} onChange={(wall) => onAttrs({ wall })} />}
+      {/* #5457: a drain's length is asked only while an older estimate counts it by the foot (its finding leads here) */}
+      {BOTTOM_HAS_LEN.has(ds.bottom.kind) || (ds.bottom.kind === "drain" && rulesOver?.counts17 === false) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}
       {onKind && !forNew ? (
         <>
           <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
@@ -505,8 +510,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         {/* #535: the outlet on choice — not for the new ones' defaults (each downspout's own, under its gutter) */}
         {forNew ? null : <OutletPick ds={ds} onAttrs={onAttrs} />}
         <DsRare key={`rare-${ds.id}`} ds={ds} onAttrs={onAttrs} />
-        {/* #4463 (founder 16.12: «стена для даунспот — не надо»): no wall and no wall kit on the drawing — the company's «Стены обычно»
-            (settings → Downspout) gives the screws or anchors; an old downspout keeps its stored wall (never wiped) */}
+        {/* #4463 (founder 16.12: «стена для даунспот — не надо»): no wall on the drawing — nor in the settings since #5445 */}
       </More>
       </>
       )}
@@ -643,6 +647,10 @@ function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (
     </View>
   );
 }
+
+/** what holds a downspout: made of the coil, or as the price list names the bought one; an old drawing's other kit by its own word */
+const strapWord = (t: ReturnType<typeof useI18n>["t"], kit: string) =>
+  kit === "ds_strap_made" ? t("mod.gutters.c17.strap.made") : (DS_STRAPS as readonly string[]).includes(kit) ? t(`mod.gutters.pr.p.${kit}` as DictKey) : t(k(`wk.${kit}`));
 
 /** a typed offset length: up to 24″, to 1/16″; null — no length */
 const offsetOwnIn = (v: string): number | null => { const n = Math.round(Number(v) * DENOM) / DENOM; return v.trim() !== "" && n > 0 && n <= 24 ? n : null; };

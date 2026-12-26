@@ -1,9 +1,11 @@
 /**
+ * #5457: since version 17 a drain has no feet in the estimate and its length is not asked — nothing is said; for a document of a version before it — as
+ * it was (`OLD`).
  * #4189 (spec 79 §5.6): a downspout's Drain with no length — the engine counts it by the foot, a zero line leaves the estimate
  * (#4191, founder 12.12: a Flex extension is one piece — counted with no length too, never said). The drawing's check says it (`ds_bottom_no_len`), never fills it in; the check and the engine agree on every case (С1–С4).
  */
 import { describe, expect, it } from "vitest";
-import { computeGutterParts } from "@octo/estimating-engine";
+import { computeGutterParts, RULES_BEFORE_17 } from "@octo/estimating-engine";
 import { bottomLenOf, drawingChecks, ESTIMATE_CODES, markOk, shownHints } from "../src/modules/gutters/canvas/checks";
 import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 import { addDownspout, addRun } from "../src/modules/gutters/canvas/edit";
@@ -17,9 +19,10 @@ const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}): Dr
 const ds = (id: string, runId: string, bottom: DrawnDownspout["bottom"] | undefined, extra: Partial<DrawnDownspout> = {}): DrawnDownspout =>
   ({ id, runId, atIn: 0, shape: "rect", size: "2x3", material: "aluminum", story: 1, ...(bottom ? { bottom } : {}), ...extra }) as unknown as DrawnDownspout;
 const R1 = run("r1", [0, 0], [360, 0]);
-const hints = (x: Drawing) => drawingChecks(x).filter((h) => h.code === "ds_bottom_no_len");
+const OLD = { counts17: false };
+const hints = (x: Drawing) => drawingChecks(x, 40, false, OLD).filter((h) => h.code === "ds_bottom_no_len");
 /** the engine's lines of the bottom, by the kind */
-const bottomLines = (x: Drawing, kind: string) => computeGutterParts(toMeasurement(x)).parts.filter((p) => p.key.startsWith(`bottom.${kind}.`));
+const bottomLines = (x: Drawing, kind: string) => computeGutterParts(toMeasurement(x), RULES_BEFORE_17).parts.filter((p) => p.key.startsWith(`bottom.${kind}.`));
 
 describe("unit:gutterChecksBottomLen — С1: a drain with no length is said", () => {
   it.each(["drain"] as const)("%s with no length: one hint on the downspout, its gutter, the kind in the key", (kind) => {
@@ -35,7 +38,8 @@ describe("unit:gutterChecksBottomLen — С1: a drain with no length is said", (
   });
   it("first in the list (it changes the estimate), and counted by «Проверить» and the review's banner (`shownHints`)", () => {
     const x: Drawing = { runs: [R1, run("r2", [0, 600], [360, 600])], downspouts: [ds("d1", "r1", { kind: "drain" })] };
-    const all = shownHints(x);
+    expect(shownHints(x).map((h) => h.code)).toEqual(["no_ds"]); // by the rules of now
+    const all = shownHints(x, 40, OLD);
     expect(all.map((h) => h.code)).toEqual(["ds_bottom_no_len", "no_ds"]);
     expect(ESTIMATE_CODES.has("ds_bottom_no_len")).toBe(true);
   });
@@ -56,7 +60,7 @@ describe("unit:gutterChecksBottomLen — С2: nothing said where the estimate is
   });
   it("a downspout off every gutter: only «Downspout не стоит на gutter», not two hints on one downspout", () => {
     const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind: "drain", lengthIn: 48 }), ds("d2", "gone", { kind: "drain" })] };
-    expect(drawingChecks(x).map((h) => h.code)).toEqual(["ds_off_run"]);
+    expect(drawingChecks(x, 40, false, OLD).map((h) => h.code)).toEqual(["ds_off_run"]);
   });
 });
 

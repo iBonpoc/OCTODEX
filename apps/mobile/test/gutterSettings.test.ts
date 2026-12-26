@@ -6,8 +6,7 @@ import { setCornerMethod, setDsAttrs, setRunAttrs } from "../src/modules/gutters
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { cornerChoiceOf, findCorners, toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import {
-  choicesFor, colorName, DEFAULT_PALETTE, MAX_PALETTE, PALETTE_ALL, MODULE_CHOICES, MODULE_OFFER, newDsAttrs, newRunAttrs, PALETTES, readPalette, readRules, readUse, RULE_NUMS, setPath, WASTE_ON_FT, settingsFit, toggleOffer, toRulesOverride,
-} from "../src/modules/gutters/settings";
+  choicesFor, colorName, DEFAULT_PALETTE, MAX_PALETTE, PALETTE_ALL, MODULE_CHOICES, MODULE_OFFER, newDsAttrs, newRunAttrs, PALETTES, readPalette, readRules, readUse, RULE_NUMS, setPath, WASTE_ON_FT, settingsFit, toggleOffer, toRulesOverride, rulesOfVersion } from "../src/modules/gutters/settings";
 
 describe("чтение настроек", () => {
   it("пустые настройки = то, что шторка предлагала до M7 (e2e 148 и старые рисунки не меняются)", () => {
@@ -124,7 +123,7 @@ describe("запись настроек", () => {
 
 describe("шторка и новые элементы по настройкам компании", () => {
   const KEEP_HANGERS = ["hidden", "spike", "rafter", "hr_shank_fascia"];
-  const KEEP_WALL = ["ds_strap", "sickle_hook", "brick_hook", "hinged_hook", "pipe_cleat"];
+  const KEEP_WALL = ["ds_strap_made", "ds_strap", "sickle_hook", "brick_hook", "hinged_hook", "pipe_cleat"];
   const ch = choicesFor({
     off: {
       profiles: ["fascia", "box", "euro"],
@@ -155,7 +154,7 @@ describe("шторка и новые элементы по настройкам 
     expect(hangerKitsFor("k", ch)).toEqual(["hidden", "spike", "rafter"]);
     expect(hangerKitsFor("half_round", ch)).toEqual(["hr_shank_fascia"]);
     // набор компании для стены — первым
-    expect(wallKitsFor("rect", "wood", ch)).toEqual(["sickle_hook", "ds_strap"]);
+    expect(wallKitsFor("rect", "wood", ch)).toEqual(["sickle_hook", "ds_strap_made", "ds_strap"]);
     expect(withCurrent(ch.palette, "white")).toEqual([...DEFAULT_PALETTE]);
     expect(withCurrent(ch.offer.profiles, "box")).toEqual(["k", "half_round", "box"]);
     expect(withCurrent(ch.offer.profiles, "k")).toEqual(["k", "half_round"]);
@@ -189,7 +188,7 @@ describe("шторка и новые элементы по настройкам 
     const d = changeDs({ ...DEFAULT_DS_ATTRS, wall: "brick" }, { wall: "wood" }, ch);
     expect(d.wall).toBe("sickle_hook");
     expect(wallOf(d.shape, d.wall)).toEqual({ wall: "wood", kit: "sickle_hook" });
-    // набор модуля по умолчанию — записывается типом стены, как раньше
+    // набор модуля по умолчанию (хомут из coil, #5445) — записывается типом стены, как раньше
     expect(changeDs({ ...DEFAULT_DS_ATTRS }, { wall: "brick" }, ch).wall).toBe("brick");
     // смена формы: стена остаётся, набор — компании для новой формы (ревью #372 №6)
     const round = changeDs({ ...DEFAULT_DS_ATTRS, wall: "sickle_hook" }, { shape: "round" }, ch);
@@ -223,12 +222,13 @@ describe("M7c: правила и расходники компании → дв�
   it("пустые настройки считают как движок по умолчанию — кроме #4334 и #4335: стыки на цветных саморезах, шурупы и пластиковые дюбели крепежа downspout к стене — в смете", () => {
     // #4335: with the wall's screws for the order only — exactly the engine's default
     // #4704: a wood wall takes anchors too now — the app's default anchor is plastic (#4335), the engine's «any» (masonry)
-    expect(parts({ use: { wallInEstimate: false, dsJoin: "rivet", joinInEstimate: false, anchor: "masonry" } })).toEqual(computeGutterParts(toMeasurement(D)).parts);
+    // #5445: 3 ft of the coil for trimming is the app's default, the engine's is none
+    expect(parts({ rules: { wasteFt: 0 }, use: { wallInEstimate: false, dsJoin: "rivet", joinInEstimate: false, anchor: "masonry" } })).toEqual(computeGutterParts(toMeasurement(D)).parts);
     // the default: the same parts, only the wall kit's wood screw is an estimate line under its own key
     const norm = (ps: ReturnType<typeof parts>) => ps.map((p) => (p.attrs.fastens === "ds" ? { ...p, key: p.key.replace(/\.ds(\.|$)/, "$1"), use: "purchase" as const, attrs: Object.fromEntries(Object.entries(p.attrs).filter(([k]) => k !== "fastens")) } : p));
     const strip = (ps: ReturnType<typeof parts>) => ps.map(({ why: _w, ...p }) => p);
     const merged = (ps: ReturnType<typeof parts>) => Object.values(strip(norm(ps)).reduce<Record<string, ReturnType<typeof strip>[number]>>((m, p) => { const c = m[p.key]; m[p.key] = c ? { ...c, qty: String(Number(c.qty) + Number(p.qty)) } : p; return m; }, {})).sort((a, b) => a.key.localeCompare(b.key));
-    expect(merged(parts({ use: { dsJoin: "rivet", joinInEstimate: false, anchor: "masonry" } }))).toEqual(merged(computeGutterParts(toMeasurement(D)).parts));
+    expect(merged(parts({ rules: { wasteFt: 0 }, use: { dsJoin: "rivet", joinInEstimate: false, anchor: "masonry" } }))).toEqual(merged(computeGutterParts(toMeasurement(D)).parts));
     expect(parts({}).some((p) => p.attrs.fastens === "ds" && p.use === "both")).toBe(true);
     // #4334: the joints on coloured screws in the estimate, no rivets
     expect(parts({}).some((p) => p.attrs.part === "screw" && p.attrs.screw === "8x0.5" && p.use === "both")).toBe(true);
@@ -238,9 +238,9 @@ describe("M7c: правила и расходники компании → дв�
   it("чужие и вне диапазона значения — умолчание", () => {
     const r = readRules({ rules: { storyFt: 99, wastePct: -1, hangerSpacingIn: 24.5, dsStickFt: 11, corner: "glue", rainBasis: "x" } });
     expect(r).not.toHaveProperty("rainBasis"); // #4463: nothing read it
-    expect(r).toMatchObject({ storyFt: 10, wasteFt: 0, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
+    expect(r).toMatchObject({ storyFt: 10, wasteFt: 3, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
     const u = readUse({ use: { joints: { endcap: { rivets: 99 } }, pointsPerTube: 0 } });
-    expect(u.joints.endcap).toEqual({ rivets: 0, sealant: 1 }); // #5149: a clip, no fasteners
+    expect(u.joints.endcap).toEqual({ rivets: 0, sealant: 1, solder: 1 }); // #5149: a clip, no fasteners
     expect(u.pointsPerTube).toBe(20);
     // #5149: what a company saved itself stays — the new defaults never move it
     const own = readUse({ use: { joints: { endcap: { rivets: 2, sealant: 1 }, outlet: { rivets: 4, sealant: 1 }, corner_cut: { rivets: 5, sealant: 2 } }, pointsPerTube: 8 } });
@@ -283,7 +283,7 @@ describe("M7c: правила и расходники компании → дв�
     const rivets = (ps: typeof p) => qty(ps, (x) => x.key.startsWith("rivet."));
     expect(rivets(p)).toBeLessThan(rivets(base) + 4); // заглушек 2 × (+2), а даунспот ушёл на винты
     expect(qty(p, (x) => x.key.startsWith("sealant"))).toBeGreaterThanOrEqual(qty(base, (x) => x.key.startsWith("sealant")));
-    expect(toRulesOverride({ use: { joints: { endcap: { rivets: 4 } } } }).joints?.endcap).toEqual({ rivets: 4, sealant: 1 });
+    expect(toRulesOverride({ use: { joints: { endcap: { rivets: 4 } } } }).joints?.endcap).toEqual({ rivets: 4, sealant: 1, solder: 1 });
   });
   it("кусок сетки 6 ft вместо 4 ft — меньше кусков", () => {
     const g: Drawing = { ...D, runs: D.runs.map((r) => ({ ...r, attrs: { ...r.attrs, guardsIn: 480 } })) };
@@ -303,7 +303,7 @@ describe("M7c: редкие поля даунспота", () => {
     // 216″ (18 ft) → 20 ft in the estimate (Д1)
     expect(p.filter((x) => x.section === "downspouts" && x.unit === "ft").reduce((s, x) => s + Number(x.qty), 0)).toBe(20);
     expect(p.some((x) => x.key.startsWith("offset.2."))).toBe(true);
-    expect(p.some((x) => x.key.startsWith("conductorhead."))).toBe(true);
+    expect(p.some((x) => x.key.startsWith("leaderhead."))).toBe(true);
     expect(p.some((x) => x.key.startsWith("diverter."))).toBe(true);
   });
 });
@@ -333,8 +333,8 @@ describe("M7c: правки по ревью", () => {
     expect(toRulesOverride({ wallKitByWall: { rect: { wood: "sickle_hook" } } }).wallKitByWall).toBeUndefined();
     const old: Drawing = { runs: [L.runs[0]!], downspouts: [{ ...DEFAULT_DS_ATTRS, id: "d", runId: "a", atIn: 10 }] };
     const parts = computeGutterParts(toMeasurement(old), toRulesOverride({ wallKitByWall: { rect: { wood: "sickle_hook" } } })).parts;
-    expect(parts.some((x) => x.attrs.part === "ds_strap")).toBe(true);
-    expect(wallOf("rect", undefined).kit).toBe("ds_strap");
+    expect(parts.some((x) => x.attrs.part === "ds_strap_made")).toBe(true);
+    expect(wallOf("rect", undefined).kit).toBe("ds_strap_made");
   });
   it("№3: переход — только в меньший размер своей формы", () => {
     expect(smallerSizes("rect", "3x4")).toEqual(["2x2", "2x3"]); // #495 а: 2×2 the smallest
@@ -379,30 +379,33 @@ describe("#1355: запас на угол по виду", () => {
 });
 
 
-describe("#1355, #4704: запас на отход — фиксированные футы на каждый вид желоба; по умолчанию 0 (основатель 19.12: «стандартно давай будет запас… 0. Но где-то должна быть строка такая, что типа запас»)", () => {
+describe("#1355, #4704: запас на отход — фиксированные футы на каждый вид желоба; по умолчанию 3 ft на подрезку coil (#5445, основатель 26.12; было 0 с #4704)", () => {
   const one: Drawing = { runs: [{ id: "r1", a: [0, 0], b: [3600, 0], lengthIn: 3600, attrs: { ...DEFAULT_RUN_ATTRS } }], downspouts: [] }; // 300 ft
   const coil = (raw: unknown) => Number(computeGutterParts(toMeasurement(one), toRulesOverride(raw)).parts.find((p) => p.key.startsWith("coil."))!.qty);
-  it("по умолчанию — 0 ft (#4704): на 300 ft это 300; 10 ft компании — 310, а не 330", () => {
-    expect(readRules({})).toMatchObject({ wasteFt: 0 });
-    expect(toRulesOverride({})).toMatchObject({ wasteFt: 0 });
-    expect(coil({})).toBe(300);
+  it("по умолчанию — 3 ft coil (#5445): на 300 ft это 303; своё у компании — своё; готовые секции — без запаса; прежние версии — 0", () => {
+    expect(readRules({})).toMatchObject({ wasteFt: 3 });
+    expect(toRulesOverride({})).toMatchObject({ wasteFt: 3 });
+    expect(coil({})).toBe(303);
+    expect(readRules({ rules: { seamless: false } }).wasteFt).toBe(0);
+    expect(readRules({ rules: { seamless: false, wasteFt: 10 } }).wasteFt).toBe(10);
+    for (const v of ["14", "15", "16"]) expect([rulesOfVersion({}, v).wasteFt, rulesOfVersion({ rules: { wasteFt: 7 } }, v).wasteFt], v).toEqual([0, 7]);
     expect(coil({ rules: { wasteFt: 10 } })).toBe(310);
-    // «Запас» включают снова — 10 ft, если своих футов не было (переключатель не даёт 0)
-    expect(WASTE_ON_FT).toBe(10);
+    // «Запас» включают снова — 3 ft, если своих футов не было (переключатель не даёт 0)
+    expect(WASTE_ON_FT).toBe(3);
   });
   it("футы 0–100, меняется; 0 — «без запаса»", () => {
     expect(readRules({ rules: { wasteFt: 100 } }).wasteFt).toBe(100);
-    expect(readRules({ rules: { wasteFt: 101 } }).wasteFt).toBe(0);
+    expect(readRules({ rules: { wasteFt: 101 } }).wasteFt).toBe(3);
     expect(readRules({ rules: { wasteFt: 0 } }).wasteFt).toBe(0);
     expect(coil({ rules: { wasteFt: 0 } })).toBe(300);
     expect(coil({ rules: { wasteFt: 25 } })).toBe(325);
-    expect(RULE_NUMS.wasteFt).toMatchObject({ min: 0, max: 100, def: 0 });
+    expect(RULE_NUMS.wasteFt).toMatchObject({ min: 0, max: 100, def: 3 });
   });
-  it("процент прежних настроек (`wastePct`) остаётся в данных (правило 16), но не считается: компания, сохранившая 8 %, получает умолчание, как все (0 с #4704)", () => {
+  it("процент прежних настроек (`wastePct`) остаётся в данных (правило 16), но не считается: компания, сохранившая 8 %, получает умолчание, как все (3 ft с #5445)", () => {
     const saved = { v: 2, rules: { storyFt: 11, wastePct: 8 } };
-    expect(readRules(saved)).toMatchObject({ storyFt: 11, wasteFt: 0 });
-    expect(toRulesOverride(saved)).toMatchObject({ wasteFt: 0 });
-    expect(coil(saved)).toBe(300);
+    expect(readRules(saved)).toMatchObject({ storyFt: 11, wasteFt: 3 });
+    expect(toRulesOverride(saved)).toMatchObject({ wasteFt: 3 });
+    expect(coil(saved)).toBe(303);
     // …and the saved data itself is not touched by reading
     expect(JSON.stringify(saved)).toContain('"wastePct":8');
     // «без запаса», выбранный по-старому (`wastePct: 0`), остаётся выбором компании: не отменяется молча (ревью #1399)

@@ -1,7 +1,7 @@
 /**
  * The elbows of a downspout in volume (#5149, 24.12.2026). A SCHEME: the drawing holds how many elbows and offsets a downspout has (its own or the
  * company's — `fittingsOf`), not where they are. Drawn as they are hung: the last elbow at the bottom turns the water off the wall, the others at the
- * top bring the pipe from the gutter to the wall. A little over their real size, or a phone shows a dot. Inches. Pure.
+ * top bring the pipe from the gutter to the wall. Into a drain (#5457) every elbow is at the top and the offset is at the bottom: the pipe goes straight down into it. A little over their real size, or a phone shows a dot. Inches. Pure.
  */
 import type { P } from "../geometry";
 import type { Part } from "./house";
@@ -15,11 +15,11 @@ const DROP = 11, KICK = 15, STEP = 9;
 const OFF_WALL = 2;
 
 /** the pipe with its elbows. `from` — its outlet in the gutter, `wall` — the wall there, `out` — away from the house, `bottom` — the height it ends at */
-export function pipeOf(own: { id: string; story: number; off?: true }, from: P3, wall: P, out: P, bottom: number, n: { elbows: number; offsets: number }): Part[] {
+export function pipeOf(own: { id: string; story: number; off?: true }, from: P3, wall: P, out: P, bottom: number, n: { elbows: number; offsets: number; drain?: boolean }): Part[] {
   if (!n.elbows && !n.offsets) return [{ kind: "ds", ...own, pts: [from, [from[0], from[1], bottom]] }];
   const parts: Part[] = [];
   const elbow = (...pts: P3[]) => pts.slice(1).forEach((q, i) => parts.push({ kind: "elbow", of: own.id, pts: [pts[i]!, q] }));
-  const low = n.elbows > 0, top = n.elbows - (low ? 1 : 0);
+  const low = n.elbows > 0 && !n.drain, top = n.elbows - (low ? 1 : 0);
   // a low drop has no room for full-size elbows
   const d = DROP * Math.min(1, (from[2] - bottom) / ((top + n.offsets * 2 + 3) * DROP * 1.5));
   let p = from;
@@ -32,7 +32,8 @@ export function pipeOf(own: { id: string; story: number; off?: true }, from: P3,
   }
   // more than two at the top: under it, one by one
   for (let i = 2; i < top; i++) { pipeTo(by(d * 0.8)); const q = by(d * 0.8); elbow(p, q); p = q; }
-  // an offset steps the pipe out
+  // an offset steps the pipe out; into a drain — just above it
+  if (n.drain && n.offsets) pipeTo([p[0], p[1], bottom + d * (n.offsets * 2 + 1)]);
   for (let i = 0; i < n.offsets; i++) { pipeTo(by(d)); const q = by(d, STEP); elbow(p, q); p = q; }
   if (low) {
     pipeTo([p[0], p[1], bottom + d * 1.5]);

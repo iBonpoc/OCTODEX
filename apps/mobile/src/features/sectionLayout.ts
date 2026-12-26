@@ -21,13 +21,15 @@ export type ViewRow =
   | { type: "unsectioned"; lineCount: number }
   /** #4590 (founder 17.12, #4588 п.1 «Б»): the quiet «＋ Позиция · Каталог» at the end of a group's own lines — it adds right there
    *  (`sectionId` — the section; none — «без раздела» or a list with no sections). Never carried; a drop before it — the group's end */
-  | { type: "add"; sectionId?: string; depth: 0 | 1 };
+  | { type: "add"; sectionId?: string; depth: 0 | 1 }
+  /** #5381: «Материалы $…» / «Работа $…» inside a section of the drawing — a view only, the data keeps its order */
+  | { type: "kind"; sectionId: string; group: LineGroup; lines: CustomLine[]; depth: 0 | 1 };
 
 /**
  * The rows in the order they stand: each top section (its own lines, then its subsections, each with theirs), then
  * «без раздела». A collapsed section keeps its heading and hides its lines and subsections. One pass over the lines.
  */
-export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed: ReadonlySet<string> = new Set(), withAdds = false): ViewRow[] {
+export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed: ReadonlySet<string> = new Set(), withAdds = false, byKind = false): ViewRow[] {
   // #4590: the «＋» rows only once there is a line — the empty estimate has its four buttons (one way to add, one place)
   const adds = withAdds && o.lines.length > 0;
   const counted = countedSections(o);
@@ -53,7 +55,15 @@ export function viewRows(o: Pick<CustomOption, "lines" | "sections">, collapsed:
     const closed = collapsed.has(s.id);
     rows.push({ type: "section", section: s, depth, lineCount: count(s), collapsed: closed });
     if (closed) return;
-    for (const l of byS.get(s.id) ?? []) rows.push({ type: "line", line: l, depth });
+    const own = byS.get(s.id) ?? [];
+    // #5381 (the founder: «не разделено на работы, на материалы»): a drawing's section of two kinds or more is shown kind by kind
+    const kinds = byKind && isModule(s) ? KIND_ORDER.map((group) => ({ group, lines: own.filter((l) => l.group === group) })).filter((k) => k.lines.length) : [];
+    if (kinds.length > 1)
+      for (const k of kinds) {
+        rows.push({ type: "kind", sectionId: s.id, group: k.group, lines: k.lines, depth });
+        for (const l of k.lines) rows.push({ type: "line", line: l, depth });
+      }
+    else for (const l of own) rows.push({ type: "line", line: l, depth });
     // a module's section (the measurement leads its lines) takes no line by hand — as its «⋯» has no «Добавить позицию сюда»
     if (adds && !isModule(s)) rows.push({ type: "add", sectionId: s.id, depth });
     for (const sub of subsOf.get(s.id) ?? []) emit(sub, 1);
@@ -302,7 +312,7 @@ export type MoveFail = "module" | "moduleLine" | "missing" | "self";
  * it. A module's section takes nobody in by hand; a module's line (#4839) is moved by hand only INSIDE its own section — its place among
  * the section's lines is the person's (the drawing's «Обновить» keeps it), another section is the drawing's.
  */
-export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: string; beforeId?: string }): { ok: true; option: T } | { ok: false; reason: MoveFail } {
+export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: string; beforeId?: string; /** #5381: right after that line (the end of a kind's group) */ afterId?: string }): { ok: true; option: T } | { ok: false; reason: MoveFail } {
   const line = o.lines.find((l) => l.id === lineId);
   if (!line) return { ok: false, reason: "missing" };
   // a module's line stays in its own section (the same place in the list — none to none); no other
@@ -317,6 +327,10 @@ export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: 
   const moved: CustomLine = to.sectionId ? { ...rest, sectionId: to.sectionId } : rest;
   const others = o.lines.filter((l) => l.id !== lineId);
   let at = to.beforeId ? others.findIndex((l) => l.id === to.beforeId) : -1;
+  if (at < 0 && to.afterId) {
+    const k = others.findIndex((l) => l.id === to.afterId);
+    if (k >= 0) at = k + 1;
+  }
   if (at < 0) {
     // the end of that section: right after its last line; an empty section — the end of the list
     let last = -1;
@@ -328,13 +342,15 @@ export function moveLine<T extends Opt>(o: T, lineId: string, to: { sectionId?: 
   return { ok: true, option: { ...o, lines: [...others.slice(0, at), moved, ...others.slice(at)] } };
 }
 
-/** «Переместить выше / ниже»: swap with the neighbour in the same section (none at the edge → same option) */
+/** «Переместить выше / ниже»: swap with the neighbour in the same section (none at the edge → same option). #5381: a module's
+ *  section is shown kind by kind — the neighbour is of the line's own kind, else the client's order changes and the screen does not */
 export function shiftLine<T extends Opt>(o: T, lineId: string, dir: -1 | 1): T {
   const i = o.lines.findIndex((l) => l.id === lineId);
   if (i < 0) return o;
-  const sec = o.lines[i]!.sectionId;
+  const { sectionId: sec, group } = o.lines[i]!;
+  const byKind = (o.sections ?? []).some((s) => s.id === sec && isModule(s));
   let j = i + dir;
-  while (j >= 0 && j < o.lines.length && o.lines[j]!.sectionId !== sec) j += dir;
+  while (j >= 0 && j < o.lines.length && (o.lines[j]!.sectionId !== sec || (byKind && o.lines[j]!.group !== group))) j += dir;
   // #4839: a module's line swaps with a neighbour of its own section too (the order among them is the person's)
   if (j < 0 || j >= o.lines.length) return o;
   const lines = [...o.lines];

@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { PayMethodField, usePayWay } from "@/features/payments/PayMethodField";
 import { recordLine } from "@/ui/recordLine";
 import { seeCosts } from "./access";
@@ -233,7 +234,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, money0, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { foreign, office, hidden, hiddenWords, closed, openSign, signOpen, store, db, t, tn, money, money0, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
@@ -427,7 +428,7 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
  * «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, office, hidden, hiddenWords, closed, openSign, signOpen, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   const help = useHelp("estimate");
   const { moneyWhole } = useI18n();
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
@@ -686,6 +687,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     ) : null;
 
   const doc = e.doc;
+  // #5381: the same right as the pencil; never a signed one, and not once the signature has begun — the phone is the client's and
+  // the editor shows the costs: «Подписать» of the technician pressed, the consent ticked, a variant or an extra picked (`OnSiteSign`)
+  const onLine = canEdit && !signOpen && !signing && !isSignedEstimate(e) ? (lineId: string) => openLine(e.id, lineId) : undefined;
   const docView = (() => {
     if (!universal || !doc) return <LegacyBody e={e} closed={closed} />;
     if (e.status === "approved" && a) return <ClientDocSheet e={e} optionId={a.optionId} addonIds={a.addonIds} />;
@@ -709,7 +713,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       return (
         <>
           <DeclinedCard e={e} />
-          <ClientDocSheet e={e} optionId={mainOption(doc).id} addonIds={[]} />
+          <ClientDocSheet e={e} optionId={mainOption(doc).id} addonIds={[]} onLine={onLine} />
         </>
       );
     // signed by the client: the company signs it — this status's one job, so its pad comes FIRST (crm review: never a long scroll to
@@ -721,7 +725,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           <ClientDocSheet priced e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />
         </>
       );
-    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} openMarks={openN ? openIds(doc) : undefined} onActive={setSigning} />;
+    if (e.status === "draft" || e.status === "sent") return <OnSiteSign e={e} noPriceMarks={held ? noPriceIds(doc) : undefined} openMarks={openN ? openIds(doc) : undefined} onActive={setSigning} onLine={onLine} />;
     return <ClientDocSheet e={e} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} />;
   })();
   // #4134 (variant В): lines without a price — the send stands greyed in place (the banner says why); on a phone it is not the bar's
@@ -986,22 +990,25 @@ function ClientSheet({ lang, children }: { lang: DocLang; children: ReactNode })
   );
 }
 
+/** #5381: the editor, opened on one line of the card (the option that holds it) */
+const openLine = (id: string, lineId: string) => router.push(`/estimate/new?id=${id}&line=${encodeURIComponent(lineId)}`);
+
 /** a signed / declined / countersigned estimate's document — the client's sheet, read only */
-function ClientDocSheet({ e, optionId, addonIds, priced }: { e: Estimate; optionId: string; addonIds: string[]; /** #5146: the technician signs it for the company — he reads the sums of what he signs */ priced?: boolean }) {
+function ClientDocSheet({ e, optionId, addonIds, priced, onLine }: { e: Estimate; optionId: string; addonIds: string[]; /** #5146: the technician signs it for the company — he reads the sums of what he signs */ priced?: boolean; /** #5381: never for a signed one */ onLine?: (lineId: string) => void }) {
   const { db, role } = useStore();
   const lang = estimateLanguage(db, e);
   return (
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
         <View testID="est-client-doc">
-          <EstimateView doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e) || (!priced && officeEstimate(e, { role, me: db.me }))} />
+          <EstimateView doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} onLine={onLine} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e) || (!priced && officeEstimate(e, { role, me: db.me }))} />
         </View>
       </I18nOverride>
     </ClientSheet>
   );
 }
 
-function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /** #5314 */ openMarks?: ReadonlySet<string>; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void }) {
+function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e: Estimate; /** #5314 */ openMarks?: ReadonlySet<string>; /** #4134: the lines without a price, marked «Без цены» */ noPriceMarks?: ReturnType<typeof noPriceIds>; onActive?: (on: boolean) => void; /** #5381 */ onLine?: (lineId: string) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -1012,6 +1019,8 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
   const customer = store.db.customers.find((c) => c.id === e.customerId);
   // C5 (spec 33 П23.9): the client signs on site what they would get by link — the same check first (review C5 №2)
   const [force, setForce] = useState(false);
+  // #5381: a variant or an extra picked here is the client choosing before the consent — from then a line opens in place
+  const [picked, setPicked] = useState(false);
   const check = beforeSend(store.db, e, { force });
   const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
@@ -1026,7 +1035,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
       <ClientSheet lang={clientLang}>
         <I18nOverride lang={clientLang}>
           <View testID="sign-client-doc" style={{ gap: space[3] }}>
-            <EstimateView doc={shown} optionId={optionId} onOption={signable ? setOptionId : undefined} addonIds={addonIds} onAddons={signable ? setAddonIds : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} openMarks={openMarks} />
+            <EstimateView doc={shown} optionId={optionId} onOption={signable ? (id) => { setPicked(true); setOptionId(id); } : undefined} addonIds={addonIds} onAddons={signable ? (ids) => { setPicked(true); setAddonIds(ids); } : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} openMarks={openMarks} onLine={picked ? undefined : onLine} />
           </View>
         </I18nOverride>
         <Divider />

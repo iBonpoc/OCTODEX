@@ -12,7 +12,7 @@ import { SelectedCheck } from "./selectedCheck";
 import { CheckMark } from "./checkMark";
 import { Children, useState, type ReactNode, createContext, isValidElement, useContext } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type ViewStyle } from "react-native";
-import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
+import { component, font, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Avatar, Button, IconButton } from "./controls";
 import { DoneCircle } from "./doneCircle";
@@ -21,6 +21,7 @@ import type { Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
 import { StatusPill } from "./statusPill";
+import { FitText } from "./mainStep";
 import { CountPill, TimeStack, type FigureCol } from "./figures";
 import { SwipeRow, type SwipeAction } from "./swipeRow";
 import type { IconAction } from "./templates/types";
@@ -152,10 +153,15 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
       {/* (the marks keep their size: only the title gives way) */}
       {fold ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /></View> : null}
       {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} s={size.iconSm} color={c.mut} /></View> : null}
-      {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too) */}
-      <T v={sub ? "body" : "heading"} w={sub ? "semibold" : undefined} tone={sub ? "mut" : undefined} style={{ flexShrink: 1 }} numberOfLines={2}>
-        {title}
-      </T>
+      {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too). #5381: one word beside a sum has
+          nowhere to wrap — with the phone's bigger text «Материалы» ran over «$152.84»; it shrinks to its room, then breaks */}
+      {fold && value != null && !sub && !/\s/.test(title) ? (
+        <FitText v="heading" text={title} floor={font.fitMinScale} wrapPast />
+      ) : (
+        <T v={sub ? "body" : "heading"} w={sub ? "semibold" : undefined} tone={sub ? "mut" : undefined} style={{ flexShrink: 1, minWidth: 0 }} numberOfLines={2}>
+          {title}
+        </T>
+      )}
       {count != null ? <CountPill n={count} testID={countTestID} /> : null}
       {help ? (
         <View style={{ flexShrink: 0 }}>

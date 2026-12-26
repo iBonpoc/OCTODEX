@@ -20,7 +20,7 @@ exports.run = async (h) => {
   const chosen = async (k) => (await tid(`est-tax-row-mode-${k}`).getAttribute("aria-checked")) === "true";
   await totals.companyCharges(h, 102500);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Taxed work", 100);
 
   // a new estimate: the company's tax, no «by kind» switches
@@ -47,7 +47,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-sum"]')].some((e) => e.offsetParent !== null && e.innerText.trim() === "$7.99"), null, { timeout: 3000 });
   h.expect((await totals.sumOf(h, "est-tax-row")) === "$7.99", "the tax after the discount: $90.00 × 8.875 % = $7.99");
   await line.wholeBar(h); // #4403: a chip on the line makes the page longer — the capsule shows only the sum, not «Итого»
-  await h.expectText(/Итого(?: · налог \$[\d,.]+)?[ |]*\$97\.99/, "the total agrees");
+  await h.expectText(/Итого[ |]*(?:· налог \$[\d,.]+[ |]*)?\$97\.99/, "the total agrees");
 
   // saved: its rate is its own, the next estimate does not take it
   await tid("ue-save").click();
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   const saved = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);
   h.expect(saved?.doc.settings.tax.enabled === true && saved.doc.settings.tax.ratePpm === 88750, `saved with the rate in ppm (88750): ${JSON.stringify(saved?.doc.settings.tax)}`);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Second", 50);
   // #5154: the company's 10.25 % (seen, editable), not the 8.875 % of the last estimate
   h.expect(await chosen("pct"), "the tax is on in the next estimate too");
@@ -82,7 +82,7 @@ exports.run = async (h) => {
   raw0.db.estimates.find((x) => x.id === saved.id).doc.settings.tax = { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } };
   await h.seed(DB_KEY, raw0);
   await h.go(`/estimate/new?id=${saved.id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   h.expect(await chosen("off"), "a saved estimate without a tax stays without it");
   await totals.mode(h, "est-tax-row", "pct");
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
@@ -97,7 +97,7 @@ exports.run = async (h) => {
   raw.db.estimates.find((x) => x.id === saved.id).doc.settings.tax = { enabled: true, rateBps: 1000, groups: { service: false, labor: false, material: true } };
   await h.seed(DB_KEY, raw);
   await h.go(`/estimate/new?id=${saved.id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await tid("est-tax-partial").waitFor({ timeout: 3000 });
   h.expect(/Налог только на часть позиций/.test(await tid("est-tax-partial").innerText()), "the old setting is named");
   await tid("est-tax-partial").getByRole("button").click();
@@ -134,7 +134,7 @@ exports.run = async (h) => {
   const kept = await p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "[]"), DRAFTS);
   await h.seed(DRAFTS, kept.filter((d) => d.ctx !== `edit|${saved.id}`));
   await h.go(`/estimate/new?id=${saved.id}`);
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode-off"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "true"), null, { timeout: 3000 });
   h.expect(true, "the old setting is back: the tax is off");
   await tid("est-tax-row-mode-pct").click();

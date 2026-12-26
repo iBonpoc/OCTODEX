@@ -26,7 +26,7 @@ const cornered = (n: number, method: MeasuredCorner["method"]): MeasurementInput
 });
 
 describe("#5149: fasteners and sealant by joint", () => {
-  it("version 16", () => expect(GUTTER_PARTS_VERSION).toBe("16"));
+  it("version 17", () => expect(GUTTER_PARTS_VERSION).toBe("17"));
   it("2 end caps → no fasteners, 2 points; with screws on the joints — none too, no line of 0", () => {
     const a = computeGutterParts(job()).parts;
     expect([q(a, RIVET), points(a), q(a, "sealant")]).toEqual([undefined, 2, "1"]);
@@ -37,19 +37,19 @@ describe("#5149: fasteners and sealant by joint", () => {
     const p = computeGutterParts(job({ downspouts: [ds({ id: "d", outletOnly: true })] })).parts;
     expect([q(p, RIVET), points(p)]).toEqual(["2", 3]); // 2 caps + the outlet
   });
-  it("a corner — cut, strip or ready-made → 5 fasteners, 1 point", () => {
+  it("a corner — cut, strip or ready-made → 5 fasteners, 2 points (#5445; was 1)", () => {
     for (const m of ["cut", "strip", "prefab"] as const) {
       const p = computeGutterParts(cornered(1, m)).parts;
-      expect([q(p, RIVET), points(p)], m).toEqual(["5", 1]);
+      expect([q(p, RIVET), points(p)], m).toEqual(["5", 2]);
     }
   });
-  it("20 points — one tube, 21 — two", () => {
-    expect(q(computeGutterParts(cornered(20, "prefab")).parts, "sealant")).toBe("1");
-    expect(q(computeGutterParts(cornered(21, "prefab")).parts, "sealant")).toBe("2");
+  it("20 points — one tube, 22 — two", () => {
+    expect(q(computeGutterParts(cornered(10, "prefab")).parts, "sealant")).toBe("1");
+    expect(q(computeGutterParts(cornered(11, "prefab")).parts, "sealant")).toBe("2");
   });
-  it("section joints: no fasteners (they come with the slip joint), 2 points each as before", () => {
+  it("section joints: no fasteners (they come with the slip joint), 1 point each (#5445; was 2)", () => {
     const p = computeGutterParts(job({ runs: [run({ id: "1", lengthIn: 300 })] }), { seamless: false }).parts;
-    expect([q(p, "slipjoint.k.6.alu_032.white"), q(p, RIVET), points(p)]).toEqual(["2", undefined, 6]); // 2 caps + 2 joints × 2
+    expect([q(p, "slipjoint.k.6.alu_032.white"), q(p, RIVET), points(p)]).toEqual(["2", undefined, 4]); // 2 caps + 2 joints
   });
   it("a plain downspout bent on site → 1 point more, said in the reason; a ready-made or a corrugated one — none", () => {
     const of = (o: Partial<MeasuredDownspout>) => computeGutterParts(job({ downspouts: [ds({ id: "d", ...o })] })).parts;
@@ -107,10 +107,10 @@ describe("#4622: an old Rain Chain comes off", () => {
     }
     const broken = computeGutterParts(job({ runs: [run({ id: "1", story: -3 })], downspouts: [ds({ id: "d", install: false })] }));
     expect(q(broken.parts, "labor.tearoff_ds.story1")).toBe("10");
-    expect(of(chain({ install: false, runId: "gone" })).parts.some((p) => p.kind === "labor" && p.attrs.work !== "install")).toBe(false);
+    expect(of(chain({ install: false, runId: "gone" })).parts.some((p) => p.kind === "labor" && !["install", "fabricate"].includes(p.attrs.work!))).toBe(false);
   });
   it("no work line for putting a chain up (no price for it yet — the orchestrator's decision 23.12)", () => {
     const { parts } = of(chain());
-    expect(parts.filter((p) => p.kind === "labor").map((p) => p.attrs.work)).toEqual(["install"]);
+    expect(parts.filter((p) => p.kind === "labor").map((p) => p.attrs.work)).toEqual(["fabricate", "install"]);
   });
 });

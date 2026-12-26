@@ -1,13 +1,12 @@
 /**
- * «Настройки Gutters → Смета и закупка» (#4463): «Закупка» — seamless from the coil, the waste on each gutter (#1355), the downspout's
- * piece, how the joints are fastened (#4334), the splash guard from the coil or bought (#4305); «В смете клиенту» — the joints'
+ * «Настройки Gutters → Смета и закупка» (#4463): «Закупка» — seamless from the coil, the waste on each gutter (#1355), how the joints are fastened (#4334), the splash guard from the coil or bought (#4305); «В смете клиенту» — the joints'
  * fasteners (#4334), the wall's screws and anchors (#4335), the «Materials» list in the estimate and the invoice (#4338).
  */
 import { HelpTitle } from "@/features/CompanyMarkupField";
 import { T } from "@/ui/primitives";
 import { SelectField } from "@/ui/selectField";
 import { Card, SectionTitle } from "@/ui/surfaces";
-import { RULE_NUMS, STICK_FT, USE_NUMS } from "../settings";
+import { RULE_NUMS } from "../settings";
 import { k, SettingsPage, Step, Switch, useGutterSettings, v2, Warned } from "./useGutterSettings";
 
 export default function EstimateSettingsPage() {
@@ -24,16 +23,11 @@ export default function EstimateSettingsPage() {
           <T v="caption" tone="mut">{t(k("r.wasteFtHint"))}</T>
         </Switch>
         {rules.wasteFt > 0 ? null : <T v="caption" tone="mut">{t(k("r.wasteOff"))}</T>}
-        <Warned at="gset-rule-dsStickFt">
-          <SelectField label={t(k("r.dsStickFt"))} testID="gset-rule-dsStickFt" items={STICK_FT.map((n) => ({ key: String(n), label: `${n} ${t(k("ft"))}` }))} value={String(rules.dsStickFt)} onChange={(v) => setRule("dsStickFt", Number(v))} />
-        </Warned>
         <Warned at="gset-use-dsJoin">
           <SelectField label={t(k("u.dsJoin"))} testID="gset-use-dsJoin" items={(["rivet", "screw"] as const).map((x) => ({ key: x, label: t(k(`u.join.${x}`)) }))} value={use.dsJoin} onChange={(x) => put("gset-use-dsJoin", ["use", "dsJoin"], x)} />
         </Warned>
-        {/* #4334 (the founder 13.12): on screws — how many a downspout takes */}
-        {use.dsJoin === "screw" ? (
-          <Step id="gset-use-dsScrewsPerDs" label={t(k("u.dsScrewsPerDs"))} value={use.dsScrewsPerDs} range={USE_NUMS.dsScrewsPerDs} onChange={(v) => put("gset-use-dsScrewsPerDs", ["use", "dsScrewsPerDs"], v)} />
-        ) : null}
+        {/* #5470: «Саморезов на downspout» is no row any more — the screws are counted by the joints (#5445); the number a company saved stays in its data
+            and counts what it signed before version 17 */}
         {/* #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»): only the supplier's order
             changes — the client's estimate has the splash guard as a piece with its price either way */}
         <Warned at="gset-rule-splashCoil">

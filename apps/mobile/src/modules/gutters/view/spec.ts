@@ -150,7 +150,7 @@ export function measureSpec(drawn: Drawing, parts: readonly PartQty[], opts: { r
       shape: String(s.shape),
       size: String(s.size),
       elbows: Object.entries(elbowCounts(s, rules)).filter(([, q]) => q > 0).map(([style, qty]) => ({ style, qty })),
-      offsets: (s.offsets ?? defaultOffsetsFor({ shape: s.shape === "round" ? "round" : "rect" }, rules)).filter((o) => Number.isFinite(o.qty) && o.qty > 0).map((o) => ({ lengthIn: o.lengthIn, qty: o.qty })),
+      offsets: (s.offsets ?? defaultOffsetsFor({ shape: s.shape === "round" ? "round" : "rect", ...(s.bottom ? { bottom: s.bottom } : {}) }, rules)).filter((o) => Number.isFinite(o.qty) && o.qty > 0).map((o) => ({ lengthIn: o.lengthIn, qty: o.qty })),
       ...(bendOf(s) === "field" ? { bent: true as const } : {}),
       ...(s.dsStyle ? { dsStyle: String(s.dsStyle) } : {}),
       ...(outletOf(s) ? { outlet: outletOf(s)!.size } : {}),
@@ -223,9 +223,9 @@ export interface DsKindTotal {
   /** what is at the feet, by kind and length (#4218: «Extension 4′ × 2 · Extension 6′ × 1») */
   bottoms: { kind: string; lengthIn?: number; qty: number }[];
 }
-/** #4218: a bottom's length the crew is told — the kinds with a length (`BOTTOM_HAS_LEN`), whole inches > 0, else none */
+/** #4218: a bottom's length the crew is told — the kinds with a length (`BOTTOM_HAS_LEN`) and an old drawing's drain that has one typed, whole inches > 0, else none */
 export const bottomLenIn = (b: { kind?: string; lengthIn?: number } | undefined): number | undefined => {
-  const l = b && BOTTOM_HAS_LEN.has(b.kind as never) && typeof b.lengthIn === "number" && Number.isFinite(b.lengthIn) ? Math.round(b.lengthIn) : 0;
+  const l = b && (BOTTOM_HAS_LEN.has(b.kind as never) || b.kind === "drain") && typeof b.lengthIn === "number" && Number.isFinite(b.lengthIn) ? Math.round(b.lengthIn) : 0;
   return l > 0 ? l : undefined;
 };
 /**

@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { gutterPreview } from "../src/gutterPreview.js";
-import { computeGutterParts, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
+import { computeGutterParts, RULES_BEFORE_17, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
 
 /**
  * #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?… 2 гаттерса один над другим. Я делаю просто аутлет, и через аутлет
  * вода перетекает в нижний гаттерс»; spec 33-gutters-windows «Outlet без downspout» С1–С6): a downspout with `outletOnly` is only the
- * outlet cut in the gutter — the outlet (or the end outlet), its joint kit, its screen, the old one's tear-off and «Outlet cut» labor;
+ * outlet cut in the gutter — the outlet (or the end outlet), its joint kit, its screen, the old one's tear-off (the work of cutting it — «Outlet cut» — until version 17: #5457, the client is not shown it);
  * nothing of a pipe. Old drawings (no field) — as before.
  */
 const run = (o: Partial<MeasuredRun> & { id: string; lengthIn: number }): MeasuredRun => ({
@@ -28,11 +28,12 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
   const full = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", reducers: [{ to: "2x3", qty: 1 }], head: "funnel", diverter: true, bottom: { kind: "flex", lengthIn: 48 } })] });
   const only = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, reducers: [{ to: "2x3", qty: 1 }], head: "funnel", diverter: true, bottom: { kind: "flex", lengthIn: 48 } })] });
 
-  it("С1: the outlet and «Outlet cut» only — no pipe, sticks, straps, elbows, offsets, reducer, head, diverter, bottom, downspout labor", () => {
+  it("С1: the outlet only (no «Outlet cut», #5457) — no pipe, sticks, straps, elbows, offsets, reducer, head, diverter, bottom, downspout labor", () => {
     expect(has(full.parts, PIPE)).toBe(true); // the same downspout, a pipe: all of it is there
     expect(q(only.parts, "outlet.k.5.alu_032.white.rect.2x3") ?? only.parts.find((p) => p.attrs.part === "outlet")?.qty).toBe("1");
-    expect(q(only.parts, "labor.outlet_cut")).toBe("1");
-    expect(only.parts.find((p) => p.key === "labor.outlet_cut")!.attrs).toEqual({ work: "outlet_cut" });
+    expect(q(only.parts, "labor.outlet_cut")).toBeUndefined();
+    // an estimate of an older version has it as it had
+    expect(computeGutterParts({ corners: [], runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true })] }, RULES_BEFORE_17).parts.find((p) => p.key === "labor.outlet_cut")).toMatchObject({ qty: "1", attrs: { work: "outlet_cut" } });
     expect(only.parts.filter((p) => PIPE.test(p.key)).map((p) => p.key)).toEqual([]);
     expect(sections(only.parts).has("downspouts")).toBe(false);
     expect(sections(only.parts).has("ds_bottom")).toBe(false);
@@ -75,13 +76,13 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
     expect(gutterPreview(same.parts, RATES).totalCents).toBe(gutterPreview(old.parts, RATES).totalCents);
   });
 
-  it("С1: the same gutter with a downspout and with an outlet only — the cents (sample rates): the pipe's money goes, «Outlet cut» comes", () => {
+  it("С1: the same gutter with a downspout and with an outlet only — the cents (sample rates): the pipe's money goes", () => {
     const withPipe = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u" })] }).parts;
     const outletOnly = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true })] }).parts;
     const gutterOnly = calc({ runs: [upper] }).parts;
     const c = (x: PartQty[]) => gutterPreview(x, RATES).totalCents;
-    // a gutter with an outlet only = the gutter + the outlet ($5) + «Outlet cut» ($25); the gutter's own lines are the same
-    expect(c(outletOnly)).toBe(c(gutterOnly) + 500 + 2500);
+    // a gutter with an outlet only = the gutter + the outlet ($5); the gutter's own lines are the same
+    expect(c(outletOnly)).toBe(c(gutterOnly) + 500);
     expect(c(withPipe)).toBeGreaterThan(c(outletOnly));
   });
 
@@ -102,8 +103,7 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
     const tornFull = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", tearOff: true })] }).parts;
     expect(q(torn, "labor.tearoff_ds.story2")).toBeDefined();
     expect(q(torn, "labor.tearoff_ds.story2")).toBe(q(tornFull, "labor.tearoff_ds.story2"));
-    expect(q(torn, "labor.outlet_cut")).toBe("1");
-  });
+      });
 
   it("С6: two downspouts and one outlet only — the pipe and its sticks count the two; a wye onto the outlet only is advice, not a part", () => {
     const three = calc({
@@ -114,7 +114,7 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
     const two = calc({ runs: [upper, run({ id: "l", lengthIn: 240, story: 1 })], downspouts: [ds({ id: "a", runId: "u" }), ds({ id: "b", runId: "l" })] });
     const pipe = (x: PartQty[]) => x.filter((p) => PIPE.test(p.key)).map((p) => `${p.key}=${p.qty}`).sort();
     expect(pipe(three.parts)).toEqual(pipe(two.parts));
-    expect(q(three.parts, "labor.outlet_cut")).toBe("1");
+    expect(three.parts.filter((p) => p.attrs.part === "outlet").reduce((n, p) => n + Number(p.qty), 0)).toBe(3);
     expect(three.parts.some((p) => p.attrs.part === "wye")).toBe(false);
     expect(three.advice.map((x) => x.code)).toContain("wye_downspout_missing");
   });
