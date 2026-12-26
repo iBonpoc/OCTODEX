@@ -239,7 +239,7 @@ describe("unit:gutterRemovalOne5457 — a draft with lines of version 17", () =>
   });
   it("a storey the line does not say — of the drawing", () => {
     const noStorey = edit(old, (l) => (isFoot(l) ? { ...l, source: { ...(l.source as object), key: "ft|work=guard_remove" } } as Line : l));
-    const doc = docWithLines(noStorey, linesOf("wing", [1]), "wing", () => newDoc(), catalog, "G", undefined, undefined, { name: (s) => `Removal ${s}`, off: () => 2 });
+    const doc = docWithLines(noStorey, linesOf("wing", [1]), "wing", () => newDoc(), catalog, "G", undefined, undefined, { name: (_v, s) => `Removal ${s}`, off: () => 2 });
     expect(said(doc)).toEqual([["house", "2", "1", 20000]]);
     expect(offOf(doc)[0]!.name).toBe("Removal 2");
   });

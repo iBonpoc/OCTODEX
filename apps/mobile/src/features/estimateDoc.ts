@@ -410,7 +410,12 @@ export const unpricedLine = (l: CustomLine): boolean => lineMarks(l).some((m) =>
 
 /** The marks of a line on the company's estimate screen (C4): from a module; no price yet; a test price still there;
  *  no longer in the module's data. The same words the check before sending uses (C5). */
-export type LineMark = "module" | "open" | "noPrice" | "testPrice" | "gone";
+export type LineMark = "module" | "open" | "noPrice" | "testPrice" | "gone" | "priceKept";
+/** the price that stayed and the one the list has now — while the line is still at the first (`LineSource.kept`) */
+export const keptPrice = (l: CustomLine): { was: number; now: number } | null => {
+  const s = l.source;
+  return isSource(s) && s.kept !== undefined && s.kept === l.unitPriceCents && typeof s.priceCents === "number" && s.priceCents > 0 && s.priceCents !== s.kept ? { was: s.kept, now: s.priceCents } : null;
+};
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;
   // #5314: a line let go of its measurement with no price (`detachDoc`) — no module's any more, still never sent as $0
@@ -422,6 +427,7 @@ export function lineMarks(l: CustomLine): LineMark[] {
   else if (s.noPrice && l.unitPriceCents === 0) out.push("noPrice");
   // a $0 TEST price is both: the card says what the check before sending will (review C4 №2)
   if (s.testPrice && l.unitPriceCents === s.priceCents) out.push("testPrice");
+  if (keptPrice(l)) out.push("priceKept");
   return out;
 }
 

@@ -29,13 +29,16 @@ const withoutMoney = (v: unknown): unknown =>
     : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !MONEY_KEY.some((r) => r.test(k))).map(([k, x]) => [k, withoutMoney(x)]))
       : v;
 
+/** what the server leaves of a line's mark (app.estimate_doc_no_prices): anything else may carry a price — the one kept, the line it was, a hand one */
+const SOURCE_KEYS = new Set(["module", "key", "measurementId", "revisionId", "at", "engineVersion", "variant", "section", "qty", "unit", "gone", "keepName"]);
+
 function docOf(doc: EstimateDoc, template: boolean): EstimateDoc {
   return {
     ...doc,
     options: doc.options.map((o) => ({
       ...o,
       lines: o.lines.map(({ unitCostCents: _c, catalogItemId, source, ...l }) => {
-        const { priceCents: _p, testPrice: _t, noPrice: _n, ...src } = source ?? { module: "", key: "" };
+        const src = Object.fromEntries(Object.entries(source ?? {}).filter(([k]) => SOURCE_KEYS.has(k))) as unknown as NonNullable<typeof source>;
         return { ...l, unitPriceCents: 0, ...(template && catalogItemId ? { catalogItemId } : {}), ...(source && !template ? { source: src } : {}) };
       }),
     })),

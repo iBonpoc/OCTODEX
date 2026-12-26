@@ -26,6 +26,9 @@ export interface LineSource {
   priceCents?: number;
   /** no price yet: 0 until someone sets it */
   noPrice?: true;
+  /** the line's price stayed as it was while what it is for changed (`priceCents` — the list's now), and nobody can tell whether a person typed it: that
+   *  price, cents — said beside the line until the person takes the new one or says this one is right */
+  kept?: number;
   /** the module took a TEST price (rule 9) */
   testPrice?: true;
   /** no longer in the module's data, kept because someone changed it by hand */
