@@ -9,7 +9,7 @@ import { useStore } from "@/data/store";
 import { emailTypoFix } from "@/features/emailTypo";
 import { LegalAgree } from "@/features/LegalAgree";
 import { legalErrorKey, PENDING_LEGAL_KEY, rememberAgreement, rememberSocialAgreement } from "@/features/legal";
-import { socialButtons, socialError } from "@/cloud/socialAuth";
+import { hasGoogleWindow, socialButtons, socialError } from "@/cloud/socialAuth";
 import { SocialButtons } from "@/features/SocialButtons";
 import { codeAfterFail, codeDigits, CODE_LENGTH, CODE_MIN, errPlace, needsSupport, nextReadyAt, resendLeft, signInError, type SignInErr } from "@/features/signIn";
 import { useI18n } from "@/i18n";
@@ -27,6 +27,8 @@ interface Shown {
   text: string;
   place: "email" | "code" | "agree" | "password" | "form";
   support?: boolean;
+  /** asked by «Продолжить с …»: said by those buttons too — the tick may be below the screen (#5455) */
+  social?: boolean;
 }
 
 /**
@@ -125,6 +127,7 @@ export default function SignIn() {
 
   // #1822 (spec 52 §15): «Продолжить с Apple» only where Apple's own sheet is (iPhone / iPad build); Google everywhere
   const [appleOk, setAppleOk] = useState(false);
+  const [googleWindow] = useState(() => Platform.OS !== "web" && hasGoogleWindow()); // #5455: not in every build on a phone
   useEffect(() => {
     if (Platform.OS !== "ios") return;
     let on = true;
@@ -138,7 +141,7 @@ export default function SignIn() {
       on = false;
     };
   }, []);
-  const social = socialButtons({ os: Platform.OS, appleAvailable: appleOk, host: Platform.OS === "web" && typeof location !== "undefined" ? location.hostname : null });
+  const social = socialButtons({ os: Platform.OS, appleAvailable: appleOk, googleWindow, host: Platform.OS === "web" && typeof location !== "undefined" ? location.hostname : null });
   // the site left for Google and the person came back with «Назад» (the page restored from the browser's cache): the
   // buttons answer again
   useEffect(() => {
@@ -156,7 +159,7 @@ export default function SignIn() {
     if (busy || running.current) return;
     if (!agreed) {
       haptics.warning();
-      return setErr({ text: t("auth.need.agree"), place: "agree" });
+      return setErr({ text: t("auth.need.agree"), place: "agree", social: true });
     }
     if (!online) return setErr({ text: t("auth.need.net"), place: "form" });
     running.current = true;
@@ -285,7 +288,7 @@ export default function SignIn() {
           </T>
         </View>
       ) : null}
-      {step === "email" ? <SocialButtons apple={social.apple} google={social.google} busy={busy} onPress={(via) => void signInSocial(via)} /> : null}
+      {step === "email" ? <SocialButtons apple={social.apple} google={social.google} busy={busy} error={err?.social ? err.text : undefined} onPress={(via) => void signInSocial(via)} /> : null}
       <FieldGroup under testID="auth-fields">
         {step !== "code" ? (
           <>

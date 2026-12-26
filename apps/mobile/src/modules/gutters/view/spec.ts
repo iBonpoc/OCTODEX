@@ -13,7 +13,7 @@ import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner }
 import { manyStories, storyOf, type Story } from "../canvas/scene";
 import { elbowCounts } from "../canvas/attrs";
 import { openForCount } from "../canvas/undecided";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { BOTTOM_HAS_LEN } from "../settings";
 import { partQty, partView } from "../prices";
 
@@ -28,6 +28,8 @@ export interface SpecRun {
   profile: string;
   size: string;
   color?: string;
+  /** #3557: read off a photo — written with «≈» */
+  byPhoto?: true;
 }
 export interface SpecCorner {
   id: string;
@@ -121,6 +123,7 @@ export function measureSpec(drawn: Drawing, parts: readonly PartQty[], opts: { r
       profile: String(r.attrs.profile),
       size: String(r.attrs.size),
       ...(r.attrs.color ? { color: String(r.attrs.color) } : {}),
+      ...(r.byPhoto ? { byPhoto: true as const } : {}),
     };
   });
   const corners = all.map((c): SpecCorner => {
@@ -310,7 +313,7 @@ export const stickExtText = (t: Tr, inches: number): string => t("mod.gutters.sh
 /** a downspout kind's key without its stick: the sticks to buy and the pipe they make share it (partGroups; the estimate's line, #4495) */
 export const stickKey = (a: Record<string, string>) => JSON.stringify(Object.entries(a).filter(([k]) => k !== "stickIn" && k !== "part").sort());
 
-export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): PartGroup[] {
+export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** #3557: this part's feet are off a photo (photoParts.ts) — «≈» */ about?: (p: PartQty) => boolean): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
   // #5149: said only when they make exactly the pipe's feet (as the client's line, `lineDescribe`) or the rest is said beside them («под extension»);
   // «4 × 20′ lengths» at 40′ contradict it. An estimate before 10 ft a storey says what it said
@@ -330,7 +333,7 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     sticks.set(key, { n: had ? had.n.add(dec(p.qty)) : dec(p.qty), stickIn: p.attrs.stickIn, extIn: (had?.extIn ?? 0) + extIn });
   }
   const pipes = new Set(parts.filter((p) => !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part).map((p) => stickKey(p.attrs)));
-  const groups = new Map<PartGroup["key"], { rows: Map<string, PartRow & { n: Dec; unit: PartQty["unit"] }> }>();
+  const groups = new Map<PartGroup["key"], { rows: Map<string, PartRow & { n: Dec; unit: PartQty["unit"]; near: boolean }> }>();
   for (const p of parts) {
     // a stick whose downspout row is here: said on that row
     if (p.attrs.stickIn && pipes.has(stickKey(p.attrs))) continue;
@@ -351,8 +354,9 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     const had = bucket.rows.get(key);
     // the quantities add up in the engine's decimals (no float sum)
     const n = dec(p.qty);
-    if (had) had.n = had.n.add(n);
-    else bucket.rows.set(key, { key: p.key, title: v.title, props, qty: "", n, unit: p.unit, buy: p.use === "purchase" });
+    const near = !!about?.(p);
+    if (had) { had.n = had.n.add(n); had.near ||= near; }
+    else bucket.rows.set(key, { near, key: p.key, title: v.title, props, qty: "", n, unit: p.unit, buy: p.use === "purchase" });
   }
   const order: PartGroup["key"][] = ["gutter", "ds", "fix"];
   return order
@@ -362,6 +366,6 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
       title: t(`mod.gutters.view.grp.${k}` as DictKey),
       help: t(`mod.gutters.view.grpHelp.${k}` as DictKey),
       common: [],
-      rows: [...groups.get(k)!.rows.values()].map(({ n, unit, ...r }) => ({ ...r, qty: partQty(t, { qty: n.toString(), unit }, fmt) })),
+      rows: [...groups.get(k)!.rows.values()].map(({ n, unit, near, ...r }) => ({ ...r, qty: (near ? ABOUT : "") + partQty(t, { qty: n.toString(), unit }, fmt) })),
     }));
 }

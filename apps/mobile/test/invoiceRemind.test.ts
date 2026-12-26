@@ -64,3 +64,12 @@ describe("ops: invoice.remind", () => {
     ]);
   });
 });
+
+describe("ops: invoice.remind by phone (#5374)", () => {
+  it("the kind is `call` — the activities check and RLS take it as they are (no migration)", async () => {
+    calls.splice(0);
+    await applyOp({ k: "invoice.remind", activityId: "a2", customerId: "c1", invoiceId: "i1", channel: "call", at: "2026-11-05T18:00:00Z" }, "co", "u");
+    // an outcome, as every recorded call («Звонки» → «Дозвонились»): «Да» is the only way here
+    expect(calls[0]?.row).toMatchObject({ kind: "call", direction: "out", meta: { invoiceId: "i1", reminder: "1", outcome: "answered" } });
+  });
+});

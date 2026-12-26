@@ -6,7 +6,7 @@ import type { DB, Estimate, Job } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { lineOpen, shownQtyUnit, unsummed } from "@/features/estimateDoc";
 import type { ModuleHold, ModuleNote } from "../registry";
-import { fromElements } from "./canvas/model";
+import { drawingOf } from "./canvas/readDrawing";
 import { anyOpen, openOf, pricedOpen, type OpenChoices } from "./canvas/undecided";
 import { gutterData } from "./data";
 import { measurementsOfEstimate } from "./estimateLink";
@@ -15,7 +15,7 @@ import { jobMeasurements } from "./purchase";
 
 const DRAW = "/module/gutters/draw";
 export interface OpenMeasurement { id: string; open: OpenChoices }
-const openOfMeasurement = (db: Pick<DB, "moduleData">, id: string): OpenChoices => openOf(fromElements(gutterData(db as DB).elements.filter((x) => x.measurementId === id)));
+const openOfMeasurement = (db: Pick<DB, "moduleData">, id: string): OpenChoices => openOf(drawingOf(gutterData(db as DB), id));
 const firstOpen = (db: Pick<DB, "moduleData">, ids: readonly string[]): OpenMeasurement | null => {
   for (const id of ids) {
     const open = openOfMeasurement(db, id);

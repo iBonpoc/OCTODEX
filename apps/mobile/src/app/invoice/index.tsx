@@ -11,11 +11,12 @@ import type { DB, Invoice } from "@/data/types";
 import { asInvoiceFilter, canSeeInvoiceList, invoiceList, voidedInvoices, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
 import { invoiceBalance, moneyIn } from "@/features/invoiceStatus";
 import { invoiceSigns } from "@/features/listSigns";
-import { remindersOf } from "@/features/invoiceRemind";
+import { remindedToday, remindersOf } from "@/features/invoiceRemind";
 import { sumCents } from "@octo/estimating-engine";
 import { daysBetween, dayKeyIn, dueDayKey, getZone } from "@/features/zone";
 import { initialsOf, remindAll, type MoneyTile } from "@/features/invoice/moneySummary";
 import { useInvoiceRemind } from "@/features/invoice/useRemind";
+import { useRemindQueue } from "@/features/invoice/RemindQueueSheet";
 import { MoneyTotal, useMoneyChips, useMoneyCreate } from "@/features/moneyTabs";
 import { InvoiceObject } from "@/features/invoice/InvoiceCard";
 import { useListPanel } from "@/nav/listPanel";
@@ -42,7 +43,7 @@ const GROUP_TITLE = { overdue: "proto.money.tile.overdue", waiting: "proto.money
 
 /**
  * «Деньги → Счета» and «Кто должен» — the List template (DS §12.11 #2350, BUILD-SPEC §2.9, §2.13, design/gorix-ds/GORIX-DS.md §12.11 №17).
- * The screen's one job: who owes how much and for how many days — and remind them all at once.
+ * The screen's one job: who owes how much and for how many days — and remind them one after another (#5374).
  * «Деньги» · search · «＋» → «Сметы · Счета · Оплаты» → the tiles (on this list «Ждёт оплаты» / «Просрочено» switch it) → «Должны»
  * by days overdue with «Напомнить всем · N» on the group's line → «Ждут оплаты» → «Оплачено за неделю» («Все ›» — every paid one).
  * Rows 56: initials, the client, «Просрочен 9 дн · INV-0101 · напоминаний 0», the sum once. Swipe → «Напомнить», ← «Принять оплату»
@@ -55,6 +56,7 @@ export default function Invoices() {
   const { t, tn, money, day, moneyWhole } = useI18n();
   const help = useHelp("moneyInvoices");
   const remind = useInvoiceRemind();
+  const queue = useRemindQueue();
   const chips = useMoneyChips("invoices");
   const { create, onCreate } = useMoneyCreate();
   // the filter lives in the address (a link, «Все ›», «back» keep it); none — the debts
@@ -76,7 +78,7 @@ export default function Invoices() {
   const shown = (voidedOnly && !searching ? [] : view.groups)
     .filter(({ g }) => !tile || g === tile)
     .map(({ g, items }) => ({ g: g as OwedGroup, items: owedOnly && g === "paid" ? items.filter((i) => i.paidAt && Date.parse(i.paidAt) >= weekAgo) : items, all: owedOnly && g === "paid" }));
-  const late = remindAll(shown.find((x) => x.g === "overdue")?.items ?? [], remind.reachable, now, tz);
+  const late = remindAll(db, shown.find((x) => x.g === "overdue")?.items ?? [], remind.reachable, now, tz);
   // the list is the office's (canSeeInvoiceList: not the tech) — reminders are theirs (S20)
   const canRemind = true;
   const live = shown.map(({ g, items, all }) => ({
@@ -86,7 +88,7 @@ export default function Invoices() {
     // «Напомнить всем · N» — on the debtors' line (the List template has no main button; BUILD-SPEC §2.13)
     all:
       g === "overdue" && canRemind && late.length
-        ? { label: t("proto.money.remindAll", { n: late.length }), onPress: () => remind.all(late) }
+        ? { label: t("proto.money.remindAll", { n: late.length }), onPress: () => queue.start(late.map((i) => i.id)) }
         : all
           ? { label: t("proto.money.all"), onPress: () => router.setParams({ f: "paid", g: "" }) }
           : g === "paid" && f === "paid" && !searching
@@ -130,7 +132,9 @@ export default function Invoices() {
     // #4639: one mark in a row — no icon by the sum, the state is said once, in line 3 (it was red twice, and VoiceOver said it twice); #4589 (DS §3.1 п.10): as its icon and the coloured word —
     // «⊗ Просрочен 12 дн», «△ Срок сегодня», «ⓘ Срок 3 дн», «✓ Оплачен пт, 20 нояб.» (it was grey words, the audit v5 «статус без значка»)
     const state: { status: StatusName; label: string } | undefined = owes > 0 && sign ? { status: sign.tone, label: t(sign.key, sign.params) } : when ? { status: owes > 0 ? "info" : "ok", label: when } : undefined;
-    const sub = [partOf, late && remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined].filter(Boolean).join(" · ");
+    // #5374: today's reminder is said as such — «Напомнить всем» leaves it out until tomorrow
+    const reminded = late ? (remindedToday(db, i.id, now, tz) ? t("home5124.remindedToday") : remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined) : undefined;
+    const sub = [partOf, reminded].filter(Boolean).join(" · ");
     return {
       key: i.id,
       testID: `invoice-row-${i.id}`,
@@ -165,39 +169,42 @@ export default function Invoices() {
       </Screen>
     );
   return (
-    <ListScreen
-      help={help}
-      testID="invoice-list"
-      // #3018 (founder #3017): each invoice its own card
-      separate
-      title={client ? client.name : t("nav.money")}
-      back={client ? () => (router.canGoBack() ? router.back() : router.setParams({ customer: "" })) : undefined}
-      place={place}
-      search={{ placeholder: t("card.filter.searchInvoices"), value: q, onChange: setQ }}
-      chips={client ? undefined : chips}
-      chipsAs="segment"
-      filters={client ? undefined : <MoneyTotal tab="invoices" selected={voidedOnly ? "void" : tile} onSelect={(k) => router.setParams({ g: k ?? "", f: "owed" })} />}
-      create={create}
-      onCreate={onCreate}
-      groups={groups}
-      // the invoice's own content in the panel: «⋯» in the panel's header row, the main step at the top of the card
-      aside={
-        openInv ? (
-          <InvoiceObject
-            key={openInv.id}
-            inv={openInv}
-            back={panel.close}
-            frame={({ more, main, body }) => (
-              <ListPanel title={`${t("inv.title")} ${openInv.number ?? ""}`.trim()} subtitle={db.customers.find((c) => c.id === openInv.customerId)?.name} outside={panel.outside} more={more} onOpen={panel.full} onClose={panel.close}>
-                {main}
-                {body}
-              </ListPanel>
-            )}
-          />
-        ) : undefined
-      }
-      row={row}
-      empty={<Empty icon="invoice" title={t(f === "owed" && !searching ? "proto.money.empty.owed" : f === "paid" ? "mny.empty.paid" : "mny.empty.all")} />}
-    />
+    <>
+      <ListScreen
+        help={help}
+        testID="invoice-list"
+        // #3018 (founder #3017): each invoice its own card
+        separate
+        title={client ? client.name : t("nav.money")}
+        back={client ? () => (router.canGoBack() ? router.back() : router.setParams({ customer: "" })) : undefined}
+        place={place}
+        search={{ placeholder: t("card.filter.searchInvoices"), value: q, onChange: setQ }}
+        chips={client ? undefined : chips}
+        chipsAs="segment"
+        filters={client ? undefined : <MoneyTotal tab="invoices" selected={voidedOnly ? "void" : tile} onSelect={(k) => router.setParams({ g: k ?? "", f: "owed" })} />}
+        create={create}
+        onCreate={onCreate}
+        groups={groups}
+        // the invoice's own content in the panel: «⋯» in the panel's header row, the main step at the top of the card
+        aside={
+          openInv ? (
+            <InvoiceObject
+              key={openInv.id}
+              inv={openInv}
+              back={panel.close}
+              frame={({ more, main, body }) => (
+                <ListPanel title={`${t("inv.title")} ${openInv.number ?? ""}`.trim()} subtitle={db.customers.find((c) => c.id === openInv.customerId)?.name} outside={panel.outside} more={more} onOpen={panel.full} onClose={panel.close}>
+                  {main}
+                  {body}
+                </ListPanel>
+              )}
+            />
+          ) : undefined
+        }
+        row={row}
+        empty={<Empty icon="invoice" title={t(f === "owed" && !searching ? "proto.money.empty.owed" : f === "paid" ? "mny.empty.paid" : "mny.empty.all")} />}
+      />
+      {queue.sheet}
+    </>
   );
 }

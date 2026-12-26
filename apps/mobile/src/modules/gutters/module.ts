@@ -13,6 +13,7 @@ import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { demoCatalog } from "./demoCatalog";
+import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { chosenEstimate, gutterPurchaseLines } from "./purchase";
 import { appendixDropped, gutterDocPages } from "./docAppendix";
 
@@ -226,21 +227,21 @@ const gutters: ModuleDef = {
     // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
     const dropped = appendixDropped(e, db);
     if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
+    // #3557: the lengths go to the client «≈» — said at the send, with the way to check them; what is sent already stays as it went
+    const about = e.status === "draft" ? measurementsOfEstimate(db.moduleData?.gutters, e).find((x) => drawingOf(rowsIn(db.moduleData?.gutters), x.id).runs.some((r) => r.byPhoto)) : undefined;
+    if (about) notes.push({ id: "by-photo", soft: true as const, labelKey: "mod.gutters.plan.ruler.about" as const, hintKey: "mod.gutters.pdf.byPhoto" as const, action: { id: "by-photo-check", labelKey: "mod.gutters.plan.check" as const, icon: "ruler" as const, href: `${draw}?m=${encodeURIComponent(about.id)}` } });
     return notes;
   },
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),
   rebuild: rebuildOp,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
-  fullScreen: ["draw", "plan", "scale", ...(benchOfferedHere() ? ["bench"] : [])],
+  fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],
   // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
   // (the founder's starting costs) — a draft from a measurement in the demo has a sum
   demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
   screens: {
     draw: () => require("./draw/DrawScreen").default,
-    // «Чертёж по фото» (#3557, spec 83): «Выпрямить лист» — a full-screen step
-    plan: () => require("./draw/PlanScreen").default,
-    scale: () => require("./draw/ScaleScreen").default,
     view: () => require("./view/ViewScreen").default,
     list: () => require("./list/MeasurementsScreen").default,
     start: () => require("./list/StartScreen").default,

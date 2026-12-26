@@ -3,8 +3,8 @@
  * - a job whose estimate has materials of the price list → «Заказ поставщику» → one draft for Home Depot with the
  *   job's materials in purchase units («проверьте упаковку» without a pack size); a second tap opens the same draft;
  * - the order: delivery address, a line's quantity, «Добавить позицию» from the catalog → «Отправить поставщику» →
- *   the sheet (#5411): PDF → «Да» → sent, revision 1, the supplier's snapshot; the order is on the job and in «Заказы поставщикам»;
- * - «Отменить заказ» asks first → cancelled; sales has no «Заказы поставщикам».
+ *   the sheet (#5411): PDF → «Да» → sent, revision 1, the supplier's snapshot; the order is on the job and in «Закупки»;
+ * - «Отменить заказ» asks first → cancelled; sales has no «Закупки».
  * By testID (CHECKS §9 №2); waits for what it checks.
  */
 const { objSection } = require("../objectScreen.cjs");
@@ -100,5 +100,5 @@ exports.run = async (h) => {
   // sales: no orders
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
   await h.go("/more");
-  h.expect(!/Заказы поставщикам/.test(await p.locator("body").innerText()), "sales: no «Заказы поставщикам» in the menu");
+  h.expect(!/Закупки/.test(await p.locator("body").innerText()), "sales: no «Закупки» in the menu");
 };

@@ -486,7 +486,7 @@ describe("design system: tokens only", () => {
   // <ListCard is red, a moved one must be struck off here.
   it("lists are ListGroup/GroupRow: ListCard only in the files not moved yet (the list only shrinks)", () => {
     const LISTCARD_LEFT = new Set([
-      "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx", "app/company/intake.tsx", "app/estimate/templates.tsx", "app/messages/[key].tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx",
+      "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx", "app/company/intake.tsx", "app/estimate/templates.tsx", "app/messages/[key].tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx", "app/suppliers/[id].tsx", "app/team.tsx",
       "features/ServiceCategoryPicker.tsx", "features/client/ClientDuplicates.tsx", "features/client/PropertySections.tsx",
       "features/invoice/VoidInvoice.tsx",
       "features/listCards.tsx", "features/payments/AdvancesBlock.tsx",
@@ -499,6 +499,15 @@ describe("design system: tokens only", () => {
     expect(added, `a new list on ListCard — use ListGroup/GroupRow (rule 12):\n${added.join("\n")}`).toEqual([]);
     const moved = [...LISTCARD_LEFT].filter((f) => !using.includes(f));
     expect(moved, `moved to ListGroup — strike it off LISTCARD_LEFT:\n${moved.join("\n")}`).toEqual([]);
+  });
+});
+
+/** colour outside a status (rule 2), by the founder's word — the file and how many times it reads the token */
+const RULE2_PLACES: Record<string, number> = { "modules/gutters/canvas/AimMark.tsx": 1 };
+describe("design system: the red aim over a photo (#3557 — an exception to rule 2)", () => {
+  it("`drawing.photoAim` only in the aim of a point put on a photo", () => {
+    const hits = Object.fromEntries(code.map((f) => [relative(ROOT, f).split("\\").join("/"), (readFileSync(f, "utf8").match(/\bphotoAim\b/g) ?? []).length] as const).filter(([, n]) => n));
+    expect(hits).toEqual(RULE2_PLACES);
   });
 });
 

@@ -35,6 +35,8 @@ export const REJECT_REASONS = {
   estimate_lines_mismatch: "sync.stuck.reason.estimateLines",
   // #1147 (migration 20261112030000): the client signed on the phone another total than the estimate has now
   estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
+  // #5381 (migration 20261226485000): …another version than the one sent now, the total may be the same
+  estimate_version_changed: "c5381.rejVersion",
   // #2474 (cloud/ops.ts saveEstimate): an edit made while the client signed meanwhile — the signature stays, the edit is not saved
   estimate_signed_meanwhile: "est.rej.signedMeanwhileWhy",
   // #795 (migration 20261118130000, save_estimate_version 9 arguments): another phone saved or sent the estimate first — the
@@ -255,7 +257,7 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_lines_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
-  if ((op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_total_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
+  if ((op.k === "estimate.sign" || op.k === "estimate.approve") && (reason === "estimate_total_mismatch" || reason === "estimate_version_changed")) return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
   if (op.k === "po.save" && reason && isOrderSaveRefused(op, hint)) return orderRejected([op], op.order, reason, error, now, owner, item.id);
   // #5243: said by what was not done; a deposit — with its sum: the money is in the hand
   if (reason === "estimate_client_changed" && op.k !== "estimate.save") {

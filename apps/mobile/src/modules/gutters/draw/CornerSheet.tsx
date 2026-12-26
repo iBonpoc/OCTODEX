@@ -15,7 +15,7 @@ import { ToggleRow } from "@/ui/toggleRow";
 import { Collapsible } from "@/ui/collapsible";
 import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { cutDeg } from "../canvas/cornerAngle";
 import { runLengthIn, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
@@ -42,6 +42,8 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
   const { c } = useTheme();
   const [sketchW, setSketchW] = useState(0);
   const kind = f.kind === "in" ? "in" : "out";
+  /** #3557: a length read off a photo is not cut by as if measured */
+  const about = (id: string) => (d.runs.some((r) => r.id === id && r.byPhoto) ? ABOUT : "");
   const isJoint = !!joint && joint.length >= 3 && !!onDetach;
   return (
     <View testID="corner-sheet" style={{ gap: space[3] }}>
@@ -74,7 +76,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
               const r = d.runs.find((x) => x.id === j.id);
               return (
                 <View key={`${j.id}:${j.end}`} testID={`corner-detach-${j.id}`}>
-                  <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n, len: r ? fmtLen(runLengthIn(r), fmt) : "" })} chevron={false} minHeight={component.rowOption} onPress={() => onDetach!(j.id, j.end)} />
+                  <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n, len: r ? about(r.id) + fmtLen(runLengthIn(r), fmt) : "" })} chevron={false} minHeight={component.rowOption} onPress={() => onDetach!(j.id, j.end)} />
                 </View>
               );
             })}
@@ -99,11 +101,11 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
               <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
                 <View style={{ flex: 1 }}>
                   <T v="caption" tone="mut">{t("mod.gutters.draw.cutWallCol")}</T>
-                  <View testID="cut-back"><T v="body" tabular>{fmtLen(r.backIn, fmt)}</T></View>
+                  <View testID="cut-back"><T v="body" tabular>{about(r.id) + fmtLen(r.backIn, fmt)}</T></View>
                 </View>
                 <View style={{ flex: 1 }}>
                   <T v="caption" tone="mut">{t("mod.gutters.draw.cutFaceCol")}</T>
-                  <View testID="cut-front"><T v="body" w="semibold" tabular>{fmtLen(r.frontIn, fmt)}</T></View>
+                  <View testID="cut-front"><T v="body" w="semibold" tabular>{about(r.id) + fmtLen(r.frontIn, fmt)}</T></View>
                 </View>
                 <View style={{ flex: 1 }}>
                   <T v="caption" tone="mut">{t("mod.gutters.draw.cutMiter")}</T>
@@ -113,6 +115,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
               </RowView>
             </Card></View>
           ))}
+          {cut.runs.some((r) => about(r.id)) ? <View testID="corner-cut-photo"><T v="caption" tone="mut">{t("mod.gutters.pdf.byPhoto")}</T></View> : null}
           {/* the measure is rough: ONE line, at the bottom of the cut */}
         </View>
         </Collapsible>

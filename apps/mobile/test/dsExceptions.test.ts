@@ -12,6 +12,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { baseRef } from "./gitBase";
 
 const APP = join(__dirname, "..");
 const DS = join(APP, "../../design/gorix-ds/GORIX-DS.md");
@@ -19,7 +20,7 @@ const FILE = join(__dirname, "dsExceptions.json");
 
 /** the guards of the view and their lists of exceptions */
 const LISTS: Record<string, string[]> = {
-  "designSystem.test.ts": ["RULE29_MODAL", "RULE29_STYLED_PRESS", "UI_OWN_STYLED_PRESS", "PENDING", "LISTCARD_LEFT", "ALLOWED", "SUBMIT_ROWS", "DEBT", "BUTTON_COLUMNS_LEFT"],
+  "designSystem.test.ts": ["RULE29_MODAL", "RULE29_STYLED_PRESS", "UI_OWN_STYLED_PRESS", "PENDING", "LISTCARD_LEFT", "ALLOWED", "SUBMIT_ROWS", "RULE2_PLACES", "DEBT", "BUTTON_COLUMNS_LEFT"],
   "choiceControls.test.ts": ["CHECKED_ALLOWED", "CHECKED_LEGACY", "TOGGLE_LEGACY", "PLACES"],
   "brandGuard.test.ts": ["PLACES"],
   "chipsLabel.test.ts": ["NOWRAP_CHOICE", "LEGACY_MAX"],
@@ -36,7 +37,7 @@ const LISTS: Record<string, string[]> = {
 const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS|PLACES)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
 const WHITELIST = "e2e/layoutWhitelist.json";
 /** the debt of 23.12.2026: lower it with the debt, never raise it — a new exception goes to `approved` */
-const DEBT_MAX = 380;
+const DEBT_MAX = 379;
 
 type Counts = Record<string, Record<string, number>>;
 interface Approved { list: string; key: string; count?: number; reason: string; task: number }
@@ -152,12 +153,14 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
     expect(bad).toEqual([]);
   });
 
-  it("the debt never gains a line against origin/main (a swap of one for another is an exception too)", () => {
+  it("the debt never gains a line against the base (a swap of one for another is an exception too)", () => {
+    const ref = baseRef(APP); // CI has no origin/main: the PR's base (#5402)
+    if (!ref) return; // not a PR and no history: DEBT_MAX holds
     let base: { debt: Counts };
     try {
-      base = JSON.parse(execFileSync("git", ["show", "origin/main:apps/mobile/test/dsExceptions.json"], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+      base = JSON.parse(execFileSync("git", ["show", `${ref}:apps/mobile/test/dsExceptions.json`], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
     } catch {
-      return; // no origin/main here, or the file is new: DEBT_MAX holds
+      return; // the file is new: DEBT_MAX holds
     }
     const grown = Object.entries(debt).flatMap(([list, keys]) => Object.entries(keys).filter(([key, n]) => n > (base.debt[list]?.[key] ?? 0)).map(([key]) => `${list} «${key}»`));
     expect(grown).toEqual([]);

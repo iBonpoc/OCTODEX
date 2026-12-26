@@ -46,7 +46,7 @@ exports.run = async (h) => {
   const b = await p.getByTestId("draw-surface").boundingBox();
 
   // one gutter → one downspout by itself, 3 ft (36″) from the end the line was finished at (b), marked "auto"
-  const y = b.y + b.height * 0.3;
+  const y = b.y + b.height * 0.24;
   await stroke([b.x + b.width * 0.1, y], [b.x + b.width * 0.5, y]);
   await waitDs(1, "a new gutter has a downspout by itself");
   const r1 = (await runsOf())[0];

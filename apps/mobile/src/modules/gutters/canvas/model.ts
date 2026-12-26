@@ -20,7 +20,7 @@ export interface MeasurementRow {
   /** how it was measured, for the whole drawing (founder 08.11, П20.16): a tape — good to cut by; rough — a satellite,
    *  a wheel or by eye. Old drafts on a phone have none: rough. */
   accuracy?: "rough" | "tape";
-  /** «Чертёж по фото» (#3557, spec 83 §5.2): the photo of a plan under the drawing; written by its own op, never by measurement.save */
+  /** «Обвести по фото» (#3557, spec 83 §5.2): the photo of a plan under the drawing; written by its own op, never by measurement.save */
   underlay?: Underlay;
   /** #4996: «Для новых …» of this drawing (`new_defaults`); written by its own op, never by measurement.save */
   newDefaults?: NewDefaults;
@@ -65,7 +65,7 @@ export function toElements(d: Drawing, measurementId: string): ElementRow[] {
     id: r.id,
     measurementId,
     kind: "run",
-    geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}) },
+    geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}), ...(r.byPhoto ? { byPhoto: true } : {}), ...(r.ph ? { ph: r.ph } : {}) },
     // #4230 Б: the ordinal goes with the element's attrs (none — an old drawing not yet numbered: nothing written for it)
     attrs: { ...toStored(r.attrs), ...(r.seq !== undefined ? { seq: r.seq } : {}) },
     confidence: r.lengthIn !== undefined ? "taped" : "drawn",
@@ -86,6 +86,12 @@ const { gauge: _rg, color: _rc, ...RUN_BASE } = DEFAULT_RUN_ATTRS;
 // old record's money never changes on a reload)
 const { color: _dc, ...DS_BASE } = { ...DEFAULT_DS_ATTRS, bottom: { kind: "extension" as const } };
 
+/** a gutter's two ends on the plan's photo (#3557, canvas/planSide.ts); broken — none: it stands where it is drawn */
+const phField = (v: unknown): Pick<DrawnRun, "ph"> => {
+  const x = v as { p?: unknown; a?: unknown; b?: unknown; k?: unknown } | null | undefined;
+  return x && typeof x.p === "string" && isPt(x.a) && isPt(x.b) && typeof x.k === "number" && x.k > 0 ? { ph: { p: x.p, a: x.a, b: x.b, k: x.k } } : {};
+};
+
 const seqField = (v: unknown): { seq?: number } => {
   const n = seqOf(v);
   return n === undefined ? {} : { seq: n };
@@ -102,8 +108,8 @@ export function fromElements(rows: readonly ElementRow[]): Drawing {
   const downspouts: DrawnDownspout[] = [];
   for (const e of rows) {
     if (e.kind === "run" && isPt(e.geom.a) && isPt(e.geom.b)) {
-      const g = e.geom as { a: P; b: P; lengthIn?: number; houseSide?: "L" | "R"; noCap?: [boolean, boolean]; unit?: unknown };
-      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...seqField(e.attrs.seq), attrs: { ...RUN_BASE, ...fromStored(withoutSeq(e.attrs as Partial<DrawnRun["attrs"]>), "run") } });
+      const g = e.geom as { a: P; b: P; lengthIn?: number; houseSide?: "L" | "R"; noCap?: [boolean, boolean]; unit?: unknown; byPhoto?: unknown; ph?: unknown };
+      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...(g.byPhoto === true ? { byPhoto: true as const } : {}), ...phField(g.ph), ...seqField(e.attrs.seq), attrs: { ...RUN_BASE, ...fromStored(withoutSeq(e.attrs as Partial<DrawnRun["attrs"]>), "run") } });
     }
   }
   const runIds = new Set(runs.map((r) => r.id));

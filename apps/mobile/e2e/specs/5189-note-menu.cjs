@@ -13,21 +13,21 @@ exports.run = async (h) => {
     p.waitForFunction(fn, BODY, { timeout: 5000 }).catch(() => h.expect(false, what));
 
   await h.go("/lead/l1");
-  await h.clickText("Переписка");
-  await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").fill(BODY);
+  await h.clickText("История");
+  await p.getByPlaceholder("Заметка: собака во дворе, где парковаться…").locator("visible=true").fill(BODY);
   await h.click("Добавить заметку");
   await until((b) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.notes || []).some((n) => n.body === b), "the note is written");
   const id = (await stored()).id;
 
-  await tid(`note-more-${id}`).getByRole("button").click();
+  await tid(`note-more-${id}`).click();
   await tid("note-menu-pin").click();
   await until((b) => JSON.parse(localStorage.getItem("octo.db.v5")).db.notes.find((n) => n.body === b)?.pinned === true, "«Закрепить» pins the note");
 
-  await tid(`note-more-${id}`).getByRole("button").click();
+  await tid(`note-more-${id}`).click();
   await tid("note-menu-pin").click();
   await until((b) => JSON.parse(localStorage.getItem("octo.db.v5")).db.notes.find((n) => n.body === b)?.pinned === false, "«Открепить» unpins it");
 
-  await tid(`note-more-${id}`).getByRole("button").click();
+  await tid(`note-more-${id}`).click();
   await tid("note-menu-delete").click();
   await until((b) => !JSON.parse(localStorage.getItem("octo.db.v5")).db.notes.some((n) => n.body === b && !n.deleted), "«Удалить» deletes the note");
   await pressUndo(p);

@@ -98,7 +98,9 @@ exports.run = async (h) => {
   const l2 = await look();
   h.expect(l2.turn === l0.turn && l2.tilt === l0.tilt && l2.zoom === 1, `«Исходный вид» (${JSON.stringify(l2)})`);
   h.expect(await waited(tid("draw-3d-reset").first().waitFor({ state: "detached", timeout: 3000 })), "put back — «Исходный вид» is gone");
-  await tid("draw-help").first().click();
+  // (on a phone the header is the client's name's: «?» is a row of «⋯», #3557)
+  if (h.layout.width === 390) { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name: "Дом в 3D", exact: true }).click(); }
+  else await tid("draw-help").first().click();
   h.expect(await waited(p.getByText("Крыша условная: она стоит там").first().waitFor({ timeout: 4000 })), "«?» tells about the 3D");
   await pressEscUntilClosed(p);
 

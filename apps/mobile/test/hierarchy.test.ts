@@ -102,6 +102,9 @@ describe("navigation hierarchy: back = one level up", () => {
   it("☰ roots (Jobs, Payments, Money, Team, Catalog, Company, Settings, Estimates) have ☰, not «back»; Catalog → item, Company → section", () => {
     // the old /calls address belongs to «Сообщения», whose view it opens (docs/specs/87 §3)
     expect(navContext("/calls", {}, db, "director")).toMatchObject({ section: "messages" });
+    // the suppliers are a view of «Закупки»: one supplier goes back to that view
+    expect(navContext("/suppliers", {}, db, "director")).toMatchObject({ section: "purchase-orders" });
+    expect(navContext("/suppliers/sup-hd", {}, db, "director").up).toMatchObject({ href: "/purchase-orders?view=suppliers" });
     for (const p of ["/jobs", "/tasks", "/help", "/payments", "/money", "/team", "/catalog", "/company", "/settings", "/estimates"]) {
       const c = navContext(p, {}, db, "director");
       expect(c.up, p).toBeUndefined();

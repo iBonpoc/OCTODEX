@@ -70,6 +70,16 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     expect(paper).not.toContain("D3");
   });
 
+  it("#3557: a wall going down the screen at its edge keeps its number — it needs the height of the words, not their width; no room outside — inside", () => {
+    // a wall 40 px long, its outside is past the left edge of the screen: «№1 · 3′ 4″» is wider than 40
+    const x: Drawing = { runs: [run("w", [0, 40], [0, 0])], downspouts: [] };
+    for (const ox of [12, 378]) {
+      const l = buildScene(x, { ...opts, view: { k: 1, ox, oy: 400 } }).labels.find((q) => q.id === "len:w")!;
+      expect(l.text).toContain("№1");
+      expect([l.x - l.w / 2 >= 0, l.x + l.w / 2 <= 390]).toEqual([true, true]);
+    }
+  });
+
   it("С3: the words — RU «№ 2» (no break), EN «#2», ES «n.º 2»", () => {
     expect(t("mod.gutters.win.ds", { n: 2 })).toBe("Downspout D2");
     expect(t("mod.gutters.win.dsOn", { n: 2, kind: "K-Style 5″", len: "23′ 11″" })).toBe("Gutter № 2 · K-Style 5″ · 23′ 11″");
