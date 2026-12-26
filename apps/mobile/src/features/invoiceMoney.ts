@@ -1,7 +1,7 @@
 /** #5205: what came of an invoice — one shape for the client's page (the server's answer, cloud/portal.ts), the demo and the paper (docPdf.ts). Pure. */
 import { sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Invoice, Payment, PaymentMethod, RefundDay } from "@/data/types";
-import { isContractKind, missingCredit } from "@/features/contractKind";
+import { isContractKind, jobCreditBalance, missingCredit } from "@/features/contractKind";
 import { paidAtIn } from "@/features/invoicePaidAt";
 
 /**
@@ -42,12 +42,15 @@ function creditFrom(db: MoneyDb, inv: Pick<Invoice, "jobId">, noteId: string): {
   const job = n.jobId === inv.jobId ? undefined : [...(db.jobs ?? []), ...(db.cancelledJobs ?? [])].find((j) => j.id === n.jobId)?.title;
   return { ...(seq ? { coSeq: seq } : {}), ...(job ? { jobTitle: job } : {}) };
 }
-/** what is left of the memos of the invoice's job (the server's credit_left); a reduction the server has not answered — not known */
+/** what is left of the memos of the invoice's job (the server's credit_left). Not known — a reduction the server has not answered, or more than the
+ *  money received above the job's price (given back past the memo, a payment that failed): nothing is promised then */
 function creditLeftOf(db: MoneyDb, inv: Invoice): InvoiceMoney["creditLeft"] {
   const job = db.jobs?.find((j) => j.id === inv.jobId);
   if (!job || !isContractKind(inv.kind) || db.creditNotesPartial || missingCredit({ ...db, invoices: db.invoices ?? [] }, job).noteCents > 0) return undefined;
   const open = (db.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => ({ n, cents: Math.max(0, sumCents([n.amountCents, -n.refundedCents, -n.appliedCents])) }));
   const of = (pick: (n: CreditNote) => boolean) => sumCents(open.filter((x) => pick(x.n)).map((x) => x.cents));
+  const left = sumCents(open.map((x) => x.cents));
+  if (left > 0 && left > jobCreditBalance({ ...db, invoices: db.invoices ?? [] }, job.id) - job.amountCents) return undefined;
   return { refundCents: of((n) => !!n.payBack), nextCents: of((n) => !n.payBack && n.autoCredit), openCents: of((n) => !n.payBack && !n.autoCredit) };
 }
 /** #5205: the same of what this device holds (the office's paper, the demo's page, «open as client») */

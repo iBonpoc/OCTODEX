@@ -90,7 +90,9 @@ function invoiceRows(db: DB, inv: Invoice, t: ReturnType<typeof tFor>): SheetRow
   const stage = inv.kind === "progress" || inv.kind === "deposit";
   // #5205: a stage is a share of the price it was sent at; a change order agreed later is not in it — then its parts are not shown either
   const later = (approvedAt?: string) => !!approvedAt && !!inv.sentAt && Date.parse(approvedAt) > Date.parse(inv.sentAt);
-  const all = stage && job && !job.moneyHidden ? contractParts(db, job.id) : [];
+  // (nor is the invoice a change order made for itself a stage)
+  const own = (db.changeOrders ?? []).some((c) => c.billedInvoiceId === inv.id);
+  const all = stage && job && !job.moneyHidden && !own ? contractParts(db, job.id) : [];
   const after = all.flatMap((p) => (p.kind === "co" && later(p.approvedAt) ? [p.cents] : []));
   if (st && hasChangeOrderParts(parts) && !after.length) {
     for (const p of parts)
@@ -292,19 +294,27 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
  * final and is in the job's sum too: it is tried second. The rows are printed only when they give this very invoice; else its title alone.
  */
 type PortalInvoice = PortalData["invoices"][number];
-function clientFit(p: PortalData, inv: PortalInvoice): { prior: PortalInvoice[]; credit: number } | null {
+/** the invoice a change order made for itself: issued by its very approval — the server writes both at one moment */
+const ownOfChange = (p: PortalData, i: PortalInvoice) =>
+  i.kind === "progress" && !!i.money?.sentAt && (p.contract?.changeOrders ?? []).some((c) => c.cents > 0 && !!c.approvedAt && Date.parse(c.approvedAt) === Date.parse(i.money!.sentAt!));
+/** `sure` — no other set of invoices gives it too: a credit fills any gap up to its sum, so the wrong set would give another «new price» */
+function clientFit(p: PortalData, inv: PortalInvoice): { prior: PortalInvoice[]; credit: number; sure: boolean } | null {
   const total = p.jobTotalCents;
   if (!isContractKind(inv.kind) || total === undefined || !inv.money?.sentAt) return null;
   const sent = Date.parse(inv.money.sentAt);
   const others = p.invoices.filter((i) => i.id !== inv.id && isContractKind(i.kind) && !!i.money?.sentAt);
   const gives = (prior: PortalInvoice[]) => {
     const credit = billedAgainCents(total, [...prior, inv], p.contract?.creditCents ?? 0);
-    return sumCents([total, credit, ...prior.map((i) => -i.totalCents)]) === inv.totalCents ? { prior, credit } : null;
+    return sumCents([total, credit, ...prior.map((i) => -i.totalCents)]) === inv.totalCents ? { prior, credit, sure: true } : null;
   };
   // a stage or a deposit — only as the job's one invoice
   if (inv.kind !== "final") return others.length ? null : gives([]);
-  const before = others.filter((i) => Date.parse(i.money!.sentAt!) <= sent);
-  return gives(before) ?? (p.contract?.changeOrders.length ? gives([...before, ...others.filter((i) => i.kind === "progress" && !before.includes(i))]) : null);
+  // as finalLess: the invoices before it and the ones change orders made for themselves, whenever sent
+  const prior = others.filter((i) => Date.parse(i.money!.sentAt!) <= sent || ownOfChange(p, i));
+  const later = p.contract?.changeOrders.length ? others.filter((i) => i.kind === "progress" && !prior.includes(i)) : [];
+  const fit = gives(prior);
+  const more = later.length ? gives([...prior, ...later]) : null;
+  return fit ? { ...fit, sure: !more } : more;
 }
 /** every reduction made before this invoice came off the ones before it (as finalLess) */
 const clientTakenOff = (p: PortalData, inv: PortalInvoice, prior: PortalInvoice[]) =>
@@ -312,7 +322,7 @@ const clientTakenOff = (p: PortalData, inv: PortalInvoice, prior: PortalInvoice[
 /** #5205: the price went down after this invoice was closed — its page and its paper say the new price; none — as issued */
 export function clientReduced(p: PortalData, inv: PortalInvoice): (Reduced & { prior: PortalInvoice[] }) | null {
   const fit = clientFit(p, inv);
-  if (!fit || !p.contract || clientTakenOff(p, inv, fit.prior)) return null;
+  if (!fit?.sure || !p.contract || clientTakenOff(p, inv, fit.prior)) return null;
   const reduced = reducedInvoice({ ...inv, creditCents: fit.credit, money: inv.money! });
   return reduced && { ...reduced, prior: fit.prior };
 }
@@ -323,7 +333,7 @@ function clientInvoiceRows(p: PortalData, inv: PortalInvoice, t: ReturnType<type
   const cos = p.contract?.changeOrders ?? [];
   if (total === undefined || !inv.money?.sentAt) return alone(name);
   const sent = Date.parse(inv.money.sentAt);
-  if (inv.kind === "progress" || inv.kind === "deposit") {
+  if ((inv.kind === "progress" || inv.kind === "deposit") && !ownOfChange(p, inv)) {
     const price = sumCents([total, ...cos.filter((c) => !!c.approvedAt && Date.parse(c.approvedAt) > sent).map((c) => -c.cents)]);
     return alone(shareOf(name, inv.totalCents, price, t, docMoney));
   }

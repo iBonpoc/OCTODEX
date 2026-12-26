@@ -40,10 +40,13 @@ export const refundSays = (m: Pick<InvoiceMoney, "payments">, t: T, money: (c: n
     r.onWay ? t("doc.refundComing", { amount: money(r.cents) }) : r.at ? t("doc.wasRefunded", { amount: money(r.cents), date: day(r.at) }) : t("doc.wasRefundedNoDay", { amount: money(r.cents) }),
   );
 
-/** the client paid it and was given money back with the price as it was: what is due now is only that money — never «overdue», he paid */
+/** the client paid it and was given money back with the price as it was: what is due now is only that money — never «overdue», he paid. Money
+ *  that came after a refund, or a refund with no day: he may owe a part he never paid — then the day stays */
 export const dueByRefund = (m: InvoiceMoney, owesCents: number): boolean => {
   const byHand = sumCents([...m.payments.map((p) => p.refundedCents), -m.refundedNoteCents]);
-  return owesCents > 0 && owesCents <= byHand;
+  const last = Math.max(...m.payments.map((p) => Date.parse(p.at)));
+  const rows = m.payments.flatMap(refundRows);
+  return owesCents > 0 && owesCents <= byHand && rows.every((r) => !!r.at && Date.parse(r.at) >= last);
 };
 
 /** what the client still gets of the job's reductions, in words; nothing — no lines */

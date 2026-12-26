@@ -54,13 +54,19 @@ returns jsonb language sql stable security definer set search_path = '' as $$
                                                                'refund_on_way', on_way, 'refunds', coalesce(days, '[]'::jsonb), 'demo', demo)
                                             order by received_at, id) from pay), '[]'::jsonb),
     'credits', coalesce((select jsonb_agg(jsonb_build_object('at', created_at, 'cents', amount_cents, 'co_seq', co_seq, 'job', job) order by created_at, id) from cr), '[]'::jsonb),
-    -- what the client has not got yet of his job's reductions, by what the office chose; an invoice outside the job's price — null
+    -- what the client has not got yet of his job's reductions, by what the office chose. A refund Stripe has not taken is not given yet.
+    -- Never more than the money received above the job's price (given back in Stripe's own dashboard, a payment that failed) — then null:
+    -- not known, the page promises nothing. An invoice outside the job's price — null
     'credit_left', case when i.kind in ('deposit', 'progress', 'final') then (
-      select jsonb_build_object('refund', coalesce(sum(x.cents) filter (where x.pay_back), 0),
-                                'next', coalesce(sum(x.cents) filter (where x.auto_credit and not x.pay_back), 0),
-                                'open', coalesce(sum(x.cents) filter (where not x.auto_credit and not x.pay_back), 0))
-        from (select n.amount_cents - n.refunded_cents - n.applied_cents as cents, n.pay_back, n.auto_credit
+      select case when coalesce(sum(x.cents), 0) = 0 or coalesce(sum(x.cents), 0) <= app.job_credit_balance(i.company_id, i.job_id) + coalesce(sum(x.unsent), 0) - max(x.price)
+                  then jsonb_build_object('refund', coalesce(sum(x.cents) filter (where x.pay_back), 0),
+                                          'next', coalesce(sum(x.cents) filter (where x.auto_credit and not x.pay_back), 0),
+                                          'open', coalesce(sum(x.cents) filter (where not x.auto_credit and not x.pay_back), 0)) end
+        from (select n.amount_cents - n.refunded_cents - n.applied_cents + u.cents as cents, u.cents as unsent, n.pay_back, n.auto_credit, j.contract_total_cents as price
                 from public.credit_notes n
-               where n.job_id = i.job_id and n.company_id = i.company_id and n.customer_id = i.customer_id and n.status = 'open') x) end);
+                join public.jobs j on j.id = n.job_id and j.company_id = n.company_id
+                cross join lateral (select coalesce(sum(r.amount_cents), 0)::bigint as cents from public.refunds r
+                                     where r.credit_note_id = n.id and r.company_id = n.company_id and r.status = 'pending' and r.stripe_refund_id is null) u
+               where n.job_id = i.job_id and n.company_id = i.company_id and n.customer_id = i.customer_id) x) end);
 $$;
 revoke all on function app.client_invoice_money(public.invoices) from public, anon, authenticated;

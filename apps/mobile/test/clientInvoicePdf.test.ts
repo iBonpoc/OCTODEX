@@ -151,6 +151,24 @@ describe("unit:clientInvoicePdf — #5205", () => {
     expect(h).toMatch(/New price: Interior painting \$1,260\.00 Less INV-0001 Deposit −\$500\.00 This invoice at the new price \$760\.00/);
     expect(h).toMatch(/New price \$760\.00 Paid to date \$1,060\.00 Refunded or credited on other invoices \$300\.00 Balance due \$0\.00/);
   });
+  it("С15а a plus after the minus made its own invoice: it is taken off, whatever the credit could fill (review Б1) — as the office's", () => {
+    const at = "2026-12-24T18:00:00Z";
+    const own = { ...raw({ total: 20000, paid: 20000, credited: 20000, kind: "progress", title: "Change order #2", credits: [{ at, cents: 20000 }] }), id: "own", number: "INV-0003", sent_at: at };
+    const fin = { ...raw({ total: 156000, paid: 156000, pays: [{ ...PART, cents: 156000 }] }), credit_left: { refund: 0, next: 10000, open: 0 } };
+    const both = (approved_at?: string) => page([fin, own], { ...cut, contract_total: 146000, change_orders: [...cut.change_orders, { seq: 2, number: "CO-0002", cents: 20000, approved_at }] });
+    const h = text(clientInvoiceHtml(both(at), "i1", { lang: "en" }));
+    expect(h).toMatch(/Less INV-0003 Change order #2 −\$200\.00 This invoice at the new price \$1,260\.00/);
+    expect(h).toMatch(/Paid to date \$1,560\.00 Refunded or credited on other invoices \$200\.00 Comes off your next invoice \$100\.00 Balance due \$0\.00/);
+    // whose the later invoice is cannot be told: as issued, never a guessed new price
+    expect(text(clientInvoiceHtml(both(), "i1", { lang: "en" }))).not.toContain("at the new price");
+    // the change order's own invoice is not a stage: no share of the price
+    expect(text(clientInvoiceHtml(both(at), "own", { lang: "en" }))).toContain("Change order #2 $200.00 Invoice total");
+  });
+  it("С15б paid again after the refund, or a refund with no day: the day it was due stays (review Ж3)", () => {
+    const back: P = { ...PART, cents: 0, refunded: 50000, days: [{ at: "2026-12-06T18:00:00Z", on_way: false, cents: 50000 } as never] };
+    expect(client(raw({ total: 100000, paid: 50000, due: "2026-12-10", pays: [back, { ...PART, at: "2026-12-07T18:00:00Z", cents: 50000 }] }))).toContain("Overdue since 12/10/2026");
+    expect(client(raw({ total: 100000, paid: 92000, due: "2026-12-10", pays: [{ ...PART, cents: 92000, refunded: 8000 }] }))).toContain("Overdue since 12/10/2026");
+  });
   it("С16 a credit is said once: its day, its change order, its job", () => {
     const h = client(raw({ total: 100000, paid: 60000, credited: 20000, pays: [PART], credits: [{ at: "2026-12-07T18:00:00Z", cents: 20000, co_seq: 2, job: "Gate repair" } as never] }));
     expect(h).toMatch(/Invoice total \$1,000\.00 Credit applied 12\/07\/2026 \(Change order #2, Gate repair\) −\$200\.00 Paid to date \$400\.00 Balance due \$400\.00/);
@@ -176,6 +194,10 @@ describe("unit:clientInvoicePdf — #5205", () => {
     expect(h).toMatch(/\$1,560\.00 Price reduction · Change order #1 · CO-0001 · 12\/22\/2026 −\$300\.00 New price: .* \$1,260\.00 Payments/);
     expect(h).toMatch(/Refunded in cash −\$150\.00 New price \$1,260\.00 Paid to date \$1,410\.00 Still to be refunded to you \$150\.00 Balance due \$0\.00/);
     expect(text(receiptHtml(d, pay, companyForPortal(d, "Acme"), { lang: "en" }))).toContain("Refunded in cash 12/23/2026 −$150.00");
+    // given back past the memo: the money above the price is gone, the memo is still open — nothing is promised (review Ж1)
+    const past = { ...inv, paidCents: 126000, paidAt: undefined };
+    const g = text(invoiceHtml({ ...d, invoices: [past], payments: [{ ...pay, amountCents: 126000, refundedCents: 30000, refunds: [] }], creditNotes: [{ ...d.creditNotes![0]!, refundedCents: 0 }] }, past, companyForPortal(d, "Acme"), { lang: "en" }));
+    expect(g).not.toMatch(/Still to be refunded|Still owed/);
   });
   it("С11 the company's clock, not UTC's; nothing from the server is html", () => {
     expect(client(raw({ total: 100000, paid: 40000, pays: [{ ...PART, at: "2026-12-06T03:00:00Z" }] }))).toContain("12/05/2026 Check");

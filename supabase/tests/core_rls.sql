@@ -31030,6 +31030,40 @@ select tst.t817(:'t817_f') as t817_j \gset
 reset role;
 select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С3 …or comes off the next invoice');
 select tst.ok((select jsonb_agg(x -> 'method' order by n) from jsonb_array_elements(:'t817_j'::jsonb -> 'payments' -> 1 -> 'refunds') with ordinality q(x, n)) = '["card", null]', 'T817 С6 Stripe''s own refund goes the way it came; not written down — not told');
+-- on the page itself: a credit of his other job — its title; a note of another client or company on the same rows — nothing of it
+set session_replication_role = replica;
+insert into public.companies (id, name) values (tst.co_id('818', '01'), 'T817 other');
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, applied_cents, status, pay_back) values
+  (tst.co_id('817', 'f1'), tst.co_id('817', '01'), tst.co_id('817', '21'), tst.co_id('817', '3b'), tst.co_id('817', 'f8'), 'CN-T1', 700, 700, 'closed', false),
+  (tst.co_id('817', 'f2'), tst.co_id('817', '01'), tst.co_id('817', 'c9'), tst.co_id('817', '3b'), tst.co_id('817', 'fb'), 'CN-T2', 800, 800, 'closed', false),
+  (tst.co_id('817', 'f3'), tst.co_id('817', '01'), tst.co_id('817', 'c9'), tst.co_id('817', '31'), tst.co_id('817', 'f9'), 'CN-T3', 900, 0, 'open', true),
+  (tst.co_id('817', 'f4'), tst.co_id('818', '01'), tst.co_id('817', '21'), tst.co_id('817', '31'), tst.co_id('817', 'fa'), 'CN-T4', 900, 0, 'open', true);
+insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_at) values
+  (tst.co_id('817', '01'), tst.co_id('817', 'f1'), :'t817_s', 700, '2026-01-01 18:00+00'), (tst.co_id('817', '01'), tst.co_id('817', 'f2'), :'t817_s', 800, '2026-01-02 18:00+00');
+set session_replication_role = origin;
+set role anon;
+select tst.t817(:'t817_s') -> 'credits' as t817_k \gset
+select tst.t817(:'t817_f') as t817_j \gset
+reset role;
+select tst.ok(:'t817_k'::jsonb -> 0 @> '{"cents": 700, "co_seq": null, "job": "T817 gate"}' and :'t817_k'::jsonb -> 1 @> '{"cents": 800, "co_seq": null, "job": null}', 'T817 С5 on the page: his other job by its title; another client''s note — the sum alone');
+select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С3 a note of another client or company is not «left»');
+-- Stripe has not taken the refund: the money is not given yet, it is still the client's
+set session_replication_role = replica;
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, method, credit_note_id) values (tst.co_id('817', 'b1'), tst.co_id('817', '01'), tst.cn_pay(:'t817_f'), 13000, 'pending', 'key-t817-r7', 'cash', :'t817_cn');
+update public.credit_notes set refunded_cents = refunded_cents + 13000, status = 'closed' where id = :'t817_cn';
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.t817(:'t817_f') -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С8 a refund Stripe has not taken is still to come');
+reset role;
+-- given back past the note (Stripe's dashboard), or the payment failed: no money above the price — nothing is promised
+set session_replication_role = replica;
+delete from public.refunds where id = tst.co_id('817', 'b1');
+update public.credit_notes set refunded_cents = refunded_cents - 13000, status = 'open' where id = :'t817_cn';
+update public.payments set refunded_cents = refunded_cents + 20000 where id = tst.cn_pay(:'t817_f');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.t817(:'t817_f') -> 'credit_left' = 'null', 'T817 С9 more than was received above the price: not known, nothing is promised');
+reset role;
 select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T817 С7 the helper is still nobody''s');
 rollback;
 \echo 'T817 how each refund went and what is still the client''s ok'
