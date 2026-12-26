@@ -7261,7 +7261,7 @@ export const es: Dict = {
   "c5473.adding": "Agregando {i} de {n}",
   "c5473.added": "Fotos agregadas: {n}",
   "c5473.addedOf": "Fotos agregadas: {n} de {m}",
-  "c5473.unread": "no se pudieron leer: {n}",
+  "c5473.unread": "no agregadas: {n}",
   "c5473.over": "sobre el límite: {n}",
   "c5473.full": "Este punto ya tiene {n} fotos, el límite. Borre una para agregar otra",
   "c5473.failTitle": "No se agregaron las fotos",

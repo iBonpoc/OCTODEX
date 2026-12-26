@@ -27,8 +27,9 @@ import { useToast } from "@/ui/overlays";
  * nothing back for one bad photo (the system's picker fails as a whole) — a sheet that says so and offers one by one.
  * `sheet` must be rendered where `pick` is called from (a sheet over a sheet opens from inside it).
  */
-export type AddPhoto = (uri: string, small?: true, batch?: boolean) => GuardedUndo | void;
-export type AddPreparingPhoto = (p: Extract<PickedPhoto, { preparing: unknown }>, batch?: boolean) => GuardedUndo | void;
+/** the photo's «Вернуть»; null — not added */
+export type AddPhoto = (uri: string, small?: true, batch?: boolean) => GuardedUndo | null | void;
+export type AddPreparingPhoto = (p: Extract<PickedPhoto, { preparing: unknown }>, batch?: boolean) => GuardedUndo | null | void;
 
 export function usePhotoPick(onAdd?: AddPhoto, onAddPreparing?: AddPreparingPhoto, max?: number) {
   const { t } = useI18n();

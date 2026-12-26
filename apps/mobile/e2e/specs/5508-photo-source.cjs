@@ -55,7 +55,7 @@ exports.run = async (h) => {
   // one broken picture: the rest are added, the toast says what did not come
   const mix = await chooser(() => tid("client-files-add").click());
   await mix.setFiles([file("ok.png"), { name: "broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") }, file("ok2.png")]);
-  await h.expectText(/Добавлено фото: 2 из 3 · не прочиталось: 1/, "two of three, and what did not come");
+  await h.expectText(/Добавлено фото: 2 из 3 · не добавлено: 1/, "two of three, and what did not come");
   await loose(4);
   // the gallery hands over nothing (here: a file it cannot read at all) — said, with «Выбрать по одному»
   const none = await chooser(() => tid("client-files-add").click());

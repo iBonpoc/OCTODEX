@@ -7261,7 +7261,7 @@ export const en: Dict = {
   "c5473.adding": "Adding {i} of {n}",
   "c5473.added": "Photos added: {n}",
   "c5473.addedOf": "Photos added: {n} of {m}",
-  "c5473.unread": "unreadable: {n}",
+  "c5473.unread": "not added: {n}",
   "c5473.over": "over the limit: {n}",
   "c5473.full": "This item already has {n} photos, the limit. Delete one to add another",
   "c5473.failTitle": "Photos weren’t added",

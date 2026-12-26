@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addPicked, batchText, pickLimit, PHOTO_PICK_MAX } from "../src/features/photoPickBatch";
 import { photoSource } from "../src/features/photoPickRoute";
-import { NO_UNDO as undo } from "../src/data/undo";
+import { markUndo, NO_UNDO } from "../src/data/undo";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
@@ -19,6 +19,7 @@ describe("photoSource — what a press on «Фото» opens (#5473)", () => {
 
 describe("addPicked — several photos from the gallery (#5473)", () => {
   const assets = ["a", "b", "c"].map((uri) => ({ uri }));
+  const undo = markUndo(() => true);
   const say = (k: string, v: Record<string, number>) => `${k.slice(6)} ${Object.values(v).join("/")}`;
   it("each goes the one-photo way, in order; one that cannot be read does not stop the rest; every «Вернуть» is kept", async () => {
     const added: string[] = [];
@@ -31,6 +32,13 @@ describe("addPicked — several photos from the gallery (#5473)", () => {
     expect(steps).toEqual(["1/3", "2/3", "3/3"]);
     expect(r).toEqual({ added: 2, unread: 1, over: 0, undos: [undo, undo] });
     expect(batchText(say, r)).toBe("addedOf 2/3 · unread 1");
+  });
+  it("all are made first, then added at once; a place that refuses (null, «nothing to take back») did not add", async () => {
+    const log: string[] = [];
+    const answers = [null, NO_UNDO, undo];
+    const r = await addPicked(assets, 20, async (a) => (log.push(`make ${a.uri}`), { uri: a.uri }), (got) => (log.push(`add ${"uri" in got ? got.uri : ""}`), answers.shift()));
+    expect(log).toEqual(["make a", "make b", "make c", "add a", "add b", "add c"]);
+    expect({ added: r.added, unread: r.unread, undos: r.undos.length }).toEqual({ added: 1, unread: 2, undos: 1 });
   });
   it("over the limit is counted apart; all added or none — said as such", async () => {
     const prep = async (a: { uri: string }) => ({ uri: a.uri });

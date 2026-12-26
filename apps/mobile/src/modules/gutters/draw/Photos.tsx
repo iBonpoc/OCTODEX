@@ -30,7 +30,7 @@ export function MeasurePhotos({ measurementId, elementId, testID, onRemoved, rea
   const add = (uri?: string) => {
     madeHere(uri);
     // #5473: a batch of photos takes this «Вернуть» into its one toast (a single photo says nothing here, as before)
-    return addPhoto(store, { id: Crypto.randomUUID(), measurementId, elementId, uri, at: new Date().toISOString() }) ?? undefined;
+    return addPhoto(store, { id: Crypto.randomUUID(), measurementId, elementId, uri, at: new Date().toISOString() });
   };
   // as a visit's photo (#1431): what happens is said — sent again, or queued without the network (rule 6), with «Отменить»
   const retry = (id: string) => {
