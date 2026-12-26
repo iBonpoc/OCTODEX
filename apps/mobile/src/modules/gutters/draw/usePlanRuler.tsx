@@ -2,7 +2,8 @@
  * «Обвести по фото» — the ruler (#3557, founder 25.12; DS §19а «Снимок сразу на холсте»; the math — canvas/planSide.ts). The canvas's side of
  * it, apart from DrawScreen: does the picture wait for its ruler, its two points under the finger (canvas/aim.ts), the line they made, the window with one question — how long it is
  * (InputWindow + QuickLength over the canvas, the line in sight under it, usePeek) —, the scale put on the picture and the drawing, «Вернуть»
- * on the toast of a correction (rule 5), a scale that came from another phone.
+ * on the toast of a correction (rule 5), a scale that came from another phone. A map's scale bar found on the photo (photoBar.ts) is the same line, its two
+ * points put by the program: the window opens on it, the number and «Готово» are the person's.
  */
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { space } from "@octo/design-tokens";
@@ -14,7 +15,7 @@ import { useToast } from "@/ui/overlays";
 import { aimAt, type Aim } from "../canvas/aim";
 import { fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import type { History } from "../canvas/edit";
-import { mapHistory, oddWidth, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced } from "../canvas/planSide";
+import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced } from "../canvas/planSide";
 import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
 import type { Underlay } from "../canvas/underlay";
@@ -23,6 +24,7 @@ import type { Drawing, DrawnDownspout, DrawnRun, P } from "../geometry";
 import { InputWindow } from "./InputWindow";
 import { RulerEnds } from "./RulerEnds";
 import { QuickLength } from "./LengthBody";
+import { photoBar } from "./photoBar";
 import { usePeek } from "./usePeek";
 
 /** the canvas as this needs it: what is drawn now, and the one way to put a whole drawing with its history (saved at once) */
@@ -45,6 +47,9 @@ export interface RulerCanvas {
 /** the ruler's length in the unit it was entered in, the unit in the app's language: «9 м» as on the map */
 export const rulerLen = (t: (k: DictKey) => string, lengthIn: number, unit: LenUnit) => fmtLen(lengthIn, unit).replace(/ (mm|cm|m)$/, (_x, u: string) => `\u00a0${t(`mod.gutters.attr.unit.${u}` as DictKey)}`);
 
+/** the photos whose scale bar was already offered since the app was opened: «Отмена» there means the points by hand, not the same window again */
+const offered = new Set<string>();
+
 const RULER: Omit<DrawnRun, "a" | "b"> = { id: "ruler", attrs: {} as DrawnRun["attrs"] };
 
 export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, loupe }: { measurementId: string | undefined; plan: Underlay | undefined; /** the photo is on this device: nothing is drawn over one not seen */ seen: boolean; canSave: boolean; fmt: LenFormat; canvas: RulerCanvas; /** what the loupe beside the finger shows */ loupe: LoupeOf }) {
@@ -57,6 +62,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   /** a line just drawn, its length not entered yet (or the ruler's ends moved in the window): kept nowhere — «Отмена» and it is gone */
   const [line, setLine] = useState<{ a: P; b: P } | null>(null);
   const [known, setKnown] = useState<number | null>(null); // the line came with its length: the window has it already
+  const [found, setFound] = useState(false); // the points stand on a scale bar the program found
   /** the points being put: the first one let go, and what is under the finger now */
   const [first, setFirst] = useState<P | null>(null);
   const [aim, setAim] = useState<Aim | null>(null);
@@ -77,7 +83,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const { zoom, refit } = usePeek({
     side: asked && side,
     band: bottom ? { x: pad, y: bottom + pad, w: canvas.size.w - 2 * pad, h: canvas.size.h - kb - bottom - 2 * pad } : null,
-    view: canvas.view, setView: canvas.setView, size: canvas.size, turn: canvas.turn, touched: canvas.touched,
+    view: canvas.view, setView: canvas.setView, size: canvas.size, turn: canvas.turn, touched: canvas.touched, near: found,
   });
   /** the picture and what is traced on it grew `k` times about `at`: the view with them — nothing moves on the screen */
   const zoomBy = (k: number, at: P) => { if (k > 0 && Math.abs(k - 1) > 1e-9) zoom((v) => ({ k: v.k / k, ox: v.ox + (v.k - v.k / k) * at[0], oy: v.oy - (v.k - v.k / k) * at[1] })); };
@@ -153,11 +159,30 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   };
   /** the points say no scale: said while they stand so, the number and the points stay */
   const stop = asked && tooClose(plan, asked) ? { text: t("mod.gutters.plan.ruler.close"), label: t("mod.gutters.plan.ruler.again") } : null;
-  const close = () => { setLine(null); setKnown(null); setFirst(null); setAim(null); setSide(null); setFix(false); setBottom(0); };
-  const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFirst(null); setAim(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
+  const close = () => { setLine(null); setFound(false); setKnown(null); setFirst(null); setAim(null); setSide(null); setFix(false); setBottom(0); };
+  const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFound(false); setFirst(null); setAim(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
   // another picture: its points are not this one's
   const pic = waits ? plan?.photoId : undefined;
   useEffect(() => { setFirst(null); setAim(null); }, [pic]);
+  // the photo is on the canvas and waits: its scale bar, if it has one. A point put meanwhile — the person is ahead, the bar is not offered
+  const { uri } = loupe;
+  const idle = useRef(false);
+  idle.current = waits && seen && !line && !first && !aim && !!canvas.view;
+  useEffect(() => {
+    if (!pic || !seen || !uri || offered.has(pic)) return;
+    let on = true;
+    void photoBar(uri, () => on).then((bar) => {
+      const u = live.current.plan;
+      if (!on || !bar || !idle.current || u?.photoId !== pic) return;
+      const a = photoPoint(u, bar.a), b = photoPoint(u, bar.b);
+      if (!a || !b || tooClose(u, { a, b })) return;
+      offered.add(pic);
+      drew(a, b);
+      setFound(true);
+    });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once a photo
+  }, [pic, seen, uri]);
   /** a finger on a photo that waits: `p` — where it is on the drawing */
   const touch = (phase: "down" | "move" | "up" | "cancel", p: P, held: boolean) => {
     const s = at.current;
@@ -181,7 +206,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
           fmt={unitNow}
           onUnit={setUnit}
           start={waits ? (known ?? undefined) : has?.lengthIn}
-          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt, stop }}
+          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t(found ? "mod.gutters.plan.ruler.found" : "mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt, stop }}
           onLength={enter}
           onDone={close}
           onCancel={close}
@@ -201,8 +226,6 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     /** the points under the finger and let go — what the canvas shows while the photo waits */
     aim: waits && !line ? (aim ?? (first ? { a: first, b: null } : null)) : null,
     touch,
-    /** the ruler's ends and, when it is known, its length — by hand, or found on the picture (`planSide.photoPoint`): the same window asks to confirm it */
-    drew,
     /** the ruler on the canvas pressed */
     press: () => { if (canSave && has) { setLine(null); setSide({ a: has.a, b: has.b }); setFix(true); } },
     /** what the canvas shows: the ruler, or the line whose length is asked */

@@ -1,10 +1,10 @@
 /**
  * A roof as a map's screenshot shows it, for the e2e of «Обвести по фото» (#3557): a grey-brown shingle roof with a ridge, hips and shadows on grass, a
  * drive and trees — so the lines and the picture are judged on what is really there, not on a white sheet. The house: (50, 90)–(190, 200) of 240 × 520.
- * Deterministic (its own noise), no picture of a real house.
+ * Deterministic (its own noise), no picture of a real house. `bar` — a map's scale bar over it, white with a dark rim, a tick at each end: [x0, x1, y].
  */
 const { rgbPng } = require("./planPng.cjs");
-function roofPng(w = 240, h = 520, S = 3) {
+function roofPng(w = 240, h = 520, S = 3, bar = null) {
   const W = w * S, H = h * S, px = Buffer.alloc(W * H * 3);
   const noise = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295 - 0.5; };
   const trees = [[24, 60, 20], [214, 250, 24], [30, 300, 28], [205, 40, 18], [120, 420, 30], [40, 470, 24], [212, 440, 20]];
@@ -25,6 +25,15 @@ function roofPng(w = 240, h = 520, S = 3) {
       if (x > 150 && x < 158 && y > 118 && y < 128) c = [120, 62, 48]; // a chimney
     }
     for (let i = 0; i < 3; i++) px[(Y * W + X) * 3 + i] = Math.max(0, Math.min(255, Math.round(c[i] + n * k + soft * k * 0.6)));
+  }
+  if (bar) {
+    const [x0, x1, y] = bar.map((v) => v * S), T = 8 * S;
+    for (const [rim, v] of [[3, 25], [0, 235]]) {
+      const fill = (l, t, r, b) => { for (let Y = t - rim; Y <= b + rim; Y++) for (let X = l - rim; X <= r + rim; X++) px.fill(v, (Y * W + X) * 3, (Y * W + X) * 3 + 3); };
+      fill(x0 - 1, y - 1, x1 + 1, y + 1);
+      fill(x0 - 1, y - T, x0 + 1, y);
+      fill(x1 - 1, y - T, x1 + 1, y);
+    }
   }
   return rgbPng(W, H, px);
 }

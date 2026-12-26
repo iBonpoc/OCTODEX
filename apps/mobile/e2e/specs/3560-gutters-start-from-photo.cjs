@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0, "no gutter of its own");
   await waitFor(async () => (await row())?.newDefaults?.run?.size === "6", "the size picked before is the measurement's");
   h.expect((await tid("draw-empty").count()) === 0 && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "nothing lies over the photo: no help, no line of its own");
-  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Поставьте первую точку|Например, на краю шкалы карты или ворот гаража", "the one thing to do is said");
+  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Поставьте первую точку|Поставьте две точки на стене, длину которой знаете, и впишите эту длину. Хватит одной стены. Можно и по шкале карты.", "the one thing to do is said");
   for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-photos-open", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
   h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-who").count()) === 1, "back and «⋯» are");
   await h.shot("2-picture");
@@ -74,7 +74,7 @@ exports.run = async (h) => {
   await trace([50, 90], [190, 90]);
   await win();
   h.expect((await tid("quick-length").innerText()).includes("Линейка: какая длина этой линии?"), "the line is asked its length");
-  h.expect((await tid("quick-length-bad").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Проверьте длины на месте", "one note under the fields");
+  h.expect((await tid("quick-length-bad").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Длины будут примерные (≈): проверьте одну стену на месте", "one note under the fields");
   h.expect((await tid("quick-length-apply").innerText()).trim() === "Готово" && (await tid("quick-length-cancel").innerText()).trim() === "Отмена", "«Готово» and «Отмена»");
   h.expect((await p.getByTestId("draw-ruler").count()) === 1, "the line is seen while the window is open");
   h.expect((await tid("draw-hint").count()) === 0, "the step's line is gone: the points are put");

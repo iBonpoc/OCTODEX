@@ -2168,7 +2168,8 @@ function DrawCanvas() {
   const whole = useMemo(() => (size.w > 0 && size.h > 0 ? frameView({ view, touched: touched.current, drawing, settled, fit: (d) => fit(d, size, turnRad) }) : null), [view, size, drawing, settled, fit, turnRad, planU, showPlan, covers]); // eslint-disable-line react-hooks/exhaustive-deps
   const away = !!whole?.away;
   useEffect(() => {
-    if (m && whole && whole.view !== view) setView(whole.view);
+    // (the view became somebody's in this very commit — `usePeek` brought a side near on an untouched canvas: `whole` was counted before that)
+    if (m && whole && whole.view !== view && !(touched.current && view)) setView(whole.view);
   }, [m, whole, view]);
   // the grip (founder 08.11): drag the toolbar, let go — it sticks to the nearest edge
   const grip = (
