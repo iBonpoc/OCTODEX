@@ -245,7 +245,7 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
     <Sheet visible={visible} onClose={onClose} title={t("lead.sec.contact")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={ok ? save : undefined}>
       {named ? (
         <Labeled label={t("lead.name")}>
-          <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} label={t("lead.name")} placeholder={t("lead.name")} icon="user" required />
+          <TextField type="name" value={d.name} onChangeText={(v) => set({ name: v })} placeholder={t("lead.name")} icon="user" required />
         </Labeled>
       ) : null}
       <Labeled label={t("lead.prefersLabel")}>
@@ -274,17 +274,17 @@ export function AddressSheet({ l, focus, visible, onClose }: { l: Lead; focus?: 
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.sec.address")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={save}>
       <Labeled label={t("co.street")}>
-        <TextField type="street" value={d.address} onChangeText={(v) => set({ address: v })} label={t("co.street")} placeholder={t("co.street")} icon="pin" />
+        <TextField type="street" value={d.address} onChangeText={(v) => set({ address: v })} placeholder={t("co.street")} icon="pin" />
       </Labeled>
       <Labeled label={t("co.city")}>
-        <TextField type="city" value={d.city} onChangeText={(v) => set({ city: v })} label="Pasadena" placeholder="Pasadena" />
+        <TextField type="city" value={d.city} onChangeText={(v) => set({ city: v })} placeholder="Pasadena" />
       </Labeled>
       <RowView>
         <Labeled label={t("co.state")}>
           <TextField type="state" value={d.state} onChangeText={(v) => set({ state: v })} placeholder="CA" />
         </Labeled>
         <Labeled label="ZIP">
-          <TextField type="zip" value={d.zip} onChangeText={(v) => set({ zip: v })} label="91103" placeholder="91103" autoFocus={focus === "zip"} testID="lead-address-zip" />
+          <TextField type="zip" value={d.zip} onChangeText={(v) => set({ zip: v })} placeholder="91103" autoFocus={focus === "zip"} testID="lead-address-zip" />
         </Labeled>
       </RowView>
       <Button
@@ -336,7 +336,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
         />
       </Labeled>
       <Labeled label={t("lead.serviceText")}>
-        <TextField type="text" value={d.service} onChangeText={(v) => set({ service: v })} label={t("lead.servicePh")} placeholder={t("lead.servicePh")} />
+        <TextField type="text" value={d.service} onChangeText={(v) => set({ service: v })} placeholder={t("lead.servicePh")} />
       </Labeled>
       {/* #2991 (founder 27.11: «полотна из чипов мне не нравится»; design-review): one row-menu with the label over it, as the
           other fields of the sheet — «В этом месяце ⌄»; «К дате» opens the date field under it */}
@@ -361,7 +361,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
         </View>
       )}
       <Labeled label={t("lead.clientWrote")}>
-        <TextField type="note" value={d.message} onChangeText={(v) => set({ message: v })} label={t("lead.messagePh")} placeholder={t("lead.messagePh")} />
+        <TextField type="note" value={d.message} onChangeText={(v) => set({ message: v })} placeholder={t("lead.messagePh")} />
       </Labeled>
       <Button
         label={t("ue.save")}

@@ -222,27 +222,27 @@ export default function CompanySection() {
       {step === "profile" ? (
         <FieldGroup testID="co-group-profile">
           <Labeled label={t("co.name")}>
-            <TextField type="company" value={draft.name} onChangeText={(v) => set({ name: v })} label="Acme Home Services" placeholder="Acme Home Services" required />
+            <TextField type="company" value={draft.name} onChangeText={(v) => set({ name: v })} placeholder="Acme Home Services" required />
           </Labeled>
           <Labeled label={t("co.legalName")}>
-            <TextField type="company" value={draft.legalName ?? ""} onChangeText={(v) => set({ legalName: v })} label="Acme Home Services LLC" placeholder="Acme Home Services LLC" />
+            <TextField type="company" value={draft.legalName ?? ""} onChangeText={(v) => set({ legalName: v })} placeholder="Acme Home Services LLC" />
           </Labeled>
           <Labeled label={t("co.entity")}>
             <ChoiceChips value={draft.entityType ?? ("" as EntityType)} onChange={(v) => set({ entityType: v })} items={ENTITY.map((e) => ({ key: e, label: t(`co.entity.${e}` as DictKey) }))} />
           </Labeled>
           {store.role === "director" ? (
             <Labeled label={t("co.ein")}>
-              <TextField type="ein" value={draft.ein ?? ""} onChangeText={(v) => set({ ein: v })} label="12-3456789" placeholder="12-3456789" />
+              <TextField type="ein" value={draft.ein ?? ""} onChangeText={(v) => set({ ein: v })} placeholder="12-3456789" />
             </Labeled>
           ) : null}
           <Labeled label={t("co.phone")}>
             <TextField type="phone" value={draft.phone ?? ""} onChangeText={(v) => set({ phone: v })} placeholder="(555) 555-0100" icon="phone" />
           </Labeled>
           <Labeled label={t("co.email")}>
-            <TextField type="email" value={draft.email ?? ""} onChangeText={(v) => set({ email: v })} label="office@company.com" placeholder="office@company.com" icon="mail" />
+            <TextField type="email" value={draft.email ?? ""} onChangeText={(v) => set({ email: v })} placeholder="office@company.com" icon="mail" />
           </Labeled>
           <Labeled label={t("co.website")}>
-            <TextField type="url" value={draft.website ?? ""} onChangeText={(v) => set({ website: v })} label="https://" placeholder="https://" icon="globe" />
+            <TextField type="url" value={draft.website ?? ""} onChangeText={(v) => set({ website: v })} placeholder="https://" icon="globe" />
           </Labeled>
         </FieldGroup>
       ) : null}
@@ -297,7 +297,7 @@ export default function CompanySection() {
           </FieldGroup>
           <FieldGroup testID="co-group-cancel">
             <Labeled label={t("co.cancelEmail")}>
-              <TextField type="email" value={draft.cancelEmail ?? ""} onChangeText={(v) => set({ cancelEmail: v })} label="office@company.com" placeholder="office@company.com" />
+              <TextField type="email" value={draft.cancelEmail ?? ""} onChangeText={(v) => set({ cancelEmail: v })} placeholder="office@company.com" />
             </Labeled>
           </FieldGroup>
         </>

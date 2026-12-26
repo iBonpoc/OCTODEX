@@ -140,10 +140,10 @@ function SourceForm({ value, onDone }: { value: Omit<Source, "id"> & { id?: stri
       {d.kind === "person" ? (
         <>
           <Labeled label={t("co.phone")}>
-            <TextField type="phone" value={d.phone ?? ""} onChangeText={(v) => set({ phone: v })} placeholder="(555) 555-0100" label={t("co.phone")} icon="phone" />
+            <TextField type="phone" value={d.phone ?? ""} onChangeText={(v) => set({ phone: v })} placeholder="(555) 555-0100" icon="phone" />
           </Labeled>
           <Labeled label={t("co.email")}>
-            <TextField type="email" value={d.email ?? ""} onChangeText={(v) => set({ email: v })} placeholder="name@example.com" label={t("co.email")} icon="mail" />
+            <TextField type="email" value={d.email ?? ""} onChangeText={(v) => set({ email: v })} placeholder="name@example.com" icon="mail" />
           </Labeled>
         </>
       ) : null}
