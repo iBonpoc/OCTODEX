@@ -36,7 +36,9 @@ exports.run = async (h) => {
 
   // 1) «Закрыть лид»: its own sheet at once — no «…? Это нельзя отменить» before it
   await h.go(`/lead/${openLead.id}`);
-  await objMore(p, "lead-screen", "lead-act-close", { confirm: false });
+  // #5381: «Закрыть лид» is in the badge's status menu, not in «⋯»
+  await tid("lead-header-status").click();
+  await tid("lead-header-status-close").click();
   await h.sheet().waitFor({ timeout: 5000 });
   h.expect((await count("tpl-confirm-yes")) === 0 && !(await h.sheet().innerText()).includes("Это нельзя отменить"), "close a lead: one question, its own");
   await h.shot("lead-close");

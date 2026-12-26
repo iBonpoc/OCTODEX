@@ -466,6 +466,8 @@ export interface TimelineEntry {
   body?: string;
   actorId?: string;
   pinned?: boolean;
+  /** #5381: the document of the event — its number for the line under the name, its screen for «›» */
+  doc?: { number?: string; href: string };
 }
 /**
  * Everything about the lead in time order (newest first): received, calls / SMS / emails, status changes,
@@ -520,13 +522,14 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
     out.push({ id: n.id, at: n.at, icon: "note", key: n.visibility === "private" ? "tl.notePrivate" : "tl.note", body: n.body, actorId: n.authorId, pinned: n.pinned });
   }
   for (const e of db.estimates.filter((x) => x.leadId === l.id)) {
-    const p = { title: [e.number, e.title].filter(Boolean).join(" · ") };
-    if (e.sentAt) out.push({ id: `es-${e.id}`, at: e.sentAt, icon: "invoice", key: "tl.estSent", params: p });
-    if (e.viewedAt) out.push({ id: `ev-${e.id}`, at: e.viewedAt, icon: "invoice", key: "tl.estViewed", params: p });
-    if (e.approvedAt) out.push({ id: `ea-${e.id}`, at: e.approvedAt, icon: "check", key: isClientSigned(e) ? "tl.estApproved" : "c5332.tlApproved", params: p });
+    // #5381: the name of the event without the estimate's title (it holds the address): the number stands under it
+    const doc = { number: e.number, href: `/estimate/${e.id}` };
+    if (e.sentAt) out.push({ id: `es-${e.id}`, at: e.sentAt, icon: "invoice", key: "tl.estSent", doc });
+    if (e.viewedAt) out.push({ id: `ev-${e.id}`, at: e.viewedAt, icon: "invoice", key: "tl.estViewed", doc });
+    if (e.approvedAt) out.push({ id: `ea-${e.id}`, at: e.approvedAt, icon: "check", key: isClientSigned(e) ? "tl.estApproved" : "c5332.tlApproved", doc });
   }
   for (const v of db.visits.filter((x) => isInspectionOf(db, x, l))) {
-    out.push({ id: `v-${v.id}`, at: v.start, icon: "calendar", key: "tl.visit" });
+    out.push({ id: `v-${v.id}`, at: v.start, icon: "calendar", key: "tl.visit", doc: { href: `/visit/${v.id}` } });
   }
   // a cancelled inspection stays in the feed with its reason (docs/specs/03 §5.2)
   for (const v of (db.cancelledVisits ?? []).filter((x) => isInspectionOf(db, x, l))) {
