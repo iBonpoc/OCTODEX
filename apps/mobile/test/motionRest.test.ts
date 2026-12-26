@@ -22,7 +22,7 @@ describe("reduced motion keeps the dissolve (DS §14.5)", () => {
   it("the menus, the question's ground, the drawer and the input window dissolve in with reduced motion", () => {
     for (const f of ["ui/overlays.tsx", "ui/confirmDialog.tsx", "nav/NavMenu.tsx", "modules/gutters/draw/InputWindow.tsx"]) expect(readFileSync(join(SRC, f), "utf8"), f).toMatch(/= useReducedFadeIn\(/);
   });
-  it("the toast goes out by a dissolve also with reduced motion", () => expect(readFileSync(join(SRC, "ui/overlays.tsx"), "utf8")).toMatch(/testID="toast"\s+exiting=\{dissolveOut\(\)\}/));
+  it("the toast goes out by a dissolve also with reduced motion", () => expect(readFileSync(join(SRC, "ui/overlays.tsx"), "utf8")).toMatch(/function ToastView[\s\S]*?<Animated.View exiting=\{dissolveOut\(\)\}/));
   it("no other fade is switched off by «reduced motion»", () => {
     // ui/surfaces.tsx is another direction's file: listed in #5132, not changed here
     const left = ["ui/surfaces.tsx"];

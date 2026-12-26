@@ -67,7 +67,8 @@ exports.run = async (h) => {
   // С3: a pale row shows its reason up front, and the press says it
   h.expect(/Нужна сеть/.test(await text(act("copy"))), `С3 ${L}: the reason is the pale row's subtitle`);
   await tid(act("copy")).click();
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => /Нужна сеть/.test(e.textContent ?? "")), null, { timeout: 4000 });
+  // #5478: one toast — a plain message waits out the 5 s of «Вернуть» before it comes
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => /Нужна сеть/.test(e.textContent ?? "")), null, { timeout: 12000 });
 
   // С4: the step opens a page of the same sheet; the signature — a separate screen, «›», the sheet closes
   await tid("showcase-action-list-open").click();

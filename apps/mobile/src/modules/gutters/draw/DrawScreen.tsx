@@ -56,7 +56,7 @@ import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
 import { chooseInDefaults, chooseOpen, chosenOf } from "./materialAnswers";
 import { anyOpen, dsOpen, openOf, runOpen } from "../canvas/undecided";
-import { chosenText, openList, openShort, recountedText } from "../openText";
+import { chosenText, openList, openShort, quietAutoUpdate, recountedText } from "../openText";
 import { outletOf } from "./outletPick"; // #535: the outlet the engine counts (the chosen one, else the pipe's)
 import { asksNew } from "./newAsk";
 import { adoptKept, dsFor, hasAny, likeElement, newDefaultsFromJson, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, storedDefaults, workingDefaults, type NewDefaults } from "../canvas/toolDefaults";
@@ -2056,7 +2056,7 @@ function DrawCanvas() {
     const unsure = !!asks && store.role !== "tech" && leadClientMatch(store.db, store.db.leads.find((l) => l.id === asks)!).act === "ask";
     if (row && !unsure && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
       const r = estimateFromDrawing(store, row.m, row.elements);
-      if (r.ok) {
+      if (r.ok && !quietAutoUpdate(r)) {
         const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
         toast.show(recountedText(t, r.recounted) ?? (r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.madeAuto")), r.undo);
       }

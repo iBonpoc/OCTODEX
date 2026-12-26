@@ -264,7 +264,6 @@
 | `motion.actionTimeoutMs` | 10000 |
 | `motion.toastArmMs` | 300 |
 | `motion.tabJumpGuardMs` | 1000 |
-| `motion.toastStack` | 3 |
 | `motion.chartStagger` | 40 |
 | `motion.durBrand` | 1600 |
 | `motion.durBrandQuick` | 600 |
@@ -437,6 +436,8 @@
 | `component.sheetFlickVelocity` | 1 |
 | `component.sheetExpandDrag` | 60 |
 | `component.sheetBodySlop` | 10 |
+| `component.toastSwipeRatio` | 0.35 |
+| `component.toastFlickVelocity` | 0.5 |
 | `component.toastRing` | 2 |
 | `component.backMax` | 220 |
 | `component.crumbMax` | 160 |
