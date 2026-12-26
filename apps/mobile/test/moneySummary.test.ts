@@ -1,6 +1,6 @@
 /** «Деньги» of DS §12.11 (#2350): the four tiles and the invoice's one main step by its state (object-cards «Счёт»). */
 import { afterEach, describe, expect, it } from "vitest";
-import type { DB, Invoice, Job, Payment } from "../src/data/types";
+import type { Activity, DB, Invoice, Job, Payment } from "../src/data/types";
 import { setZone } from "../src/features/zone";
 import { invoiceStep, moneySummary, remindAll } from "../src/features/invoice/moneySummary";
 
@@ -67,7 +67,23 @@ describe("invoiceStep — состояние → главная кнопка", (
 describe("remindAll — «Напомнить всем · N»", () => {
   it("overdue and reachable only, in the order given", () => {
     const xs = [inv("a", 100, 0, "2026-11-11", { customerId: "c1" }), inv("b", 100, 0, "2026-11-12", { customerId: "c2" }), inv("c", 100, 0, "2026-11-30"), inv("d", 100, 100, "2026-11-01")];
-    expect(remindAll(xs, (c) => c === "c1", NOW, LA).map((i) => i.id)).toEqual(["a"]);
-    expect(remindAll(xs, () => true, NOW, LA).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(remindAll({ activities: [] }, xs, (c) => c === "c1", NOW, LA).map((i) => i.id)).toEqual(["a"]);
+    expect(remindAll({ activities: [] }, xs, () => true, NOW, LA).map((i) => i.id)).toEqual(["a", "b"]);
+  });
+  // #5374: a reminder of today (the company's day, LA) keeps the invoice out; of yesterday — it is back
+  const reminded = (invoiceId: string, at: string): Activity => ({ id: `r-${at}`, subjectType: "customer", subjectId: "c1", kind: "call", at, actorId: "m", meta: { invoiceId, reminder: "1" } });
+  const two = [inv("a", 100, 0, "2026-11-11"), inv("b", 100, 0, "2026-11-12")];
+  const ids = (at: string, now: number = NOW) => remindAll({ activities: [reminded("a", at)] }, two, () => true, now, LA).map((i) => i.id);
+  it("reminded today — out until tomorrow; yesterday — back", () => {
+    expect(ids("2026-11-20T16:00:00Z")).toEqual(["b"]);
+    expect(ids("2026-11-19T20:00:00Z")).toEqual(["a", "b"]);
+  });
+  it("the day turns at midnight in LA, not in UTC", () => {
+    // 23:59 of Nov 19 and 00:00 of Nov 20 in LA (UTC−8)
+    expect(ids("2026-11-20T07:59:00Z")).toEqual(["a", "b"]);
+    expect(ids("2026-11-20T08:00:00Z")).toEqual(["b"]);
+    // 23:59 in LA of the same day — already Nov 21 in UTC
+    expect(ids("2026-11-20T16:00:00Z", Date.parse("2026-11-21T07:59:00Z"))).toEqual(["b"]);
+    expect(ids("2026-11-20T16:00:00Z", Date.parse("2026-11-21T08:00:00Z"))).toEqual(["a", "b"]);
   });
 });

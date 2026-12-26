@@ -11,7 +11,7 @@ import type { DB, Invoice } from "@/data/types";
 import { asInvoiceFilter, canSeeInvoiceList, invoiceList, voidedInvoices, type InvoiceFilter, type OwedGroup } from "@/features/moneyLists";
 import { invoiceBalance, moneyIn } from "@/features/invoiceStatus";
 import { invoiceSigns } from "@/features/listSigns";
-import { remindersOf } from "@/features/invoiceRemind";
+import { remindedToday, remindersOf } from "@/features/invoiceRemind";
 import { sumCents } from "@octo/estimating-engine";
 import { daysBetween, dayKeyIn, dueDayKey, getZone } from "@/features/zone";
 import { initialsOf, remindAll, type MoneyTile } from "@/features/invoice/moneySummary";
@@ -78,7 +78,7 @@ export default function Invoices() {
   const shown = (voidedOnly && !searching ? [] : view.groups)
     .filter(({ g }) => !tile || g === tile)
     .map(({ g, items }) => ({ g: g as OwedGroup, items: owedOnly && g === "paid" ? items.filter((i) => i.paidAt && Date.parse(i.paidAt) >= weekAgo) : items, all: owedOnly && g === "paid" }));
-  const late = remindAll(shown.find((x) => x.g === "overdue")?.items ?? [], remind.reachable, now, tz);
+  const late = remindAll(db, shown.find((x) => x.g === "overdue")?.items ?? [], remind.reachable, now, tz);
   // the list is the office's (canSeeInvoiceList: not the tech) — reminders are theirs (S20)
   const canRemind = true;
   const live = shown.map(({ g, items, all }) => ({
@@ -132,7 +132,9 @@ export default function Invoices() {
     // #4639: one mark in a row — no icon by the sum, the state is said once, in line 3 (it was red twice, and VoiceOver said it twice); #4589 (DS §3.1 п.10): as its icon and the coloured word —
     // «⊗ Просрочен 12 дн», «△ Срок сегодня», «ⓘ Срок 3 дн», «✓ Оплачен пт, 20 нояб.» (it was grey words, the audit v5 «статус без значка»)
     const state: { status: StatusName; label: string } | undefined = owes > 0 && sign ? { status: sign.tone, label: t(sign.key, sign.params) } : when ? { status: owes > 0 ? "info" : "ok", label: when } : undefined;
-    const sub = [partOf, late && remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined].filter(Boolean).join(" · ");
+    // #5374: today's reminder is said as such — «Напомнить всем» leaves it out until tomorrow
+    const reminded = late ? (remindedToday(db, i.id, now, tz) ? t("home5124.remindedToday") : remindersOf(db, i.id).length ? tn("lst.reminded", remindersOf(db, i.id).length) : undefined) : undefined;
+    const sub = [partOf, reminded].filter(Boolean).join(" · ");
     return {
       key: i.id,
       testID: `invoice-row-${i.id}`,

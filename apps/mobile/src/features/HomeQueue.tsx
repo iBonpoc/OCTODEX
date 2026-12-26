@@ -14,11 +14,9 @@ import { attentionHref, type AttentionItem } from "./attention";
 import { remindHref } from "./attentionRemind";
 import { useAttentionVerbs, useEnRoute } from "./AttentionCards";
 import { subjectOf, withoutName } from "./attentionPeople";
-import { remindersOf } from "./invoiceRemind";
+import { remindedToday } from "./invoiceRemind";
 import { isAssigned } from "./schedule";
 import { waitParams } from "./shortTime";
-import { dayKeyIn } from "./zone";
-import { todayKey } from "./calendar";
 import type { DictKey } from "@/i18n";
 
 const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
@@ -81,7 +79,7 @@ export function useHomeQueue(items: AttentionItem[]) {
     else if (visit && isAssigned(visit, db.me)) step = undefined;
     else if (it.kind === "estimate" || it.kind === "overdue") {
       // #5126: the same send window as on «Все» (`remindHref`); nothing to send — «Открыть». A reminder of today: said, no second one
-      const sent = it.kind === "overdue" && remindersOf(db, it.refId).some((a) => dayKeyIn(a.at) === todayKey());
+      const sent = it.kind === "overdue" && remindedToday(db, it.refId);
       const href = remindHref(db, role, it);
       if (sent) note = t("home5124.remindedToday");
       else if (href) step = { label: t("triage.remind"), onPress: () => router.push(href as Href) };

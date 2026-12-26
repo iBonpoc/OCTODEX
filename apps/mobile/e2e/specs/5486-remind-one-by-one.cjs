@@ -5,7 +5,7 @@
  * - SMS opened → «Отправили?»; «Нет» records nothing and returns; «Да» records and goes on; «Пропустить» — no record;
  * - «✕» keeps what was confirmed; after the last one the sheet closes and the toast names the count;
  * - «Звонок · Письмо · SMS» stand in one row, one height; a client with only an email has «Письмо» alone, with only a phone —
- *   «Звонок» and «SMS»; the dialer opens → «Дозвонились?» (one that did not open — unit test/dial.test.ts); «Нет» records nothing, «Да» — a `call` in the client's feed.
+ *   «Звонок» and «SMS»; a confirmed one leaves the count until tomorrow and its row says «Напомнили сегодня»; the dialer opens → «Дозвонились?» (one that did not open — unit test/dial.test.ts); «Нет» records nothing, «Да» — a `call` in the client's feed.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -46,7 +46,8 @@ exports.run = async (h) => {
   const gone = (id) => p.getByTestId(id).locator("visible=true").first().waitFor({ state: "detached", timeout: 8000 });
   const openWindows = (mode) => p.evaluate((m) => { window.__opened = window.__opened ?? []; window.open = (u) => { if (m === "fail") throw new Error("blocked"); window.__opened.push(String(u)); return null; }; }, mode);
   const windows = () => p.evaluate(() => window.__opened);
-  const start = () => vis("invoice-list-group-overdue").getByText("Напомнить всем · 2").click();
+  const start = (n = 2) => vis("invoice-list-group-overdue").getByText(`Напомнить всем · ${n}`).click();
+  const row = (id) => vis(`invoice-row-${id}`).innerText();
   const sheet = () => h.sheet();
 
   await openWindows("ok");
@@ -112,11 +113,21 @@ exports.run = async (h) => {
   await vis("sheet-close").click();
   await gone("remind-queue-pick");
   h.expect((await recorded()) === 1, "«✕» keeps what was confirmed only");
+  // #5374: reminded today — out of the count, the row says so
+  await p.waitForFunction(() => document.body.innerText.includes("Напомнить всем · 1"), null, { timeout: 8000 });
+  h.expect((await row(a.id)).includes("Напомнили сегодня"), `the reminded row: ${await row(a.id)}`);
+  h.expect(!(await row(b.id)).includes("Напомнили"), "the other one is not reminded");
+  await h.shot("after");
 
-  // again: skip the first, confirm the second by email — the toast counts what was confirmed
-  await start();
+  // the rest: skipping records nothing and leaves the count
+  await start(1);
   await vis("remind-queue-skip").click();
-  await p.waitForFunction(() => document.body.innerText.includes("Напоминание 2 из 2"), null, { timeout: 8000 });
+  await gone("remind-queue-pick");
+  h.expect((await recorded()) === 1, "skipping records nothing");
+
+  // by email — the toast counts what was confirmed; all reminded — no action on the group
+  await start(1);
+  h.expect((await vis("remind-queue-who").innerText()).includes(b.number), "only the one not reminded today");
   await vis("remind-queue-email").click();
   await vis("remind-queue-yes").click();
   await gone("remind-queue-ask");
@@ -126,14 +137,7 @@ exports.run = async (h) => {
   h.expect(/^mailto:/.test(mail), `mail opened: ${mail?.slice(0, 80)}`);
   const last = (await reminders()).filter((x) => x.meta.invoiceId === b.id);
   h.expect(last.length === 1 && last[0].kind === "email", "recorded as email");
-
-  // all skipped — no toast, the sheet closes
-  await start();
-  await vis("remind-queue-skip").click();
-  await p.waitForFunction(() => document.body.innerText.includes("Напоминание 2 из 2"), null, { timeout: 8000 });
-  await vis("remind-queue-skip").click();
-  await gone("remind-queue-pick");
-  h.expect((await recorded()) === 2, "skipping records nothing");
+  h.expect((await p.getByText(/Напомнить всем/).count()) === 0, "all reminded — no «Напомнить всем»");
 
   // only a phone: «Звонок» and «SMS»; «Да» after the call — a `call` reminder of this invoice in the client's feed
   const phoneOnly = await p.evaluate((id) => {
@@ -141,6 +145,8 @@ exports.run = async (h) => {
     const c = raw.db.customers.find((x) => x.id === raw.db.invoices.find((i) => i.id === id).customerId);
     c.email = "";
     for (const person of c.people ?? []) person.emails = [];
+    // the next day: the reminders are yesterday's, both count again
+    for (const x of raw.db.activities) if (x.meta?.reminder === "1") x.at = new Date(Date.parse(x.at) - 86_400_000).toISOString();
     return raw;
   }, a.id);
   await h.seed("octo.db.v5", phoneOnly);
