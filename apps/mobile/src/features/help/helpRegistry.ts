@@ -73,6 +73,9 @@ export const HELP = {
   leadNew: { body: "c5280.leadNew", to: { href: "/company/intake", label: "helpscr.to.intake" } },
   clientEdit: { body: "c5280.clientEdit", tech: "c5280.tech.clientEdit", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   jobNew: { body: "c5280.jobNew", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  // #5318: a job's materials and its supplier order
+  jobMaterials: { body: "stock90.help", to: { href: "/purchase-orders", label: "stock90.toOrders" } },
+  purchaseOrder: { body: "stock90.helpOrder", tech: "stock90.helpOrderTech", to: { href: "/suppliers", label: "stock90.toSuppliers" } },
   jobSchedule: { body: "c5280.jobSchedule", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
   estimateTemplates: { body: "c5280.estimateTemplates", tech: "c5280.tech.estimateTemplates", to: { href: "/catalog", label: "helpscr.to.catalog" } },
   changeOrder: { body: "c5280.changeOrder", tech: "c5280.tech.changeOrder", to: { href: "/jobs", label: "helpscr.to.jobs" } },
@@ -158,6 +161,8 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "client/edit.tsx": { ids: ["clientEdit"] },
   "job/new.tsx": { ids: ["jobNew"] },
   "job/schedule.tsx": { ids: ["jobSchedule"] },
+  "job/plan.tsx": { ids: ["jobMaterials"] },
+  "purchase-order/[id].tsx": { ids: ["purchaseOrder"] },
   "estimate/templates.tsx": { ids: ["estimateTemplates"] },
   "change-order/[id].tsx": { ids: ["changeOrder"] },
   "expense/new.tsx": { ids: ["expenseNew"] },
@@ -220,7 +225,6 @@ export const HELP_TODO: readonly string[] = [
   "f/[token].tsx",
   "legal/[doc].tsx",
   "p/[token].tsx",
-  "purchase-order/[id].tsx",
   "settings/design-system/[section].tsx",
   "settings/design-system/index.tsx",
 ];

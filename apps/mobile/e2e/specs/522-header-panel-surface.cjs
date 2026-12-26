@@ -58,7 +58,8 @@ exports.run = async (h) => {
 
   await h.go("/lead/l1");
   await p.getByTestId("lead-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
-  await openFolded();
+  // #5381: the lead's «Обзор» is short now (no «Последние события») — nothing to scroll: «⌄» of the header itself
+  await p.getByTestId("lead-header-toggle").locator("visible=true").first().click(); // i18n-old: ok
   await checkSheet("lead-header-details", "the lead's sheet", "lead-sheet");
 
   // a Gutters measurement whose estimate an older engine counted differently (as 293): its «⌄» is the panel under the folded row

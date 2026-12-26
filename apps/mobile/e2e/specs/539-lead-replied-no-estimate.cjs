@@ -18,16 +18,21 @@ exports.run = async (h) => {
   h.expect((await tid("lead-screen-actions").getByTestId("lead-answered").count()) === 0, "«Ответил» is not in the icon row");
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("lead-answered").waitFor({ timeout: 3000 });
-  // #4102 п.4: «Закрыть лид» — the last item, after the line (as «Отменить работу», DS Б4)
+  // #5381 (rule 34): «Закрыть лид» is not said in «⋯» — it is the last, after the line, in the badge's menu
+  h.expect((await p.getByTestId("lead-act-close").count()) === 0, "no «Закрыть лид» in «⋯»");
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-answered"));
+  await tid("lead-header-status").click();
+  await tid("lead-header-status-close").waitFor({ timeout: 3000 });
   const close = await p.evaluate(() => {
     const list = [...document.querySelectorAll('[data-testid="menu-items"]')].find((e) => e.offsetParent !== null);
     const all = list ? [...list.querySelectorAll("[data-testid]")].filter((e) => e.offsetParent !== null) : [];
-    const ids = all.map((e) => e.getAttribute("data-testid"));
-    const at = ids.indexOf("lead-act-close");
-    const items = ids.filter((x) => x !== "menu-divider");
-    return { last: at >= 0 && items[items.length - 1] === "lead-act-close", line: at > 0 && ids[at - 1] === "menu-divider" };
+    const ids = all.map((e) => e.getAttribute("data-testid")).filter((x) => !x.endsWith("-next"));
+    const at = ids.indexOf("lead-header-status-close");
+    return { last: at >= 0 && at === ids.length - 1, line: at > 0 && ids[at - 1] === "menu-divider" };
   });
   h.expect(close.last && close.line, `«Закрыть лид» is last and after the line (${JSON.stringify(close)})`);
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-header-status-close"));
+  await tid("lead-screen-more").getByRole("button").first().click();
   await tid("lead-answered").click();
   await p.waitForFunction(([k]) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.leads?.find((x) => x.id === "l1")?.status === "replied", [DB_KEY], { timeout: 5000 });
   h.expect((await lead())?.status === "replied", "«Ответил» → the lead is replied");

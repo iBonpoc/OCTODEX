@@ -89,13 +89,13 @@ exports.run = async (h) => {
   await escOnPage(p);
   await p.waitForTimeout(600);
   h.expect(p.url().includes(`/client/${owner}`), `Esc job → client (${p.url()})`);
-  // the status at the chip opens the one StatusPicker (DS §9 А10, spec 56 wave 4): Esc closes it and stays on the client
+  // the status opens its menu (#5381, spec 5471): Esc closes it and stays on the client
   const status = p.getByTestId("client-header-status").locator("visible=true").first();
   if (await status.count()) {
     await status.click();
     const picker = p.locator('[aria-modal="true"]').last();
     await picker.waitFor({ timeout: 5000 });
-    h.expect((await picker.getByRole("radio").count()) > 0, "status picker open");
+    h.expect((await picker.getByTestId("client-header-status-archived").count()) > 0, "status menu open");
     await pressEscUntilClosed(p, picker);
     h.expect(p.url().includes(`/client/${owner}`), `…and stayed on the client (${p.url()})`);
   } else {

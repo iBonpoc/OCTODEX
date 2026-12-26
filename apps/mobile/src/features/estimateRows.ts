@@ -4,7 +4,7 @@
  */
 import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
+import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -55,12 +55,14 @@ export function clearLine(old: CustomLine): CustomLine {
   return out;
 }
 
-/** «Дублировать»: the copy stands right after the line, with its own id and without a catalog/module mark of the original's `source` */
+/** «Дублировать»: the copy stands right after the line, with its own id and without a catalog/module mark of the original's `source`.
+ *  #5314: a copy of a line nobody has priced (not chosen yet, «нет цены») is not priced either — it keeps the core's «нет цены», so it is
+ *  never sent at $0 (the module answers the line it wrote, not its copy: the person prices the copy or takes it out) */
 export function duplicateLine(lines: CustomLine[], id: string, newId: () => string = uid): { lines: CustomLine[]; copyId: string } | null {
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0) return null;
   const { source: _source, ...rest } = lines[i]!;
-  const copy: CustomLine = { ...rest, id: newId() };
+  const copy: CustomLine = { ...rest, id: newId(), ...(unpricedLine(lines[i]!) ? { source: noPriceMark() } : {}) };
   return { lines: [...lines.slice(0, i + 1), copy, ...lines.slice(i + 1)], copyId: copy.id };
 }
 
@@ -85,7 +87,7 @@ export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPri
 }
 
 /** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */
-export const noPrice = (l: Pick<CustomLine, "unitPriceCents" | "clientVisible">): boolean => l.unitPriceCents === 0 && l.clientVisible !== false;
+export const noPrice = (l: Pick<CustomLine, "unitPriceCents" | "clientVisible"> & { source?: unknown }): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l); // #5314: one that waits for a choice says «Не выбрано»
 
 /**
  * «расход $280.00» of a hidden line (DS §8.3, spec §11.2.3): what the line costs the company — only for who sees costs and

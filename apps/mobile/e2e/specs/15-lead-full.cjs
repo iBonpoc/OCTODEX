@@ -122,7 +122,7 @@ exports.run = async (h) => {
 
   // declined (we decided) with a reason, then back to work
   await tid("lead-header-status").click();
-  await h.sheet().getByRole("button", { name: "Закрыть лид" }).click(); await p.waitForTimeout(300);
+  await tid("lead-header-status-close").click(); await p.waitForTimeout(300);
   await h.sheet().getByText("Отклонён", { exact: true }).click();
   await h.sheet().getByRole("radio", { name: "Невыгодно" }).click();
   await h.sheet().getByRole("button", { name: "Отклонить лид" }).click();

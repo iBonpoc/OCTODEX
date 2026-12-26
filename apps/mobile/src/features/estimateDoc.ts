@@ -392,15 +392,34 @@ export function storedDoc(doc: EstimateDoc): EstimateDoc {
 const isSource = (v: unknown): v is LineSource =>
   !!v && typeof v === "object" && !Array.isArray(v) && typeof (v as LineSource).module === "string" && typeof (v as LineSource).key === "string";
 
+/** #5314: the line's price waits for a choice the client has not made (`source.open`, written by a module): it is never sent, whatever price
+ *  stands in it — one typed by hand too. A line no longer in the measurement waits for nothing. */
+export function lineOpen(l: { source?: unknown }): boolean {
+  const s = l.source as { open?: unknown; gone?: unknown } | undefined;
+  return !!s && !s.gone && Array.isArray(s.open) && s.open.length > 0;
+}
+/** the estimate has such a line (any option, quantity 0 aside) and is not signed: its sum is not known — «Сумма не посчитана» everywhere it is said */
+export const unsummed = (e: Pick<Estimate, "status" | "doc">): boolean =>
+  e.status !== "approved" && e.status !== "awaiting_countersign" && !!e.doc?.options?.some((o) => activeLines(o.lines).some((l) => !zeroQty(l) && lineOpen(l)));
+
+/** #5314: «нет цены» of a line that is no module's (let go of its measurement, made from a template, a copy of a line that waits): the core's
+ *  own mark — the line is never sent at $0, a price typed into it opens it */
+export const noPriceMark = (): CustomLine["source"] => ({ detached: true, noPrice: true }) as unknown as CustomLine["source"];
+/** a line nobody has priced, by its mark: not chosen yet, or «нет цены» */
+export const unpricedLine = (l: CustomLine): boolean => lineMarks(l).some((m) => m === "open" || m === "noPrice");
+
 /** The marks of a line on the company's estimate screen (C4): from a module; no price yet; a test price still there;
  *  no longer in the module's data. The same words the check before sending uses (C5). */
-export type LineMark = "module" | "noPrice" | "testPrice" | "gone";
+export type LineMark = "module" | "open" | "noPrice" | "testPrice" | "gone";
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;
-  if (!isSource(s)) return [];
+  // #5314: a line let go of its measurement with no price (`detachDoc`) — no module's any more, still never sent as $0
+  if (!isSource(s)) return (s as { detached?: unknown } | undefined)?.detached === true && l.unitPriceCents === 0 ? ["noPrice"] : [];
   const out: LineMark[] = ["module"];
   if (s.gone) out.push("gone");
-  if (s.noPrice && l.unitPriceCents === 0) out.push("noPrice");
+  // #5314: not chosen says why there is no price — never both
+  if (lineOpen(l)) out.push("open");
+  else if (s.noPrice && l.unitPriceCents === 0) out.push("noPrice");
   // a $0 TEST price is both: the card says what the check before sending will (review C4 №2)
   if (s.testPrice && l.unitPriceCents === s.priceCents) out.push("testPrice");
   return out;
@@ -411,15 +430,15 @@ export function lineMarks(l: CustomLine): LineMark[] {
  * have no price, a test price, or are no longer in the module's data. Reads only the core flags (lineMarks) — the core
  * never asks a module. A line with quantity 0 never reaches the client, so it never stops a send.
  */
-export type SendIssueKind = "noPrice" | "testPrice" | "gone";
-export const SEND_ISSUE_KINDS: SendIssueKind[] = ["noPrice", "testPrice", "gone"];
+export type SendIssueKind = "open" | "noPrice" | "testPrice" | "gone";
+export const SEND_ISSUE_KINDS: SendIssueKind[] = ["open", "noPrice", "testPrice", "gone"];
 export type SendIssueLine = { lineId: string; optionId: string; name: string };
 export type SendIssues = Record<SendIssueKind, SendIssueLine[]>;
 /** `firstSend` (#1873): a sample catalog price is reminded about once — before the estimate first goes to the client (a
  *  draft); a sent estimate sent again, or its PDF, says nothing about it. */
 export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean } = {}): SendIssues {
   const samples = opts.firstSend !== false;
-  const out: SendIssues = { noPrice: [], testPrice: [], gone: [] };
+  const out: SendIssues = { open: [], noPrice: [], testPrice: [], gone: [] };
   for (const o of doc.options)
     for (const l of activeLines(o.lines)) {
       if (zeroQty(l)) continue;
@@ -428,6 +447,8 @@ export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean } = {})
     }
   return out;
 }
+/** «Всё равно» (the send, the signing on site, the PDF): never past a price nobody has set or one that waits for a choice (#5314) */
+export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.open.length === 0;
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**
@@ -540,13 +561,14 @@ export const isUniversal = (e: Estimate): e is Estimate & { doc: EstimateDoc } =
  * not signed, several options → «from» the cheapest option; otherwise → the estimate total. Money through the engine.
  * Another person's deal of a salesman (moneyHidden) — 0: no sum of it counts anywhere.
  */
-export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden" | "pricesHidden">>): { cents: number; from: boolean; option?: string } {
+export function estimateListAmount(e: Pick<Estimate, "status" | "doc" | "approval" | "totalCents"> & Partial<Pick<Estimate, "moneyHidden" | "pricesHidden">>): { cents: number; from: boolean; option?: string; /** #5314: no sum yet — not in any total, the list says so in words */ unsummed?: true } {
   // #4986 PR-3: another person's deal of a salesman — its sums are not real here: nothing in any total (the list shows «—»)
   // (#5146: the same with one that came without prices)
   if (e.moneyHidden || e.pricesHidden) return { cents: 0, from: false };
   if ((e.status === "awaiting_countersign" || e.status === "approved") && e.approval) {
     return { cents: e.approval.totalCents, from: false, option: e.doc?.options.find((o) => o.id === e.approval!.optionId)?.name };
   }
+  if (unsummed(e)) return { cents: 0, from: false, unsummed: true };
   if (e.doc && e.doc.options.length > 1) {
     return { cents: Math.min(...e.doc.options.map((o) => optionTotals(e.doc!, o).total)), from: true };
   }

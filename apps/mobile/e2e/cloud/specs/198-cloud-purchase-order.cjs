@@ -3,6 +3,7 @@
  * PO-…, a draft (t26); the supplier and a line from the price list → «Отправить» → sent, revision 1, the supplier's
  * snapshot; «Отметить получение» → public.po_receive → received; the expected cost only in the side table.
  * #5257: the answer to «sent» is lost on its way (the server has it) — the order goes again, the marking is still written.
+ * #5318: more of one line came than was ordered — the server takes the whole marking, the right lines of it too.
  * The supplier and the item are put in through the API (test prices); everything else through the app.
  */
 const { signIn, waitRows } = require("../signIn.cjs");
@@ -23,6 +24,10 @@ exports.run = async (h, { seed, admin }) => {
     });
     if (!r.ok) throw new Error(`${table}: ${r.status} ${await r.text()}`);
     return (await r.json())[0];
+  };
+  const patch = async (table, id, row) => {
+    const r = await fetch(`${seed.url}/rest/v1/${table}?id=eq.${id}`, { method: "PATCH", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(row) });
+    if (!r.ok) throw new Error(`${table}: ${r.status} ${await r.text()}`);
   };
   const sup = await post("suppliers", { company_id: a1.companyId, name: `${tag} Supply`, phone: "555-0198" });
   const item = await post("catalog_items", { company_id: a1.companyId, kind: "material", name: `${tag} bracket (test)`, unit: "ea", unit_price_cents: 0, supplier_id: sup.id, purchase_unit: "box", pack_size: 50 });
@@ -78,4 +83,21 @@ exports.run = async (h, { seed, admin }) => {
   h.expect(Number(ver.row_version) === 4 && ver.revision === 1, `the repeat did not move the version (${JSON.stringify(ver)})`);
   await p.unroute(orders);
   await h.shot("received");
+
+  // #5318: three lines, the first came with one more than ordered: all three are written, the order is received
+  const po = await post("purchase_orders", { company_id: a1.companyId, supplier_id: sup.id, status: "draft", fulfillment: "delivery" });
+  const lines = [];
+  for (const [i, qty] of [[0, 2], [1, 3], [2, 4]]) lines.push(await post("purchase_order_lines", { company_id: a1.companyId, po_id: po.id, position: i, name: `${tag} part ${i} (test)`, qty, unit: "ea" }));
+  await patch("purchase_orders", po.id, { status: "sent", revision: 1, sent_at: new Date().toISOString() });
+  await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.cloud.v1.")).forEach((k) => localStorage.removeItem(k)));
+  await h.go(`/purchase-order/${po.id}`);
+  await tap("po-receive");
+  for (const [i, n] of [[0, "3"], [1, "3"], [2, "4"]]) await p.getByTestId(`po-recv-${i}`).locator("visible=true").first().locator("input").first().fill(n);
+  await tap("po-recv-save", h.sheet());
+  await p.getByTestId("po-recv-over-ok").locator("visible=true").first().click();
+  await waitRows(admin, `purchase_orders?select=status&id=eq.${po.id}`, (r) => r[0]?.status === "received", "the order with more than ordered is received");
+  const came = await admin(`purchase_order_lines?select=received_qty&po_id=eq.${po.id}&order=position`);
+  h.expect(came.map((l) => Number(l.received_qty)).join() === "3,3,4", `what came of every line (${JSON.stringify(came)})`);
+  h.expect(!(await p.getByText("Не сохранено", { exact: false }).locator("visible=true").count()), "nothing is refused");
+  await h.shot("received-more");
 };

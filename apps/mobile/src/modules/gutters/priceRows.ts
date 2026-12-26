@@ -6,6 +6,7 @@
  */
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { DB } from "@/data/types";
+import { openInPart } from "./canvas/undecided";
 import { fromElements } from "./canvas/model";
 import { gutterData } from "./data";
 import { toMeasurement } from "./geometry";
@@ -16,6 +17,7 @@ import { readRules, toRulesOverride } from "./settings";
 export function rowsOfParts(parts: readonly PartQty[], into: Map<string, PriceRow> = new Map()): PriceRow[] {
   for (const p of parts) {
     if (p.kind === "labor" || p.use === "purchase") continue;
+    if (openInPart(p).length) continue; // #5314: nothing to price until it is chosen
     const key = matchKey(p);
     if (!into.has(key)) into.set(key, { key, part: p });
   }

@@ -12,6 +12,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { baseRef } from "./gitBase";
 
 const APP = join(__dirname, "..");
 const DS = join(APP, "../../design/gorix-ds/GORIX-DS.md");
@@ -152,12 +153,14 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
     expect(bad).toEqual([]);
   });
 
-  it("the debt never gains a line against origin/main (a swap of one for another is an exception too)", () => {
+  it("the debt never gains a line against the base (a swap of one for another is an exception too)", () => {
+    const ref = baseRef(APP); // CI has no origin/main: the PR's base (#5402)
+    if (!ref) return; // not a PR and no history: DEBT_MAX holds
     let base: { debt: Counts };
     try {
-      base = JSON.parse(execFileSync("git", ["show", "origin/main:apps/mobile/test/dsExceptions.json"], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+      base = JSON.parse(execFileSync("git", ["show", `${ref}:apps/mobile/test/dsExceptions.json`], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
     } catch {
-      return; // no origin/main here, or the file is new: DEBT_MAX holds
+      return; // the file is new: DEBT_MAX holds
     }
     const grown = Object.entries(debt).flatMap(([list, keys]) => Object.entries(keys).filter(([key, n]) => n > (base.debt[list]?.[key] ?? 0)).map(([key]) => `${list} «${key}»`));
     expect(grown).toEqual([]);

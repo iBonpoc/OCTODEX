@@ -12148,7 +12148,7 @@ select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":
 select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":2}]') = 'partially_received',
   'T157 the same call again changes nothing (the quantity as it is, not added)');
 select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b2","received":-1}]')$q$, 'T157 a negative quantity');
-select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b2","received":2}]')$q$, 'T157 more than ordered');
+-- more than ordered is taken since 20261226450000 (T814)
 select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[]')$q$, 'T157 an empty list');
 select tst.fails_like($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]', 1)$q$, '%changed meanwhile%',
   'T157 a stale row_version (the order changed meanwhile) — a clear refusal');
@@ -12186,6 +12186,21 @@ select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":
 select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":2},{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]') = 'received',
   'T157 …and received again');
 \echo 'T157 po_receive ok'
+
+-- ---------------------------------------------------------------- T814: more than ordered came (#5318, 20261226450000)
+select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":3.5},{"id":"51550000-0000-4000-8000-0000000000b2","received":0}]') = 'partially_received',
+  'T814 one line with more than ordered, the other nothing: taken, partially received');
+select tst.ok(public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":3.5},{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]') = 'received',
+  'T814 an excess and a right line in one marking: both written, received');
+select tst.ok((select array_agg(received_qty order by id) = array[3.5, 1]::numeric[] from public.purchase_order_lines
+   where id in ('51550000-0000-4000-8000-0000000000b1', '51550000-0000-4000-8000-0000000000b2')), 'T814 …as they came');
+select tst.fails_like($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":1000000.001}]')$q$, '%at most 1000000%', 'T814 a bound: not any number');
+select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":"NaN"}]')$q$, 'T814 NaN is not a quantity');
+:as_owner_b
+select tst.fails($q$select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":3}]')$q$, 'T814 another company receives nothing of it');
+:as_owner_a
+select public.po_receive('51550000-0000-4000-8000-000000000001', '[{"id":"51550000-0000-4000-8000-0000000000b1","received":2},{"id":"51550000-0000-4000-8000-0000000000b2","received":1}]');
+\echo 'T814 more than ordered ok'
 
 -- ---------------------------------------------------------------- T158: costs of the lines — only who sees costs
 :as_super
@@ -30353,6 +30368,137 @@ select tst.ok(not has_table_privilege('anon', 'app.esign_consents', 'select') an
 select tst.fails_like($q$update app.esign_consents set body = 'x'$q$, '%append-only%', 'T804 the words of a version are never changed');
 rollback;
 \echo 'T804 which E-SIGN consent the client saw ok'
+-- ---------------------------------------------------------------- T808: the answer about the earlier orders of a material, the item's unit in an order's line (spec 90 §4.1, #5318 PR 90-3)
+-- the office answers, an older phone's save keeps the answer, a record taken out keeps none, half an answer / NaN / a basis that is not one are
+-- refused; the tech reads; a subcontractor, one switched off, another company — nothing; a company that is not paid writes nothing.
+begin;
+select tst.co_fix('808', false, 100000);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values (tst.co_id('808', 'c1'), tst.co_id('808', '01'), 'material', 'T808 coil', 'ft', 0);
+create function tst.t808_new(p_qty numeric, p_basis text, p_gone timestamptz default null) returns void language sql as $$
+  insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen, deleted_at, ordered_qty, ordered_basis)
+  values (tst.co_id('808', '01'), tst.co_id('808', '31'), tst.co_id('808', 'c1'), '', '', 0, false, 10, p_gone, p_qty, p_basis)
+  on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set
+    own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at,
+    ordered_qty = excluded.ordered_qty, ordered_basis = excluded.ordered_basis;
+$$;
+-- an older phone: its save names no answer
+create function tst.t808_old(p_own numeric, p_gone timestamptz default null) returns void language sql as $$
+  insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, own_qty, skipped, need_seen, deleted_at)
+  values (tst.co_id('808', '01'), tst.co_id('808', '31'), tst.co_id('808', 'c1'), '', '', p_own, false, 10, p_gone)
+  on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set own_qty = excluded.own_qty, skipped = excluded.skipped, need_seen = excluded.need_seen, deleted_at = excluded.deleted_at;
+$$;
+create function tst.t808_b(p_n int default 1) returns text language sql as $$ select string_agg(gen_random_uuid() || ':2.5', ',') from generate_series(1, p_n) $$;
+grant execute on function tst.t808_new(numeric, text, timestamptz), tst.t808_old(numeric, timestamptz), tst.t808_b(int) to authenticated;
+select tst.co_as('808', '12'); set role authenticated;
+select tst.t808_new(4, tst.co_id('808', '71') || ':2');
+select tst.t808_new(4, tst.co_id('808', '71') || ':2');
+select tst.ok((select count(*) = 1 and bool_and(ordered_qty = 4 and ordered_basis = tst.co_id('808', '71') || ':2' and own_qty = 0 and deleted_at is null) from public.job_materials), 'T808 the answer, twice: one live row');
+select tst.t808_old(3);
+select tst.ok((select own_qty = 3 and ordered_qty = 4 and ordered_basis is not null from public.job_materials), 'T808 an older phone''s decision keeps the answer');
+-- taken out, by an older phone or by one that still names the answer: none is left, and none comes back with the row
+select tst.t808_old(0, now());
+select tst.ok((select deleted_at is not null and ordered_qty is null and ordered_basis is null from public.job_materials), 'T808 a record taken out keeps no answer');
+select tst.t808_old(3);
+select tst.ok((select deleted_at is null and own_qty = 3 and ordered_qty is null and ordered_basis is null from public.job_materials), 'T808 …and raised again it is not answered');
+select tst.t808_new(4, tst.t808_b(), now());
+select tst.ok((select deleted_at is not null and ordered_qty is null and ordered_basis is null from public.job_materials), 'T808 …also when the save names one');
+select tst.t808_new(0, tst.t808_b(150));
+select tst.ok((select ordered_qty = 0 and length(ordered_basis) > 5000 from public.job_materials), 'T808 «do not count», 150 lines');
+select tst.fails_like($q$select tst.t808_new(1, tst.t808_b(201))$q$, '%job_materials_ordered_basis_check%', 'T808 the longest basis');
+select tst.fails_like(format('select tst.t808_new(1, %L)', b), '%job_materials_ordered_basis_check%', 'T808 not a basis: ' || b)
+  from (values (''), ('x'), ('00000000-0000-4000-8000-000000000001'), ('00000000-0000-4000-8000-000000000001:'), ('00000000-0000-4000-8000-000000000001:-1'), ('00000000-0000-4000-8000-000000000001:1,')) v(b);
+select tst.fails_like($q$select tst.t808_new('NaN', tst.t808_b())$q$, '%job_materials_ordered_qty_check%', 'T808 not NaN');
+select tst.fails_like($q$select tst.t808_new(-1, tst.t808_b())$q$, '%job_materials_ordered_qty_check%', 'T808 not less than nothing');
+select tst.fails_like($q$select tst.t808_new(1000000001, tst.t808_b())$q$, '%job_materials_ordered_qty_check%', 'T808 an upper bound');
+select tst.fails_like($q$select tst.t808_new(1, null)$q$, '%job_materials_ordered_pair_check%', 'T808 a quantity without its basis');
+select tst.fails_like($q$select tst.t808_new(null, tst.t808_b())$q$, '%job_materials_ordered_pair_check%', 'T808 a basis without a quantity');
+-- which of the two numbers of the need counts (by the order, by the drawing): kept, not cleared by a save that names none, gone with the record
+create function pg_temp.t808_pick() returns text language sql as $$ select coalesce(need_order::text, '-') || '|' || coalesce(need_measured::text, '-') || '|' || coalesce(need_by, '-') from public.job_materials $$;
+update public.job_materials set need_order = 78, need_measured = 68, need_by = 'measured';
+select tst.t808_old(3);
+select tst.ok(pg_temp.t808_pick() = '78.0000|68.0000|measured', 'T808 the number chosen stays with an older phone''s save');
+select tst.fails_like(format('update public.job_materials set %s', u), '%job_materials_need_pick_check%', 'T808 not a choice: ' || u)
+  from (values ('need_by = null'), ('need_order = null'), ('need_by = ''both'''), ('need_measured = -1'), ('need_order = ''NaN'''), ('need_measured = 1000000001')) v(u);
+select tst.t808_old(3, now());
+select tst.ok(pg_temp.t808_pick() = '-|-|-', 'T808 …and goes with the record');
+-- «not more of it» (skip_qty): kept by an older phone's save, a bound; a record taken out keeps nothing — an answer given later, which names only
+-- its own columns, brings back neither our own nor «do not order»
+select tst.t808_old(3);
+update public.job_materials set skip_qty = 20;
+select tst.t808_old(4);
+select tst.ok((select skip_qty = 20 and own_qty = 4 from public.job_materials), 'T808 «not more» stays with an older phone''s save');
+select tst.fails_like(format('update public.job_materials set skip_qty = %s', q), '%job_materials_skip_qty_check%', 'T808 not a quantity: ' || q) from (values ('0'), ('-1'), ($n$'NaN'$n$), ('1000000001')) v(q);
+update public.job_materials set skipped = true;
+select tst.t808_old(4, now());
+select tst.ok((select skip_qty is null and own_qty = 0 and not skipped from public.job_materials), 'T808 a record taken out keeps nothing');
+insert into public.job_materials (company_id, job_id, item_id, variant_attr, variant_value, ordered_qty, ordered_basis, deleted_at)
+values (tst.co_id('808', '01'), tst.co_id('808', '31'), tst.co_id('808', 'c1'), '', '', 4, tst.co_id('808', '71') || ':2', null)
+on conflict (company_id, job_id, item_id, variant_attr, variant_value) do update set ordered_qty = excluded.ordered_qty, ordered_basis = excluded.ordered_basis, deleted_at = excluded.deleted_at;
+select tst.ok((select deleted_at is null and ordered_qty = 4 and own_qty = 0 and not skipped from public.job_materials), 'T808 …and an answer alone brings nothing old back');
+select tst.t808_new(0, tst.t808_b(150));
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_job_material_answer()', 'execute') and not has_function_privilege('anon', 'app.tg_job_material_answer()', 'execute'), 'T808 the trigger''s function is nobody''s to call');
+-- the item's unit in an order's line: kept, an older phone's save does not name it
+insert into public.purchase_orders (id, company_id, job_id) values (tst.co_id('808', '61'), tst.co_id('808', '01'), tst.co_id('808', '31'));
+insert into public.purchase_order_lines (id, company_id, po_id, catalog_item_id, name, qty, unit, pack_size, item_unit)
+values (tst.co_id('808', '71'), tst.co_id('808', '01'), tst.co_id('808', '61'), tst.co_id('808', 'c1'), 'T808 coil', 2, 'box', 50, 'pc');
+insert into public.purchase_order_lines (id, company_id, po_id, catalog_item_id, name, qty, unit)
+values (tst.co_id('808', '71'), tst.co_id('808', '01'), tst.co_id('808', '61'), tst.co_id('808', 'c1'), 'T808 coil', 3, 'box')
+on conflict (id) do update set name = excluded.name, qty = excluded.qty, unit = excluded.unit;
+select tst.ok((select qty = 3 and item_unit = 'pc' from public.purchase_order_lines where id = tst.co_id('808', '71')), 'T808 an older phone''s order keeps the item''s unit');
+select tst.fails_like(format('update public.purchase_order_lines set item_unit = %L where id = tst.co_id(%L, %L)', u, '808', '71'), '%purchase_order_lines_item_unit_check%', 'T808 not a unit: «' || u || '»')
+  from (values (' '), (repeat('x', 21)), (E'a\nb')) v(u);
+-- a line taken out by another phone comes back with the order that is sent: the save, then `deleted_at` alone (ops.ts sendOrder)
+update public.purchase_order_lines set deleted_at = now() where id = tst.co_id('808', '71');
+insert into public.purchase_order_lines (id, company_id, po_id, catalog_item_id, name, qty, unit)
+values (tst.co_id('808', '71'), tst.co_id('808', '01'), tst.co_id('808', '61'), tst.co_id('808', 'c1'), 'T808 coil', 4, 'box')
+on conflict (id) do update set name = excluded.name, qty = excluded.qty, unit = excluded.unit;
+update public.purchase_order_lines set deleted_at = null where id = tst.co_id('808', '71');
+select tst.ok((select qty = 4 and deleted_at is null and row_version = 5 from public.purchase_order_lines where id = tst.co_id('808', '71')), 'T808 a line taken out comes back, its version moved by each save');
+-- the job's tech reads, answers nothing
+reset role; select tst.co_as('808', '13'); set role authenticated;
+select tst.ok(tst.cnt($q$select ordered_qty, ordered_basis from public.job_materials$q$) = 1 and tst.cnt($q$select item_unit from public.purchase_order_lines$q$) = 1, 'T808 the job''s tech reads them');
+select tst.fails_like($q$select tst.t808_new(9, tst.t808_b())$q$, '%row-level security%', 'T808 …and does not answer');
+select tst.blocked($q$update public.job_materials set ordered_qty = 9$q$, 'T808 …nor changes the answer');
+select tst.blocked($q$update public.job_materials set need_order = 1, need_measured = 2, need_by = 'order'$q$, 'T808 …nor chooses a number');
+select tst.blocked($q$update public.purchase_order_lines set item_unit = 'ft'$q$, 'T808 …nor a line''s unit');
+select tst.fails_like($q$insert into public.purchase_order_lines (id, company_id, po_id, name, qty, unit, item_unit)
+  values (tst.co_id('808', '7f'), tst.co_id('808', '01'), tst.co_id('808', '61'), 'T808 a tech''s line', 1, 'box', 'pc')$q$, '%row-level security%', 'T808 …nor puts a line in the order');
+-- sales; the same tech as a subcontractor; the office's person switched off: read and write nothing
+reset role;
+create function tst.t808_none(p_who text) returns void language plpgsql as $$
+begin
+  perform tst.ok(tst.cnt($q$select ordered_qty, ordered_basis from public.job_materials$q$) = 0 and tst.cnt($q$select item_unit from public.purchase_order_lines$q$) = 0, 'T808 ' || p_who || ' reads nothing');
+  perform tst.fails_like($q$select tst.t808_new(9, tst.t808_b())$q$, '%row-level security%', 'T808 ' || p_who || ' answers nothing');
+  perform tst.blocked($q$update public.job_materials set ordered_qty = 9$q$, 'T808 ' || p_who || ' changes no answer');
+  perform tst.blocked($q$update public.purchase_order_lines set item_unit = 'ft'$q$, 'T808 ' || p_who || ' changes no unit');
+end;
+$$;
+grant execute on function tst.t808_none(text) to authenticated;
+select tst.co_as('808', '15'); set role authenticated;
+select tst.t808_none('sales');
+reset role;
+set session_replication_role = replica;
+update public.memberships set role = 'subcontractor' where company_id = tst.co_id('808', '01') and user_id = tst.co_id('808', '13');
+update public.memberships set status = 'disabled' where company_id = tst.co_id('808', '01') and user_id = tst.co_id('808', '12');
+set session_replication_role = origin;
+select public.uuid_generate_v7() is not null as warmed;  -- the role change dropped the cached plans (see T212)
+select tst.co_as('808', '13'); set role authenticated;
+select tst.t808_none('a subcontractor on the job');
+reset role; select tst.co_as('808', '12'); set role authenticated;
+select tst.t808_none('a person of the office switched off');
+:as_owner_b
+select tst.t808_none('another company''s owner');
+-- the company is not paid: reads, writes nothing
+reset role;
+insert into public.company_plans (company_id, status, read_only_since) values (tst.co_id('808', '01'), 'read_only', now())
+on conflict (company_id) do update set status = 'read_only', read_only_since = now();
+select tst.co_as('808', '11'); set role authenticated;
+select tst.ok(tst.cnt($q$select ordered_qty from public.job_materials$q$) = 1, 'T808 a company that is not paid reads');
+select tst.fails_like($q$select tst.t808_new(9, tst.t808_b())$q$, '%plan is not paid%', 'T808 …and answers nothing');
+select tst.fails_like($q$update public.purchase_order_lines set item_unit = 'ft'$q$, '%plan is not paid%', 'T808 …nor changes a unit');
+reset role;
+rollback;
+\echo 'T808 the answer about the earlier orders ok'
 
 -- ---------------------------------------------------------------- T806 (20261226350000, #5354): the salesman of the deal sees that
 -- the client signed a change order (and where) — nothing else of the signature; the approvals stay the office's.
@@ -30614,7 +30760,7 @@ set role anon;
 select tst.t809(:'t809_f') as t809_j \gset
 select public.portal_estimate('tok_t809_0123456789abcdef') as t809_page \gset
 reset role;
-select tst.ok(tst.keys(:'t809_j') = 'closed_at,credited,credits,due_date,id,kind,number,paid,payments,sent_at,title,total', 'T809 signed: the new keys beside the old');
+select tst.ok(tst.keys(:'t809_j') = 'closed_at,credit_left,credited,credits,due_date,id,kind,number,paid,payments,sent_at,title,total', 'T809 signed: the new keys beside the old');
 select tst.ok((select string_agg(tst.keys(x), ' / ') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) = 'at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note,refunds / at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note,refunds',
               'T809 С4, С5 two payments, exactly these keys: on its way, failed, returned and voided are not there');
 select tst.ok((select jsonb_agg(x - 'at') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) =
@@ -30702,7 +30848,7 @@ reset role;
 select tst.ok(:'t809_j'::jsonb -> 'payments' -> 0 ->> 'cents' = '90000' and :'t809_j'::jsonb -> 'payments' -> 0 ->> 'refunded' = '10000' and :'t809_j'::jsonb -> 'payments' -> 0 ->> 'refunded_note' = '10000'
               and :'t809_j'::jsonb ->> 'paid' = '100000' and :'t809_j'::jsonb ->> 'closed_at' is not null and tst.t809_sum(:'t809_j') = 100000, 'T809 given back through the note: the invoice stays closed, the parts add up to «paid»');
 select tst.ok(:'t809_k'::jsonb ->> 'credited' = '20000' and :'t809_k'::jsonb ->> 'paid' = '20000' and :'t809_k'::jsonb -> 'payments' = '[]' and jsonb_array_length(:'t809_k'::jsonb -> 'credits') = 1
-              and tst.keys(:'t809_k'::jsonb -> 'credits' -> 0) = 'at,cents' and :'t809_k'::jsonb -> 'closed_at' = :'t809_k'::jsonb -> 'credits' -> 0 -> 'at' and tst.t809_sum(:'t809_k') = 20000,
+              and tst.keys(:'t809_k'::jsonb -> 'credits' -> 0) = 'at,cents,co_seq,job' and :'t809_k'::jsonb -> 'closed_at' = :'t809_k'::jsonb -> 'credits' -> 0 -> 'at' and tst.t809_sum(:'t809_k') = 20000,
               'T809 С2 closed by a refund credited: no payment, the credit and its day, no number of the note');
 update public.credit_applications set voided_at = now() where invoice_id = :'t809_s';
 select app.recalc_invoice_payment(:'t809_s');
@@ -30825,10 +30971,102 @@ select tst.ok((select string_agg(((x ->> 'at')::timestamptz at time zone 'UTC'):
 select tst.ok(:'t810_j'::jsonb -> 0 ->> 'refunded' = '8000' and :'t810_j'::jsonb -> 0 ->> 'refund_on_way' = '5000', 'T810 С2 an old refund without a row stays in the sum, without a day');
 select tst.ok(:'t810_j'::jsonb -> 1 -> 'refunds' = '[]' and :'t810_j'::jsonb -> 1 ->> 'refunded' = '600', 'T810 С3 rows that give more than the payment gave back: no days');
 select tst.ok((select jsonb_agg(x -> 'cents') from jsonb_array_elements(:'t810_j'::jsonb -> 2 -> 'refunds') x) = '[1500, 2500]', 'T810 С6 the rows give all of it: each by its day; another company''s row is not there');
-select tst.ok(tst.keys(:'t810_j'::jsonb -> 0 -> 'refunds' -> 0) = 'at,cents,on_way' and :'t810_p' !~ 'SECRET-T810|re_t810|key-t810', 'T810 С4 the day and the sum only: no reason, no id, no key');
+select tst.ok(tst.keys(:'t810_j'::jsonb -> 0 -> 'refunds' -> 0) = 'at,cents,method,on_way' and :'t810_p' !~ 'SECRET-T810|re_t810|key-t810', 'T810 С4 the day, the sum and the way only: no reason, no id, no key');
 select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T810 С5 the helper is still nobody''s');
 rollback;
 \echo 'T810 the day of each refund on the client''s page ok'
+
+-- ---------------------------------------------------------------- T817 (20261226480000, #5205): how each refund went, where a credit comes from, what is still the client's
+begin;
+select tst.co_fix('817', true, 100000);
+select tst.set_token(tst.co_id('817', '51'), 'tok_t817_0123456789abcdef');
+create function tst.t817(p_inv uuid) returns jsonb language sql volatile security definer set search_path = '' as $$
+  select x from jsonb_array_elements(public.portal_estimate('tok_t817_0123456789abcdef') -> 'invoices') x where x ->> 'id' = p_inv::text;
+$$;
+create function tst.t817_app(p_cn uuid, p_inv uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select app.client_invoice_money(i) -> 'credits' -> 0 from public.invoices i where i.id = p_inv and p_cn is not null;
+$$;
+grant execute on function tst.t817(uuid) to anon;
+select tst.co_inv('817', 'final', 100000, 100000) as t817_f \gset
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values (tst.co_id('817', '3b'), tst.co_id('817', '01'), 'T817 gate', tst.co_id('817', '21'), tst.co_id('817', '22'), 'scheduled');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values (tst.co_id('817', 'e2'), tst.co_id('817', '01'), tst.co_id('817', '21'), tst.co_id('817', '3b'), 'standalone', 'sent', 4000, 4000, now());
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('817', '51');
+set session_replication_role = origin;
+select tst.co_as('817', '11'); set role authenticated;
+select tst.cn_approve('817', 'a1', -30000);
+select (tst.cn_of('817')).id as t817_cn \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t817(:'t817_f') -> 'credit_left' = '{"refund": 0, "next": 0, "open": 30000}', 'T817 С1 the office has not chosen: open');
+reset role; select tst.co_as('817', '11'); set role authenticated;
+select public.credit_note_refund(:'t817_cn', tst.cn_pay(:'t817_f'), 10000, 'SECRET-T817', 'key-t817-r1');
+select public.credit_note_pay_back(:'t817_cn', true);
+reset role; reset request.jwt.claim.sub;
+select tst.co_inv('817', 'standalone', 3000) as t817_s \gset
+select tst.co_as('817', '11'); set role authenticated;
+select public.credit_note_apply(:'t817_cn', :'t817_s', 3000);
+select public.credit_note_apply(:'t817_cn', tst.co_id('817', 'e2'), 4000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.t817(:'t817_f') as t817_j \gset
+select tst.t817(:'t817_s') as t817_k \gset
+reset role;
+select tst.ok(:'t817_j'::jsonb -> 'payments' -> 0 -> 'refunds' -> 0 @> '{"cents": 10000, "method": "cash", "on_way": false}' and position('SECRET-T817' in :'t817_j') = 0, 'T817 С2 how it was given back, never why');
+select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 13000, "next": 0, "open": 0}', 'T817 С3 what is left of $300.00: − $100.00 given back − $70.00 credited, to go back as money');
+select tst.ok(:'t817_k'::jsonb -> 'credits' -> 0 @> '{"cents": 3000, "co_seq": 1, "job": null}' and :'t817_k'::jsonb -> 'credit_left' = 'null', 'T817 С4 a credit of the same job: the change order alone; outside the job''s price nothing is «left»');
+select tst.ok(tst.t817_app(:'t817_cn', tst.co_id('817', 'e2')) @> jsonb_build_object('co_seq', 1, 'job', (select title from public.jobs where id = tst.co_id('817', '31'))), 'T817 С5 of another job of the client: its title too');
+select tst.co_as('817', '11'); set role authenticated;
+select public.credit_note_auto(:'t817_cn', true);
+reset role; reset request.jwt.claim.sub;
+-- a refund made in Stripe's dashboard has no way of its own: the payment's; one by hand without it — not known
+set session_replication_role = replica;
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, refunded_cents, status, idempotency_key, received_at) values
+  (tst.co_id('817', 'd9'), tst.co_id('817', '01'), :'t817_f', tst.co_id('817', '21'), 'card', 5000, 3000, 'partially_refunded', 'key-t817-p9', now() + interval '1 hour');
+insert into public.refunds (company_id, payment_id, amount_cents, status, stripe_refund_id, idempotency_key, method, created_at) values
+  (tst.co_id('817', '01'), tst.co_id('817', 'd9'), 1000, 'succeeded', 're_t817', 'key-t817-r9', null, '2026-11-06 18:00+00'),
+  (tst.co_id('817', '01'), tst.co_id('817', 'd9'), 2000, 'succeeded', null, 'key-t817-r8', null, '2026-11-07 18:00+00');
+set session_replication_role = origin;
+set role anon;
+select tst.t817(:'t817_f') as t817_j \gset
+reset role;
+select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С3 …or comes off the next invoice');
+select tst.ok((select jsonb_agg(x -> 'method' order by n) from jsonb_array_elements(:'t817_j'::jsonb -> 'payments' -> 1 -> 'refunds') with ordinality q(x, n)) = '["card", null]', 'T817 С6 Stripe''s own refund goes the way it came; not written down — not told');
+-- on the page itself: a credit of his other job — its title; a note of another client or company on the same rows — nothing of it
+set session_replication_role = replica;
+insert into public.companies (id, name) values (tst.co_id('818', '01'), 'T817 other');
+insert into public.credit_notes (id, company_id, customer_id, job_id, change_order_id, number, amount_cents, applied_cents, status, pay_back) values
+  (tst.co_id('817', 'f1'), tst.co_id('817', '01'), tst.co_id('817', '21'), tst.co_id('817', '3b'), tst.co_id('817', 'f8'), 'CN-T1', 700, 700, 'closed', false),
+  (tst.co_id('817', 'f2'), tst.co_id('817', '01'), tst.co_id('817', 'c9'), tst.co_id('817', '3b'), tst.co_id('817', 'fb'), 'CN-T2', 800, 800, 'closed', false),
+  (tst.co_id('817', 'f3'), tst.co_id('817', '01'), tst.co_id('817', 'c9'), tst.co_id('817', '31'), tst.co_id('817', 'f9'), 'CN-T3', 900, 0, 'open', true),
+  (tst.co_id('817', 'f4'), tst.co_id('818', '01'), tst.co_id('817', '21'), tst.co_id('817', '31'), tst.co_id('817', 'fa'), 'CN-T4', 900, 0, 'open', true);
+insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_at) values
+  (tst.co_id('817', '01'), tst.co_id('817', 'f1'), :'t817_s', 700, '2026-01-01 18:00+00'), (tst.co_id('817', '01'), tst.co_id('817', 'f2'), :'t817_s', 800, '2026-01-02 18:00+00');
+set session_replication_role = origin;
+set role anon;
+select tst.t817(:'t817_s') -> 'credits' as t817_k \gset
+select tst.t817(:'t817_f') as t817_j \gset
+reset role;
+select tst.ok(:'t817_k'::jsonb -> 0 @> '{"cents": 700, "co_seq": null, "job": "T817 gate"}' and :'t817_k'::jsonb -> 1 @> '{"cents": 800, "co_seq": null, "job": null}', 'T817 С5 on the page: his other job by its title; another client''s note — the sum alone');
+select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С3 a note of another client or company is not «left»');
+-- Stripe has not taken the refund: the money is not given yet, it is still the client's
+set session_replication_role = replica;
+insert into public.refunds (id, company_id, payment_id, amount_cents, status, idempotency_key, method, credit_note_id) values (tst.co_id('817', 'b1'), tst.co_id('817', '01'), tst.cn_pay(:'t817_f'), 13000, 'pending', 'key-t817-r7', 'cash', :'t817_cn');
+update public.credit_notes set refunded_cents = refunded_cents + 13000, status = 'closed' where id = :'t817_cn';
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.t817(:'t817_f') -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С8 a refund Stripe has not taken is still to come');
+reset role;
+-- given back past the note (Stripe's dashboard), or the payment failed: no money above the price — nothing is promised
+set session_replication_role = replica;
+delete from public.refunds where id = tst.co_id('817', 'b1');
+update public.credit_notes set refunded_cents = refunded_cents - 13000, status = 'open' where id = :'t817_cn';
+update public.payments set refunded_cents = refunded_cents + 20000 where id = tst.cn_pay(:'t817_f');
+set session_replication_role = origin;
+set role anon;
+select tst.ok(tst.t817(:'t817_f') -> 'credit_left' = 'null', 'T817 С9 more than was received above the price: not known, nothing is promised');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T817 С7 the helper is still nobody''s');
+rollback;
+\echo 'T817 how each refund went and what is still the client''s ok'
 
 -- T811 (#5384, migration 20261226420000): the signed copy of an estimate says what was signed, whatever the cards say today; the page
 -- gives it while that signature stands; the salesman of the deal gets the head of his signed change orders, and nothing more.

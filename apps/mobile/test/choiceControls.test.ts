@@ -104,7 +104,7 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
     PctUsdField: ["features/showcase/Choice.tsx"],
     // + the Gutters windows: the downspout's kind and the gutter's profile by their icons (founder 27.11, #2980 / #2986)
     // (EndSheet left the list, #3443: founder 02.12 «включить-выключить End Cap… как удалить» — an action row, not tiles)
-    OptionTiles: ["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx", "modules/gutters/draw/CornerSheet.tsx"],
+    OptionTiles: ["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx", "modules/gutters/draw/CornerSheet.tsx", "modules/gutters/draw/MaterialQuestions.tsx" /* #5314: the pictures approved by the founder 24.12 */],
   };
   for (const [name, allowed] of Object.entries(PLACES)) {
     it(`п.27.12: <${name} only in the places of the list`, () => {
@@ -140,14 +140,14 @@ describe("OptionTiles `more`: a second row of the same group (#495 а)", () => {
   it("the second row is inside the one radiogroup (a choice of one among both rows), each of its tiles a radio of the group", () => {
     expect(group).toContain("{more?.length ? (");
     expect(group).toContain("testID={testID ? `${testID}-more` : undefined}");
-    expect(group.match(/<Tile /g)?.length).toBe(2);
+    expect(group.match(/<Tile /g)?.length).toBe(3); // #5314: and the low row under them
   });
   it("its cells are the first row's n (empty ones after the tiles): each tile as wide as the first row's", () => {
     expect(group).toContain("Array.from({ length: Math.max(n, more.length) }, (_, i) => more[i])");
     expect(group).toContain("dense={n >= 4}");
   });
   it("the arrows go through both rows: the roving index reads items then more", () => {
-    expect(ui).toContain("const all = more?.length ? [...items, ...more] : items;");
+    expect(ui).toContain("const all = [...items, ...(more ?? []), ...(low ? [low] : [])];");
     expect(group).toContain("all[i] && onChange(all[i]!.key)");
   });
   it("долги #4607: the words over the second row — a caption in the group, above that row, only when given", () => {

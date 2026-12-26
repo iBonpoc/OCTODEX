@@ -15,7 +15,7 @@ import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { FieldError, useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { Divider, RowView } from "@/ui/surfaces";
-import { lineMarks } from "@/features/estimateDoc";
+import { lineMarks, lineOpen } from "@/features/estimateDoc";
 import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
@@ -205,7 +205,7 @@ function LineRowView(p: LineRowProps) {
   // more items (7 rows — «Удалить» out of the list's 6½, #2448) and «Переместить» opens the sheet that has both (#2450)
   const shifts: ("up" | "down")[] = acts.menu.includes("move") && p.api.shift ? ["up", "down"] : [];
   const items: MenuItem<RowAction>[] = [
-    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
+    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
   ];
   const pick = (a: RowAction) => p.api.action(l.id, a);
   const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), testID: `est-swipe-${k}-${l.id}` });
@@ -225,7 +225,8 @@ function LineRowView(p: LineRowProps) {
   const spend = hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen });
   // #4403: the problems of the line — a chip with the word on the folded row too (no figure of the cost, DS §8.3)
   const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen });
-  const noPriceNow = probs.includes("noPrice");
+  const waits = lineOpen(l); // #5314: not chosen — no sum, no «× $0.00», whatever stands in the price
+  const noPriceNow = probs.includes("noPrice") || waits;
   const noCostNow = probs.includes("noCost");
   // the line over the buttons opened this one: «Далее» walks on to what is left to fill, until the line closes
   const [walked, setWalked] = useState(false);
