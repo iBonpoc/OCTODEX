@@ -73,6 +73,9 @@ describe("#5146 материал без строки в прайсе: себес
     expect([quickKeeps(x, { markupBps: 2000 }, false), quickNeed(x, { markupBps: 2000 }, false)]).toEqual([false, "cost"]);
     expect([quickKeeps(x, { costCents: 1000 }, false), quickNeed(x, { costCents: 1000 }, false)]).toEqual([false, null]);
     expect(quickKeeps({ ...x, priceCents: 0 }, {}, false)).toBe(false);
+    // #5457: работа без цены — в прайсе серия идёт дальше, в замере цену просит; материал без цены просит всегда
+    const work = { ...x, kind: "labor" as const, priceCents: 0 };
+    expect([quickKeeps(work, {}, false, true), quickKeeps(work, {}, false), quickKeeps({ ...x, priceCents: 0 }, {}, false, true)]).toEqual([true, false, false]);
   });
 });
 

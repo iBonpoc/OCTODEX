@@ -10,7 +10,7 @@ import { drawnNow } from "./canvas/readDrawing";
 import type { MeasurementRow } from "./canvas/model";
 import { gutterData } from "./data";
 import { GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
-import { engineChangedFor, estimateOfMeasurement, ofMeasurement } from "./estimateLink";
+import { engineChangedFor, estimateOfMeasurement, countsIn } from "./estimateLink";
 import { runLengthIn } from "./geometry";
 
 /**
@@ -42,7 +42,7 @@ type StateDB = Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company"
 /** the state of one measurement (П25.4); `drawn` — something is drawn (an emptied drawing makes no lines: never «changed») */
 export function measurementState(db: StateDB, m: Pick<MeasurementRow, "id" | "status" | "leadId" | "propertyId">, drawn: boolean): MeasurementStateView {
   if (!m.leadId && !m.propertyId) return { state: "unlinked", changed: false, engineChanged: false };
-  const mine = db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, m.id))));
+  const mine = db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => countsIn(l, m.id))));
   // a real edit of the drawing after «Сделать смету» puts the measurement back to draft (canvas/moduleStore.ts) — the same
   // sign `staleMeasurements` reads
   const changed = drawn && m.status === "draft";

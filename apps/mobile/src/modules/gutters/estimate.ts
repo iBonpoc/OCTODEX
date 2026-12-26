@@ -12,11 +12,12 @@
  * A line without `source` (typed by hand, or re-picked from the price list on an old phone) is the person's own: never
  * changed, never removed; a part whose price-list item such a line already uses is not added again.
  */
-import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
+import { dec, jobLineQty, lineTotal, wholeFt, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
 import { uuidV5 } from "./uuid5";
+import { wholeFeet } from "./settings";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
 
@@ -69,19 +70,26 @@ export interface LineSource extends CoreLineSource {
   /** #5314: with `els` — the line was the part's own before it took these gutters in (not a line that waited and met plain feet later): the
    *  person's «на выбор», price and name of the part stay with it when its plain feet go and come back */
   own?: true;
+  /** #5457: the one «Old gutter system removal» of the option, when several measurements take something off: each one's highest storey (`s`) and
+   *  the line's name for it (`n`), by measurement (removalLine.ts) */
+  removal?: Record<string, { s: number; n: string }>;
   /** #5314: the price and the name a person gave the line — theirs still when an answer makes the list's the same */
   by?: { p?: number; n?: string };
 }
 export type ModuleLine = Omit<CustomLine, "source"> & { source?: LineSource };
 
+/** #5457: the key of the one service «Old gutter system removal», whatever its storey */
+export const isRemovalKey = (key: unknown): boolean => typeof key === "string" && key.split("|").includes("work=system_removal");
+
 const isOurs = (l: ModuleLine): l is ModuleLine & { source: LineSource } => !!l.source && l.source.module === "gutters" && typeof l.source.key === "string";
 
 /**
- * Feet to bill: four places, half up — the estimate's quantity is numeric(14,4), the engine's and the server's own
+ * Feet to bill, whole and up since version 18 (#5457, the founder 26.12: «нужно округлять в большую сторону… они не продают в инчах»): the line's sum, 83′ 4″ →
+ * 84 ft, of the material and of the work alike. A line of an older `version` — as it was: four places, half up — the estimate's quantity is numeric(14,4), the engine's and the server's own
  * rounding (`jobLineQty`). The client sees the length as on the drawing, within 1/16″ (founder 11.11, release plan §8.1 п.3,
  * G-15, #817): 40′ 5″ = 40.4167 ft (it was 40.42 — 40′ 5 1/16″). Each and pounds are whole already.
  */
-export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(q) : dec(q).toString());
+export const billQty = (q: string, unit: string, version?: unknown) => (unit !== "ft" ? dec(q).toString() : wholeFeet(version) ? wholeFt(q).toString() : jobLineQty(q));
 
 /**
  * The module's lines for the parts of one measurement: one per item (the same item's parts add up — end caps left and
@@ -92,7 +100,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
 }
 type LinesRest = Parameters<typeof linesOfAll> extends [unknown, unknown, ...infer R] ? R : never;
 /** …with every part counted, whatever the price list has (a count of the drawing: `drawingCount.ts`) */
-export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed): ModuleLine[] {
+export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe, autoNamed?: AutoNamed, /** the drawing's own feet, not rounded: only to count with (`DrawingCount`) */ asDrawn = false): ModuleLine[] {
   const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
   for (const p of countable(parts)) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
@@ -107,7 +115,7 @@ export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogI
   return rows.map(([key, { part, qty, members }]) => {
     // #2227: the item without a colour (the line's variant is the colour) — or, before the transition, the same colour's own
     const { it, variant } = findPriced(catalog, part);
-    const quantity = billQty(qty.toString(), part.unit);
+    const quantity = billQty(qty.toString(), part.unit, asDrawn ? 0 : engineVersion);
     // the core's price and cost of an item (a material: cost × supplier tax × markup) — as a line picked from the list
     const listPrice = it ? catalogUnitPrice(it) : undefined;
     const valid = listPrice !== undefined && Number.isSafeInteger(listPrice) && listPrice >= 0;
@@ -176,7 +184,8 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
     other: !!l.optional || (l.source.unit !== undefined && l.unit !== l.source.unit),
   };
 }
-const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
+/** a person changed something in the line */
+export const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
 
 /* ---------- #5314: a line that waited for a choice — counted anew from the drawing and the person's decisions ---------- */
 const keyParts = (key: string) => {
@@ -384,10 +393,12 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     for (const l of lost) {
       const kind = kindOfKey(l.source.key);
       const want = num(l.source.qty);
-      if (!want || less(freeOfKind(kind), kind).eq(want)) continue;
+      // the line's feet are rounded, the drawing's are not (#5457)
+      const isWant = (q: Dec) => !!want && num(billQty(q.toString(), keyParts(l.source.key).unit ?? "", l.source.engineVersion))?.eq(want) === true;
+      if (!want || isWant(less(freeOfKind(kind), kind))) continue;
       // the answered gutters that add to this part of the job — every part of it they add to being nobody's
       const partsOf = (e: string) => [...(adds.get(e)?.keys() ?? [])].filter((k) => kindOfKey(k) === kind);
-      const fits = (xs: readonly string[]) => less([...freeOfKind(kind), ...xs], kind).eq(want);
+      const fits = (xs: readonly string[]) => isWant(less([...freeOfKind(kind), ...xs], kind));
       const read = (mayBe: readonly string[], anyAlike: boolean): string[] => {
         if (!mayBe.length) return [];
         const one = mayBe.filter((e) => fits([e]));
@@ -449,7 +460,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   const keyRow = (key: string) => live.find((l) => l.source.key === key && rowOwn(l)) ?? live.find((l) => l.source.key === key && rowMixed(l));
   /** the part's own line kept «нет в замере»: it is the part's line again when the part is back */
   const goneRow = (key: string) => old.find((l) => l.source.gone && l.source.key === key && rowOwn(l));
-  let before = d.without([]);
+  const whole = d.without([]);
+  let before = whole;
   const away: string[] = [];
   for (const e of order) {
     away.push(e);
@@ -509,7 +521,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   for (const key of out.keys) {
     const n = now.get(key);
     if (!n) continue;
-    let left = num(n.source.qty) ?? dec(0);
+    // (the feet as drawn, #5457: each line is rounded once, when it is written)
+    let left = num(whole.get(key) ?? n.source.qty) ?? dec(0);
     for (const p of portions.filter((x) => x.key === key)) {
       const q = p.qty.gt(left) ? left : p.qty;
       left = left.sub(q);
@@ -582,7 +595,7 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   };
   const made = (g: Group, base: Ours | undefined, id: string | undefined): Ours => {
     const n = now.get(g.key)!;
-    const qty = billQty(g.qty.toString(), n.unit);
+    const qty = billQty(g.qty.toString(), n.unit, n.source.engineVersion);
     const els = [...g.els].sort();
     const mixed = g.mixed && !openKey(g.key);
     const { gone: _g, keepName: _k, els: _e, only: _o, own: _w, by: _b, ...src } = n.source;
@@ -654,6 +667,30 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
 }
 
 /**
+ * A new line of the module is not written beside a person's own line on its price-list item.
+ * #2227 (spec §11.4, review Б3): an own line counts as «item + variant»; one on an old per-colour item merged into one item counts as that item
+ * with its colour — a white own line holds back only the white module line, never the brown.
+ */
+export function heldByOwn(lines: readonly ModuleLine[], catalog: readonly CatalogItem[]): (n: Pick<ModuleLine, "catalogItemId" | "source">) => boolean {
+  const pairOf = (itemId: string, v?: { attr: string; value: string }) => (v ? `${itemId}|${v.attr}=${v.value}` : itemId);
+  const own = new Set(
+    lines.filter((l) => !isOurs(l) && l.catalogItemId).flatMap((l) => {
+      const it = catalog.find((c) => c.id === l.catalogItemId);
+      const r = it ? resolveMerged(catalog, it) : undefined;
+      if (r && r.item.id !== l.catalogItemId) return [pairOf(r.item.id, r.variant), l.catalogItemId!];
+      // review #2249 №4: the new item has no variants written yet — the module still knows the old item's colour
+      const to = it ? mergedInto(it) : undefined;
+      const colour = it?.attributes?.[VARIANT_ATTR]?.trim().toLowerCase();
+      if (to && colour) return [pairOf(to, { attr: VARIANT_ATTR, value: colour }), l.catalogItemId!];
+      // an item with no variants (a work) merged into another is that one
+      return to && catalog.some((c) => c.id === to && !Object.keys(c.variants ?? {}).length) ? [to, l.catalogItemId!] : [l.catalogItemId!];
+    }),
+  );
+  // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
+  return (n) => !!n.catalogItemId && (own.has(pairOf(n.catalogItemId, n.source?.variant)) || own.has(n.catalogItemId));
+}
+
+/**
  * «Обновить смету» (П23.1): the option's lines with the measurement's new ones.
  * - a person's own line (no source): as it is, where it is;
  * - a module line still in the measurement: the new quantity, price and name unless a person changed that one; its id,
@@ -691,20 +728,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
   const nextByKey = new Map(next.filter(isOurs).map((l) => [l.source.key, l]));
   // the engine this update computed with: a line kept by hand but no longer computed was looked at too (#1165)
   const engineNow = next.find(isOurs)?.source.engineVersion;
-  // #2227 (spec §11.4, review Б3): a person's own line counts as «item + variant»; one on an old per-colour item merged into
-  // one item counts as that item with its colour — a white own line holds back only the white module line, never the brown
-  const pairOf = (itemId: string, v?: { attr: string; value: string }) => (v ? `${itemId}|${v.attr}=${v.value}` : itemId);
-  const ownItems = new Set(
-    old.filter((l) => !isOurs(l) && !other(l) && l.catalogItemId).flatMap((l) => {
-      const it = catalog.find((c) => c.id === l.catalogItemId);
-      const r = it ? resolveMerged(catalog, it) : undefined;
-      if (r && r.item.id !== l.catalogItemId) return [pairOf(r.item.id, r.variant), l.catalogItemId!];
-      // review #2249 №4: the new item has no variants written yet — the module still knows the old item's colour
-      const to = it ? mergedInto(it) : undefined;
-      const colour = it?.attributes?.[VARIANT_ATTR]?.trim().toLowerCase();
-      return to && colour ? [pairOf(to, { attr: VARIANT_ATTR, value: colour }), l.catalogItemId!] : [l.catalogItemId!];
-    }),
-  );
+  const byOwn = heldByOwn(old.filter((l) => !other(l)), catalog);
   // #2227 (§11.4, audit №5): a line on an old per-colour item that is merged now keeps its name — the draft's PDF stays the same
   const onMerged = (l: ModuleLine) => {
     const it = l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;
@@ -738,6 +762,9 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
   // #5470: the band of a draft of before version 17 is the strap of the coil now — one part under a new key: a person's price and quantity stay with it
   const strapOfBand = (l: ModuleLine & { source: LineSource }) =>
     l.source.gone ? undefined : [...nextByKey.values()].find((n) => bandKeyOf(n.source.key) === l.source.key && !oldKeys.has(n.source.key) && !seen.has(n.source.key));
+  // #5457: the old system comes off as one service — with another highest storey it is the same line: what a person typed (the price too) goes with it
+  const removalOf = (l: ModuleLine & { source: LineSource }) =>
+    isRemovalKey(l.source.key) ? [...nextByKey.values()].find((n) => isRemovalKey(n.source.key) && !oldKeys.has(n.source.key) && !seen.has(n.source.key)) : undefined;
   // review №2: a line written before #4164 (parts version < 9) whose extensions were of a mill AND a coloured downspout: its quantity
   // counted them all. Changed by hand, it can not be split — it goes as when two colours meet (kept «gone»), never billed again
   const before4164 = (v?: string) => !v || !/^\d+$/.test(v) || Number(v) < 9;
@@ -768,7 +795,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     }
     const exact = nextByKey.get(l.source.key);
     const split = !!exact && splitByColour(l) && handChanges(l).qty;
-    const n = split ? undefined : exact ?? colouredOf(l) ?? strapOfBand(l);
+    const n = split ? undefined : exact ?? colouredOf(l) ?? strapOfBand(l) ?? removalOf(l);
     if (n) seen.add(n.source!.key);
     if (!n) {
       // #5314: a line that waited for a choice waits for nothing once its part is gone from the drawing
@@ -801,12 +828,17 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       else delete merged.description;
     }
     if (!ch.price) takeItem(merged, l, n, catalog);
+    // #5457: a typed price goes to the other storey; the item and its cost are that storey's
+    else if (isRemovalKey(l.source.key) && l.source.key !== n.source!.key) {
+      if (n.catalogItemId) merged.catalogItemId = n.catalogItemId;
+      else delete merged.catalogItemId;
+      if (n.unitCostCents !== undefined) merged.unitCostCents = n.unitCostCents;
+    }
     out.push(merged);
   }
   for (const n of next) {
     if (!isOurs(n) || (seen.has(n.source.key) && !settled.keys.has(n.source.key))) continue;
-    // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
-    if (n.catalogItemId && (ownItems.has(pairOf(n.catalogItemId, n.source.variant)) || ownItems.has(n.catalogItemId))) continue;
+    if (byOwn(n)) continue;
     // #4839 (founder 19.12, #4832; review: always, no condition): the person may put the module's lines in an order of their own, so a NEW part of the
     // measurement goes to the END of its estimate section — after the module's last line (the first lines of an estimate come sorted by the groups)
     let pos = out.length;
