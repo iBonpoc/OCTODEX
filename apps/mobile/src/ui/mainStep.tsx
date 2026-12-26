@@ -228,7 +228,7 @@ export function MainStep({
 function CompactTotal({ total }: { total: MainStepTotal }) {
   const [line, setLine] = useState(0);
   return (
-    <View testID={total.testID} style={{ flexDirection: "row", alignItems: "baseline", gap: space[2], maxWidth: "100%" }}>
+    <View testID={total.testID} style={{ flexDirection: "row", alignItems: "baseline", gap: total.label ? space[2] : 0, maxWidth: "100%" }}>
       {/* one line high: the tax that has no room beside the sum wraps out of sight whole — a figure is never cut in the middle (it
           is in the totals card too); the word alone gives way with «…» */}
       <View testID={total.testID ? `${total.testID}-caption` : undefined} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space[1], maxHeight: line || undefined, overflow: "hidden", flexShrink: 1, minWidth: 0 }}>
