@@ -137,9 +137,9 @@ export default function Team() {
       {device === "phone" ? <CardList>{people.map(card)}</CardList> : <CardGrid>{people.map(card)}</CardGrid>}
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("team.invite")}>
         <View style={{ gap: space[3] }}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("co.personName")} icon="user" required />
-          <TextField type="email" value={email} onChangeText={setEmail} placeholder={t("co.email")} icon="mail" required />
-          {!cloud ? <TextField type="phone" value={phone} onChangeText={setPhone} placeholder={t("co.phone")} icon="phone" /> : null}
+          <TextField type="name" value={name} onChangeText={setName} label={t("co.personName")} placeholder={t("co.personName")} icon="user" required />
+          <TextField type="email" value={email} onChangeText={setEmail} label={t("co.email")} placeholder={t("co.email")} icon="mail" required />
+          {!cloud ? <TextField type="phone" value={phone} onChangeText={setPhone} label={t("co.phone")} placeholder={t("co.phone")} icon="phone" /> : null}
           <ChoiceChips
             value={kind}
             onChange={setKind}
@@ -366,8 +366,8 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
       <View testID="member-sheet" style={{ gap: space[3] }}>
         {who?.kind !== "sub" ? (
           <>
-        <TextField type="jobTitle" value={title} onChangeText={setTitle} placeholder={t("team.member.jobTitle")} />
-        <TextField type="text" value={his} onChangeText={setHis} placeholder={t("team.member.his")} />
+        <TextField type="jobTitle" value={title} onChangeText={setTitle} label={t("team.member.jobTitle")} placeholder={t("team.member.jobTitle")} />
+        <TextField type="text" value={his} onChangeText={setHis} label={t("team.member.his")} placeholder={t("team.member.his")} />
         {sign ? (
           <RowView style={{ minHeight: size.hitMin }}>
             <T v="body" style={{ flex: 1 }}>

@@ -170,7 +170,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
           {job.taxEnabled ? (
             <RowView>
               <View testID="job-tax-rate" style={{ flex: 1 }}>
-                <TextField type="percent" value={rate} onChangeText={setRate} placeholder={t("job5.lines.rate")} />
+                <TextField type="percent" value={rate} onChangeText={setRate} label={t("job5.lines.rate")} placeholder={t("job5.lines.rate")} />
               </View>
               <View testID="job-tax-save">
                 <Button label={t("job5.lines.rateSave")} size="sm" variant="secondary" onPress={() => setTax(true, rate)} />
@@ -183,13 +183,13 @@ export function JobLinesBlock({ job }: { job: Job }) {
       <Sheet visible={!!draft} onClose={() => setDraft(null)} title={draft?.isNew ? t("job5.lines.add") : t("job5.lines.edit")} dirty={!!draft && !!orig && !sameDraft(draft, orig)} onSave={ready ? save : undefined}>
         {draft ? (
           <View style={{ gap: space[3] }}>
-            <TextField type="text" value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} placeholder={t("job5.lines.name")} />
+            <TextField type="text" value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} label={t("job5.lines.name")} placeholder={t("job5.lines.name")} />
             <RowView>
               <View style={{ flex: 1 }}>
-                <TextField type="number" value={draft.quantity} onChangeText={(quantity) => setDraft({ ...draft, quantity })} placeholder={t("job5.lines.qty")} />
+                <TextField type="number" value={draft.quantity} onChangeText={(quantity) => setDraft({ ...draft, quantity })} label={t("job5.lines.qty")} placeholder={t("job5.lines.qty")} />
               </View>
               <View style={{ flex: 1 }}>
-                <TextField type="money" value={draft.price} onChangeText={(price) => setDraft({ ...draft, price })} placeholder={t("job5.lines.price")} icon="dollar" />
+                <TextField type="money" value={draft.price} onChangeText={(price) => setDraft({ ...draft, price })} label={t("job5.lines.price")} placeholder={t("job5.lines.price")} icon="dollar" />
               </View>
             </RowView>
             {taxRow ? <ToggleRow testID="job-line-taxable" label={t("job5.lines.taxable")} value={draft.taxable} onChange={(taxable) => setDraft({ ...draft, taxable })} /> : null}

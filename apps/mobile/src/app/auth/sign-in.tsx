@@ -265,11 +265,6 @@ export default function SignIn() {
   const support = () => void Linking.openURL(mailto(SUPPORT_EMAIL, t("auth.title")));
 
   // a text link is a real 44-high box (DS §7.1; the web has no hitSlop — §11 п.18)
-  const label = (text: string) => (
-    <T v="caption" w="semibold" tone="mut">
-      {text}
-    </T>
-  );
   const under = (place: Shown["place"]) => (err?.place === place ? err.text : undefined);
   const countdown = ticking ? (
     <View testID="auth-countdown">
@@ -293,7 +288,6 @@ export default function SignIn() {
         {step !== "code" ? (
           <>
             <View style={{ gap: space[1] }}>
-              {label(t("auth.emailLabel"))}
               <TextField
                 type="email"
                 value={email}
@@ -341,7 +335,6 @@ export default function SignIn() {
               </View>
             </View>
             <View style={{ gap: space[1] }}>
-              {label(t("auth.codeLabel"))}
               <TextField
                 type="code"
                 value={code}
@@ -363,7 +356,6 @@ export default function SignIn() {
         )}
         {step === "password" ? (
           <View style={{ gap: space[1] }}>
-            {label(t("auth.password"))}
             <TextField type="password" value={password} onChangeText={setPassword} label={t("auth.password")} required testID="auth-password" error={under("password")} onSubmit={signInPassword} />
           </View>
         ) : null}

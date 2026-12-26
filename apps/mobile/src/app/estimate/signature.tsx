@@ -44,7 +44,7 @@ export default function MySignatureScreen() {
       )}
       <FieldGroup title={current ? t("est.sig.redraw") : t("est.sig.draw")}>
         <View style={{ gap: space[3] }}>
-          <TextField type="name" value={name} onChangeText={setName} placeholder={t("est.sig.name")} icon="user" required />
+          <TextField type="name" value={name} onChangeText={setName} label={t("est.sig.name")} placeholder={t("est.sig.name")} icon="user" required />
           {me?.title ? (
             // security-check #98: the title on contracts comes from the profile (owner / admin set it in «Команда»)
             <View>
@@ -54,7 +54,7 @@ export default function MySignatureScreen() {
               </T>
             </View>
           ) : (
-            <TextField type="jobTitle" value={title} onChangeText={setTitle} placeholder={t("est.sig.jobTitle")} />
+            <TextField type="jobTitle" value={title} onChangeText={setTitle} label={t("est.sig.jobTitle")} placeholder={t("est.sig.jobTitle")} />
           )}
           <StackBackGestureOff />
           <SignaturePad

@@ -192,7 +192,7 @@ export function RefundSheet({
             type="note"
             value={reason}
             onChangeText={setReason}
-            placeholder={t("mny.refund.reason")}
+            label={t("mny.refund.reason")} placeholder={t("mny.refund.reason")}
             field={form.field("refund-reason")}
             required={kind === "other"}
           />

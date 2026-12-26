@@ -476,10 +476,10 @@ export default function PurchaseOrderScreen() {
         {edit ? (
           <>
             <ChoiceChips value={o.fulfillment} onChange={(k) => set({ fulfillment: k })} items={(["delivery", "pickup"] as const).map((k) => ({ key: k, label: t(`po.fulfillment.${k}`) }))} />
-            {o.fulfillment === "delivery" ? <TextField type="street" multiline value={o.deliverTo ?? ""} onChangeText={(v) => set({ deliverTo: v })} placeholder={t("po.deliverTo")} /> : null}
-            <TextField type="date" value={dateText} onChangeText={(v) => { setDateText(v); set({ neededOn: isoDate(v) }); }} placeholder={t("po.neededOn")} />
+            {o.fulfillment === "delivery" ? <TextField type="street" multiline value={o.deliverTo ?? ""} onChangeText={(v) => set({ deliverTo: v })} label={t("po.deliverTo")} placeholder={t("po.deliverTo")} /> : null}
+            <TextField type="date" value={dateText} onChangeText={(v) => { setDateText(v); set({ neededOn: isoDate(v) }); }} label={t("po.neededOn")} placeholder={t("po.neededOn")} />
             {dateBad ? <StatusNote tone="bad">{t("po.neededOn")}</StatusNote> : null}
-            <TextField type="note" value={o.note ?? ""} onChangeText={(v) => set({ note: v })} placeholder={t("po.note")} multiline />
+            <TextField type="note" value={o.note ?? ""} onChangeText={(v) => set({ note: v })} label={t("po.note")} placeholder={t("po.note")} multiline />
           </>
         ) : (
           <View testID="po-where">

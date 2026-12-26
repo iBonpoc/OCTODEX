@@ -32,13 +32,8 @@ export function CompanyTerms({ est, onChange, noTitle, noHint, oneLang }: { est:
       )}
       {shown.map((l) => (
         <View key={l} testID={`co-terms-${l}`} style={{ gap: space[1] }}>
-          {/* the language above its field, on the screen (design review: two fields with no name get mixed up) */}
-          {oneLang ? null : (
-            <T v="caption" w="semibold">
-              {DOC_LANG_LABEL[l]}
-            </T>
-          )}
-          <TextField type="note" float={oneLang} label={oneLang ? t("company.terms") : t("co.tl.field", { lang: DOC_LANG_LABEL[l] })} value={valueOf(l)} onChangeText={(v) => write(l, v)} />
+          {/* two languages — each field's own label says its language (design review: two fields with no name get mixed up) */}
+          <TextField type="note" label={oneLang ? t("company.terms") : t("co.tl.field", { lang: DOC_LANG_LABEL[l] })} value={valueOf(l)} onChangeText={(v) => write(l, v)} />
           <ArbitrationWarn text={valueOf(l)} testID={`co-terms-arb-${l}`} />
         </View>
       ))}

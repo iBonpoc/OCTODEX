@@ -169,9 +169,8 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID, note, noTape, need
   const field = (f: LenField) => {
     const frac = f === "frac";
     return (
-      // the mock-up v3: the label above, the fields share the row equally (one field — the row's width up to two fields')
+      // the mock-up v3: the fields share the row equally (one field — the row's width up to two fields')
       <View key={f} style={fields.length === 1 ? { width: component.qtyFieldW * 2, gap: space[1] } : { flex: 1, minWidth: 0, gap: space[1] }} testID={`${id}-${f}`}>
-        <T v="caption" tone="mut">{word(f)}</T>
         <TextField
           type={frac ? "fraction" : "integer"}
           value={e.vals[f] ?? ""}

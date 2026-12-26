@@ -789,7 +789,7 @@ export function TextField({
   a11yLabel,
   action,
   big,
-  float,
+  float = true,
   invalid,
   attention,
   required: requiredProp,
@@ -843,7 +843,8 @@ export function TextField({
   /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
+  /** ON by default (#5481, founder 26.12: «должно быть так везде»); `false` — only a field inside a row that names it (DS §11 п.5).
+   *  #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
    *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
@@ -864,8 +865,8 @@ export function TextField({
   const { wide } = useDevice();
   const f = FIELD[type];
   const multi = wrap || (multiline ?? f.multiline ?? false);
-  // #3430: the floating label — only with a label, never on the one big value of a sheet
-  const isFloat = !!float && !!label && !big;
+  // #3430 / #5481: the floating label is every field's own — never on a search, on the one big value of a sheet, or where `float={false}`
+  const isFloat = float && !!label && !big && type !== "search";
   const [focused, setFocused] = useState(false);
   const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)

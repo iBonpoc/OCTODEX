@@ -528,7 +528,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         <T v="caption" tone="mut">{t("lead.makeClientHint")}</T>
         {chosen ? <View testID="lead-chosen-client"><T v="body">{t("leadMatch.client", { name: chosen.name })}</T></View> : null}
         <ChoiceChips value={winReason} onChange={setWinReason} items={MANUAL_WIN_REASONS.map((r) => ({ key: r, label: t(`lead.win.${r}` as DictKey) }))} />
-        <TextField type="note" value={winText} onChangeText={setWinText} placeholder={t("lead.winComment")} />
+        <TextField type="note" value={winText} onChangeText={setWinText} label={t("lead.winComment")} placeholder={t("lead.winComment")} />
         <Button
           label={t("lead.makeClient")}
           icon="check"

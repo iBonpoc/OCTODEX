@@ -404,7 +404,7 @@ export function CancelVisitSheet({ visitId, onClose, onDone }: { visitId: ID | n
         value={reason}
         onChange={setReason}
       />
-      {reason === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("vc.otherPh")} required /> : null}
+      {reason === "other" ? <TextField type="note" value={text} onChangeText={setText} label={t("vc.otherPh")} placeholder={t("vc.otherPh")} required /> : null}
       <Divider />
       {leadBack ? <T v="caption" tone="mut">{t("vc.leadBack")}</T> : null}
       {jobBack ? <T v="caption" tone="mut">{t("vc.jobBack")}</T> : null}

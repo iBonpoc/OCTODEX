@@ -287,7 +287,7 @@ export default function CatalogItemScreen() {
               <T v="caption" tone="mut">{t("sup.vendorLocked", { name: it.vendor ?? "—" })}</T>
             </View>
           ) : (
-            <TextField type="company" value={it.vendor ?? ""} onChangeText={(v) => set({ vendor: v })} placeholder={t("cat.vendor")} />
+            <TextField type="company" value={it.vendor ?? ""} onChangeText={(v) => set({ vendor: v })} label={t("cat.vendor")} placeholder={t("cat.vendor")} />
           )}
           {supPick && sup ? (
             <View testID="catalog-sku">

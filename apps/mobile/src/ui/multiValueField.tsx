@@ -173,7 +173,7 @@ export function MultiValueField<L extends string>({
                 {renderValue ? (
                   renderValue(r, i)
                 ) : (
-                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} float={!!fieldLabel} invalid={invalid && i === 0} autoFocus={!!autoFocusId && r.id === autoFocusId} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
+                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} invalid={invalid && i === 0} autoFocus={!!autoFocusId && r.id === autoFocusId} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
                 )}
               </View>
               {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): «＋» stands in the last row, after «🗑» and a gap — no line

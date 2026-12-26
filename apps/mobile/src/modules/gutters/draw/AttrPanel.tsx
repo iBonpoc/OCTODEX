@@ -586,7 +586,6 @@ function BottomLen({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<D
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-bottom-len" style={{ gap: space[1] }}>
-        <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
         <TextField
           type="number" value={text} suffix="ft" label={label}
           onChangeText={(v) => {
@@ -631,10 +630,10 @@ function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-ds-length" style={{ gap: space[1] }}>
-        {/* the label over the field, as every field of the window has it (TextField's own label is the screen reader's) */}
-        <T v="caption" tone="mut" numberOfLines={1}>{name}</T>
         <TextField
           type="number" value={text} suffix="ft" placeholder={auto} label={name}
+          // an empty height is the storey's own — said under the field (the example inside a field with a label never shows)
+          hint={text ? undefined : auto}
           onChangeText={(v) => {
             setText(v);
             const n = dsOwnFt(v);

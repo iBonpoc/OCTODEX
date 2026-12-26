@@ -55,7 +55,7 @@ export default function TradeStep() {
           )}
         </Card>
         <FieldGroup title={t("trade.other")} testID="trade-own">
-          <TextField type="title" value={own} onChangeText={setOwn} placeholder={t("dir.ownPlaceholder")} />
+          <TextField type="title" value={own} onChangeText={setOwn} label={t("dir.ownLabel")} placeholder={t("dir.ownPlaceholder")} />
           {ownTaken ? (
             <StatusNote tone="warn">{t("dir.taken")}</StatusNote>
           ) : null}
