@@ -6,6 +6,7 @@
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
 import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
+import { autoItemName } from "./autoNames";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
@@ -168,6 +169,8 @@ const gutters: ModuleDef = {
   // «Color code not set» in the order's language; the core itself never knows the word «color»
   variantWord: (attr, t) => (attr === "color" ? t("mod.gutters.attr.color") : undefined),
   madeUpCost: sampleCostInLine,
+  // #5457: an item still named as the module named it before the renaming is shown with the new name
+  itemName: autoItemName,
   estimateTemplates: [
     {
       key: "clean",

@@ -41,7 +41,7 @@ exports.run = async (h) => {
 
   // a card each kind: 5″, 6″, the downspouts, the corners — shut, with how many and the length
   for (const id of ["view-house-gutter-0", "view-house-gutter-1", "view-house-ds-0", "view-house-corners"]) await tid(id).first().waitFor({ timeout: 5000 });
-  h.expect(/5″ K-Style/.test(await text("view-house-gutter-0")) && /2 участка/.test(await text("view-house-gutter-0")), `the 5″ card (${await text("view-house-gutter-0")})`);
+  h.expect(/Gutter · 5″ · K-Style/.test(await text("view-house-gutter-0")) && /2 участка/.test(await text("view-house-gutter-0")), `the 5″ card (${await text("view-house-gutter-0")})`);
   h.expect((await p.getByTestId("view-house-gutter-0-0").locator("visible=true").count()) === 0, "shut at first: no pieces seen");
   // #4925 (founder 20.12: «углы внутренние, наружные»): the corners by kind at once, the count on the right, nothing to open
   const corners = (await text("view-house-corners")).replace(/\u00a0/g, " ");

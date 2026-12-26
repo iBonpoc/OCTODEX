@@ -1,0 +1,77 @@
+/** #5457: one sample part of every kind the Gutters module names — the attributes as the engine writes them (gutterParts.ts, gutterKits.ts). */
+import type { PartQty } from "@octo/estimating-engine";
+
+const gut = { profile: "k", size: "5", material: "aluminum", gauge: ".027", finish: "painted", color: "white" };
+const ds = { shape: "rect", size: "2x3", dsStyle: "corrugated", material: "aluminum", gauge: ".027", finish: "painted", color: "white" };
+const smooth = { ...ds, dsStyle: "plain" };
+const round = { ...ds, shape: "round", size: "3", dsStyle: "plain" };
+const stock = { profile: "k", size: "5" };
+
+const m = (id: string, attrs: Record<string, string>, extra: Partial<PartQty> = {}): [string, PartQty] => [id, { key: id, kind: "material", unit: "ea", qty: "1", section: "consumables", use: "both", attrs, ...extra } as PartQty];
+const w = (work: string, story?: string): [string, PartQty] => [`work ${work}${story ? ` ${story}` : ""}`, { key: `labor.${work}`, kind: "labor", unit: "ft", qty: "1", section: "labor", use: "estimate", attrs: { work, ...(story ? { story } : {}) } } as PartQty];
+
+export const NAMED_PARTS: [string, PartQty][] = [
+  m("gutter", gut, { key: "gutter.k", section: "gutter" }),
+  m("coil", { ...gut, buy: "coil" }, { key: "coil.k", section: "gutter" }),
+  m("section", { ...gut, buy: "section", lengthIn: "120" }, { key: "section.k", section: "gutter" }),
+  m("end cap L", { ...gut, part: "end_cap", side: "L" }),
+  m("box miter out", { ...gut, part: "miter", corner: "out" }),
+  m("box miter in", { ...gut, part: "miter", corner: "in" }),
+  m("strip miter", { ...gut, part: "strip_miter" }),
+  m("slip joint", { ...gut, part: "slip_joint" }),
+  m("expansion joint", { ...gut, part: "expansion_joint" }),
+  m("outlet", { ...gut, part: "outlet", gutterSize: "5", shape: "rect", size: "2x3" }),
+  m("outlet round", { ...gut, part: "outlet", gutterSize: "5", shape: "round", size: "3" }),
+  m("end with drop", { ...gut, part: "end_outlet", gutterSize: "5", shape: "rect", size: "2x3" }),
+  m("hanger screw", { part: "hanger", hanger: "hidden", ...stock }),
+  m("hanger no screw", { part: "hanger", hanger: "hidden_noscrew", ...stock }),
+  m("hanger half round", { part: "hanger", hanger: "hr_shank_fascia", profile: "half_round", size: "6" }),
+  m("spike", { part: "spike", ...stock }),
+  m("ferrule", { part: "ferrule", ...stock }),
+  m("wedge", { part: "wedge", ...stock }),
+  m("splash guard", { part: "splash_guard", ...stock }),
+  m("rain chain adapter", { part: "rain_chain_adapter", ...stock }),
+  m("rain chain", { part: "rain_chain" }),
+  m("gutter guard", { part: "guard_run", guard: "micromesh", ...stock }),
+  m("gutter guard piece", { part: "guard", guard: "micromesh", ...stock, lengthIn: "48" }),
+  m("screw hanger", { part: "screw", screw: "10x1.5" }),
+  m("screw wall", { part: "screw", screw: "10x1.5", fastens: "ds" }),
+  m("screw zip", { part: "screw", screw: "8x0.5", color: "white" }),
+  m("anchor", { part: "anchor", anchor: "masonry", fastens: "ds" }),
+  m("strap of coil", { part: "ds_strap_made", shape: "rect", size: "2x3", metal: "aluminum" }),
+  m("band", { part: "ds_strap", shape: "rect", size: "2x3", fastens: "ds" }),
+  m("rivet", { part: "rivet", rivet: "42", material: "aluminum", finish: "painted", color: "white" }),
+  m("sealant", { part: "sealant", color: "white" }),
+  m("touch up paint", { part: "touch_up_paint", color: "white" }),
+  m("downspout", ds, { key: "ds.rect", section: "downspouts", unit: "ft" }),
+  m("downspout smooth", smooth, { key: "ds.rect", section: "downspouts", unit: "ft" }),
+  m("downspout round", round, { key: "ds.round", section: "downspouts", unit: "ft" }),
+  m("elbow A", { ...ds, part: "elbow", style: "A" }),
+  m("elbow B", { ...ds, part: "elbow", style: "B" }),
+  m("elbow smooth", { ...smooth, part: "elbow", style: "A" }),
+  m("elbow round", { ...round, part: "elbow", style: "75" }),
+  m("offset", { ...ds, part: "offset", lengthIn: "2" }),
+  m("funnel", { ...ds, part: "funnel" }),
+  m("leader head", { ...ds, part: "leader_head", head: "tapered" }),
+  m("leader head old", { ...ds, part: "conductor_head" }),
+  m("diverter", { ...ds, part: "diverter" }),
+  m("wire strainer", { part: "outlet_screen", shape: "rect", size: "2x3" }),
+  m("extension", { part: "extension", shape: "rect", size: "2x3", dsStyle: "corrugated", material: "aluminum", color: "white" }),
+  m("flex", { part: "flex", shape: "rect", size: "2x3", color: "white" }),
+  m("splash block", { part: "splash_block", shape: "rect", size: "2x3" }),
+  m("drain connection", { part: "drain", shape: "rect", size: "2x3" }, { unit: "ft" }),
+  m("drain adapter", { part: "drain_adapter", shape: "rect", size: "2x3" }),
+  w("install", "1"),
+  w("install", "2"),
+  w("downspout", "3"),
+  w("bend"),
+  w("corner_cut"),
+  w("tearoff", "4"),
+  w("tearoff_ds", "1"),
+  w("guard_remove"),
+  w("guard_install"),
+  w("haul"),
+  w("cleaning"),
+  w("flush"),
+  w("fabricate"),
+];

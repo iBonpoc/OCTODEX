@@ -166,9 +166,9 @@ exports.run = async (h) => {
   for (const id of ["attr-color"]) h.expect((await tid(id).count()) === 0, `${id} under «Ещё»`);
   h.expect((await tid("attr-more").count()) === 1, "one «Ещё», closed for the new element");
   // the kind: tiles with icons (#2980), the chosen one checked
-  h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "rectangular, smooth by default");
-  await choose("attr-ds-kind", "roundPlain"); // the kind: round
-  h.expect((await attrChosen(p, "attr-ds-kind")) === "roundPlain", "the round tile is checked now");
+  h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "rectangular, smooth by default"); // i18n-old: ok
+  await choose("attr-ds-kind", "roundPlain"); // the kind: round // i18n-old: ok
+  h.expect((await attrChosen(p, "attr-ds-kind")) === "roundPlain", "the round tile is checked now"); // i18n-old: ok
   await waitFor(async () => (await chosen("attr-ds-size")) === "3″", "round: the size follows (3″)");
   await kindFor(p, "attr-bottom"); // «‹ Назад» from «Вид downspout» (#4158) to the window
   await more();

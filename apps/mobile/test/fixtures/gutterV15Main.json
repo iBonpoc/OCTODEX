@@ -8,7 +8,7 @@
   "review": [
    {
     "key": "gutter-0",
-    "title": "5″ K-Style",
+    "title": "Gutter · 5″ · K-Style",
     "qty": "mod.gutters.view.housePieces 4",
     "figure": "140′",
     "facts": [
@@ -32,7 +32,7 @@
    },
    {
     "key": "ds-0",
-    "title": "2×3 Plain Square Downspout",
+    "title": "Downspout · 2×3 · Smooth Square",
     "qty": "4 шт",
     "figure": "46′",
     "facts": [
@@ -68,61 +68,61 @@
     "facts": []
    }
   ],
-  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil 5″ K-Style · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>5″ K-Style Gutter · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>2×3 Plain Square Downspout · Aluminum</td><td class=\"r\">4 шт · 46′</td></tr><tr><td><b>Hangers</b></td><td>5″ Hidden Hanger with Screw · K-Style · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>#8 × 1/2″ Zip Screw</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
-  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12</td><td class=\"r\">46′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil 5″ K-Style</b><br>Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>5″ K-Style Gutter</b><br>Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · куски по 10′: 5</td><td class=\"r\">80′</td></tr><tr><td><b>Outlet 2×3</b></td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>2×3 Downspout Band</b><br>Aluminum</td><td class=\"r\">8 шт</td></tr><tr><td><b>5″ Hidden Hanger with Screw</b><br>K-Style · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>#8 × 1/2″ Zip Screw</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>#10 × 1 1/2″ Hanger Screw</b><br>для hangers · крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
+  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil · 5″ · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>Gutter · 5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>Downspout · 2×3 · Smooth Square · Aluminum</td><td class=\"r\">4 шт · 46′</td></tr><tr><td><b>Hangers</b></td><td>Hidden Hanger with Screw · 5″ · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>Zip Screw · #8 × 1/2″</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
+  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12</td><td class=\"r\">46′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil</b><br>5″ · Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>Gutter</b><br>5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · куски по 10′: 5</td><td class=\"r\">80′</td></tr><tr><td><b>Outlet</b><br>2×3</td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>Downspout Band</b><br>2×3 · Aluminum</td><td class=\"r\">8 шт</td></tr><tr><td><b>Hidden Hanger with Screw</b><br>5″ · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>Zip Screw · #8 × 1/2″</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>Wall Screw · #10 × 1 1/2″</b><br>крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
   "sheet": [
    {
     "tag": "",
-    "item": "Coil 5″ K-Style · Aluminum",
+    "item": "Coil · 5″ · Aluminum",
     "color": "—",
     "qty": "145'-0\"",
     "basis": "140'-0\", no waste"
    },
    {
     "tag": "",
-    "item": "2×3 Downspout Band · Aluminum",
+    "item": "Downspout Band · 2×3 · Aluminum",
     "color": "—",
     "qty": "8 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "5″ Hidden Hanger with Screw · K-Style · Aluminum",
+    "item": "Hidden Hanger with Screw · 5″ · Aluminum",
     "color": "—",
     "qty": "74 ea",
     "basis": "24\" o.c. + ends"
    },
    {
     "tag": "",
-    "item": "2×3 Plain Square Downspout · 10′ · Aluminum",
+    "item": "Downspout · 2×3 · Smooth Square · 10′ · Aluminum",
     "color": "—",
     "qty": "5 ea",
     "basis": "10' sticks"
    },
    {
     "tag": "",
-    "item": "Outlet 2×3",
+    "item": "Outlet · 2×3",
     "color": "—",
     "qty": "4 ea",
     "basis": "1 per downspout"
    },
    {
     "tag": "",
-    "item": "Anchor · plastic · downspout to wall",
+    "item": "Anchor · plastic",
     "color": "—",
     "qty": "16 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#8 × 1/2″ Zip Screw · metal to metal: joints, elbows, bands",
+    "item": "Zip Screw · #8 × 1/2″",
     "color": "—",
     "qty": "108 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#10 × 1 1/2″ Hanger Screw · for the gutter hangers · downspout to wall",
+    "item": "Wall Screw · #10 × 1 1/2″",
     "color": "—",
     "qty": "16 ea",
     "basis": "Company settings"
@@ -228,7 +228,7 @@
   "review": [
    {
     "key": "gutter-0",
-    "title": "5″ K-Style",
+    "title": "Gutter · 5″ · K-Style",
     "qty": "mod.gutters.view.housePieces 4",
     "figure": "140′",
     "facts": [
@@ -252,7 +252,7 @@
    },
    {
     "key": "ds-0",
-    "title": "2×3 Plain Square Downspout",
+    "title": "Downspout · 2×3 · Smooth Square",
     "qty": "4 шт",
     "figure": "86′",
     "facts": [
@@ -288,61 +288,61 @@
     "facts": []
    }
   ],
-  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil 5″ K-Style · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>5″ K-Style Gutter · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>2×3 Plain Square Downspout · Aluminum</td><td class=\"r\">4 шт · 86′</td></tr><tr><td><b>Hangers</b></td><td>5″ Hidden Hanger with Screw · K-Style · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>#8 × 1/2″ Zip Screw</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
-  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12</td><td class=\"r\">86′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil 5″ K-Style</b><br>Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>5″ K-Style Gutter</b><br>Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · куски по 10′: 9</td><td class=\"r\">120′</td></tr><tr><td><b>Outlet 2×3</b></td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>2×3 Downspout Band</b><br>Aluminum</td><td class=\"r\">16 шт</td></tr><tr><td><b>5″ Hidden Hanger with Screw</b><br>K-Style · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">32 шт</td></tr><tr><td><b>#8 × 1/2″ Zip Screw</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>#10 × 1 1/2″ Hanger Screw</b><br>для hangers · крепёж downspout к стене</td><td class=\"r\">32 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
+  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil · 5″ · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>Gutter · 5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>Downspout · 2×3 · Smooth Square · Aluminum</td><td class=\"r\">4 шт · 86′</td></tr><tr><td><b>Hangers</b></td><td>Hidden Hanger with Screw · 5″ · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>Zip Screw · #8 × 1/2″</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
+  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12</td><td class=\"r\">86′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil</b><br>5″ · Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>Gutter</b><br>5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · куски по 10′: 9</td><td class=\"r\">120′</td></tr><tr><td><b>Outlet</b><br>2×3</td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>Downspout Band</b><br>2×3 · Aluminum</td><td class=\"r\">16 шт</td></tr><tr><td><b>Hidden Hanger with Screw</b><br>5″ · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">32 шт</td></tr><tr><td><b>Zip Screw · #8 × 1/2″</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>Wall Screw · #10 × 1 1/2″</b><br>крепёж downspout к стене</td><td class=\"r\">32 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
   "sheet": [
    {
     "tag": "",
-    "item": "Coil 5″ K-Style · Aluminum",
+    "item": "Coil · 5″ · Aluminum",
     "color": "—",
     "qty": "145'-0\"",
     "basis": "140'-0\", no waste"
    },
    {
     "tag": "",
-    "item": "2×3 Downspout Band · Aluminum",
+    "item": "Downspout Band · 2×3 · Aluminum",
     "color": "—",
     "qty": "16 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "5″ Hidden Hanger with Screw · K-Style · Aluminum",
+    "item": "Hidden Hanger with Screw · 5″ · Aluminum",
     "color": "—",
     "qty": "74 ea",
     "basis": "24\" o.c. + ends"
    },
    {
     "tag": "",
-    "item": "2×3 Plain Square Downspout · 10′ · Aluminum",
+    "item": "Downspout · 2×3 · Smooth Square · 10′ · Aluminum",
     "color": "—",
     "qty": "9 ea",
     "basis": "10' sticks"
    },
    {
     "tag": "",
-    "item": "Outlet 2×3",
+    "item": "Outlet · 2×3",
     "color": "—",
     "qty": "4 ea",
     "basis": "1 per downspout"
    },
    {
     "tag": "",
-    "item": "Anchor · plastic · downspout to wall",
+    "item": "Anchor · plastic",
     "color": "—",
     "qty": "32 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#8 × 1/2″ Zip Screw · metal to metal: joints, elbows, bands",
+    "item": "Zip Screw · #8 × 1/2″",
     "color": "—",
     "qty": "108 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#10 × 1 1/2″ Hanger Screw · for the gutter hangers · downspout to wall",
+    "item": "Wall Screw · #10 × 1 1/2″",
     "color": "—",
     "qty": "32 ea",
     "basis": "Company settings"
@@ -448,7 +448,7 @@
   "review": [
    {
     "key": "gutter-0",
-    "title": "5″ K-Style",
+    "title": "Gutter · 5″ · K-Style",
     "qty": "mod.gutters.view.housePieces 4",
     "figure": "140′",
     "facts": [
@@ -472,7 +472,7 @@
    },
    {
     "key": "ds-0",
-    "title": "2×3 Plain Square Downspout",
+    "title": "Downspout · 2×3 · Smooth Square",
     "qty": "4 шт",
     "figure": "62′",
     "facts": [
@@ -508,61 +508,61 @@
     "facts": []
    }
   ],
-  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil 5″ K-Style · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>5″ K-Style Gutter · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>2×3 Plain Square Downspout · Aluminum</td><td class=\"r\">4 шт · 62′</td></tr><tr><td><b>Hangers</b></td><td>5″ Hidden Hanger with Screw · K-Style · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>#8 × 1/2″ Zip Screw</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
-  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12</td><td class=\"r\">62′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil 5″ K-Style</b><br>Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>5″ K-Style Gutter</b><br>Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · куски по 10′: 8</td><td class=\"r\">80′</td></tr><tr><td><b>Outlet 2×3</b></td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>2×3 Downspout Band</b><br>Aluminum</td><td class=\"r\">12 шт</td></tr><tr><td><b>5″ Hidden Hanger with Screw</b><br>K-Style · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">24 шт</td></tr><tr><td><b>#8 × 1/2″ Zip Screw</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>#10 × 1 1/2″ Hanger Screw</b><br>для hangers · крепёж downspout к стене</td><td class=\"r\">24 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
+  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil · 5″ · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>Gutter · 5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>Downspout · 2×3 · Smooth Square · Aluminum</td><td class=\"r\">4 шт · 62′</td></tr><tr><td><b>Hangers</b></td><td>Hidden Hanger with Screw · 5″ · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>Zip Screw · #8 × 1/2″</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
+  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12</td><td class=\"r\">62′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil</b><br>5″ · Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>Gutter</b><br>5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · куски по 10′: 8</td><td class=\"r\">80′</td></tr><tr><td><b>Outlet</b><br>2×3</td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>Downspout Band</b><br>2×3 · Aluminum</td><td class=\"r\">12 шт</td></tr><tr><td><b>Hidden Hanger with Screw</b><br>5″ · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">24 шт</td></tr><tr><td><b>Zip Screw · #8 × 1/2″</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>Wall Screw · #10 × 1 1/2″</b><br>крепёж downspout к стене</td><td class=\"r\">24 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
   "sheet": [
    {
     "tag": "",
-    "item": "Coil 5″ K-Style · Aluminum",
+    "item": "Coil · 5″ · Aluminum",
     "color": "—",
     "qty": "145'-0\"",
     "basis": "140'-0\", no waste"
    },
    {
     "tag": "",
-    "item": "2×3 Downspout Band · Aluminum",
+    "item": "Downspout Band · 2×3 · Aluminum",
     "color": "—",
     "qty": "12 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "5″ Hidden Hanger with Screw · K-Style · Aluminum",
+    "item": "Hidden Hanger with Screw · 5″ · Aluminum",
     "color": "—",
     "qty": "74 ea",
     "basis": "24\" o.c. + ends"
    },
    {
     "tag": "",
-    "item": "2×3 Plain Square Downspout · 10′ · Aluminum",
+    "item": "Downspout · 2×3 · Smooth Square · 10′ · Aluminum",
     "color": "—",
     "qty": "8 ea",
     "basis": "10' sticks"
    },
    {
     "tag": "",
-    "item": "Outlet 2×3",
+    "item": "Outlet · 2×3",
     "color": "—",
     "qty": "4 ea",
     "basis": "1 per downspout"
    },
    {
     "tag": "",
-    "item": "Anchor · plastic · downspout to wall",
+    "item": "Anchor · plastic",
     "color": "—",
     "qty": "24 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#8 × 1/2″ Zip Screw · metal to metal: joints, elbows, bands",
+    "item": "Zip Screw · #8 × 1/2″",
     "color": "—",
     "qty": "108 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#10 × 1 1/2″ Hanger Screw · for the gutter hangers · downspout to wall",
+    "item": "Wall Screw · #10 × 1 1/2″",
     "color": "—",
     "qty": "24 ea",
     "basis": "Company settings"
@@ -668,7 +668,7 @@
   "review": [
    {
     "key": "gutter-0",
-    "title": "5″ K-Style",
+    "title": "Gutter · 5″ · K-Style",
     "qty": "mod.gutters.view.housePieces 4",
     "figure": "140′",
     "facts": [
@@ -692,7 +692,7 @@
    },
    {
     "key": "ds-0",
-    "title": "2×3 Plain Square Downspout",
+    "title": "Downspout · 2×3 · Smooth Square",
     "qty": "4 шт",
     "figure": "46′",
     "facts": [
@@ -728,68 +728,68 @@
     "facts": []
    }
   ],
-  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil 5″ K-Style · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>5″ K-Style Gutter · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>2×3 Plain Square Downspout · Aluminum</td><td class=\"r\">4 шт · 46′</td></tr><tr><td><b>Hangers</b></td><td>5″ Hidden Hanger with Screw · K-Style · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>#8 × 1/2″ Zip Screw</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
-  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12 · Downspout Extension: 4′ × 4</td><td class=\"r\">46′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil 5″ K-Style</b><br>Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>5″ K-Style Gutter</b><br>Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>2×3 Plain Square Downspout</b><br>Aluminum · куски по 10′: 8 · в т.ч. 16 ft под extension</td><td class=\"r\">80′</td></tr><tr><td><b>Outlet 2×3</b></td><td class=\"r\">4 шт</td></tr><tr><td><b>2×3 Downspout Extension</b></td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>2×3 Downspout Band</b><br>Aluminum</td><td class=\"r\">8 шт</td></tr><tr><td><b>5″ Hidden Hanger with Screw</b><br>K-Style · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>#8 × 1/2″ Zip Screw</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>#10 × 1 1/2″ Hanger Screw</b><br>для hangers · крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
+  "client": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Чертёж gutters</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Чертёж gutters</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">Длина</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td>5″ · K-Style</td><td></td></tr></table><p>Downspouts: 4</p></section><section class=\"block flow\"><h2>Спецификация</h2><table><tr><td><b>Coil</b></td><td>Coil · 5″ · Aluminum · толщина не указана</td><td class=\"r\"></td></tr><tr><td><b>Gutter</b></td><td>Gutter · 5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr><td><b>Углы и End Caps</b></td><td>Угол наруж. · 90°</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspouts</b></td><td>Downspout · 2×3 · Smooth Square · Aluminum</td><td class=\"r\">4 шт · 46′</td></tr><tr><td><b>Hangers</b></td><td>Hidden Hanger with Screw · 5″ · Aluminum · шаг 2′</td><td class=\"r\">74 шт</td></tr><tr><td><b>Саморезы</b></td><td>Zip Screw · #8 × 1/2″</td><td class=\"r\">108 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Чертёж gutters</div>\n</body></html>",
+  "crew": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Раскрой для бригады</title>\n</head><body class=\"sheet\">\n<table class=\"frame\"><tfoot><tr><td><div class=\"room\"></div></td></tr></tfoot><tbody><tr><td>\n<header class=\"top\">\n<div class=\"who\"><div><div class=\"co b\">A</div></div></div>\n<div class=\"doc\"><h1>Раскрой для бригады</h1><div class=\"s\">Дата: Dec 23, 2026</div></div>\n</header>\n<section class=\"block\"><h2>Работа</h2><div><b>B</b></div></section>\n<div class=\"attach\"></div>\n<div class=\"attach\"><section class=\"block flow\"><h2>Gutters</h2><table><tr><th>№</th><th class=\"r\">По стене</th><th class=\"r\">По лицевой</th><th>Gutter</th><th>Цвет</th></tr><tr><td>1</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>2</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>3</td><td class=\"r\">40′</td><td class=\"r\"><b>40′ 10″</b></td><td>5″ · K-Style</td><td></td></tr><tr><td>4</td><td class=\"r\">30′</td><td class=\"r\"><b>30′ 10″</b></td><td>5″ · K-Style</td><td></td></tr></table></section><section class=\"block flow\"><h2>Углы</h2><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 1: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 2: 30′ по стене · 30′ 10″ по лицевой<br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой</p><p><b>Угол наруж. · 90°</b><br>Gutter 3: 40′ по стене · 40′ 10″ по лицевой<br>Gutter 4: 30′ по стене · 30′ 10″ по лицевой</p></section><section class=\"block flow\"><h2>Downspouts</h2><table><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · D1–D4 · 4 шт</td><td>Гиб по месту × 12 · Downspout Extension: 4′ × 4</td><td class=\"r\">46′</td></tr></table></section><section class=\"block flow\"><h2>Детали</h2><table><tr class=\"grp\"><td colspan=\"2\">Gutter</td></tr><tr><td><b>Coil</b><br>5″ · Aluminum · для заказа</td><td class=\"r\">145′</td></tr><tr><td><b>Gutter</b><br>5″ · K-Style · Aluminum</td><td class=\"r\">140′</td></tr><tr class=\"grp\"><td colspan=\"2\">Downspout</td></tr><tr><td><b>Downspout</b><br>2×3 · Smooth Square · Aluminum · куски по 10′: 8 · в т.ч. 16 ft под extension</td><td class=\"r\">80′</td></tr><tr><td><b>Outlet</b><br>2×3</td><td class=\"r\">4 шт</td></tr><tr><td><b>Downspout Extension</b><br>2×3</td><td class=\"r\">4 шт</td></tr><tr class=\"grp\"><td colspan=\"2\">Fasteners &amp; Supplies</td></tr><tr><td><b>Downspout Band</b><br>2×3 · Aluminum</td><td class=\"r\">8 шт</td></tr><tr><td><b>Hidden Hanger with Screw</b><br>5″ · Aluminum</td><td class=\"r\">74 шт</td></tr><tr><td><b>Anchor</b><br>пластиковый · крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>Zip Screw · #8 × 1/2″</b><br>в металл: стыки, колена, хомуты</td><td class=\"r\">108 шт</td></tr><tr><td><b>Wall Screw · #10 × 1 1/2″</b><br>крепёж downspout к стене</td><td class=\"r\">16 шт</td></tr><tr><td><b>Gutter Sealant</b></td><td class=\"r\">1 шт</td></tr></table></section></div>\n</td></tr></tbody></table>\n<div class=\"foot\">A  ·  Раскрой для бригады</div>\n</body></html>",
   "sheet": [
    {
     "tag": "",
-    "item": "Coil 5″ K-Style · Aluminum",
+    "item": "Coil · 5″ · Aluminum",
     "color": "—",
     "qty": "145'-0\"",
     "basis": "140'-0\", no waste"
    },
    {
     "tag": "",
-    "item": "2×3 Downspout Band · Aluminum",
+    "item": "Downspout Band · 2×3 · Aluminum",
     "color": "—",
     "qty": "8 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "5″ Hidden Hanger with Screw · K-Style · Aluminum",
+    "item": "Hidden Hanger with Screw · 5″ · Aluminum",
     "color": "—",
     "qty": "74 ea",
     "basis": "24\" o.c. + ends"
    },
    {
     "tag": "",
-    "item": "2×3 Plain Square Downspout · 10′ · Aluminum",
+    "item": "Downspout · 2×3 · Smooth Square · 10′ · Aluminum",
     "color": "—",
     "qty": "8 ea",
     "basis": "10' sticks · incl. 16 ft for extension"
    },
    {
     "tag": "",
-    "item": "Outlet 2×3",
+    "item": "Outlet · 2×3",
     "color": "—",
     "qty": "4 ea",
     "basis": "1 per downspout"
    },
    {
     "tag": "",
-    "item": "2×3 Downspout Extension",
+    "item": "Downspout Extension · 2×3",
     "color": "—",
     "qty": "4 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "Anchor · plastic · downspout to wall",
+    "item": "Anchor · plastic",
     "color": "—",
     "qty": "16 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#8 × 1/2″ Zip Screw · metal to metal: joints, elbows, bands",
+    "item": "Zip Screw · #8 × 1/2″",
     "color": "—",
     "qty": "108 ea",
     "basis": "Company settings"
    },
    {
     "tag": "",
-    "item": "#10 × 1 1/2″ Hanger Screw · for the gutter hangers · downspout to wall",
+    "item": "Wall Screw · #10 × 1 1/2″",
     "color": "—",
     "qty": "16 ea",
     "basis": "Company settings"

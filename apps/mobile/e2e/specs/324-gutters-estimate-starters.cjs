@@ -37,7 +37,7 @@ exports.run = async (h) => {
   // «Шаблоны смет»: three starters of the module
   await h.go("/estimate/templates");
   for (const k of ["clean", "guards", "replace"]) await tid(`est-starter-gutters-${k}`).waitFor({ timeout: 8000 });
-  h.expect(/Чистка gutters/.test(await tid("est-starter-gutters-clean").innerText()), "«Чистка gutters»");
+  h.expect(/Чистка gutter/.test(await tid("est-starter-gutters-clean").innerText()), "«Чистка gutter»");
   h.expect(/Только guards/.test(await tid("est-starter-gutters-guards").innerText()), "«Только guards»");
   h.expect(/Замена gutters/.test(await tid("est-starter-gutters-replace").innerText()), "«Замена gutters»");
   await h.shot("starters");

@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await pickAttr(p, "open-profile", "fascia");
   await pickAttr(p, "open-size", "4");
   await pickAttr(p, "open-color", "white");
-  await pickAttr(p, "open-ds-kind", "roundPlain");
+  await pickAttr(p, "open-ds-kind", "roundPlain"); // i18n-old: ok
   await pickAttr(p, "open-ds-size", "3");
   await pickAttr(p, "open-ds-color", "@run");
   await start();
@@ -90,7 +90,7 @@ exports.run = async (h) => {
   await pickAttr(p, "open-profile", "k");
   await pickAttr(p, "open-size", "6");
   await pickAttr(p, "open-color", "white");
-  await pickAttr(p, "open-ds-kind", "rectPlain");
+  await pickAttr(p, "open-ds-kind", "rectPlain"); // i18n-old: ok
   await pickAttr(p, "open-ds-size", "2x3");
   await pickAttr(p, "open-ds-color", "brown");
   await start();

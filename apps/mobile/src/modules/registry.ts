@@ -344,6 +344,8 @@ export interface ModuleDef {
    * #2227: the module's word for an item's variant property it uses (a module: «color» → «Color»), in the language asked —
    * the supplier order names it («Color code not set»). Undefined — not the module's property
    */
+  /** #5457: the name to show for a price-list item the module named itself and has renamed since; none — the item's own. Words only */
+  itemName?: (item: import("@/data/types").CatalogItem) => string | undefined;
   variantWord?: (attr: string, t: (k: import("@/i18n").DictKey) => string) => string | undefined;
   /** #5146, #5288: the line's cost is one an older build of the module made up from its sample price, not a known one. Pure */
   madeUpCost?: (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine) => boolean;
@@ -504,6 +506,24 @@ export const softNotes = (db: import("@/data/types").DB, e: import("@/data/types
 /** the usable modules' words on an estimate; only an open one (draft / sent) — a signed one is a copy, more is a change order */
 export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/types").Estimate, now = Date.now()): (ModuleNote & { module: string })[] {
   return allNotes(db, e, now).filter((n) => !n.soft);
+}
+
+const named = new WeakMap<import("@/data/types").CatalogItem, import("@/data/types").CatalogItem>();
+/** #5457: the price list as it is shown — a module's renamed items under their new names (nothing stored changes until a person saves one).
+ *  Every module, usable or not: the words are no truer after its trial. The same list back when nothing is renamed */
+export function withModuleNames(catalog: import("@/data/types").CatalogItem[]): import("@/data/types").CatalogItem[] {
+  let changed = false;
+  const out = catalog.map((it) => {
+    let x = named.get(it);
+    if (!x) {
+      const name = allModules().reduce<string | undefined>((n, d) => n ?? d.itemName?.(it), undefined);
+      x = name === undefined ? it : { ...it, name };
+      named.set(it, x);
+    }
+    changed ||= x !== it;
+    return x;
+  });
+  return changed ? out : catalog;
 }
 
 /** #2227: the word of a variant property from the modules that know it, else the property's own name */

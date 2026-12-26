@@ -15,6 +15,7 @@ import { bendOf, catalogPrice, computeGutterParts, dec, DEFAULT_GUTTER_RULES, me
 import type { CatalogItem } from "@/data/types";
 import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
+import { lineName } from "@/features/estimate/lineCard";
 import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
@@ -270,7 +271,7 @@ export const PART_WORDS = new Set([
   // a downspout's wall fasteners: the kit is named by its part (#1805: they were shown as codes)
   "sickle_hook", "u_bracket", "conductor_bracket", "brick_hook", "brick_hook_hd", "conductor_band", "hinged_hook", "pipe_cleat",
 ]);
-export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul", "fabricate"]);
+export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "system_removal", "haul", "fabricate"]);
 
 /* ---------- the parts the company prices ---------- */
 
@@ -524,17 +525,23 @@ export function dsLine(t: Tr, d: { shape?: string; bent?: boolean; elbows: reado
  * and finish → the rest. A key not listed goes last, in its own order.
  */
 const HUMAN_ORDER = ["profile", "gutterSize", "size", "shape", "dsStyle", "hanger", "guard", "lengthIn", "stickIn", "material", "metal", "gauge", "color", "finish", "screw", "rivet"];
-const humanRank = (k: string) => {
+export const humanRank = (k: string) => {
   const i = HUMAN_ORDER.indexOf(k);
   return i < 0 ? HUMAN_ORDER.length : i;
 };
 
 /** a part as a person reads it (#1766, DS §8.14): its name in one line and its properties in the human order */
 export interface PartView {
-  /** «Колено, тип A», «Заглушка, левая», «Бесшовный рулон 11 7/8″», «Водосток, хлыст 10′» */
+  /** the part's own word: «Gutter», «End Cap Left», «Elbow A», «Hidden Hanger with Screw» (#5457) */
   title: string;
-  /** «K 5″», «Алюминий», «0.027″», «Белый» — each a word or a number with its unit, never a code */
+  /** the word with its size and style: «Downspout · 2×3 · Smooth Square» — where only the name is said */
+  short: string;
+  /** «5″», «K-Style», «Aluminum», «0.027″», «White» — the size, the style, the metal, the colour; never a code */
   props: string[];
+  /** how many of the first `props` are the size and the style: they stand in the line's title, the metal and the colour open under it */
+  lead: number;
+  /** what it is for, said under the name: «for gutter hangers», «downspout to wall» */
+  note?: string;
 }
 
 /**
@@ -547,112 +554,134 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
   if (p.kind === "labor") {
     const w = p.attrs.work ?? "";
     const word = WORK_WORDS.has(w) ? t(k(`w.${w}`)) : w;
-    return { title: word, props: p.attrs.story ? [t("mod.gutters.story", { n: p.attrs.story })] : [] };
+    const props = p.attrs.story ? [storyWord(t, p.attrs.story)] : [];
+    return { title: word, short: word, props, lead: props.length };
   }
-  const { part, ...rest } = matchAttrs(p);
+  const { part, fastens, ...rest } = matchAttrs(p);
   // #5314: a working profile, size or kind is never read as the choice: «Gutter · не выбрано: профиль»
   const open = openInPart(p);
-  if (open.length) return { title: partWord(t, part, p.key), props: [t("mod.gutters.open.title", { what: open.map((x) => t(`mod.gutters.open.w.${x}` as DictKey)).join(", ") }).toLowerCase()] };
+  if (open.length) return { title: partWord(t, part, p.key), short: partWord(t, part, p.key), props: [t("mod.gutters.open.title", { what: open.map((x) => t(`mod.gutters.open.w.${x}` as DictKey)).join(", ") }).toLowerCase()], lead: 0 };
   // #1800 (founder 16.11): a part is named as the supplier names it — English trade words, the same in the Russian app
   // (`mod.gutters.pr.*` RU = EN; a guard checks it); its properties stay in the app's language
   const word = partWord(t, part, p.key);
   const used = new Set<string>(["custom", "finish"]);
-  /** a property said first, before the rest (the coil: its gutter «5″ K-Style»; a hanger: its profile) */
-  let lead = "";
+  const take = (...keys: string[]) => keys.forEach((x) => used.add(x));
   const say = (key: string, v: string | undefined) => (v === undefined ? "" : attrText(t, key, v, fmt, rest.shape));
   const word1 = (key: string) => {
     const w = t(k(key));
     return w === k(key) ? "" : w;
   };
-  // the gutter's stock in front: «5″ K-Style» — the size and the profile (an outlet: the downspout's size only)
-  const stock = rest.profile ? [say("size", rest.gutterSize ?? rest.size), word1(`prof.${rest.profile}`) || say("profile", rest.profile)].filter(Boolean).join(" ") : "";
-  const dsKind = () => word1(`dsKind.${rest.shape === "round" ? "round" : "rect"}${rest.dsStyle === "corrugated" ? "Corrugated" : rest.dsStyle === "plain" ? "Plain" : ""}`);
-  const dsSize = say("size", rest.size);
-  // the name in the language's order: «5″ K-Style Gutter» / «Canaleta K-Style 5″»
-  const named = (size: string, kind: string, w = word) => t(k("named"), { size, kind, word: w }).replace(/[ \t\n]+/g, " ").trim();
-  const roundWord = rest.shape === "round" ? word1("dsKind.round") : "";
-  const stockKind = rest.profile ? word1(`prof.${rest.profile}`) || say("profile", rest.profile) : "";
-  const stockSize = say("size", rest.gutterSize ?? rest.size);
+  // #5457 (the founder 25.12): the part → its size → its style → the metal → the colour. `head` — the size and the style, `tail` — what
+  // comes after the colour; `note` — what it is for: not the name's, the line's description
   let title = word;
-  const take = (...keys: string[]) => keys.forEach((x) => used.add(x));
+  let head: string[] = [];
+  const tail: string[] = [];
+  let note = fastens ? attrWordOf(t, "fastens", fastens) : "";
+  const size = say("size", rest.gutterSize ?? rest.size);
+  const dsSize = say("size", rest.size);
+  const profile = rest.profile ? word1(`prof.${rest.profile}`) || say("profile", rest.profile) : "";
+  const roundWord = rest.shape === "round" ? word1("dsKind.round") : "";
+  const dsKind = () => word1(`dsKind.${rest.shape === "round" ? "round" : "rect"}${rest.dsStyle === "corrugated" ? "Corrugated" : rest.dsStyle === "plain" ? "Plain" : ""}`);
+  /** the parts a supplier sells for any gutter shape: no style in their name (a half round's hanger keeps its own) */
+  const anyStyle = part === "spike" || part === "ferrule" || part === "wedge" || part === "guard_run" || part === "guard";
   if (rest.buy === "coil") {
-    // the coil to buy: «Coil 5″ K-Style» — the gutter it is for, not a second «Gutter»; no blank width (#4460, founder 16.12: the supplier picks it
-    // for the gutter — «Поставщик знает, для какого гаттерса какой нужен койл»; the engine stopped writing it, #4479); `blankIn` is
-    // still taken: a line saved before #4479 may carry it, and it is never a property
-    title = [word1("buy.coil"), stock].filter(Boolean).join(" ");
+    // the coil to buy: no style («Coil мы не пишем, какой стиль»); its gutter's size stays — two sizes are two coils
+    title = word1("buy.coil");
+    head = [size];
     take("buy", "blankIn", "gutterSize", "profile", "size");
   } else if (rest.buy === "section") {
-    title = `${named(stockSize, stockKind)} · ${t(k("sectionOf"), { len: say("lengthIn", rest.lengthIn) })}`;
+    head = [size, profile];
+    tail.push(t(k("sectionOf"), { len: say("lengthIn", rest.lengthIn) }));
     take("buy", "lengthIn", "profile", "size");
   } else if (part === "gutter") {
-    title = named(stockSize, stockKind);
+    head = [size, profile];
     take("profile", "size");
   } else if (part === "downspout") {
-    // «2×3 Plain Square Downspout»; the sticks to buy are this row's «2 × 10′ lengths» (partGroups)
-    title = named(dsSize, dsKind());
     // a stick to buy keeps its length «10′» (the price list and the supplier order tell it from the foot)
+    head = [dsSize, dsKind()];
     take("size", "shape", "dsStyle");
-  } else if (part === "end_cap" || part === "miter" || part === "strip_miter" || part === "slip_joint" || part === "end_outlet" && !rest.shape) {
-    // «5″ K-Style End Cap – Left», «5″ K-Style Box Miter – Outside»
+  } else if (part === "end_cap" || part === "miter" || part === "strip_miter" || part === "slip_joint" || part === "expansion_joint" || (part === "end_outlet" && !rest.shape)) {
+    // «End Cap Left · 5″ · K-Style», «Box Miter Outside · 5″ · K-Style»
     const side = opts.side && part === "end_cap" && (p.attrs.side === "L" || p.attrs.side === "R") ? word1(`side.${p.attrs.side}`) : "";
     const corner = part === "miter" && rest.corner ? word1(`corner.${rest.corner}`) : "";
-    title = [named(stockSize, stockKind), side || corner].filter(Boolean).join(" – ");
+    title = [word, side || corner].filter(Boolean).join(" ");
+    head = [size, profile];
     take("profile", "size", "corner");
   } else if (part === "outlet" || part === "end_outlet") {
-    // an outlet is its size only (founder 16.11): «Outlet 2×3», «Outlet 3″ Round»
-    title = [word, dsSize, roundWord].filter(Boolean).join(" ");
+    // an outlet is its size only (founder 16.11)
+    head = [dsSize, roundWord];
     take("profile", "size", "gutterSize", "shape", "material", "metal", "gauge", "color", "dsStyle");
   } else if (part === "elbow") {
-    // «2×3 A Elbow 75°»; a round one by its angle: «3″ Round Elbow 45°»
+    // «Elbow A · 2×3 · 75°»; A and B are a corrugated one's: a smooth one is bent, a round one has one elbow
     const round = rest.shape === "round" || /^\d+$/.test(rest.style ?? "");
-    title = named(dsSize, "", round ? t(k("elbowRound"), { deg: `${rest.angle ?? rest.style ?? ""}°` }) : t(k("elbowOf"), { style: rest.style ?? "", deg: `${rest.angle ?? p.orderAttrs?.angle ?? ELBOW_DEFAULT_DEG}°` })); // G2: a rect elbow's own angle is in orderAttrs, not the price
+    if (!round && rest.dsStyle !== "plain" && rest.style) title = t(k("elbowStyle"), { style: rest.style });
+    const deg = `${rest.angle ?? (round ? (rest.style ?? "") : (p.orderAttrs?.angle ?? ELBOW_DEFAULT_DEG))}°`; // G2: a rect elbow's own angle is in orderAttrs, not the price
+    head = [dsSize, roundWord, deg];
     take("size", "shape", "style", "angle");
   } else if (part === "hanger" && rest.hanger) {
-    // «5″ Hidden Hanger with Screw»
-    title = named(say("size", rest.size), "", word1(`k.${rest.hanger}`) || say("hanger", rest.hanger));
+    title = word1(`k.${rest.hanger}`) || say("hanger", rest.hanger);
+    head = [say("size", rest.size), rest.profile === "half_round" ? profile : ""];
     take("hanger", "size", "profile");
-    lead = stockKind;
   } else if (part === "screw" && rest.screw) {
-    // «#10 × 1 1/2″ Hanger Screw» (for the hangers; founder 16.11: not «Gutter Screw») / «#8 × 1/2″ Zip Screw» (metal to metal)
-    // the metal-to-metal screw is the #8 (the downspout's and the guards'); any other is the company's screw for the hangers
-    const fascia = !/^8x/i.test(rest.screw);
-    title = `${say("screw", rest.screw)} ${word1(fascia ? "screw.fascia" : "screw.zip")}`;
+    // the metal-to-metal screw is the #8 (the downspout's and the guards'); any other is the company's wood screw: into the wall
+    // («Wall Screw») or through a hanger («Screw»). What it is for is said in the description, not in the name
+    const wood = !/^8x/i.test(rest.screw);
+    title = lineName([word1(!wood ? "screw.zip" : fastens ? "screw.wall" : "screw.fascia"), say("screw", rest.screw)]);
     take("screw");
-    // what it is for (founder 16.11: «саморез №10 для чего?») — in the app's language
-    lead = t(fascia ? "mod.gutters.view.screwFor.fascia" : "mod.gutters.view.screwFor.zip");
+    note = note || t(wood ? "mod.gutters.view.screwFor.fascia" : "mod.gutters.view.screwFor.zip");
   } else if (part === "rivet" && rest.rivet) {
     // no colour for a rivet (founder 16.11: «не надо цвет выбирать… всё равно их красят»)
     title = t(k("rivetOf"), { n: rest.rivet });
     take("rivet", "color");
   } else if (part === "offset" && rest.lengthIn) {
-    title = `${named(dsSize, roundWord)} ${say("lengthIn", rest.lengthIn)}`;
+    head = [dsSize, roundWord, say("lengthIn", rest.lengthIn)];
     take("size", "lengthIn", "shape");
+  } else if (part === "flex" || part === "splash_block") {
+    // no size in the name (the founder 25.12: «2×3 не надо писать»)
+    take("size", "shape");
+  } else if (part === "splash_guard") {
+    // bent out of the coil: no style, no gutter size — its own size
+    head = [t(k("splashSize"))];
+    take("profile", "size");
+  } else if (part === "rain_chain_adapter") {
+    take("profile", "size");
+  } else if (part === "leader_head" || part === "conductor_head") {
+    head = [dsSize];
+    take("size", "shape", "dsStyle");
   } else if (rest.shape && rest.size) {
-    // a downspout's part by its size: «2×3 Downspout Band», «3″ Hinged Downspout Hook»
-    title = named(dsSize, roundWord);
+    head = [dsSize, roundWord];
     take("size", "shape");
   } else if (rest.profile) {
-    // a gutter's part by its stock: «5″ K-Style Gutter Guard»
-    title = named(stockSize, stockKind);
+    head = [size, anyStyle ? "" : profile];
     take("profile", "size");
   }
-  // «2×3» already says it is square; «Round» is a word only for a round one (and only where the title has not said it)
+  // the metal's thickness is the gutter's and the coil's only («у даунспота мы не пишем толщину металла»)
+  if (part !== "gutter" && !rest.buy) take("gauge");
+  // «2×3» already says it is square; «Round» is a word only for a round one (and only where the name has not said it)
   if (rest.shape !== "round" || used.has("shape")) used.add("shape");
   // the finish is said only when it is bare metal (founder 16.11: no «окрашенный»; «mill» — no colour)
-  const props = Object.keys(rest)
+  const said = Object.keys(rest)
     .filter((x) => !used.has(x))
     .sort((x, y) => humanRank(x) - humanRank(y) || x.localeCompare(y))
-    .map((key) => say(key, rest[key]))
-    .filter(Boolean);
+    .map((key) => ({ key, text: key === "dsStyle" ? word1(`st.${rest[key]}`) || say(key, rest[key]) : say(key, rest[key]) }))
+    .filter((x) => !!x.text);
+  const props = said.map((x) => x.text);
+  // what stands before the metal in the human order is the part's size or style
+  const styles = said.filter((x) => humanRank(x.key) < humanRank("material")).length;
   if (rest.finish === "mill" && !used.has("material")) props.push(say("finish", "mill"));
-  return { title: title.replace(/[ \t\n]+/g, " ").trim(), props: lead ? [lead, ...props] : props };
+  head = head.filter(Boolean);
+  const one = (x: string) => x.replace(/[ \t\n]+/g, " ").trim();
+  // what a supplier's word does not tell a client (diverter, wire strainer, drain adapter)
+  if (part === "diverter" || part === "outlet_screen" || part === "drain_adapter") note = t(k(`note.${part}`));
+  // («one» keeps the glued dots: it folds plain spaces only)
+  return { title: one(title), short: one([title, ...head].join(" · ")), props: [...head, ...props, ...tail], lead: head.length + styles, ...(note ? { note } : {}) };
 }
 
 /** a rectangular elbow's angle when the drawing does not say: the trade's standard (Style A / B are 75°) */
 const ELBOW_DEFAULT_DEG = 75;
 
 /** a part's word: the parts' dictionary (the supplier's name, RU = EN), else its code — a guard keeps every engine part in PART_WORDS */
-function partWord(t: Tr, part: string | undefined, key: string): string {
+export function partWord(t: Tr, part: string | undefined, key: string): string {
   if (part && PART_WORDS.has(part)) return t(`mod.gutters.pr.p.${part}` as DictKey);
   return part ?? key;
 }
@@ -664,8 +693,12 @@ function partWord(t: Tr, part: string | undefined, key: string): string {
  */
 export function partName(t: Tr, p: PartQty, fmt: LenFormat = "ftin"): string {
   const v = partView(t, p, fmt);
-  return [v.title, ...v.props].join(" · ");
+  return lineName([v.title, ...v.props.slice(0, v.lead)], v.props.slice(v.lead));
 }
+
+const attrWordOf = (t: Tr, key: string, v: string): string => attrText(t, key, v, "ftin");
+/** a metal thickness as a person reads it: «0.027″», «26 ga» */
+export const gaugeText = (t: Tr, v: string): string => (v ? attrWordOf(t, "gauge", v) : "");
 
 /** the dictionary group of an enum property's words: «k» is «K-style», «painted» is «Painted» */
 const ATTR_WORDS: Record<string, string> = { profile: "p", material: "m", metal: "m", color: "c", finish: "f", shape: "sh", hanger: "k", dsStyle: "st" };
@@ -675,13 +708,14 @@ const ATTR_IN = new Set(["lengthIn", "stickIn"]);
 /** a cross-section — one format everywhere (#1916, DS §4.5): «2×3», a round «3″» */
 export { sizeText } from "./sizeText";
 import { sizeText } from "./sizeText";
+import { storyWord } from "./storyWord";
 
 /**
  * A property's value for a person (#1090, #1766): a word where the dictionary has one (the company's own colour stays as
  * it is), ″ after a size, feet-inches for a length, «0.027″» for a thickness, «№42» for a rivet — never «11.875», «.027»
  * or a bare code. `t` — the document's translator (rule 7). `shape` — a round downspout's elbow is its angle.
  */
-function attrText(t: Tr, key: string, v: string, fmt: LenFormat, shape?: string): string {
+export function attrText(t: Tr, key: string, v: string, fmt: LenFormat, shape?: string): string {
   if (ATTR_IN.has(key)) {
     const n = Number(v);
     return Number.isFinite(n) ? fmtLen(n, fmt) : v;

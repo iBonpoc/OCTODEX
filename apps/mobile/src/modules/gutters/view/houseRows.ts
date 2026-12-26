@@ -60,7 +60,7 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
     const one = colours.length === 1;
     cards.push({
       key: `gutter-${i}`,
-      title: one && colours[0] ? `${g.title} · ${colours[0]}` : g.title,
+      title: [t("mod.gutters.pr.p.gutter"), g.title, one ? colours[0] : ""].filter(Boolean).join(" · "),
       qty: tn("mod.gutters.view.housePieces", g.runs.length),
       figure: `${about(g.runs)}${len(g.inches)}`,
       facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [`${about([r])}${len(r.backIn)}`, one ? "" : colour(r), story(r.story)].filter(Boolean).join(" · ") })),
@@ -71,7 +71,7 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
     const mine = spec.ds.filter((x) => g.ns.includes(x.n));
     cards.push({
       key: `ds-${i}`,
-      title: v.title,
+      title: v.short,
       qty: t(k("houseN"), { n: g.ns.length }),
       figure: len(g.orderIn), // #5149: the estimate's number; a length typed by the person is in its row
       facts: mine.map((x) => {

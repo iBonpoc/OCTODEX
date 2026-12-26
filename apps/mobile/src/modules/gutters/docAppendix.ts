@@ -17,7 +17,9 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { countable } from "./canvas/undecided";
+import { writtenNow } from "./autoNames";
 import { toMeasurement, type DrawnRun } from "./geometry";
+import { partViewBefore } from "./prices/legacyNames";
 import { aboutOf } from "./photoParts";
 import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
@@ -32,9 +34,9 @@ type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measurementId}`;
 
 /** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price */
-export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** the gutters drawn: read off a photo — «≈» at their feet and one line (#3557) */ runs: readonly DrawnRun[] = []): DocAttachPage | undefined {
+export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** the gutters drawn: read off a photo — «≈» at their feet and one line (#3557) */ runs: readonly DrawnRun[] = [], view?: Parameters<typeof partGroups>[4]): DocAttachPage | undefined {
   // materials only: the work (install, haul) is the estimate's lines, never a part that goes on the house
-  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt, aboutOf(runs))
+  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt, aboutOf(runs), view)
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.buy) }))
     .filter((g) => g.rows.length);
   if (!groups.length) return undefined;
@@ -69,7 +71,9 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   return ids.flatMap((id) => {
     const d = drawingOf(g, id);
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt, d.runs);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt, d.runs,
+      // #5457: what was signed before the renaming is listed in the words it was signed with
+      writtenNow((est?.doc?.options ?? []).flatMap((o) => o.lines).filter((l) => (l.source as { measurementId?: unknown } | undefined)?.measurementId === id)) ? undefined : partViewBefore(x.lang));
     return page ? [page] : [];
   });
 }
