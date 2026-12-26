@@ -100,12 +100,16 @@ exports.run = async (h) => {
   });
   await money();
   await says("job-money-left", /не больше \$5,600/, "a cost not known — «не больше»");
+  // the longest words of the row: nothing is cut with «…» (it was at 390)
+  const cut = (id) => tid(id).evaluate((n) => [...n.querySelectorAll("*")].filter((x) => !x.children.length && x.textContent && (x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 4)).map((x) => x.textContent));
+  h.expect(!(await cut("job-money-left")).length, `${w}: the profit's name is whole (${await cut("job-money-left")})`);
   h.expect(!/%/.test(await text("job-money-left")), `${w}: and no percent`);
   await says("job-expenses-total", /не меньше \$5,400/, "the costs are «не меньше»");
   await says("job-cost-missing", /Не знаем себестоимость: Demolition and installation \(1 из 4\)\. Прибыль будет меньше показанной\./, "the line by name");
   await shot("5509-missing");
   await h.go("/job/j5509");
   await says("job-profit", /не больше \$5,600/, "«Обзор» does not call it exact either");
+  h.expect(!(await cut("job-profit")).length, `${w}: whole on «Обзор» too (${await cut("job-profit")})`);
   await money();
   h.expect((await tid("job-cost-missing").getByRole("button").count()) === 0, `${w}: no button that would not clear it`);
 

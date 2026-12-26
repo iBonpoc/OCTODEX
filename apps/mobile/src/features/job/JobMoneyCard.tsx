@@ -37,7 +37,7 @@ export function JobMoneyCard({ p, taxed, done }: { p: JobMoney; /** the client p
         ) : (
           <GroupRow testID="job-expenses-total" title={t("jc5475.costs")} value={costWords(p, t, money)} />
         )}
-        <GroupRow testID="job-money-left" title={t(profitTitle(done))} value={profitWords(p, t, money)} />
+        <GroupRow wrap testID="job-money-left" title={t(profitTitle(done))} value={profitWords(p, t, money)} />
       </ListGroup>
       <CostUnknownNote p={p} testID="job-cost-missing" />
     </View>

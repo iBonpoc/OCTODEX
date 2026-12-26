@@ -684,7 +684,7 @@ export default function JobScreen() {
       {coSection}
       {showMoney && showProfit ? (
         <ListGroup separate testID="job-facts">
-          <GroupRow testID="job-profit" title={t(profitTitle(j.status === "done"))} value={profitWords(pr, t, moneyWhole)} chevron onPress={() => open("money")} />
+          <GroupRow wrap testID="job-profit" title={t(profitTitle(j.status === "done"))} value={profitWords(pr, t, moneyWhole)} chevron onPress={() => open("money")} />
         </ListGroup>
       ) : null}
       {j.description ? (
