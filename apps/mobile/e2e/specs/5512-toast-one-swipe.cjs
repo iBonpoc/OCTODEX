@@ -10,25 +10,29 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const toast = tid("toast");
-  const until = async (ok, what) => { for (let i = 0; i < 40 && !(await ok()); i++) await p.waitForTimeout(100); h.expect(await ok(), what); };
-  const says = (text) => until(async () => (await toast.count()) === 1 && (await tid("toast-text").innerText()).trim() === text, `one toast «${text}»`);
-  const gone = () => until(async () => (await toast.count()) === 0, "no toast");
+  const see = (fn, arg, what) => p.waitForFunction(fn, arg, { timeout: 4000, polling: 100 }).catch(() => h.expect(false, what));
+  const says = (text) =>
+    see((t) => { const all = document.querySelectorAll('[data-testid="toast"]'); return all.length === 1 && all[0].textContent.startsWith(t); }, text, `one toast «${text}»`);
+  const gone = () => see(() => !document.querySelector('[data-testid="toast"]'), null, "no toast");
+  const where = () => p.evaluate(() => { const r = document.querySelector('[data-testid="toast"]').getBoundingClientRect(); return `${Math.round(r.x)}:${Math.round(r.y)}`; });
+  /** it has come in (or come back): its place is the same from one look to the next */
+  const stands = () =>
+    see(() => { const r = document.querySelector('[data-testid="toast"]')?.getBoundingClientRect(); const now = r ? `${Math.round(r.x)}:${Math.round(r.y)}` : ""; const same = !!r && window.__at === now; window.__at = now; return same; }, null, "the toast stands");
   const counted = async () => (await tid("showcase-note-undone").innerText()).trim();
   const three = () => tid("showcase-note-stack").getByRole("button").click();
   /** the mouse takes the toast by its words and moves it `dx` px sideways; `mid` — a shot on the way */
   const swipe = async (dx, mid) => {
-    // it has come in: its place stays the same
-    let box = await toast.boundingBox();
-    await until(async () => { const b = await toast.boundingBox(); const same = Math.abs(b.y - box.y) < 0.5; box = b; return same; }, "the toast stands");
+    await stands();
+    const box = await toast.boundingBox();
     const x = box.x + box.width * 0.35, y = box.y + box.height / 2;
     await p.mouse.move(x, y);
     await p.mouse.down();
-    for (let i = 1; i <= 10; i++) {
-      await p.mouse.move(x + (dx * i) / 10, y);
-      await p.waitForTimeout(30);
-      if (mid && i === 5) await h.shot(mid);
-    }
-    await p.waitForTimeout(200); // the finger rests: no flick, the distance alone decides
+    await p.mouse.move(x + dx / 2, y, { steps: 5 });
+    if (mid) await h.shot(mid);
+    await p.mouse.move(x + dx, y, { steps: 5 });
+    // the finger rests before it lets go: no flick, the distance alone decides (the gesture's own input, not a wait for the app)
+    await p.waitForFunction((t) => performance.now() - t > 200, await p.evaluate(() => performance.now()));
+    await p.mouse.move(x + dx, y);
     await p.mouse.up();
   };
 
@@ -43,9 +47,11 @@ exports.run = async (h) => {
   h.expect((await tid("toast-undo").count()) === 1, "«Вернуть» is still there");
 
   // a short drag comes back
-  const at = (await toast.boundingBox()).x;
+  await stands();
+  const at = await where();
   await swipe(40);
-  await until(async () => Math.abs((await toast.boundingBox()).x - at) < 1, "the short drag: back in place");
+  await stands();
+  await see((was) => { const r = document.querySelector('[data-testid="toast"]').getBoundingClientRect(); return `${Math.round(r.x)}:${Math.round(r.y)}` === was; }, at, "the short drag: back in place");
   await says("Удалена позиция 3");
   h.expect((await counted()).endsWith(": 0"), "the drag is not a press of «Вернуть»");
 
@@ -63,5 +69,5 @@ exports.run = async (h) => {
   await says("Удалена позиция 3");
   await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").click();
   await gone();
-  await until(async () => (await counted()).endsWith(": 1"), "«Вернуть» ran");
+  await see(() => document.querySelector('[data-testid="showcase-note-undone"]').textContent.trim().endsWith(": 1"), null, "«Вернуть» ran");
 };
