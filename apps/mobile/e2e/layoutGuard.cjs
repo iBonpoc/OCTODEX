@@ -10,7 +10,7 @@
  *   underbar    after scrolling to the end, the last content sits under a bottom bar: the tab bar however it is positioned (#5087), a
  *               fixed/sticky bar, or an absolute one with something to press (the action bar of Screen `footer`)
  *   hit         a pressable whose VISIBLE size is under the smallest button (32): the touch zone 44 of a 40 button is a hitSlop the DOM does not show
- *   field       an input whose height is not the token's (phone 44 / wide 40)
+ *   field       an input whose frame's height is not the token's (phone 44 / wide 40)
  *   (an element hidden by an ancestor's overflow — a folded card head, a sidebar scrolled inside its rail — is not measured; the tab bar and
  *    the sidebar are «fixed»; a textarea is not checked against the one-line field; the sidebar's labels are not «edge»: night of 20.12, #4803)
  *   edge        text closer to the screen's side than the rhythm's side padding (16)
@@ -75,7 +75,7 @@ function verdict(m, whitelist = []) {
     if (a.tag === "TEXTAREA") continue; // a multi-line field: its height is its rows, not the one-line field token (#4803, night of 20.12)
     if (a.field) {
       const want = m.vw <= TOKENS.phoneMax ? TOKENS.fieldPhone : TOKENS.fieldWide;
-      if (Math.abs(a.h - want) > TOL) add("field", a.testId, a.text, `height ${Math.round(a.h)} ≠ token ${want}`);
+      if (Math.abs((a.fieldH ?? a.h) - want) > TOL) add("field", a.testId, a.text, `height ${Math.round(a.fieldH ?? a.h)} ≠ token ${want}`);
     } else if (Math.min(a.w, a.h) < TOKENS.visibleMin - TOL) add("hit", a.testId, a.text, `${Math.round(a.w)}×${Math.round(a.h)} visible < ${TOKENS.visibleMin} (zone ${TOKENS.hit})`);
   }
   if (m.underbar && m.underbar.lastBottom > m.underbar.barTop + TOL) add("underbar", m.underbar.barTestId, "", `the last content ends ${Math.round(m.underbar.lastBottom - m.underbar.barTop)} px under the bar`);
@@ -180,7 +180,11 @@ async function collect(opts) {
   const els = [...document.querySelectorAll('button, a[href], [role="button"], [role="link"], [role="tab"], [role="switch"], input:not([type="hidden"]), textarea, select')].filter((el) => vis(el) && inView(el.getBoundingClientRect()) && clipFrac(el) >= 0.9);
   out.interactive = els.map((el) => {
     const r = el.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height, text: lab(el), testId: tid(el), field: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName), tag: el.tagName, fixed: !!el.closest('[data-testid="tab-bar"],[data-testid="side-nav"]') || (() => { for (let n = el; n && n !== document.body; n = n.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(n).position)) return true; return false; })(), contains: els.map((o, k) => (o !== el && el.contains(o) ? k : -1)).filter((k) => k >= 0) };
+    // #5481: the token is the FRAME's height; the app's input lies inside the frame's border (1 + 1), so the frame it fills is measured
+    const box = el.parentElement, edge = box ? parseFloat(getComputedStyle(box).borderTopWidth) + parseFloat(getComputedStyle(box).borderBottomWidth) : 0;
+    const frameH = box ? box.getBoundingClientRect().height : 0;
+    const fieldH = el.tagName === "INPUT" && edge > 0 && Math.abs(frameH - edge - r.height) <= 1 ? frameH : undefined;
+    return { x: r.x, y: r.y, w: r.width, h: r.height, fieldH, text: lab(el), testId: tid(el), field: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName), tag: el.tagName, fixed: !!el.closest('[data-testid="tab-bar"],[data-testid="side-nav"]') || (() => { for (let n = el; n && n !== document.body; n = n.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(n).position)) return true; return false; })(), contains: els.map((o, k) => (o !== el && el.contains(o) ? k : -1)).filter((k) => k >= 0) };
   });
   // the end of the longest scroll area against the bar at the bottom
   const boxed = (el) => ({ el, r: el.getBoundingClientRect() });
