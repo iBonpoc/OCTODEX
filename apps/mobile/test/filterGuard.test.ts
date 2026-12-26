@@ -73,6 +73,10 @@ function routes(dir = APP, base = ""): { route: string; file: string }[] {
     return [{ route: `${base}${e.name.replace(/\.tsx$/, "")}`.replace(/\/index$/, ""), file: path.relative(SRC, path.join(dir, e.name)) }];
   });
 }
+/** every .tsx under a folder of src, as `read` takes it */
+function tsx(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tsx(path.join(dir, e.name)) : e.name.endsWith(".tsx") ? [path.relative(SRC, path.join(dir, e.name)).split(path.sep).join("/")] : []));
+}
 /** a route that draws a list of cards itself or through a list screen component */
 const LIST_SIGN = /<CardList|<CardGrid|<CommsScreen|<MessagesScreen|<ListScreen/;
 const NOT_A_LIST = (r: string) => /\[[^\]]+\]$/.test(r) && r !== "reports/[id]" && r !== "figures/[metric]" ? true : /(^|\/)(new|edit|import)$/.test(r) || r.startsWith("p/");
@@ -94,9 +98,21 @@ describe("the one filter rule over every list (spec 31, PR 7 guard)", () => {
   }
 
   it("ViewSwitch is the views of a screen, never a filter over the list: it stands only in `Screen views` (DS §9 А1)", () => {
-    for (const { file } of routes()) {
+    // the routes and the screen components of features (the showcase draws the sample itself)
+    const screens = new Set([...routes().map((x) => x.file), ...Object.values(LISTS).flat(), ...tsx(path.join(SRC, "features")).filter((f) => !f.startsWith("features/showcase/"))]);
+    for (const file of screens) {
       const s = read(file);
       expect(count(s, "<ViewSwitch"), `${file}: ViewSwitch goes to \`const views\` of the screen; a filter is FilterBar`).toBe(count(s, /const views = \(\s*<ViewSwitch\b/g));
+    }
+  });
+
+  it("two lists in one file: each view has its own FilterBar", () => {
+    const s = read("app/purchase-orders/index.tsx");
+    for (const name of ["Orders", "Suppliers"]) {
+      const at = s.indexOf(`function ${name}(`);
+      expect(at, `no view «${name}»`).toBeGreaterThan(-1);
+      const end = s.indexOf("\n}\n", at);
+      expect(s.slice(at, end), `«${name}»: draw the filters with FilterBar`).toContain("<FilterBar");
     }
   });
 

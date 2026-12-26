@@ -103,8 +103,11 @@ function Orders({ views }: { views: ReactNode }) {
       />
       {list.length === 0 && q.trim() ? (
         <Empty icon="search" title={t("card.emptyFilter")} />
+      ) : list.length === 0 && lane === "done" ? (
+        <Empty icon="truck" title={t("po.emptyDone")} />
       ) : list.length === 0 ? (
-        <Empty icon="truck" title={t("po.empty")} action={db.purchaseOrdersLegacy ? undefined : <Button testID="po-empty-new" label={t("po.new")} icon="plus" variant="secondary" onPress={newOrder} />} />
+        // the words name the button: without it (an old server) only what is so
+        <Empty icon="truck" title={t(db.purchaseOrdersLegacy ? "po.emptyOpen" : "po.empty")} action={db.purchaseOrdersLegacy ? undefined : <Button testID="po-empty-new" label={t("po.new")} icon="plus" variant="secondary" onPress={newOrder} />} />
       ) : device === "phone" ? <CardList>{list.map(card)}</CardList> : <CardGrid>{list.map(card)}</CardGrid>}
     </Screen>
   );

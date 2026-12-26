@@ -53,11 +53,19 @@ exports.run = async (h) => {
   await id("po-card-po-demo-1").first().waitFor({ timeout: 8000 });
   h.expect(at("orders"), `/purchase-orders opens the orders (${p.url()})`);
 
+  // «Закрытые» empty while there are open orders: its own words, no button, no «create an order»
+  await h.seed("octo.filter.purchase-orders.v1.lane", "done");
+  await h.go("/purchase-orders");
+  await p.getByText("Закрытых заказов нет", { exact: true }).locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await id("po-empty-new").count()) === 0, "no button on the empty closed orders");
+  await h.seed("octo.filter.purchase-orders.v1.lane", "open");
+
   // nothing yet: what to do and the button that does it
   const db = await h.db();
   const state = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   await h.seed("octo.db.v5", { ...state, db: { ...db, purchaseOrders: [], suppliers: [] } });
   await h.go("/purchase-orders");
+  await p.getByText(/Открытых заказов нет — нажмите «Новый заказ»/).locator("visible=true").first().waitFor({ timeout: 8000 });
   await id("po-empty-new").first().click();
   await p.waitForURL((u) => u.pathname === "/purchase-order/new", { timeout: 5000 });
   await h.go("/purchase-orders?view=suppliers");
