@@ -5,7 +5,7 @@
  * a drawing changed since keeps its own word «Замер изменился» — somebody may be drawing it. An empty drawing, or one not on this phone, erases nothing.
  */
 import { lineTotal } from "@octo/estimating-engine";
-import type { DB, Estimate, EstimateDoc } from "@/data/types";
+import type { CostHistoryEntry, DB, Estimate, EstimateDoc } from "@/data/types";
 import { mainOption, optionTotals, summarize, unsummed } from "@/features/estimateDoc";
 import { isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
@@ -161,14 +161,24 @@ function sumsMoved(a: EstimateDoc, b: EstimateDoc): Pick<Recounted, "cents" | "o
   return { cents: { was: summarize(a).totalCents, now: summarize(b).totalCents }, ...(others.length ? { others } : {}) };
 }
 
+/**
+ * By itself nothing is taken on trust (a press may): a cost of a work by the foot nobody can judge yet — its item's history was not read — waits as a
+ * typed one does, and one that a read history of a live item does not have is typed. Said as a row with no sum: «the history is known, and not this».
+ */
+const heldBack = (db: DB, e: Estimate, known: KnownCosts): CostHistoryEntry[] => unjudged(db, e)
+  .filter((l) => isByFoot(l) && (!known.read(l.catalogItemId!) || db.catalog.some((c) => c.id === l.catalogItemId)))
+  .map((l) => ({ id: `held:${l.id}`, itemId: l.catalogItemId!, source: "manual", at: "" }));
+
 export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ): Recounted[] {
   const out: Recounted[] = [];
   let db = known.rows.length ? { ...store.db, costHistory: [...known.rows, ...(store.db.costHistory ?? [])] } : store.db;
+  const history = db.costHistory ?? [];
   for (const { id } of store.db.estimates) {
     const e = db.estimates.find((x) => x.id === id);
     if (!e || skip(id) || notOurs(e)) continue;
     const ms = toRecount(db, e);
     const unknown = new Set(unjudged(db, e).filter((l) => !known.read(l.catalogItemId!)).map((l) => l.id));
+    db = { ...db, costHistory: [...history, ...heldBack(db, e, known)] };
     // several measurements in one estimate: each is counted over the one before, the estimate is saved once
     let last: Parameters<EstimateStore["saveEstimate"]>[0] | null = null;
     // the revisions wait for the save: nothing to save — nothing goes to the queue (the second review Б)

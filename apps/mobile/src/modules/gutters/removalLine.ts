@@ -131,8 +131,18 @@ export const isByFoot = (l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && !s.gone && typeof s.key === "string" && byFootKey.test(s.key);
 };
-/** a price, a quantity, a name or (#5461) a cost a person typed */
-const typedByFoot = (l: Line, catalog: readonly CatalogItem[], history?: readonly CostHistoryEntry[]) => isByFoot(l) && (touched(l as Ours) || !costOfList(l as Ours, { ...(l as Ours), unitCostCents: undefined }, catalog, history)) && l.unitPriceCents > 0 && !(Number(l.quantity) <= 0);
+/**
+ * #5461: the cost in the line is a person's for sure: on no item, or the item's history was read and has no such sum, nor has the item now. A phone that
+ * has no history (its own row of a change is not one) cannot say so: then the cost is the list's and holds nothing back.
+ */
+function typedCost(l: Ours, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[]): boolean {
+  if (costOfList(l, { ...l, unitCostCents: undefined }, catalog, history)) return false;
+  const rows = history.filter((h) => h.itemId === l.catalogItemId);
+  // (a work has no supplier's tax: the sum of a row is the cost, the item deleted or not)
+  return !l.catalogItemId || (rows.some((h) => !h.local) && !rows.some((h) => h.costCents === l.unitCostCents));
+}
+/** a price, a quantity, a name or a cost a person typed */
+const typedByFoot = (l: Line, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[] = []) => isByFoot(l) && (touched(l as Ours) || typedCost(l as Ours, catalog, history)) && l.unitPriceCents > 0 && !(Number(l.quantity) <= 0);
 
 /** the storeys the measurements of the option take the old system off on, but this one's: the line says it, else their sections, else their works by the foot */
 function othersOf(o: Option, measurementId: string, line: Ours | undefined, say: RemovalSay): Jobs {
