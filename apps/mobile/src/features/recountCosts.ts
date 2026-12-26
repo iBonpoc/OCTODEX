@@ -1,7 +1,7 @@
 /**
  * #5461 (К1 second review В): a line of an older build does not say whose its cost is — the list's of before or one typed by hand. The item's cost
  * history says it, and the phone does not have it until asked. Before a recount the history of such items is read here; not read (no answer, no network) —
- * the item's lines keep the price and the cost both until the next arrival (`keepPrices`, gutters/recount.ts). Kept for this run of the app, an item is
+ * the item's lines keep the price and the cost both until the next arrival (the module's `recountDraft`). Kept for this run of the app, an item is
  * asked for again only when its cost has moved since.
  */
 import type { CatalogItem, CostHistoryEntry, ID } from "@/data/types";
