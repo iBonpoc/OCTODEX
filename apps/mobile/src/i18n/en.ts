@@ -7945,6 +7945,8 @@ export const en: Dict = {
   "stock90.notOrdered": "From stock and not ordering: {n}",
   // #5330 — the client's copy of a signed estimate / change order
   "copy5330.send": "Send client a copy",
+  "copy5330.sendShort": "Send copy",
+  "copy5330.sendShortA11y": "Send copy to client",
   "copy5330.noContact": "No phone or email",
   "copy5330.none.estimate": "No link yet: the server doesn’t show this estimate as signed.",
   "copy5330.none.changeOrder": "No link: the job was cancelled, it was agreed by word, or the office closed the link.",

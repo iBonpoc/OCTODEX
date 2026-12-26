@@ -7946,6 +7946,8 @@ export const ru = {
   "stock90.notOrdered": "Со склада и не заказываем: {n}",
   // #5330 — the client's copy of a signed estimate / change order
   "copy5330.send": "Отправить клиенту копию",
+  "copy5330.sendShort": "Отправить копию",
+  "copy5330.sendShortA11y": "Отправить копию клиенту",
   "copy5330.noContact": "Нет телефона и email",
   "copy5330.none.estimate": "Ссылки пока нет: на сервере смета не числится подписанной.",
   "copy5330.none.changeOrder": "Ссылки нет: работа отменена, согласие было устным или офис закрыл ссылку.",
