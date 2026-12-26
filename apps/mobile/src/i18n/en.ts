@@ -8096,4 +8096,8 @@ export const en: Dict = {
   "r5374.call": "Call",
   "r5374.askCall": "Did you reach them?",
   "r5374.done": "Reminded: {n}",
+  // #5461 a draft counted again by itself
+  "rc5461.one": "Estimate recounted: was {was}, now {now}",
+  "rc5461.plain": "Estimate recounted",
+  "rc5461.many": "Estimates recounted: {n}",
 };

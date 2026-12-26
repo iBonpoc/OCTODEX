@@ -144,7 +144,8 @@ export interface ModuleEstimateStore extends ModuleStore {
   /** a new estimate at this property is the person's to make (a tech: where he works — the server's estimates_insert);
    *  asked before anything is written for it (#1138). Missing in an older test store — then «yes». */
   mayMakeEstimateAt?: (propertyId: string | undefined) => boolean;
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string }) => import("@/data/undo").GuardedUndo;
+  /** `auto` (#5461) — the app's own save, nobody pressed: refused by the server (another phone was first) it goes without a card */
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true }) => import("@/data/undo").GuardedUndo;
 }
 
 /**
@@ -195,6 +196,9 @@ export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEs
   }
   return n.action ? { go: n.action.href } : null;
 }
+
+/** #5461: a draft a module counted again by itself; the sums only when the estimate had a total before and has one now */
+export interface Recounted { estimateId: string; cents?: { was: number; now: number } }
 
 /** what a module's load gets: the company's live rows of one of its own tables (deleted_at is null), page by page */
 export interface ModuleRead {
@@ -316,6 +320,11 @@ export interface ModuleDef {
   leadCreated?: (x: { ref: string; leadId: string }, store: ModuleStore) => import("@/data/undo").GuardedUndo | null | undefined;
   /** its words on an open (draft / sent) estimate; `data` — DB.moduleData[key]. Pure: called on every render */
   estimateNotes?: (e: import("@/data/types").Estimate, db: import("@/data/types").DB, data: unknown) => ModuleNote[];
+  /**
+   * #5461: the drafts whose lines the module would count otherwise now (its rule or the company's settings changed) are counted again and saved,
+   * one save each; what was typed by hand stays. `skip` — estimates not to touch (edits of them wait on this phone). Drafts only. What was written; [] — nothing.
+   */
+  recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean) => Recounted[];
   /**
    * S11g (docs/specs/37 §3): what this trade adds to a job's supplier order — parts bought but not on the client's
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
@@ -504,6 +513,15 @@ export const softNotes = (db: import("@/data/types").DB, e: import("@/data/types
 /** the usable modules' words on an estimate; only an open one (draft / sent) — a signed one is a copy, more is a change order */
 export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/types").Estimate, now = Date.now()): (ModuleNote & { module: string })[] {
   return allNotes(db, e, now).filter((n) => !n.soft);
+}
+
+/** #5461: the usable modules' drafts counted again. The store here is the render's: after one module has written, the next waits for the next time */
+export function recountDrafts(store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, now = Date.now()): Recounted[] {
+  for (const d of activeModules(store.db.company, now)) {
+    const r = d.recountDraft?.(store, skip) ?? [];
+    if (r.length) return r;
+  }
+  return [];
 }
 
 /** #2227: the word of a variant property from the modules that know it, else the property's own name */

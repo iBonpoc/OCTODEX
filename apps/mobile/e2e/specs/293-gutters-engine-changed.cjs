@@ -5,6 +5,7 @@
  * lines carry the current version, the words are gone. #1776 (director №13, 16.11): an older version alone says nothing —
  * only when «Обновить» would change the lines (here the older engine counted one part differently); a sent estimate is not
  * told and not offered it (it stays as it went to the client), a signed one neither.
+ * #5461: such a draft is counted again by itself (e2e 5510) — the word is for the one the app does not touch: its edits wait on this phone.
  * Finds things by testID; waits on what it checks.
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
@@ -67,7 +68,9 @@ exports.run = async (h) => {
   await estMore(p);
   h.expect((await tid("module-gutters-engine").count()) === 0, "an older engine that counted the same lines: no word");
 
-  // an older engine computed them differently
+  // an older engine computed them differently; edits of the estimate wait on this phone — not counted again by itself (#5461)
+  const edited = (await db()).estimates.find((x) => x.id === eid);
+  await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited", doc: edited.doc, checkPrice: [] }]);
   await setVersion(eid, "0.0.1");
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-engine").waitFor({ timeout: 8000 });
@@ -94,6 +97,13 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await estMore(p);
   h.expect((await tid("module-gutters-engine").count()) === 0, "the word is gone after the update");
+
+  // no edits wait any more: an older engine's draft is brought up to now by itself, no word and no press (#5461)
+  await h.seed("octo.drafts.v1.demo", []);
+  await setVersion(eid, "0.0.1");
+  await h.go(`/estimate/${eid}`);
+  await p.waitForFunction(([k, id, v]) => { const e = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.estimates || []).find((x) => x.id === id); const vs = (e?.doc?.options || []).flatMap((o) => o.lines).filter((l) => l.source && l.source.module === "gutters").map((l) => l.source.engineVersion); return vs.length > 0 && vs.every((x) => x === v); }, [DB_KEY, eid, now], { timeout: 8000 });
+  await tid("module-gutters-engine").waitFor({ state: "detached", timeout: 8000 });
 
   // sent: not told, not offered «Обновить» — it stays as it went to the client (#1776)
   await setVersion(eid, "0.0.1", "sent");

@@ -242,6 +242,8 @@ const CO_REJ_TITLE = {
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
  */
 export function rejectedOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
+  // #5461: the app counted a draft again by itself and another phone was first — nothing of the person's is lost, nothing to say
+  if (item.op.k === "estimate.save" && item.op.auto) return null;
   const card = cardOf(item, error, now, who, hint);
   const form = card && formOf(item.op);
   return form ? { ...card, form } : card;

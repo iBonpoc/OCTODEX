@@ -174,6 +174,8 @@ export type Op =
        *  (40001 row_version_conflict), never written over. Absent: a new estimate, or an older build's op — only over
        *  what this person wrote last (#5249) */
       base?: EstimateBase;
+      /** #5461: the app's own save (a draft counted again), nobody pressed: refused — no card, what the server has stays (outboxRejected) */
+      auto?: true;
       customerId: string;
       propertyId: string;
       /** #5245: the client and the address the estimate had on this phone when the editor opened. The same as above — the person did not change

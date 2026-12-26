@@ -21,7 +21,7 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
-import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { linesFromParts, linesOfAll, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
@@ -315,21 +315,61 @@ export const repriceRun = (estimateId: string) => (store: ModuleEstimateStore & 
 
 const sameQty = (a: Map<string, string>, b: Map<string, string>) => a.size === b.size && [...a].every(([k, q]) => b.has(k) && Number(b.get(k)) === Number(q));
 
+/** the value with every object's keys in one order: the server's jsonb gives them back in its own */
+export const ordered = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(ordered) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, ordered(x)])) : v;
+/**
+ * #5461: what the parts are counted by — the version of the parts rule and the company's settings that change the count (`toRulesOverride`, the
+ * corner's method), as a short mark. The measurement's section of the estimate keeps the mark its lines were written with: another one
+ * now is a changed setting. Colours, stars, the format of lengths and prices are not in it.
+ */
+export function rulesMark(settings: unknown, version: string = GUTTER_PARTS_VERSION): string {
+  const t = JSON.stringify(ordered({ corner: readRules(settings).corner, rules: toRulesOverride(settings) }));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193);
+  return `${version}|${(h >>> 0).toString(36)}`;
+}
+/** the document with the mark of now in every option that has the measurement's lines (no section of it — nothing to keep it in) */
+export function withRulesMark(doc: EstimateDoc, measurementId: string, mark: string): EstimateDoc {
+  return {
+    ...doc,
+    options: doc.options.map((o) => {
+      const x = o.lines.some((l) => ofMeasurement(l, measurementId)) ? sectionOf(o, measurementId) : undefined;
+      return x && Array.isArray(o.sections) ? { ...o, sections: (o.sections as ModuleSection[]).map((s) => (s === x ? { ...s, rules: mark } : s)) } : o;
+    }),
+  };
+}
+/** the option's lines of this measurement were written by an older parts rule, or (#5461) by the same one with other settings. The mark of now —
+ *  neither, whatever a line kept by hand says; lines of a NEWER rule than this build's are never this build's to count again */
+function writtenOtherwise(o: EstimateDoc["options"][number], measurementId: string, now: string, mark: string | undefined): boolean {
+  const mine = o.lines.filter((l) => ofMeasurement(l, measurementId));
+  if (!mine.length) return false;
+  const had = sectionOf(o, measurementId)?.rules;
+  // the lines first: an older app on another phone writes its own over ours and carries the mark along as it was
+  if (mine.some((l) => engineOlder(sourceOf(l)?.engineVersion, now))) return true;
+  return !!mark && had !== mark && typeof had === "string" && had.split("|")[0] === now && mine.some((l) => sourceOf(l)?.engineVersion === now);
+}
+
 /**
  * «Расчёт изменился — обновите» (#1165): the measurement's lines in this estimate were computed by an older engine AND
  * «Обновить» would change them now (#1776, director №13 16.11: a rule that changes nothing here says nothing — a corrugated
  * downspout, a round one, elbows set by hand). Only a DRAFT is told: a sent estimate stays as it went to the client, a
  * signed one is never changed. An emptied drawing says nothing («Обновить» makes no lines of it, as `staleMeasurements`).
  * Without the module's data (`db` without `moduleData`) the drawing can not be read: an older engine alone says it (a draft).
+ * #5461: the same when the owner changed a setting the count depends on; a part a person deleted is not a change (it never comes back).
  */
 export function engineChangedFor(e: Estimate | undefined, measurementId: string, now: string = GUTTER_PARTS_VERSION, db?: Partial<Pick<DB, "moduleData" | "company" | "catalog">>): boolean {
   if (!e || e.status !== "draft") return false;
-  const opts = (e.doc?.options ?? []).filter((o) => o.lines.some((l) => ofMeasurement(l, measurementId) && engineOlder(sourceOf(l)?.engineVersion, now)));
+  const mark = db && "moduleData" in db ? rulesMark(db.company?.modules?.gutters?.settings, now) : undefined;
+  const opts = (e.doc?.options ?? []).filter((o) => writtenOtherwise(o, measurementId, now, mark));
   if (!opts.length) return false;
   if (!db || !("moduleData" in db)) return true;
   if (!gutterData(db).elements.some((x) => x.measurementId === measurementId && x.kind === "run")) return false;
   const willBe = linesNowOf(db, measurementId);
-  return opts.some((o) => !sameQty(writtenQty(o.lines, measurementId), willBe));
+  return opts.some((o) => {
+    const gone = deletedKeys(o, measurementId);
+    return !sameQty(writtenQty(o.lines, measurementId), gone.size ? new Map([...willBe].filter(([k]) => !isDeleted(gone, k))) : willBe);
+  });
 }
 
 /**
@@ -474,6 +514,9 @@ export interface MakeInput {
   appendix?: DocAttachPage | null;
   /** who presses (review K1 #3186 №1): a tech changes only his own draft (the server's app.can_edit_estimate); none — the office */
   who?: { role: import("@/data/types").Role; me?: string };
+  /** #5461: the draft is counted again by itself: a measurement that is ready stays as it is — nothing of it is written (another phone may be
+   *  drawing it at this very moment) */
+  byItself?: true;
   /** #4841: «Тот же клиент» / «Новый клиент» — asked by the screen before (`leadToAsk`) */
   answer?: import("@/features/leads").LeadClientAnswer;
 }
@@ -560,7 +603,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const was = gutterData(db).measurements.find((q) => q.id === x.m.id) ?? x.m;
   // always: the screen's last save may have just made it a draft, and the store this function sees can be a render old
   const row = { ...ownFields(was), status: "ready" as const };
-  const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
+  const undoReady = x.byItself && was.status === "ready" ? NO_UNDO : store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
   const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe, x.autoNamed);
   const recounted: Recounted[] = [];
@@ -571,7 +614,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), countOfDrawing(drawnNow(x.m, x.elements), db.company?.modules?.gutters?.settings));
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
-  const doc = x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined);
+  const doc = withRulesMark(x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined), x.m.id, rulesMark(db.company?.modules?.gutters?.settings));
   const estimateId = e?.id ?? newEstimateId(db, x.m.id);
   const t = target;
   const undoSave = store.saveEstimate({

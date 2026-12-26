@@ -29,6 +29,8 @@ export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections
   pins?: unknown;
   /** #5314: the quantities typed by hand into such lines, by what the line was of (`settleLots`) */
   hq?: unknown;
+  /** #5461: the parts rule and the company's counting settings this option's lines were last written with (`rulesMark`, estimateLink.ts) */
+  rules?: unknown;
 };
 export const PINS_MAX = 200;
 export const KEYS_MAX = 400;
