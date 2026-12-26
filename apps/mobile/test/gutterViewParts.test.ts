@@ -53,32 +53,32 @@ function rareJobs() {
 }
 
 describe("#1766 #1800 a part's name — the supplier's, the same in Russian — and its properties in words", () => {
-  it("the supplier's names: «5″ K-Style Gutter», «2×3 A Elbow 75°», «Pop Rivet #42», «Outlet 2×3» — never a code", () => {
+  it("the supplier's names: «Gutter», «Elbow A», «Pop Rivet #42», «Outlet» — size and style after it (#5457) — never a code", () => {
     const ru = tFor("ru");
     const en = tFor("en");
     const one = (pred: (p: PartQty) => boolean) => parts.find(pred)!;
     expect(partView(ru, one((p) => p.attrs.part === "rivet")).title).toBe("Pop Rivet #42");
-    expect(partView(ru, one((p) => p.key.startsWith("gutter."))).title).toBe("5″ K-Style Gutter");
+    expect(partView(ru, one((p) => p.key.startsWith("gutter."))).short).toBe("Gutter · 5″ · K-Style");
     expect(partView(ru, one((p) => p.key.startsWith("gutter."))).props).toEqual(expect.arrayContaining(["0.027″"]));
-    expect(partView(en, one((p) => p.attrs.part === "elbow" && p.attrs.shape === "rect")).title).toBe("2×3 A Elbow 75°");
-    expect(partView(ru, one((p) => p.attrs.part === "elbow" && p.attrs.shape === "round")).title).toMatch(/^3″ Round Elbow \d+°$/);
+    expect(partView(en, one((p) => p.attrs.part === "elbow" && p.attrs.shape === "rect")).short).toBe("Elbow A · 2×3 · 75°");
+    expect(partView(ru, one((p) => p.attrs.part === "elbow" && p.attrs.shape === "round")).short).toMatch(/^Elbow · 3″ · Round · \d+°$/);
     // an outlet is its size only (founder 16.11)
     const outlet = partView(ru, one((p) => p.attrs.part === "outlet" && p.attrs.shape !== "round"));
-    expect(outlet).toEqual({ title: "Outlet 2×3", props: [] });
+    expect(outlet).toEqual({ title: "Outlet", short: "Outlet · 2×3", props: ["2×3"] });
     expect(sizeText("2x3")).toBe("2×3");
     expect(sizeText("3")).toBe("3″");
   });
   it("no «окрашенный»: a painted part says its colour only; bare metal says «Без покраски»", () => {
     for (const p of parts.filter((x) => x.kind === "material")) expect(partView(tFor("ru"), p).props.join(" ")).not.toMatch(/Окрашенн/);
   });
-  it("the twins have their own names: the coil, the left and right end caps (with the gutter's style), the sections", () => {
+  it("the twins have their own names: the coil, the left and right end caps, the sections", () => {
     const ru = tFor("ru");
-    expect(partView(ru, parts.find((p) => p.attrs.buy === "coil")!).title).toBe("Coil 5″ K-Style"); // #4460: the gutter it is for, no blank width
+    expect(partView(ru, parts.find((p) => p.attrs.buy === "coil")!).short).toBe("Coil · 5″"); // #4460: the gutter it is for, no blank width; #5457: no style
     const caps = parts.filter((p) => p.attrs.part === "end_cap").map((p) => partView(ru, p, "ftin", { side: true }).title);
-    expect(caps.sort()).toEqual(["5″ K-Style End Cap – Left", "5″ K-Style End Cap – Right"]);
+    expect(caps.sort()).toEqual(["End Cap Left", "End Cap Right"]);
     // the estimate and the price list have one item for both: no side in the line's name
     expect(new Set(parts.filter((p) => p.attrs.part === "end_cap").map((p) => partName(ru, p))).size).toBe(1);
-    expect(partView(ru, sectional.find((p) => p.attrs.buy === "section")!).title).toMatch(/^5″ K-Style Gutter · /);
+    expect(partView(ru, sectional.find((p) => p.attrs.buy === "section")!).short).toBe("Gutter · 5″ · K-Style");
   });
   it("a part's name in Russian is the English one (#1800): RU = EN for every name, the properties may differ", () => {
     const rare = rareJobs().flatMap((m) => computeGutterParts(m).parts);
@@ -152,7 +152,8 @@ describe("#1766 «Состав замера»: three groups, no twin rows", () =
     for (const x of g) expect(x.common).toEqual([]);
     const ds = g.find((x) => x.key === "ds")!;
     expect(ds.rows.some((r) => r.title.includes("Downspout") && r.props.some((y) => /куски по 10′: \d/.test(y)))).toBe(true);
-    expect(ds.rows.filter((r) => /Downspout$/.test(r.title)).length).toBe(new Set(ds.rows.filter((r) => /Downspout$/.test(r.title)).map((r) => r.title)).size);
+    const pipes = ds.rows.filter((r) => r.title === "Downspout");
+    expect(pipes.length).toBe(new Set(pipes.map((r) => r.props.join(" · "))).size);
   });
   it("the same rows add up in the engine's decimals", () => {
     const p = (qty: string): PartQty => ({ key: `x${qty}`, section: "consumables", qty, unit: "ea", use: "both", kind: "material", attrs: { part: "sealant" } });

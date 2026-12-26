@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { es } from "../src/i18n/es";
 
-const CLIENT = ["mod.gutters.pr.p.", "mod.gutters.pr.w.", "mod.gutters.est.tpl."];
+const CLIENT = ["mod.gutters.pr.p.", "mod.gutters.pr.w.", "mod.gutters.pr.note.", "mod.gutters.est.tpl."];
 const d = es as Record<string, string>;
 
 describe("unit:gutterEsPartNames — es: «downspout» in the interface, the client's words in the estimate", () => {
@@ -17,7 +17,7 @@ describe("unit:gutterEsPartNames — es: «downspout» in the interface, the cli
   });
   it("the estimate's lines for a Spanish client stay Spanish", () => {
     expect([d["mod.gutters.pr.p.downspout"], d["mod.gutters.pr.p.extension"], d["mod.gutters.pr.w.downspout"], d["mod.gutters.est.tpl.clean.l2"]]).toEqual([
-      "Bajante", "Extensión de bajante", "Instalación de bajante", "Lavado de bajantes",
+      "Bajante", "Extensión de bajante", "Instalación de bajante", "Limpieza de bajantes",
     ]);
   });
 });

@@ -69,9 +69,9 @@ describe("unit:estimateLineCards — Gutters writes what «Materials» added, in
   });
   it("a downspout bought in 3 sticks says «3 × 10′ lengths» (es «3 tramos de 10′»); one stick says nothing new", () => {
     const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p.key.startsWith("ds.") ? { ...p, qty: "30" } : p));
-    expect(byName(linesIn("en", more), /Square Downspout/).description).toBe("3 × 10′ lengths");
-    expect(byName(linesIn("es", more), /Downspout|Bajante/).description).toBe("3 tramos de 10′");
-    expect(byName(linesIn("en"), /Square Downspout/).description).toBeUndefined();
+    expect(byName(linesIn("en", more), /^Downspout ·/).description).toBe("3 × 10′ lengths");
+    expect(byName(linesIn("es", more), /^(Downspout|Bajante) ·/).description).toBe("3 tramos de 10′");
+    expect(byName(linesIn("en"), /^Downspout ·/).description).toBeUndefined();
   });
   it("#5149: sticks that make another length than the line are not said — «40 ft · 6 × 10′ lengths» contradicted itself", () => {
     const said = (n: number, extIn: number, dsStickIn = 120, story = 1) => {
@@ -96,21 +96,21 @@ describe("unit:estimateLineCards — «Обновить смету» and the des
     const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p.key.startsWith("ds.") ? { ...p, qty: "30" } : p));
     const next = linesIn("en", more);
     const synced = resyncLines(old, next);
-    expect(byName(synced, /Square Downspout/).description).toBe("3 × 10′ lengths");
+    expect(byName(synced, /^Downspout ·/).description).toBe("3 × 10′ lengths");
     const typed = old.map((l) => (/End Cap/.test(l.name) ? { ...l, description: "Match the old ones" } : l));
     expect(byName(resyncLines(typed, next), /End Cap/).description).toBe("Match the old ones");
   });
   it("a line an older app updated (the description kept, the source without it) follows the module again", () => {
     const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p.key.startsWith("ds.") ? { ...p, qty: "30" } : p));
     const old = linesIn("en", more).map((l) => {
-      if (!/Square Downspout/.test(l.name)) return l;
+      if (!/^Downspout ·/.test(l.name)) return l;
       const { description: _s, ...src } = l.source!;
       return { ...l, source: src } as ModuleLine;
     });
     // the same now: the module's own — and the next count (one stick) takes it away
-    expect(byName(resyncLines(old, linesIn("en", more)), /Square Downspout/).description).toBe("3 × 10′ lengths");
+    expect(byName(resyncLines(old, linesIn("en", more)), /^Downspout ·/).description).toBe("3 × 10′ lengths");
     const later = resyncLines(resyncLines(old, linesIn("en", more)), linesIn("en"));
-    expect(byName(later, /Square Downspout/).description).toBeUndefined();
+    expect(byName(later, /^Downspout ·/).description).toBeUndefined();
   });
   it("a line written before #4495 (no description, none in its source) is not «changed by hand»", () => {
     const old = linesIn("en").map(({ description: _d, source, ...l }) => {

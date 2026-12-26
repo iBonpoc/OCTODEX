@@ -2,6 +2,7 @@
  * #5445, #5457 (version 17): an estimate sent or signed by version 14, 15 or 16 and its order say exactly what main said before the counts
  * changed. The fixture was written by THIS file's `numbers` run on main's code (26658bb86), the price list in it too (every part of every
  * case has a price of its own, so a part counted twice, lost or priced by another item is seen).
+ * The renaming of #5457 rewrote the words only (names of the live views, the coil's note of the order) — never a quantity, a price or a key.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));

@@ -103,7 +103,7 @@ describe("the documents follow the format, in every language", () => {
     expect(partQty(en, { qty: "10", unit: "ft" }, "ftin")).toBe("10′");
     const coil = parts.find((p) => p.key.startsWith("coil."))!;
     expect(partName(en, coil, "mm")).not.toMatch(/302 mm|11 7\/8″/); // the supplier picks the width (founder 16.12, #4411)
-    expect(partName(en, coil)).toContain("Coil 5″ K-Style");
+    expect(partName(en, coil)).toContain("Coil · 5″");
   });
 });
 

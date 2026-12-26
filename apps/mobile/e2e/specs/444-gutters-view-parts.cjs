@@ -94,7 +94,7 @@ exports.run = async (h) => {
 
   // the parts are the crew's: their PDF, with the supplier's names
   const { text } = await crewPdf(p);
-  h.expect(/End Cap – Left/.test(text) && /End Cap – Right/.test(text), "the crew's PDF: the end caps by side");
+  h.expect(/End Cap Left/.test(text) && /End Cap Right/.test(text), "the crew's PDF: the end caps by side");
   h.expect(/Coil/.test(text), "the crew's PDF: the coil");
   h.expect(!/труб/i.test(text), "the crew's PDF: no «труба»");
 };

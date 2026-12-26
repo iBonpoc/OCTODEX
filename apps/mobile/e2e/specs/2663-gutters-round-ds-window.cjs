@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.24, y + 3);
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p);
-  await pickDsKind(p, "roundPlain"); // #4158: on «Вид downspout», then back in the window
+  await pickDsKind(p, "roundPlain"); // #4158: on «Вид downspout», then back in the window // i18n-old: ok
   await stored("the store: round", "a.shape === 'round'");
 
   // one row each, no A / B

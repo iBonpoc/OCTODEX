@@ -168,7 +168,7 @@ exports.run = async (h) => {
   await pickAttr(p, "open-size", "5");
   await pickAttr(p, "open-color", "white");
   if (await tid("open-ds").count()) {
-    await pickAttr(p, "open-ds-kind", "rectPlain");
+    await pickAttr(p, "open-ds-kind", "rectPlain"); // i18n-old: ok
     await pickAttr(p, "open-ds-size", "2x3");
     await pickAttr(p, "open-ds-color", "@run");
   }

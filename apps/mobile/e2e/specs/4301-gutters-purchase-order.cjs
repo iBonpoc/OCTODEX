@@ -84,7 +84,7 @@ exports.run = async (h) => {
   const g = all.filter((l) => l.catalogItemId === gutterItem.id);
   const gq = Number(g[0] && (g[0].bomQty || g[0].qty));
   h.expect(g.length === 1 && gq > 56, `С1: one gutter line in the coil's feet, more than the drawn 56 (${JSON.stringify(g.map((x) => [x.qty, x.bomQty, x.unit]))})`);
-  h.expect(/^Coil 5″ K-Style · runs/.test(g[0].note || "") && !/11 7\/8″/.test(g[0].note || "") && /runs 34′ · 22′/.test(g[0].note || "") && !/waste/.test(g[0].note || ""), `С1: the note names the coil and the runs; no waste by default (#4704) (${g[0].note})`);
+  h.expect(/^Coil · 5″ · runs/.test(g[0].note || "") && !/11 7\/8″/.test(g[0].note || "") && /runs 34′ · 22′/.test(g[0].note || "") && !/waste/.test(g[0].note || ""), `С1: the note names the coil and the runs; no waste by default (#4704) (${g[0].note})`);
   const d = all.find((l) => l.catalogItemId === dsItem.id);
   h.expect(d && /10′ pieces: \d+/.test(d.note || "") && Number(d.bomQty || d.qty) % 10 === 0, `С4: the downspout in whole 10′ pieces (${d && [d.qty, d.bomQty, d.note]})`);
   h.expect(!all.some((l) => /\blb\b/.test(`${l.unit} ${l.note || ""}`)), "no pounds");

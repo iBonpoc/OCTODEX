@@ -8,6 +8,7 @@ import { dec, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import type { LineDescribe } from "./estimate";
+import { gaugeText, partName, partView } from "./prices";
 import { stickKey } from "./view/spec";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -33,6 +34,14 @@ export function lineDescribe(t: Tr, fmt: LenFormat = "ftin"): LineDescribe {
       const len = sticks[0]?.attrs.stickIn;
       const feet = members.reduce((s, p) => s.add(p.qty), dec(0));
       if (len && n.gt(1) && n.mul(len).toString() === feet.mul(12).toString()) out.push(t("mod.gutters.view.sticks", { n: n.toString(), len: fmtLen(Number(len), fmt) }));
+    }
+    // #5457: what the part is for (a screw's place; a supplier's word in the client's words) is said here, not in the name
+    if (pipe) {
+      const v = partView(t, pipe, fmt);
+      if (v.note) out.push(v.note);
+      // two thicknesses of one part in the job: the name does not say it, the line does
+      const gauge = pipe.attrs.gauge;
+      if (gauge && pipe.section !== "gutter" && all.some((p) => p.kind === "material" && p.use !== "purchase" && !!p.attrs.gauge && p.attrs.gauge !== gauge && partName(t, p, fmt) === partName(t, pipe, fmt))) out.push(gaugeText(t, gauge));
     }
     return out.length ? out.join(" · ") : undefined;
   };

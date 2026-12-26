@@ -181,7 +181,7 @@ export default function GutterPricesScreen() {
   };
 
   /** «Монтаж водостока · эт 1»: the storey's number never wraps away from its word (design review #1426, 820) */
-  const keep = (x: string) => x.replace(/ · /g, "\u00a0· ").replace(/ (\d+)$/, "\u00a0$1");
+  const keep = (x: string) => x.replace(/ · /g, "\u00a0· ").replace(/ (\S+)$/, (all, last: string) => (/^(story|этаж|piso)$/.test(last) ? `\u00a0${last}` : all));
   // #3983 (#2600, #1828, #1498): each item its own row of a ListGroup (rule 12, as the core's price list `catalog`), «›» — it opens
   // the quick price (or the sheet that binds a missing one); one look on every width, the column `Screen form` from 820
   const card = (row: PriceRow) => {
@@ -199,7 +199,8 @@ export default function GutterPricesScreen() {
           key={row.key}
           testID={`gpr-${it.placeholder ? "test" : "found"}-${row.part.key}`}
           title={title}
-          wrap
+          // #5457: the names are long («Downspout installation · 1st story») — never cut, the storey is the row's point (DS §8 «Сколько строк»)
+          whole
           lead={lead}
           value={`${money(catalogUnitPrice(it))} / ${unit}`}
           // #1873 (the founder 16.11: «Везде убираем… Нигде нет её. Надписи этой»): a sample price is a price like any other —
@@ -215,7 +216,7 @@ export default function GutterPricesScreen() {
         key={row.key}
         testID={`gpr-miss-${row.part.key}`}
         title={title}
-        wrap
+        whole
         lead={lead}
         // «нет в прайсе» is said once, by the banner above with its number (#1426: 24 same chips were a wall); the row shows «—»
         value={`— / ${unit}`}

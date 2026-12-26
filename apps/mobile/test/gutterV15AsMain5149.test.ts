@@ -2,6 +2,8 @@
  * #5149: a signed estimate of version 15 — every place says exactly what main said before 10 ft a storey: the fixture was
  * written by THIS file's `numbers` run on main's code. House 40 × 30: the card $680, the review and the client's drawing 46′, the order 50 ft,
  * the plate 50′, the invoice's «Materials» 80′ and 5 sticks. What the client has seen does not change; no extra pipe is ordered.
+ * #5457: the live views of the drawing (review, drawing PDF, shop sheet) say the new names — the fixture was rewritten for the words only;
+ * the invoice's «Materials» of an estimate written before the renaming is word for word as it was.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
