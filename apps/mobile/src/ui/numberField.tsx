@@ -154,7 +154,7 @@ export function NumberField(props: NumberFieldProps) {
           if (back) put(back.v);
         }}
         onFocus={() => from.enter(spec.value)}
-        placeholder={props.placeholder ?? (props.kind === "money" && props.zeroEmpty ? "" : "0")}
+        placeholder={props.placeholder}
         label={props.label}
         float
         a11yLabel={props.unitWord ? `${props.label}, ${props.unitWord}` : props.label}

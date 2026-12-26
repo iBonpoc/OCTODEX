@@ -153,7 +153,7 @@ export default function SupplierScreen() {
               items={[{ key: "none", label: t("sup.terms.none") }, ...PAYMENT_TERMS.map((k) => ({ key: k as TermsKey, label: t(`sup.terms.${k}` as DictKey) }))]}
             />
           </View>
-          <View testID="sup-tax" style={{ gap: space[1] }}>
+          <View testID="sup-tax">
             {/* empty = not set (not 0%): its own text; what is not a rate up to 100% is said under the field and is not saved (#3325) */}
             <TextField
               type="percent"
@@ -164,7 +164,9 @@ export default function SupplierScreen() {
                 if (r.ok) set({ taxBps: r.bps });
               }}
               field={taxField}
-              label={t("sup.tax")} placeholder={t("sup.taxNone")}
+              label={t("sup.tax")}
+              float
+              placeholder={t("sup.taxNone")}
               a11yLabel={t("sup.tax")}
               // DS §11 п.18: «Очистить» in the field — empty is «not set», not 0% (#4797)
               action={taxText !== "" ? { icon: "close", label: t("sup.taxClear"), testID: "sup-tax-clear", onPress: () => { setTaxText(""); taxField.clear(); set({ taxBps: undefined }); } } : undefined}

@@ -2171,7 +2171,8 @@ function DrawCanvas() {
   const whole = useMemo(() => (size.w > 0 && size.h > 0 ? frameView({ view, touched: touched.current, drawing, settled, fit: (d) => fit(d, size, turnRad) }) : null), [view, size, drawing, settled, fit, turnRad, planU, showPlan, covers]); // eslint-disable-line react-hooks/exhaustive-deps
   const away = !!whole?.away;
   useEffect(() => {
-    if (m && whole && whole.view !== view) setView(whole.view);
+    // (the view became somebody's in this very commit — `usePeek` brought a side near on an untouched canvas: `whole` was counted before that)
+    if (m && whole && whole.view !== view && !(touched.current && view)) setView(whole.view);
   }, [m, whole, view]);
   // the grip (founder 08.11): drag the toolbar, let go — it sticks to the nearest edge
   const grip = (
@@ -2381,7 +2382,7 @@ function DrawCanvas() {
         >
           <GestureDetector gesture={fingers}>
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
-              {rulerSeen && view ? <RulerLine a={toScreen(view, rulerSeen.a)} b={rulerSeen.b && toScreen(view, rulerSeen.b)} aim={!!planRuler.aim} w={size.w} h={size.h} pad={pad} /> : null}
+              {rulerSeen && view ? <RulerLine a={toScreen(view, rulerSeen.a)} b={rulerSeen.b && toScreen(view, rulerSeen.b)} aim={!!planRuler.aim} red={planRuler.open} w={size.w} h={size.h} pad={pad} /> : null}
               {scene ? <SvgPainter overPhoto={!!planNode} scene={scene} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} testID="draw-svg" /> : null}
               {gA && gB && !planRuler.waits ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
@@ -2451,7 +2452,7 @@ function DrawCanvas() {
           ) : null}
           {canSave ? (
             <View ref={whoRef} collapsable={false} testID="draw-who">
-              <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h }))} />
+              <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => { planRuler.hush(); whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h })); }} />
             </View>
           ) : null}
           {inStore && !planRuler.waits ? (

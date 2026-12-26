@@ -182,7 +182,7 @@ export function ButtonMenu({ main, menu, testID, ids }: {
 export function FieldRow({ children, testID }: { children: ReactNode; testID?: string }) {
   const [w, setW] = useState(0);
   const items = Children.toArray(children).filter((c) => isValidElement(c));
-  const how = fieldRowLayout(w, items.length);
+  const how = fieldRowLayout(w, items.length, useFontScale());
   if (how === "column")
     return (
       <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: space[3] }}>
@@ -193,7 +193,8 @@ export function FieldRow({ children, testID }: { children: ReactNode; testID?: s
     <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <RowView style={{ alignItems: "flex-start", gap: space[2] }}>
         {items.map((c, i) => (
-          <View key={i} style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
+          // the e2e reads the frames of a row by these cells: level (#5481, e2e/fieldRows.cjs)
+          <View key={i} testID="field-cell" style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
             {c}
           </View>
         ))}

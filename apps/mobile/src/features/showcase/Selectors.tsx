@@ -181,7 +181,7 @@ export function SelectorsSection() {
         <View testID="showcase-required">
           <TextField type="name" value={reqName} onChangeText={(v) => { setReqName(v); setReqDone(false); }} placeholder={t("ds.req.name")} label={t("ds.req.name")} field={form.field("name")} testID="showcase-required-name" />
           {/* a required value is a field with a menu, not chips (А1в): its error stands under it, the scroll comes to it */}
-          <SelectField label={t("ds.req.kind")} value={reqKind} items={[{ key: "a" as const, label: t("ds.choice.a") }, { key: "b" as const, label: t("ds.choice.b") }]} onChange={setReqKind} field={form.field("kind")} />
+          <SelectField labelOnBorder label={t("ds.req.kind")} value={reqKind} items={[{ key: "a" as const, label: t("ds.choice.a") }, { key: "b" as const, label: t("ds.choice.b") }]} onChange={setReqKind} field={form.field("kind")} />
           <Button
             label={t("ds.req.save")}
             testID="showcase-required-save"

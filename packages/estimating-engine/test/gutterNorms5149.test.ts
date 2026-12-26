@@ -4,7 +4,7 @@
  * tube, a downspout bent on site one point. #4622 — an old Rain Chain's tear-off.
  */
 import { describe, expect, it } from "vitest";
-import { computeGutterParts, GUTTER_PARTS_VERSION, type MeasuredChain, type MeasuredCorner, type MeasuredDownspout, type MeasuredRun, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
+import { computeGutterParts, GUTTER_PARTS_VERSION, RULES_BEFORE_18, type MeasuredChain, type MeasuredCorner, type MeasuredDownspout, type MeasuredRun, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
 
 const run = (o: Partial<MeasuredRun> & { id: string }): MeasuredRun => ({
   profile: "k", size: "6", material: "alu_032", color: "white", story: 1, hanger: "hidden", lengthIn: 240,
@@ -26,7 +26,7 @@ const cornered = (n: number, method: MeasuredCorner["method"]): MeasurementInput
 });
 
 describe("#5149: fasteners and sealant by joint", () => {
-  it("version 17", () => expect(GUTTER_PARTS_VERSION).toBe("17"));
+  it("version 18", () => expect(GUTTER_PARTS_VERSION).toBe("18"));
   it("2 end caps → no fasteners, 2 points; with screws on the joints — none too, no line of 0", () => {
     const a = computeGutterParts(job()).parts;
     expect([q(a, RIVET), points(a), q(a, "sealant")]).toEqual([undefined, 2, "1"]);
@@ -79,9 +79,9 @@ describe("#5149: fasteners and sealant by joint", () => {
   });
 });
 
-describe("#4622: an old Rain Chain comes off", () => {
+describe("#4622: an old Rain Chain comes off: by the foot, versions 15–17", () => {
   const chain = (o: Partial<MeasuredChain> = {}): MeasuredChain => ({ id: "c", runId: "1", story: 2, ...o });
-  const of = (c: MeasuredChain, o: Partial<MeasurementInput> = {}) => computeGutterParts(job({ chains: [c], ...o }));
+  const of = (c: MeasuredChain, o: Partial<MeasurementInput> = {}) => computeGutterParts(job({ chains: [c], ...o }), RULES_BEFORE_18);
   const chainKeys = (parts: PartQty[]) => parts.filter((p) => p.key.startsWith("rainchain")).map((p) => p.key);
   it("«Только снять»: no chain, no adapter; 20 ft of the tear-off work of storey 2 and the haul", () => {
     const { parts } = of(chain({ install: false }));
@@ -105,7 +105,7 @@ describe("#4622: an old Rain Chain comes off", () => {
       expect(q(parts, "labor.tearoff_ds.story1"), String(story)).toBe("10");
       expect(advice).toContainEqual({ code: "input_fixed", id: "c", field: "story" });
     }
-    const broken = computeGutterParts(job({ runs: [run({ id: "1", story: -3 })], downspouts: [ds({ id: "d", install: false })] }));
+    const broken = computeGutterParts(job({ runs: [run({ id: "1", story: -3 })], downspouts: [ds({ id: "d", install: false })] }), RULES_BEFORE_18);
     expect(q(broken.parts, "labor.tearoff_ds.story1")).toBe("10");
     expect(of(chain({ install: false, runId: "gone" })).parts.some((p) => p.kind === "labor" && !["install", "fabricate"].includes(p.attrs.work!))).toBe(false);
   });

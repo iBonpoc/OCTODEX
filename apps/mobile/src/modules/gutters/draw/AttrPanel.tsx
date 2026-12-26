@@ -6,10 +6,11 @@
  * A colour is its name with its sample in the one colour field (DS §9б.6, rule 2 3rd exception). The lists are what the company installs and its palette (settings, M7b);
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
+import { FieldRow } from "@/ui/pairs";
 import { CaptionField } from "@/features/fields";
 import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
-import { Children, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
@@ -82,16 +83,6 @@ function FacadePick({ a, set }: { a: RunAttrs; set: (p: Partial<RunAttrs>) => vo
 function FacadeHint() {
   const { t } = useI18n();
   return <View testID="attr-facade-hint"><T v="caption" tone="mut">{t("mod.gutters.side.hint")}</T></View>;
-}
-
-/** 2–3 fields side by side (Размер · Этаж, Вид · Размер): each takes its share of the row */
-function FieldRow({ children }: { children: React.ReactNode }) {
-  const kids = Children.toArray(children).filter(Boolean);
-  return (
-    <RowView style={{ gap: space[2], alignItems: "flex-start" }}>
-      {kids.map((ch, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{ch}</View>)}
-    </RowView>
-  );
 }
 
 /**
@@ -631,7 +622,7 @@ function DsLength({ ds, onAttrs, auto, label }: { ds: DrawnDownspout; onAttrs: (
     <View style={{ gap: space[1] }}>
       <View testID="attr-ds-length" style={{ gap: space[1] }}>
         <TextField
-          type="number" value={text} suffix="ft" placeholder={auto} label={name}
+          type="number" value={text} suffix="ft" label={name} float
           // an empty height is the storey's own — said under the field (the example inside a field with a label never shows)
           hint={text ? undefined : auto}
           onChangeText={(v) => {
