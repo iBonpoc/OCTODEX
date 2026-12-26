@@ -117,6 +117,19 @@ create function tst.keys(j jsonb) returns text language sql immutable set search
   select string_agg(k, ',' order by k collate "C") from jsonb_object_keys(j) k;
 $$;
 grant execute on function tst.keys(jsonb) to authenticated, anon;
+-- #5381: a draft's page has no document — what the page would give once this very estimate is sent (its status is put back)
+create function tst.page_sent(p_token text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r jsonb; v uuid := app.estimate_of_token(p_token); s text := (select e.status from public.estimates e where e.id = v); n int := (select e.viewed_count from public.estimates e where e.id = v);
+begin
+  set local session_replication_role = replica;
+  update public.estimates set status = 'viewed' where id = v;
+  r := public.portal_estimate(p_token);
+  update public.estimates set status = s, viewed_count = n where id = v;
+  set local session_replication_role = origin;
+  return r;
+end;
+$$;
+grant execute on function tst.page_sent(text) to authenticated, anon;
 create function tst.est_of(p_token text) returns uuid language sql security definer set search_path = '' as $$
   select app.estimate_of_token(p_token);
 $$;
@@ -1661,7 +1674,7 @@ begin
   perform tst.ok(public.portal_estimate('tok_lang_0123456789abcdef') ->> 'doc_language' = 'en', 'the lead''s main person beats the lead');
   update public.contacts set preferred_language = 'ru' where id = v_main;
   perform tst.ok(public.portal_estimate('tok_lang_0123456789abcdef') ->> 'doc_language' = 'ru', 'the client''s main person beats everything');
-  perform tst.ok((public.portal_estimate('tok_lang_0123456789abcdef') ->> 'title') = 'T19 lang', 'the rest of the page is still there');
+  perform tst.ok((public.portal_estimate('tok_lang_0123456789abcdef') -> 'company' ->> 'name') <> '', 'the rest of the page is still there (a draft: its head, #5381)');
   update public.companies set doc_language = 'en' where id = 'ca000000-0000-0000-0000-000000000000';
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
@@ -1711,10 +1724,16 @@ begin
 end $$;
 :as_super
 do $$ begin
+  -- #5381: a draft gets nothing but the language; the rest is asked of the same estimate signed
+  perform tst.ok(tst.keys(public.portal_estimate('tok_lang_0123456789abcdef') - 'doc_language') = tst.keys(app.portal_estimate_base('tok_lang_0123456789abcdef')), 'a draft: base keys + doc_language, nothing else');
+  set local session_replication_role = replica;
+  update public.estimates set status = 'approved' where id = tst.est_of('tok_lang_0123456789abcdef');
   perform tst.ok(
     (select array_agg(k order by k) from jsonb_object_keys(public.portal_estimate('tok_lang_0123456789abcdef')) k)
     = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders' union all select 'pay_ways' union all select 'credit_notes_total') x),
     'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131) + pay_ways (T4858) + credit_notes_total (T798), nothing else');
+  update public.estimates set status = 'draft', viewed_count = 0, last_viewed_at = null where id = tst.est_of('tok_lang_0123456789abcdef');
+  set local session_replication_role = origin;
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
@@ -4132,7 +4151,7 @@ begin
                         'save_estimate_for_client(uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #5245
                         'save_lead_people(uuid,jsonb)', 'save_lead_people(uuid,jsonb,jsonb)', 'update_customer_checked(uuid,jsonb,jsonb)',  -- #795 PR-2
                         'set_job_tags(uuid,uuid[],uuid[])', 'update_job_checked(uuid,jsonb,jsonb)',  -- #795 PR-3
-                        'send_estimate(uuid,text)', 'send_estimate_to(uuid,uuid,uuid,text)', 'publish_estimate_link_to(uuid,uuid)', 'sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint,text,text)',
+                        'send_estimate(uuid,text)', 'send_estimate_to(uuid,uuid,uuid,text)', 'publish_estimate_link_to(uuid,uuid)', 'sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint,text,text,uuid)',
                         'accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint,text,text)', 'countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)',
                         'record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
                         'set_job_tags(uuid,uuid[])', 'set_location_consent(uuid,boolean)', 'set_member_status(uuid,uuid,text)',
@@ -5662,7 +5681,7 @@ begin
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$
-declare d jsonb := public.portal_estimate('tok_costs_0123456789abcdef') -> 'doc';
+declare d jsonb := tst.page_sent('tok_costs_0123456789abcdef') -> 'doc';
 begin
   -- failed before: the page gave the stored document as it is
   perform tst.ok(d = $j${
@@ -8536,7 +8555,7 @@ begin
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$
-declare d jsonb := public.portal_estimate('tok_t97src_0123456789abcd') -> 'doc';
+declare d jsonb := tst.page_sent('tok_t97src_0123456789abcd') -> 'doc';
 begin
   perform tst.ok(jsonb_array_length(d -> 'options' -> 0 -> 'lines') = 3, 'T97 the page shows all three lines');
   perform tst.ok(d::text !~* '(source|testPrice|noPrice|gone|revisionId|"priceCents"|gutters|part=)', 'T97 no source, test-price or module word on the client page: ' || d::text);
@@ -8975,7 +8994,7 @@ begin
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$
-declare d jsonb := public.portal_estimate('tok_t105zero_0123456789ab') -> 'doc';
+declare d jsonb := tst.page_sent('tok_t105zero_0123456789ab') -> 'doc';
 begin
   perform tst.ok((select array_agg(l ->> 'id' order by o) from jsonb_array_elements(d -> 'options' -> 0 -> 'lines') with ordinality x(l, o))
                  = array['keep', 'small', 'ten', 'dime', 'lead0', 'exp'], 'T105 quantity-0 lines (any spelling, add-ons too) are not on the page: ' || d::text);
@@ -28220,7 +28239,7 @@ do $$ begin
 end $$;
 :as_super
 do $$ declare f text; begin
-  foreach f in array array['public.send_estimate_to(uuid,uuid,uuid,text)', 'public.publish_estimate_link_to(uuid,uuid)', 'public.sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint,text,text)',
+  foreach f in array array['public.send_estimate_to(uuid,uuid,uuid,text)', 'public.publish_estimate_link_to(uuid,uuid)', 'public.sign_estimate_on_site_as(uuid,uuid,uuid,text,text,bigint,text,text,uuid)',
     'public.accept_on_site_as(uuid,uuid,uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint,text,text)', 'public.countersign_estimate_as(uuid,uuid,uuid,text,uuid,uuid,uuid)', 'public.record_estimate_deposit_as(uuid,uuid,uuid,uuid,text,text)',
     'app.estimate_for_client(uuid,uuid,uuid,text)'] loop
     perform tst.ok(not has_function_privilege('anon', f, 'execute'), 'T790 anon has no ' || f);
@@ -29158,7 +29177,7 @@ reset role;
 -- the estimate's page: only a signed estimate of a live job
 select tst.set_token(tst.co_id('798', '51'), 'tok_t798_0123456789abcdef');
 set role anon;
-select tst.ok(public.portal_estimate('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb, 'T798 not signed yet: no sum of the notes');
+select tst.ok(tst.page_sent('tok_t798_0123456789abcdef') -> 'credit_notes_total' = 'null'::jsonb and not public.portal_estimate('tok_t798_0123456789abcdef') ? 'credit_notes_total', 'T798 not signed yet: no sum of the notes');
 reset role;
 set session_replication_role = replica;
 update public.estimates set status = 'approved' where id = tst.co_id('798', '51');
@@ -31293,5 +31312,105 @@ select public.catalog_set_group_price(tst.t813('cb'), 10000, false, 10000, 0, 0,
 select tst.ok(tst.t813_is('cw', 'cb') = '10000/10000/0 10000/10000/0', 'T813 a colour with no cost takes the chosen one: ' || tst.t813_is('cw', 'cb'));
 rollback;
 \echo 'T813 a supplier for a price group ok'
+
+-- ======================================================================================================================
+-- T816 (#5381, migration 20261226470000): the client's page while a sent estimate is being changed and after it is sent again; only the
+-- version that is sent now can be signed.
+begin;
+select tst.co_fix('816', true, 120000);
+create function tst.v816(p_e text, p_no int, p_name text, p_o uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+declare co uuid := tst.co_id('816', '01'); e uuid := tst.co_id('816', p_e || '0'); v uuid := tst.co_id('816', p_e || p_no); o uuid := coalesce(p_o, tst.co_id('816', p_e || (p_no + 4))); l uuid := tst.co_id('816', p_e || (p_no + 6));
+begin
+  if p_no = 1 then
+    insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (e, co, tst.co_id('816', '21'), tst.co_id('816', '22'), 'T816 secret title', tst.co_id('816', '15'));
+  end if;
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, tax_enabled, deposit_rule, calc_inputs) values (v, co, e, p_no, false, '{"kind":"none"}',
+    jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', o, 'name', 'Only', 'lines', jsonb_build_array(jsonb_build_object('id', l, 'name', p_name, 'group', 'labor', 'quantity', '1', 'unit', 'ea', 'unitPriceCents', 40000)))), 'settings', '{"deposit": {"kind": "none"}}'::jsonb));
+  update public.estimates set current_version_id = v, status = 'draft' where id = e;
+  insert into public.estimate_options (id, company_id, version_id, name) values (o, co, v, 'Only');
+  insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values (l, co, o, 'labor', p_name, 1, 40000, false);
+end $$;
+create function tst.page816(p_e text) returns jsonb language sql as $$ select public.portal_estimate(repeat(p_e, 44) || '0816') $$;
+create function tst.sign816(p_e text, p_o text) returns text language sql as $$
+  select format($q$select public.portal_accept(%L, %L, '{}', 'T816 C', 'M1 1 L2 2', true)$q$, repeat(p_e, 44) || '0816', tst.co_id('816', p_o)) $$;
+-- one transaction has one now(): what was sent is moved an hour back
+create function tst.back816(p_e text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  set local session_replication_role = replica;
+  update public.estimate_versions set sent_at = sent_at - interval '1 hour' where estimate_id = tst.co_id('816', p_e || '0') and sent_at is not null;
+  update public.revoked_link_tokens set revoked_at = revoked_at - interval '10 minutes' where estimate_id = tst.co_id('816', p_e || '0');
+  set local session_replication_role = origin;
+end $$;
+select tst.v816(x, 1, 'T816 first work') from unnest(array['b', 'c', 'd', 'e']) x;
+-- С1: the link is live, nothing was sent yet
+insert into app.estimate_tokens (token, estimate_id, company_id) select repeat(x, 44) || '0816', tst.co_id('816', x || '0'), tst.co_id('816', '01') from unnest(array['b', 'c', 'd', 'e']) x;
+set role anon;
+select tst.ok(tst.keys(tst.page816('b')) = 'company,doc,doc_language,status' and tst.page816('b') ->> 'status' = 'draft'
+              and tst.page816('b')::text !~ 'T816 secret|T816 first|40000|T816 Client' and tst.page816('b') -> 'doc' -> 'options' -> 0 -> 'lines' = '[]'::jsonb,
+              'T816 С1 a link before the first send: the company and nothing of the estimate: ' || tst.page816('b')::text);
+select tst.fails_like(tst.sign816('b', 'b5'), '%not open for approval%', 'T816 С1 nor is it signed');
+-- С2: sent for the first time — the estimate, and not «updated»
+reset role; select tst.co_as('816', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('816', x || '0')) from unnest(array['b', 'c', 'd', 'e']) x;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.page816('b') ->> 'status' = 'viewed' and tst.page816('b')::text ~ 'T816 first work' and not tst.page816('b') ? 'updated_at', 'T816 С2 the first send: the estimate, no «updated»');
+-- С3: changed — a draft again, and past «valid until» too
+reset role; select tst.back816('b'); select tst.v816('b', 2, 'T816 other work');
+update public.estimates set title = 'T816 secret two' where id = tst.co_id('816', 'b0');
+insert into public.jobs (id, company_id, property_id, customer_id, estimate_id, title, contract_total_cents) values (gen_random_uuid(), tst.co_id('816', '01'), tst.co_id('816', '22'), tst.co_id('816', '21'), tst.co_id('816', 'b0'), 'T816 job', 40000);
+set role anon;
+select tst.ok(tst.keys(tst.page816('b')) = 'company,customer,doc,doc_language,number,sent_at,status' and tst.page816('b') ->> 'status' = 'draft'
+              and tst.page816('b') -> 'customer' = '{"name": "T816 Client"}' and tst.page816('b')::text !~ 'T816 secret|T816 first|T816 other|40000',
+              'T816 С3 being changed: the head only: ' || tst.page816('b')::text);
+reset role; set local session_replication_role = replica;
+update public.estimates set expires_at = (tst.today() - 3) where id = tst.co_id('816', 'b0');
+set local session_replication_role = origin; set role anon;
+select tst.ok(tst.page816('b') ->> 'status' = 'draft', 'T816 С3 past «valid until» — still «being updated», the next send sets a new day');
+select tst.fails_like(tst.sign816('b', 'b5'), '%not open for approval%', 'T816 С4 a page opened before the change does not sign what was sent before');
+-- С4: sent again with the same total: the page opened before names the first version's option
+reset role; select tst.co_as('816', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('816', 'b0'));
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.fails_like(tst.sign816('b', 'b5'), '%does not belong to the sent version%', 'T816 С4 the first version is not signed, though the total is the same');
+select tst.ok(tst.page816('b') ->> 'status' = 'viewed' and tst.page816('b')::text ~ 'T816 other work' and tst.page816('b')::text !~ 'T816 first'
+              and (tst.page816('b') ->> 'updated_at')::timestamptz = (tst.page816('b') ->> 'sent_at')::timestamptz, 'T816 С5 the same link shows the new version and the day it was sent');
+-- …and an option's id is never two versions': the sent version's row is not moved, deleted or written again
+reset role; select tst.co_as('816', '11'); set role authenticated;
+select tst.fails(format($q$update public.estimate_options set version_id = %L where id = %L$q$, tst.co_id('816', 'b2'), tst.co_id('816', 'b5')), 'T816 С4 a sent option does not move to another version');
+select tst.fails(format($q$delete from public.estimate_options where id = %L$q$, tst.co_id('816', 'b5')), 'T816 С4 …nor is it deleted');
+reset role;
+select tst.fails(format($q$select tst.v816('b', 3, 'T816 third', %L)$q$, tst.co_id('816', 'b5')), 'T816 С4 …nor does a later version take its id');
+reset request.jwt.claim.sub; set role anon;
+select public.portal_accept(repeat('b', 44) || '0816', tst.co_id('816', 'b6'), '{}', 'T816 C', 'M1 1 L2 2', true);
+select tst.ok(tst.page816('b') ->> 'status' = 'awaiting_countersign' and not tst.page816('b') ? 'updated_at', 'T816 С5 the version sent now is signed (an older build: no new argument)');
+-- С6: a draft given to another client: his new link has had no version — neither «being updated» nor «updated»
+reset role; select tst.back816('c'); select tst.v816('c', 2, 'T816 other work');
+insert into public.customers (id, company_id, display_name) values (tst.co_id('816', '91'), tst.co_id('816', '01'), 'T816 Second');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values (tst.co_id('816', '92'), tst.co_id('816', '01'), tst.co_id('816', '91'), '9 Second St', 'Pasadena');
+update public.estimates set customer_id = tst.co_id('816', '91'), property_id = tst.co_id('816', '92') where id = tst.co_id('816', 'c0');
+update public.revoked_link_tokens set revoked_at = now() - interval '10 minutes' where estimate_id = tst.co_id('816', 'c0');
+select tst.co_as('816', '11'); set role authenticated;
+select public.publish_estimate_link(tst.co_id('816', 'c0')) as t816_new \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.page816('c') is null and tst.keys(public.portal_estimate(:'t816_new')) = 'company,doc,doc_language,status', 'T816 С6 another client: the old link opens nothing, the new one — not sent yet');
+reset role; select tst.co_as('816', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('816', 'c0'));
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_estimate(:'t816_new')::text ~ 'T816 other work' and not public.portal_estimate(:'t816_new') ? 'updated_at', 'T816 С6 …the first version of his is not «updated»');
+-- С7: a quick estimate at the job — the version on the employee's phone; the same total is not enough
+reset role; select tst.back816('d'); select tst.v816('d', 2, 'T816 other work');
+select tst.co_as('816', '11'); set role authenticated;
+select public.send_estimate(tst.co_id('816', 'd0'));
+reset role; select tst.co_as('816', '12'); set role authenticated;
+select tst.fails_like(format($q$select public.sign_estimate_on_site_as(%L, %L, gen_random_uuid(), 'T816 C', 'M1 1 L2 2', 40000, null, null, %L)$q$, tst.co_id('816', 'd0'), tst.co_id('816', '21'), tst.co_id('816', 'd1')),
+                      'the estimate changed%', 'T816 С7 the phone has the first version: not signed onto the second');
+select tst.ok((select status in ('sent', 'viewed') from public.estimates where id = tst.co_id('816', 'd0')), 'T816 С7 nothing is written');
+select public.sign_estimate_on_site_as(tst.co_id('816', 'd0'), tst.co_id('816', '21'), gen_random_uuid(), 'T816 C', 'M1 1 L2 2', 40000, null, null, tst.co_id('816', 'd2'));
+select tst.ok((select status = 'awaiting_countersign' from public.estimates where id = tst.co_id('816', 'd0')), 'T816 С7 the version sent now: signed');
+select public.sign_estimate_on_site_as(tst.co_id('816', 'e0'), tst.co_id('816', '21'), gen_random_uuid(), 'T816 C', 'M1 1 L2 2', 40000);
+select tst.ok((select status = 'awaiting_countersign' from public.estimates where id = tst.co_id('816', 'e0')), 'T816 С7 an older build does not name the version: as before');
+reset role;
+rollback;
+\echo 'T816 the client''s page while a sent estimate is being changed ok'
 
 \echo 'ALL TESTS PASSED'

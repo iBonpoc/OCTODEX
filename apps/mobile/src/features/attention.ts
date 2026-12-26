@@ -1,6 +1,7 @@
 import type { Mode } from "@/data/store";
 import { estimateCents } from "./estimate/sumText";
 import { estimateWaitOf } from "./estimateRemind";
+import { draftWentOut, laterIso, sentOnceAt } from "./estimateStatus";
 import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
 import { mayCopyRejected, seeCosts } from "./access";
@@ -36,6 +37,8 @@ export const PHOTO_FAILED_SCORE = 990;
 export type AttentionKind = "lead" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
   /* E2b-2 (docs/specs/07 «E2b — экраны подписи» §3, §7, §8) */
   | "estimateSign" | "estimateExpired" | "estimateDeclined"
+  /* #5381: a sent estimate changed and not sent again for a day: the client's page says «being updated», he cannot sign */
+  | "estimateUnsent"
   /* #4989 п.3 (founder 20.12): an estimate asking a deposit, sent (signed on the spot — signed), the deposit unpaid by the end of that day */
   | "deposit"
   /* wave 3c (S10, S15): the last visit is over — is the job done? (docs/specs/17-job.md §4) */
@@ -97,6 +100,7 @@ export function attentionHref(it: AttentionItem): string {
     case "estimate":
     case "estimateSign":
     case "estimateExpired":
+    case "estimateUnsent":
     case "estimateDeclined": return `/estimate/${it.refId}`;
     case "unassigned":
     case "late":
@@ -178,6 +182,7 @@ export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number
     case "estimate":
     case "estimateSign":
     case "estimateExpired":
+    case "estimateUnsent":
     case "estimateDeclined": return 4;
     default: return 5;
   }
@@ -185,6 +190,8 @@ export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number
 export const byUrgency = (a: AttentionItem, b: AttentionItem): number => attentionTier(a) - attentionTier(b) || b.score - a.score;
 
 /** "Требует внимания" / triage queue: everything that needs a human decision now, most urgent first. */
+/** #5381: how long a changed estimate may wait for its send before it is a reason */
+const UNSENT_AFTER_MS = 24 * 3600_000;
 /** a refused money change is always first: above every other score (a lead waiting N minutes is 1000 + N, review #263 №1) */
 export const REJECTED_SCORE = Number.MAX_SAFE_INTEGER;
 export function buildAttention(db: DB, role: Role = "director", now: number = Date.now(), extra: { rejected?: readonly RejectedOp[]; mode?: Mode } = {}): AttentionItem[] {
@@ -414,6 +421,16 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       const lead = e.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
       if (office && lead && !["won", "lost", "declined"].includes(lead.status) && !lead.archivedAt)
         out.push({ id: `decl-${e.id}`, kind: "estimateDeclined", refId: e.id, name: who, label: "att.declined", params: { name: who, text: e.declinedText }, chip: "att.declinedChip", status: "warn", amountCents: estimateCents(e), score: 640 });
+      continue;
+    }
+    // #5381: from the edit, or from the send when it was only taken back to change («Не подписывать — изменить»)
+    if (draftWentOut(e)) {
+      const lead = e.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
+      const since = Date.parse(laterIso(e.doc?.savedAt ?? e.savedAt, sentOnceAt(e))!);
+      if (office3 && now - since >= UNSENT_AFTER_MS && !(lead && (["lost", "declined"].includes(lead.status) || lead.archivedAt))) {
+        if (e.leadId) pairedLeads.add(e.leadId);
+        out.push({ id: `uns-${e.id}`, kind: "estimateUnsent", refId: e.id, name: who, label: "c5381.att", params: { name: who }, chip: "c5381.attChip", status: "warn", amountCents: e.pricesHidden ? undefined : estimateCents(e), score: 690 });
+      }
       continue;
     }
     // past «valid until», still unsigned: director and office; replaces «no reply N days» (no duplicate)

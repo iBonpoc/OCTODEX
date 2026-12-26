@@ -26,7 +26,7 @@ import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
 import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purchaseOrderVersion";
-import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
+import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, versionSeen, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
@@ -4761,6 +4761,7 @@ export function StoreProvider({
           {
             k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client", ...(shown ? { shown } : {}),
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",
+            ...versionSeen(dbRef.current.estimates.find((x) => x.id === id)),
             // #1147: the total the client saw on the phone — the server refuses another (the office changed it meanwhile).
             // Not while this phone's own estimate.add of it is still queued: that op writes its lines' prices as
             // round(total / qty), cents off the phone's total — a refusal that only looks like a change; the door without
