@@ -15,7 +15,7 @@ import { SIG_BOX, fitSignature } from "./signaturePath";
 import { lineTitleInline } from "./estimate/lineCard";
 import { signatureSvg } from "./signatureInk";
 import type { DictKey } from "@/i18n";
-import { tFor } from "@/i18n/translate";
+import { tFor, type DocLang } from "@/i18n/translate";
 import { showDocument } from "@/ui/docViewStore";
 import type { PortalData } from "@/cloud/portal";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
@@ -233,11 +233,11 @@ export function estimateFileName(p: Pick<PortalData, "number" | "customer">): st
  * Save/share the PDF (phone). The web: the document view (#4821, DS Б11) — nothing prints by itself, «Печать / PDF» is a press
  * inside it, in the document's own language (rule 7).
  */
-export async function saveEstimatePdf(raw: string, fileName: string): Promise<void> {
+export async function saveEstimatePdf(raw: string, fileName: string, /** #5378: `/p/` — the view's buttons in the client's language */ viewerLang?: DocLang): Promise<void> {
   // #4852: a v7 document gets its own font (Inter) at this moment — the document's HTML stays a pure function of the data
   const html = await withDocFonts(raw);
   if (Platform.OS === "web") {
-    showDocument({ html, title: fileName });
+    showDocument({ html, title: fileName, ...(viewerLang ? { lang: viewerLang } : null) });
     return;
   }
   const { uri } = await Print.printToFileAsync({ html, ...A4_PT });

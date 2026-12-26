@@ -6,7 +6,7 @@ import { cashOr, foreignJob, isForeign } from "./foreignDeal";
 import { officeEstimate } from "./techPrices";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
@@ -913,9 +913,9 @@ function SignedVisits({ e, jobId }: { e: Estimate; jobId?: string }) {
 }
 
 /** #5330: the client's copy of the estimate they signed, by the signature */
-function EstimateCopy({ e }: { e: Estimate }) {
+function EstimateCopy({ e, main }: { e: Estimate; main?: ComponentProps<typeof SignedCopy>["main"] }) {
   const { db, role } = useStore();
-  return offersEstimateCopy(db, role, e) ? <SignedCopy doc={{ kind: "estimate", id: e.id }} customerId={e.customerId} lang={estimateLanguage(db, e)} /> : null;
+  return offersEstimateCopy(db, role, e) ? <SignedCopy main={main} doc={{ kind: "estimate", id: e.id }} customerId={e.customerId} lang={estimateLanguage(db, e)} /> : null;
 }
 
 /** `noPlan` — the screen's main step is «Запланировать работу» already (the estimate's screen): the card does not repeat it */
@@ -1488,6 +1488,9 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
   const option = a && e.doc ? e.doc.options.find((o) => o.id === a.optionId)?.name ?? "" : "";
   const manage = canManageLinkAs(store.db, store.db.me, store.role);
   const mine = mySignature(store.db, store.db.me);
+  const pad = canCountersign(store.db, store.db.me);
+  // #5372: with the pad on the card the copy stands in ONE row with its «Подписать договор»
+  const copyInRow = pad && offersEstimateCopy(store.db, store.role, e);
   return (
     <>
       <SectionTitle title={t("est.countersign.title")} />
@@ -1499,7 +1502,7 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             {t("est.countersign.summary", { option, total: money(a.totalCents), deposit: money(a.depositCents) })}
           </T>
         ) : null}
-        {canCountersign(store.db, store.db.me) ? (
+        {pad ? (
           <>
             <T v="body" w="semibold">
               {a?.channel === "on_site" ? t("est.countersign.onSite", { company }) : t("est.countersign.asYou", { name: me?.name ?? "", company })}
@@ -1529,6 +1532,7 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
               label={t("est.countersign.padLabel")}
               consent={null}
               confirmLabel={t("est.countersign.sign")}
+              confirmRow={copyInRow ? (confirm) => <EstimateCopy e={e} main={confirm} /> : undefined}
               onConfirm={(path) => {
                 haptics.success();
                 const undo = store.countersignEstimate(e.id, path);
@@ -1541,8 +1545,8 @@ function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?: (k: "
             {t("est.countersign.noRight")}
           </T>
         )}
-        {/* #5330: a secondary step — under the company's signature, never before it */}
-        <EstimateCopy e={e} />
+        {/* #5330: a secondary step — never before the company's signature; with the pad it is in the pad's row (#5372) */}
+        {copyInRow ? null : <EstimateCopy e={e} />}
         {/* director and office: change it (back to draft) or decline — both with a reason; a tech does not see these */}
         {manage && !onAsk ? (
           <RowView style={{ flexWrap: "wrap" }}>

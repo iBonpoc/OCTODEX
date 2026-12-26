@@ -2,6 +2,8 @@
  * The document view's state (#4821, DS Б11) without react-native: `showDocument` is called by `features/estimatePdf.ts` (and so by
  * unit tests in node), the view (`docViewer.tsx`) listens. One document at a time.
  */
+import type { DocLang } from "@/i18n/translate";
+
 export interface ShownDoc {
   /** the document as one HTML page (`sheetPage`, DS §19.2б) */
   html: string;
@@ -9,6 +11,8 @@ export interface ShownDoc {
   title: string;
   /** the paper, mm, when it is not A4 (the shop drawings' 11 × 17 in) */
   page?: { wMm: number; hMm: number };
+  /** #5378: the client's page `/p/` — the window's own buttons in the client's language (rule 7); none — the app's */
+  lang?: DocLang;
 }
 
 let current: ShownDoc | null = null;

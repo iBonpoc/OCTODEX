@@ -31,6 +31,18 @@ export function buttonPairLayout(buttons: readonly { label: string; icon?: boole
 }
 
 /**
+ * #5372, `ButtonPair keepRow` — never a column, decided by the WIDTH alone (`buttonNeed`), not by `labelMax`: a wide column
+ * (≥ `layout.formMax`) where both fit — by their words (#2995); both fit their halves — a row with the icons; else `wrap`: halves,
+ * the words in two lines. Not measured yet — a row.
+ */
+export function keptPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number): "row" | "words" | "wrap" {
+  if (!width) return "row";
+  const need = buttons.map((b) => buttonNeed(b.label, !!b.icon));
+  if (width >= layout.formMax && need.reduce((a, b) => a + b, 0) + space[2] * (need.length - 1) <= width) return "words";
+  return need.every((n) => n <= (width - space[2]) / 2) ? "row" : "wrap";
+}
+
+/**
  * #4015 PR 5: the labels a pair is laid out by — the second's own, or the longest of the place's possible seconds (`layoutLabels`),
  * so a pair whose second changes with the place («Подписать здесь» ↔ «Смета») keeps one layout and nothing under it moves.
  */

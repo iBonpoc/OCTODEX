@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component, layout, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, keptPairLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -173,5 +173,20 @@ describe("pairLabels (#4015 PR 5)", () => {
   });
   it("no other labels — as given", () => {
     expect(pairLabels(sign)).toEqual(sign);
+  });
+});
+
+describe("unit:pairLayout — keepRow (#5372): by the width, never by the labels' length, never a column", () => {
+  const long = [{ label: "Подписать договор", icon: true }, { label: "Отправить копию", icon: true }];
+  it("the words fit their halves — a row with the icons, though longer than labelMax", () => {
+    expect(keptPairLayout(long, 520)).toBe("row");
+  });
+  it("they do not — wrapped, still a row", () => {
+    expect(keptPairLayout(long, 326)).toBe("wrap");
+    expect(keptPairLayout(long, 256)).toBe("wrap");
+  });
+  it("a wide column — by their words (#2995); not measured yet — a row", () => {
+    expect(keptPairLayout(long, 700)).toBe("words");
+    expect(keptPairLayout(long, 0)).toBe("row");
   });
 });
