@@ -174,44 +174,6 @@ export function SnoozeSheet({ l, visible, onClose }: { l: Lead; visible: boolean
   );
 }
 
-/** Tapping the status chip: where the lead is in the funnel and the rare status actions. */
-export function StatusSheet({
-  l, visible, onClose, onMakeClient, onCloseLead, onSnooze,
-}: { l: Lead; visible: boolean; onClose: () => void; onMakeClient?: () => void; onCloseLead: () => void; onSnooze: () => void }) {
-  const store = useStore();
-  const { t } = useI18n();
-  const toast = useToast();
-  const q = useQ();
-  // #4841: a hidden «prospect» client is this lead itself — nothing to open
-  const own = store.db.customers.find((c) => c.id === l.customerId);
-  const isHiddenClient = !!own && !!leadOfProspect(store.db, own);
-  return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.status.title")}>
-      {isOpenLead(l) || l.status === "won" ? (
-        <Steps labels={LEAD_FUNNEL.map((s) => t(leadStatusView[s].label))} current={LEAD_FUNNEL.indexOf(l.status)} />
-      ) : null}
-      <T v="caption" tone="mut">{t("lead.status.auto")}</T>
-      {isOpenLead(l) ? (
-        // DS §7.5: the rare status actions are rows of the sheet's menu (rule 12), not a column of buttons
-        <View testID="lead-status-actions">
-          {onMakeClient ? <ListRow title={t("lead.makeClient")} left={<Icon name="check" />} onPress={() => { onClose(); onMakeClient(); }} /> : null}
-          {isSnoozed(l) ? (
-            <ListRow title={t("lead.unsnooze")} left={<Icon name="refresh" />} chevron={false} onPress={() => { toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id)); onClose(); }} />
-          ) : (
-            <ListRow title={t("lead.snooze.title")} left={<Icon name="clock" />} onPress={() => { onClose(); onSnooze(); }} />
-          )}
-          {/* the dangerous one — last, a red word (DS §7.5), as iOS Contacts' red row */}
-          <ActionRow testID="lead-status-close" label={t("lead.closeTitle")} tone="bad" onPress={() => { onClose(); onCloseLead(); }} />
-        </View>
-      ) : isClosedLead(l) ? (
-        <Button label={t("lead.reopen")} icon="refresh" full onPress={() => { toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id)); onClose(); }} />
-      ) : l.customerId && !isHiddenClient ? (
-        <Button label={t("lead.openClient")} icon="user" variant="secondary" full onPress={() => { onClose(); router.push(`/client/${l.customerId}`); }} />
-      ) : null}
-    </Sheet>
-  );
-}
-
 /** 14 days of silence after the reminder: the app asks, it never closes the lead by itself (Р1). */
 export function LostOrWaitSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
   const store = useStore();

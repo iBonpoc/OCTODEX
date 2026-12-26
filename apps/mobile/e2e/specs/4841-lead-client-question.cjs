@@ -133,8 +133,8 @@ exports.run = async (h) => {
 
   // «Сделать клиентом»: asked before the form; the win is his
   await h.go(`/lead/${lead.id}`);
-  await tid("lead-screen-more").getByRole("button").first().click();
-  await tid("lead-act-client").click();
+  await tid("lead-header-status").click();
+  await tid("lead-header-status-won").click();
   await tid(`lead-match-${client.id}-pick`).click();
   await tid("lead-make-client").click();
   await leadIs(client.id);

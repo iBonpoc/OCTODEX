@@ -80,8 +80,8 @@ describe("#5332 review: the history of an «approved» without a signature does 
     ].map((k) => tFor("ru")(k as Parameters<ReturnType<typeof tFor>>[0], { title: "T" }));
   };
   it("signed — «подписана», without — «одобрена» (the lead's, the client's and the job's history)", () => {
-    expect(words(true)).toEqual(["Смета подписана: T", "Смета подписана", "Смета подписана"]);
-    expect(words(false)).toEqual(["Смета одобрена: T", "Смета одобрена", "Смета одобрена"]);
+    expect(words(true)).toEqual(["Смета подписана", "Смета подписана", "Смета подписана"]);
+    expect(words(false)).toEqual(["Смета одобрена", "Смета одобрена", "Смета одобрена"]);
   });
   it("«остаток ещё не выставлен» without a signature says «одобрена», not «принята»", () => {
     expect(["ru", "en", "es"].map((l) => tFor(l as "ru")("w2b.client.billWhy"))).toEqual([

@@ -35,7 +35,7 @@ exports.run = async (h) => {
   const tom = db.leads.find((l) => l.name === "Tom Becker");
   await h.go(`/lead/${tom.id}`);
   await h.page.getByTestId("lead-header-status").locator("visible=true").first().click(); await h.page.waitForTimeout(300);
-  await h.sheet().getByRole("button", { name: "Закрыть лид" }).click(); await h.page.waitForTimeout(300);
+  await h.page.getByTestId("lead-header-status-close").locator("visible=true").first().click(); await h.page.waitForTimeout(300);
   // #3603 (DS §9в, §11 п.3): the reasons are a ChoiceList «Причина», none chosen; the button stays pressable and says what is missing
   h.expect((await h.sheet().getByRole("radiogroup", { name: "Причина" }).count()) === 1, "close-lead reasons: one radiogroup «Причина»");
   h.expect((await h.sheet().locator('[role="radio"][aria-checked="true"]').count()) === 0, "close-lead: no reason chosen at first");
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   const nina = db.leads.find((l) => l.name === "Nina Patel");
   await h.go(`/lead/${nina.id}`);
   await h.page.getByTestId("lead-header-status").locator("visible=true").first().click(); await h.page.waitForTimeout(300);
-  await h.sheet().getByRole("button", { name: "Сделать клиентом" }).click(); await h.page.waitForTimeout(300);
+  await h.page.getByTestId("lead-header-status-won").locator("visible=true").first().click(); await h.page.waitForTimeout(300);
   await h.sheet().getByRole("button", { name: "Сделать клиентом" }).click(); await h.page.waitForTimeout(400);
   db = await h.db();
   h.expect(db.leads.find((l) => l.id === tom.id).lostReason === "price_too_high" && db.leads.find((l) => l.id === tom.id).status === "lost", "lost with reason");

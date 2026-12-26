@@ -13,7 +13,7 @@ import { isClientSigned } from "@/features/estimateStatus";
 import { useMemo, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
-import { component, space } from "@octo/design-tokens";
+import { component, space, statusGlyph } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
@@ -44,8 +44,9 @@ import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/cli
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { propertyMapQuery, propertyTitle } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
-import { StatusPicker } from "@/ui/listCard";
+import type { StatusMenuItem } from "@/ui/statusMenu";
 import { Sheet, useToast } from "@/ui/overlays";
+import { useConfirm } from "@/ui/confirmDialog";
 import { MetaTag } from "@/ui/controls";
 import { Icon, Press } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -79,7 +80,6 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const dial = useDialThenAsk();
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the «Сейчас» card's step
   const barOn = useFooterShown();
-  const [picking, setPicking] = useState(false);
   const [sheet, setSheet] = useState<null | "tags" | "status" | "people">(null);
   const [calling, setCalling] = useState<CallPreset | null>(null);
   const [writing, setWriting] = useState<MessagePreset | null>(null);
@@ -162,12 +162,37 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   // #3044: a client who owes is not made inactive — the office sees the sum, the others only that a balance is open
   const owes = archiveOwes(db, c.id);
   const archiveWhy = owes > 0 ? (office ? t("oc.client.archiveOwes", { amount: money(owes) }) : t("oc.client.archiveOwesNoSum")) : undefined;
-  const chooseStatus = (st: CustomerStatus) => {
-    setPicking(false);
-    if (st === status) return;
-    if (st === "do_not_service") return setSheet("status"); // needs a reason
-    toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, st));
+  // #5381 (DS §9 А10): the transitions as verbs at the badge — done at once with «Вернуть», «Не обслуживать ›» asks the reason
+  // each verb wears the mark of the status it leads to (as the old picker's rows)
+  const statusVerb: Record<CustomerStatus, DictKey> = {
+    prospect: "client.st.prospect",
+    active: "s5381.makeActive",
+    archived: "s5381.makeInactive",
+    do_not_service: "s5381.noService",
   };
+  // «Сделать неактивным» says what it does before it is done (the reason's sheet says it for «Не обслуживать»)
+  const [dialog, ask] = useConfirm();
+  const archive = async () => {
+    const key = await ask({
+      title: t("s5381.makeInactive"),
+      text: t("client.stHint.archived"),
+      actions: [{ key: "back", label: t("common.cancel"), tone: "cancel", testID: "client-archive-back" }, { key: "go", label: t("s5381.makeInactive"), testID: "client-archive-yes" }],
+      testID: "client-archive-ask",
+    });
+    if (key === "go") toast.show(t("client.statusSaved"), store.setCustomerStatus(c.id, "archived"));
+  };
+  const statusItems: StatusMenuItem[] = office
+    ? statusOptions.filter((x) => x !== status).map((x) => ({
+        key: x,
+        title: t(statusVerb[x]),
+        icon: statusGlyph(clientStatusChip[x].s),
+        ...(x === "do_not_service"
+          ? { next: true, screen: true, danger: true, onPress: () => setSheet("status") }
+          : x === "archived"
+          ? { next: true, screen: true, dim: canArchive(db, c.id) ? undefined : archiveWhy, onPress: () => void archive() }
+          : { done: t("client.statusSaved"), onPress: () => store.setCustomerStatus(c.id, x) }),
+      }))
+    : [];
 
   /* ---------- the one main step ---------- */
   const estimateItem = fabItems("client", role, { customerId: c.id }).find((i) => i.id === "estimate");
@@ -253,7 +278,6 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const more: MoreAction = [
     ...(office
       ? [
-          ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "flag" as const, testID: "client-act-status" }] : []),
           // with tags the tag itself opens them (one action — one place, DS §12.2а)
           ...(tags.length ? [] : [{ key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" }]),
           { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
@@ -265,8 +289,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
-    if (k === "status") setPicking(true);
-    else if (k === "tags" || k === "people") setSheet(k);
+    if (k === "tags" || k === "people") setSheet(k);
   };
 
   // #5105: the tag is drawn as a tag (MetaTag, «+N» for the rest), the office opens «Метки» by it; no tags — «не звонить поздно» is
@@ -350,6 +373,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   return (
     <>
       {enRoute.sheet}
+      {dialog}
       <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"
@@ -363,7 +387,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
-          status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
+          status: { name: chip.s, label: statusWord, menu: { title: t("client.statusTitle"), items: statusItems } },
           open: info,
           onToggle: setInfo,
           detailsSheet: { title: t("c5105.contacts"), onExited: infoGone },
@@ -408,13 +432,6 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       >
         {body}
       </ObjectScreen>
-      <StatusPicker
-        visible={picking}
-        onClose={() => setPicking(false)}
-        title={t("client.statusTitle")}
-        options={statusOptions.map((x) => ({ key: x, tone: clientStatusChip[x].s, label: t(clientStatusChip[x].l), current: x === status, enabled: x !== "archived" || canArchive(db, c.id), reason: x === "archived" ? archiveWhy : undefined, form: x === "do_not_service", hint: t(`client.stHint.${x}` as DictKey) }))}
-        onPick={(k) => chooseStatus(k as CustomerStatus)}
-      />
       <Sheet visible={routing} onClose={() => setRouting(false)} title={t("c5105.routeWhich")}>
         <View testID="client-route-pick">
           {routed.map((p) => (

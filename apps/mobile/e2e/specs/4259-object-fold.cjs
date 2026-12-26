@@ -16,7 +16,7 @@
  *   line over the name (#4822); «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
  * - PR6, the lead l1: the contact row `lead` is the phone with the circles call · SMS · route (no row of four words); «⌄» opens
  *   `lead-fold` — Контакты (phone, mail), Адреса (the lead's address with its route), «Сведения» — «Кто ведёт» (moved from «Обзор»,
- *   once on the screen); «⋯»: «Статус» first group, «Закрыть лид» last, red.
+ *   once on the screen); «⋯»: no status moves (#5381 — the badge has them).
  * Finds things by testID; waits on what it checks.
  */
 const { estDetails } = require("../estimateMenu.cjs");
@@ -201,6 +201,7 @@ exports.run = async (h) => {
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
   const items = await p.locator('[data-testid="menu-items"] [data-testid^="lead-"]').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.dataset.testid));
-  h.expect(items[items.length - 1] === "lead-act-close", `«Закрыть лид» last (${items.join(", ")})`);
+  // #5381 (rule 34): the status moves are in the badge's menu only
+  h.expect(!items.some((x) => /^lead-act-(status|client|snooze|close)$/.test(x)), `no status moves in «⋯» (${items.join(", ")})`);
   await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
 };
