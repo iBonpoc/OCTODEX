@@ -54,7 +54,7 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [], compose
           value={body}
           onChangeText={setBody}
           placeholder={composerOnly ? t("s5381.notePh") : t("notes.placeholder")}
-          label={t("notes.title")}
+          label={t("notes.new")}
           action={[
             {
               icon: vis === "team" ? "eye" : "lock",

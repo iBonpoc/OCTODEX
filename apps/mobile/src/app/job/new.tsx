@@ -249,11 +249,9 @@ export default function NewJob() {
       ) : null}
 
       <FieldGroup title={t("job3.new.job")}>
-        <Labeled label={t("job3.new.title")}>
-          <View testID="job-new-title">
-            <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("job3.new.titlePh")} required />
-          </View>
-        </Labeled>
+        <View testID="job-new-title">
+          <TextField type="title" value={title} onChangeText={setTitle} label={t("job3.new.title")} placeholder={t("job3.new.titlePh")} required />
+        </View>
         {types.length ? (
           <SelectField<string>
             label={t("job3.type")}

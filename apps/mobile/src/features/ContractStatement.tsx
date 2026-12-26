@@ -300,7 +300,7 @@ export function ContractStatement({
             ]}
           />
           <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} label={t("ue.depositPct")} float testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={onBadAmount} place={form.field("progress")} error={aboveRest ? aboveText : undefined} label={t("ue.depositUsd")} float testID="statement-progress-usd" />}</View>
-          <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
+          <TextField type="title" value={title} onChangeText={setTitle} label={t("inv.progressTitle")} placeholder={t("inv.progressTitleEx")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
               {t("inv.amount")}

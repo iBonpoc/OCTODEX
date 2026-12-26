@@ -7,7 +7,6 @@
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
 import { FieldRow } from "@/ui/pairs";
-import { CaptionField } from "@/features/fields";
 import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
 import { useEffect, useMemo, useState } from "react";
@@ -540,11 +539,9 @@ function SizePick({ testID, sizes, known, open, value, offered, label, read, onS
         <View style={{ gap: space[1] }}>
           <View testID={`${testID}-own`}>
             {/* #5229: an empty own size holds «Сохранить» (ownBad) — the «*» after the caption over the field */}
-            <CaptionField label={t(k("sizeOwnLabel"))} required>
-              <View>
-                <TextField type="text" required value={own} placeholder={hint} label={t(k("sizeOwnLabel"))} onChangeText={(v) => { setOwn(v); const s = read(v); if (s !== null) { setBad(false); onSize(s); } }} onBlurText={() => setBad(read(own) === null)} />
-              </View>
-            </CaptionField>
+            <View>
+              <TextField type="text" required value={own} placeholder={hint} label={t(k("sizeOwnLabel"))} onChangeText={(v) => { setOwn(v); const s = read(v); if (s !== null) { setBad(false); onSize(s); } }} onBlurText={() => setBad(read(own) === null)} />
+            </View>
           </View>
           {bad && own.trim() !== "" ? <View testID={`${testID}-own-bad`}><StatusChip status="warn" label={t(k("badOwnSize"), { hint })} soft /></View> : null}
         </View>
@@ -577,7 +574,6 @@ function BottomLen({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<D
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-bottom-len" style={{ gap: space[1] }}>
-        <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
         <TextField
           type="number" value={text} suffix="ft" label={label}
           onChangeText={(v) => {

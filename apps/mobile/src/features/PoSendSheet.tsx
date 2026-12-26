@@ -124,7 +124,7 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
       mark();
       return;
     }
-    const going = poAsSending(order, sup, new Date().toISOString());
+    const going = poAsSending(order, sup, new Date().toISOString(), db.catalog);
     const asked = poMark(db, order, sup, company.name, prices);
     const message = poMessage(db, going, company.name, prices);
     const mine = session.current;

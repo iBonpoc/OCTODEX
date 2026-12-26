@@ -11,6 +11,7 @@
 | `c.bg` | `#D6D7D1` | `#26282C` |
 | `c.ink` | `#17181B` | `#EEEFF1` |
 | `c.mut` | `#42454B` | `#B3B6BE` |
+| `c.ph` | `#5B5E65` | `#A6A9B1` |
 | `c.surf` | `#E3E4DE` | `#303237` |
 | `c.surf2` | `#CDCEC8` | `#3A3C42` |
 | `c.surfSolid` | `#E3E4DE` | `#303237` |

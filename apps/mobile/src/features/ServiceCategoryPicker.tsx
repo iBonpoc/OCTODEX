@@ -136,7 +136,7 @@ export function ServiceCategoryEditor() {
       ) : null}
       <FieldGroup title={t("dir.addOwn")}>
         {/* the field takes the whole column, the button stands under it (#1427: in one row the placeholder was cut, the button overlapped) */}
-        <TextField type="title" value={own} onChangeText={setOwn} placeholder={t("dir.ownPlaceholder")} testID="dir-own" />
+        <TextField type="title" value={own} onChangeText={setOwn} label={t("dir.ownLabel")} placeholder={t("dir.ownPlaceholder")} testID="dir-own" />
         <Button
           label={t("dir.add")}
           icon="plus"
@@ -205,7 +205,7 @@ function EditSheet({ c, active, onClose }: { c: ServiceCategory | null; active: 
   };
   return (
     <Sheet visible={!!c} onClose={onClose} title={original} dirty={dirty} onSave={save}>
-      <TextField type="title" required value={name} onChangeText={setName} placeholder={t("dir.ownPlaceholder")} />
+      <TextField type="title" required value={name} onChangeText={setName} label={t("dir.ownLabel")} placeholder={t("dir.ownPlaceholder")} />
       {taken ? (
         <StatusNote tone="warn">{t("dir.taken")}</StatusNote>
       ) : null}

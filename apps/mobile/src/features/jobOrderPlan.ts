@@ -5,6 +5,8 @@
  * phones without a network, an older app) become one. The same on every phone: nothing here depends on who asks, nor on a time (two phones
  * see an order's time differently until it is read back) — drafts go by their id. Pure.
  */
+import { apartWords, isItemName, lineTitle, noteOfItem } from "./itemName";
+import { tFor } from "@/i18n/translate";
 import { sumQty } from "@octo/estimating-engine";
 import type { DB, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { jobMaterialRows, lineKey, supplierOf, unsetItems, type JobMaterialRow } from "./jobMaterials";
@@ -88,21 +90,37 @@ export function needsKnown(db: DB, jobId: ID): boolean {
   return !!est && (!est.doc || est.doc.options.length === 1 || est.doc.options.some((o) => o.id === est.approval?.optionId));
 }
 
+/** #5457: two materials of one name in the list of a job say what tells them apart */
+function toldApart(rows: JobMaterialRow[]): JobMaterialRow[] {
+  const words = apartWords(rows.map((r) => ({ key: r.key, name: r.variant ? `${r.item.name} · ${r.variant.value}` : r.item.name, item: r.item })), tFor("en"));
+  return words.size ? rows.map((r) => (words.has(r.key) ? { ...r, apart: words.get(r.key)! } : r)) : rows;
+}
+
 /** the line of a draft → its need's key. A line made before the variant was kept says it in its name, as draftsForJob writes it */
 function draftKey(db: DB, l: PurchaseOrderLine, needs: ReturnType<typeof needsOfJob>, unset: ReadonlySet<ID>): { itemId: ID; packSize: string | null; key?: string } | undefined {
   const found = lineKey(db, l);
   if (!found) return undefined;
   const { item } = found;
-  const named = found.key ? undefined : needs.find((n) => n.item.id === item.id && n.variant && l.name === `${item.name} · ${n.variant.value}`);
+  const named = found.key ? undefined : needs.find((n) => n.item.id === item.id && n.variant && isItemName(item, l.name, ` · ${n.variant.value}`));
   const key = found.key ?? (named ? needKey(item.id, named.variant) : unset.has(item.id) ? needKey(item.id) : undefined);
   const v = found.key ? needs.find((n) => needKey(n.item.id, n.variant) === key)?.variant : named?.variant;
   return { itemId: item.id, packSize: (v && item.variants?.[v.attr]?.[v.value]?.packSize) ?? item.packSize ?? null, ...(key ? { key } : {}) };
 }
 
+/** #5457: the name and the note are the same — also when they differ only in which of the module's names of the item they say: a draft written
+ *  before a renaming is not rewritten for it (and an older build would write its own words back) */
+const sameWords = (db: DB, a: PurchaseOrderLine, b: PurchaseOrderLine): boolean => {
+  if (a.name === b.name && a.note === b.note) return true;
+  const item = db.catalog.find((c) => c.id === b.catalogItemId);
+  if (!item) return false;
+  const suffix = b.variant ? ` · ${b.variant.value}` : "";
+  return (a.name === b.name || (isItemName(item, a.name, suffix) && isItemName(item, b.name, suffix))) && noteOfItem(item, a.note) === noteOfItem(item, b.note);
+};
+
 const sameNum = (a: string | undefined, b: string | undefined) => (a === undefined || b === undefined ? a === b : Number(a) === Number(b));
 /** `b` — the line counted now. A variant the server does not take (poLineToRow leaves it out) is never a difference: it would be written for ever */
-const same = (a: PurchaseOrderLine, b: PurchaseOrderLine) =>
-  (["catalogItemId", "name", "unit", "checkPack", "note", "supplierSku"] as const).every((k) => a[k] === b[k]) &&
+const same = (db: DB, a: PurchaseOrderLine, b: PurchaseOrderLine) =>
+  (["catalogItemId", "unit", "checkPack", "supplierSku"] as const).every((k) => a[k] === b[k]) && sameWords(db, a, b) &&
   (b.costCents === undefined || a.costCents === b.costCents) && sameNum(a.qty, b.qty) && sameNum(a.bomQty, b.bomQty) && sameNum(a.packSize, b.packSize) &&
   (!a.itemUnit || !b.itemUnit || a.itemUnit.trim().toLowerCase() === b.itemUnit.trim().toLowerCase()) &&
   (!b.variant || !variantFits(b.variant) || (a.variant?.attr === b.variant.attr && a.variant.value === b.variant.value));
@@ -132,7 +150,7 @@ export interface PlanOptions {
 export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], o: PlanOptions): JobOrderPlan {
   const needs = needsOfJob(db, jobId, moduleLines);
   const unset = unsetItems(needs);
-  const rows = jobMaterialRows(db, jobId, moduleLines);
+  const rows = toldApart(jobMaterialRows(db, jobId, moduleLines));
   const targets = targetsOf(db, jobId, moduleLines, rows, o);
   // needs with a quantity that is not one: nothing is known about them, their lines stay
   const unreadable = unreadableNeeds(db, jobId, moduleLines);
@@ -146,7 +164,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     if (!k) continue;
     if (!k.key) {
       const ask = variantAsk(db.catalog.find((c) => c.id === k.itemId)!);
-      if (ask) noVariant.push({ orderId: order.id, lineId: line.id, catalogItemId: k.itemId, name: line.name, qty: line.qty, unit: line.unit, ...ask });
+      if (ask) noVariant.push({ orderId: order.id, lineId: line.id, catalogItemId: k.itemId, name: lineTitle(order, line, db.catalog), qty: line.qty, unit: line.unit, ...ask });
       continue;
     }
     held.set(k.key, [...(held.get(k.key) ?? []), { order, line, kind: line.bomQty === undefined ? "added" : lineIsCounted(line, k.packSize) ? "counted" : "changed" }]);
@@ -158,7 +176,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     lines.set(h.order.id, lines.get(h.order.id)!.filter((l) => l.id !== h.line.id));
     removed.set(h.order.id, [...(removed.get(h.order.id) ?? []), h.line.id]);
   };
-  const tell = (h: Held, key: string, t?: Target) => behind.push({ orderId: h.order.id, lineId: h.line.id, key, name: h.line.name, qty: h.line.qty, now: t?.line.qty ?? "0", unit: t?.line.unit ?? h.line.unit });
+  const tell = (h: Held, key: string, t?: Target) => behind.push({ orderId: h.order.id, lineId: h.line.id, key, name: lineTitle(h.order, h.line, db.catalog), qty: h.line.qty, now: t?.line.qty ?? "0", unit: t?.line.unit ?? h.line.unit });
   const rowOf = new Map(rows.map((r) => [r.key, r]));
   const make = new Map<string, DraftGroup>();
   /** into the supplier's draft, else a new one */
@@ -179,7 +197,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     if (t.chosen || (h.order.supplierId ?? "") === (t.supplierId ?? "")) return false;
     const his = h.kind === "changed";
     if ((o.move !== h.line.id && (h.line.supplierSku ?? "") === (t.line.supplierSku ?? "")) || (his && !samePack(h.line, t.line))) {
-      elsewhere.push({ orderId: h.order.id, lineId: h.line.id, name: h.line.name, ...(t.supplierId ? { supplierId: t.supplierId } : {}) });
+      elsewhere.push({ orderId: h.order.id, lineId: h.line.id, name: lineTitle(h.order, h.line, db.catalog), ...(t.supplierId ? { supplierId: t.supplierId } : {}) });
       return false;
     }
     drop(h);
@@ -201,10 +219,10 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     for (const h of counted) if (h !== keep) drop(h);
     if (keep && !t) {
       drop(keep);
-      if (!row) gone.push(keep.line.name);
+      if (!row) gone.push(lineTitle(keep.order, keep.line, db.catalog));
     } else if (keep && t && !moved(keep, t)) {
       const next = recounted(keep.line, t, o.newId);
-      if (same(keep.line, next)) continue;
+      if (same(db, keep.line, next)) continue;
       const at = lines.get(keep.order.id)!.map((l) => (l.id === keep.line.id ? next : l));
       if (next.id !== keep.line.id) drop(keep);
       lines.set(keep.order.id, at);
@@ -254,7 +272,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
     // only what the app counted for this job: what a person added himself was never a need of it
     const k = l.bomQty !== undefined ? draftKey(db, l, needs, unset)?.key : undefined;
     if (!k || rowOf.has(k) || unreadable.has(k)) return [];
-    return [{ orderId: x.id, lineId: l.id, ...(x.number ? { number: x.number } : {}), name: l.name, qty: l.qty, unit: l.unit }];
+    return [{ orderId: x.id, lineId: l.id, ...(x.number ? { number: x.number } : {}), name: lineTitle(x, l, db.catalog), qty: l.qty, unit: l.unit }];
   }));
   return {
     rows, change, make: [...make.values()], behind, gone, extra, noVariant, elsewhere, spare, unreadable: [...unreadable.values()],

@@ -10,7 +10,7 @@ import { spendRelease } from "./dragTouch";
 /* ---------- Text ---------- */
 export type TextVariant = Exclude<keyof typeof font.size, "input">;
 type Weight = keyof typeof font.families;
-type Tone = "ink" | "mut" | "onAcc" | StatusName;
+type Tone = "ink" | "mut" | "ph" | "onAcc" | StatusName;
 
 /** DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12 «Шрифт»): the title 30/600, a figure 26 · 18/700, a card 17/700, text 15/500, the second
  *  line 13/500, a caption 12/600 */
@@ -59,7 +59,7 @@ export function T({
 }) {
   const { c } = useTheme();
   const color =
-    tone === "ink" ? c.ink : tone === "mut" ? c.mut : tone === "onAcc" ? c.onAcc : c.status[tone].text;
+    tone === "ink" ? c.ink : tone === "mut" ? c.mut : tone === "ph" ? c.ph : tone === "onAcc" ? c.onAcc : c.status[tone].text;
   const fs = font.size[v];
   const lh = v === "display" || v === "title" || v === "figure" || v === "figureSm" ? font.lineHeight.tight : font.lineHeight.body;
   return (

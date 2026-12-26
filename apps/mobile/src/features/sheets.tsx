@@ -115,7 +115,7 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
               “{lead.message}”
             </T>
           ) : null}
-          <TextField type="note" value={text} onChangeText={setText} />
+          <TextField type="note" label={t("w6.msg.text")} value={text} onChangeText={setText} />
           {failed ? (
             <Banner tone="warn" testID="lead-reply-failed" title={t("w6.msg.noApp")} action={{ label: t("s5142.copy"), icon: "copy", onPress: () => void copyText(text).then(() => toast.show(t("intake.set.copied"))) }} />
           ) : null}

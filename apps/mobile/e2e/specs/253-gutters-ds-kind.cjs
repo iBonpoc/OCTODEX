@@ -58,15 +58,15 @@ exports.run = async (h) => {
   await p.getByTestId("draw-svg").first().locator(DS_MARK).first().waitFor({ timeout: 5000 }); // the downspout mark
   // #4157: the mark on the canvas is the kind's shape — a rounded square (no notches) by default, then by what is picked
   const markIs = (re, kind) => p.waitForFunction(([src, fl]) => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].some((m) => new RegExp(src, fl).test(m.getAttribute("d") || "")), [re.source, re.flags], { timeout: 5000 }).catch(async () => h.expect(false, `the mark on the canvas is ${kind} (${await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((m) => m.getAttribute("d")).join(" | "))})`));
-  await markIs(/^M[^hva]*Q[^hva]*Z$/, "rectPlain");
+  await markIs(/^M[^hva]*Q[^hva]*Z$/, "rectPlain"); // i18n-old: ok
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p); // spec 72 §4 (#3300): set down — the height only; «Ещё свойства ›» unfolds the kind and the rest
   await kindFor(p, "attr-ds-kind"); // #4158: on «Вид downspout» behind «Сменить вид ›», every width
   await tid("attr-ds-kind").waitFor({ timeout: 5000 });
   const kinds = await attrKeys(p, "attr-ds-kind");
   // #495 а PR-2 (#4583): a drawn downspout's fifth kind — «Rain Chain»
-  h.expect(["rectPlain", "rectRibbed", "roundPlain", "roundRibbed", "chain"].every((k) => kinds.includes(k)) && kinds.length === 5, `the menu has the four kinds and the chain (${kinds.join(",")})`);
-  h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "the smooth rectangular one is picked by default");
+  h.expect(["rectPlain", "rectRibbed", "roundPlain", "roundRibbed", "chain"].every((k) => kinds.includes(k)) && kinds.length === 5, `the menu has the four kinds and the chain (${kinds.join(",")})`); // i18n-old: ok
+  h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "the smooth rectangular one is picked by default"); // i18n-old: ok
   h.expect((await tid("attr-shape").count()) === 0 && (await tid("attr-ds-style").count()) === 0, "no separate shape and style rows any more");
 
   await pickAttr(p, "attr-ds-kind", "rectRibbed");
@@ -81,9 +81,9 @@ exports.run = async (h) => {
   h.expect(/Corrugated\s+Round/.test(await bar()) && /3″/.test(await bar()), `the bar: round, corrugated, 3″ (${await bar()})`);
   h.expect((await attrChosen(p, "attr-ds-kind")) === "roundRibbed", "the picked kind is marked in the menu");
 
-  await pickAttr(p, "attr-ds-kind", "roundPlain");
+  await pickAttr(p, "attr-ds-kind", "roundPlain"); // i18n-old: ok
   await stored("the store: round + plain", "a.shape === 'round' && (a.dsStyle === 'plain' || a.dsStyle === undefined)");
-  await markIs(/a/, "roundPlain");
+  await markIs(/a/, "roundPlain"); // i18n-old: ok
   // four tiles with icons and the chain's (founder 27.11, #2980: «не селектор, это должны быть иконки»; #495 а PR-2); no tile's words run over its frame
   const items = tid("attr-ds-kind").locator('[data-testid^="attr-ds-kind-"][role="radio"]');
   const over = await items.evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || !e.querySelector("svg")).map((e) => e.getAttribute("data-testid")));

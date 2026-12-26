@@ -25,6 +25,7 @@ import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
 import { useFontScale } from "./fontScale";
+import { useInRow } from "./inRow";
 import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
@@ -790,7 +791,7 @@ export function TextField({
   a11yLabel,
   action,
   big,
-  float,
+  float = true,
   invalid,
   attention,
   required: requiredProp,
@@ -844,7 +845,8 @@ export function TextField({
   /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
+  /** ON by default (#5481, founder 26.12: «должно быть так везде»); `false` — only a field inside a row that names it (DS §11 п.5).
+   *  #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
    *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
@@ -865,8 +867,8 @@ export function TextField({
   const { wide } = useDevice();
   const f = FIELD[type];
   const multi = wrap || (multiline ?? f.multiline ?? false);
-  // #3430: the floating label — only with a label, never on the one big value of a sheet
-  const isFloat = !!float && !!label && !big;
+  // #3430 / #5481: the floating label is every field's own — never on a search, on the one big value of a sheet, or where `float={false}`
+  const isFloat = float && !!label && !big && type !== "search";
   const [focused, setFocused] = useState(false);
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -874,6 +876,7 @@ export function TextField({
   // the phone's bigger text (Dynamic Type): the frame and the label's places grow with the line; the text styles keep the unscaled
   // line height — the system scales it by itself
   const textLine = Math.round(font.size.input * font.lineHeight.body);
+  const inRow = useInRow();
   const line = Math.round(textLine * Math.max(1, useFontScale()));
   const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
@@ -964,7 +967,7 @@ export function TextField({
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, paddingTop: 0 }}>
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, marginBottom: isFloat && inRow ? labelOverhang(line) : 0, paddingTop: 0 }}>
     <View
       style={{
         minHeight: h,
@@ -1072,7 +1075,7 @@ export function TextField({
         placeholder={placeholder}
         // #5481: with a floating label the example is seen only in a focused empty field (`showExample`); the attribute stays, so the
         // field is still found by it
-        placeholderTextColor={isFloat && !(exampleOn && showExample(fState, placeholder, label)) ? "transparent" : c.mut}
+        placeholderTextColor={isFloat && !(exampleOn && showExample(fState, placeholder, label)) ? "transparent" : c.ph}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}

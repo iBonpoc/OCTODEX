@@ -44,8 +44,8 @@ exports.run = async (h) => {
   await vis("intake-fields").waitFor({ timeout: 8000 });
   const old = await p.locator('[role="radio"], [role="tab"], [role="tablist"], [role="checkbox"]').locator("visible=true").count();
   h.expect(old === 0, `/f/: no chips, segments or checkboxes (${old})`);
-  h.expect(/Language/.test(await vis("intake-lang-button").innerText()) && /English/.test(await vis("intake-lang-button").innerText()), "«Language · English ⌄» is a row");
-  h.expect(/Type of work/.test(await vis("intake-category-button").innerText()), "«Type of work ⌄» is a row");
+  h.expect(/Language/.test(await vis("intake-lang").innerText()) && /English/.test(await vis("intake-lang-button").innerText()), "«Language · English ⌄» is a row");
+  h.expect(/Type of work/.test(await vis("intake-category").innerText()), "«Type of work ⌄» is a row");
   // the consent: a switch, off, named by its full text; a tap on the text (the row) turns it on
   const sw = p.getByRole("switch", { name: /I agree to receive text messages from Sunset Gutters/ }).locator("visible=true").first();
   h.expect((await sw.getAttribute("aria-checked")) !== "true", "the SMS consent is off by default");
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await vis("intake-lang-button").click();
   await vis("intake-lang-es").click();
   await h.expectText(/Cuéntele a Sunset Gutters lo que necesita/, "«Idioma ⌄» → Español: the page in Spanish");
-  h.expect(/Idioma/.test(await vis("intake-lang-button").innerText()) && /Español/.test(await vis("intake-lang-button").innerText()), "the row shows «Idioma · Español»");
+  h.expect(/Idioma/.test(await vis("intake-lang").innerText()) && /Español/.test(await vis("intake-lang-button").innerText()), "the row shows «Idioma · Español»");
   // the homeowner's page, not the app: its words follow the client's language (the app's is Russian), and it has no app menu
   h.expect((await p.getByText(/^(Язык|Вид работ|Лиды|Клиенты)$/).locator("visible=true").count()) === 0, "no words of the app's language and no app menu on /f/");
   await h.shot("f");

@@ -17,7 +17,7 @@ exports.run = async (h) => {
   await p.getByPlaceholder("(555) 555-0100").last().fill("(626) 555-0199");
   await p.getByPlaceholder("Улица, дом, офис").last().fill("77 Lake Ave");
   await p.getByPlaceholder("Pasadena, CA 91103").last().fill("Pasadena, CA 91101");
-  await h.page.getByRole("button", { name: /Referral|Выберите источник/ }).last().click(); await h.page.waitForTimeout(300);
+  await h.page.getByRole("button", { name: /Referral|Источник.*Выберите/ }).last().click(); await h.page.waitForTimeout(300);
   await h.sheet().getByText("Google", { exact: true }).click(); await h.page.waitForTimeout(300);
   await create.click();
   await p.waitForTimeout(500);

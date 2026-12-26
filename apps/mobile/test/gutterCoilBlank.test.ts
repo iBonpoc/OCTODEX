@@ -21,12 +21,12 @@ describe("unit:gutterCoilBlank — the supplier picks the coil's blank width (#4
   it("С1: the coil names the gutter it is for, never a width — with the engine's width (K 5″) and without one (K 4″)", () => {
     const r = calc([run("1", "k", "5"), run("2", "k", "4"), run("3", "half_round", "6")]);
     for (const lang of ["en", "ru", "es"] as const) {
-      const titles = coils(r).map((p) => partView(tFor(lang), p).title);
+      const titles = coils(r).map((p) => partView(tFor(lang), p).short);
       expect(titles).toHaveLength(3);
-      for (const x of titles) expect(x).toMatch(/^\S+ \d″ /); // «Coil 5″ K-Style»
+      for (const x of titles) expect(x).toMatch(/^Coil · \d″$/); // «Coil · 5″»
       expect(titles.join("|")).not.toMatch(/11 7\/8|11\.875/);
     }
-    expect(partView(tFor("en"), coils(r).find((p) => p.attrs.profile === "k" && p.attrs.size === "5")!).title).toBe("Coil 5″ K-Style");
+    expect(partView(tFor("en"), coils(r).find((p) => p.attrs.profile === "k" && p.attrs.size === "5")!).short).toBe("Coil · 5″");
   });
   it("С2: the engine writes no width on the coil and says nothing of one (#4479)", () => {
     const r = calc([run("1", "k", "5"), run("2", "k", "4"), run("3", "half_round", "6")]);

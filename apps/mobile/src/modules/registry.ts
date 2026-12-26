@@ -144,7 +144,8 @@ export interface ModuleEstimateStore extends ModuleStore {
   /** a new estimate at this property is the person's to make (a tech: where he works — the server's estimates_insert);
    *  asked before anything is written for it (#1138). Missing in an older test store — then «yes». */
   mayMakeEstimateAt?: (propertyId: string | undefined) => boolean;
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string }) => import("@/data/undo").GuardedUndo;
+  /** `auto` (#5461) — the app's own save, nobody pressed: refused by the server (another phone was first) it goes without a card */
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true }) => import("@/data/undo").GuardedUndo;
 }
 
 /**
@@ -195,6 +196,18 @@ export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEs
   }
   return n.action ? { go: n.action.href } : null;
 }
+
+/** #5461: a draft a module counted again by itself; the sums only when the estimate had a total before and has one now */
+export interface Recounted {
+  estimateId: string;
+  /** the option shown first (the estimate's total) */
+  cents?: { was: number; now: number };
+  /** the other sums the client sees that changed too: another option's total, a line he may add (not in any total) */
+  others?: { kind: "option" | "addon"; name: string; was: number; now: number }[];
+}
+/** #5461: the cost history read for a recount: the rows, and whether an item's were read at all (not read — the item's lines are not judged) */
+export interface KnownCosts { rows: readonly import("@/data/types").CostHistoryEntry[]; read: (itemId: string) => boolean }
+export const NOT_READ: KnownCosts = { rows: [], read: () => false };
 
 /** what a module's load gets: the company's live rows of one of its own tables (deleted_at is null), page by page */
 export interface ModuleRead {
@@ -317,6 +330,13 @@ export interface ModuleDef {
   /** its words on an open (draft / sent) estimate; `data` — DB.moduleData[key]. Pure: called on every render */
   estimateNotes?: (e: import("@/data/types").Estimate, db: import("@/data/types").DB, data: unknown) => ModuleNote[];
   /**
+   * #5461: the drafts whose lines the module would count otherwise now (its rule or the company's settings changed) are counted again and saved,
+   * one save each; what was typed by hand stays. `skip` — estimates not to touch (edits of them wait on this phone). Drafts only. What was written; [] — nothing.
+   */
+  recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known?: KnownCosts) => Recounted[];
+  /** #5461: the items whose cost history `recountDraft` has to know first (a line of an older build does not say whose its cost is) */
+  recountAsks?: (db: import("@/data/types").DB) => string[];
+  /**
    * S11g (docs/specs/37 §3): what this trade adds to a job's supplier order — parts bought but not on the client's
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
    * Pure; `data` — DB.moduleData[key]. The core makes the order; the module never knows the supplier.
@@ -344,6 +364,13 @@ export interface ModuleDef {
    * #2227: the module's word for an item's variant property it uses (a module: «color» → «Color»), in the language asked —
    * the supplier order names it («Color code not set»). Undefined — not the module's property
    */
+  /** #5457: the name to show for a price-list item the module named itself and has renamed since; none — the item's own. Words only */
+  itemName?: (item: import("@/data/types").CatalogItem) => string | undefined;
+  /** #5457: every name the module has called the part this item is (old and new, every language) — records keep the text they were written
+   *  with (features/itemName.ts compares by them). Pure; none — not a part of the module's */
+  formerNames?: (item: import("@/data/types").CatalogItem) => readonly string[];
+  /** #5457: the words that tell this item from another that reads the same, by property, in the order they are added. Pure */
+  apart?: (item: import("@/data/types").CatalogItem, t: (k: import("@/i18n").DictKey, params?: Record<string, string | number>) => string) => Record<string, string>;
   variantWord?: (attr: string, t: (k: import("@/i18n").DictKey) => string) => string | undefined;
   /** #5146, #5288: the line's cost is one an older build of the module made up from its sample price, not a known one. Pure */
   madeUpCost?: (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine) => boolean;
@@ -505,6 +532,39 @@ export const softNotes = (db: import("@/data/types").DB, e: import("@/data/types
 export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/types").Estimate, now = Date.now()): (ModuleNote & { module: string })[] {
   return allNotes(db, e, now).filter((n) => !n.soft);
 }
+
+const named = new WeakMap<import("@/data/types").CatalogItem, import("@/data/types").CatalogItem>();
+/** #5457: the price list as it is shown — a module's renamed items under their new names (nothing stored changes until a person saves one).
+ *  Every module, usable or not: the words are no truer after its trial. The same list back when nothing is renamed */
+const stored = new WeakMap<object, string>();
+/** the name an item is stored under when it is shown under a module's new one (`withModuleNames`) */
+export const storedName = (it: import("@/data/types").CatalogItem): string | undefined => stored.get(it);
+export function withModuleNames(catalog: import("@/data/types").CatalogItem[]): import("@/data/types").CatalogItem[] {
+  let changed = false;
+  const out = catalog.map((it) => {
+    let x = named.get(it);
+    if (!x) {
+      const name = allModules().reduce<string | undefined>((n, d) => n ?? d.itemName?.(it), undefined);
+      x = name === undefined ? it : { ...it, name };
+      if (x !== it) stored.set(x, it.name);
+      named.set(it, x);
+    }
+    changed ||= x !== it;
+    return x;
+  });
+  return changed ? out : catalog;
+}
+
+/** #5461: the usable modules' drafts counted again. The store here is the render's: after one module has written, the next waits for the next time */
+export function recountDrafts(store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ, now = Date.now()): Recounted[] {
+  for (const d of activeModules(store.db.company, now)) {
+    const r = d.recountDraft?.(store, skip, known) ?? [];
+    if (r.length) return r;
+  }
+  return [];
+}
+
+export const recountAsks = (db: import("@/data/types").DB, now = Date.now()): string[] => [...new Set(activeModules(db.company, now).flatMap((d) => d.recountAsks?.(db) ?? []))];
 
 /** #2227: the word of a variant property from the modules that know it, else the property's own name */
 export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k: import("@/i18n").DictKey) => string, now = Date.now()): string {

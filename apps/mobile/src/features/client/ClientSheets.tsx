@@ -216,7 +216,7 @@ export function PeopleEditSheet({
           return (
             <View key={p.id} testID={`people-${i}`}>
               <FieldGroup under title={p.name.trim() || t(`person.role.${p.role}` as DictKey)}>
-                <TextField type="name" testID={`people-${i}-name`} autoFocus={focusRow === p.id} value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
+                <TextField type="name" testID={`people-${i}-name`} autoFocus={focusRow === p.id} value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} label={t("person.name")} placeholder={t("person.name")} />
                 <SelectField<PersonRole>
                   testID={`people-${i}-role`}
                   label={t("cw4.who")}
@@ -283,7 +283,7 @@ export function TagsSheet({ visible, customer, onClose }: { visible: boolean; cu
       <SectionTitle title={t("tag.new")} />
       <RowView>
         <View style={{ flex: 1 }}>
-          <TextField type="title" value={name} onChangeText={setName} placeholder={t("tag.newPlaceholder")} />
+          <TextField type="title" value={name} onChangeText={setName} label={t("tag.name")} placeholder={t("tag.newPlaceholder")} />
         </View>
         <Button
           label={t("tag.add")}
@@ -328,7 +328,7 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
       <T v="caption" tone="mut">
         {t(`client.stHint.${st}` as DictKey)}
       </T>
-      {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("client.reasonPlaceholder")} required /> : null}
+      {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} label={t("client.reasonPlaceholder")} placeholder={t("client.reasonPlaceholder")} required /> : null}
       <Button label={t("ue.save")} icon="check" onPress={save} idle={!dirty} disabled={!ok} />
     </Sheet>
   );

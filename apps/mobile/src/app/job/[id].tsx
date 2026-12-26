@@ -834,7 +834,7 @@ export default function JobScreen() {
         autoFocus={focusNote}
         value={noteText}
         onChangeText={setNoteText}
-        placeholder={t("notes.placeholder")}
+        label={t("notes.new")} placeholder={t("notes.placeholder")}
         action={{ icon: "send", label: t("notes.add"), onPress: addNote }}
       />
       <View testID="job-history-filter">

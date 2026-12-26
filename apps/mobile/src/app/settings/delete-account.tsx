@@ -220,7 +220,7 @@ export default function DeleteAccount() {
         </>
       ) : null}
 
-      <FieldGroup title={t("acct.word.title", { word: CONFIRM_WORD[lang] })}>
+      <FieldGroup>
         <TextField type="text" value={word} onChangeText={setWord} placeholder={CONFIRM_WORD[lang]} label={t("acct.word.title", { word: CONFIRM_WORD[lang] })} />
         {failed ? (
           // asked already; the answer was lost — the same deletion once more (the server answers «repeat» if it is done)

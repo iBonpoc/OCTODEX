@@ -243,7 +243,7 @@ const sameText = (q: string) => q;
  */
 export function QtyField({ qty, onChange, onBad, place, optional, a11yLabel }: { qty: string; onChange: (q: string) => void; onBad: OnBad; place: FieldBinding; optional?: boolean; a11yLabel: string }) {
   const f = useParsedNumber<string>({ value: qty, toText: sameText, parse: orStored(qty, sameText, optional ? parseQuantity : parseQuantityAboveZero), emptyValue: optional ? "" : undefined, onChange, onBad });
-  return <TextField type="number" value={f.text} onChangeText={f.set} placeholder={optional ? "0" : "1"} a11yLabel={a11yLabel} invalid={f.bad} onFocus={f.enter} onBlurText={f.leave} field={placeOf(place)} />;
+  return <TextField type="number" float={false} value={f.text} onChangeText={f.set} placeholder={optional ? "0" : "1"} a11yLabel={a11yLabel} invalid={f.bad} onFocus={f.enter} onBlurText={f.leave} field={placeOf(place)} />;
 }
 
 /** #5065: a whole number of the settings with its ends («Действует, дней»), one of the narrow fields of a row: as `QtyField`, the words

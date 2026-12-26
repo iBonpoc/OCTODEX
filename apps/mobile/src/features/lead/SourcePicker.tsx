@@ -33,7 +33,6 @@ export function SourceField({ value, onChange, label, field, testID }: { value: 
         value={s ? value : null}
         items={s ? [{ key: value, label: s.name }] : []}
         // the label says what is chosen; «· необязательно» leaves no room for «Выберите источник» (RU) — one word
-        placeholder={t("src.choose")}
         onChange={onChange}
         onOpen={() => setOpen(true)}
         opens="list"
@@ -140,10 +139,10 @@ function SourceForm({ value, onDone }: { value: Omit<Source, "id"> & { id?: stri
       {d.kind === "person" ? (
         <>
           <Labeled label={t("co.phone")}>
-            <TextField type="phone" value={d.phone ?? ""} onChangeText={(v) => set({ phone: v })} placeholder="(555) 555-0100" label={t("co.phone")} icon="phone" />
+            <TextField type="phone" value={d.phone ?? ""} onChangeText={(v) => set({ phone: v })} placeholder="(555) 555-0100" icon="phone" />
           </Labeled>
           <Labeled label={t("co.email")}>
-            <TextField type="email" value={d.email ?? ""} onChangeText={(v) => set({ email: v })} placeholder="name@example.com" label={t("co.email")} icon="mail" />
+            <TextField type="email" value={d.email ?? ""} onChangeText={(v) => set({ email: v })} placeholder="name@example.com" icon="mail" />
           </Labeled>
         </>
       ) : null}

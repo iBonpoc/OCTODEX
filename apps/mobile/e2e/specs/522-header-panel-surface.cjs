@@ -94,6 +94,8 @@ exports.run = async (h) => {
         if (first) { l.source.qty = String(Number(l.source.qty) + 1); l.quantity = l.source.qty; first = false; }
       }
   await h.seed(KEY, st);
+  // #5461: a draft is counted again by itself — not one whose edits wait on this phone: its measurement says so
+  await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited", doc: st.db.estimates.find((x) => x.id === eid).doc, checkPrice: [] }]);
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
   await p.getByTestId("view-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   await openFolded();

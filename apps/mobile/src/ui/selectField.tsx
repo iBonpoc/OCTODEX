@@ -6,6 +6,7 @@ import { component, font, radius, size, space } from "@octo/design-tokens";
 import { Platform } from "react-native";
 import { BorderLabel } from "./borderLabel";
 import { labelOverhang } from "./floatLabelRule";
+import { useInRow } from "./inRow";
 import { useI18n } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Menu, Sheet, useSheetBody, type MenuItem } from "./overlays";
@@ -40,7 +41,7 @@ export function SelectField<K extends string>({
   testID,
   disabled,
   field,
-  labelOnBorder,
+  labelOnBorder = true,
   bare,
   onOpen,
   expanded,
@@ -67,8 +68,8 @@ export function SelectField<K extends string>({
   disabled?: boolean;
   /** a required field of a form (`useRequiredForm().field(id)`): its error and its place for the scroll */
   field?: FieldBinding;
-  /** the label on the frame's top line, as a `TextField` with a value has it (DS §11 п.5, #5481: a row of fields «Кол-во · Ед. ·
-   *  Цена»); the field itself shows only the value */
+  /** the label on the frame's top line, as a `TextField` with a value has it (DS §11 п.5, #5481); the field itself shows only
+   *  the value. ON by default — the label stands on the frame everywhere; `bare` draws none */
   labelOnBorder?: boolean;
   /** the field shows only its value and has no label of its own (the row names it: a part's count row «Elbow A · 75° ⌄ · − n +», DS §9б.2) —
    *  the label is still read aloud */
@@ -112,6 +113,7 @@ export function SelectField<K extends string>({
   const long = way !== "menu";
   const { wide } = useDevice();
   const onBorder = !!labelOnBorder && !bare;
+  const inRow = useInRow();
   // the phone's bigger text: the frame grows with the line, as the text field beside it
   const textLine = Math.round(font.size.input * font.lineHeight.body);
   const line = Math.round(textLine * Math.max(1, useFontScale()));
@@ -134,10 +136,10 @@ export function SelectField<K extends string>({
   const press = useSharedValue(1);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
-    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(line) : 0 }} testID={testID ?? field?.testID}>
+    <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(line) : 0, marginBottom: onBorder && inRow ? labelOverhang(line) : 0 }} testID={testID ?? field?.testID}>
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
         {/* beside the button, not in it: the button's text stays the chosen value; first in reading order, drawn over (zIndex) */}
-        {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} scale={press} dim={disabled || ro} testID={testID} /> : null}
+        {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} scale={press} dim={disabled || ro} testID={testID ? `border:${testID}` : undefined} /> : null}
         <Press
           testID={testID ? `${testID}-button` : undefined}
           onPress={open}
@@ -176,7 +178,7 @@ export function SelectField<K extends string>({
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading || "mark" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
           {lead ?? null}
-          <T v="body" tone={(onBorder || bare) && chosen ? "ink" : "mut"} numberOfLines={1} style={(onBorder || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
+          <T v="body" tone={chosen ? (onBorder || bare ? "ink" : "mut") : "ph"} numberOfLines={1} style={(onBorder || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
           </T>
           {more ? (

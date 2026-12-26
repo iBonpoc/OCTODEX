@@ -32,7 +32,7 @@ export function SignBlock({ company, onSign, defaultName = "", busy, onActive, n
   useEffect(() => () => active.current?.(false), []);
   return (
     <SignConsent company={company} value={consent} busy={busy} onChange={setConsent} noHint={noHint}>
-      <TextField type="name" value={name} onChangeText={setName} placeholder={t("portal.name")} icon="user" required />
+      <TextField type="name" value={name} onChangeText={setName} label={t("portal.name")} placeholder={t("portal.name")} icon="user" required />
       {/* stays while the form is open: the field does not jump under the finger as the name is typed */}
       <Next text={t("portal.needName")} />
       <StackBackGestureOff />

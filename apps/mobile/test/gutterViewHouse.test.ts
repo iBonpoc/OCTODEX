@@ -31,8 +31,8 @@ describe("#4500: «Что на доме» — карточки", () => {
   it("карточка на вид: gutter 5″, gutter 6″, downspout, углы — со счётом и длиной", () => {
     expect(cards.map((c) => c.key)).toEqual(["gutter-0", "gutter-1", "ds-0", "corners"]);
     expect(cards[0]).toMatchObject({ qty: "2 участка" }); // #4800: a gutter is pieces of the wall, not «шт»
-    expect(cards[0]!.title).toMatch(/^5″ K-Style/);
-    expect(cards[1]!.title).toMatch(/^6″ K-Style/);
+    expect(cards[0]!.title).toMatch(/^Gutter · 5″ · K-Style/);
+    expect(cards[1]!.title).toMatch(/^Gutter · 6″ · K-Style/);
     expect(cards[2]).toMatchObject({ qty: "2 шт" });
     // #4925 (founder 20.12): the corners by kind at once, under the name; the count on the right; nothing to open
     expect(cards[3]).toMatchObject({ title: "Углы", qty: "Наружные 1", figure: "1 шт", facts: [] });
@@ -104,7 +104,7 @@ describe("#4925: «Что на доме» — вариант A основате�
     const C: Drawing = { runs: [D.runs[0]!, { ...D.runs[1]!, attrs: { ...D.runs[1]!.attrs, color: "brown" } }], downspouts: [] };
     const cards = houseCards(t as never, tn as never, measureSpec(C, []), "ftin").filter((c) => c.key.startsWith("gutter-"));
     expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ title: "5″ K-Style", qty: "2 участка" });
+    expect(cards[0]).toMatchObject({ title: "Gutter · 5″ · K-Style", qty: "2 участка" });
     expect(cards[0]!.facts.every((f) => f.value.split(" · ").length >= 2)).toBe(true);
   });
   it("downspouts гладкий и ребристый одного размера — отдельными карточками", () => {

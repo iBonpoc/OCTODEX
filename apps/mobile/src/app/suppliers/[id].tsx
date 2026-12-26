@@ -174,7 +174,7 @@ export default function SupplierScreen() {
           </View>
         </FieldRow>
         {s.terms === "custom" ? (
-          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} placeholder={t("sup.termsNote")} />
+          <TextField type="text" value={s.termsNote ?? ""} onChangeText={(v) => set({ termsNote: v })} label={t("sup.termsNote")} placeholder={t("sup.termsNote")} />
         ) : null}
         {/* not set ≠ 0%: a supplier without a tax leaves an item's own when picked (spec 36 §1г); clear the field to unset it. One hint at a time */}
         <T v="caption" tone="mut">{t(s.taxBps === undefined ? "sup.taxNotSet" : "sup.taxHint")}</T>

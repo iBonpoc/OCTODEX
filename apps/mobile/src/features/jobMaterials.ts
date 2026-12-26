@@ -13,6 +13,8 @@ export interface JobMaterialRow extends OrderNeed {
   key: string;
   item: CatalogItem;
   variant?: Variant;
+  /** #5457: what tells it from another material of the same name in the job's list (jobOrderPlan) */
+  apart?: string;
   /** in the item's own unit, as every quantity here but `packs` */
   need: string;
   skipped: boolean;

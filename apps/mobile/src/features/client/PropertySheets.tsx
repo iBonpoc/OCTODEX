@@ -77,14 +77,14 @@ export function PropertySheet({ value, onClose, onSaved, onExited }: {
       </Labeled>
       <RowView>
         <Labeled label={t("co.state")}>
-          <TextField type="state" value={place.state ?? ""} onChangeText={(v) => setPlace({ state: v })} placeholder={companyState(store.db.company) || t("co.state")} label={t("co.state")} />
+          <TextField type="state" value={place.state ?? ""} onChangeText={(v) => setPlace({ state: v })} placeholder={companyState(store.db.company) || t("co.state")} />
         </Labeled>
         <Labeled label={t("lead.missing.zip")}>
-          <TextField type="zip" value={place.zip ?? ""} onChangeText={(v) => setPlace({ zip: v })} placeholder="91103" label={t("lead.missing.zip")} />
+          <TextField type="zip" value={place.zip ?? ""} onChangeText={(v) => setPlace({ zip: v })} placeholder="91103" />
         </Labeled>
       </RowView>
       <Labeled label={t("prop.label")}>
-        <TextField type="text" value={d.label ?? ""} onChangeText={(v) => set({ label: v })} placeholder={t("prop.labelHint")} label={t("prop.label")} />
+        <TextField type="text" value={d.label ?? ""} onChangeText={(v) => set({ label: v })} placeholder={t("prop.labelHint")} />
       </Labeled>
       {/* «Тип · Любой ⌄» — a value of the form, a row with a menu (DS §9 А2, spec 56 wave 4) */}
       <SelectField<PropertyKind | "any">
@@ -125,10 +125,10 @@ export function AccessSheet({ value, onClose }: { value: Property | null; onClos
   return (
     <Sheet visible={!!value} onClose={onClose} title={t("prop.access")} dirty={dirty} onSave={save}>
       <Labeled label={t("prop.accessNotes")}>
-        <TextField type="note" value={notes} onChangeText={setNotes} placeholder={t("prop.accessNotesHint")} label={t("prop.accessNotes")} multiline />
+        <TextField type="note" value={notes} onChangeText={setNotes} placeholder={t("prop.accessNotesHint")} multiline />
       </Labeled>
       <Labeled label={t("prop.gate")}>
-        <TextField type="code" value={gate} onChangeText={setGate} placeholder="#1234" label={t("prop.gate")} />
+        <TextField type="code" value={gate} onChangeText={setGate} placeholder="#1234" />
       </Labeled>
       <T v="caption" tone="mut">
         {t("prop.gateHidden")}

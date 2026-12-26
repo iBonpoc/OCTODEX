@@ -257,7 +257,7 @@ export function PartsObject() {
         <T v="caption" tone="mut">
           {t("ds.proto.barHintKb")}
         </T>
-        <TextField type="text" value={kbDemo} onChangeText={setKbDemo} placeholder={t("ds.proto.barHintKbField")} testID="showcase-bar-hint-field" />
+        <TextField type="text" value={kbDemo} onChangeText={setKbDemo} label={t("ds.proto.barHintKbField")} placeholder={t("ds.proto.barHintKbField")} testID="showcase-bar-hint-field" />
       </View>
       <View style={{ gap: space[2] }} testID="showcase-bar-plain">
         <T v="heading">{t("ds.proto.barPlain")}</T>

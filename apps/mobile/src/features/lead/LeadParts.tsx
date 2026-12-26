@@ -471,7 +471,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
           items={list.map((x) => ({ key: x, title: t(`lead.reason.${x}` as DictKey) }))}
         />
       </Anchored>
-      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("lead.reasonText")} field={form.field("closeReasonText")} /> : null}
+      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} label={t("lead.reasonText")} placeholder={t("lead.reasonText")} field={form.field("closeReasonText")} /> : null}
       <Button
         label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
         icon="close"

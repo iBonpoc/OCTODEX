@@ -8,6 +8,7 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
 import { buttonPairLayout, fieldRowLayout, keptPairLayout, pairOrder, pairShell, pairLabels } from "./pairLayout";
 import { RowView } from "./surfaces";
+import { InRowCtx } from "./inRow";
 import { useFontScale } from "./fontScale";
 
 type ButtonProps = ComponentProps<typeof Button>;
@@ -192,12 +193,15 @@ export function FieldRow({ children, testID }: { children: ReactNode; testID?: s
   return (
     <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <RowView style={{ alignItems: "flex-start", gap: space[2] }}>
-        {items.map((c, i) => (
-          // the e2e reads the frames of a row by these cells: level (#5481, e2e/fieldRows.cjs)
-          <View key={i} testID="field-cell" style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
-            {c}
-          </View>
-        ))}
+        <InRowCtx.Provider value={false}>
+          {/* fields only: they stand level by their tops, no room below for a neighbour (`InRowCtx`) */}
+          {items.map((c, i) => (
+            // the e2e reads the frames of a row by these cells: level (#5481, e2e/fieldRows.cjs)
+            <View key={i} testID="field-cell" style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
+              {c}
+            </View>
+          ))}
+        </InRowCtx.Provider>
       </RowView>
     </View>
   );
