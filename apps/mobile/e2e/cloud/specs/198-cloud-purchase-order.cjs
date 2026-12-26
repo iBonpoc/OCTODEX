@@ -7,7 +7,7 @@
  * The supplier and the item are put in through the API (test prices); everything else through the app.
  */
 const { signIn, waitRows } = require("../signIn.cjs");
-const { openedDoc, closeDoc } = require("../../docView.cjs");
+const { sendByPdf } = require("../../poSend.cjs");
 
 // #5257: the answer this spec itself cuts off (route.abort) — only that exact line, any other console error still fails it
 exports.allowConsole = [/^Failed to load resource: net::ERR_FAILED$/];
@@ -58,9 +58,8 @@ exports.run = async (h, { seed, admin }) => {
     return route.abort("failed");
   });
   await tap("po-send");
-  // the web shows the order's PDF in the document view (#4821): it covers the screen — closed before going on
-  await openedDoc(p);
-  await closeDoc(p);
+  // the sheet (#5411): PDF → «Да»
+  await sendByPdf(p);
   const [made] = await waitRows(admin, `purchase_orders?select=id,number&supplier_id=eq.${sup.id}`, (r) => r.length === 1 && /^PO-/.test(r[0].number), "the order with the server's number");
   const id = made.id;
   const [sent] = await waitRows(admin, `purchase_orders?select=status,revision,supplier_id,supplier_name&id=eq.${id}`, (r) => r[0]?.status === "sent", "the sent order");

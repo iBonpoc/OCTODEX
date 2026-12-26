@@ -4,7 +4,7 @@
  * By testID; the data is read from the phone's store, the screen's fields where they show it.
  */
 const { objSection } = require("../objectScreen.cjs");
-const { openedDoc, closeDoc } = require("../docView.cjs");
+const { sendByPdf } = require("../poSend.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -56,9 +56,8 @@ exports.run = async (h) => {
 
   // sent: 20 of it are ordered; 26 are needed — 6 more in a new draft
   await tap("po-send");
+  await sendByPdf(p);
   await when([["sent", "20"]], "sent");
-  await openedDoc(p);
-  await closeDoc(p);
   await need("26");
   await order();
   await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
