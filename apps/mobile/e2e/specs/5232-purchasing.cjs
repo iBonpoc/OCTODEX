@@ -16,15 +16,15 @@ exports.run = async (h) => {
   await h.go("/more");
   h.expect((await p.locator('[data-testid="more-suppliers"], [data-testid="side-suppliers"]').count()) === 0, "no row of its own for the suppliers");
   const row = p.locator(`[data-testid="${wide ? "side" : "more"}-purchase-orders"]:visible`).first();
-  h.expect(/Закупки/.test(await row.innerText()), "the row says «Закупки»");
+  h.expect(/Закупки и поставщики/.test(await row.innerText()), "the row says «Закупки и поставщики»");
   await row.click();
   await id("po-card-po-demo-1").first().waitFor({ timeout: 8000 });
   h.expect((await view("orders").getAttribute("aria-selected")) === "true" && (await view("suppliers").getAttribute("aria-selected")) === "false", "it opens on the orders");
-  h.expect((await p.getByText("Закупки", { exact: true }).locator("visible=true").count()) >= 1, "the title is the row's name");
+  h.expect((await p.getByText("Закупки и поставщики", { exact: true }).locator("visible=true").count()) >= 1, "the title is the row's name");
   h.expect((await id("po-new").count()) === 1 && (await id("sup-new").count()) === 0, "«＋» makes an order here");
   // «?» tells about the view that is open
   const helpSays = async (words) => {
-    await p.getByRole("button", { name: /: Закупки$/ }).locator("visible=true").first().click();
+    await p.getByRole("button", { name: /: Закупки и поставщики$/ }).locator("visible=true").first().click();
     await p.getByText(words).locator("visible=true").first().waitFor({ timeout: 5000 });
     await pressEscUntilClosed(p, p.getByText(words).locator("visible=true").first());
   };
