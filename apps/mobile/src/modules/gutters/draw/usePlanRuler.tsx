@@ -9,7 +9,7 @@ import { space } from "@octo/design-tokens";
 import { localUndo } from "@/data/undo";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
-import { useKeyboardHeight } from "@/ui/keyboard";
+import { useKeyboardCover } from "@/ui/keyboard";
 import { useToast } from "@/ui/overlays";
 import { aimAt, type Aim } from "../canvas/aim";
 import { fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
@@ -51,7 +51,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const { t } = useI18n();
   const toast = useToast();
   const store = useStore();
-  const kb = useKeyboardHeight();
+  const kb = useKeyboardCover();
   const live = useRef({ store, plan, canvas });
   live.current = { store, plan, canvas };
   /** a line just drawn, its length not entered yet (or the ruler's ends moved in the window): kept nowhere — «Отмена» and it is gone */
