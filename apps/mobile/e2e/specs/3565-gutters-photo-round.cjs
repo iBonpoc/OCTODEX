@@ -79,7 +79,7 @@ exports.run = async (h) => {
   await p.evaluate(([k, id, uri]) => {
     const s = JSON.parse(localStorage.getItem(k)), m = s.db.moduleData.gutters.measurements.find((x) => x.id === id), f = s.db.files.find((x) => x.id === m.underlay.photoId);
     f.uri = uri;
-    m.underlay = { photoId: m.underlay.photoId, corners: [[0, 0], [1, 0], [1, 1], [0, 1]], paper: "tabloid", landscape: false, scale: { a: [1, 1], b: [10, 1], lengthIn: 480 } };
+    m.underlay = { photoId: m.underlay.photoId, corners: [[0, 0], [1, 0], [1, 1], [0, 1]], paper: "tabloid", landscape: false, scale: { a: [1, 1], b: [10, 1], lengthIn: 480 }, opacity: 1 /* an old sheet is pale by default: the measure needs its colour */ };
     localStorage.setItem(k, JSON.stringify(s));
   }, [KEY, mid, `data:image/jpeg;base64,${old.buffer.toString("base64")}`]);
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
