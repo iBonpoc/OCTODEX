@@ -629,7 +629,6 @@ export function Screen({
   sync,
   footer,
   footerFlush,
-  onScrollY,
   place,
   onLeave,
   aside,
@@ -690,8 +689,6 @@ export function Screen({
   /** #4692: the footer edge to edge (the card's `CardBar` — its own sides and the home zone); else the bar sits inside the screen's
    *  sides with the safe zone's fill under it (`ActionBar`) */
   footerFlush?: boolean;
-  /** #2363 q72: the page's offset as it scrolls (JS side) — the estimate folds its «Итого» by it (`totalFold`) */
-  onScrollY?: (y: number, max: number) => void;
   /** #5172: the page opens at `y` (as soon as it is tall enough) and tells where it goes — a list a tab press took off (useKeptPlace) */
   place?: { y: number; onY: (y: number) => void };
   /** #2381: asked before the screen's own way up («×», «‹», Esc) goes — `proceed` leaves; not called, the screen stays (an editor with
@@ -1221,7 +1218,6 @@ export function Screen({
   }, []);
   /** what the page's scroll tells JS: the place (fields, held rows), the clock's glass, the stuck strip */
   const onJsScroll = (y: number, max = Number.MAX_SAFE_INTEGER) => {
-    onScrollY?.(y, max);
     if (y > 0) toPlace.current = 0;
     if (!toPlace.current) place?.onY(y);
     // a late event of an earlier jump (a held row's autoscroll makes one every 16 ms) is older than what we asked of the

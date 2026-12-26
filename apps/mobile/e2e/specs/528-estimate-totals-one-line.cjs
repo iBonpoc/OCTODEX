@@ -17,7 +17,7 @@ exports.run = async (h) => {
   const sumIs = (row, v) => p.waitForFunction(([r, x]) => [...document.querySelectorAll(`[data-testid="${r}-sum"]`)].some((e) => e.offsetParent !== null && e.innerText.trim() === x), [row, v], { timeout: 3000 }).catch(async () => { throw new Error(`${row} sum: wanted ${v}, is ${await totals.sumOf(h, row)}`); });
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 200);
 
   // the order % · Выкл. · $, «Выкл.» in the middle; a new estimate: the discount is off («—»)

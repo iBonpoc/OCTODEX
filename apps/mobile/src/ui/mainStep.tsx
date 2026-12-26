@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { component, motion, radius, rhythm, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button, IconButton } from "./controls";
+import { Button } from "./controls";
 import { Icon, Press, T } from "./primitives";
-import { barReasonShown, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalFoldFrame, totalFoldTiming, totalNeed } from "./mainStepRules";
+import { barReasonShown, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed } from "./mainStepRules";
 import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
 import { useFontScale } from "./fontScale";
 import { useKeyboardHeight } from "./keyboard";
-import { setFooterOverhang } from "./footerInset";
 import type { MainAction } from "./templates/types";
 
 /** «Итого ˅ $1,240.00» on the left of the bar: it opens the tax and the deposit (the screen's sheet or its Collapsible) */
@@ -21,6 +19,9 @@ export interface MainStepTotal {
   testID?: string;
   /** DS §12.12 №5: a quiet word after the sum, 12 `mut` («налог $14.52») */
   sub?: string;
+  /** #5381 (orchestrator 25.12): the estimate editor's bar — one low line «Итого · налог  $…  ＋ Добавить» over the buttons, the
+   *  same size whatever the page does (no big sum, no folding) */
+  compact?: boolean;
 }
 
 /**
@@ -46,9 +47,7 @@ export function MainStep({
   fit,
   loading,
   failedLabel,
-  folded,
-  onUnfold,
-  foldAdd,
+  add,
   aside,
   testIDBase,
   above,
@@ -63,22 +62,18 @@ export function MainStep({
   loading?: boolean;
   /** what the reason reads once a loading step took longer than `actionTimeoutMs` («Не получилось») */
   failedLabel?: string;
-  /** #2363 q72, #5146 А3: `bar` with a `total`, scrolled down — the buttons stay where they stand, the two-line total shrinks into
-   *  one line and the card's top comes down with it (transform / opacity only, the bar's height in the layout stays); a tap on that
-   *  line opens it again (`onUnfold`). A one-row bar keeps its height: the caption fades, the sum comes to the middle */
-  folded?: boolean;
-  onUnfold?: () => void;
-  /** #2363 q72 вариант Г (founder 21.11): while folded a «＋» over the card's right corner — a new line from anywhere in a long list */
-  foldAdd?: { a11y: string; onPress: () => void; testID?: string };
+  /** #5381: «＋ Добавить» — on the right of «Итого», only in the bar with a total (without one — not drawn);
+   *  `anchor` — the screen measures it to open its menu there */
+  add?: { label: string; a11y: string; onPress: () => void; testID?: string; anchor?: RefObject<ComponentRef<typeof View> | null> };
   /** #2381 (founder 21.11: «внизу „Готово“. И „Отменить“»): a quiet way back BEFORE the main button in the bar with the total —
    *  `ghost` by its words («Отменить»); the total keeps its place on the left. Only when there is something to take back.
    *  #2935 (founder 27.11, «как у Джобер»): with `outline` it is the second step beside the main one — «Готово» (`secondary`) by «Отправить» */
   aside?: MainAction | null;
-  /** #2935: the bar's own ids (`<base>-bar`, `<base>-total-folded`, `<base>-reason`) when the main one changes but the bar stays the
+  /** #2935: the bar's own ids (`<base>-bar`, `<base>-reason`) when the main one changes but the bar stays the
    *  same place (the estimate: «Отправить» became the main one, the bar is still `ue-save-bar`); default — `main.testID` */
   testIDBase?: string;
   /** #5146: one line that stands over the step inside the pinned bar («Нет цены: N · поставить») — the bar grows upward, so nothing
-   *  on the page moves when it goes; it stays when the total folds */
+   *  on the page moves when it goes */
   above?: ReactNode;
 }) {
   const { c } = useTheme();
@@ -88,6 +83,7 @@ export function MainStep({
   // line, the sum at `shrinkFloor`) stands beside the buttons; when it does not (390 with «Готово · Отправить изменения», a long sum)
   // the total takes its own line over the buttons (`stackedBar`, measured, not guessed by the words' length)
   const [room, setRoom] = useState({ row: 0, right: 0, need: 0 });
+  const [addW, setAddW] = useState(0);
   const { layout } = mainStepLayout({ second, total, reason: placement === "bar" ? main.reason : undefined });
   // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»; 25.11, #2526): the bar's main button is 44 across the whole bar,
   // the hint over it; only the estimate's bar with its total keeps the buttons by their words on the right of «Итого»
@@ -109,19 +105,14 @@ export function MainStep({
     ) : null;
   // Ж2: two lines stick for the life of the bar (the editor) — no jumping between one line and two while a price is typed
   const stuck = useRef(false);
-  const stacked = placement === "bar" && layout === "total" && stackedBar(room, stuck.current);
+  const compact = !!total?.compact;
+  const stacked = placement === "bar" && layout === "total" && (compact ? !!(add || aside) : stackedBar(add ? { ...room, need: room.need + addW + space[2] } : room, stuck.current));
   if (stacked) stuck.current = true;
-  // #5146 А3: the bar with a total folds; two lines — the card gets lower, one row — only the total changes; the buttons never move
-  const foldable = placement === "bar" && layout === "total" && !!onUnfold;
-  const isFolded = foldable && !!folded;
-  const fold = useTotalFold(isFolded);
-  // the «＋» is out of the layout: the toast is told of it (its zone, `hitMin`, over the bar's top)
-  const plus = !!folded && !!total && !!onUnfold && !!foldAdd;
-  useEffect(() => {
-    if (!plus) return;
-    setFooterOverhang(size.hitMin);
-    return () => setFooterOverhang(0);
-  }, [plus]);
+  const addButton = add ? (
+    <View ref={add.anchor} collapsable={false} onLayout={(e) => setAddW(Math.round(e.nativeEvent.layout.width))} style={{ flexShrink: 0 }}>
+      <Button testID={add.testID} label={add.label} accessibilityLabel={add.a11y} icon="plus" onPress={add.onPress} size="sm" variant="outline" />
+    </View>
+  ) : null;
   const byWords = (placement === "bar" && !wholeBar) || fit;
   // М1 (round 2): in the two-line bar the main one takes the row's remaining width, «Готово» keeps its words' width
   const stackedMain = stacked;
@@ -183,60 +174,32 @@ export function MainStep({
   }
   let left: ReactNode = reason;
   if (layout === "pair" && second) left = <Button testID={second.testID} label={second.label} onPress={second.onPress} disabled={second.disabled} variant="secondary" />;
-  if (layout === "total" && total) left = <TotalPart total={total} fold={foldable && !stacked ? fold : undefined} onNeed={(need) => setRoom((f) => (f.need === need ? f : { ...f, need }))} />;
+  // #5381: «＋ Добавить» takes its room beside the total — told to the measure, so a long sum gets its own line rather than shrink
+  if (layout === "total" && total) left = total.compact ? <CompactTotal total={total} /> : <TotalPart total={total} onNeed={(need) => setRoom((f) => (f.need === need ? f : { ...f, need }))} />;
   // DS §12.12 «Редактор» (макет 5, образец №5 «Approximate amount 640 · Schedule»): the bottom is a card `figureRow.h` 64, radius 22,
   // 16 from the sides (the Screen's footer) and `cardGap` 8 over the bottom zone, on the cell `surf2` with the card's shadow — what the step
   // is about on the left, the button 40 by its words on the right
   // (no `elevation` on the plate: on Android it would lift it over the buttons drawn after it)
-  const { backgroundColor, borderTopWidth, borderTopColor, elevation: _lift, ...shade } = card;
+  const { elevation: _lift, ...plate } = card;
   return (
     // (the Screen's footer already stands `rhythm.screen` from the sides)
     <View pointerEvents="box-none" style={{ paddingBottom: rhythm.cardGap }}>
       <View
         testID={`${base}-bar`}
         pointerEvents="box-none"
-        style={{ ...(foldable ? { borderTopWidth, borderTopColor: "transparent" } : card), minHeight: component.figureRow.h, paddingLeft: space[4], paddingRight: space[3], paddingBottom: above ? space[2] : 0, justifyContent: "center", gap: above ? space[2] : 0 }}
+        style={{ ...plate, minHeight: component.figureRow.h, paddingLeft: space[4], paddingRight: space[3], paddingBottom: above ? space[2] : 0, justifyContent: "center", gap: above ? space[2] : 0 }}
       >
-        {foldable ? (
-          // #5146 А3: the card's ground apart from its content — it comes down by the fold, clipped by itself moved back, so its
-          // corners stay round and its bottom stays put (transform only)
-          <Animated.View pointerEvents="none" onLayout={(e) => fold.plate(e.nativeEvent.layout.height)} style={[StyleSheet.absoluteFill, shade, { top: -borderTopWidth, backgroundColor, borderRadius: card.borderRadius, transformOrigin: "bottom" }, fold.shade]} />
-        ) : null}
-        {foldable ? (
-          <Animated.View testID={`${base}-plate`} pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -borderTopWidth }, fold.down]}>
-            <View style={{ flex: 1, borderRadius: card.borderRadius, overflow: "hidden", borderTopWidth, borderTopColor }}>
-              <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: card.borderRadius, backgroundColor }, fold.up]} />
-            </View>
-          </Animated.View>
-        ) : null}
-        {above ? <Animated.View pointerEvents="box-none" style={[{ paddingTop: space[3], marginLeft: space[3] - space[4] }, foldable ? fold.down : null]}>{above}</Animated.View> : null}
+        {above ? <View pointerEvents="box-none" style={{ paddingTop: space[3], marginLeft: space[3] - space[4] }}>{above}</View> : null}
         <View
           pointerEvents="box-none"
           onLayout={(e) => { const row = Math.round(e.nativeEvent.layout.width); setRoom((f) => (f.row === row ? f : { ...f, row })); }}
           style={stacked ? { gap: space[2], paddingVertical: space[3] } : { flexDirection: "row", alignItems: "center", gap: space[3], minHeight: component.button.phone }}
         >
-          <View pointerEvents="box-none" style={stacked ? undefined : { flex: 1, minWidth: 0 }}>
-            <Animated.View
-              pointerEvents={isFolded ? "none" : "auto"}
-              aria-hidden={isFolded}
-              accessibilityElementsHidden={isFolded}
-              importantForAccessibility={isFolded ? "no-hide-descendants" : "auto"}
-              onLayout={(e) => fold.measure("open", e.nativeEvent.layout.height)}
-              style={[{ alignItems: "flex-start" }, foldable && stacked ? fold.open : null]}
-            >
+          <View pointerEvents="box-none" style={[{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: compact ? component.button.sm : undefined }, stacked ? undefined : { flex: 1, minWidth: 0 }]}>
+            <View pointerEvents="box-none" style={{ flex: 1, minWidth: 0, alignItems: "flex-start" }}>
               {left}
-            </Animated.View>
-            {isFolded && !stacked && total && onUnfold ? (
-              // one row: the sum stays drawn (TotalPart moves it), the press that opens it lies over it
-              <Press testID={`${base}-total-folded`} onPress={onUnfold} accessibilityRole="button" accessibilityLabel={`${total.label} ${total.value}`} accessibilityState={{ expanded: false }} aria-expanded={false} containerStyle={StyleSheet.absoluteFill}>
-                {null}
-              </Press>
-            ) : null}
-            {stacked && fold.line && total && onUnfold ? (
-              <Animated.View pointerEvents={isFolded ? "auto" : "none"} aria-hidden={!isFolded} style={[{ position: "absolute", left: 0, right: 0, bottom: 0 }, fold.one]}>
-                <FoldedTotal total={total} onPress={onUnfold} testID={isFolded ? `${base}-total-folded` : undefined} onHeight={(v) => fold.measure("folded", v)} />
-              </Animated.View>
-            ) : null}
+            </View>
+            {addButton}
           </View>
           <View
             onLayout={(e) => { const right = Math.round(e.nativeEvent.layout.width); setRoom((f) => (f.right === right ? f : { ...f, right })); }}
@@ -248,83 +211,42 @@ export function MainStep({
           </View>
         </View>
       </View>
-      {folded && total && onUnfold && foldAdd ? (
-        // over the card's right corner, out of the layout: the buttons and the bar's height stay
-        <Animated.View entering={FadeIn.duration(motion.durBase)} exiting={FadeOut.duration(motion.durFast)} style={{ position: "absolute", right: 0, bottom: "100%" }}>
-          <Animated.View style={fold.down}>
-            <IconButton icon="plus" label={foldAdd.a11y} onPress={foldAdd.onPress} testID={foldAdd.testID} />
-          </Animated.View>
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
 
-/** #5146 А3: the total folded into one line 32 — the words on the left, the sum on the right; `Press` widens its zone to 44: 6 up
- *  and 6 down (a lower line lost its zone's bottom under the buttons, `space[2]` below) */
-function FoldedTotal({ total, onPress, testID, onHeight }: { total: MainStepTotal; onPress: () => void; testID?: string; onHeight: (h: number) => void }) {
+/** #5381: «Итого · налог $14.52  $772.36» in one low line, always one: the sum is never cut nor moved */
+function CompactTotal({ total }: { total: MainStepTotal }) {
   const [line, setLine] = useState(0);
   return (
-    <Press testID={testID} onPress={onPress} visibleHeight={line || undefined} accessibilityRole="button" accessibilityLabel={`${total.label} ${total.value}`} accessibilityState={{ expanded: false }} aria-expanded={false}>
-      <View onLayout={(e) => { setLine(e.nativeEvent.layout.height); onHeight(e.nativeEvent.layout.height); }} style={{ minHeight: component.button.sm, flexDirection: "row", flexWrap: "wrap", alignItems: "center", alignContent: "center", justifyContent: "space-between", columnGap: space[2] }}>
-        <T v="caption" tone="mut">{total.sub ? `${total.label} · ${total.sub}` : total.label}</T>
-        <T v="body" w="semibold" tabular>{total.value}</T>
+    <View testID={total.testID} style={{ flexDirection: "row", alignItems: "baseline", gap: total.label ? space[2] : 0, maxWidth: "100%" }}>
+      {/* one line high: the tax that has no room beside the sum wraps out of sight whole — a figure is never cut in the middle (it
+          is in the totals card too); the word alone gives way with «…» */}
+      <View testID={total.testID ? `${total.testID}-caption` : undefined} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space[1], maxHeight: line || undefined, overflow: "hidden", flexShrink: 1, minWidth: 0 }}>
+        <View onLayout={(e) => setLine(e.nativeEvent.layout.height)} style={{ maxWidth: "100%" }}>
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {total.label}
+          </T>
+        </View>
+        {total.sub ? (
+          // never shrunk: without room it goes to the hidden second line as it is
+          <View style={{ flexShrink: 0 }}>
+            <T v="caption" tone="mut">
+              {`· ${total.sub}`}
+            </T>
+          </View>
+        ) : null}
       </View>
-    </Press>
+      <View testID={total.testID ? `${total.testID}-sum` : undefined} style={{ flexShrink: 0 }}>
+        <T v="body" w="semibold" tabular numberOfLines={1}>
+          {total.value}
+        </T>
+      </View>
+    </View>
   );
 }
 
-type TotalFold = ReturnType<typeof useTotalFold>;
-
-/**
- * #5146 А3: the fold's motion (`totalFoldFrame`). `drop` — what the total gives up, from the two measured heights; `line` — the one
- * line is drawn (while folded and until it has faded out).
- */
-function useTotalFold(folded: boolean) {
-  const reduce = !!useReducedMotion();
-  const p = useSharedValue(0);
-  const drop = useSharedValue(0);
-  const cap = useSharedValue(0);
-  const tall = useSharedValue(0);
-  const h = useRef({ open: 0, folded: 0 });
-  const [line, setLine] = useState(false);
-  useEffect(() => {
-    const { ms, bezier } = totalFoldTiming(reduce);
-    p.value = withTiming(folded ? 1 : 0, { duration: ms, easing: Easing.bezier(...bezier) });
-    if (folded) {
-      setLine(true);
-      return;
-    }
-    const t = setTimeout(() => setLine(false), ms);
-    return () => clearTimeout(t);
-  }, [folded, reduce, p]);
-  const measure = (k: "open" | "folded", v: number) => {
-    h.current[k] = v;
-    if (h.current.open > 0 && h.current.folded > 0) drop.value = h.current.open - h.current.folded;
-  };
-  return {
-    line: folded || line,
-    measure,
-    plate: (v: number) => {
-      tall.value = v;
-    },
-    shade: useAnimatedStyle(() => ({ transform: [{ scaleY: tall.value > 0 ? 1 - totalFoldFrame(p.value, drop.value).shift / tall.value : 1 }] })),
-    captionHeight: (v: number) => {
-      cap.value = v;
-    },
-    caption: useAnimatedStyle(() => ({ opacity: 1 - p.value })),
-    sum: useAnimatedStyle(() => ({ transform: [{ translateY: (-p.value * cap.value) / 2 }] })),
-    down: useAnimatedStyle(() => ({ transform: [{ translateY: totalFoldFrame(p.value, drop.value).shift }] })),
-    up: useAnimatedStyle(() => ({ transform: [{ translateY: -totalFoldFrame(p.value, drop.value).shift }] })),
-    open: useAnimatedStyle(() => {
-      const f = totalFoldFrame(p.value, drop.value);
-      return { opacity: f.openOpacity, transform: [{ translateY: f.shift }] };
-    }),
-    one: useAnimatedStyle(() => ({ opacity: totalFoldFrame(p.value, drop.value).foldedOpacity })),
-  };
-}
-
-function TotalPart({ total, onNeed, fold }: { total: MainStepTotal; onNeed?: (need: number) => void; /** #5146 А3, a one-row bar: the caption fades, the sum comes to the middle */ fold?: TotalFold }) {
+function TotalPart({ total, onNeed }: { total: MainStepTotal; onNeed?: (need: number) => void }) {
   const { c } = useTheme();
   // review 27.11 (#2935: «налог ˎ» was cut on 390 once «Готово · Отправить» stood beside it): the tax goes onto the caption line —
   // «Итого · налог $14.52», one line; the sum alone under it, shrunk to its room down to `shrinkFloor` — neither is ever cut: the
@@ -337,13 +259,13 @@ function TotalPart({ total, onNeed, fold }: { total: MainStepTotal; onNeed?: (ne
   }, [cap, sum, chevron, onNeed]);
   const body = (
     <View style={{ justifyContent: "center", maxWidth: "100%" }}>
-      <Animated.View onLayout={(e) => fold?.captionHeight(e.nativeEvent.layout.height)} style={[{ flexDirection: "row", alignItems: "center", gap: space[1], maxWidth: "100%" }, fold?.caption]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], maxWidth: "100%" }}>
         <FitText v="caption" tone="mut" text={total.sub ? `${total.label} · ${total.sub}` : total.label} floor={1} onNat={setCap} testID={total.testID ? `${total.testID}-caption` : undefined} />
         {total.onPress ? <Icon name={total.open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} /> : null}
-      </Animated.View>
-      <Animated.View style={fold?.sum}>
+      </View>
+      <View>
         <FitText v="title" text={total.value} floor={shrinkFloor()} onNat={setSum} testID={total.testID ? `${total.testID}-sum` : undefined} />
-      </Animated.View>
+      </View>
     </View>
   );
   if (!total.onPress) return <View testID={total.testID} style={{ maxWidth: "100%" }}>{body}</View>;
@@ -357,8 +279,9 @@ function TotalPart({ total, onNeed, fold }: { total: MainStepTotal; onNeed?: (ne
 /**
  * One line, the same on every platform (as `FitTitle`; no `adjustsFontSizeToFit` — the web has none): its natural width is measured
  * once (`onNat`), then it is drawn scaled from its left into the room it has, down to `floor` (the sum: 22 → 18; the caption: 1).
+ * `wrapPast` (#5381, a group's title beside its sum): words that do not fit even at `floor` wrap in 2 lines instead of being cut.
  */
-function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void }) {
+export function FitText({ v, tone, text, floor, testID, onNat, wrapPast }: { v: "title" | "heading" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void; wrapPast?: boolean }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   const fontScale = useFontScale();
@@ -370,27 +293,36 @@ function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "captio
   const room = roomFor(fit, boxW);
   const s = fitScale(nat, room, floor);
   const measuring = nat <= 0;
+  const wraps = !!wrapPast && nat > 0 && room > 0 && room < nat * floor - 0.5;
   return (
     // #3004: the measuring layer (ten thousand wide) is clipped here, or the page scrolls sideways (the editor's «Итого · налог» on 390)
     <View testID={testID} onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })} style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%", overflow: "hidden" }}>
-      {/* the line's height (a space: no second copy of the words for the tests and the screen reader) */}
-      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
-        <T v={v}> </T>
-      </View>
-      <View
-        pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, alignItems: "flex-start", width: measuring ? 10000 : s < 1 ? room / s : 10000, transform: [{ scale: s }], transformOrigin: "left center" }}
-      >
-        <View
-          key={key}
-          onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setMeasured({ key, w }); onNat?.(w); } : undefined}
-          style={{ maxWidth: "100%" }}
-        >
-          <T v={v} tone={tone} numberOfLines={1} tabular>
-            {text}
-          </T>
-        </View>
-      </View>
+      {wraps ? (
+        <T v={v} tone={tone} numberOfLines={2} tabular>
+          {text}
+        </T>
+      ) : (
+        <>
+          {/* the line's height (a space: no second copy of the words for the tests and the screen reader) */}
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
+            <T v={v}> </T>
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0, alignItems: "flex-start", width: measuring ? 10000 : s < 1 ? room / s : 10000, transform: [{ scale: s }], transformOrigin: "left center" }}
+          >
+            <View
+              key={key}
+              onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setMeasured({ key, w }); onNat?.(w); } : undefined}
+              style={{ maxWidth: "100%" }}
+            >
+              <T v={v} tone={tone} numberOfLines={1} tabular>
+                {text}
+              </T>
+            </View>
+          </View>
+        </>
+      )}
     </View>
   );
 }

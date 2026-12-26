@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const toastSays = (re) => p.waitForFunction((src) => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => new RegExp(src).test(e.textContent || "")), re.source, { timeout: 3000 });
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   // one option (DS #2350): nothing to choose — no options card; «Добавить вариант» is in the menu of «слои»
   h.expect((await count('[data-testid="est-variants"]')) === 0, "one option: no options card");
   h.expect((await count('[data-testid^="est-var-total-"]')) === 0, "one option: no totals under segments");
@@ -31,7 +31,7 @@ exports.run = async (h) => {
   await h.shot("one");
 
   // «Добавить вариант» with a blank row open: the row goes, the copy has only the real line
-  await tid("est-add-new").getByRole("button").click();
+  await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });

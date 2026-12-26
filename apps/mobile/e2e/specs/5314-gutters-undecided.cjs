@@ -67,6 +67,16 @@ exports.run = async (h) => {
   h.expect((await tid("est-send").count()) === 0, "no «Отправить»: the main action is the choice");
   await h.shot("estimate-open");
 
+  // #5381 (merge of the new editor): the phone's bar says the words alone — no «Итого» cut to «И..» beside them
+  if (h.layout.width < 600) {
+    await h.go(`/estimate/new?id=${eid}`);
+    await tid("est-bar-total").first().waitFor({ timeout: 8000 });
+    const said = (await tid("est-bar-total").first().innerText()).trim();
+    h.expect(said === "Сумма не посчитана", `the bar's total: «${said}»`);
+    await h.go(`/estimate/${eid}`);
+    await tid("est-choose").first().waitFor({ timeout: 8000 });
+  }
+
   // a price typed by hand on every line — still not sent
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   for (const o of st.db.estimates.find((x) => x.id === eid).doc.options) for (const l of o.lines) l.unitPriceCents = 1500;

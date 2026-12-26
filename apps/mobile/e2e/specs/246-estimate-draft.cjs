@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const draftShown = async () => (await p.getByTestId("est-draft").locator("visible=true").count()) > 0;
   const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]"));
   const addCustomLine = async (name, price) => {
-    await tid("est-add-new").getByRole("button").click();
+    await require("../estimateLine.cjs").press(h, "new");
     await p.locator('[data-testid^="est-name-"]').locator("visible=true").first().locator("input").fill(name);
     await p.locator('[data-testid^="est-price-"]').locator("visible=true").first().locator("input").fill(price);
     await p.locator('[data-testid^="est-collapse-"]').locator("visible=true").first().getByRole("button").click();

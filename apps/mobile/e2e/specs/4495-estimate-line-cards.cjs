@@ -1,7 +1,7 @@
 /**
  * e2e 4495 — the estimate's lines as cards that open (#4495, founder 16.12: «каша, не читается… каждая позиция — отдельная карточка…
  * понятно, что на них можно нажимать и они раскрываются»; #4496 «А»: one list, no «Materials» in the estimate). Every view; by testID.
- * - the estimate screen: each line stands alone at the block's edge, a hairline between (#5105; cards of their own — on `/p/`, 5357); shut — the title and «кол-во × цена», no details; a tap opens it
+ * - the estimate screen, the client's consent ticked (#5381): each line stands alone at the block's edge, a hairline between (#5105; cards of their own — on `/p/`, 5357); shut — the title and «кол-во × цена», no details; a tap opens it
  *   in place (`aria-expanded`), the details in full; a second tap on another closes the first (one open);
  * - one section: its subtotal is not said (the total is), no «Сумма» without a discount or tax;
  * - «Подпись на месте»: the same cards in the CLIENT's language (es: «Detalles»);
@@ -44,6 +44,9 @@ exports.run = async (h) => {
   await h.seed(KEY, s);
   await h.go(`/estimate/${EID}`);
   await tid("est-client-line-cap").waitFor({ timeout: 8000 });
+  // #5381: the office's press on a line of an unsigned estimate opens the editor (e2e 5460); a line opens in place while the
+  // client holds the phone — the consent ticked
+  await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
 
   // #5105 (est1): inside the block «Документ клиенту» the lines are not cards of their own — only the hairline between them
   const a = await tid("est-client-line-cap").boundingBox();

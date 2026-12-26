@@ -21,7 +21,7 @@ exports.run = async (h) => {
     };
   });
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 200);
   const phone = h.layout.width < 820;
 
@@ -51,7 +51,6 @@ exports.run = async (h) => {
   await tid("est-discount-fixed").locator("input").blur();
   await p.evaluate(() => window.__kb(0));
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="est-total-hint"]')].some((e) => e.offsetParent), null, { timeout: 3000 });
-  // (scrolled down, the total is folded — `ue-save-total-folded`)
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="ue-save"], [data-testid="ue-save-total-folded"]')].some((e) => e.offsetParent), null, { timeout: 3000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="ue-save"]')].some((e) => e.offsetParent), null, { timeout: 3000 });
   h.expect(true, "the keyboard down: the line goes, the pinned bar is back");
 };

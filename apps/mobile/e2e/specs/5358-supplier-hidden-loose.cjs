@@ -44,7 +44,7 @@ exports.run = async (h) => {
 
   // ---- А13
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Alpha work", 10);
   await line.addSection(h);
   const first = vis('[data-testid^="est-sec-name-"]').first().locator("input");

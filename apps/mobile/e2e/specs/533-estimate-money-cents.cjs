@@ -12,7 +12,7 @@ exports.run = async (h) => {
   const whole = () => p.evaluate(() => (document.body.innerText.match(/[−-]?\$\d[\d,]*(?![\d,.])/g) || []));
   await totals.companyCharges(h, 102500); // #5154: the tax row is there while the company charges
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
-  await tid("est-add-new").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Roof work", 12, 3);
   await line.addCustom(h, "Flashing", 164);
   // discount $25, tax 8.25 %, deposit 10 %: every row of the totals has a sum
