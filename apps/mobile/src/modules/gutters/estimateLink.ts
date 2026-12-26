@@ -22,7 +22,7 @@ import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { linesFromParts, linesOfAll, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, linesFromParts, linesOfAll, markCosted, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
 import { countOfDrawing } from "./drawingCount";
@@ -31,7 +31,7 @@ import { readRules, toRulesOverride } from "./settings";
 import { appendixIdOf } from "./docAppendix";
 import { lastWritten } from "./estimateVersion";
 import { uuidV5 } from "./uuid5";
-import type { CatalogItem } from "@/data/types";
+import type { CatalogItem, CostHistoryEntry } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
 export { deletedKeys, ofMeasurement, sectionIdOf } from "./deletedLines";
 
@@ -238,7 +238,7 @@ const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: u
 
 /** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
  *  measurement (not «gone»), a price now that is another */
-function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>): EstimateDoc["options"][number]["lines"][number] | null {
+function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>, catalog: readonly CatalogItem[] = [], history: readonly CostHistoryEntry[] = []): EstimateDoc["options"][number]["lines"][number] | null {
   const s = sourceOf(l);
   if (!s || s.module !== KEY || s.gone || typeof s.key !== "string") return null;
   const n = now.get(s.key);
@@ -257,8 +257,12 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
     unitPriceCents: n.unitPriceCents,
     source: { ...src, ...waits, priceCents: n.source.priceCents, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(n.source.noPrice ? { noPrice: true as const } : {}), ...(n.source.testPrice ? { testPrice: true as const } : {}) },
   } as typeof l;
-  // the cost the list gives now; none given (who does not see costs gets the list without them — review №3) — the line keeps its own
-  if (n.unitCostCents !== undefined) out.unitCostCents = n.unitCostCents;
+  // the cost the list gives now; none given (who does not see costs gets the list without them — review №3) — the line keeps its own; so it does
+  // one a person typed (#5461)
+  if (n.unitCostCents !== undefined && costOfList(l as unknown as ModuleLine, n, catalog, history)) {
+    out.unitCostCents = n.unitCostCents;
+    markCosted(out as unknown as ModuleLine, true);
+  }
   if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
   else delete out.catalogItemId;
   return out;
@@ -282,7 +286,7 @@ export function stalePriceCount(db: Pick<DB, "estimates" | "moduleData"> & Parti
 
 /** #537: the draft's document with the price list's prices of now on the module's lines nobody priced by hand; quantities, names,
  *  hand prices, own lines, deleted lines (#536) and the lines of a changed drawing stay as they are */
-export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog">>, e: Estimate): EstimateDoc | null {
+export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog" | "costHistory">>, e: Estimate): EstimateDoc | null {
   const ms = priceable(db, e);
   if (!ms.length || !e.doc) return null;
   let changed = false;
@@ -290,7 +294,7 @@ export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<P
     ...o,
     lines: o.lines.map((l) => {
       const m = ms.find((x) => ofMeasurement(l, x.id));
-      const r = m ? repricedLine(l, m.now) : null;
+      const r = m ? repricedLine(l, m.now, db.catalog ?? [], db.costHistory ?? []) : null;
       if (!r) return l;
       changed = true;
       // #5146: the price moved, the item is still a sample — an older build's made-up cost does not stay beside the new price
@@ -421,14 +425,14 @@ export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "mod
  * (review M8b №5). A line someone deleted does not come back (#536, spec П23.8б); all the measurement's lines deleted
  * from the estimate — as before #536 (the first option gets them again).
  */
-export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string, onRecounted?: (r: Recounted[]) => void, drawing?: DrawingCount): EstimateDoc {
+export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string, onRecounted?: (r: Recounted[]) => void, drawing?: DrawingCount, history: readonly CostHistoryEntry[] = []): EstimateDoc {
   const sec = (d: EstimateDoc): EstimateDoc => ({ ...d, options: d.options.map((o) => withKeys(section ? withSection(o, measurementId, section) : o, measurementId, memo.get(o.id))) });
   const memo = new Map<string, Memo>();
   const other = (l: ModuleLine) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId);
   const sync = <O extends EstimateDoc["options"][number]>(o0: O): O => {
     const o = withLots(o0, measurementId);
     const gone = deletedOf(o, measurementId, o0);
-    const r = resyncAll(o.lines as ModuleLine[], next, other, catalog, gone, drawing);
+    const r = resyncAll(o.lines as ModuleLine[], next, other, catalog, gone, drawing, history);
     memo.set(o.id, { keys: new Set([...gone.keys, ...r.dropped]), gone: r.gone, hq: r.hq });
     if (r.recounted.length) onRecounted?.(r.recounted);
     return { ...o, lines: r.lines as typeof o.lines };
@@ -611,7 +615,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   // quick estimate) comes here too and gets no tax it did not have
   const taxFree = db.customers.find((c) => c.id === target?.customerId)?.taxExempt;
   const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, e ? undefined : companyTax(db.company)), taxFree);
-  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), countOfDrawing(drawnNow(x.m, x.elements), db.company?.modules?.gutters?.settings));
+  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), countOfDrawing(drawnNow(x.m, x.elements), db.company?.modules?.gutters?.settings), db.costHistory);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
   const doc = withRulesMark(x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined), x.m.id, rulesMark(db.company?.modules?.gutters?.settings));

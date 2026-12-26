@@ -13,11 +13,13 @@ import { isEditCtx, type EstimateDraft } from "./estimateDraft";
 export const mayRecount = (s: { db: Pick<DB, "company" | "costsVisible">; role: Role; mode: Parameters<typeof seeCosts>[2]; online: boolean; serverRead: boolean }, now = Date.now()): boolean =>
   s.online && s.serverRead && seeCosts(s.db, s.role, s.mode) && planWrites(s.db.company?.plan, now);
 
-/** not over a drawing (a module's full screen), a client's page, a signature or a sign-in */
-export function recountHere(path: string): boolean {
+/** not over a drawing (a module's full screen), a client's page, a signature, a sign-in, an estimate's editor (its «Готово» would meet a version it did
+ *  not open on) or an estimate opened to be sent (`?send=1`) */
+export function recountHere(path: string, send?: unknown): boolean {
+  if (send === "1") return false;
   const [a, b, c] = path.split("/").filter(Boolean);
   if (a === "module") return !moduleFullScreen(b, c);
-  return !(a === "p" || a === "f" || a === "auth" || a === "legal" || (a === "estimate" && b === "signature"));
+  return !(a === "p" || a === "f" || a === "auth" || a === "legal" || (a === "estimate" && (b === "signature" || b === "new")));
 }
 
 /** the saved estimates with edits waiting on this phone: they are not counted under the person's hands */

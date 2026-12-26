@@ -14,15 +14,18 @@ import { DEFAULT_HANGER_KITS, GUTTER_PARTS_VERSION, type CustomLine, type PartQt
 import type { DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { markUndo, NO_UNDO } from "../src/data/undo";
-import { rejectedOf } from "../src/data/outboxRejected";
+import { autoKey, autoRefused, rejectedOf } from "../src/data/outboxRejected";
 import { catalogUnitCost, catalogUnitPrice, summarize } from "../src/features/estimateDoc";
+import { applyPatch } from "../src/features/estimateRows";
+import { isEditorOpen, markEditorOpen, onDraftsWritten } from "../src/features/estimateDraft";
+import { holdRecount, isRecountHeld, onRecountFree } from "../src/features/recountHold";
 import { editedEstimates, mayRecount, recountHere, recountSaid } from "../src/features/recountRule";
 import { tFor } from "../src/i18n/translate";
 import gutters from "../src/modules/gutters/module";
 import { withHangerStep } from "../src/modules/gutters/settings";
 import { toElements, type MeasurementRow } from "../src/modules/gutters/canvas/model";
 import { fromElements } from "../src/modules/gutters/canvas/model";
-import { engineChangedFor, ofMeasurement, rulesMark } from "../src/modules/gutters/estimateLink";
+import { engineChangedFor, ofMeasurement, rulesMark, stalePriceCount } from "../src/modules/gutters/estimateLink";
 import type { ModuleLine } from "../src/modules/gutters/estimate";
 import { laborRows, materialRows, missingItems } from "../src/modules/gutters/prices";
 import { recountDraft } from "../src/modules/gutters/recount";
@@ -243,11 +246,117 @@ describe("the price list changed (the way of «Обновить цены», #537
     h.change((d) => ({ ...d, catalog: d.catalog.flatMap((c) => (c.attributes?.part === "ds_strap_made" ? [] : [c.attributes?.part === "ds_strap" ? { ...c, name: "Band", costCents: 190, markupBps: 1000 } : c.attributes?.part === "gutter" ? { ...c, costCents: 216 } : c])) }));
     h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((s) => ({ ...s, rules: undefined, keys: (s as { keys?: string[] }).keys?.map((k) => k.replace("ds_strap_made", "ds_strap")) })) as never, lines: o.lines.map((l) => {
       const s = (l as ModuleLine).source!;
-      return { ...l, ...(s.key.includes("ds_strap_made") ? { unitCostCents: 99 } : {}), source: { ...s, key: s.key.replace("ds_strap_made", "ds_strap"), engineVersion: "16" } } as CustomLine;
+      return { ...l, ...(s.key.includes("ds_strap_made") ? { unitCostCents: 190 } : {}), source: { ...s, key: s.key.replace("ds_strap_made", "ds_strap"), engineVersion: "16" } } as CustomLine;
     }) })) } }));
     expect(recountDraft(h.store, none)).toHaveLength(1);
     const strap = h.lines().filter((l) => l.source!.key.includes("strap"));
     expect(strap.map((l) => [l.source!.key.includes("ds_strap_made"), l.unitPriceCents, l.unitCostCents])).toEqual([[true, 209, 18]]);
+  });
+});
+
+describe("a cost typed by hand stays (К1 review №2)", () => {
+  const lineCost = (h: ReturnType<typeof make>, id: string) => h.lines().find((l) => l.id === id)!.unitCostCents;
+  const set = (h: ReturnType<typeof make>, f: (l: ModuleLine) => CustomLine) => h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => f(l as ModuleLine)) })) } }));
+  const dearer = (h: ReturnType<typeof make>) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.kind === "material" ? { ...c, costCents: 2000 } : c)) }));
+  /** nobody but the module wrote it, and the line says so without the sum (people who do not see costs read `source`) */
+  it("the module marks its own cost, never the sum; typing takes the mark off", () => {
+    const h = make([row("m1")], [40]);
+    const l = h.lines().find((x) => x.unitCostCents !== undefined)!;
+    expect(l.source!.listed).toBe(true);
+    const { line } = applyPatch(l as CustomLine, { unitCostCents: 55 });
+    expect((line as ModuleLine).source!.listed).toBeUndefined();
+    expect(line.unitCostCents).toBe(55);
+    expect((applyPatch(l as CustomLine, { quantity: "3" }).line as ModuleLine).source!.listed).toBe(true);
+  });
+  it("a new rule, a new price and the button: the typed cost stays, the others follow the list", () => {
+    for (const how of ["rule", "price", "both", "button"] as const) {
+      const h = make([row("m1")], [40]);
+      const [a, b] = h.lines().filter((l) => l.group === "material" && !l.source!.key.includes("ds_strap_made"));
+      set(h, (l) => (l.id === a!.id ? applyPatch(l as CustomLine, { unitCostCents: 55 }).line : (l as CustomLine)));
+      if (how !== "price") h.age();
+      if (how !== "rule") dearer(h);
+      if (how === "button") estimateFromDrawing(h.store, row("m1"), (h.store.db.moduleData!.gutters as { elements: never[] }).elements);
+      else expect(recountDraft(h.store, none), how).toHaveLength(1);
+      expect(lineCost(h, a!.id), how).toBe(55);
+      expect(h.lines().find((l) => l.id === a!.id)!.source!.listed, how).toBeUndefined();
+      expect(lineCost(h, b!.id), how).toBe(how === "rule" ? 1234 : 2000);
+      // and once more after that
+      h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.kind === "material" ? { ...c, costCents: 3000 } : c)) }));
+      recountDraft(h.store, none);
+      expect(lineCost(h, a!.id), how).toBe(55);
+      expect(lineCost(h, b!.id), how).toBe(3000);
+    }
+  });
+  it("a line of an older build (no mark): the sum the item cost before, by the history on the phone — the list's; no history, another sum — the person's; none — filled", () => {
+    for (const [cost, history, want] of [[1234, true, 2000], [1234, false, 1234], [777, true, 777], [undefined, false, 2000]] as const) {
+      const h = make([row("m1")], [40]);
+      const a = h.lines().find((l) => l.group === "material" && !l.source!.key.includes("ds_strap_made"))!;
+      set(h, (l) => {
+        const { listed: _l, ...source } = l.source!;
+        const { unitCostCents: _c, ...rest } = l;
+        return { ...rest, ...(cost === undefined ? {} : { unitCostCents: cost }), source } as CustomLine;
+      });
+      dearer(h);
+      if (history) h.change((d) => ({ ...d, costHistory: [{ id: "h", itemId: a.catalogItemId!, costCents: 1234, vendorTaxBps: 0, source: "manual", at: "2026-12-01T00:00:00Z" }] }));
+      recountDraft(h.store, none);
+      expect(lineCost(h, a.id), JSON.stringify([cost, history])).toBe(want);
+    }
+  });
+});
+
+describe("a price above zero never becomes «нет цены» by itself (К1 review №3)", () => {
+  it("the item left the list, or has no price there: the price and the cost stay — by a new rule and by a new price list; the estimate's note says it", () => {
+    for (const how of ["rule", "price"] as const)
+      for (const lost of ["gone", "zero", "sample"] as const) {
+        const h = make([row("m1")], [40]);
+        const a = h.lines().find((l) => l.source!.section === "gutter")!;
+        if (how === "rule") h.age();
+        h.change((d) => ({ ...d, catalog: lost === "gone" ? d.catalog.filter((c) => c.id !== a.catalogItemId) : d.catalog.map((c) => (c.id === a.catalogItemId ? { ...c, priceCents: 0, costCents: lost === "zero" ? 0 : undefined, placeholder: lost === "sample" } : c)) }));
+        recountDraft(h.store, none);
+        const l = h.lines().find((x) => x.id === a.id)!;
+        const what = `${how} ${lost}`;
+        expect([l.unitPriceCents, l.unitCostCents, l.catalogItemId, l.source!.noPrice], what).toEqual([1234, 1234, a.catalogItemId, undefined]);
+        expect(l.source!.engineVersion, what).toBe(GUTTER_PARTS_VERSION);
+        expect(stalePriceCount(h.store.db, h.est()), what).toBeGreaterThan(0);
+        const n = h.saves.length;
+        expect(recountDraft(h.store, none), what).toEqual([]);
+        expect(h.saves, what).toHaveLength(n);
+      }
+  });
+});
+
+describe("a part a person deleted is not a change (К1 review №8)", () => {
+  it("an old rule, the counts the same but the deleted part — no word, nothing written", () => {
+    const h = make([row("m1")], [40]);
+    const cut = h.lines()[1]!;
+    h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.filter((l) => l.id !== cut.id).map((l) => ({ ...l, source: { ...(l as ModuleLine).source!, engineVersion: "16" } }) as CustomLine) })) } }));
+    expect(engineChangedFor(h.est(), "m1", undefined, h.store.db)).toBe(false);
+    expect(recountDraft(h.store, none)).toEqual([]);
+    // the same without the memory of it: the part is new — a change
+    h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((s) => ({ ...s, keys: [] })) as never })) } }));
+    expect(engineChangedFor(h.est(), "m1", undefined, h.store.db)).toBe(true);
+  });
+});
+
+describe("while somebody edits, sends or signs (К1 review №1, №4)", () => {
+  it("an open editor and a held screen are known; the last one gone — asked again", async () => {
+    const asked: string[] = [];
+    const offs = [onDraftsWritten(() => asked.push("editor")), onRecountFree(() => asked.push("free"))];
+    const close = markEditorOpen();
+    expect(isEditorOpen()).toBe(true);
+    close();
+    expect(isEditorOpen()).toBe(false);
+    const a = holdRecount(), b = holdRecount();
+    expect(isRecountHeld()).toBe(true);
+    a(); a();
+    expect(isRecountHeld()).toBe(true);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(asked).toEqual(["editor"]);
+    b();
+    expect(isRecountHeld()).toBe(false);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(asked).toEqual(["editor", "free"]);
+    offs.forEach((f) => f());
   });
 });
 
@@ -258,9 +367,12 @@ describe("who, where and what is said (recountRule)", () => {
     for (const x of [{ role: "tech" }, { online: false }, { serverRead: false }, { db: { company: {}, costsVisible: false } }, { db: { company: { plan: { status: "past_due", graceUntil: "2020-01-01T00:00:00Z" } }, costsVisible: true } }] as object[])
       expect(mayRecount({ ...s, ...x }), JSON.stringify(x)).toBe(false);
   });
-  it("С15: not over the canvas, a client's page, a signature", () => {
-    for (const p of ["/today", "/estimates", "/estimate/e1", "/estimate/new", "/module/gutters/view", "/"]) expect(recountHere(p), p).toBe(true);
-    for (const p of ["/module/gutters/draw", "/p/tok", "/f/tok", "/auth/sign-in", "/estimate/signature"]) expect(recountHere(p), p).toBe(false);
+  it("С15: not over the canvas, a client's page, a signature, an estimate's editor, a sending", () => {
+    for (const p of ["/today", "/estimates", "/estimate/e1", "/module/gutters/view", "/"]) expect(recountHere(p), p).toBe(true);
+    for (const p of ["/module/gutters/draw", "/p/tok", "/f/tok", "/auth/sign-in", "/estimate/signature", "/estimate/new"]) expect(recountHere(p), p).toBe(false);
+    // opened to be sent: the sum does not change between «Отправить» and the send
+    expect(recountHere("/estimate/e1", "1")).toBe(false);
+    expect(recountHere("/estimate/e1", undefined)).toBe(true);
   });
   it("С16: only an edit of a saved estimate holds it", () => {
     expect([...editedEstimates([{ ctx: "edit|e1", estimateId: "e1" }, { ctx: "new|l1|||", estimateId: "e2" }])]).toEqual(["e1"]);
@@ -280,5 +392,11 @@ describe("who, where and what is said (recountRule)", () => {
     const item = (x: object) => ({ id: "i", op: { ...op, ...x }, at: "2026-12-26T00:00:00Z", tries: 0 }) as never;
     expect(rejectedOf(item({ auto: true }), "conflict", 0, null, "row_version_conflict")).toBeNull();
     expect(rejectedOf(item({}), "conflict", 0, null, "row_version_conflict")).toMatchObject({ reason: "estimate_changed_meanwhile" });
+  });  it("С19: refused for another reason than another phone: no card, and this version is remembered; another version is asked anew (К1 review №7)", () => {
+    const save = (x: object) => ({ k: "estimate.save", id: "e1", base: { versionId: "v", rowVersion: 1 }, ...x }) as never;
+    expect(autoRefused(save({ auto: true }), "row_version_conflict")).toBeNull();
+    expect(autoRefused(save({}), "other")).toBeNull();
+    expect(autoRefused(save({ auto: true }), "other")).toBe(autoKey("e1", { versionId: "v", rowVersion: 1 }));
+    expect(autoKey("e1", { versionId: "v", rowVersion: 2 })).not.toBe(autoKey("e1", { versionId: "v", rowVersion: 1 }));
   });
 });

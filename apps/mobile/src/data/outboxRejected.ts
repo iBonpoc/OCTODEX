@@ -14,7 +14,7 @@ import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./o
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
 import { isUnreadOrder, laterOrderOps, type PoOp } from "./purchaseOrderVersion";
-import type { ExpenseEdit, PurchaseOrder } from "./types";
+import type { EstimateBase, ExpenseEdit, PurchaseOrder } from "./types";
 import { clientEditOf, type RejectedClientEdit } from "./rejectedClientEdit";
 import { formOf, mergeForm, type RejectedForm } from "./rejectedForm";
 
@@ -242,7 +242,8 @@ const CO_REJ_TITLE = {
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
  */
 export function rejectedOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
-  // #5461: the app counted a draft again by itself and another phone was first — nothing of the person's is lost, nothing to say
+  // #5461: the app's own save — nobody pressed, nothing of a person's is lost: no card. Another phone was first (row_version_conflict) — what it
+  // saved comes and is counted anew; any other refusal is remembered for this version of the estimate (`autoRefused`), never tried in a circle
   if (item.op.k === "estimate.save" && item.op.auto) return null;
   const card = cardOf(item, error, now, who, hint);
   const form = card && formOf(item.op);
@@ -474,6 +475,11 @@ export function parseRejected(raw: string | null): RejectedOp[] {
     return [];
   }
 }
+
+/** #5461: the app's own save refused for another reason than «another phone was first»: this version of this estimate is not counted by itself again */
+export const autoRefused = (op: Op, hint: unknown): string | null =>
+  op.k === "estimate.save" && op.auto && hint !== "row_version_conflict" ? autoKey(op.id, op.base) : null;
+export const autoKey = (id: string, base: EstimateBase | undefined): string => `${id}|${base ? `${base.versionId}|${base.rowVersion}` : ""}`;
 
 /**
  * A module's settings refused as «changed by someone else first» (row_version_conflict): this write and every later

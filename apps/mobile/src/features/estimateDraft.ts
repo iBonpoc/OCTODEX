@@ -206,6 +206,8 @@ const tellWritten = () => [...written].forEach((f) => void f());
 export const readDrafts = (key: string, s: Pick<Kv, "getItem"> = AsyncStorage as never): Promise<EstimateDraft[]> =>
   s.getItem(key).then((raw) => (raw ? cleanDrafts(JSON.parse(raw)) : [])).catch(() => []);
 let waiting: (() => Promise<unknown>)[] = [];
+/** #5461: an editor is on this phone's screen or under it — an untouched one keeps no draft, and its «Готово» is checked against the version it opened on */
+export const isEditorOpen = () => openEditors > 0;
 /** an estimate editor is open (it owns the drafts list until it closes) */
 export function markEditorOpen(): () => void {
   openEditors += 1;

@@ -54,6 +54,7 @@ vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: ()
 vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
 
 import { render, settle, type Root } from "./support/miniReact";
+import { PermanentError } from "../src/cloud/ops";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { DB, EstimateDoc } from "../src/data/types";
@@ -199,6 +200,33 @@ describe("unit:estimateSaveFromStatusStore — #5461 the app's own save of a dra
   it("…a person's save keeps its card", async () => {
     expect(await refused()).toHaveLength(1);
   });
+  it("not a draft any more: the app's own save writes nothing, a person's goes (К1 review №5)", async () => {
+    const base = company();
+    const e0 = base.estimates.find((e) => e.doc)!;
+    const r = await signedIn({ estimates: base.estimates.map((e) => (e.id === e0.id ? { ...e, status: "sent" as const } : e)) });
+    const e = valueOf(r).db.estimates.find((x) => x.id === e0.id)!;
+    const save = (x: object) => (valueOf(r).saveEstimate as (x: object) => unknown)({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: "Other", doc: e.doc!, ...x });
+    save({ auto: true });
+    await settle();
+    await tick();
+    expect(server.sends).toEqual([]);
+    expect(valueOf(r).db.estimates.find((x) => x.id === e0.id)).toMatchObject({ status: "sent", title: e.title });
+  });
+  it("refused for another reason: no card, and this version is not counted by itself again (К1 review №7)", async () => {
+    const { r, e } = await draftOf();
+    const no = () => (valueOf(r).recountRefused as (id: string) => boolean)(e.id);
+    expect(no()).toBe(false);
+    const sent = await save(r, e, true);
+    sent.d.reject(new PermanentError("not allowed", 403, "42501"));
+    await settle();
+    await tick();
+    for (let i = 0; i < 6 && !no(); i++) {
+      server.sends.slice(1).forEach((x) => x.d.reject(new PermanentError("not allowed", 403, "42501")));
+      await tick();
+    }
+    expect(no()).toBe(true);
+    expect(valueOf(r).rejectedOps).toEqual([]);
+  }, 20000);
   it("nothing runs by itself on the cache alone: `serverRead` only after the server's company was read", async () => {
     Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));

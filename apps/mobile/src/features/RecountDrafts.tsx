@@ -4,14 +4,15 @@
  * toast only when the total changed.
  */
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "expo-router";
+import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useAuth } from "@/cloud/auth";
 import { flushAllWriters } from "@/data/persist";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { recountDrafts } from "@/modules/registry";
 import { useToast } from "@/ui/overlays";
-import { draftsKey, onDraftsWritten, readDrafts } from "./estimateDraft";
+import { draftsKey, isEditorOpen, onDraftsWritten, readDrafts } from "./estimateDraft";
+import { isRecountHeld, onRecountFree } from "./recountHold";
 import { editedEstimates, mayRecount, recountHere, recountSaid } from "./recountRule";
 
 /** the arrival's own writes are rendered by then (a store a render old would put an old document back) */
@@ -24,10 +25,15 @@ export function RecountDrafts() {
   const toast = useToast();
   const path = usePathname();
   const key = draftsKey(store.mode === "cloud", auth.company?.companyId, auth.userId);
-  const may = mayRecount(store) && recountHere(path);
-  // an editor has closed: its edits are saved or left — asked again
+  const { send } = useGlobalSearchParams<{ send?: string }>();
+  const may = mayRecount(store) && recountHere(path, send);
+  // an editor has closed (its edits are saved or left), a sending or a signing is over — asked again
   const [closed, setClosed] = useState(0);
-  useEffect(() => onDraftsWritten(() => setClosed((n) => n + 1)), []);
+  useEffect(() => {
+    const again = () => setClosed((n) => n + 1);
+    const offs = [onDraftsWritten(again), onRecountFree(again)];
+    return () => offs.forEach((f) => f());
+  }, []);
   const latest = useRef({ store, toast, t, money, moneyWhole });
   latest.current = { store, toast, t, money, moneyWhole };
   useEffect(() => {
@@ -39,9 +45,9 @@ export function RecountDrafts() {
       flushAllWriters();
       void readDrafts(key).then((drafts) => {
         const x = latest.current;
-        if (!on || !mayRecount(x.store)) return;
+        if (!on || !mayRecount(x.store) || isEditorOpen() || isRecountHeld()) return;
         const edited = editedEstimates(drafts);
-        const said = recountSaid(recountDrafts(x.store, (e) => edited.has(e)), x);
+        const said = recountSaid(recountDrafts(x.store, (e) => edited.has(e) || x.store.recountRefused(e)), x);
         if (said) x.toast.show(said);
       });
     }, AFTER_ARRIVAL_MS);

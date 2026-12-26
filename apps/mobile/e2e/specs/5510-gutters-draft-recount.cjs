@@ -3,8 +3,11 @@
  * again by itself when the app is opened — no button. Every view, by testID:
  * - «Сегодня»: a toast with the sums, no «Вернуть»; what was typed by hand stays; the list, the card and the store say one sum;
  * - opened again: nothing is written, nothing is said; a changed hanger's step in the settings — counted again;
+ * - opened to be sent (`?send=1`) or in its editor — not under the person's hands: after he left; a price list changed on another phone while the editor
+ *   is open gives no «Кто-то изменил…» at «Готово», the cost typed there stays, the other lines take the new prices;
  * - with edits of the estimate waiting on this phone, for a technician and when it was sent — nothing changes.
  */
+const line = require("../estimateLine.cjs");
 const KEY = "octo.db.v5", DRAFTS = "octo.drafts.v1.demo";
 exports.moduleDemo = "on"; // the demo's measurement and its price list: the draft has a sum
 
@@ -43,8 +46,8 @@ exports.run = async (h) => {
     return e.totalCents;
   };
   /** the screen is up and what it writes is written: the document is the same, nothing is said */
-  const still = async (what, ref) => {
-    await h.go("/today");
+  const still = async (what, ref, at = "/today") => {
+    await h.go(at);
     await p.waitForFunction((k) => {
       const w = window, s = localStorage.getItem(k);
       if (w.__s5510 !== s) { w.__s5510 = s; w.__n5510 = 0; }
@@ -87,14 +90,44 @@ exports.run = async (h) => {
   // opened again: nothing is written
   await still("opened again", JSON.stringify(now.doc));
 
+  // opened to be sent: the sum stays as it was seen; left — counted again
+  let old;
+  await age((e) => (old = JSON.stringify(e.doc)));
+  await still("opened to be sent", old, `/estimate/${eid}?send=1`);
+  await still("in its editor, untouched", old, `/estimate/new?id=${eid}`);
+  await h.go("/today");
+  await p.waitForFunction(([k, i, c]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).totalCents === c, [KEY, eid, now.totalCents], { timeout: 8000 });
+
+  // the editor is open, the price list changes on another phone: nothing under his hands, «Готово» meets no other version
+  const priced = ours(await est(eid)).filter((l) => l.group === "material" && l.catalogItemId && l.id !== hand && l.unitCostCents);
+  const [mine, other] = priced;
+  await h.go(`/estimate/new?id=${eid}`);
+  await tid(`est-line-${mine.id}`).waitFor({ timeout: 8000 });
+  const far = await state();
+  for (const it of far.db.catalog) if (priced.some((l) => l.catalogItemId === it.id)) { it.costCents = (it.costCents || 0) + 500; it.priceCents = (it.priceCents || 0) + 500; }
+  await h.seedFromOtherWindow(KEY, far);
+  await tid(`est-line-${mine.id}`).click();
+  const cost = p.locator(`[data-testid="est-cost-${mine.id}"] input`).locator("visible=true").first();
+  await cost.waitFor({ timeout: 5000 });
+  h.expect(ours(await est(eid)).find((l) => l.id === other.id).unitPriceCents === other.unitPriceCents, "the editor is open: the saved estimate is as it was");
+  await cost.fill("0.05");
+  await line.save(h);
+  await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "«Готово»: no question about another version");
+  await p.waitForFunction(([k, i, l, c]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.options[0].lines.find((x) => x.id === l).unitPriceCents > c, [KEY, eid, other.id, other.unitPriceCents], { timeout: 8000 });
+  const typed = ours(await est(eid)).find((l) => l.id === mine.id);
+  h.expect(typed.unitCostCents === 5 && typed.unitPriceCents > mine.unitPriceCents, `the cost typed by hand stays, the price is the list's (${typed.unitCostCents}, ${mine.unitPriceCents} → ${typed.unitPriceCents})`);
+  const kept = await est(eid);
+
   // the owner changes the hangers' step: counted again
   const st = await state();
   const set = st.db.company.modules.gutters.settings || {};
   st.db.company.modules.gutters.settings = { ...set, rules: { ...(set.rules || {}), hangerSpacingIn: 12, hangerStepIn: {} } };
   await h.seed(KEY, st);
   await h.go("/today");
-  await p.waitForFunction(([k, i, c]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).totalCents > c, [KEY, eid, now.totalCents], { timeout: 8000 });
+  await p.waitForFunction(([k, i, c]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).totalCents > c, [KEY, eid, kept.totalCents], { timeout: 8000 });
   const stepped = (await est(eid)).doc;
+  h.expect(stepped.options[0].lines.find((l) => l.id === mine.id).unitCostCents === 5, "and the typed cost stays then too");
 
   // edits of it wait on this phone: not under the person's hands
   let ref;
