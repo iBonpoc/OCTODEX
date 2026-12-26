@@ -1,5 +1,5 @@
 /**
- * e2e 5512 — what the drawing costs a phone while nobody touches it and while the house turns (#5478; the founder 26.12: «начал греться телефон,
+ * e2e 5516 — what the drawing costs a phone while nobody touches it and while the house turns (#5478; the founder 26.12: «начал греться телефон,
  * когда я открываю 3D»). Every view. A house of eight walls with eight downspouts: at rest nothing on the page changes, on the plan and in 3D; a finger's
  * steps — five between two frames, as an iPhone sends them — are one picture; while it turns the paths are fewer, let go — each part is its own again;
  * the plan is not painted under the house.
@@ -18,13 +18,13 @@ exports.run = async (h) => {
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const g = (st.db.moduleData = st.db.moduleData || {}).gutters || { measurements: [], elements: [] };
   const at = [[0, 0], [40, 0], [40, 6], [46, 6], [46, 26], [20, 26], [20, 30], [0, 30]].map(([x, y]) => [x * 12, y * 12]);
-  g.measurements = [...g.measurements, { id: "e2e5512", label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+  g.measurements = [...g.measurements, { id: "e2e5516", label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
   g.elements = [...g.elements, ...at.flatMap((a, i) => [
-    { id: `r${i}`, measurementId: "e2e5512", kind: "run", geom: { a, b: at[(i + 1) % 8] }, attrs: { story: 1 + (i % 2) }, confidence: "drawn" },
-    { id: `d${i}`, measurementId: "e2e5512", kind: "downspout", geom: { runId: `r${i}`, atIn: 12 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "none" } }, confidence: "drawn" }])];
+    { id: `r${i}`, measurementId: "e2e5516", kind: "run", geom: { a, b: at[(i + 1) % 8] }, attrs: { story: 1 + (i % 2) }, confidence: "drawn" },
+    { id: `d${i}`, measurementId: "e2e5516", kind: "downspout", geom: { runId: `r${i}`, atIn: 12 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "none" } }, confidence: "drawn" }])];
   st.db.moduleData.gutters = g;
   await h.seed(KEY, st);
-  await h.go("/module/gutters/draw?m=e2e5512");
+  await h.go("/module/gutters/draw?m=e2e5516");
   await tid("draw-3d-toggle").first().waitFor({ timeout: 10000 });
   await settle(p);
 
