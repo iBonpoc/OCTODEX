@@ -10,7 +10,8 @@ import { jobProfit } from "@/features/job/jobProfit";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { changeOrderFromRow } from "@/cloud/repo";
-import "@/modules/gutters";
+import gutters from "@/modules/gutters/module";
+import { moduleDef, registerModule } from "@/modules/registry";
 import { testPriceCents } from "@/modules/gutters/prices";
 import { toChangeOrderLine } from "@/features/changeOrder/changeOrderSheetRule";
 import { costWords, fromWords, missingWords, partWords, profitTitle, profitWords, ruleWords } from "@/features/job/profitWords";
@@ -19,6 +20,7 @@ import { changeOrderCount } from "@/data/changeOrders";
 import type { ChangeOrder, ChangeOrderLine, DB, EstimateDoc, Expense, ExpenseCategory } from "@/data/types";
 import { tFor } from "@/i18n/translate";
 
+if (!moduleDef("gutters")) registerModule(gutters);
 const TAX: TaxSettings = { enabled: true, rateBps: 1025, groups: { service: true, labor: true, material: true } };
 const L = (id: string, group: CustomLine["group"], price: number, cost: number | undefined, over: Partial<CustomLine> = {}): CustomLine => ({ id, name: id, group, quantity: "1", unit: "ea", unitPriceCents: price, ...(cost === undefined ? {} : { unitCostCents: cost }), ...over });
 /** $10,000: materials $4,000, labor $1,500, a permit $500 of our money */
