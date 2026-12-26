@@ -32,7 +32,7 @@ exports.run = async (h) => {
 
   // a second row; the first folds when the second opens, what is typed stays
   await require("../estimateLine.cjs").press(h, "new");
-  await waitCount('[data-testid^="est-name-"]', 1, "one open row: one name field");
+  await waitCount('[data-testid^="est-name-"]:not([data-testid$="-label"]):not([data-testid$="-frame"])', 1, "one open row: one name field");
   const folded = await rows().first().innerText();
   h.expect(/Gutter/.test(folded) && /\$30\.00/.test(folded), `the first row folded: «Кратко» — its name and sum (${folded.replace(/\n/g, " ")})`);
 
@@ -41,7 +41,7 @@ exports.run = async (h) => {
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("abc");
   await vis('[data-testid^="field-est-qty-"][data-testid$="-error"], [data-testid^="est-qty-"][data-testid$="-error"]').first().waitFor({ timeout: 3000 });
   await rows().first().click();
-  await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-name-"]').length === 1, null, { timeout: 3000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-name-"]:not([data-testid$="-label"]):not([data-testid$="-frame"])').length === 1, null, { timeout: 3000 });
   h.expect((await vis('[data-testid^="est-name-"]').first().locator("textarea").inputValue()) === "Hanger", "still the second row that is open (the first did not open over an error)");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("2");
 

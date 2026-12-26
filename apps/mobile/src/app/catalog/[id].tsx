@@ -202,7 +202,7 @@ export default function CatalogItemScreen() {
             <SelectField<CatalogKind>
               testID="catalog-kind"
               label={t("cat.kindLabel")}
-              labelAbove
+              labelOnBorder
               value={it.kind}
               items={KINDS.map((k) => ({ key: k, label: t(kindLabel(k)) }))}
               onChange={(k) => {
@@ -215,7 +215,7 @@ export default function CatalogItemScreen() {
           <SelectField<string>
             testID="catalog-unit"
             label={t("cat.unitLabel")}
-            labelAbove
+            labelOnBorder
             value={ownUnit ? OWN : it.unit}
             items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn"), own: true }]}
             onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
@@ -243,12 +243,12 @@ export default function CatalogItemScreen() {
               {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
               {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
               <ReadOnly value={locked || outerRo}>
-                <MoneyField cents={it.priceCents} onBad={onBad("price")} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
+                <MoneyField zeroEmpty={!found} cents={it.priceCents} onBad={onBad("price")} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
               </ReadOnly>
             </View>
             {it.kind === "material" || noCosts ? null : (
               <View testID="catalog-cost">
-                <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => set({ costCents: c || undefined })} label={t("cat.costOwn")} float />
+                <MoneyField zeroEmpty={!found} cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => set({ costCents: c || undefined })} label={t("cat.costOwn")} float />
               </View>
             )}
           </FieldRow>
@@ -271,7 +271,7 @@ export default function CatalogItemScreen() {
               <SelectField<string>
                 testID="catalog-supplier"
                 label={t("cat.supplier")}
-                labelAbove
+                labelOnBorder
                 value={sup?.id}
                 items={sup ? [{ key: sup.id, label: sup.active ? sup.name : t("sup.inArchive", { name: sup.name }) }] : []}
                 onChange={() => {}}
@@ -297,7 +297,7 @@ export default function CatalogItemScreen() {
           {/* #5146 А6: two fields in a row at most — the labels are whole */}
           <FieldRow testID="catalog-buy">
             <View testID="catalog-cost">
-              <MoneyField cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} wordsBelow onChange={(c) => { resetPrice(); set({ costCents: c }); }} label={t("cat.costBuy")} float />
+              <MoneyField zeroEmpty={!found} cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} wordsBelow onChange={(c) => { resetPrice(); set({ costCents: c }); }} label={t("cat.costBuy")} float />
             </View>
             <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad("vendorTax")} place={form.field("vendorTax")} maxBps={10000} wordsBelow onChange={(b) => { resetPrice(); set({ vendorTaxBps: b }); }} label={t("cat.vendorTax")} float />
           </FieldRow>
@@ -336,7 +336,7 @@ export default function CatalogItemScreen() {
               />
             </View>
             <View testID="catalog-price">
-              <MoneyField
+              <MoneyField zeroEmpty={!found}
                 cents={typedPrice ?? price}
                 onBad={onBad("price")}
                 place={form.field("price")}

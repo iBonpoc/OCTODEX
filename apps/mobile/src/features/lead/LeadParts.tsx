@@ -343,7 +343,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       <View testID="lead-when">
         <SelectField<Timeframe | "any">
           label={t("lead.when")}
-          labelAbove
+          labelOnBorder
           value={d.timeframe ?? "any"}
           onChange={(v) => set({ timeframe: v === "any" ? undefined : v })}
           items={[{ key: "any", label: t("lead.any") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
@@ -396,7 +396,7 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
-      <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} testID="lead-cost-field" />
+      <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} label={t("ue.depositUsd")} float testID="lead-cost-field" />
       <Button label={t("ue.save")} icon="check" full onPress={save} testID="lead-cost-save" />
     </Sheet>
   );

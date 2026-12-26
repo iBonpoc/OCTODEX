@@ -35,7 +35,7 @@ export function ColorField<K extends string>({
   onChange,
   placeholder,
   error,
-  labelAbove,
+  labelOnBorder,
   field,
   testID,
 }: {
@@ -47,9 +47,9 @@ export function ColorField<K extends string>({
   onChange: (k: K) => void;
   placeholder?: string;
   error?: string;
-  labelAbove?: boolean;
+  labelOnBorder?: boolean;
   testID?: string;
 }) {
   const items = colorItems(colors);
-  return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelAbove={labelAbove} field={field} testID={testID} />;
+  return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelOnBorder={labelOnBorder} field={field} testID={testID} />;
 }

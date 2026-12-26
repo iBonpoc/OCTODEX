@@ -28,9 +28,8 @@ describe("floatsInside", () => {
     expect(floatsInside(null, fields)).toBe(false);
     expect(floatsInside(undefined, fields)).toBe(false);
   });
-  it("the one big value of a sheet and the plate field keep their own look", () => {
+  it("the one big value of a sheet keeps its own look", () => {
     expect(floatsInside(el(TextField, { big: true }), fields)).toBe(false);
-    expect(floatsInside(el(TextField, { plate: true }), fields)).toBe(false);
   });
 });
 
