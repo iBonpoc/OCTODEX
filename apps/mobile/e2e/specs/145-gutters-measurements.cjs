@@ -69,7 +69,7 @@ exports.run = async (h) => {
   // a new canvas: a second measurement of its own
   await openCanvas();
   h.expect((await runs()) === 0, "a new canvas is empty");
-  await drawRun(0.3);
+  await drawRun(0.24);
   await drawRun(0.6);
   await waitFor(async () => (await runs()) === 2, "two runs");
   await savedOnce(p); // saved into the phone (no cloud mark any more, #1274)

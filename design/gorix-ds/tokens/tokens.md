@@ -62,6 +62,9 @@
 | `c.status.neutral.text` | `#3E4147` | `#B9BCC4` |
 | `c.status.neutral.on` | `#17181B` | `#EEEFF1` |
 | `c.drawing.node` | `#111215` | `#F4F5F7` |
+| `c.drawing.photoAim.mark` | `#FF0000` | `#FF0000` |
+| `c.drawing.photoAim.edge` | `#FFFFFF` | `#FFFFFF` |
+| `c.drawing.photoAim.shade` | `#000000` | `#000000` |
 | `c.drawing.story.0` | `#0B6290` | `#7FD4FF` |
 | `c.drawing.story.1` | `#A81E6C` | `#FF90C6` |
 | `c.drawing.story.2` | `#5B3FD6` | `#C0A2FE` |

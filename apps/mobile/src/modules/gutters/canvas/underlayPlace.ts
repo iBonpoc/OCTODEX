@@ -1,5 +1,5 @@
 /**
- * «Чертёж по фото» — where the plan lies on the screen (spec 83 §5.1 п.4, #3557 83-1б-2). Pure; the worklet of the layer calls the same.
+ * «Обвести по фото» — where the plan lies on the screen (spec 83 §5.1 п.4, #3557 83-1б-2). Pure; the worklet of the layer calls the same.
  *
  * The photo is drawn stretched into a square box of `UNDERLAY_BOX` layout px, so its corners (kept 0..1 of the photo) are `corner × BOX`.
  * A homography is fixed by its four corner pairs, so the stretch changes nothing: straightening the stretched photo gives the same sheet
@@ -13,10 +13,12 @@ import { calibrate, straighten, type H, type Paper, type Pt } from "./underlay";
 
 export const UNDERLAY_BOX = 1000;
 
-/** how pale the plan is when the person has not set it: the theme's default (DS §19а — by the contrast of the drawing's colours over it) */
-export function underlayOpacityOf(opacity: number | undefined, dark: boolean): number {
-  "worklet";
+/** how pale the plan is when the person has not set it: the theme's default (DS §19а — by the contrast of the drawing's colours over it); a photo or a
+ *  screenshot of a house (`shot`, #3557) — brighter: its roof has to be seen to be traced, the gutters over it have an edge */
+export function underlayOpacityOf(u: { opacity?: number; shot?: unknown }, dark: boolean): number {
+  const { opacity } = u;
   if (typeof opacity === "number" && opacity >= 0 && opacity <= 1) return opacity;
+  if (u.shot === true) return dark ? drawing.underlayShotDark : drawing.underlayShot;
   return dark ? drawing.underlayOpacityDark : drawing.underlayOpacity;
 }
 

@@ -47,7 +47,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
-  await stroke([b.x + b.width * 0.15, b.y + b.height * 0.3], [b.x + b.width * 0.8, b.y + b.height * 0.3]);
+  await stroke([b.x + b.width * 0.15, b.y + b.height * 0.24], [b.x + b.width * 0.8, b.y + b.height * 0.24]);
   await tid("draw-north").waitFor({ timeout: 5000 });
   h.expect((await btn().getAttribute("aria-label")) === "Повернуть чертёж", `the name is the action (${await btn().getAttribute("aria-label")})`);
   await valueIs("Сверху: север");

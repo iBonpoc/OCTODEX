@@ -1,10 +1,10 @@
 /**
- * e2e 3557 — «Слои → Чертёж»: the plan under the drawing (#3557, 83-1б-2, DS §19а; spec 83 §5.4, §8 №2). Every view.
- * - a measurement that has an underlay (put into the phone's data with its photo): «⋯» → «Слои» has the group «Чертёж»
- *   (a measurement with none — no group); the plan is on the canvas (`draw-plan`, a perspective matrix, the theme's pale default);
- * - «Показать план» off: the layer is gone, the underlay stays; on: it is back;
- * - «Яркость плана» + : 20 % → the measurement's underlay.opacity 0.2 (its own op), the layer's opacity follows;
- * - «Убрать план»: the underlay AND its photo go in one step, the toast «План убран» with «Вернуть»; «Вернуть» puts both back.
+ * e2e 3557 — the photo under the drawing: seen or hidden, how strong, taken off (#3557, DS §19а; spec 83 §5.4, §8 №2). Every view.
+ * - a measurement with an underlay (put into the phone's data with its photo): the photo is on the canvas (`draw-plan`, a perspective matrix,
+ *   the pale default of a sheet put before); a measurement with none — no «Показать фото», no «Прозрачность фото»;
+ * - «⋯» → «Слои…» → «Показать фото» off: the layer is gone, the underlay stays; on: it is back;
+ * - «⋯» → «Прозрачность фото»: 0–100 % over the canvas, which stays seen; the layer follows, the measurement keeps the value on the lift;
+ * - «⋯» → «Убрать фото»: the underlay AND its photo go in one step; «Вернуть» puts both back.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { skipLength, savedOnce, enableGutters } = require("../gutters.cjs");
@@ -52,13 +52,13 @@ exports.run = async (h) => {
   await waitFor(() => !!new URL(p.url()).searchParams.get("m"), "saved: the address names the measurement");
   const mid = new URL(p.url()).searchParams.get("m");
 
-  // no plan: no group
+  // no photo: no row of it
   await openLayers();
-  h.expect((await p.getByTestId("draw-plan-layers").count()) === 0, "no underlay — no group «Чертёж»");
+  h.expect((await p.getByTestId("draw-plan-show").count()) === 0, "no photo — nothing to show");
   await h.shot("before");
   await closeLayers();
 
-  // an underlay with its photo, put into the phone's data (the screens that make one come in 83-1б-2 B and C)
+  // an underlay with its photo, put into the phone's data
   await waitFor(async () => !!(await row(mid)), "the measurement is in the phone's copy");
   const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const mrow = raw.db.moduleData.gutters.measurements.find((x) => x.id === mid);
@@ -83,49 +83,64 @@ exports.run = async (h) => {
   await h.shot("plan");
 
   await openLayers();
-  await tid("draw-plan-layers").waitFor({ timeout: 4000 });
+  await tid("draw-plan-show").waitFor({ timeout: 4000 });
   await h.shot("layers");
-  // «Показать план» off / on
+  // «Показать фото» off / on
   await tid("draw-plan-show").getByRole("switch").click();
-  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С2: «Показать план» off — the layer is gone");
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С2: «Показать фото» off — the layer is gone");
   h.expect(!!(await row(mid))?.underlay, "С2: the underlay stays in the measurement");
   await tid("draw-plan-show").getByRole("switch").click();
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С2: on — it is back");
 
-  // the brightness: a step of 5 % from the theme's default (15 or 25) — its own op, kept in the measurement
-  const plus = tid("draw-plan-opacity").getByRole("button").last();
-  await plus.click();
-  await waitFor(async () => { const o = (await row(mid))?.underlay?.opacity; return typeof o === "number" && o >= 0.19 && o <= 0.31; }, "С3: «Яркость плана» + — underlay.opacity is written");
-  const o1 = (await row(mid)).underlay.opacity;
-  await waitFor(async () => Math.abs(Number((await style()).o) - o1) < 0.01, "С3: the layer's opacity follows");
+  await closeLayers();
+
+  // the transparency: the slider over the canvas; the value is the measurement's
+  const menu = async (name) => { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name, exact: true }).click(); };
+  await menu("Прозрачность фото");
+  await tid("draw-photo-dim").waitFor({ timeout: 5000 });
+  const said = async () => Number((await tid("draw-photo-dim-value").innerText()).replace(/\D/g, ""));
+  h.expect([85, 75].includes(await said()), "С3: it opens on the value there is: " + (await said()));
+  const drag = async (to) => {
+    const s = await tid("draw-photo-dim-slider").boundingBox();
+    const at = Math.min(s.x + s.width - 8, Math.max(s.x + 8, s.x + (s.width * (await said())) / 100)), sy = s.y + s.height / 2;
+    await p.mouse.move(at, sy);
+    await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(at + ((s.x + s.width * to - at) * i) / 10, sy);
+    await p.mouse.up();
+  };
+  await drag(1.2);
+  await waitFor(async () => (await said()) === 100 && Number((await style()).o) < 0.01 && (await row(mid)).underlay.opacity === 0, "С3: to the end — 100 %: the photo is not seen, kept as 0");
+  await drag(-0.2);
+  await waitFor(async () => (await said()) === 0 && Number((await style()).o) > 0.99 && (await row(mid)).underlay.opacity === 1, "С3: the other end — 0 %: the photo as it is");
+  await h.shot("dim-0");
+  await drag(0.3);
+  await waitFor(async () => { const o = (await row(mid)).underlay.opacity; return Math.abs(o - 0.7) < 0.06 && Math.abs(Number((await style()).o) - o) < 0.01 && Math.abs(await said() - (1 - o) * 100) < 1; }, "С3: a part — the layer, the word and the measurement say the same");
   h.expect((await row(mid)).underlay.photoId === PLAN, "С3: the rest of the underlay is as it was");
+  await tid("draw-photo-dim-close").getByRole("button").click();
+  await waitFor(async () => (await p.getByTestId("draw-photo-dim").count()) === 0, "С3: closed");
 
-  // «Убрать план»: the underlay and its photo together; «Вернуть» both back
-  await tid("draw-plan-remove").click();
+  // «Убрать фото»: the underlay and its photo together; «Вернуть» both back
+  await menu("Убрать фото");
   await waitFor(async () => !(await row(mid))?.underlay && !(await planFile()), "С4: the underlay and its photo are gone together");
-  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С4: no plan on the canvas");
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С4: no photo on the canvas");
   await h.shot("removed");
-  await pressUndo(p, "План убран");
+  await pressUndo(p, "Фото убрано");
   await waitFor(async () => !!(await row(mid))?.underlay && !!(await planFile()), "С4: «Вернуть» — both are back");
-  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С4: the plan is on the canvas again");
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "С4: the photo is on the canvas again");
 
-  // a plan over 4 KB (keys of a newer version kept as they came): a step of the brightness is NOT saved and says why — the way out is in the banner
-  // (rule 33), and the group's own «Убрать план» row is not shown beside it; the banner's action removes the plan and the group goes
-  await waitFor(async () => !!(await row(mid))?.underlay, "the plan is back for the big one");
+  // an underlay over 4 KB (keys of a newer version kept as they came): the value is NOT saved and it is said why; the photo can be taken off
   const raw3 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   raw3.db.moduleData.gutters.measurements.find((x) => x.id === mid).underlay.more = "x".repeat(5000);
   await h.seed(KEY, raw3);
   await h.go(`/module/gutters/draw?m=${mid}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await openLayers();
-  h.expect((await p.getByTestId("draw-plan-toobig").count()) === 0, "С5: no banner before a step");
+  await menu("Прозрачность фото");
   const before = (await row(mid)).underlay.opacity;
-  await tid("draw-plan-opacity").getByRole("button").last().click();
-  await tid("draw-plan-toobig").waitFor({ timeout: 5000 });
-  h.expect((await row(mid)).underlay.opacity === before, "С5: the step is not saved");
-  h.expect((await p.getByTestId("draw-plan-remove").count()) === 0, "С5: no second «Убрать план» beside the banner's");
+  await drag(0.9);
+  await p.getByText("Фото слишком большое", { exact: false }).locator("visible=true").first().waitFor({ timeout: 5000 });
+  h.expect((await row(mid)).underlay.opacity === before, "С5: the value is not saved");
+  await waitFor(async () => Math.abs((await said()) - (1 - before) * 100) < 1, "С5: and the slider is back at the kept one");
   await h.shot("toobig");
-  await tid("draw-plan-toobig").getByRole("button").click();
-  await waitFor(async () => !(await row(mid))?.underlay, "С5: the banner's action removes the plan");
-  await waitFor(async () => (await p.getByTestId("draw-plan-layers").count()) === 0, "С5: the group and the banner are gone");
+  await menu("Убрать фото");
+  await waitFor(async () => !(await row(mid))?.underlay, "С5: the photo can be taken off");
 };

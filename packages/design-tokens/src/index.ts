@@ -571,7 +571,8 @@ export interface ThemeColors {
   status: Record<StatusName, { fill: string; text: string; on: string }>;
   /** the drawing canvas only (founder О3, 07.11.2026 — the one exception to «colour only for status»): a node, and the
    *  storeys 1..4 of a drawn line, always with the label «эт N»; ≥ 3:1 to the canvas (bg) in both themes */
-  drawing: { node: string; story: readonly [string, string, string, string]; part: PartColors };
+  drawing: { node: string; /** the aim of a point put on a photo (#3557, founder 25.12.2026: «кружок ярко красный очень ярко»), the same in both themes: the mark, its light edge and
+   *  the dark one round it — over any photo one of the three is ≥ 3:1 */ photoAim: { mark: string; edge: string; shade: string }; story: readonly [string, string, string, string]; part: PartColors };
   /** a module's tape measure only: `value` — the number or fraction right under the tape's centre, red and bold (founder 01.12.2026,
    *  #3319: «не красная полосочка… значения просто краснели и становились жирными»; the 5th exception of rule 2) = `status.bad.text`
    *  of the theme, ≥ 4.5:1 to the tape; no red line on the tape (was `needle`, 23.11, #2412). The yellow pill under the tape
@@ -658,7 +659,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#5E3E40", text: "#FF817A", on: "#FF9A95" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
-    drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
+    drawing: { node: "#F4F5F7", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
     tape: { value: "#FF817A" },
   },
   light: {
@@ -709,7 +710,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
-    drawing: { node: "#111215", story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
+    drawing: { node: "#111215", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
     tape: { value: "#B10011" },
   },
 };
@@ -850,14 +851,14 @@ export const print = {
  *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick;
  *  in 3D (#5149) what stands behind the house is seen through it in its own colour by a thin fine dash (`behindW`, `behindDash` / `behindGap`);
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
- *  «Чертёж по фото» (#3557, spec 83 §5.4, DS §19а): a handle of a sheet's corner or a scale point — the canvas's handle ring (`labelGap`
- *  thick, `drawing.node`, `radius.chip`), `handle` across (the touch zone is `size.hitMin`); over a photo every mark (the ring, the sheet's
- *  frame, the scale line, the loupe's cross) has an `edgeW` edge of the theme's `bg` outside — one of the two is ≥ 3:1 over ANY photo
- *  (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo `loupeZoom` times larger, `loupeGap` beyond the finger's
- *  44 zone, a cross `loupeCross`; the plan under the drawing — `underlayOpacity` (light) / `underlayOpacityDark` by default: the most that
- *  keeps every drawing colour ≥ 3:1 over the plan's white paper AND its black ink; the person sets it in «Слои → Чертёж» from
- *  `underlayOpacityMin` to `underlayOpacityMax` by `underlayOpacityStep` */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, handle: 24, edgeW: 1.5, loupe: 96, loupeZoom: 3, loupeGap: 24, loupeCross: 20, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayOpacityMin: 0.1, underlayOpacityMax: 0.5, underlayOpacityStep: 0.05 } as const;
+ *  «Обвести по фото» (#3557, DS §19а): the photo's ruler — a thin straight line `rulerW`; a point put on the photo — an aim: a ring `aim`
+ *  across with four ticks `aimTick`, `aimW` thick, a dot `aimDot` across right on the point, all `drawing.photoAim.mark` with a light edge and a
+ *  dark one round it, `aimEdgeW` each; over a photo every other mark has an `edgeW` edge of the theme's `bg`
+ *  outside — one of the two is ≥ 3:1 over ANY photo (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo
+ *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone. How strong the photo is by default: `underlayShot` /
+ *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
+ *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
  *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.
  *  The colours of `drawing` stand out from every shade of them by 3 : 1, a wall — from the ground (tested by the module) */

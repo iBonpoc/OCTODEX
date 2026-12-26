@@ -30,8 +30,8 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-north").count()) === 0, "an empty canvas: nothing to turn, no compass");
   const b = await p.getByTestId("draw-surface").boundingBox();
-  // an L: a long gutter across the top, a short one down
-  const A = [b.x + b.width * 0.12, b.y + b.height * 0.3], B = [b.x + b.width * 0.85, b.y + b.height * 0.3], C = [b.x + b.width * 0.85, b.y + b.height * 0.5];
+  // an L: a long gutter across the top, a short one down; above «Обвести по фото» of the empty canvas (#3557): a press on a button draws no line
+  const A = [b.x + b.width * 0.12, b.y + b.height * 0.24], B = [b.x + b.width * 0.85, b.y + b.height * 0.24], C = [b.x + b.width * 0.85, b.y + b.height * 0.5];
   await stroke(A, B);
   await stroke(B, C);
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.75);

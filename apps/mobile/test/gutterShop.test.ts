@@ -288,3 +288,21 @@ describe("#1973: the downspout schedule takes the engine's default elbows", () =
     expect(words({ shape: "rect", dsStyle: "plain" })).toContain("Bent on site × 3");
   });
 });
+
+describe("#3557: a gutter read off a photo on the shop's sheets", () => {
+  const near = { ...REF, runs: REF.runs.map((r) => (r.id === "a" ? { ...r, byPhoto: true as const } : r)) } as Drawing;
+  const words = (d: Drawing) => { const s = shopSheets(d, ctxOf(d)); return { sched: s.drawings.slice(1).flatMap((x) => text(x.svg())).join("|"), order: s.order.flatMap((x) => text(x.svg())).join("|"), problems: [...s.problems, ...s.orderProblems] }; };
+  it("the run's subtotal, the total, the material feet and the supplier's order say «≈», with one line under each table; the other run is exact", () => {
+    const w = words(near);
+    expect(w.sched).toContain("≈\u00a0146'-7\"");
+    expect(w.sched).toContain("≈\u00a0251'-4\"");
+    expect(w.sched).toMatch(/(^|\|)104'-9"/);
+    for (const x of [w.sched, w.order]) expect(x).toContain("LENGTHS MEASURED FROM A PHOTO, APPROXIMATE");
+    expect(w.order).toContain("≈");
+    expect(w.problems).toEqual([]);
+  });
+  it("a measured job says nothing of it", () => {
+    const w = words(REF);
+    expect(w.sched + w.order).not.toMatch(/≈|PHOTO/);
+  });
+});

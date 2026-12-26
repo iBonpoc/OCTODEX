@@ -22,7 +22,7 @@ import { inputRoom, keyboardEvents } from "./inputRoom";
  * next sheet opens THEN, never while this one leaves (#743: on iPhone a sheet opened under a leaving Modal never shows, its invisible
  * layer takes every touch).
  */
-export function InputWindow({ visible, onClose, onExited, children, scroll = true, testID = "input-window" }: { visible: boolean; onClose: () => void; onExited?: () => void; children: ReactNode; scroll?: boolean; testID?: string }) {
+export function InputWindow({ visible, onClose, onExited, children, scroll = true, testID = "input-window", over, under, onBottom }: { visible: boolean; onClose: () => void; onExited?: () => void; children: ReactNode; scroll?: boolean; testID?: string; /** #3557: it asks about what lies under it — at the top on every width, nothing dimmed (`Scrim clear`) */ over?: boolean; /** #3557: what of it can be touched — over the scrim, under the window, in the screen's own points */ under?: ReactNode; /** where it ends on the screen, px */ onBottom?: (y: number) => void }) {
   const { wide } = useDevice();
   const reduce = useReducedMotion();
   const fadeIn = useReducedFadeIn(visible);
@@ -52,13 +52,13 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
   useEffect(() => {
     const closing = was.current && !visible;
     was.current = visible;
-    if (!closing || wide) return;
+    if (!closing || (wide && !over)) return;
     pending.current = true;
     const id = setTimeout(gone, Platform.OS === "ios" ? motion.durSlow + motion.durFast : motion.durFast);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, wide]);
-  if (wide) return <Sheet visible={visible} onClose={onClose} onExited={onExited}>{children}</Sheet>;
+  if (wide && !over) return <Sheet visible={visible} onClose={onClose} onExited={onExited}>{children}</Sheet>;
   const side = Math.max(insets.left, insets.right, space[4]);
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} onDismiss={gone} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
@@ -66,13 +66,15 @@ export function InputWindow({ visible, onClose, onExited, children, scroll = tru
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-start", paddingTop: insets.top + space[6] }}>
           {/* reduced motion: the window dissolves in and goes at once — a layer on its way out would take the next stroke (§14.4) */}
           <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={[StyleSheet.absoluteFill, fadeIn]}>
-            <Scrim onPress={onClose} />
+            <Scrim onPress={onClose} clear={over} />
           </Animated.View>
+          {under ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{under}</View> : null}
           <Animated.View
             entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
             exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
             style={[{ width: Math.min(component.modalW + space[8] * 2, winW - side * 2), maxWidth: "100%" }, fadeIn]}
             accessibilityViewIsModal
+            onLayout={onBottom ? (e) => onBottom(Math.round(e.nativeEvent.layout.y + e.nativeEvent.layout.height)) : undefined}
           >
             <Glass strong testID={testID} style={{ borderRadius: NEST_OUTERS.inputWindow.r, padding: NEST_OUTERS.inputWindow.pad, maxHeight: inputRoom(winH, insets.top, kb) }}>
               {/* DS §6.1а (#4045 п.46–49а): the fields, the fraction keys and the tape inside round by the window — 24 − 16 = 8 */}

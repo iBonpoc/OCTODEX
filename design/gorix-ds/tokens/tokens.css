@@ -486,6 +486,9 @@
   --c-status-neutral-text: #3E4147;
   --c-status-neutral-on: #17181B;
   --c-drawing-node: #111215;
+  --c-drawing-photo-aim-mark: #FF0000;
+  --c-drawing-photo-aim-edge: #FFFFFF;
+  --c-drawing-photo-aim-shade: #000000;
   --c-drawing-story-0: #0B6290;
   --c-drawing-story-1: #A81E6C;
   --c-drawing-story-2: #5B3FD6;
@@ -555,6 +558,9 @@
     --c-status-neutral-text: #B9BCC4;
     --c-status-neutral-on: #EEEFF1;
     --c-drawing-node: #F4F5F7;
+    --c-drawing-photo-aim-mark: #FF0000;
+    --c-drawing-photo-aim-edge: #FFFFFF;
+    --c-drawing-photo-aim-shade: #000000;
     --c-drawing-story-0: #7FD4FF;
     --c-drawing-story-1: #FF90C6;
     --c-drawing-story-2: #C0A2FE;
@@ -624,6 +630,9 @@
   --c-status-neutral-text: #B9BCC4;
   --c-status-neutral-on: #EEEFF1;
   --c-drawing-node: #F4F5F7;
+  --c-drawing-photo-aim-mark: #FF0000;
+  --c-drawing-photo-aim-edge: #FFFFFF;
+  --c-drawing-photo-aim-shade: #000000;
   --c-drawing-story-0: #7FD4FF;
   --c-drawing-story-1: #FF90C6;
   --c-drawing-story-2: #C0A2FE;

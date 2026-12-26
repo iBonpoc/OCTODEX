@@ -6,9 +6,11 @@
  */
 import type { PartQty } from "@octo/estimating-engine";
 import { partName } from "../../prices";
+import { ABOUT } from "../../canvas/format";
+import { aboutOf } from "../../photoParts";
 import { extInOf } from "../spec";
 import { B, R, TBT, header, sheetFrame } from "./frame";
-import { SW, attrWord, hangerStepText, dsSizeText, lenText, sw, type ShopCtx, type Tr } from "./job";
+import { SW, attrWord, hangerStepText, dsSizeText, lenText, segLen, sw, type ShopCtx, type Tr } from "./job";
 import { miterCutDeg, type ShopDs, type ShopEnd, type ShopModel, type ShopSeg } from "./model";
 import { LW, TH, ngon, textW, wrap, type Part, type Sheet } from "./sheet";
 
@@ -70,6 +72,11 @@ function table(f: Flow, title: string, cont: string, cols: Col[], head: string[]
 
 export interface MatRow { tag: string; item: string; color: string; qty: string; basis: string }
 
+/** #3557: a sum with a length read off a photo in it; the parts measured by one; the line said once under a table */
+const near = (segs: readonly ShopSeg[]) => (segs.some((s) => s.run.byPhoto) ? ABOUT : "");
+const segsOf = (m: ShopModel) => m.chains.flatMap((c) => c.segs);
+const withPhoto = (t: Tr, m: ShopModel, note: string) => (near(segsOf(m)) ? `${t("mod.gutters.pdf.byPhoto").toLocaleUpperCase()}. ${note}` : note);
+
 const partOf = (p: PartQty) => p.attrs.part ?? p.key.split(".")[0]!;
 const qtyText = (x: ShopCtx, p: PartQty) => {
   const n = Number(p.qty);
@@ -86,6 +93,7 @@ function capTags(m: ShopModel, p: PartQty): string {
   return [...tags].sort().join(", ");
 }
 function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
+  const about = aboutOf(segsOf(m).map((s) => s.run))(p) ? ABOUT : "";
   const { t, rules: r } = x, part = partOf(p), { color, ...rest } = p.attrs;
   const tag = part === "end_cap" ? (p.attrs.side === "L" ? "A" : p.attrs.side === "R" ? "B" : p.attrs.side ? "" : capTags(m, p)) : "";
   // the stock a coil (or its sections) is bought for: the gutters of THIS kind — the engine's own «gutter.<stock>» length,
@@ -95,7 +103,7 @@ function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
   const total = own && Number.isFinite(Number(own.qty)) ? Number(own.qty) * 12 : m.chains.reduce((n, c) => n + c.totalIn, 0);
   const basis =
     part === "end_cap" && tag ? sw(t, tag.includes(",") ? "b.planTags" : "b.planTag", { tag })
-    : part === "coil" ? sw(t, r.wasteFt > 0 ? "b.coil" : "b.coilNone", { len: lenText(total, x.fmt), ft: r.wasteFt })
+    : part === "coil" ? sw(t, r.wasteFt > 0 ? "b.coil" : "b.coilNone", { len: about + lenText(total, x.fmt), ft: r.wasteFt })
     : part === "gutter" ? sw(t, "b.sum")
     : part === "hanger" ? sw(t, r.hangerExtra ? "b.hangerEnds" : "b.hanger", { n: hangerStepText(r, [p.attrs.hanger]) })
     : part === "outlet" ? sw(t, "b.perDs")
@@ -106,7 +114,7 @@ function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
     : sw(t, "b.rules");
   // the app names a part by its properties (the estimate's own line); an end cap's hand is said after it
   const { side, ...named } = rest;
-  return { tag, item: `${partName(t, { ...p, attrs: named }, x.fmt)}${side ? ` · ${side}` : ""}`, color: color ? attrWord(t, "c", color) : "—", qty: qtyText(x, p), basis };
+  return { tag, item: `${partName(t, { ...p, attrs: named }, x.fmt)}${side ? ` · ${side}` : ""}`, color: color ? attrWord(t, "c", color) : "—", qty: about + qtyText(x, p), basis };
 }
 const materials = (x: ShopCtx) => x.parts.filter((p) => p.kind === "material" && Number(p.qty) > 0);
 
@@ -140,10 +148,10 @@ export function schedulesSheets(x: ShopCtx, m: ShopModel, first: number, of: num
   const cont = SW(t, "cont");
   const rows: Row[] = [];
   for (const c of m.chains) {
-    c.segs.forEach((sg, i) => rows.push({ cells: [sg.tag, segWord(t, sg), lenText(sg.lengthIn, fmt)], ruleAbove: i === 0 && c.n > 1 }));
-    rows.push({ cells: [SW(t, "run", { n: c.n }), sw(t, "subtotal"), lenText(c.totalIn, fmt)], bold: true });
+    c.segs.forEach((sg, i) => rows.push({ cells: [sg.tag, segWord(t, sg), segLen(sg, fmt)], ruleAbove: i === 0 && c.n > 1 }));
+    rows.push({ cells: [SW(t, "run", { n: c.n }), sw(t, "subtotal"), near(c.segs) + lenText(c.totalIn, fmt)], bold: true });
   }
-  rows.push({ cells: [SW(t, "totalRow"), "", lenText(m.chains.reduce((n, c) => n + c.totalIn, 0), fmt)], bold: true, ruleAbove: true });
+  rows.push({ cells: [SW(t, "totalRow"), "", near(segsOf(m)) + lenText(m.chains.reduce((n, c) => n + c.totalIn, 0), fmt)], bold: true, ruleAbove: true });
   table(f, `1  ${SW(t, "s1")}`, cont, [{ x: X0, w: 1.0 }, { x: 1.9, w: 6.6 }, { x: X1, w: 1.5, align: "r" }], [SW(t, "h.seg"), SW(t, "h.desc"), SW(t, "h.length")], rows);
 
   if (m.ds.length) {
@@ -158,7 +166,7 @@ export function schedulesSheets(x: ShopCtx, m: ShopModel, first: number, of: num
   }
   const mat = materialRows(x, m);
   table(f, `${m.ds.length ? 3 : 2}  ${SW(t, "s3")}`, cont, MAT_COLS, matHead(t), mat.map((r) => ({ cells: ["", r.item, r.color, r.qty, r.basis], mark: tagMark(r.tag) })), true);
-  const note = wrap(SW(t, "matNote"), TH.sm, X1 - X0);
+  const note = wrap(withPhoto(t, m, SW(t, "matNote")), TH.sm, X1 - X0);
   if (!f.room(note.length * LINE)) f.next();
   const y0 = f.y + 0.2;
   f.s.draw("material note", (p) => note.forEach((ln, i) => p.text(ln, X0, y0 - i * LINE, TH.sm)));
@@ -191,7 +199,7 @@ export function orderSheets(x: ShopCtx, m: ShopModel): Sheet[] {
       return s;
     }, ORDER_H - B - 2.5);
     table(f, SW(t, "s3"), SW(t, "cont"), MAT_COLS, ["#", ...matHead(t).slice(1)], rows.map((r, i) => ({ cells: [String(i + 1), r.item, r.color, r.qty, r.basis] })), true);
-    const note = wrap(SW(t, "o.note"), TH.sm, X1 - X0);
+    const note = wrap(withPhoto(t, m, SW(t, "o.note")), TH.sm, X1 - X0);
     if (!f.room(note.length * LINE)) f.next();
     const y0 = f.y + 0.2;
     f.s.draw("order note", (p) => note.forEach((ln, i) => p.text(ln, X0, y0 - i * LINE, TH.sm)));

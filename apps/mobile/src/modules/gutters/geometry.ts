@@ -17,6 +17,11 @@ export interface DrawnRun {
   b: P;
   /** typed length (tape or keypad) wins over the drawn length */
   lengthIn?: number;
+  /** its length is read off the picture, not entered by hand: «≈» on the canvas (#3557). Rule 16: optional */
+  byPhoto?: true;
+  /** its two ends on the plan's photo `p` (the photo's box of 1000): where it stands is worked out from them (`planSide.follow`); `k` — the scale
+   *  they were put down at. Rule 16: optional */
+  ph?: { p: string; a: [number, number]; b: [number, number]; k: number };
   /** auto: from the house centre; the user can flip it */
   houseSide?: "L" | "R";
   /** #4230 Б: the part's ordinal (attrs.seq on the server, canvas/seq.ts): its number and place in the drawing on every phone; none — an old drawing */
@@ -60,6 +65,8 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
   splashGuard?: true;
   /** distance from the run's start, inches */
   atIn: number;
+  /** #3557: the part of its gutter it stands at, kept from the first change of the plan's scale so that none after it adds a rounding (canvas/planSide.ts); never the engine's */
+  along?: number;
   /** #4230 Б: the downspout's ordinal (attrs.seq, canvas/seq.ts) — never the engine's */
   seq?: number;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
@@ -523,7 +530,7 @@ export function toMeasurement(drawn: Drawing, defaultCorner: CornerChoice = { me
     ...(x.tearOff ? { tearOff: true } : {}), ...(x.install === false ? { install: false as const } : {}),
   }));
   const downspouts: MeasuredDownspout[] = onRun.filter((x) => !x.chain).map((x0) => {
-    const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, tbd: _tbd, ...x } = x0;
+    const { atIn: _at, along: _al, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, tbd: _tbd, ...x } = x0;
     const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
     return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
   });

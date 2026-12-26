@@ -90,7 +90,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
-  const y = b.y + b.height * 0.3;
+  const y = b.y + b.height * 0.24;
   const x0 = b.x + b.width * 0.1;
   const x1 = b.x + b.width * 0.5;
   await stroke([x0, y], [x1, y]);

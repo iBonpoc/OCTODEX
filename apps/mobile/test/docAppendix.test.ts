@@ -154,6 +154,17 @@ describe("unit:docAppendix — the invoice's pages and the switches", () => {
     const byJoint = { v: 1, use: { dsJoin: "rivet" } };
     expect([list("15", byJoint), list("16", byJoint)].map((x) => x.find((y) => /rivet/i.test(y))?.match(/(\d+) ea$/)?.[1])).toEqual(["32", "24"]);
   });
+  it("#3557: a gutter read off a photo — «≈» at its feet and one line in the client's language; the other gutter and a measured job — exact", () => {
+    const run = (id: string, y: number, x: object = {}, attrs: object = {}) => ({ id, a: [0, y], b: [408, y], lengthIn: 408, attrs: { ...DEFAULT_RUN_ATTRS, ...attrs }, ...x });
+    const page = (lang: "en" | "es", runs: object[]) => { const w = world(); return gutterDocPages({ job: w.job, lang }, w.db, { elements: toElements({ runs, downspouts: [] } as never, "m1") })[0]!; };
+    const feet = (p: ReturnType<typeof page>) => p.rows!.filter((r) => /34/.test(r[2] ?? "")).map((r) => r[2]);
+    const near = page("en", [run("a", 0, { byPhoto: true }), run("b", 600, {}, { color: "brown" })]);
+    expect(near.note).toBe("Lengths measured from a photo, approximate");
+    expect(feet(near).map((x) => x!.startsWith("≈")).sort()).toEqual([false, true]);
+    expect(page("es", [run("a", 0, { byPhoto: true })]).note).toMatch(/aproximados/);
+    const sure = page("en", [run("a", 0)]);
+    expect([sure.note, feet(sure).some((x) => x!.includes("≈"))]).toEqual([undefined, false]);
+  });
   it("«in the invoice» off — no appendix; a company without the module — none", () => {
     const off = world({ v: 1, use: { appendixInvoice: false } });
     expect(gutterDocPages({ job: off.job, lang: "en" }, off.db, off.data)).toEqual([]);

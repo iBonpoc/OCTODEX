@@ -23,8 +23,9 @@ import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement,
 import { madeUpCost } from "./prices";
 import { deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { linesFromParts, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
-import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
-import { drawingCount } from "./drawingCount";
+import type { ElementRow, MeasurementRow } from "./canvas/model";
+import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
+import { countOfDrawing } from "./drawingCount";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
 import { appendixIdOf } from "./docAppendix";
@@ -37,6 +38,9 @@ export { deletedKeys, ofMeasurement, sectionIdOf } from "./deletedLines";
 const SIGNED = new Set<Estimate["status"]>(["awaiting_countersign", "approved"]);
 
 const hasLinesOf = (e: Estimate, measurementId: string) => !!e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)));
+
+/** every estimate with this measurement's lines, whatever its status */
+export const estimatesOf = (db: Pick<DB, "estimates">, measurementId: string): Estimate[] => db.estimates.filter((e) => hasLinesOf(e, measurementId));
 
 /** the measurement's estimate: the newest open one with its lines, else the newest signed one; a declined one never */
 /** a signed estimate (awaiting countersign or approved) stands on this measurement — it can not be deleted (П24 Б6) */
@@ -139,7 +143,7 @@ export function answeredSince(db: Partial<Pick<DB, "moduleData">>, e: Pick<Estim
   if (!e || SIGNED.has(e.status) || !("moduleData" in db)) return false;
   const waits = (e.doc?.options ?? []).some((o) => o.lines.some((l) => ofMeasurement(l, measurementId) && !sourceOf(l)?.gone && waitedForChoice(l)));
   if (!waits) return false;
-  const d = drawingCount(gutterData(db).elements.filter((x) => x.measurementId === measurementId), undefined);
+  const d = countOfDrawing(drawingOf(gutterData(db), measurementId), undefined);
   return d.runs.length > 0 && d.open.length === 0;
 }
 
@@ -185,21 +189,22 @@ function writtenQty(lines: readonly { source?: unknown }[], measurementId: strin
  * the same `linesFromParts` («как будет»; prices are not part of it — a price change is not the engine's).
  */
 export function linesNowOf(db: Partial<Pick<DB, "moduleData" | "company">>, measurementId: string): Map<string, string> {
-  const all = gutterData(db).elements;
+  const g = gutterData(db);
+  const all = g.elements;
   const settings = db.company?.modules?.gutters?.settings;
   // the list of measurements asks this for every old draft on every render: one count per drawing and settings (review of #1776)
   let memo = nowMemo.get(all);
-  if (!memo || memo.settings !== settings) nowMemo.set(all, (memo = { settings, byM: new Map() }));
+  if (!memo || memo.settings !== settings || memo.ms !== g.measurements) nowMemo.set(all, (memo = { settings, ms: g.measurements, byM: new Map() }));
   const hit = memo.byM.get(measurementId);
   if (hit) return hit;
-  const d = fromElements(all.filter((x) => x.measurementId === measurementId));
+  const d = drawingOf(g, measurementId);
   const out = d.runs.length
     ? writtenQty(linesFromParts(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts, [], () => "", () => "", undefined, measurementId), measurementId)
     : new Map<string, string>();
   memo.byM.set(measurementId, out);
   return out;
 }
-const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map<string, Map<string, string>> }>();
+const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: unknown; byM: Map<string, Map<string, string>> }>();
 
 /**
  * #537 (founder 18.12, answer А: «Обновить цены. Да, надо делать»): the price list changed, the drawing did not — a DRAFT estimate of
@@ -208,15 +213,16 @@ const nowMemo = new WeakMap<readonly ElementRow[], { settings: unknown; byM: Map
  * list of now. An emptied drawing — none.
  */
 export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "catalog">>, measurementId: string): Map<string, ModuleLine & { source: LineSource }> {
-  const all = gutterData(db).elements;
+  const g = gutterData(db);
+  const all = g.elements;
   const settings = db.company?.modules?.gutters?.settings;
   const catalog = db.catalog ?? [];
   // the estimate's screen asks this on every render (three places): one count per drawing, rules and price list (code review #537 №4)
   let memo = pricesMemo.get(all);
-  if (!memo || memo.settings !== settings || memo.catalog !== catalog) pricesMemo.set(all, (memo = { settings, catalog, byM: new Map() }));
+  if (!memo || memo.settings !== settings || memo.catalog !== catalog || memo.ms !== g.measurements) pricesMemo.set(all, (memo = { settings, catalog, ms: g.measurements, byM: new Map() }));
   const hit = memo.byM.get(measurementId);
   if (hit) return hit;
-  const d = fromElements(all.filter((x) => x.measurementId === measurementId));
+  const d = drawingOf(g, measurementId);
   let out = new Map<string, ModuleLine & { source: LineSource }>();
   if (d.runs.length) {
     const parts = computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
@@ -226,7 +232,7 @@ export function pricesNowOf(db: Partial<Pick<DB, "moduleData" | "company" | "cat
   memo.byM.set(measurementId, out);
   return out;
 }
-const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; catalog: readonly CatalogItem[]; byM: Map<string, Map<string, ModuleLine & { source: LineSource }>> }>();
+const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: unknown; catalog: readonly CatalogItem[]; byM: Map<string, Map<string, ModuleLine & { source: LineSource }>> }>();
 
 /** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
  *  measurement (not «gone»), a price now that is another */
@@ -537,10 +543,12 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   if (!target) return { ok: false, reason: "noClient" };
 
   const revisionId = uid();
+  // the snapshot is of what was counted (`x.parts`): a row another phone's ruler has not reached yet is kept at the length of now (#3557)
+  const drawn = [...rowsNow(x.m, x.elements)];
   const rev = store.moduleOp(KEY, {
     kind: K.rAdd,
-    payload: { r: { id: revisionId, measurementId: x.m.id, elements: x.elements, parts: x.parts, engineVersion: ENGINE_VERSION } },
-    apply: (d) => withGutterData(d, putRevision({ id: revisionId, measurementId: x.m.id, elements: [...x.elements], parts: [...x.parts] })),
+    payload: { r: { id: revisionId, measurementId: x.m.id, elements: drawn, parts: x.parts, engineVersion: ENGINE_VERSION } },
+    apply: (d) => withGutterData(d, putRevision({ id: revisionId, measurementId: x.m.id, elements: drawn, parts: [...x.parts] })),
     made: [revisionId],
   });
   if (rev == null) {
@@ -558,7 +566,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   // quick estimate) comes here too and gets no tax it did not have
   const taxFree = db.customers.find((c) => c.id === target?.customerId)?.taxExempt;
   const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, e ? undefined : companyTax(db.company)), taxFree);
-  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), drawingCount(x.elements, db.company?.modules?.gutters?.settings));
+  const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), countOfDrawing(drawnNow(x.m, x.elements), db.company?.modules?.gutters?.settings));
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
   const doc = x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined);

@@ -42,7 +42,7 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
   const x0 = b.x + b.width * 0.15, x1 = b.x + b.width * 0.45;
-  const y0 = b.y + b.height * 0.3, y1 = b.y + b.height * 0.55;
+  const y0 = b.y + b.height * 0.24, y1 = b.y + b.height * 0.55;
 
   // one gutter: an L cap and an R cap, a face line
   await stroke([x0, y0], [x1, y0]);
