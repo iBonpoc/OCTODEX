@@ -16,7 +16,7 @@ import {
   ANCHORS,
   DEFAULT_SPIKE_LENGTH_IN,
   KITS_BEFORE_17,
-  RULES_BEFORE_17,
+  RULES_BEFORE_17, RULES_BEFORE_18,
   SPIKE_LENGTHS,
   WOOD_SCREW,
   WOOD_SCREWS,
@@ -643,6 +643,8 @@ export const NORMS_5149 = 15;
 export const DS_PER_STORY = 16;
 /** the first version of the counts by #5445 and #5457: a drain's set, a strap made of the coil, a piece of 10 ft (`RULES_BEFORE_17`) */
 export const COUNTS_5457 = 17;
+/** the first version of the old system's removal as one service a job (#5457) */
+export const ONE_REMOVAL = 18;
 /** the default norms before it: fasteners and sealant points a joint, points a tube */
 const NORMS_BEFORE_5149 = {
   joints: {
@@ -657,7 +659,8 @@ const NORMS_BEFORE_5149 = {
  */
 export function rulesOfVersion(raw: unknown, version: unknown): GutterRulesOverride {
   const v = Number(version);
-  if (v >= COUNTS_5457) return toRulesOverride(raw);
+  if (v >= ONE_REMOVAL) return toRulesOverride(raw);
+  if (v >= COUNTS_5457) return { ...toRulesOverride(raw), ...RULES_BEFORE_18 };
   if (v >= DS_PER_STORY) return before17(raw);
   // before 10 ft a storey: the downspouts as they were signed — the feet, the sticks, the joints
   if (v >= NORMS_5149) return { ...before17(raw), dsPerStory: false };

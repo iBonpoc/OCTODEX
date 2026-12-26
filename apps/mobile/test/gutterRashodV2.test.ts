@@ -64,7 +64,7 @@ describe("Т1: the parts version 5 — told, never recounted by itself", () => {
   const d = drawing();
   // what version 4 counted for the plain one: no elbows, no bends, the feet as drawn (20 ft)
   const v4 = linesFromParts(partsOf(d, { fieldBends: 0 }), [], name, uid, "rev1", M, "2026-11-16T10:00:00Z", "4") as ModuleLine[];
-  it("the version is 17 (#5445, #5457 after #5149 after #4704 after #4191 after #4197 after #4190 after #4160 after #4164 after spec 73 after G2 after PR-2 after PR-1б)", () => expect(GUTTER_PARTS_VERSION).toBe("17"));
+  it("the version is 18 (#5457 one removal, after #5445, #5457 after #5149 after #4704 after #4191 after #4197 after #4190 after #4160 after #4164 after spec 73 after G2 after PR-2 after PR-1б)", () => expect(GUTTER_PARTS_VERSION).toBe("18"));
   it("a draft of version 4 says «Расчёт изменился», «Обновить» is offered, and asking changes nothing in it", () => {
     const e = estimate(v4);
     const before = JSON.stringify(e.doc);

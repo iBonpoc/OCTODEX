@@ -270,7 +270,7 @@ export const PART_WORDS = new Set([
   // a downspout's wall fasteners: the kit is named by its part (#1805: they were shown as codes)
   "sickle_hook", "u_bracket", "conductor_bracket", "brick_hook", "brick_hook_hd", "conductor_band", "hinged_hook", "pipe_cleat",
 ]);
-export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul", "fabricate"]);
+export const WORK_WORDS = new Set(["install", "downspout", "outlet_cut", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "system_removal", "haul", "fabricate"]);
 
 /* ---------- the parts the company prices ---------- */
 
@@ -289,10 +289,9 @@ export const LABOR_PARTS: readonly PartQty[] = [
   labor("labor.bend", "ea", { work: "bend" }),
   // «Пайка швов» (М7, «Расход v2» PR-2): a copper or zinc job's solder points, each
   labor("labor.solder", "ea", { work: "solder" }),
-  // demolition by storey (spec 73 PR-A, С1–С4): the old gutter and downspout, ft; the old guards, ft; the haul, one a job
-  ...LABOR_STORIES.map((s) => labor(`labor.tearoff.story${s}`, "ft", { work: "tearoff", story: s })),
-  ...LABOR_STORIES.map((s) => labor(`labor.tearoff_ds.story${s}`, "ft", { work: "tearoff_ds", story: s })),
-  labor("labor.guard_remove", "ft", { work: "guard_remove" }),
+  // the old system off: one service a job by its highest storey (#5457; three works by the foot before version 18 — a company's items of them stay in
+  // its price list and price what an older version wrote; their prices are never this one's). The haul, one a job
+  ...LABOR_STORIES.map((s) => labor(`labor.system_removal.story${s}`, "ea", { work: "system_removal", story: s })),
   labor("labor.haul", "ea", { work: "haul" }),
   labor("labor.tile", "ft", { work: "tile" }),
   // the starter estimates (#1323): a cleaning, a downspout flush and a guard installation are priced like the rest of the labor
@@ -380,7 +379,8 @@ export function stableItemId(companyId: string, key: string): string {
 
 /** the sample price of a part (rule 9): the $ under the drawing's rate of its section and unit, else the part's own sample (#4704); none → $0 */
 export const testPriceCents = (p: Pick<PartQty, "section" | "unit"> & { attrs?: Record<string, string> }, rates: PreviewRates = TEST_RATES) =>
-  rates[`${p.section}.${p.unit}`] || (p.unit === "ea" ? SAMPLE_PART_CENTS[p.attrs?.part ?? ""] : undefined) || 0;
+  // #5457: a removal for the whole job has no sample — it starts with no price and the estimate says so
+  p.attrs?.work === "system_removal" ? 0 : rates[`${p.section}.${p.unit}`] || (p.unit === "ea" ? SAMPLE_PART_CENTS[p.attrs?.part ?? ""] : undefined) || 0;
 
 /**
  * #5146: what a line costs us by its item. A material still a sample (`placeholder`) has no known cost: builds before #5146 wrote the sample

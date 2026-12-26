@@ -51,7 +51,7 @@ describe("computeGutterParts — one straight run", () => {
   it("labor is separate lines: install by story, downspout by story, tear-off (founder О4)", () => {
     expect(q(parts, "labor.install.story1")).toBe("40");
     expect(q(parts, "labor.downspout.story1")).toBe("1");
-    expect(q(parts, "labor.tearoff.story1")).toBe("40"); // by storey since v8 (spec 73, С1)
+    expect(q(parts, "labor.system_removal.story1")).toBe("1"); // one service a job since v18 (#5457); by the foot of a storey since v8 (spec 73, С1)
     expect(q(parts, "labor.haul")).toBe("1");
     expect(parts.filter((p) => p.kind === "labor").every((p) => p.section === "labor" && p.use === "estimate")).toBe(true);
   });
@@ -1114,7 +1114,7 @@ describe("G2 (v43): elbows bent on site vs bought, angles, offset styles, a down
   });
 
   it("the parts rule is version 8 (spec 73; estimates of version 6 say «расчёт изменился», #1165)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("17"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73 (gutterGuardsRemoval.test.ts)
+    expect(GUTTER_PARTS_VERSION).toBe("18"); // 14 — #4704 defaults (5 rivets a corner, no waste, strap anchors and coloured #8); 13 — #4191 flex by the piece; 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73 (gutterGuardsRemoval.test.ts)
   });
   it("fieldElbowsOf: own bends when any, else the company's", () => {
     expect(fieldElbowsOf({ shape: "rect", dsStyle: "plain", elbowBend: "field", elbows: [{ style: "A", qty: 0 }] })).toEqual([{ style: "A", qty: 3 }]);

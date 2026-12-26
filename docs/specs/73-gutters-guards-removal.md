@@ -102,7 +102,7 @@
 | Вывоз мусора отдельной строкой | `ToggleRow`, вкл | ✗ новое |
 | Спрашивать «Нужен демонтаж?» | `ToggleRow`, вкл | ✗ новое |
 
-Цены демонтажа и сетки — в «Ценах» модуля (позиции `labor.tearoff.story{n}`, `labor.tearoff_ds.story{n}`, `labor.guard_remove`, `labor.guard_install`, `labor.haul`, `guard.*`), демо-значения (правило 9). Ничего gutter-специфичного в ядре.
+Цены демонтажа и сетки — в «Ценах» модуля (с 26.12.2026, #5457: демонтаж — одна услуга `labor.system_removal.story{n}`, ea, 33-gutters-consumption «Счёт с 26.12.2026»; до версии 18 — `labor.tearoff.story{n}`, `labor.tearoff_ds.story{n}`, `labor.guard_remove`; `labor.guard_install`, `labor.haul`, `guard.*`), демо-значения (правило 9). Ничего gutter-специфичного в ядре.
 
 ### 4.5. Варианты, которые отклонены
 - Б. Флаг «Демонтаж» на всём замере (одна галка). Минус: прямо противоречит «с одной стороны снять, с четырёх поставить».
