@@ -46,6 +46,7 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
   // the step as of this moment: two presses before a re-render must not mark twice
   const live = useRef<PoSendStep | null>(null);
   const openedAs = useRef<PoStatus>("draft");
+  const openedRevision = useRef(0);
   // one step — one number: the window of a step already left asks nothing
   const session = useRef(0);
   const opening = useRef(false);
@@ -92,13 +93,24 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
       put(null);
       return false;
     }
+    // sent once more, or taken back, on another phone meanwhile: said, never one more marking without a word
+    if (order.revision !== openedRevision.current) {
+      openedRevision.current = order.revision;
+      openedAs.current = order.status;
+      put({ at: "pick", note: "changed" });
+      return false;
+    }
     return true;
   };
   const mark = () => {
     if (!order) return;
-    put(null);
     const sent = store.sendPurchaseOrder(order.id);
-    if (!sent) return;
+    // the store did not take it: never closed as if it were marked
+    if (!sent) {
+      put({ at: "pick", note: "changed" });
+      return;
+    }
+    put(null);
     // «Вернуть» only for the first sending (po_unsend): a «version N» the supplier may already hold
     const undo = sent.revision > 1 ? NO_UNDO : store.unsendPurchaseOrder(sent);
     // NO_UNDO — nothing to take back: no button that does nothing
@@ -182,6 +194,7 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
     open: () => {
       if (live.current) return;
       openedAs.current = order?.status ?? "draft";
+      openedRevision.current = order?.revision ?? 0;
       put({ at: "pick" });
     },
     sheet,

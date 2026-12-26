@@ -8009,6 +8009,7 @@ export const es: Dict = {
   "po5411.markedOffline": "Marcado como enviado. Sin red: llegará al servidor más tarde",
   "po5411.retry": "Reintentar",
   "po5411.changed": "El pedido cambió. Elija la forma otra vez",
+  "po5411.takenBack": "En otro teléfono se deshizo el envío, el pedido es un borrador otra vez: los cambios no se guardaron",
   "po5411.fail.email": "El correo no se abrió, el pedido no está marcado. Reinténtelo o elija otra forma",
   "po5411.fail.sms": "Los mensajes no se abrieron, el pedido no está marcado. Reinténtelo o elija otra forma",
   "po5411.fail.pdf": "El PDF no se guardó, el pedido no está marcado. Inténtelo de nuevo",

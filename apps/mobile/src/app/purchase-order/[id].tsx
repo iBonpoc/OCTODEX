@@ -314,7 +314,9 @@ export default function PurchaseOrderScreen() {
   // another phone's is here now: nothing is done with it — said, with why; the store keeps what was wanted in its card
   const unread = isUnreadOrder(found);
   const otherSending = !!o && o.status === "sent" && found.status === "sent" && !!o.sentAt && !!found.sentAt && Date.parse(o.sentAt) !== Date.parse(found.sentAt);
-  const refused = unread ? t("stock90.unread") : otherSending ? t("stock90.otherSent") : undefined;
+  // #5411: …or the sending was taken back on another phone: the order is a draft again, not the one this form is of
+  const takenBack = !!o && o.status === "sent" && found.status === "draft";
+  const refused = unread ? t("stock90.unread") : otherSending ? t("stock90.otherSent") : takenBack ? t("po5411.takenBack") : undefined;
   const keptInCard = (words: string) => {
     store.savePurchaseOrder(o, basket);
     setTouched(false);
@@ -360,6 +362,11 @@ export default function PurchaseOrderScreen() {
       return false;
     }
     if (stopTyped("send")) return false;
+    // something in the job's drawing is not chosen (it may come from another phone while the sheet is open): the store would not send it
+    if (hold) {
+      toast.show(t(hold.titleKey, { what: hold.what(t) }), undefined, "keep");
+      return false;
+    }
     // a question of colour open — the order is closed, as in the list (spec 90 §3.10)
     const colorless = draftOfJob ? o.lines.find((l) => needNoColor(l) || needsColor(l)) : undefined;
     if (colorless) {

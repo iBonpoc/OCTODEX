@@ -143,6 +143,31 @@ exports.run = async (h) => {
   await toastSays("Отмечен отправленным");
   h.expect(await p.getByTestId("toast-undo").count() === 0, "no «Вернуть» for «версия 2»");
 
+  // «версия N» marked on another phone while the ways are open: said, not marked once more without a word
+  const fromOther = async (patch) => {
+    const x = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    x.db.purchaseOrders = x.db.purchaseOrders.map((q) => (q.id === "po-5487" ? { ...q, ...patch } : q));
+    await h.seedFromOtherWindow("octo.db.v5", x);
+  };
+  await h.go("/purchase-order/po-5487");
+  await press("po-more");
+  await tid("po-send-again").click();
+  await step(p, "pick");
+  await fromOther({ revision: 3 });
+  await chooseWay(p, "phone");
+  await tid("po-way-note").waitFor({ timeout: 6000 });
+  h.expect((await order()).revision === 3, "sent again on another phone: not marked over it");
+  await h.sheet().getByTestId("sheet-close").click();
+
+  // the form of a sent order is edited, and the sending is taken back on another phone: no sheet, the draft is not sent
+  await h.go("/purchase-order/po-5487");
+  await p.getByPlaceholder("Примечание для поставщика").last().fill("typed over the sent one");
+  await fromOther({ status: "draft", revision: 0, sentAt: undefined });
+  await tid("po-send").waitFor({ timeout: 6000 });
+  await press("po-send");
+  await toastSays("заказ снова черновик");
+  h.expect(await p.getByTestId("po-way-pick").count() === 0 && (await order()).status === "draft" && (await order()).note !== "typed over the sent one", "taken back: said, nothing is opened, sent or written over it");
+
   // a supplier with no email and no phone
   await open("po-5487-b");
   h.expect(await p.getByTestId("po-way-email").count() === 0 && (await p.getByTestId("po-way-sms").count()) === 0, "no rows the supplier cannot take");
