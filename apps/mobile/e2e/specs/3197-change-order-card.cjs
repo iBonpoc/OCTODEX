@@ -71,7 +71,7 @@ exports.run = async (h) => {
   h.expect((await seen("signature-pad")) === 0, "opened again: the consent is off, no field");
   await tid("co-consent").click();
   await tid("signature-pad").waitFor({ timeout: 4000 });
-  const pad = p.getByLabel(/расписывается|signs here|за компанию|for the company/i).last();
+  const pad = p.getByLabel(/расписывается|signs here|подпись за компанию|signature for the company/i).last();
   await pad.scrollIntoViewIfNeeded();
   const bb = await pad.boundingBox();
   await p.mouse.move(bb.x + 30, bb.y + 60);

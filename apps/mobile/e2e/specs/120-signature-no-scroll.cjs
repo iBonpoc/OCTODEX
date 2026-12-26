@@ -10,7 +10,7 @@ exports.run = async (h) => {
   await h.go("/p/demo0handyman0estimate0000000001");
   await p.getByRole("switch", { name: /E-SIGN/ }).last().click();
   await p.getByPlaceholder(/Ваше имя|Your name/).last().fill("Linda Alvarez");
-  const pad = p.getByLabel(/расписывается|signs here|за компанию|for the company/i).last();
+  const pad = p.getByLabel(/расписывается|signs here|подпись за компанию|signature for the company/i).last();
   await pad.scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);
   // the scroll container of the screen (RN-web ScrollView) or the window: its distance from the END of the page. The page may be at its
