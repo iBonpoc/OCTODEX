@@ -84,7 +84,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
       const runs = mine.map((r) => `${byPhoto.has(r.id) ? ABOUT : ""}${len(r.lengthIn)}`);
       const b = p.coilBreakdown;
       const bits = [
-        head === "coil" ? partView(en, p).title : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
+        head === "coil" ? partView(en, p).short : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
         runs.length ? en("mod.gutters.po.runs", { list: runs.join(" · ") }) : "",
         ...(v17 ? coilFor(p) : [
           b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",

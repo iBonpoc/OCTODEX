@@ -5,6 +5,7 @@
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
+import { itemFound, listNames } from "@/features/itemName";
 import { companyForPortal } from "@/cloud/portal";
 import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -145,13 +146,11 @@ export function ChangeOrderSheet({
   const catalog = useMemo(
     () =>
       usableItems(db.catalog)
-        .filter(
-          (x) =>
-            !q.trim() || x.name.toLowerCase().includes(q.trim().toLowerCase()),
-        )
+        .filter((x) => itemFound(x, q, t))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [db.catalog, q],
+    [db.catalog, q, t],
   );
+  const nameOf = useMemo(() => listNames(usableItems(db.catalog), t), [db.catalog, t]);
 
   const reset = () => {
     setLines([]);
@@ -282,7 +281,7 @@ export function ChangeOrderSheet({
                   {i > 0 ? <Divider /> : null}
                   <ListRow
                     chevron={false}
-                    title={it.name}
+                    title={nameOf(it)}
                     subtitle={
                       showMoney
                         ? `${t(kindLabel(it.kind))} · ${money(itemPrice(it, db.catalog))} / ${it.unit}`

@@ -97,7 +97,7 @@ exports.run = async (h) => {
   await kindFor(p, "attr-ds-kind");
   await textIs("attr-ds-kind-hint", "Прежний downspout вернётся со своим размером", "долги #4607: a chain's kind page — the pipe comes back with its size");
   await h.shot("chain-kind-page");
-  await pickDsKind(p, "rectPlain");
+  await pickDsKind(p, "rectPlain"); // i18n-old: ok
   await tid("attr-elbow-qty").first().waitFor({ timeout: 5000 });
   await winSave(p);
   await dsChain(false);

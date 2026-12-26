@@ -13,7 +13,9 @@ import { laborRows, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
 import { isHidden } from "@/features/estimateRows";
 import { catalogUnitCost, catalogUnitPrice, noPriceMark } from "@/features/estimateDoc";
-import { tFor } from "@/i18n/translate";
+import { nameBefore } from "./prices/legacyNames";
+import { isItemName, nameKey } from "@/features/itemName";
+import { DOC_LANGS, tFor } from "@/i18n/translate";
 import type { DictKey } from "@/i18n";
 
 type Option = EstimateDoc["options"][number];
@@ -126,9 +128,9 @@ const autoNames = (v: Service): Map<string, number> => {
   const had = named.get(v);
   if (had) return had;
   const out = new Map<string, number>();
-  for (const t of (["en", "ru", "es"] as const).map((l) => tFor(l))) {
-    for (const { part } of laborRows()) if (part.attrs.work === v.work) out.set(partName(t, part), Number(part.attrs.story ?? 1));
-    if (v.starter) out.set(t(v.starter), 1);
+  for (const l of DOC_LANGS) {
+    for (const { part } of laborRows()) if (part.attrs.work === v.work) for (const n of [partName(tFor(l), part), nameBefore(l, part, "ftin")]) out.set(nameKey(n), Number(part.attrs.story ?? 1));
+    if (v.starter) out.set(nameKey(tFor(l)(v.starter)), 1);
   }
   named.set(v, out);
   return out;
@@ -142,7 +144,7 @@ export function ownService(v: Service, lines: readonly Line[], catalog: readonly
     const to = picked ? mergedInto(picked) : undefined;
     const item = (to ? catalog.find((c) => c.id === to) : undefined) ?? picked;
     // the company has no item of it yet: known by the module's own name
-    if (!item) return autoNames(v).has(line.name) ? [{ line, s: autoNames(v).get(line.name)! }] : [];
+    if (!item) return autoNames(v).has(nameKey(line.name)) ? [{ line, s: autoNames(v).get(nameKey(line.name))! }] : [];
     if (item.attributes?.work !== v.work) return [];
     const s = Number(item.attributes.story);
     return [{ line, picked, item, s: v.storeys && Number.isInteger(s) && s > 0 ? s : Infinity }];
@@ -180,7 +182,7 @@ function asOurs(v: Service, own: Own, measurementId: string | undefined, engineV
   return { ...rest, ...(theirs ? { sectionId } : {}), source: {
     module: KEY, key: v.storeys ? `ea|story=${Number.isFinite(s) ? s : 1}|work=${v.work}` : `ea|work=${v.work}`, section: "labor", qty: "1", unit: "ea",
     priceCents: placed ? price : item ? catalogUnitPrice(item) : 0,
-    name: line.name === item?.name || autoNames(v).has(line.name) ? line.name : item?.name ?? "",
+    name: (item && isItemName(item, line.name)) || autoNames(v).has(nameKey(line.name)) ? line.name : item?.name ?? "",
     ...(measurementId ? { measurementId } : {}), ...(engineVersion ? { engineVersion } : {}),
     ...(placed || hidden ? {} : { kept: price }),
     // (no cost: the source is not where who may see it is asked)

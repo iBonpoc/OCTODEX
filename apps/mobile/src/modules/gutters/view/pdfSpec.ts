@@ -30,7 +30,7 @@ export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" |
   const one = (group: SpecGroup, p: PartQty, qty = partQty(t, p, fmt), more: string[] = []) => {
     // an end cap says its side (L / R): two rows of one name would read as a mistake
     const v = partView(t, p, fmt, { side: true });
-    rows.push({ group, title: v.title, props: [...v.props.filter(Boolean), ...more], qty });
+    rows.push({ group, title: v.title, props: [...v.props.filter(Boolean), ...(v.note ? [v.note] : []), ...more], qty });
   };
   for (const p of spec.parts) {
     if (p.kind !== "material") continue;

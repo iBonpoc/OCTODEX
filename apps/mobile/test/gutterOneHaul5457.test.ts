@@ -10,12 +10,13 @@ vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, Estimate, EstimateDoc, PriceHistoryEntry } from "../src/data/types";
 import { keptPrice, lineMarks, newDoc, noPriceMark } from "../src/features/estimateDoc";
-import { tFor } from "../src/i18n/translate";
+import { DOC_LANGS, tFor } from "../src/i18n/translate";
 import { DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import { linesFromParts, type LineSource } from "../src/modules/gutters/estimate";
 import { detachDoc, docWithLines, engineChangedFor, sectionIdOf } from "../src/modules/gutters/estimateLink";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
-import { partName } from "../src/modules/gutters/prices";
+import { laborRows, partName } from "../src/modules/gutters/prices";
+import { nameBefore } from "../src/modules/gutters/prices/legacyNames";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
 
 const item = (id: string, priceCents: number, attributes: Record<string, string>, unit = "ea"): CatalogItem => ({ id, companyId: "c", kind: "labor", name: `Item ${id}`, unit, priceCents, attributes }) as CatalogItem;
@@ -118,10 +119,20 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
     expect([said(both, 0), said(both, 1)]).toEqual([[["house", "1", 10000]], [["house", "1", 10000]]]);
   });
   it("a person's own ordinary line of it is that service — left as it is; by its item or by the module's word", () => {
-    for (const line of [own(), own({ unitPriceCents: 7700, quantity: "2" }), own({ catalogItemId: undefined, name: "Вывоз мусора", unitPriceCents: 5000 }), own({ unitPriceCents: 0, clientVisible: false })]) {
+    for (const line of [own(), own({ unitPriceCents: 7700, quantity: "2" }), own({ catalogItemId: undefined, name: "Вывоз мусора", unitPriceCents: 5000 }), own({ catalogItemId: undefined, name: "debris haul-away", unitPriceCents: 5000 }), own({ unitPriceCents: 0, clientVisible: false })]) {
       const doc = put(put(withOwn(line), "house", [1]), "wing", [2]);
       expect(hauls(doc)).toEqual([line]);
       expect(told(doc, { house: [1], wing: [2] }, "wing")).toBe(false);
+    }
+  });
+  it("a line with no item under the name of before the renaming or of now, in every language, is that service: no second one", () => {
+    for (const work of ["haul", "system_removal"]) for (const { part } of laborRows().filter((r) => r.part.attrs.work === work)) for (const l of DOC_LANGS) {
+      for (const n of [nameBefore(l, part, "ftin"), partName(tFor(l), part), nameBefore(l, part, "ftin").toUpperCase()]) {
+        const line = own({ catalogItemId: undefined, name: n, unitPriceCents: 5000 });
+        const doc = put(put(withOwn(line), "house", [1]), "wing", [1]);
+        expect(all(doc).filter((x) => x.id === "own" || src(x)?.key.includes(`work=${work}`)), n).toEqual([line]);
+        expect(told(doc, { house: [1], wing: [1] }, "house"), n).toBe(false);
+      }
     }
   });
   it("an old draft with one for each measurement: it says «the count changed», the update of either leaves one", () => {

@@ -15,7 +15,7 @@ import { elbowCounts } from "../canvas/attrs";
 import { openForCount } from "../canvas/undecided";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { BOTTOM_HAS_LEN } from "../settings";
-import { partQty, partView } from "../prices";
+import { gaugeText, partQty, partView } from "../prices";
 
 export interface SpecRun {
   n: number;
@@ -313,7 +313,7 @@ export const stickExtText = (t: Tr, inches: number): string => t("mod.gutters.sh
 /** a downspout kind's key without its stick: the sticks to buy and the pipe they make share it (partGroups; the estimate's line, #4495) */
 export const stickKey = (a: Record<string, string>) => JSON.stringify(Object.entries(a).filter(([k]) => k !== "stickIn" && k !== "part").sort());
 
-export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** #3557: this part's feet are off a photo (photoParts.ts) — «≈» */ about?: (p: PartQty) => boolean): PartGroup[] {
+export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** #3557: this part's feet are off a photo (photoParts.ts) — «≈» */ about?: (p: PartQty) => boolean, /** the namer: the one of before for the papers of an estimate written then */ view: (t: Tr, p: PartQty, fmt: LenFormat, opts?: { side?: boolean }) => { title: string; props: string[]; note?: string } = partView): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
   // #5149: said only when they make exactly the pipe's feet (as the client's line, `lineDescribe`) or the rest is said beside them («под extension»);
   // «4 × 20′ lengths» at 40′ contradict it. An estimate before 10 ft a storey says what it said
@@ -333,22 +333,23 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     sticks.set(key, { n: had ? had.n.add(dec(p.qty)) : dec(p.qty), stickIn: p.attrs.stickIn, extIn: (had?.extIn ?? 0) + extIn });
   }
   const pipes = new Set(parts.filter((p) => !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part).map((p) => stickKey(p.attrs)));
-  const groups = new Map<PartGroup["key"], { rows: Map<string, PartRow & { n: Dec; unit: PartQty["unit"]; near: boolean }> }>();
+  const groups = new Map<PartGroup["key"], { rows: Map<string, PartRow & { n: Dec; unit: PartQty["unit"]; near: boolean; gauge: string }> }>();
   for (const p of parts) {
     // a stick whose downspout row is here: said on that row
     if (p.attrs.stickIn && pipes.has(stickKey(p.attrs))) continue;
     const g = GROUP_OF[p.section] ?? "fix";
-    const v = partView(t, p, fmt, { side: true });
+    const v = view(t, p, fmt, { side: true });
     const st = !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part ? sticks.get(stickKey(p.attrs)) : undefined;
     const said = st && fits(stickKey(p.attrs), st);
     const props = [
       ...v.props,
+      ...(v.note ? [v.note] : []),
       ...(said ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
       // #4190: the sticks buy the extension's pipe too — said, or the pipe's feet and its sticks would not agree
       ...((st ? st.extIn : p.attrs.stickIn ? extInOf(p) : 0) > 0 ? [stickExtText(t, st ? st.extIn : extInOf(p))] : []),
       ...(p.use === "purchase" ? [t("mod.gutters.view.buy")] : []),
     ];
-    const key = [v.title, ...props, p.unit].join("|");
+    const key = [v.title, ...props, p.unit, p.attrs.gauge ?? ""].join("|");
     const bucket = groups.get(g) ?? { rows: new Map() };
     groups.set(g, bucket);
     const had = bucket.rows.get(key);
@@ -356,7 +357,7 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     const n = dec(p.qty);
     const near = !!about?.(p);
     if (had) { had.n = had.n.add(n); had.near ||= near; }
-    else bucket.rows.set(key, { near, key: p.key, title: v.title, props, qty: "", n, unit: p.unit, buy: p.use === "purchase" });
+    else bucket.rows.set(key, { near, key: p.key, title: v.title, props, qty: "", n, unit: p.unit, buy: p.use === "purchase", gauge: p.attrs.gauge ?? "" });
   }
   const order: PartGroup["key"][] = ["gutter", "ds", "fix"];
   return order
@@ -366,6 +367,11 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
       title: t(`mod.gutters.view.grp.${k}` as DictKey),
       help: t(`mod.gutters.view.grpHelp.${k}` as DictKey),
       common: [],
-      rows: [...groups.get(k)!.rows.values()].map(({ n, unit, near, ...r }) => ({ ...r, qty: (near ? ABOUT : "") + partQty(t, { qty: n.toString(), unit }, fmt) })),
+      rows: [...groups.get(k)!.rows.values()].map(({ n, unit, near, gauge, ...r }, _i, rows0) => ({
+        ...r,
+        // #5457: the thickness is not in a part's name — two of one name and other properties say it, or the rows read as a mistake
+        ...(rows0.some((o) => o.gauge !== gauge && o.title === r.title && o.props.join() === r.props.join()) ? { props: [...r.props, gaugeText(t, gauge)] } : {}),
+        qty: (near ? ABOUT : "") + partQty(t, { qty: n.toString(), unit }, fmt),
+      })),
     }));
 }

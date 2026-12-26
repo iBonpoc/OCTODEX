@@ -11,6 +11,7 @@ import { dec } from "@octo/estimating-engine";
 import { coNameOf } from "@/data/changeOrders";
 import type { CatalogItem, ChangeOrderLine, DB, ID, JobMaterial } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
+import { isItemName } from "./itemName";
 import { needKey, normVariant, type Variant } from "./jobMaterialRecord";
 
 export type Dec = ReturnType<typeof dec>;
@@ -39,9 +40,9 @@ export interface NeedChange {
  *  prices did not come: that a line was taken out is told by its price there */
 function itemOf(db: Pick<DB, "catalog">, l: ChangeOrderLine, blind: boolean): CatalogItem | undefined {
   if (l.item) return db.catalog.find((c) => c.id === l.item!.id);
-  const name = blind ? "" : coNameOf(l.name).toLowerCase();
+  const name = blind ? "" : coNameOf(l.name);
   if (!name) return undefined;
-  const found = new Map(db.catalog.filter((c) => c.kind === "material" && coNameOf(c.name).toLowerCase() === name).map((c) => [resolveMerged(db.catalog, c).item.id, c]));
+  const found = new Map(db.catalog.filter((c) => c.kind === "material" && isItemName(c, name)).map((c) => [resolveMerged(db.catalog, c).item.id, c]));
   return found.size === 1 ? [...found.values()][0] : undefined;
 }
 

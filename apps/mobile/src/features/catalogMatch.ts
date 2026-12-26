@@ -5,6 +5,7 @@
  * the fewest properties beyond the wanted ones, then by name. Nothing wanted → nothing (never «any item»).
  */
 import type { CatalogItem } from "@/data/types";
+import { storedName } from "@/modules/registry";
 
 const norm = (v: string) => v.trim().toLowerCase();
 
@@ -65,7 +66,10 @@ export function catalogMatch(catalog: readonly CatalogItem[], want: Record<strin
     return !!a && keys.every((k) => Object.prototype.hasOwnProperty.call(a, k) && typeof a[k] === "string" && norm(a[k]!) === norm(want[k]!));
   });
   const extra = (it: CatalogItem) => propertyCount(it.attributes) - keys.length;
-  return hits.sort((x, y) => extra(x) - extra(y) || x.name.localeCompare(y.name));
+  // #5457: by the name the item is stored under, not the one a module shows now — a renaming never changes which item is taken; names that
+  // read the same — by the properties' values
+  const by = (it: CatalogItem) => storedName(it) ?? it.name;
+  return hits.sort((x, y) => extra(x) - extra(y) || by(x).localeCompare(by(y)) || attributesLine(x.attributes).localeCompare(attributesLine(y.attributes)));
 }
 
 /** «k · 6 · aluminum · white» for a screen: the values only, in a stable order (by property name). The names are the
