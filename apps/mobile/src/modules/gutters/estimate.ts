@@ -73,6 +73,8 @@ export interface LineSource extends CoreLineSource {
   /** #5457: the one «Old gutter system removal» of the option, when several measurements take something off: each one's highest storey (`s`) and
    *  the line's name for it (`n`), by measurement (removalLine.ts) */
   removal?: Record<string, { s: number; n: string }>;
+  /** the line of such a service was the person's own, ordinary one: what it said then — it is that again once nothing in the drawings needs it */
+  was?: { name: string; quantity: string; unit: string; group: CustomLine["group"]; unitPriceCents: number; description?: string; catalogItemId?: string; sectionId?: string; mark?: true };
   /** #5314: the price and the name a person gave the line — theirs still when an answer makes the list's the same */
   by?: { p?: number; n?: string };
 }

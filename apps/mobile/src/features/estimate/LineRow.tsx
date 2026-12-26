@@ -6,7 +6,7 @@ import { component, motion, size, space, spaceHalf } from "@octo/design-tokens";
 import type { CustomLine, LineGroup } from "@octo/estimating-engine";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
-import { IconButton, StatusChip, TextField } from "@/ui/controls";
+import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { ActionRow } from "@/ui/multiValueField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Menu, type MenuItem } from "@/ui/overlays";
@@ -15,7 +15,7 @@ import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { FieldError, useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { Divider, RowView } from "@/ui/surfaces";
-import { lineMarks, lineOpen } from "@/features/estimateDoc";
+import { keptPrice, lineMarks, lineOpen } from "@/features/estimateDoc";
 import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
@@ -43,6 +43,8 @@ import { kindWidth, openClip } from "./rowOpen";
  */
 export const UNITS = ["ea", "ft", "LF", "sq ft", "hr", "day", "lot"] as const;
 const GROUPS: LineGroup[] = ["service", "labor", "material"];
+/** the line's mark of the module once the person answered about the price that stayed */
+const settled = (l: CustomLine): CustomLine["source"] => (({ kept: _k, ...s }) => s)(l.source!);
 /** the id of the choice «Своя…» in the unit list */
 const OWN = "__own__";
 
@@ -189,6 +191,7 @@ function LineRowView(p: LineRowProps) {
   const clip = useAnimatedStyle(() => openClip(grow.value, fieldsH.value));
 
   const marks = lineMarks(l);
+  const kept = keptPrice(l);
   // one list of what can be done: the «⋯» menu, the swipe and the screen reader's actions all take it (DS Б13, Р2)
   const acts = rowActions(l, { locked: p.locked, noHide: p.noHide, catalog: p.catalogAdd });
   const META: Record<RowAct, { label: string; icon: IconKey }> = {
@@ -390,7 +393,7 @@ function LineRowView(p: LineRowProps) {
                 <RowView style={{ flex: 1, justifyContent: "space-between" }}>
                   <RowView style={{ flex: 1, flexWrap: "wrap" }}>
                     {chips}
-                    <LineMarks marks={rowMarks} lineId={l.id} />
+                    <LineMarks marks={rowMarks.filter((m) => m !== "priceKept")} lineId={l.id} />
                   </RowView>
                   {sum}
                 </RowView>
@@ -414,6 +417,20 @@ function LineRowView(p: LineRowProps) {
           <T v="caption" tone="mut">
             {t("ue.src.hint")}
           </T>
+        </View>
+      ) : null}
+      {/* (its mark is on the folded row; open, these words say it) */}
+      {kept && !p.clientScreen ? (
+        <View testID={`est-kept-${l.id}`} style={{ gap: space[2] }}>
+          <T v="caption">{t("ue.src.priceKept.why", { was: docMoney(kept.was), now: docMoney(kept.now) })}</T>
+          <RowView style={{ flexWrap: "wrap" }}>
+            <View testID={`est-kept-take-${l.id}`}>
+              <Button size="sm" variant="secondary" label={t("ue.src.priceKept.take", { now: docMoney(kept.now) })} onPress={() => p.api.change(l.id, { unitPriceCents: kept.now, source: settled(l) })} />
+            </View>
+            <View testID={`est-kept-keep-${l.id}`}>
+              <Button size="sm" variant="secondary" label={t("ue.src.priceKept.keep", { was: docMoney(kept.was) })} onPress={() => p.api.change(l.id, { source: settled(l) })} />
+            </View>
+          </RowView>
         </View>
       ) : null}
       <TextField type="title" wrap value={l.name} onChangeText={(v) => p.api.change(l.id, { name: v })} placeholder={t("ue.lineName")} label={t("ue.lineName")} field={f("name")} autoFocus={p.autoFocus === "name"} testID={`est-name-${l.id}`} />
