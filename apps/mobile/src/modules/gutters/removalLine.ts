@@ -5,9 +5,9 @@
  * to the rest without counting their drawings again. Only version 18 and later write such a line. Pure.
  */
 import type { PartQty } from "@octo/estimating-engine";
-import type { CatalogItem, EstimateDoc } from "@/data/types";
+import type { CatalogItem, CostHistoryEntry, EstimateDoc } from "@/data/types";
 import { KEY, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, sectionOf, sourceOf } from "./deletedLines";
-import { isRemovalKey, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, isRemovalKey, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
 import { laborRows, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
 import { catalogUnitPrice } from "@/features/estimateDoc";
@@ -19,7 +19,7 @@ type Option = EstimateDoc["options"][number];
 type Ours = ModuleLine & { source: LineSource };
 type Jobs = NonNullable<LineSource["removal"]>;
 
-const isRemoval = (l: { source?: unknown }): boolean => {
+export const isRemoval = (l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && isRemovalKey(s.key);
 };
@@ -101,7 +101,7 @@ const autoNames = (): Map<string, number> => {
 interface Own { line: Line; item?: CatalogItem; /** the storey it is of; an item of the service with no storey — of any */ s: number }
 type Line = Option["lines"][number];
 /** the person's own line of the service, of the highest storey: whatever storey its item is of, it is the one service of the job */
-function ownRemoval(lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
+export function ownRemoval(lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
   const own = lines.flatMap((line): Own[] => {
     if (sourceOf(line)?.module) return [];
     const it = line.catalogItemId ? catalog.find((c) => c.id === line.catalogItemId) : undefined;
@@ -130,11 +130,22 @@ function asOurs({ line, item, s }: Own, measurementId: string | undefined, engin
 
 /* ---------- the works by the foot of a draft older than version 18 ---------- */
 const byFootKey = /(?:^|\|)work=(?:tearoff|tearoff_ds|guard_remove)(?:\||$)/;
-const isByFoot = (l: { source?: unknown }): boolean => {
+export const isByFoot = (l: { source?: unknown }): boolean => {
   const s = sourceOf(l);
   return s?.module === KEY && !s.gone && typeof s.key === "string" && byFootKey.test(s.key);
 };
-const typedByFoot = (l: Line) => isByFoot(l) && touched(l as Ours) && l.unitPriceCents > 0 && !(Number(l.quantity) <= 0);
+/**
+ * #5461: the cost in the line is a person's for sure: on no item, or the item's history was read and has no such sum, nor has the item now. A phone that
+ * has no history (its own row of a change is not one) cannot say so: then the cost is the list's and holds nothing back.
+ */
+function typedCost(l: Ours, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[]): boolean {
+  if (costOfList(l, { ...l, unitCostCents: undefined }, catalog, history)) return false;
+  const rows = history.filter((h) => h.itemId === l.catalogItemId);
+  // (a work has no supplier's tax: the sum of a row is the cost, the item deleted or not)
+  return !l.catalogItemId || (rows.some((h) => !h.local) && !rows.some((h) => h.costCents === l.unitCostCents));
+}
+/** a price, a quantity, a name or a cost a person typed */
+const typedByFoot = (l: Line, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[] = []) => isByFoot(l) && (touched(l as Ours) || typedCost(l as Ours, catalog, history)) && l.unitPriceCents > 0 && !(Number(l.quantity) <= 0);
 
 /** the storeys the measurements of the option take the old system off on, but this one's: the line says it, else their sections, else their works by the foot */
 function othersOf(o: Option, measurementId: string, line: Ours | undefined, say: RemovalSay): Jobs {
@@ -173,7 +184,7 @@ export interface RemovalPlan<O> {
   job?: Jobs[string];
 }
 /** «Смета / Обновить» of a measurement in an option: whose the one line is */
-export function planRemoval<O extends Option>(o0: O, measurementId: string, next: readonly ModuleLine[], catalog: readonly CatalogItem[], say?: RemovalSay): RemovalPlan<O> {
+export function planRemoval<O extends Option>(o0: O, measurementId: string, next: readonly ModuleLine[], catalog: readonly CatalogItem[], say?: RemovalSay, history?: readonly CostHistoryEntry[]): RemovalPlan<O> {
   const mine = next.find((l) => isRemoval(l)) as Ours | undefined;
   const job = mine ? { s: storeyOf(mine.source.key), n: mine.source.name } : undefined;
   const without = next.filter((l) => l !== mine);
@@ -190,7 +201,7 @@ export function planRemoval<O extends Option>(o0: O, measurementId: string, next
   let o = o0;
   let line = live ?? all[0];
   // a price typed into a work by the foot: the service would be billed beside it — nothing is written, «the count changed» goes on saying it
-  if (!live && o0.lines.some(typedByFoot)) return plan({ next: without, other: isByFoot });
+  if (!live && o0.lines.some((l) => typedByFoot(l, catalog, history))) return plan({ next: without, other: isByFoot });
   // the person's own line is this very service: high enough — it is the line; lower — it becomes the module's, never a second one beside it
   // (a line of the module the person changed is a decision of theirs too: both stay)
   const own = need && !(live && touched(live)) ? ownRemoval(o0.lines, catalog) : undefined;
