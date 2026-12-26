@@ -54,8 +54,11 @@ import { measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
 import { missingItems, partName } from "../prices";
-import { supplierForParts } from "../prices/makeMissing";
-import { drawingRows, openSamples, toCheck } from "../prices/checkList";
+import { ownCatalog, supplierForParts } from "../prices/makeMissing";
+import { checkRows } from "@/features/checkPrices";
+import { companyMarkupBps } from "@/data/companyMarkup";
+import { seeCosts } from "@/features/access";
+import { drawingRows, toCheck } from "../prices/checkList";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { estimateRules } from "../estimateVersion";
 import { LinkSheet } from "../draw/LinkSheet";
@@ -134,7 +137,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
   const parts = useMemo<PartQty[]>(() => (measured ? countable(computeGutterParts(measured, rules.over).parts) : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
-  const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
+  const preview = useMemo(() => (parts.length ? measurementTotal(parts, ownCatalog(store.db.catalog, settings)) : null), [parts, store.db.catalog, settings]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
   const priceBanner = noPriceBanner(store.role, preview?.noPrice ?? 0); // #3459
   const shown = preview ? totalShown(preview) : null; // #4143
@@ -378,26 +381,26 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // sections (DS Б9), not in the total's card under the drawing (unseen on the first screen). Those who change prices — warn with «Открыть
   // цены» (only while the module is on); the technician — info, «Цены ставит офис». One banner at a time: after the estimate question and
   // the drawing's checks (#3459)
-  // #4373: the parts of THIS drawing that have no item in the price list at all — «Создать» makes them (sample or founder's price, rule 9)
-  // right here, one «Вернуть»; what is left without a price (a sample $0) goes on to «Цены». Who changes prices, module on, only.
-  // #4791 (crm-review): the drawing's LABOUR too (install by storey…) — made here as the price list makes it (`laborRows`), so one press leaves
-  // nothing that must be priced elsewhere
-  const missingHere = useMemo(
-    () => (priceBanner?.tone === "warn" && parts.length ? missingItems(store.db.company?.id ?? "demo", drawingRows(parts), store.db.catalog, (p) => partName(t, p, fmt), supplierForParts(settings, store.db.catalog)) : []),
-    [priceBanner, parts, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // #5428 (the founder 25.12: «пока он не заполнит все цены, уведомление не пропадет»): the prices THIS drawing waits for — the items
+  // with no price of the company's (an example is none) and the ones not in the list yet. ONE banner, ONE button, no «leave as is»;
+  // nothing opens by itself, nothing is made before «Сохранить» there. Who changes prices, module on, only
+  const canPrice = store.role !== "tech" && moduleActive(store.db.company, KEY);
+  const left = useMemo(() => {
+    if (!canPrice || !parts.length) return 0;
+    const catalog = ownCatalog(store.db.catalog, settings);
+    return checkRows({
+      items: toCheck(store.db.catalog, parts, settings),
+      drafts: missingItems(store.db.company?.id ?? "demo", drawingRows(parts), catalog, (p) => partName(t, p, fmt), supplierForParts(settings, catalog)),
+      catalog,
+      groupApplies: store.mode === "cloud",
+      noCosts: !seeCosts(store.db, store.role, store.mode),
+      markupBps: companyMarkupBps(store.db.company),
+    }).length;
+  }, [canPrice, parts, store.db, store.role, store.mode, settings, t, fmt]); // eslint-disable-line react-hooks/exhaustive-deps
   const asking = ask && (action.kind === "make" || action.kind === "update");
   // #4460 (founder 16.12, #4411: «Пусть поставщик с этим разбирается. Поставщик знает, для какого гаттерса какой нужен койл»): no banner
-  // of the coil's blank width — the supplier picks it; one banner at a time (DS Б9): the estimate question → the checks → no price → samples
-  // #4364 PR-В (crm review of PR-Б №3): the parts of THIS drawing priced by a sample — the estimate would go on example prices; who
-  // changes prices sets them here (DS §13.2: the price sheet right here), or keeps them («Оставить так» — the same `samplesOk` as «Цены и прайс»).
-  // The least urgent: after no price. Its buttons come `toastArmMs` after «Создать позиции» (the banner takes its place)
-  const canPrice = store.role !== "tech" && moduleActive(store.db.company, KEY);
-  // #5428: what «Проверить цены» opens — the samples of this drawing, the items with no price and the ones not in the list yet
-  const samples = useMemo(() => (canPrice && parts.length ? openSamples(store.db.catalog, drawingRows(parts), settings).filter((it) => it.kind !== "kit") : []), [canPrice, parts, settings, store.db.catalog]);
-  const toPrice = useMemo(() => (canPrice ? toCheck(store.db.catalog, parts, settings) : []), [canPrice, parts, store.db.catalog, settings]);
-  // ONE banner about prices (DS Б9, #4791) and ONE button. Nothing opens by itself and nothing is made before «Сохранить» there (#5428)
-  const check = () => router.push((toPrice.length || missingHere.length ? `${moduleHref("gutters", "check")}?m=${encodeURIComponent(mid)}` : "/module/gutters/prices") as Href);
+  // of the coil's blank width — the supplier picks it; one banner at a time (DS Б9): the estimate question → the checks → the prices
+  const check = () => router.push(`${moduleHref("gutters", "check")}?m=${encodeURIComponent(mid)}` as Href);
   const noPriceN = preview?.noPrice ?? 0;
   // #5314: what the client has not chosen comes before the prices — a part of them waits for it (DS Б9: one banner)
   const openNow = openOf(drawing);
@@ -412,15 +415,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const priceTop = asking || hints.length ? null
     : openTop ? openTop
     : priceBanner?.tone === "info" ? <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceTech")} />
-    : priceBanner || samples.length ? (
-      <Banner
-        tone="warn"
-        testID={priceBanner ? "view-noprice" : "view-samples"}
-        title={priceBanner ? t("mod.gutters.view.noPriceTitle", { n: noPriceN }) : tn("mod.gutters.pr.samples", samples.length)}
-        hint={priceBanner ? t(toPrice.length || missingHere.length ? "mod.gutters.view.checkHint" : "mod.gutters.view.noPriceHint") : tn("mod.gutters.pr.samplesHint", samples.length)}
-        action={canPrice ? { label: t("checkPrices.open"), onPress: check } : undefined}
-      />
-    ) : null;
+    : left ? <Banner tone="warn" testID="view-noprice" title={t("checkPrices.plate", { n: left })} hint={t("checkPrices.plateHint")} action={{ label: t("checkPrices.open"), onPress: check }} />
+    : priceBanner ? <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceHint")} action={canPrice ? { label: t("checkPrices.open"), onPress: () => router.push(moduleHref("gutters", "prices") as Href) } : undefined} />
+    : null;
   // #4795: why there is no estimate yet — the first that holds it (no drawing → no client → prices → the step itself)
   const estNoneWhy = !drawing.runs.length ? t("mod.gutters.view.estNoneDraw")
     : !money$ ? t("mod.gutters.view.estNoneTech")
@@ -459,16 +456,19 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {money$ && preview ? (
           <Card style={{ gap: space[1] }}>
             <View testID="view-total" style={{ gap: space[1] }}>
-              <T v="caption" tone="mut">{t(samples.length ? "mod.gutters.view.sumBySamples" : "mod.gutters.view.sumByPrices")}</T>
+              <T v="caption" tone="mut">{t("mod.gutters.view.sumByPrices")}</T>
               {preview.open ? (
                 <View testID="view-total-open"><T v="body">{t("est.open.sum")}</T></View>
-              ) : shown!.kind === "sum" && !shown!.noPrice ? (
-                <T v="title" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>
               ) : (
-                <View testID="view-total-noprice" style={{ gap: space[1] }}>
-                  {/* the count is the banner's under «Сейчас» (DS Б9: one signal); here — why there is no sum */}
-                  <T v="body">{t(store.role === "tech" ? "mod.gutters.view.noPriceTech" : "mod.gutters.view.sumNoPriceHint")}</T>
-                </View>
+                <>
+                  {shown!.kind === "sum" && (!shown!.noPrice || shown!.cents > 0) ? <T v="title" w="bold" tabular>{moneyWholeText(shown!.cents)}</T> : null}
+                  {/* #5428: an honest sum — what has no price of the company's is not in it, and it says how many */}
+                  {preview.noPrice ? (
+                    <View testID="view-total-noprice">
+                      <T v="body">{store.role === "tech" ? t("mod.gutters.view.noPriceTech") : tn("est.np.part", left || preview.noPrice)}</T>
+                    </View>
+                  ) : null}
+                </>
               )}
             </View>
             {/* #4791: no button here — the prices are the banner's under «Сейчас» (one place, one button); this card only says why there is no sum */}

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { catalogPrice } from "@octo/estimating-engine";
 import { quickChanged, quickGroupIds, quickNeed, quickNoMarkup, quickPack, quickPriceItem } from "../src/features/quickPrice";
 import type { CatalogItem } from "../src/data/types";
-import { withSamplesKept } from "../src/modules/gutters/prices/makeMissing";
 
 // a material made by «Создать позиции сразу»: a TEST price, cost = the price, no tax, no markup (prices.ts missingItems)
 const testMat: CatalogItem = { id: "m1", kind: "material", name: "Gutter 5 (test)", unit: "ft", priceCents: 300, costCents: 300, vendorTaxBps: 0, markupBps: 0, placeholder: true };
@@ -72,14 +71,9 @@ describe("unit:quickPrice — #4766 the price group", () => {
   });
 });
 
-describe("unit:quickPrice — the demo, the samples kept", () => {
-  const g = (id: string): CatalogItem => ({ id, kind: "labor", name: id, unit: "ea", priceCents: 2500, placeholder: true, attributes: { priceGroup: "gut:cut" } });
+describe("unit:quickPrice — the demo", () => {
   it("the demo (the group not applied): the save covers the item alone", () => {
     const g = (id: string) => ({ id, attributes: { priceGroup: "g" } });
     expect(quickGroupIds(g("c1"), [g("c1"), g("c2")], false)).toEqual(["c1"]);
-  });
-  it("«Сохранить» on an untouched sample: its ids join samplesOk, the other settings kept", () => {
-    expect(withSamplesKept({ samplesOk: ["a"], other: 1 }, ["c1", "c2", "a"])).toEqual({ samplesOk: ["a", "c1", "c2"], other: 1 });
-    expect(withSamplesKept(null, ["c1"])).toEqual({ samplesOk: ["c1"] });
   });
 });

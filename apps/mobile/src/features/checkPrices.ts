@@ -1,5 +1,6 @@
 /**
- * «Проверьте цены» (#5428): the prices the app wrote itself, checked in one screen. Pure. The money is the quick price's own
+ * «Впишите цены» (#5428): the company writes every price the app only gave an example of, in one screen — a part at a time if
+ * it likes. Pure. The money is the quick price's own
  * (features/quickPrice.ts): a material whose cost this person sees takes the cost and the engine counts the client price; labor,
  * a service and who does not see costs take the client price; a price counted by the server is only shown.
  */
@@ -9,7 +10,7 @@ import { priceGroupOf } from "@/data/priceGroup";
 import { withCompanyMarkup } from "@/data/companyMarkup";
 import { linesFromCatalog } from "@/features/estimateDoc";
 import { priceLocked } from "./catalogEdit";
-import { quickAsksCost, quickChanged, quickGroupIds, quickNeed, quickPriceItem, type QuickPriceInput } from "./quickPrice";
+import { quickAsksCost, quickGroupIds, quickPriceItem, type QuickPriceInput } from "./quickPrice";
 
 export interface CheckRow {
   /** the item as it is (a draft — as it is about to be made) */
@@ -48,73 +49,76 @@ export const checkCatalog = (catalog: readonly CatalogItem[], rows: readonly Che
 export const checkAsksCost = (r: CheckRow, noCosts: boolean) => quickAsksCost(r.item, noCosts);
 export const checkLocked = (r: CheckRow, catalog: CatalogItem[], noCosts: boolean) => priceLocked(r.item, noCosts, catalog);
 
-/** the item as «Сохранить» would store it */
+/** the item with what was written */
 export const checkNext = (r: CheckRow, input: QuickPriceInput | undefined, catalog: CatalogItem[], noCosts: boolean): CatalogItem => quickPriceItem(r.item, input ?? {}, catalog, noCosts);
 
-export const checkChanged = (r: CheckRow, input: QuickPriceInput | undefined, catalog: CatalogItem[], noCosts: boolean) => quickChanged(r.item, input ?? {}, noCosts, catalog);
+/** the example under an empty field, cents: the cost where the cost is asked, else the price; none — no example */
+export const checkExample = (r: CheckRow, noCosts: boolean): number | undefined => (checkAsksCost(r, noCosts) ? r.item.costCents : r.item.priceCents) || undefined;
 
-/** what stops «Сохранить»: an untouched row with a price is accepted as it is (#5146: a cost not known is no reason to stop) */
-export function checkNeed(r: CheckRow, input: QuickPriceInput | undefined, catalog: CatalogItem[], noCosts: boolean): "cost" | "price" | null {
-  if (checkLocked(r, catalog, noCosts)) return null;
-  if (!checkChanged(r, input, catalog, noCosts) && r.item.priceCents > 0) return null;
-  return quickNeed(r.item, input ?? {}, noCosts);
-}
+/** the person wrote this row's price (the same number as the example counts: it is theirs now) */
+export const checkFilled = (r: CheckRow, input: QuickPriceInput | undefined, catalog: CatalogItem[], noCosts: boolean): boolean =>
+  !checkLocked(r, catalog, noCosts) && ((checkAsksCost(r, noCosts) ? input?.costCents : input?.priceCents) ?? 0) > 0;
 
-/** what «Сохранить» does: the drafts to make, the items changed, the untouched samples taken as the company's own */
-export function checkPlan(rows: readonly CheckRow[], inputs: CheckInputs, catalog: CatalogItem[], noCosts: boolean): { drafts: CatalogItem[]; changed: CatalogItem[]; accepted: string[] } {
-  const changed: CatalogItem[] = [];
-  const accepted: string[] = [];
-  for (const r of rows) {
-    if (checkChanged(r, inputs[r.item.id], catalog, noCosts)) changed.push(checkNext(r, inputs[r.item.id], catalog, noCosts));
-    else if (r.item.placeholder) accepted.push(...r.ids);
-  }
-  return { drafts: rows.filter((r) => r.draft).map((r) => r.item), changed, accepted };
+/** what «Сохранить» does: the drafts to make (as examples), the items the person priced; nothing written — nothing to do */
+export function checkPlan(rows: readonly CheckRow[], inputs: CheckInputs, catalog: CatalogItem[], noCosts: boolean): { drafts: CatalogItem[]; changed: CatalogItem[] } {
+  const changed = rows.filter((r) => checkFilled(r, inputs[r.item.id], catalog, noCosts)).map((r) => ({ ...checkNext(r, inputs[r.item.id], catalog, noCosts), placeholder: false }));
+  return { drafts: changed.length ? rows.filter((r) => r.draft).map((r) => r.item) : [], changed };
 }
 
 /** a line the screen was opened for: as it was, and the price it was then given */
 export type Asked = Map<string, { was: CustomLine; put?: number }>;
 
 /**
- * The estimate editor's way back from the screen: a line that had no price takes its item's — the price and the cost a new line
- * of that item would take; the quantity and the words stay. «Вернуть» of the prices takes the item's price away again: the line
- * goes back as it was (only while it still holds the price given). Nothing to change — null.
+ * The way back from the screen: a line that had no price takes what the price list says now — a module's line as its module
+ * prices it (`priced`), else as a new line of its item; the quantity and the words stay. «Вернуть» of the prices takes the
+ * price away again: the line goes back as it was (only while it still holds the price given). Nothing to change — null.
  */
-export function syncPriced(lines: readonly CustomLine[], asked: Asked, catalog: CatalogItem[]): CustomLine[] | null {
+export function syncPriced(lines: readonly CustomLine[], asked: Asked, catalog: CatalogItem[], priced?: (l: CustomLine) => CustomLine | undefined): CustomLine[] | null {
   let any = false;
   const out = lines.map((l) => {
     const a = asked.get(l.id);
     if (!a) return l;
-    const it = catalog.find((c) => c.id === a.was.catalogItemId);
-    const made = it && it.priceCents > 0 ? linesFromCatalog(it, catalog)[0] : undefined;
-    if (made && l.unitPriceCents === 0 && a.put === undefined) {
+    const next = priced?.(a.was) ?? pricedByItem(a.was, catalog);
+    if (next && l.unitPriceCents === 0 && a.put === undefined) {
       any = true;
-      a.put = made.unitPriceCents;
-      const source = l.source ? ({ ...l.source } as Record<string, unknown>) : undefined;
-      if (source) {
-        delete source.noPrice;
-        delete source.testPrice;
-      }
-      return { ...l, unitPriceCents: made.unitPriceCents, ...(made.unitCostCents === undefined ? {} : { unitCostCents: made.unitCostCents }), ...(source ? { source: source as unknown as CustomLine["source"] } : {}) };
+      a.put = next.unitPriceCents;
+      return { ...next, quantity: l.quantity, name: l.name };
     }
-    if (!made && a.put !== undefined && l.unitPriceCents === a.put) {
+    if (!next && a.put !== undefined && l.unitPriceCents === a.put) {
       any = true;
       a.put = undefined;
-      const { unitCostCents: _cost, source: _source, ...rest } = l;
-      return { ...rest, unitPriceCents: a.was.unitPriceCents, ...(a.was.unitCostCents === undefined ? {} : { unitCostCents: a.was.unitCostCents }), ...(a.was.source ? { source: a.was.source } : {}) } as CustomLine;
+      return { ...a.was, quantity: l.quantity, name: l.name };
     }
     return l;
   });
   return any ? out : null;
 }
 
-/** the items of the lines without a price that can be priced in the screen: in the price list, not a kit, with no price there */
-export function unpricedItems(lines: readonly CustomLine[], lineIds: ReadonlySet<string>, catalog: readonly CatalogItem[]): string[] {
-  const out = new Set<string>();
-  for (const l of lines) {
-    const it = lineIds.has(l.id) && l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;
-    if (it && it.kind !== "kit" && it.priceCents === 0) out.add(it.id);
+function pricedByItem(was: CustomLine, catalog: CatalogItem[]): CustomLine | undefined {
+  const it = catalog.find((c) => c.id === was.catalogItemId);
+  const made = it && !it.placeholder && it.priceCents > 0 ? linesFromCatalog(it, catalog)[0] : undefined;
+  if (!made) return undefined;
+  const source = was.source ? ({ ...was.source } as Record<string, unknown>) : undefined;
+  if (source) {
+    delete source.noPrice;
+    delete source.testPrice;
   }
-  return [...out];
+  return { ...was, unitPriceCents: made.unitPriceCents, ...(made.unitCostCents === undefined ? {} : { unitCostCents: made.unitCostCents }), ...(source ? { source: source as unknown as CustomLine["source"] } : {}) };
+}
+
+/**
+ * Where the lines without a price are priced: a module's measurement — its own screen, else the items of the price list behind
+ * them (not a kit; no price there, or an example). None — no screen for them (a line typed by hand).
+ */
+export function pricesWay(lines: readonly CustomLine[], lineIds: ReadonlySet<string>, catalog: readonly CatalogItem[], o: { example?: (it: CatalogItem) => boolean; moduleHref?: (lines: readonly CustomLine[]) => string | undefined } = {}): { href: string; asked: Asked } | undefined {
+  const mine = lines.filter((l) => lineIds.has(l.id) && l.unitPriceCents === 0);
+  const ids = new Set<string>();
+  for (const l of mine) {
+    const it = l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;
+    if (it && it.kind !== "kit" && (it.priceCents === 0 || o.example?.(it))) ids.add(it.id);
+  }
+  const href = o.moduleHref?.(mine) ?? (ids.size ? `/catalog/edit?ids=${[...ids].join(",")}` : undefined);
+  return href ? { href, asked: new Map(mine.map((l) => [l.id, { was: l }])) } : undefined;
 }
 
 export const hasGroup = (r: CheckRow) => r.ids.length > 1 || (!!priceGroupOf(r.item) && !r.item.attributes?.color);

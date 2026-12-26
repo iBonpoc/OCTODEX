@@ -233,13 +233,14 @@ export function catalogUnitCost(it: CatalogItem): number | undefined {
   return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
-/** Lines from a catalog item; a kit expands into its components (each lands in its own group). */
-export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = "1"): CustomLine[] {
+/** Lines from a catalog item; a kit expands into its components (each lands in its own group). #5428: an `example` price (a
+ *  module wrote it, not the company) is no price — the line waits for it, «нет цены». */
+export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = "1", example?: (it: CatalogItem) => boolean): CustomLine[] {
   if (it.kind === "kit") {
     return (it.components ?? []).flatMap((c) => {
       const sub = catalog.find((x) => x.id === c.itemId);
       if (!sub || sub.kind === "kit") return [];
-      return linesFromCatalog(sub, catalog, c.qty);
+      return linesFromCatalog(sub, catalog, c.qty, example);
     });
   }
   return [
@@ -248,8 +249,7 @@ export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = 
       description: it.description,
       unit: it.unit,
       quantity: qty,
-      unitPriceCents: catalogUnitPrice(it),
-      unitCostCents: catalogUnitCost(it),
+      ...(example?.(it) ? { unitPriceCents: 0, source: noPriceMark() } : { unitPriceCents: catalogUnitPrice(it), unitCostCents: catalogUnitCost(it) }),
       catalogItemId: it.id,
     }),
   ];

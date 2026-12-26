@@ -52,7 +52,7 @@ export function sampleItems(rows: readonly { part: PartQty }[], found: (p: PartQ
   return [...out.values()];
 }
 
-/** #4364, #5428: the sample prices taken as the company's own — the ids kept as they are (module settings `samplesOk`); a new sample asks again */
+/** #4364: the sample prices a person accepted before #5428 (module settings `samplesOk`; nothing adds to it now): the company's own */
 export function samplesKept(raw: unknown): ReadonlySet<string> {
   const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).samplesOk : undefined;
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -66,8 +66,17 @@ export function madeText(t: (key: DictKey, params?: Record<string, string | numb
   return !s.sample ? t("mod.gutters.pr.madePriced", { n: s.n, where: at }) : !s.priced ? t("mod.gutters.pr.madeSample", { n: s.n, where: at }) : t("mod.gutters.pr.madeMix", { n: s.n, where: at, k: s.priced, m: s.sample });
 }
 
-/** #5428: the samples left untouched by «Проверьте цены» — the module settings with these ids kept (`samplesOk`): the company's own now */
-export function withSamplesKept(raw: unknown, ids: readonly string[]): Record<string, unknown> {
-  const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  return { ...base, samplesOk: [...new Set([...samplesKept(raw), ...ids])] };
+/**
+ * #5428 (the founder 25.12: «все цены обязательны к заполнению»): a price the app wrote itself (`placeholder`) is an example, not
+ * the company's — no sum takes it. The ones the person accepted before (`samplesOk`) are the company's: the list as it is priced.
+ * Nothing kept — the same array.
+ */
+export function ownCatalog<T extends readonly CatalogItem[]>(catalog: T, raw: unknown): T {
+  const kept = samplesKept(raw);
+  if (!kept.size) return catalog;
+  return catalog.map((it) => (it.placeholder && kept.has(it.id) ? { ...it, placeholder: false } : it)) as readonly CatalogItem[] as T;
 }
+
+/** #5428: an item of this module whose price is still an example (ModuleDef.examplePrice) */
+export const exampleItem = (it: Pick<CatalogItem, "id" | "placeholder" | "attributes">, raw: unknown): boolean =>
+  !!it.placeholder && !!(it.attributes?.part || it.attributes?.work) && !samplesKept(raw).has(it.id);

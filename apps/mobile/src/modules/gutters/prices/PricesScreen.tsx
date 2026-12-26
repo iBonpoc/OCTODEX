@@ -37,7 +37,7 @@ import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
-import { madeSummary, madeText, samplesKept, supplierForParts, withSuppliers } from "./makeMissing";
+import { madeSummary, madeText, ownCatalog, samplesKept, supplierForParts, withSuppliers } from "./makeMissing";
 import { openSamples } from "./checkList";
 import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
 
@@ -73,7 +73,7 @@ export default function GutterPricesScreen() {
   const nameOf = (p: PartQty): string => partName(t, p);
   // spec 51 §14 С4 (#3321): a new item takes the supplier its group has (the module's choice, else the one all its items have)
   const supplierFor = useMemo(() => supplierForParts(raw, catalog), [raw, catalog]);
-  const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], catalog, nameOf, supplierFor), [companyId, labor, parts, catalog, t, supplierFor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], ownCatalog(catalog, raw), nameOf, supplierFor), [companyId, labor, parts, catalog, raw, t, supplierFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** ids made from this page and not taken back: a second press before the page redraws makes nothing and never puts
    *  an empty «Отменить» in place of the first one's (review M7d №2, rule 5) */
@@ -226,7 +226,7 @@ export default function GutterPricesScreen() {
           <Banner tone="info" testID="gpr-pg" title={t("mod.gutters.pg.banner", { n: groups.length })} hint={t("mod.gutters.pg.bannerHint")} action={{ label: t("mod.gutters.pg.open"), onPress: () => setPgOpen(true) }} />
         ) : samples.length ? (
           // #4364: what «Создать» left to check — the sample prices (after the swap and the one price: both set sample prices themselves)
-          <Banner tone="warn" testID="gpr-samples" title={tn("mod.gutters.pr.samples", samples.length)} hint={tn("mod.gutters.pr.samplesHint", samples.length)} action={armed ? { label: t("checkPrices.open"), onPress: checkSamples } : undefined} />
+          <Banner tone="warn" testID="gpr-samples" title={t("checkPrices.plate", { n: samples.length })} hint={t("checkPrices.plateHint")} action={armed ? { label: t("checkPrices.open"), onPress: checkSamples } : undefined} />
         ) : (
           // everything is in the price list (#1873: sample prices carry no mark)
           <Banner tone="ok" testID="gpr-all-found" title={t(k("allFound"))} />

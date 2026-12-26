@@ -347,6 +347,12 @@ export interface ModuleDef {
   variantWord?: (attr: string, t: (k: import("@/i18n").DictKey) => string) => string | undefined;
   /** #5146, #5288: the line's cost is one an older build of the module made up from its sample price, not a known one. Pure */
   madeUpCost?: (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine) => boolean;
+  /** #5428: this item's price is one the module wrote itself, not the company's yet: no line takes it. Pure */
+  examplePrice?: (company: import("@/data/types").Company | null | undefined, it: import("@/data/types").CatalogItem) => boolean;
+  /** #5428: the module's screen where the prices these lines wait for are written; none of them is the module's — undefined */
+  pricesHref?: (lines: readonly import("@octo/estimating-engine").CustomLine[]) => string | undefined;
+  /** #5428: a line of the module that had no price, as the price list prices it now; still none — undefined. Pure */
+  pricedLine?: (db: import("@/data/types").DB, line: import("@octo/estimating-engine").CustomLine) => import("@octo/estimating-engine").CustomLine | undefined;
   /** starter checklist templates the office may add (optional; a module without them adds none) */
   checklistTemplates?: StarterChecklist[];
   /** starter estimate templates the office may add (optional; docs/specs/07 §12) */
@@ -515,6 +521,16 @@ export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k
 /** #5288: a module made this line's cost up (ModuleDef.madeUpCost). Every module, usable or not: the cost is no truer after its trial */
 export const madeUpCostOf = (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine): boolean =>
   allModules().some((d) => d.madeUpCost?.(catalog, line) ?? false);
+
+/** #5428: an example price a module wrote (ModuleDef.examplePrice). Every module, usable or not: it is no truer after its trial */
+export const examplePriceOf = (company: import("@/data/types").Company | null | undefined, it: import("@/data/types").CatalogItem): boolean =>
+  allModules().some((d) => d.examplePrice?.(company, it) ?? false);
+
+export const modulePricesHref = (lines: readonly import("@octo/estimating-engine").CustomLine[]): string | undefined =>
+  allModules().map((d) => d.pricesHref?.(lines)).find(Boolean);
+
+export const modulePricedLine = (db: import("@/data/types").DB, line: import("@octo/estimating-engine").CustomLine) =>
+  allModules().map((d) => d.pricedLine?.(db, line)).find(Boolean);
 
 /** #4471: the lead's step from a module — the first active module that has one; a module that fails gives none (as purchaseLines) */
 export function moduleLeadStep(db: import("@/data/types").DB, leadId: string, now = Date.now()): (ModuleLeadStep & { module: string }) | null {

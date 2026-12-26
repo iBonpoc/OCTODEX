@@ -1,7 +1,7 @@
 /**
- * «Проверьте цены» (#5428): one screen for every price the app wrote itself — from a measurement, from an estimate and from
- * «Цены и прайс». One «Сохранить»: what was changed is saved, what was left is taken as the company's own, what was not in the
- * price list is made — all of it taken back by one «Вернуть». The rules — features/checkPrices.ts.
+ * «Впишите цены» (#5428): one screen for every price the app only gave an example of — from a measurement, from an estimate
+ * and from «Цены и прайс». The fields are empty, the example stands under each; «Сохранить» writes what the person wrote (a
+ * part at a time), makes what was not in the price list, all taken back by one «Вернуть». The rules — features/checkPrices.ts.
  */
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -21,7 +21,7 @@ import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { EditorScreen } from "@/ui/templates/EditorScreen";
 import { seeCosts } from "./access";
 import { useHelp } from "./help/useHelp";
-import { checkAsksCost, checkCatalog, checkLocked, checkNeed, checkNext, checkPlan, checkRows, checkChanged, hasGroup, type CheckRow } from "./checkPrices";
+import { checkAsksCost, checkCatalog, checkExample, checkFilled, checkLocked, checkNext, checkPlan, checkRows, hasGroup, type CheckRow } from "./checkPrices";
 import type { QuickPriceInput } from "./quickPrice";
 
 export interface CheckPricesProps {
@@ -31,8 +31,6 @@ export interface CheckPricesProps {
   drafts?: readonly CatalogItem[];
   /** how the drafts are made (a module's own way) */
   make?: (drafts: CatalogItem[]) => GuardedUndo;
-  /** the untouched samples are taken as they are (a module's own memory of it) */
-  accept?: (ids: string[]) => GuardedUndo | null;
   /** the field's name of an item (a module's own words for its work); else the item's name */
   nameOf?: (it: CatalogItem) => string | undefined;
   back: () => void;
@@ -60,7 +58,8 @@ export function CheckPricesScreen(p: CheckPricesProps) {
   const form = useRequiredForm();
   const help = useHelp("checkPrices");
   const catalog = checkCatalog(store.db.catalog, rows);
-  const dirty = rows.some((r) => checkChanged(r, inputs[r.item.id], catalog, noCosts));
+  const filled = rows.filter((r) => checkFilled(r, inputs[r.item.id], catalog, noCosts)).length;
+  const dirty = filled > 0 || Object.values(bad).some(Boolean);
   const leave = useRef<(() => void) | null>(null);
   const [done, setDone] = useState(false);
   // the screen leaves once the guard has seen there is nothing to ask about
@@ -85,18 +84,15 @@ export function CheckPricesScreen(p: CheckPricesProps) {
 
   const save = () => {
     if (done) return;
-    const problems = rows.flatMap((r) => {
-      const id = r.item.id;
-      if (bad[id]) return [{ id, text: t("num.bad.money") }];
-      const need = checkNeed(r, inputs[id], catalog, noCosts);
-      return need ? [{ id, text: t(need === "cost" ? "price.quick.needCost" : "price.quick.needPrice") }] : [];
-    });
+    const problems: { id: string; text: string }[] = rows.filter((r) => bad[r.item.id]).map((r) => ({ id: r.item.id, text: t("num.bad.money") }));
+    // a part of the list may be written and the rest left for later; nothing written — said at the first field to write
+    const first = rows.find((r) => !checkLocked(r, catalog, noCosts));
+    if (!problems.length && !filled && first) problems.push({ id: first.item.id, text: t(checkAsksCost(first, noCosts) ? "price.quick.needCost" : "price.quick.needPrice") });
     form.submit(problems, () => {
       const plan = checkPlan(rows, inputs, catalog, noCosts);
       const undos: (GuardedUndo | null)[] = [];
       if (plan.drafts.length && p.make) undos.push(p.make(plan.drafts));
       for (const it of plan.changed) undos.push(store.saveCatalogItem(it));
-      if (plan.accepted.length && p.accept) undos.push(p.accept(plan.accepted));
       toast.show(store.online ? t("checkPrices.saved") : t("offline.queued"), store.undoTogether(undos));
       leave.current?.();
       setDone(true);
@@ -109,10 +105,12 @@ export function CheckPricesScreen(p: CheckPricesProps) {
     const asksCost = checkAsksCost(r, noCosts);
     const locked = checkLocked(r, catalog, noCosts);
     const next = checkNext(r, input, catalog, noCosts);
+    const written = checkFilled(r, input, catalog, noCosts);
+    const example = checkExample(r, noCosts);
     const name = p.nameOf?.(r.item) ?? shortNames(r.item.name);
     const set = (v: QuickPriceInput) => setInputs((x) => ({ ...x, [id]: { ...x[id], ...v } }));
-    const cents = asksCost ? input?.costCents ?? r.item.costCents : input?.priceCents ?? r.item.priceCents;
-    const client = next.priceCents > 0 ? money(next.priceCents) : null;
+    const cents = asksCost ? input?.costCents : input?.priceCents;
+    const client = written && next.priceCents > 0 ? money(next.priceCents) : null;
     return (
       <View key={id} testID={`cp-row-${id}`} style={{ gap: space[1] }}>
         <ReadOnly value={locked || outerRo}>
@@ -124,12 +122,16 @@ export function CheckPricesScreen(p: CheckPricesProps) {
             unitWord={t("est.row.dollars")}
             testID={`cp-field-${id}`}
             cents={cents}
-            required={!locked && r.item.priceCents <= 0}
             field={form.field(id)}
             onChange={(c) => set(asksCost ? { costCents: c } : { priceCents: c })}
             onBad={(b) => setBad((x) => (!!x[id] === b ? x : { ...x, [id]: b }))}
           />
         </ReadOnly>
+        {!written && example ? (
+          <View testID={`cp-example-${id}`}>
+            <T v="caption" tone="mut">{t("checkPrices.example", { price: money(example) })}</T>
+          </View>
+        ) : null}
         {asksCost && client ? (
           <View testID={`cp-client-${id}`}>
             <T v="caption" tone="mut">
@@ -154,7 +156,7 @@ export function CheckPricesScreen(p: CheckPricesProps) {
       back={p.back}
       leave={leave}
       dirty={dirty && !done}
-      save={{ label: tn("checkPrices.save", rows.length), onPress: save, reason: t("checkPrices.under"), note: true, testID: "cp-save" }}
+      save={{ label: filled ? tn("checkPrices.save", filled) : t("checkPrices.saveNone"), onPress: save, reason: t("checkPrices.under"), note: true, testID: "cp-save" }}
     >
       <T tone="mut">{t("checkPrices.intro")}</T>
       {work.length ? (

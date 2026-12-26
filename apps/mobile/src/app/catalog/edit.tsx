@@ -1,4 +1,4 @@
-/** /catalog/edit — «Проверьте цены» (#5428) of named items of the price list — the estimate editor's «Поставить цены». */
+/** /catalog/edit — «Впишите цены» (#5428) of named items of the price list — from an estimate's «Вписать цены». */
 import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import { canEditCatalog } from "@/features/access";

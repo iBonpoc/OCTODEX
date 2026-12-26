@@ -79,6 +79,7 @@ import { hasRelatedRows } from "@/features/relatedRows";
 import type { DocLang } from "@/i18n/translate";
 import { estimateSum } from "./estimate/sumText";
 import { Banner } from "@/ui/banner";
+import { useDraftPriceReturn, useDraftPrices } from "./usePriceWay";
 import { estimateNoPrice, noPriceIds, openIds, totalShown } from "./estimate/noPrice";
 import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
@@ -169,6 +170,9 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const pdfIssues = (e.status === "draft" || e.status === "sent") && e.doc ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e) }) : null;
   // C5b (spec 33 П23.11): the modules' words on an open estimate (e.g. «the measurement changed after it»)
   const notes = estimateNotes(db, e);
+  // #5428: back from «Впишите цены» the draft's lines take their prices; the step there from a check
+  useDraftPriceReturn(e);
+  const prices = useDraftPrices(e);
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
     if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"));
@@ -216,6 +220,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
         <Sheet visible={pdfOpen} onClose={() => setPdfOpen(false)} title={t("ue.pdf")}>
           <SendCheck
             id="pdf-check"
+            onPrices={prices ? () => { setPdfOpen(false); prices(); } : undefined}
             issues={pdfIssues}
             canForce={mayForce(pdfIssues)}
             onChoose={chooseOf(notes, () => setPdfOpen(false))}
@@ -233,7 +238,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, money0, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return { prices, foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, money0, day, toast, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
@@ -426,7 +431,7 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
  * «Отозвать ссылку» (red, last).
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets, prices } = useEstimateCore(e, openSend);
   const help = useHelp("estimate");
   const { moneyWhole } = useI18n();
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
@@ -663,7 +668,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       label={noSum ? undefined : t("c5105.estSum")}
       figure={noSum ? t("est.open.sum") : shown?.kind === "noPrice" ? t("est.np.total") : moneyWhole(e.totalCents)}
       aside={noSum || shown?.kind === "noPrice" ? undefined : [depositLine, tax ? t("c5105.tax", { sum: moneyWhole(tax) }) : undefined].filter((x): x is string => !!x)}
-      note={[noSum ? wait?.unsummed(t) : shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
+      note={[noSum ? wait?.unsummed(t) : shown?.kind === "sum" && shown.noPrice > 0 ? tn("est.np.part", shown.noPrice) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
     />
   );
   const marginMissing =
@@ -746,7 +751,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
-          <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.action"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
+          <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("checkPrices.open"), onPress: prices ?? (() => router.push(`/estimate/new?id=${e.id}`)) }} />
         ) : (
           <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
         )
@@ -1010,6 +1015,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
   // C5 (spec 33 П23.9): the client signs on site what they would get by link — the same check first (review C5 №2)
   const [force, setForce] = useState(false);
   const check = beforeSend(store.db, e, { force });
+  const prices = useDraftPrices(e);
   const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
@@ -1037,6 +1043,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive }: { e: Estimate; /**
         ) : issues ? (
           <SendCheck
             id="sign-check"
+            onPrices={prices}
             issues={issues.issues}
             notes={notes}
             canForce={issues.canForce}
@@ -1152,6 +1159,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
 type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed";
 
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
+  const prices = useDraftPrices(e);
   const store = useStore();
   const { t } = useI18n();
   const [force, setForce] = useState(false);
@@ -1242,6 +1250,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           {issues ? (
             <SendCheck
               id="send-check"
+              onPrices={prices ? () => { close(); prices(); } : undefined}
               onChoose={chooseOf(estimateNotes(store.db, e), close)}
               issues={issues.issues}
               notes={notes}
@@ -1336,7 +1345,7 @@ const chooseOf = (notes: readonly ModuleNote[], close?: () => void) => {
   const h = notes.find((n) => n.hold)?.hold;
   return h ? () => { close?.(); router.push(h.href as never); } : undefined;
 };
-function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
+function SendCheck({ id, issues, canForce, onPrices, onChoose, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5428: «Вписать цены» — the screen where the missing ones are written */ onPrices?: () => void; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
   const { t } = useI18n();
   // #5314: only a choice is missing — the choice is the way out, not a price typed into the estimate
   const pick = issues.open.length > 0 && onChoose;
@@ -1370,7 +1379,11 @@ function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce
         {t(onlyOpen ? "est.open.send" : !canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
       </T>
       <RowView style={{ flexWrap: "wrap" }}>
-        {pick || onEdit ? (
+        {!pick && onPrices && issues.noPrice.length ? (
+          <View testID={`${id}-prices`}>
+            <Button label={t("checkPrices.open")} variant="secondary" onPress={onPrices} />
+          </View>
+        ) : pick || onEdit ? (
           <View testID={`${id}-${pick ? "choose" : "edit"}`}>
             <Button label={t(pick ? "est.open.chooseAll" : "ue.check.edit")} icon={pick ? undefined : "pencil"} variant="secondary" onPress={pick || onEdit!} />
           </View>

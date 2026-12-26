@@ -7,7 +7,7 @@ import type { CatalogItem, DB } from "@/data/types";
 import { linesFromParts } from "../estimate";
 import { findPriced, laborRows, matchKey, priceFromOtherDegree } from "../prices";
 import { rowsOfParts } from "../priceRows";
-import { sampleItems, samplesKept } from "./makeMissing";
+import { ownCatalog, sampleItems, samplesKept } from "./makeMissing";
 
 /** the price list's samples behind these parts, not yet taken as the company's own */
 export function openSamples(catalog: readonly CatalogItem[], rows: readonly { part: PartQty }[], settings: unknown): CatalogItem[] {
@@ -25,7 +25,7 @@ export function drawingRows(parts: readonly PartQty[]) {
 export function toCheck(catalog: CatalogItem[], parts: readonly PartQty[], settings: unknown): CatalogItem[] {
   if (!parts.length) return [];
   const out = new Map<string, CatalogItem>();
-  for (const l of linesFromParts(parts, catalog, () => "", () => "")) {
+  for (const l of linesFromParts(parts, ownCatalog(catalog, settings), () => "", () => "")) {
     const it = l.source?.noPrice && l.catalogItemId ? catalog.find((x) => x.id === l.catalogItemId) : undefined;
     if (it && it.kind !== "kit" && !out.has(it.id)) out.set(it.id, it);
   }

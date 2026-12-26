@@ -151,7 +151,8 @@ export function founderSwaps(catalog: readonly CatalogItem[]): FounderSwaps {
   for (const it of catalog) {
     if (it.kind !== "material" || !it.placeholder) continue;
     const cost = founderCostCents(asPlainDs(it.attributes ?? {}), it.unit);
-    if (cost === undefined) continue;
+    // #5428: an item that carries the list's cost already is its example — only the person writes it in
+    if (cost === undefined || it.costCents === cost) continue;
     const markupBps = it.markupBps ?? 0;
     const price = { priceCents: catalogPrice(cost, 0, markupBps), placeholder: false, costCents: cost, vendorTaxBps: 0, markupBps };
     const g = priceGroupOf(it);

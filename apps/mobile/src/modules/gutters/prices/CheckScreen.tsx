@@ -1,5 +1,5 @@
 /**
- * /module/gutters/check — «Проверьте цены» (#5428) of a measurement (`m`) or of the module's price list (without it).
+ * /module/gutters/check — «Впишите цены» (#5428) of a measurement (`m`) or of the module's price list (without it).
  */
 import { useState } from "react";
 import { router, useLocalSearchParams, type Href } from "expo-router";
@@ -18,7 +18,7 @@ import { priceRows } from "../priceRows";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { drawingRows, openSamples, toCheck } from "./checkList";
 import { workLabel } from "./workLabel";
-import { supplierForParts, withSamplesKept, withSuppliers } from "./makeMissing";
+import { ownCatalog, supplierForParts, withSuppliers } from "./makeMissing";
 
 export default function GutterCheckScreen() {
   const store = useStore();
@@ -41,7 +41,7 @@ export default function GutterCheckScreen() {
     const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
     return {
       ids: toCheck(catalog, parts, settings).map((x) => x.id),
-      drafts: missingItems(store.db.company?.id ?? "demo", drawingRows(parts), catalog, (p) => partName(t, p, fmt), supplierForParts(settings, catalog)),
+      drafts: missingItems(store.db.company?.id ?? "demo", drawingRows(parts), ownCatalog(catalog, settings), (p) => partName(t, p, fmt), supplierForParts(settings, catalog)),
     };
   });
   return (
@@ -49,7 +49,6 @@ export default function GutterCheckScreen() {
       ids={list.ids}
       drafts={list.drafts}
       make={(drafts) => makeItems(store, withSuppliers(store.db, drafts))}
-      accept={(ids) => store.saveModuleSettings("gutters", withSamplesKept(settings, ids))}
       nameOf={(it) => workLabel(it, t)}
       back={back}
     />

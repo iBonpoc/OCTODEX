@@ -8,7 +8,7 @@ import { computeGutterParts } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
 import { companyMarkupBps, markupCandidates, withCompanyMarkup } from "../src/data/companyMarkup";
 import { editOk, editPrice } from "../src/features/catalogEdit";
-import { checkNeed } from "../src/features/checkPrices";
+import { checkExample, checkFilled } from "../src/features/checkPrices";
 import { lineProblems } from "../src/features/estimate/lineProblems";
 import { linesFromParts, resyncLines } from "../src/modules/gutters/estimate";
 import { laborRows, makeItems, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
@@ -67,13 +67,13 @@ describe("#5146 материал без строки в прайсе: себес
     expect(editPrice(x, [], false)).toBe(1500);
     expect(editOk(x, false)).toBe(false);
   });
-  it("«Проверьте цены»: образец без себестоимости принимается как есть; наценка без закупки и $0 — спросит закупку", () => {
+  it("«Впишите цены»: поле пустое, пример — только того же рода; вписанное считается (#5428)", () => {
     const x = { ...samples[0]!, priceCents: 1500 };
     const row = { item: x, ids: [x.id], draft: false };
-    expect(checkNeed(row, undefined, made, false)).toBeNull();
-    expect(checkNeed(row, { markupBps: 2000 }, made, false)).toBe("cost");
-    expect(checkNeed(row, { costCents: 1000 }, made, false)).toBeNull();
-    expect(checkNeed({ ...row, item: { ...x, priceCents: 0 } }, undefined, made, false)).toBe("cost");
+    expect(checkExample(row, false)).toBeUndefined(); // no cost known — a client price is no example of a cost
+    expect(checkFilled(row, undefined, made, false)).toBe(false);
+    expect(checkFilled(row, { markupBps: 2000 }, made, false)).toBe(false);
+    expect(checkFilled(row, { costCents: 1000 }, made, false)).toBe(true);
   });
 });
 

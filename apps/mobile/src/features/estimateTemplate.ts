@@ -164,7 +164,7 @@ export interface FromTemplate {
  * side table, empty for who does not see costs). Costs never reach a phone that may not see them.
  * `hidden` (#5146, a technician) — the template's lines whose price the server did not give: 0 is «not known», the price is to be checked.
  */
-export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = [], tax: TaxSettings = DEFAULT_TAX): FromTemplate {
+export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = [], tax: TaxSettings = DEFAULT_TAX, example?: (it: CatalogItem) => boolean): FromTemplate {
   const checkPrice: string[] = [];
   const options: CustomOption[] = tpl.options.map((o) => ({
     ...o,
@@ -178,6 +178,8 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       if (l.catalogItemId) {
         const it = catalog.find((x) => x.id === l.catalogItemId);
         if (it && it.kind !== "kit") {
+          // #5428: an example price is no price — the line waits for the company's
+          if (example?.(it)) return { ...line, unitPriceCents: 0, source: mark };
           line.unitPriceCents = catalogUnitPrice(it);
           if (np && !line.unitPriceCents) line.source = mark;
           const cost = catalogUnitCost(it);
