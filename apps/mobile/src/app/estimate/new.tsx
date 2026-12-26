@@ -83,6 +83,7 @@ import { Banner } from "@/ui/banner";
 import { openIds } from "@/features/estimate/noPrice";
 import { estimateNotes } from "@/modules/registry";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -303,6 +304,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   }, [ctx, estimateId, customerId, propertyId, title, doc, templateId, checkPrice, wantCatalog, opened, setDrafts, keyOfDrafts, baseSavedAt, baseServer, clientFrom, notClients, leadClient, picked]);
   /** #2381: there are edits not saved («Отменить» shows only then — founder 21.11): this place's draft is on the phone */
   const dirty = !!ctx && !tplEdit && drafts.list.some((x) => x.ctx === ctx);
+  // #5358: an edit of a template keeps no draft — «Обновить» asks about it
+  const saveTpl = useRef<() => void>(() => {});
+  const tplForm = useUnsavedForm({ dirty: !!tplEdit && draftSnapshot(held) !== opened.snapshot, save: () => saveTpl.current() });
   const [dialog, ask] = useConfirm();
   const dropDraft = () => {
     if (ctx) setDrafts((list) => removeDraft(list, ctx), keyOfDrafts);
@@ -1445,6 +1449,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     router.replace("/estimate/templates");
   };
 
+  saveTpl.current = saveTemplate;
+
   // the open row's place in the catalog (not for the tech): linked, or the choice and what the engine says of it
   const catalogStateOf = (l: CustomLine) => {
     const linked = !!l.catalogItemId && db.catalog.some((x) => x.id === l.catalogItemId);
@@ -2088,6 +2094,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         </View>
       </Sheet>
       {dialog}
+      {tplForm.sheet}
       <Sheet visible={askRestart} onClose={() => setAskRestart(false)} title={t("est.draft.ask")}>
         <View testID="est-draft-ask" style={{ gap: space[3] }}>
           <T v="body" tone="mut">{t("est.draft.askHint")}</T>

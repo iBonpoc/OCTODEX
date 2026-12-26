@@ -1,4 +1,5 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { useUnsavedForm } from "@/ui/templates";
 import { estimateSum } from "@/features/estimate/sumText";
 import { joinAddress } from "@/features/addressLine";
 import { techPayVisit, visitDueCents } from "@/features/visitDue";
@@ -164,6 +165,9 @@ export default function JobScreen() {
   useEffect(() => setRestSent(false), [billed]);
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
   const [noteText, setNoteText] = useState("");
+  // #5358: a note typed and not added — «Обновить» asks before it reloads over it
+  const addNoteRef = useRef<() => void>(() => {});
+  const unsaved = useUnsavedForm({ dirty: !!noteText.trim(), save: () => addNoteRef.current() });
   const [focusNote, setFocusNote] = useState(false);
   const [restSent, setRestSent] = useState(false);
   // «⌄»: the contacts sheet (#5105); «＋ Добавить» closes it and opens the client's own form in its place (one sheet at a time)
@@ -272,6 +276,7 @@ export default function JobScreen() {
     toast.show(store.online ? t("notes.added") : t("offline.queued"), store.addNote({ subjectType: "job", subjectId: j.id, body, visibility: "team" }));
     setNoteText("");
   };
+  addNoteRef.current = addNote;
 
   // S10: «Да, выполнена» / «Завершить работу» — the office, no open visit (the server checks the same in complete_job)
   const awaiting = jobAwaitingClose(db, j);
@@ -964,6 +969,7 @@ export default function JobScreen() {
           </View>
         )}
       </ObjectScreen>
+      {unsaved.sheet}
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       {c ? <PeopleSheet visible={!!addPeople} focus={addPeople} customer={c} onExited={() => setInfo(true)} onClose={() => setAddPeople(undefined)} /> : null}

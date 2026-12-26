@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useUnsavedForm } from "@/ui/templates";
 import { router, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "@/cloud/auth";
@@ -34,6 +35,7 @@ export default function CompanySetup() {
   // #5065: no answer, or a text that is not a percent — «Создать» leads to the field
   const form = useRequiredForm(SHEET_REQUIRED.companyStart);
   const nums = useWrongNumbers<"markup">();
+  const unsaved = useUnsavedForm({ dirty: !!name.trim() && !busy });
   const percentWords = usePercentWords();
   useEffect(() => {
     if (auth.company && !busy && !another) router.replace("/");
@@ -45,6 +47,7 @@ export default function CompanySetup() {
   }, []);
   return (
     <Screen form title={t("company.title")} back={() => router.replace("/")}>
+      {unsaved.sheet}
       {/* 7а-3 «в»: why there is no company any more (docs/specs/22 §3.6) */}
       <ClosedCompanies />
       {/* the app speaks for itself (DS §18.2): the GoRix mark over the form; «Создать» is yellow — the dot is ink */}

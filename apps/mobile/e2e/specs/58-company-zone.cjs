@@ -47,7 +47,9 @@ exports.run = async (h0, { browser, BASE, layout, installClock }) => {
     h0.expect(re.test(t), `${msg}: expected ${re}\n${t.slice(0, 400)}`);
   };
   try {
-    await go("/today");
+    await p.goto(BASE + "/today");
+    // the demo's database is written a little after the screen is drawn: waited for, not guessed by a pause
+    await p.waitForFunction(() => !!localStorage.getItem("octo.db.v5"), null, { timeout: 15000 });
     h0.expect(await p.evaluate(() => new Date().getDate()) !== Number(today.slice(8)), "the phone (New York) is already on the next day");
     const d = await db();
     const mine = d.visits.filter((v) => (v.assigneeIds?.length ? v.assigneeIds : [v.techId]).includes(d.me) && dayKey(v.start) === today);
@@ -87,6 +89,7 @@ exports.run = async (h0, { browser, BASE, layout, installClock }) => {
     await pickVisitStart(p, 9 * 60); // «Начало ⌄» — 9:00 AM
     await p.getByRole("button", { name: "Запланировать", exact: true }).last().click(); await p.waitForTimeout(600);
     await p.locator('[aria-modal="true"]').last().getByRole("button", { name: "Не сейчас" }).click(); await p.waitForTimeout(400);
+    await p.waitForFunction((had) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.visits ?? []).some((v) => v.jobId === "j1" && !had.includes(v.id)), d.visits.map((v) => v.id), { timeout: 15000 });
     const after = await db();
     const added = after.visits.filter((v) => v.jobId === "j1" && !d.visits.some((x) => x.id === v.id));
     h0.expect(added.length === 1, `one new visit (${added.length})`);

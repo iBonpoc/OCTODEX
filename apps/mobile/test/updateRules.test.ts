@@ -2,13 +2,17 @@
  * #1912 «Обновить»: the rules (when to look, what the strip says) and the order of the press — the queue reaches the disk BEFORE the reload,
  * and a cold start after the reload reads it back. Native behaviour itself (reloadAsync) is not proven here: see the PR line «Натив».
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 import { createWriter, flushAllWriters, liveWriters } from "../src/data/persist";
-import { dirtySheetCount, noteQuestionCancelled, registerDirtySheet, settleDirtySheets } from "../src/ui/dirtySheets";
+import { dirtySheetCount, noteQuestionCancelled, noteQuestionShown, registerDirtySheet, settleDirtySheets } from "../src/ui/dirtySheets";
 import {
   applyUpdate,
+  CALM_MOVES,
+  calmWatch,
   CHECK_EVERY_MS,
   MIN_GAP_MS,
   needsNewBuild,
@@ -18,6 +22,9 @@ import {
   runningWebVersion,
   shouldCheck,
   TIMER_SLACK_MS,
+  quiet,
+  QUIET_MS,
+  stripView,
   updateView,
   WEB_CHECK_EVERY_MS,
   WEB_MIN_GAP_MS,
@@ -221,5 +228,132 @@ describe("unit:update — the Gutters canvas holds the update until its drawing 
     expect(await p).toBe("cancelled");
     expect(reload).not.toHaveBeenCalled();
     off();
+  });
+});
+
+describe("the app's top strip (§15.3а, #5358)", () => {
+  const ready = { view: "ready" as const, hidden: false, hide: false, wait: false, calm: true, was: "none" as const, path: "/today" };
+  it("shows over a screen, not over a client's page", () => {
+    expect(stripView(ready)).toBe("ready");
+    expect(stripView({ ...ready, path: "/p/abc" })).toBe("none");
+    expect(stripView({ ...ready, path: "/f/abc" })).toBe("none");
+    expect(stripView({ ...ready, path: "/property/1" })).toBe("ready");
+    expect(stripView({ ...ready, path: "/payments/new" })).toBe("ready");
+  });
+  it("a signature and the drawing hide it", () => {
+    expect(stripView({ ...ready, hide: true, was: "ready" })).toBe("none");
+    expect(stripView({ ...ready, view: "needsBuild", hide: true })).toBe("none");
+  });
+  it("does not appear under a sheet or a finger; one already there stays", () => {
+    expect(stripView({ ...ready, wait: true })).toBe("none");
+    expect(stripView({ ...ready, wait: true, was: "ready" })).toBe("ready");
+    expect(stripView({ ...ready, calm: false })).toBe("none");
+    expect(stripView({ ...ready, calm: false, was: "ready" })).toBe("ready");
+  });
+  it("«✕» hides the ready strip, never «a new build is needed»", () => {
+    expect(stripView({ ...ready, hidden: true })).toBe("none");
+    expect(stripView({ ...ready, view: "needsBuild", hidden: true })).toBe("needsBuild");
+  });
+  it("still: no finger down and nothing just touched", () => {
+    expect(quiet({ down: true, lastAt: 0, now: 10_000 })).toBe(false);
+    expect(quiet({ down: false, lastAt: 10_000, now: 10_000 + QUIET_MS - 1 })).toBe(false);
+    expect(quiet({ down: false, lastAt: 10_000, now: 10_000 + QUIET_MS })).toBe(true);
+  });
+});
+
+describe("what «Обновить» asks and when it reloads (#5358)", () => {
+  const offs: (() => void)[] = [];
+  afterEach(() => offs.splice(0).forEach((f) => f()));
+  it("a form answered «Не сохранять» stays on screen and the update goes on; the next one is asked only after", async () => {
+    const asked: string[] = [];
+    const discard: (() => void)[] = [];
+    const form = (n: string) => ({ ask: (d: () => void) => (asked.push(n), discard.push(d)) });
+    offs.push(registerDirtySheet(form("a")), registerDirtySheet(form("b")));
+    const p = settleDirtySheets();
+    expect(asked).toEqual(["b"]);
+    offs.push(registerDirtySheet(form("c")));
+    expect(asked).toEqual(["b"]);
+    discard[0]!();
+    discard[1]!();
+    discard[2]!();
+    expect(await p).toBe(true);
+    expect(asked).toEqual(["b", "c", "a"]);
+  });
+  it("no network — no reload", async () => {
+    const reload = vi.fn(async () => {});
+    const r = await applyUpdate({ settleUnsaved: async () => true, flush: () => {}, settle: async () => {}, reachable: async () => false, reload });
+    expect(r).toBe("offline");
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("#5358, review: the losses of input", () => {
+  it("no network — no question at all: «Не сохранять» cannot throw the input away", async () => {
+    const settleUnsaved = vi.fn(async () => true);
+    const r = await applyUpdate({ settleUnsaved, flush: () => {}, settle: async () => {}, reload: async () => {}, reachable: async () => false });
+    expect(r).toBe("offline");
+    expect(settleUnsaved).not.toHaveBeenCalled();
+  });
+  it("a question window that never comes up gives the button back at once, not in ten minutes", async () => {
+    vi.useFakeTimers();
+    const off = registerDirtySheet({ ask: () => {}, shows: true });
+    let got: boolean | undefined;
+    void settleDirtySheets().then((x) => (got = x));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(got).toBe(false);
+    off();
+    vi.useRealTimers();
+  });
+  it("a question on the screen is waited for", async () => {
+    vi.useFakeTimers();
+    const off = registerDirtySheet({ ask: () => noteQuestionShown(), shows: true });
+    let got: boolean | undefined;
+    void settleDirtySheets().then((x) => (got = x));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(got).toBeUndefined();
+    noteQuestionCancelled();
+    off();
+    vi.useRealTimers();
+  });
+  it("the stillness ends with the next touch or scroll and comes back after it", () => {
+    let t = 10_000;
+    let calm = false;
+    const w = calmWatch((x) => (calm = x), () => t);
+    w.look();
+    expect(calm).toBe(true);
+    w.mark(true);
+    expect(calm).toBe(false);
+    w.mark(false);
+    t += QUIET_MS;
+    w.look();
+    expect(calm).toBe(true);
+    w.move();
+    expect(calm).toBe(false);
+  });
+});
+
+describe("#5358, review: typing is activity", () => {
+  it("while a field has the focus the screen is not still — however long ago the last key", () => {
+    let t = 10_000;
+    let calm = false;
+    let focused = true;
+    const w = calmWatch((x) => (calm = x), () => t, () => focused);
+    t += QUIET_MS * 10;
+    w.look();
+    expect(calm).toBe(false);
+    focused = false;
+    w.look();
+    expect(calm).toBe(true);
+  });
+  it("a key and an input count as a touch", () => {
+    expect(CALM_MOVES).toEqual(expect.arrayContaining(["keydown", "keyup", "input", "scroll", "wheel"]));
+  });
+});
+
+describe("#5358, review: a refused save keeps the guard", () => {
+  it("the expense's screen steps aside only when it really leaves", () => {
+    const code = readFileSync(join(__dirname, "../src/app/expense/[id].tsx"), "utf8");
+    expect(code).toContain("leave={leave}");
+    expect(code).toMatch(/leave\.current\?\.\(\);\s*back\(\);/);
   });
 });

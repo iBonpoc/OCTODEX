@@ -34,13 +34,13 @@ describe("the closed strip comes back (#5358)", () => {
     expect(u.shown()).toBe(false);
   });
 
-  it("comes back when the site serves a build newer than the closed one", async () => {
+  it("a yet newer build of the site does not break the silence", async () => {
     const u = await load();
     await u.checkForUpdate("manual");
     u.hideStrip();
     build = 102;
     await u.checkForUpdate("manual");
-    expect(u.shown()).toBe(true);
+    expect(u.shown()).toBe(false);
   });
 
   it("comes back in 4 hours", async () => {
@@ -60,9 +60,7 @@ describe("the closed strip comes back (#5358)", () => {
   });
 
   it("the rule alone", () => {
-    const v = (n: number) => ({ build: n, builtAt: "" });
-    expect(stripReturns({ hiddenAt: 0, hidden: v(1), served: v(1), now: 1 })).toBe(false);
-    expect(stripReturns({ hiddenAt: 0, hidden: v(1), served: null, now: 1 })).toBe(false);
-    expect(stripReturns({ hiddenAt: 0, hidden: v(1), served: v(2), now: 1 })).toBe(true);
+    expect(stripReturns({ hiddenAt: 0, now: HIDDEN_FOR_MS - 1 })).toBe(false);
+    expect(stripReturns({ hiddenAt: 0, now: HIDDEN_FOR_MS })).toBe(true);
   });
 });

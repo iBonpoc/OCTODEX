@@ -28,9 +28,16 @@ export type CheckReason = "foreground" | "timer" | "manual" | "restored";
 /** how long a strip closed with «×» stays away while the site serves nothing newer (#5358) */
 export const HIDDEN_FOR_MS = 4 * 60 * 60 * 1000;
 
-/** the web (#5358): the closed strip comes back — the site serves yet another build than the one closed, or `HIDDEN_FOR_MS` have passed */
-export function stripReturns(p: { hiddenAt: number; hidden: WebVersion | null; served: WebVersion | null; now: number }): boolean {
-  return p.now - p.hiddenAt >= HIDDEN_FOR_MS || webVersionChanged(p.hidden, p.served);
+/** the web's «✕» (#5358): silent for `HIDDEN_FOR_MS`, whatever the site publishes meanwhile; «О приложении» still updates */
+export function stripReturns(o: { hiddenAt: number; now: number }): boolean {
+  return o.now - o.hiddenAt >= HIDDEN_FOR_MS;
+}
+
+/** the strip does not come under a finger (§15.3а): no touch is down and nothing was touched or scrolled for this long */
+export const QUIET_MS = 800;
+
+export function quiet(o: { down: boolean; lastAt: number; now: number }): boolean {
+  return !o.down && o.now - o.lastAt >= QUIET_MS;
 }
 
 /** is it time to look? `manual` (the person pressed «Проверить обновление») always is */
@@ -87,6 +94,8 @@ export function rowState(p: { checking: boolean; view: UpdateView; checkedOnce: 
   return p.checkedOnce ? "latest" : "unknown";
 }
 
+export type ApplyResult = "reloaded" | "cancelled" | "offline";
+
 /** the order of the one press: «Обновить» → unsaved sheets ask first → writes go to disk → reload. A cancelled question stops it. */
 export async function applyUpdate(p: {
   /** true — no sheet with unsaved work is open, or each one was saved/discarded; false — the person cancelled the question */
@@ -96,10 +105,15 @@ export async function applyUpdate(p: {
   /** lets the pending writes land (a macrotask), so `reload` never races them */
   settle: () => Promise<void>;
   reload: () => Promise<void>;
-}): Promise<"reloaded" | "cancelled"> {
+  /** the web (#5358): does the site answer now? A reload without it would leave the browser's own error page */
+  reachable?: () => Promise<boolean>;
+}): Promise<ApplyResult> {
+  // no network — no question either: «Не сохранять» would throw the input away for a reload that cannot happen
+  if (p.reachable && !(await p.reachable())) return "offline";
   if (!(await p.settleUnsaved())) return "cancelled";
   await p.flush();
   await p.settle();
+  if (p.reachable && !(await p.reachable())) return "offline";
   await p.reload();
   return "reloaded";
 }
@@ -131,4 +145,44 @@ export function runningWebVersion(build: number, builtAt: string): WebVersion | 
 export function webVersionChanged(running: WebVersion | null, served: WebVersion | null): boolean {
   if (!running || !served) return false;
   return running.build !== served.build || (running.builtAt !== "" && served.builtAt !== "" && running.builtAt !== served.builtAt);
+}
+
+/** pages a company's client reads and signs: nothing of the app's own state is shown to them */
+const CLIENT_PAGES = /^\/(p|f)\//;
+
+/**
+ * What the app's top strip shows (§15.3а, #5358): nothing on a client's page, nor over a signature or the drawing (`hide`). Under an open
+ * sheet (`wait`) a new strip does not appear; one that was there (`was`) stays — the sheet covers it, the screen does not jump.
+ */
+export function stripView(o: {
+  view: ReturnType<typeof updateView>;
+  hidden: boolean;
+  hide: boolean;
+  wait: boolean;
+  /** no finger on the screen, no scroll just now — else a new strip waits (the page would move under the finger) */
+  calm: boolean;
+  was: ReturnType<typeof updateView>;
+  path: string;
+}): ReturnType<typeof updateView> {
+  if (o.hide || CLIENT_PAGES.test(o.path) || (o.view === "ready" && o.hidden)) return "none";
+  if (o.was === "none" && (o.wait || !o.calm)) return "none";
+  return o.view;
+}
+
+/** what on the web's window counts as activity besides a touch: scrolling and typing */
+export const CALM_MOVES = ["scroll", "wheel", "keydown", "keyup", "input"] as const;
+
+/** The screen's stillness as it goes (#5358): every touch, key of a pointer or scroll ends it at once; `look` says it again after QUIET_MS */
+export function calmWatch(set: (calm: boolean) => void, now: () => number = Date.now, typing: () => boolean = () => false) {
+  let at = { down: false, lastAt: 0 };
+  const touched = (down: boolean) => {
+    at = { down, lastAt: now() };
+    set(false);
+  };
+  return {
+    mark: touched,
+    move: () => touched(at.down),
+    // a field with the focus is a person typing, or about to: the keyboard is up and the page must not move
+    look: () => set(!typing() && quiet({ ...at, now: now() })),
+  };
 }

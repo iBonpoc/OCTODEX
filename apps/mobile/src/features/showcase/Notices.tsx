@@ -116,10 +116,10 @@ export function NoticesSection() {
               </View>
             </View>
           )}
-          {/* #1912 (DS §15.3а): the strip a ready over-the-air update (the web: another build of the site, #3227) shows under every header */}
-          <Banner tone="info" testID="showcase-update-bar" title={t("upd.ready.title")} hint={t("upd.ready.hint")} action={{ label: t("upd.apply"), onPress: () => setPressed(t("upd.apply")) }} onClose={() => setPressed("✕")} />
-          <Banner tone="info" testID="showcase-update-applying" title={t("upd.applying")} />
-          <Banner tone="warn" testID="showcase-update-needs-build" title={t("upd.needsBuild.title")} hint={t("upd.needsBuild.hint")} />
+          {/* #1912 (DS §15.3а): the strip a ready over-the-air update (the web: another build of the site, #3227) shows above the whole app, once (#5358) */}
+          <Banner strip tone="info" testID="showcase-update-bar" title={t("upd.ready.title")} hint={t("upd.ready.hint")} action={{ label: t("upd.apply"), onPress: () => setPressed(t("upd.apply")) }} onClose={() => setPressed("✕")} />
+          <Banner strip tone="info" testID="showcase-update-applying" title={t("upd.applying")} />
+          <Banner strip tone="warn" testID="showcase-update-needs-build" title={t("upd.needsBuild.title")} hint={t("upd.needsBuild.hint")} />
           {infoShown ? (
             <Banner tone="info" testID="showcase-banner-info" title={t("ds.banner.infoTitle")} hint={t("ds.banner.infoHint")} onClose={() => setInfoShown(false)} />
           ) : (

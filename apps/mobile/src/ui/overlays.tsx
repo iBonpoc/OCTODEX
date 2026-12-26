@@ -19,7 +19,7 @@ import { leaveBefore } from "./sheetLeave";
 import { focusBack } from "./sheetFocus";
 import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage } from "./sheetHelp";
 import { useScrollFade } from "./scrollFade";
-import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
+import { noteQuestionCancelled, registerDirtySheet, SAVE_WAIT_MS } from "./dirtySheets";
 import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,6 +36,9 @@ import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
+import { useStripHold } from "./stripHold";
+import { useEscWentDown } from "./escDown";
+import { useWindowInsets, WindowInsets } from "./windowInsets";
 
 /**
  * Every modal turns with the device (docs/specs/32): without it an iPhone shows a modal in portrait only
@@ -132,7 +135,7 @@ export function Menu<K extends string>({
   const { c } = useTheme();
   const { wide } = useDevice();
   const { width: winW, height: winH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const reduce = useReducedMotion();
   // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
@@ -232,82 +235,84 @@ export function Menu<K extends string>({
   const menuLeft = fit ? (fitPlace.left ?? 0) : left;
   const origin = menuOrigin({ rightAligned: !!rightAligned, anchorMid: at.x + at.w / 2, menuMid: menuLeft + w / 2, above: top < at.y });
   return (
-    <Modal transparent visible={open} animationType="none" onRequestClose={onClose} onDismiss={picker.dismissed} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={title ?? a11yLabel ?? ""} />
-      <Animated.View
-        // reduced motion: it dissolves in and goes at once — a menu on its way out would still be there for the next press (§14.4)
-        entering={reduce || grows ? undefined : FadeIn.duration(motion.durFast)}
-        exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
-        style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn, grows && { transformOrigin: origin }, grows && growStyle]}
-        accessibilityRole="menu"
-      >
-        <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>
-          {header ? (
-            <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4] }}>{header}</View>
-          ) : title ? (
-            <T v="micro" tone="mut" style={{ paddingHorizontal: space[4], paddingVertical: space[1] }}>
-              {title}
-            </T>
-          ) : null}
-          <ScrollView
-            ref={listRef}
-            style={{ maxHeight: listH }}
-            testID="menu-items"
-            bounces={false}
-            showsVerticalScrollIndicator
-            // opens at the chosen item (in the middle of the window when the list is longer than it): by the rows' real
-            // places (a long label wraps), once the content has its size (on a phone it can come after the first layout)
-            onContentSizeChange={(_, contentH) => {
-              contentSize.current = contentH;
-              scrollToChosen();
-            }}
-          >
-          {items.map((it, i) => (
-            <Fragment key={it.key}>
-            {/* the dangerous ones are the last group, after a line (DS Б4): drawn before the first of them when others come before */}
-            {(it.destructive && i > 0 && !items[i - 1]!.destructive) || (it.group && i > 0) ? (
-              <View testID="menu-divider" style={{ height: component.hairline, backgroundColor: c.bd, marginVertical: space[1], marginHorizontal: space[4] }} />
-            ) : null}
-            <Press
-              testID={it.testID}
-              onLayout={(e) => {
-                rowAt.current[it.key as string] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
-                scrollToChosen(); // every row has its place, or not yet: tried at each
-              }}
-              onPress={() => picker.pick(it.key)}
-              visibleHeight={rowH}
-              accessibilityRole="menuitem"
-              accessibilityState={{ selected: !!it.selected }}
-              accessibilityLabel={it.label}
-              accessibilityHint={it.hint}
-              {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
-            >
-              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
-              {it.lead ?? null}
-              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
-                {it.label}
+    <WindowInsets>
+      <Modal transparent visible={open} animationType="none" onRequestClose={onClose} onDismiss={picker.dismissed} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={title ?? a11yLabel ?? ""} />
+        <Animated.View
+          // reduced motion: it dissolves in and goes at once — a menu on its way out would still be there for the next press (§14.4)
+          entering={reduce || grows ? undefined : FadeIn.duration(motion.durFast)}
+          exiting={reduce ? undefined : FadeOut.duration(motion.durFast)}
+          style={[fit ? { position: "absolute", top, ...fitPlace } : { position: "absolute", left, top, width: w }, fadeIn, grows && { transformOrigin: origin }, grows && growStyle]}
+          accessibilityRole="menu"
+        >
+          <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>
+            {header ? (
+              <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4] }}>{header}</View>
+            ) : title ? (
+              <T v="micro" tone="mut" style={{ paddingHorizontal: space[4], paddingVertical: space[1] }}>
+                {title}
               </T>
-              {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
-              {it.icon ? <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} /> : null}
-              {it.next ? (
-                <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                  <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
-                </View>
+            ) : null}
+            <ScrollView
+              ref={listRef}
+              style={{ maxHeight: listH }}
+              testID="menu-items"
+              bounces={false}
+              showsVerticalScrollIndicator
+              // opens at the chosen item (in the middle of the window when the list is longer than it): by the rows' real
+              // places (a long label wraps), once the content has its size (on a phone it can come after the first layout)
+              onContentSizeChange={(_, contentH) => {
+                contentSize.current = contentH;
+                scrollToChosen();
+              }}
+            >
+            {items.map((it, i) => (
+              <Fragment key={it.key}>
+              {/* the dangerous ones are the last group, after a line (DS Б4): drawn before the first of them when others come before */}
+              {(it.destructive && i > 0 && !items[i - 1]!.destructive) || (it.group && i > 0) ? (
+                <View testID="menu-divider" style={{ height: component.hairline, backgroundColor: c.bd, marginVertical: space[1], marginHorizontal: space[4] }} />
               ) : null}
-              {/* the web drops `accessibilityHint`: a hidden line the item points to (as ChoiceRow) */}
-              {Platform.OS === "web" && it.hint ? (
-                <View nativeID={menuHintId(it.key)} style={{ display: "none" }}>
-                  <T v="caption">{it.hint}</T>
-                </View>
-              ) : null}
-            </Press>
-            </Fragment>
-          ))}
-          </ScrollView>
-        </Glass>
-      </Animated.View>
-    </Modal>
+              <Press
+                testID={it.testID}
+                onLayout={(e) => {
+                  rowAt.current[it.key as string] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
+                  scrollToChosen(); // every row has its place, or not yet: tried at each
+                }}
+                onPress={() => picker.pick(it.key)}
+                visibleHeight={rowH}
+                accessibilityRole="menuitem"
+                accessibilityState={{ selected: !!it.selected }}
+                accessibilityLabel={it.label}
+                accessibilityHint={it.hint}
+                {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
+                style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
+              >
+                {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
+                {it.lead ?? null}
+                <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
+                  {it.label}
+                </T>
+                {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
+                {it.icon ? <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} /> : null}
+                {it.next ? (
+                  <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                    <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+                  </View>
+                ) : null}
+                {/* the web drops `accessibilityHint`: a hidden line the item points to (as ChoiceRow) */}
+                {Platform.OS === "web" && it.hint ? (
+                  <View nativeID={menuHintId(it.key)} style={{ display: "none" }}>
+                    <T v="caption">{it.hint}</T>
+                  </View>
+                ) : null}
+              </Press>
+              </Fragment>
+            ))}
+            </ScrollView>
+          </Glass>
+        </Animated.View>
+      </Modal>
+    </WindowInsets>
   );
 }
 
@@ -446,7 +451,7 @@ export function Sheet({
   const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help } = seen.current;
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const reduce = useReducedMotion();
   const { t } = useI18n();
   const { height: windowH } = useWindowDimensions();
@@ -546,6 +551,8 @@ export function Sheet({
   const presentRef = useRef(present);
   presentRef.current = present;
   const open = before ? visible : visible || present;
+  useStripHold(open, "wait");
+  const escWentDown = useEscWentDown(open);
   // iOS: the sheet is going out by the person's close — its body takes no touches meanwhile (a second answer must not be possible)
   const [goingOut, setGoingOut] = useState(false);
   // How it comes in (#5132, sheetEnter.ts): `enter` 1 → 0 from the panel's first layout of an opening — the way is the sheet's own
@@ -791,7 +798,8 @@ export function Sheet({
   // #1912: while the sheet holds unsaved work, «Обновить» asks it through its own question and never reloads over it
   useEffect(() => {
     if (!visible || !dirty) return;
-    return registerDirtySheet({ ask: () => requestClose() });
+    // a sheet that may not close now cannot be asked: the update is called off (#5358)
+    return registerDirtySheet({ ask: () => (live.current.canClose === false ? noteQuestionCancelled() : requestClose()) });
   }, [visible, dirty, requestClose]);
   const pan = useMemo(
     () =>
@@ -892,175 +900,182 @@ export function Sheet({
   const fullH = winH - insets.top - space[2];
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
   return (
-    <Modal visible={open} transparent animationType="none" onRequestClose={() => { if (leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
-      {/* a form in a sheet scrolls the sheet's own body, never the screen under it (DS §11 п.3) */}
-      <ScreenScrollCtx.Provider value={null}>
-      <SheetEscapeCtx.Provider value={escapeApi}>
-      {/* a Modal is its own native root: gestures in it need their own root view (Gesture Handler) */}
-      <GestureHandlerRootView style={{ flex: 1 }}>
-      <KeyboardAvoidingView
-        pointerEvents={visible && !goingOut ? "auto" : "none"}
-        behavior={avoidBehavior}
-        // 820/1280: the centred sheet keeps clear of the home indicator too (docs/specs/32) — without one, as before;
-        // the phone sheet runs to the edge
-        // 820/1280: the window never comes closer than space[8] to the window's top and bottom (DS Б1); its body scrolls inside
-        style={[{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 },
-          // #3847 (web): the keyboard is up — the layer is the part of the window the keys leave, wherever Safari has panned it
-          kb ? { position: "absolute", left: 0, right: 0, top: kb.top, height: kb.height, flex: 0, paddingBottom: wide ? space[8] : 0 } : null]}
-      >
-        <Animated.View
-          entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
-          style={StyleSheet.absoluteFill}
+    <WindowInsets>
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => { if (!escWentDown() || leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+        {/* a form in a sheet scrolls the sheet's own body, never the screen under it (DS §11 п.3) */}
+        <ScreenScrollCtx.Provider value={null}>
+        <SheetEscapeCtx.Provider value={escapeApi}>
+        {/* a Modal is its own native root: gestures in it need their own root view (Gesture Handler) */}
+        <GestureHandlerRootView style={{ flex: 1 }}>
+        <KeyboardAvoidingView
+          pointerEvents={visible && !goingOut ? "auto" : "none"}
+          behavior={avoidBehavior}
+          // 820/1280: the centred sheet keeps clear of the home indicator too (docs/specs/32) — without one, as before;
+          // the phone sheet runs to the edge
+          // 820/1280: the window never comes closer than space[8] to the window's top and bottom (DS Б1); its body scrolls inside
+          style={[{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 },
+            // #3847 (web): the keyboard is up — the layer is the part of the window the keys leave, wherever Safari has panned it
+            kb ? { position: "absolute", left: 0, right: 0, top: kb.top, height: kb.height, flex: 0, paddingBottom: wide ? space[8] : 0 } : null]}
         >
-          <Animated.View testID="sheet-scrim" style={[StyleSheet.absoluteFill, scrimFollow]}>
-            <Pressable
-              style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
-              onPress={() => requestClose()}
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-            />
-          </Animated.View>
-        </Animated.View>
-        <Animated.View
-          ref={rootRef}
-          testID="sheet-panel"
-          onLayout={(e) => {
-            sheetH.value = e.nativeEvent.layout.height;
-            onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
-            arrive();
-          }}
-          style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
-            !wide && height !== "fit" ? { flexBasis: maxH, flexShrink: 1 } : null, follow]}
-          accessibilityViewIsModal
-        >
-          <Life effect={panelLife} />
-          <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
-          {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
-          <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
-          {/* DS §6.1 (#4120): a Card straight on the glass — surf + hairline bd, no shadow */}
-          <SheetGround>
-          <Glass
-            strong
-            style={{
-              flexShrink: 1,
-              flexGrow: !wide && height !== "fit" ? 1 : 0,
-              borderRadius: component.sheetRadius,
-              borderBottomLeftRadius: wide ? component.sheetRadius : 0,
-              borderBottomRightRadius: wide ? component.sheetRadius : 0,
-              padding: space[4],
-              paddingTop: wide ? space[4] : 0,
-              // the keyboard up (web, #3847): no home indicator under the sheet — the keys are there
-              paddingBottom: wide ? space[4] : (kb ? 0 : insets.bottom) + space[4],
-              // the phone sheet is as wide as the screen: in landscape its rows keep clear of the notch (docs/specs/32)
-              paddingLeft: wide ? space[4] : Math.max(insets.left, space[4]),
-              paddingRight: wide ? space[4] : Math.max(insets.right, space[4]),
-              gap: space[3],
-            }}
+          <Animated.View
+            entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
+            style={StyleSheet.absoluteFill}
           >
-            {/* drag zone: grabber + title (44 pt tall at least) */}
-            <View {...(wide ? {} : pan.panHandlers)} style={{ gap: space[2], paddingTop: wide ? 0 : space[2] }}>
-              {!wide ? (
-                <View
-                  accessibilityRole="adjustable"
-                  accessibilityLabel={t("sheet.grabber")}
-                  accessibilityHint={t("sheet.grabberHint")}
-                  style={{ alignSelf: "center", width: component.grabber.w, height: component.grabber.h, borderRadius: radius.round.dot, backgroundColor: c.track }}
-                />
-              ) : null}
-              {title || onBack ? (
-                // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={ask || noClose ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
-              ) : (
-                <View style={{ height: space[2] }} />
-              )}
-            </View>
-            {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
-            {ask ? (
-              // #4661 PR-3: the one question about unsaved work (DS Б1) — the same component as a form screen's and the tab bar's
-              <UnsavedAsk
-                onSave={onSave ? () => { setAsk(false); onSave(); } : undefined}
-                onDiscard={() => requestClose(0, true)}
-                onKeep={() => { setAsk(false); noteQuestionCancelled(); }}
+            <Animated.View testID="sheet-scrim" style={[StyleSheet.absoluteFill, scrimFollow]}>
+              <Pressable
+                style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
+                onPress={() => requestClose()}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
               />
-            ) : (
-              /* the form scrolls when the keyboard leaves less room than the sheet needs */
-              <GestureDetector gesture={bodyPan}>
-              <Animated.View
-                style={[{ flexShrink: 1, flexGrow: !wide && height !== "fit" ? 1 : 0 }, bodyHold]}
-                testID="sheet-body"
-                onLayout={(e) => {
-                  bodyBox.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height };
-                }}
-              >
-                <GestureDetector gesture={scrollNative}>
-                <SheetScroll
-                  ref={bodyRef}
-                  testID="sheet-scroll"
-                  // #3742: the last card's shadow is not cut by the scroll's edge — the scroll reaches into the room under
-                  // the body (the sheet's gap to its footer or its own padding, both `space[3]` or more) and gives it back inside
-                  style={{ flexGrow: 0, marginBottom: -SHEET_SHADOW_ROOM }}
-                  contentContainerStyle={{ gap: space[3], paddingBottom: SHEET_SHADOW_ROOM }}
-                  keyboardShouldPersistTaps="handled"
-                  bounces={false}
-                  scrollEventThrottle={16}
+            </Animated.View>
+          </Animated.View>
+          <Animated.View
+            ref={rootRef}
+            testID="sheet-panel"
+            onLayout={(e) => {
+              sheetH.value = e.nativeEvent.layout.height;
+              onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
+              arrive();
+            }}
+            style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
+              !wide && height !== "fit" ? { flexBasis: maxH, flexShrink: 1 } : null, follow]}
+            accessibilityViewIsModal
+          >
+            <Life effect={panelLife} />
+            <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
+            {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
+            <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
+            {/* DS §6.1 (#4120): a Card straight on the glass — surf + hairline bd, no shadow */}
+            <SheetGround>
+            <Glass
+              strong
+              style={{
+                flexShrink: 1,
+                flexGrow: !wide && height !== "fit" ? 1 : 0,
+                borderRadius: component.sheetRadius,
+                borderBottomLeftRadius: wide ? component.sheetRadius : 0,
+                borderBottomRightRadius: wide ? component.sheetRadius : 0,
+                padding: space[4],
+                paddingTop: wide ? space[4] : 0,
+                // the keyboard up (web, #3847): no home indicator under the sheet — the keys are there
+                paddingBottom: wide ? space[4] : (kb ? 0 : insets.bottom) + space[4],
+                // the phone sheet is as wide as the screen: in landscape its rows keep clear of the notch (docs/specs/32)
+                paddingLeft: wide ? space[4] : Math.max(insets.left, space[4]),
+                paddingRight: wide ? space[4] : Math.max(insets.right, space[4]),
+                gap: space[3],
+              }}
+            >
+              {/* drag zone: grabber + title (44 pt tall at least) */}
+              <View {...(wide ? {} : pan.panHandlers)} style={{ gap: space[2], paddingTop: wide ? 0 : space[2] }}>
+                {!wide ? (
+                  <View
+                    accessibilityRole="adjustable"
+                    accessibilityLabel={t("sheet.grabber")}
+                    accessibilityHint={t("sheet.grabberHint")}
+                    style={{ alignSelf: "center", width: component.grabber.w, height: component.grabber.h, borderRadius: radius.round.dot, backgroundColor: c.track }}
+                  />
+                ) : null}
+                {title || onBack ? (
+                  // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
+                  <SheetHead title={title} onClose={ask || noClose ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                ) : (
+                  <View style={{ height: space[2] }} />
+                )}
+              </View>
+              {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
+              {ask ? (
+                // #4661 PR-3: the one question about unsaved work (DS Б1) — the same component as a form screen's and the tab bar's
+                <UnsavedAsk
+                  onSave={onSave ? () => {
+                    setAsk(false);
+                    onSave();
+                    // #5358: a «Сохранить» that leaves the sheet dirty and open (a missing field) calls a waiting update off
+                    setTimeout(() => shown.current && live.current.dirty && noteQuestionCancelled(), SAVE_WAIT_MS);
+                  } : undefined}
+                  onDiscard={() => requestClose(0, true)}
+                  onKeep={() => { setAsk(false); noteQuestionCancelled(); }}
+                />
+              ) : (
+                /* the form scrolls when the keyboard leaves less room than the sheet needs */
+                <GestureDetector gesture={bodyPan}>
+                <Animated.View
+                  style={[{ flexShrink: 1, flexGrow: !wide && height !== "fit" ? 1 : 0 }, bodyHold]}
+                  testID="sheet-body"
                   onLayout={(e) => {
-                    bodySize.current.viewH = e.nativeEvent.layout.height;
-                    edgeFade.onLayout(e);
-                  }}
-                  onContentSizeChange={(w, h) => {
-                    bodySize.current.contentH = h;
-                    edgeFade.onContentSizeChange(w, h);
-                    pageSized(h);
-                  }}
-                  onScroll={(e) => {
-                    scrollTop.current = e.nativeEvent.contentOffset.y;
-                    if (!helpPage.on) bodyTop.current = e.nativeEvent.contentOffset.y;
-                    edgeFade.onScroll(e);
+                    bodyBox.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height };
                   }}
                 >
-                  {/* the content stays mounted under the help page (its fields, its choices are kept) */}
-                  <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
-                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
-                  </Animated.View>
-                  {helpPage.on && help ? (
-                    <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
-                      {typeof help.body === "string" ? <T v="body">{help.body}</T> : help.body}
+                  <GestureDetector gesture={scrollNative}>
+                  <SheetScroll
+                    ref={bodyRef}
+                    testID="sheet-scroll"
+                    // #3742: the last card's shadow is not cut by the scroll's edge — the scroll reaches into the room under
+                    // the body (the sheet's gap to its footer or its own padding, both `space[3]` or more) and gives it back inside
+                    style={{ flexGrow: 0, marginBottom: -SHEET_SHADOW_ROOM }}
+                    contentContainerStyle={{ gap: space[3], paddingBottom: SHEET_SHADOW_ROOM }}
+                    keyboardShouldPersistTaps="handled"
+                    bounces={false}
+                    scrollEventThrottle={16}
+                    onLayout={(e) => {
+                      bodySize.current.viewH = e.nativeEvent.layout.height;
+                      edgeFade.onLayout(e);
+                    }}
+                    onContentSizeChange={(w, h) => {
+                      bodySize.current.contentH = h;
+                      edgeFade.onContentSizeChange(w, h);
+                      pageSized(h);
+                    }}
+                    onScroll={(e) => {
+                      scrollTop.current = e.nativeEvent.contentOffset.y;
+                      if (!helpPage.on) bodyTop.current = e.nativeEvent.contentOffset.y;
+                      edgeFade.onScroll(e);
+                    }}
+                  >
+                    {/* the content stays mounted under the help page (its fields, its choices are kept) */}
+                    <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
+                      <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
                     </Animated.View>
-                  ) : null}
-                </SheetScroll>
+                    {helpPage.on && help ? (
+                      <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
+                        {typeof help.body === "string" ? <T v="body">{help.body}</T> : help.body}
+                      </Animated.View>
+                    ) : null}
+                  </SheetScroll>
+                  </GestureDetector>
+                  {edgeFade.overlay}
+                </Animated.View>
                 </GestureDetector>
-                {edgeFade.overlay}
-              </Animated.View>
-              </GestureDetector>
-            )}
-            {helpPage.on && help?.to && !ask ? (
-              // the help's way at the bottom, where the sheet's main button stands (DS Б7)
-              <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
-                <HelpLink
-                  to={help.to}
-                  testID="sheet-help-to"
-                  onPress={() => {
-                    goTo.current = help.to!.href;
-                    requestClose();
-                  }}
-                />
-              </View>
-            ) : null}
-            {footer && !ask ? (
-              <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
-                <SheetCloseCtx.Provider value={closeByOwnButton}>{footer}</SheetCloseCtx.Provider>
-              </View>
-            ) : null}
-          </Glass>
-          </SheetGround>
-          </NestRadius>
-          </SheetInset.Provider>
-        </Animated.View>
-      </KeyboardAvoidingView>
-      </GestureHandlerRootView>
-    </SheetEscapeCtx.Provider>
-    </ScreenScrollCtx.Provider>
-    </Modal>
+              )}
+              {helpPage.on && help?.to && !ask ? (
+                // the help's way at the bottom, where the sheet's main button stands (DS Б7)
+                <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
+                  <HelpLink
+                    to={help.to}
+                    testID="sheet-help-to"
+                    onPress={() => {
+                      goTo.current = help.to!.href;
+                      requestClose();
+                    }}
+                  />
+                </View>
+              ) : null}
+              {footer && !ask ? (
+                <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
+                  <SheetCloseCtx.Provider value={closeByOwnButton}>{footer}</SheetCloseCtx.Provider>
+                </View>
+              ) : null}
+            </Glass>
+            </SheetGround>
+            </NestRadius>
+            </SheetInset.Provider>
+          </Animated.View>
+        </KeyboardAvoidingView>
+        </GestureHandlerRootView>
+      </SheetEscapeCtx.Provider>
+      </ScreenScrollCtx.Provider>
+      </Modal>
+    </WindowInsets>
   );
 }
 
@@ -1442,12 +1457,15 @@ export function useToast() {
  * content (a light sample — "dark"). Fades in and out; every orientation. The one place a full-screen `Modal` is drawn (rule 29).
  */
 export function FullscreenOverlay({ visible, onClose, statusBar, testID, children }: { visible: boolean; onClose: () => void; statusBar?: "light" | "dark"; testID?: string; children: ReactNode }) {
+  useStripHold(visible, "wait");
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
-      {statusBar ? <StatusBar style={statusBar} /> : null}
-      <View testID={testID} style={{ flex: 1 }}>
-        {children}
-      </View>
-    </Modal>
+    <WindowInsets>
+      <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
+        {statusBar ? <StatusBar style={statusBar} /> : null}
+        <View testID={testID} style={{ flex: 1 }}>
+          {children}
+        </View>
+      </Modal>
+    </WindowInsets>
   );
 }

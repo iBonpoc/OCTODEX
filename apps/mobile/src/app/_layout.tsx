@@ -23,7 +23,7 @@ import { RouteGuard } from "@/nav/RouteGuard";
 import { NavMenuProvider } from "@/nav/NavMenu";
 import { SideNav } from "@/nav/SideNav";
 import { TabBar } from "@/nav/TabBar";
-import { UpdateDriver } from "@/features/UpdateBar";
+import { UpdateDriver, UpdateFrame } from "@/features/UpdateBar";
 import { ClosedCompanyNotice } from "@/nav/ClosedCompanyNotice";
 import { SlashToSearch } from "@/nav/SearchEntry";
 import { CompanyGate } from "@/nav/CompanyGate";
@@ -52,31 +52,34 @@ function Shell() {
           {/* #1555: the app's own error reports (spec 78) — nothing on screen */}
           <ErrorReporter />
           <SlashToSearch />
-          {/* 820/1280: the side menu next to every screen (docs/specs/13 §2.5); the phone: nothing here */}
-          <View style={{ flex: 1, flexDirection: "row" }}>
-            <SideNav />
-            <View style={{ flex: 1 }}>
-              <RootStack />
-              {/* the phone's bottom bar over every screen but forms (docs/specs/28); 820/1280: SideNav instead */}
-              <TabBar />
-              <RouteGuard />
-              <LegalGate />
-              {/* 7а-3 «в»: once per company its owner closed (docs/specs/22 §3.6) */}
-              <ClosedCompanyNotice />
-              {/* #1606: once, a sign-in by code made an account without a name */}
-              <NameAsk />
-              {/* #1669: removed from a company — its unsent changes are still here */}
-              <RemovedCompanyNotice />
-              {/* spec 42 S34: the sheet «Компании» and «Вы в «B»» after a switch (#1673) */}
-              <CompanySheetHost />
-              <CameraAccessHost />
-              {/* #4821: a document on the web — to look at first, print only by a press inside */}
-              <DocViewerHost />
-              <CompanySwitchNotice />
-              {/* #1912: looks for an over-the-air update (phone builds only) */}
-              <UpdateDriver />
+          {/* #5358: «Доступна новая версия» — one row above everything, the screens start under it */}
+          <UpdateFrame>
+            {/* 820/1280: the side menu next to every screen (docs/specs/13 §2.5); the phone: nothing here */}
+            <View style={{ flex: 1, flexDirection: "row" }}>
+              <SideNav />
+              <View style={{ flex: 1 }}>
+                <RootStack />
+                {/* the phone's bottom bar over every screen but forms (docs/specs/28); 820/1280: SideNav instead */}
+                <TabBar />
+                <RouteGuard />
+                <LegalGate />
+                {/* 7а-3 «в»: once per company its owner closed (docs/specs/22 §3.6) */}
+                <ClosedCompanyNotice />
+                {/* #1606: once, a sign-in by code made an account without a name */}
+                <NameAsk />
+                {/* #1669: removed from a company — its unsent changes are still here */}
+                <RemovedCompanyNotice />
+                {/* spec 42 S34: the sheet «Компании» and «Вы в «B»» after a switch (#1673) */}
+                <CompanySheetHost />
+                <CameraAccessHost />
+                {/* #4821: a document on the web — to look at first, print only by a press inside */}
+                <DocViewerHost />
+                <CompanySwitchNotice />
+                {/* #1912: looks for an over-the-air update (phone builds only) */}
+                <UpdateDriver />
+              </View>
             </View>
-          </View>
+          </UpdateFrame>
         </NavMenuProvider>
       </ToastProvider>
     </View>

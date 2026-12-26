@@ -36,6 +36,7 @@ import { resolveHelp, type ScreenHelp } from "@/features/help/helpRegistry";
 import { useHelp } from "@/features/help/useHelp";
 import { PayWaysEditor } from "@/features/payments/PayWaysEditor";
 import { payWaysNow, withPayWays } from "@/features/payments/payWays";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 const ENTITY: EntityType[] = ["llc", "corporation", "sole_proprietor", "partnership", "other"];
 // license kinds are examples, not a rule of any state (#2065): «other» first, a California one is just one of them
@@ -480,8 +481,18 @@ function ContactsEditor() {
   const list = store.db.company?.contacts ?? [];
   const [edit, setEdit] = useState<CompanyContact | null>(null);
   const blank = (): CompanyContact => ({ id: uid(), name: "", isPrimary: list.length === 0, onDocuments: true });
+  // #5358: the card being edited lives only here — «Обновить» asks before it reloads over it
+  const was = list.find((x) => x.id === edit?.id);
+  const typed = !!edit && (was ? JSON.stringify(edit) !== JSON.stringify(was) : [edit.name, edit.title, edit.phone, edit.email].some((x) => !!x?.trim()));
+  const saveEdit = () => {
+    if (!edit?.name.trim()) return;
+    store.saveContact({ ...edit, name: edit.name.trim() });
+    setEdit(null);
+  };
+  const unsaved = useUnsavedForm({ dirty: !ro && typed, save: saveEdit });
   return (
     <>
+      {unsaved.sheet}
       {list.map((p) =>
         edit?.id === p.id ? null : (
           <Card key={p.id} onPress={() => setEdit({ ...p })} accessibilityLabel={p.name}>
@@ -541,10 +552,7 @@ function ContactsEditor() {
               label={t("ue.save")}
               icon="check"
               disabled={!edit.name.trim()}
-              onPress={() => {
-                store.saveContact({ ...edit, name: edit.name.trim() });
-                setEdit(null);
-              }}
+              onPress={saveEdit}
             />}
           </RowView>
         </FieldGroup>
@@ -571,8 +579,24 @@ function LicensesEditor() {
   const [edit, setEdit] = useState<(CompanyLicense & { exp: string; cls: string }) | null>(null);
   const open = (l: CompanyLicense) => setEdit({ ...l, exp: toUs(l.expiresOn), cls: l.classes.join(", ") });
   const expired = (l: CompanyLicense) => !!l.expiresOn && new Date(l.expiresOn).getTime() < Date.now() - 86_400_000;
+  // #5358: the license being edited lives only here — «Обновить» asks before it reloads over it
+  const opened = useRef({ id: "", json: "" });
+  if (opened.current.id !== (edit?.id ?? "")) opened.current = { id: edit?.id ?? "", json: JSON.stringify(edit) };
+  const saveEdit = () => {
+    if (!edit?.number.trim() || (!!edit.exp && !fromUs(edit.exp))) return;
+    const { exp, cls, ...l } = edit;
+    store.saveLicense({
+      ...l,
+      number: l.number.trim(),
+      classes: cls.split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean),
+      expiresOn: exp ? fromUs(exp) : undefined,
+    });
+    setEdit(null);
+  };
+  const unsaved = useUnsavedForm({ dirty: !ro && !!edit && JSON.stringify(edit) !== opened.current.json, save: saveEdit });
   return (
     <>
+      {unsaved.sheet}
       {list.map((l) =>
         edit?.id === l.id ? null : (
           <Card key={l.id} onPress={() => open(l)} accessibilityLabel={l.number} status={expired(l) ? "bad" : undefined}>
@@ -625,16 +649,7 @@ function LicensesEditor() {
               label={t("ue.save")}
               icon="check"
               disabled={!edit.number.trim() || (!!edit.exp && !fromUs(edit.exp))}
-              onPress={() => {
-                const { exp, cls, ...l } = edit;
-                store.saveLicense({
-                  ...l,
-                  number: l.number.trim(),
-                  classes: cls.split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean),
-                  expiresOn: exp ? fromUs(exp) : undefined,
-                });
-                setEdit(null);
-              }}
+              onPress={saveEdit}
             />}
           </RowView>
         </FieldGroup>

@@ -1,4 +1,5 @@
 import { useHelp } from "@/features/help/useHelp";
+import { useUnsavedForm } from "@/ui/templates";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useRef, useState } from "react";
 import { Image, View } from "react-native";
@@ -61,6 +62,24 @@ export default function NewExpense() {
     // the job by its number and title, not the client's name (#1427 053)
     ...opts.jobs,
   ];
+  const submit = () =>
+    form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
+    // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
+    if (!jobId) return toast.show(t("c5105.expPick"));
+    if (saved.current) return;
+    const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
+    // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
+    // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
+    if (undo === NO_UNDO) {
+      toast.show(t("exp.foreignRefused"));
+      return;
+    }
+    saved.current = true;
+    toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
+    back();
+    });
+  // #5358: «Обновить» asks before it reloads over what was typed
+  const unsaved = useUnsavedForm({ dirty: can && (!!amount || !!picked || !!vendor), save: submit });
   // a subcontractor without a job today: nothing to fill in — why, and the way back
   if (!can)
     return (
@@ -70,6 +89,7 @@ export default function NewExpense() {
     );
   return (
     <Screen form title={t("exp.title")} help={help} back={back}>
+      {unsaved.sheet}
       {/* the fields straight on the background, no card around them (DS §11 п.17, #1411) */}
       <FieldGroup>
         <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />
@@ -100,23 +120,7 @@ export default function NewExpense() {
         icon="check"
         full
         testID="expense-save"
-        onPress={() =>
-          form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
-          // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
-          if (!jobId) return toast.show(t("c5105.expPick"));
-          if (saved.current) return;
-          const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
-          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
-          // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
-          if (undo === NO_UNDO) {
-            toast.show(t("exp.foreignRefused"));
-            return;
-          }
-          saved.current = true;
-          toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
-          back();
-          })
-        }
+        onPress={submit}
       />
     </Screen>
   );

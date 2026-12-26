@@ -73,6 +73,7 @@ import { capFirst } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
+import { useUnsavedForm } from "@/ui/templates/useUnsavedForm";
 
 const haptic = () => haptics.medium();
 type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule";
@@ -101,6 +102,8 @@ export default function VisitScreen() {
   // #4573: none picked beforehand — «Принять» leads to the field
   const payForm = useRequiredForm();
   const payWay = usePayWay(db.company?.payment, payForm);
+  // #5358: a name of «Другое…» typed and the money not taken yet — asked before «Обновить»
+  const payTyped = useUnsavedForm({ dirty: !!payWay.field.otherName.trim() && db.visits.some((x) => x.id === id && x.step === "signed") });
   // the «Не заполнено» sheet before the next step (docs/specs/08 §4): which step asks, and the signature it holds
   const [ask, setAsk] = useState<null | { step: "work" } | { step: "done" } | { step: "sign"; path: string }>(null);
   const [calling, setCalling] = useState<CallPreset | null>(null);
@@ -604,6 +607,7 @@ export default function VisitScreen() {
                 ))
               : null}
             <View style={{ padding: space[4] }}>
+              {payTyped.sheet}
               <PayMethodField {...payWay.field} label={t("visit.method")} testID="visit-method" />
             </View>
           </ListGroup>

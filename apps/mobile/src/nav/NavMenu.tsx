@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { useWindowInsets } from "@/ui/windowInsets";
 import { Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutLeft, useReducedMotion } from "react-native-reanimated";
 import { usePathname, useGlobalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
 import { useReducedFadeIn } from "@/ui/dissolve";
 import { useStore } from "@/data/store";
@@ -103,7 +103,7 @@ export const GROUP_TITLE: Partial<Record<MenuGroup, DictKey>> = { work: "nav.gro
 function Drawer({ visible, onClose, onChoose, onCreate }: { visible: boolean; onClose: () => void; onChoose: () => void; onCreate: () => void }) {
   const { t } = useI18n();
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const reduce = useReducedMotion();
   const fadeIn = useReducedFadeIn(visible);
   const { width: winW } = useWindowDimensions();

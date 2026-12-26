@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useUnsavedForm } from "@/ui/templates";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space, component } from "@octo/design-tokens";
@@ -70,7 +71,12 @@ export default function CatalogItemScreen() {
   const [taxFor, setTaxFor] = useState<{ s: Supplier; ask: SupplierTaxAskData } | null>(null);
   const taxAsk = useHeldSheet(taxFor);
   const afterSupPick = useRef<(() => void) | null>(null);
-  const set = (p: Partial<CatalogItem>) => setIt((x) => ({ ...x, ...p, placeholder: false }));
+  // #5358: something was changed by the person — «Обновить» asks before it reloads over it
+  const [touched, setTouched] = useState(false);
+  const set = (p: Partial<CatalogItem>) => {
+    setTouched(true);
+    setIt((x) => ({ ...x, ...p, placeholder: false }));
+  };
   // a new item starts with the kind chosen last on this device, unless the list was filtered by a kind (spec 56 §3а.4)
   const [lastKind, setLastKind, lastReady] = usePersistentState<CatalogKind | null>(LAST_KIND, null, { validate: (v) => v === null || KINDS.includes(v) });
   const kindTouched = useRef(false);
@@ -175,6 +181,10 @@ export default function CatalogItemScreen() {
     />
   );
 
+  const unsaved = useUnsavedForm({
+    dirty: canEditCatalog(store.role) && (touched || typedPrice !== null || fromCo !== (found ? !!found.markupFromCompany : true)),
+    save: () => form.submit(wrong(), () => (ok ? save() : setNeed(true))),
+  });
   // the price list is the office's (#868; catalog_items_update — staff): the tech neither changes nor opens an item —
   // the list does not open it for him either (canEdit in catalog/index.tsx)
   if (!canEditCatalog(store.role))
@@ -186,6 +196,7 @@ export default function CatalogItemScreen() {
 
   return (
     <Screen form title={found ? t("cat.edit") : t("cat.new")} help={help} back={back}>
+      {unsaved.sheet}
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">

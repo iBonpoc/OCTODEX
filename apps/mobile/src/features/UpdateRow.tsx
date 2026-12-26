@@ -4,14 +4,16 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon } from "@/ui/primitives";
 import { Divider, ListRow } from "@/ui/surfaces";
-import { applyDownloadedUpdate, checkForUpdate, updatesSupported, useUpdateState } from "./appUpdate";
+import { checkForUpdate, updatesSupported, useUpdateState } from "./appUpdate";
 import { rowState, updateView } from "./updateRules";
+import { useApplyUpdate } from "./useApplyUpdate";
 
 /** Settings → «О приложении»: «Версия · Проверить обновление» (a phone build and the web, #3227); a press looks now, or applies a ready update */
 export function UpdateRow() {
   const { t } = useI18n();
   const { c } = useTheme();
   const st = useUpdateState();
+  const apply = useApplyUpdate();
   if (!updatesSupported()) return null;
   const view = updateView({ supported: true, downloaded: st.downloaded, needsBuild: st.needsBuild });
   const state = rowState({ checking: st.checking, view, checkedOnce: st.checkedOnce });
@@ -24,7 +26,7 @@ export function UpdateRow() {
         chevron={false}
         title={t("upd.row.title")}
         subtitle={subtitle}
-        onPress={() => (state === "ready" ? void applyDownloadedUpdate() : void checkForUpdate("manual"))}
+        onPress={() => (state === "ready" ? apply() : void checkForUpdate("manual"))}
       />
     </View>
   );
