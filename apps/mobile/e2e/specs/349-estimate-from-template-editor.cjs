@@ -53,7 +53,8 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid^="est-section-"]').locator("visible=true").count()) >= 1, "its section came as a section");
   h.expect((await count("toast-undo")) === 0, "the empty estimate: no «Вернуть»");
   h.expect(/Gate code 1234/.test(await tid("est-notes-row").innerText()), "the note typed before stays");
-  h.expect((await count("est-from-template")) === 0 && (await count("est-add")) === 1, "after the first line «Шаблон» is in «＋ Добавить» — it only adds");
+  const phone = h.layout.width < 600;
+  h.expect((await count("est-from-template")) === (phone ? 0 : 1) && (await count("est-add")) === (phone ? 1 : 0), "after the first line «Шаблон» only adds: in «＋ Добавить» on a phone, under the lines from 820");
   await line.fold(h);
 
   // a typed estimate: «Добавить из шаблона…» (the same round button of «Позиции», v2) only adds

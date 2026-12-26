@@ -1,11 +1,12 @@
 /**
  * e2e 4959 — a press on the bar's own control while the page is still scrolling acts at once and stays (#4959: the press looked lost).
- * Since #5381 nothing in the bar folds; the control is «＋ Добавить»: its menu opens during a smooth scroll and is still there after it.
+ * Since #5381 nothing in the bar folds; the control is «＋ Добавить» (a phone): its menu opens during a smooth scroll and is still there after it.
  */
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
   const shown = (id) => p.getByTestId(id).locator("visible=true");
+  if (h.layout.width >= 600) return; // from 820 there is no pinned bar
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 100);

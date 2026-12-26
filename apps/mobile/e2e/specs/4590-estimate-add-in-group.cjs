@@ -34,9 +34,11 @@ exports.run = async (h) => {
   await tid("est-add-grid").waitFor({ timeout: 8000 });
   h.expect((await count('[data-testid="est-add-row-loose"]')) === 0, "С1 the empty estimate: no row under a list");
   await at("addLoose", line.addCustom(h, "Loose one", 10));
-  await tid("est-add").waitFor({ timeout: 5000 });
-  h.expect((await count('[data-testid="est-add-grid"]')) === 0, "С1 with a line: the tiles are gone");
-  h.expect((await count('[data-testid^="est-add-row-"]')) === 0, "С1 one group: no row under the list (#5381, rule 34) — «＋ Добавить» is the one way");
+  // #5381: a phone adds by «＋ Добавить» of the bar; from 820 (no bar) the four stand under the lines
+  const phone = h.layout.width < 600;
+  await require("../estimateLine.cjs").ready(h);
+  h.expect((await count('[data-testid="est-add-grid"]')) === 0, "С1 with a line: the tiles of the empty card are gone");
+  h.expect((await count('[data-testid^="est-add-row-"]')) === (phone ? 0 : 1) && (await count('[data-testid="est-add"]')) === (phone ? 1 : 0), "С1 one group: one way to add — the bar on a phone, the row under the lines from 820");
   await h.shot("4590-one-line");
 
   // a section «Крыша» (typed in its heading); the loose line stays «Без раздела»
@@ -74,14 +76,16 @@ exports.run = async (h) => {
   await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().scrollIntoViewIfNeeded();
   await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().click({ position: { x: 40, y: 20 } });
   await at("fold", line.fold(h));
-  await tid("est-add").click();
-  // the group is named in the two items that add into it, not over «Раздел» and «Шаблон»
-  const item = async (k) => (await tid(`est-add-menu-${k}`).innerText()).trim();
-  await tid("est-add-menu-new").waitFor({ timeout: 3000 });
-  const said = [await item("new"), await item("catalog"), await item("section"), await item("template")];
-  h.expect(/«Крыша»/.test(said[0]) && /«Крыша»/.test(said[1]) && !/Крыша/.test(said[2] + said[3]), `С4 the menu says where: ${said.join(" | ")}`);
-  h.expect((await p.getByText("Добавить в «Крыша»").locator("visible=true").count()) === 0, "С4 no heading over the whole menu");
-  await tid("est-add-menu-new").click();
+  if (phone) {
+    await tid("est-add").click();
+    // the group is named in the two items that add into it, not over «Раздел» and «Шаблон»
+    const item = async (k) => (await tid(`est-add-menu-${k}`).innerText()).trim();
+    await tid("est-add-menu-new").waitFor({ timeout: 3000 });
+    const said = [await item("new"), await item("catalog"), await item("section"), await item("template")];
+    h.expect(/«Крыша»/.test(said[0]) && /«Крыша»/.test(said[1]) && !/Крыша/.test(said[2] + said[3]), `С4 the menu says where: ${said.join(" | ")}`);
+    h.expect((await p.getByText("Добавить в «Крыша»").locator("visible=true").count()) === 0, "С4 no heading over the whole menu");
+    await tid("est-add-menu-new").click();
+  } else await tid(`est-add-row-${sid}`).getByRole("button").first().click(); // from 820 the group's own row
   const d = await openId();
   h.expect((await groupOf(d)) === sid, `С4 «＋ Добавить» adds into the group worked in last («Крыша»): ${(await keys()).join(" ")}`);
   await h.shot("4590-add-button");

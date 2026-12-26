@@ -1,7 +1,8 @@
 /**
  * e2e 5385 — #5381 (orchestrator 25.12; was #5146 А3, the folding total): the estimate's bottom bar is ALWAYS one size — a compact
  * line «Итого · сумма · ＋ Добавить» over the buttons; scrolling neither shrinks a big sum nor shows a floating «＋». On 375 in
- * Spanish with a tax the sum stays on the line of its words (they give way). From 820 there is no pinned bar; «＋ Добавить» is in the column.
+ * Spanish with a tax the sum stays on the line of its words (they give way). From 820 there is no pinned bar and no «＋ Добавить»: the four ways
+ * to add stand under the lines.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -12,11 +13,12 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 7; i++) await line.addCustom(h, `Line ${i}`, 100);
-  await shown("est-add").first().waitFor({ timeout: 3000 });
   if (h.layout.width >= 600) {
-    h.expect((await shown("est-bar-total").count()) === 0, "from 820 there is no pinned bar");
+    h.expect((await shown("est-bar-total").count()) === 0 && (await shown("est-add").count()) === 0, "from 820 there is no pinned bar");
+    h.expect((await shown("est-add-new").count()) === 1 && (await shown("est-from-template").count()) === 1, "the four stand under the lines");
     return;
   }
+  await shown("est-add").first().waitFor({ timeout: 3000 });
   const scrollTo = (share) =>
     p.evaluate((share) => {
       const all = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 100 && /auto|scroll/.test(getComputedStyle(e).overflowY));
