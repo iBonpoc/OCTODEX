@@ -36,7 +36,10 @@ exports.run = async (h) => {
     const w = (await tid(group).boundingBox()).width;
     h.expect(w <= 560.5, `${path}: the column is at most 560 wide (${w})`);
     h.expect(w >= Math.min(h.layout.width - 40, 340), `${path}: the column still fills the phone (${w})`);
-    const frame = await frameOf(group);
+    // sign-in puts the cursor in the email: the frame of a field at rest is what is measured (in focus it is `ink`, #5481)
+    await p.evaluate(() => document.activeElement?.blur());
+    let frame = "";
+    for (const end = Date.now() + 3000; Date.now() < end && (frame = await frameOf(group)) !== FRAME[h.layout.theme];) await p.evaluate(() => new Promise(requestAnimationFrame));
     h.expect(frame === FRAME[h.layout.theme], `${path}: the field frame is bdField (${frame})`);
   };
   await check("/auth/sign-in", "auth-fields");
