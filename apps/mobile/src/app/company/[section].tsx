@@ -232,7 +232,7 @@ export default function CompanySection() {
           </Labeled>
           {store.role === "director" ? (
             <Labeled label={t("co.ein")}>
-              <TextField type="ein" value={draft.ein ?? ""} onChangeText={(v) => set({ ein: v })} placeholder="12-3456789" />
+              <TextField type="ein" value={draft.ein ?? ""} onChangeText={(v) => set({ ein: v })} placeholder="12-3456789" hint={t("co.einWho")} />
             </Labeled>
           ) : null}
           <Labeled label={t("co.phone")}>

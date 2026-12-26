@@ -129,6 +129,13 @@ describe.each(names)("%s outline button edge (#2935 п.3: «Готово» on th
 
 describe.each(names)("%s solid glass (DS §6.4, #1467: the tab bar's fallback panel hides the content)", (name) => {
   const c = themes[name];
+  it("#5481: the example of an empty field (`ph`) is read on the field's fill and is paler than `mut`", () => {
+    for (const c of [themes.dark, themes.light]) {
+      expect(ratio(parse(c.ph), parse(c.in))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(parse(c.ink), parse(c.ph))).toBeGreaterThan(ratio(parse(c.ink), parse(c.mut)));
+    }
+  });
+
   it("ovSolid is opaque; ink and mut on it ≥ 4.5:1", () => {
     expect(parse(c.ovSolid)[3]).toBe(1);
     expect(ratio(parse(c.ink), parse(c.ovSolid))).toBeGreaterThanOrEqual(4.5);

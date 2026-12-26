@@ -402,7 +402,7 @@ function SearchToggle({ state, value, placeholder, width, onChange, onEvent }: {
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={c.mut}
+        placeholderTextColor={c.ph}
         autoFocus
         onBlur={() => {
           blurTimer.current = setTimeout(() => onEvent("blur"), motion.durFast);

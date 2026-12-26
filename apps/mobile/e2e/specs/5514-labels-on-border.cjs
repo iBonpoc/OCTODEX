@@ -18,7 +18,7 @@ exports.run = async (h) => {
   const id = (await name.getAttribute("data-testid")).replace("est-name-", "");
 
   // empty: the label rests inside the field
-  const label = (x) => tid(`${x}-label`);
+  const label = (x) => tid(/^est-(unit|kind)-/.test(x) ? `border:${x}-label` : `${x}-label`); // a choice's label: `border:` — never an option of its menu
   const frameTop = async (x) => (await tid(x).locator("input, textarea").first().evaluate((el) => {
     let n = el.parentElement;
     while (n && !n.querySelector("svg")) n = n.parentElement;

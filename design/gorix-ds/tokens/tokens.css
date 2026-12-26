@@ -435,6 +435,7 @@
   --c-bg: #D6D7D1;
   --c-ink: #17181B;
   --c-mut: #42454B;
+  --c-ph: #5B5E65;
   --c-surf: #E3E4DE;
   --c-surf2: #CDCEC8;
   --c-surf-solid: #E3E4DE;
@@ -507,6 +508,7 @@
     --c-bg: #26282C;
     --c-ink: #EEEFF1;
     --c-mut: #B3B6BE;
+    --c-ph: #A6A9B1;
     --c-surf: #303237;
     --c-surf2: #3A3C42;
     --c-surf-solid: #303237;
@@ -579,6 +581,7 @@
   --c-bg: #26282C;
   --c-ink: #EEEFF1;
   --c-mut: #B3B6BE;
+  --c-ph: #A6A9B1;
   --c-surf: #303237;
   --c-surf2: #3A3C42;
   --c-surf-solid: #303237;

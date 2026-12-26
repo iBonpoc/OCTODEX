@@ -167,7 +167,7 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(rgb(c.surfSolid)).toEqual(over);
     });
     it("surfaces, ink, accent", () => {
-      for (const k of ["page", "bg", "ink", "mut", "surf", "surf2", "in", "bd", "track", "ov"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
+      for (const k of ["page", "bg", "ink", "mut", "ph", "surf", "surf2", "in", "bd", "track", "ov"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.bdField)).toBe(norm(v("bd-field", t)));
       expect(norm(c.knobOff)).toBe(norm(v("knob-off", t)));
       expect(norm(c.trackOff)).toBe(norm(v("track-off", t)));

@@ -59,7 +59,7 @@ exports.run = async (h) => {
   await tid("job-new-address-picker").waitFor({ state: "detached", timeout: 4000 });
   await p.getByPlaceholder("Pasadena, CA 91103").locator("visible=true").first().waitFor({ timeout: 4000 });
   h.expect(true, "«Новый адрес» from the list opens the address fields");
-  h.expect(/Тип/.test(await tid("job-new-type-button").innerText()), "«Тип ⌄» is a row");
+  h.expect(/Тип/.test(await tid("job-new-type").innerText()), "«Тип ⌄» is a row");
   // «Назначить дату»: off — no visit fields; on — they are under it
   const tech = db.members.find((m) => m.id === "m-ivan");
   h.expect((await p.getByTestId(`vf-tech-${tech.id}`).locator("visible=true").count()) === 0, "«Назначить дату» off: no visit fields");

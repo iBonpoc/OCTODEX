@@ -1073,7 +1073,7 @@ export function TextField({
         placeholder={placeholder}
         // #5481: with a floating label the example is seen only in a focused empty field (`showExample`); the attribute stays, so the
         // field is still found by it
-        placeholderTextColor={isFloat && !(exampleOn && showExample(fState, placeholder, label)) ? "transparent" : c.mut}
+        placeholderTextColor={isFloat && !(exampleOn && showExample(fState, placeholder, label)) ? "transparent" : c.ph}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}

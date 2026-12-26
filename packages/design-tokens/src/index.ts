@@ -514,6 +514,8 @@ export interface ThemeColors {
   bg: string;
   ink: string;
   mut: string;
+  /** «not entered»: the example in an empty field and an empty choice — paler than `mut`, still ≥ 4.5:1 on `in` (#5481) */
+  ph: string;
   surf: string;
   surf2: string;
   /** `surf` laid over `bg`, opaque: the tone a card shows to the eye, for a thing that must hide what is under it (a swiped row) */
@@ -610,6 +612,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     bg: "#26282C",
     ink: "#EEEFF1",
     mut: "#B3B6BE",
+    ph: "#A6A9B1",
     surf: "#303237",
     surf2: "#3A3C42",
     surfSolid: "#303237",
@@ -665,6 +668,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     bg: "#D6D7D1",
     ink: "#17181B",
     mut: "#42454B",
+    ph: "#5B5E65",
     surf: "#E3E4DE",
     surf2: "#CDCEC8",
     surfSolid: "#E3E4DE",
@@ -740,7 +744,7 @@ export function withHighContrast(c: ThemeColors, name: ThemeName): ThemeColors {
   const h = highContrast[name];
   const status = { ...c.status } as ThemeColors["status"];
   for (const k of Object.keys(h.status) as StatusName[]) status[k] = { ...c.status[k], text: h.status[k], on: k === "neutral" ? c.status[k].on : h.status[k] };
-  return { ...c, mut: h.mut, status };
+  return { ...c, mut: h.mut, ph: h.mut, status };
 }
 
 export type PrintStyleName = "classic" | "modern" | "compact";
