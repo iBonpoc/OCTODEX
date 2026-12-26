@@ -75,7 +75,7 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
     expect(m.chains).toEqual([expect.objectContaining({ install: false })]);
     const parts = computeGutterParts(m).parts;
     expect(parts.some((p) => p.key.startsWith("rainchain"))).toBe(false);
-    expect(parts.filter((p) => p.attrs.work === "tearoff_ds").length).toBe(1);
+    expect(parts.filter((p) => p.attrs.work === "system_removal").length).toBe(1);
     expect(toMeasurement(chainOf({ tearOff: true })).chains).toEqual([expect.objectContaining({ tearOff: true })]);
   });
   it("its kind and its mark: «chain» (icon dsChain), an upright capsule whatever pipe is under it", () => {

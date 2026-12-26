@@ -19,13 +19,14 @@ exports.run = async (h) => {
 
   // «Новая позиция»: open in place, the cursor in the name
   await require("../estimateLine.cjs").press(h, "new");
-  const nameBox = vis('[data-testid^="est-name-"]').first().locator("input");
+  const nameBox = vis('[data-testid^="est-name-"]').first().locator("textarea");
   await nameBox.waitFor({ timeout: 3000 });
   await p.waitForFunction(() => document.activeElement?.closest('[data-testid^="est-name-"]'), null, { timeout: 3000 });
   await nameBox.fill("Gutter");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("10");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("3");
-  const figures = vis('[data-testid^="est-figures-"]').first();
+  // the sum stands in the head of the open line (#5481)
+  const figures = vis('[data-testid^="est-sum-"]').first();
   await figures.waitFor({ timeout: 3000 });
   h.expect(/\$30\.00/.test(await figures.innerText()), `the sum of the open row: 3 × $10.00 (${await figures.innerText()})`);
 
@@ -36,17 +37,17 @@ exports.run = async (h) => {
   h.expect(/Gutter/.test(folded) && /\$30\.00/.test(folded), `the first row folded: «Кратко» — its name and sum (${folded.replace(/\n/g, " ")})`);
 
   // a wrong quantity keeps the row open: the error, the other row does not open
-  await vis('[data-testid^="est-name-"]').first().locator("input").fill("Hanger");
+  await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Hanger");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("abc");
   await vis('[data-testid^="field-est-qty-"][data-testid$="-error"], [data-testid^="est-qty-"][data-testid$="-error"]').first().waitFor({ timeout: 3000 });
   await rows().first().click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-name-"]').length === 1, null, { timeout: 3000 });
-  h.expect((await vis('[data-testid^="est-name-"]').first().locator("input").inputValue()) === "Hanger", "still the second row that is open (the first did not open over an error)");
+  h.expect((await vis('[data-testid^="est-name-"]').first().locator("textarea").inputValue()) === "Hanger", "still the second row that is open (the first did not open over an error)");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("2");
 
   // the first row opens now; the second folds with what is typed
   await rows().first().click();
-  await p.waitForFunction(() => document.querySelector('[data-testid^="est-name-"] input')?.value === "Gutter", null, { timeout: 3000 });
+  await p.waitForFunction(() => document.querySelector('[data-testid^="est-name-"] textarea')?.value === "Gutter", null, { timeout: 3000 });
 
   // the line's menu (#2421: a long press of its head) → «Дублировать»
   const firstId = (await rows().first().getAttribute("data-testid")).replace("est-line-", "");
@@ -88,7 +89,7 @@ exports.run = async (h) => {
   await h.sheet().locator("input").first().fill("railing bracket");
   await h.sheet().getByText("Railing bracket", { exact: true }).first().click();
   await p.waitForFunction((id) => !!document.querySelector(`[data-testid="est-line-${id}"]`), carpetId, { timeout: 3000 });
-  await p.waitForFunction(() => document.querySelector('[data-testid^="est-name-"] input')?.value === "Railing bracket", null, { timeout: 3000 });
+  await p.waitForFunction(() => document.querySelector('[data-testid^="est-name-"] textarea')?.value === "Railing bracket", null, { timeout: 3000 });
   h.expect((await vis('[data-testid^="est-qty-"]').first().locator("input").inputValue()) === "7", "replaced: the quantity stayed (7)");
 
 };

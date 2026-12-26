@@ -40,7 +40,7 @@ describe("правила движка из настроек (Н6, С4)", () => {
   });
   it("«Вывоз мусора отдельной строкой» выключен — строки вывоза нет, демонтаж остаётся", () => {
     expect(q(parts({ use: { haulLine: false } }, { tearOff: true }), "labor.haul")).toBeUndefined();
-    expect(q(parts({ use: { haulLine: false } }, { tearOff: true }), "labor.tearoff.story1")).toBe("40");
+    expect(q(parts({ use: { haulLine: false } }, { tearOff: true }), "labor.system_removal.story1")).toBe("1");
     expect(q(parts({}, { tearOff: true }), "labor.haul")).toBe("1");
   });
 });

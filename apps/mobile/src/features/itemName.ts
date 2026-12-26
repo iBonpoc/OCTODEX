@@ -12,7 +12,7 @@ import { allModules, storedName } from "@/modules/registry";
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
 /** a name as it is compared: the glued dots of a title (U+00A0) are plain spaces, the case does not matter */
-const key = (s: string): string => coNameOf(s).replace(/\u00a0/g, " ").toLowerCase();
+export const nameKey = (s: string): string => coNameOf(s).replace(/\u00a0/g, " ").toLowerCase();
 
 const words = new WeakMap<CatalogItem, readonly string[]>();
 /** every name the modules have called the part this item is, whatever the item is called now */
@@ -28,21 +28,21 @@ export function itemNames(it: CatalogItem): readonly string[] {
   const own = stored === undefined ? [it.name] : [it.name, stored];
   const mod = moduleNames(it);
   if (!mod.length) return own;
-  const known = new Set(mod.map(key));
-  return own.some((n) => known.has(key(n))) ? [...own, ...mod] : own;
+  const known = new Set(mod.map(nameKey));
+  return own.some((n) => known.has(nameKey(n))) ? [...own, ...mod] : own;
 }
 
 /** is `name` this item's name? `suffix` — what a record writes after it (« · white» of a variant) */
 export const isItemName = (it: CatalogItem, name: string, suffix = ""): boolean => {
-  const k = key(name);
-  return itemNames(it).some((n) => key(n + suffix) === k);
+  const k = nameKey(name);
+  return itemNames(it).some((n) => nameKey(n + suffix) === k);
 };
 
 /** a note that starts with a module's name of the item (the part before its properties), with that name taken out: two notes that differ
  *  only in which of the module's names they start with read the same here */
 export function noteOfItem(it: CatalogItem, note: string | undefined): string {
-  const n = key(note ?? "");
-  const heads = [...new Set(moduleNames(it).map((x) => key(x.split(" · ")[0]!)))].sort((a, b) => b.length - a.length);
+  const n = nameKey(note ?? "");
+  const heads = [...new Set(moduleNames(it).map((x) => nameKey(x.split(" · ")[0]!)))].sort((a, b) => b.length - a.length);
   const head = heads.find((h) => n === h || n.startsWith(`${h} · `) || n.startsWith(`${h},`));
   return head ? `§${n.slice(head.length)}` : n;
 }
@@ -53,7 +53,7 @@ export function noteOfItem(it: CatalogItem, note: string | undefined): string {
  */
 export function apartWords(entries: readonly { key: string; name: string; item?: CatalogItem }[], t: Tr): Map<string, string> {
   const same = new Map<string, { key: string; item: CatalogItem }[]>();
-  for (const e of entries) if (e.item) same.set(key(e.name), [...(same.get(key(e.name)) ?? []), { key: e.key, item: e.item }]);
+  for (const e of entries) if (e.item) same.set(nameKey(e.name), [...(same.get(nameKey(e.name)) ?? []), { key: e.key, item: e.item }]);
   const out = new Map<string, string>();
   for (const group of same.values()) {
     if (new Set(group.map((e) => e.item.id)).size < 2) continue;

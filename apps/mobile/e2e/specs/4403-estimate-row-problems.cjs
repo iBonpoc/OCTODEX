@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const add = async (name, qty, price, cost) => {
     await require("../estimateLine.cjs").press(h, "new");
     const id = await idOfOpen();
-    await vis(`[data-testid="est-name-${id}"] input`).first().fill(name);
+    await vis(`[data-testid="est-name-${id}"] textarea`).first().fill(name);
     await vis(`[data-testid="est-qty-${id}"] input`).first().fill(String(qty));
     await vis(`[data-testid="est-price-${id}"] input`).first().fill(String(price));
     if (cost !== undefined) await vis(`[data-testid="est-cost-${id}"] input`).first().fill(String(cost));

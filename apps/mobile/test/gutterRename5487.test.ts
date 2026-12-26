@@ -18,7 +18,8 @@ import { poMessage } from "../src/features/poSend";
 import { tFor } from "../src/i18n/translate";
 import { registerModule, withModuleNames, type ModuleDef } from "../src/modules/registry";
 import { autoApart, autoItemName, autoItemNames } from "../src/modules/gutters/autoNames";
-import { missingItems, matchAttrs, matchKey, sampleJob } from "../src/modules/gutters/prices";
+import { missingItems, matchAttrs, matchKey, partName, sampleJob } from "../src/modules/gutters/prices";
+import { removalOwn } from "../src/modules/gutters/removalLine";
 import { nameBefore } from "../src/modules/gutters/prices/legacyNames";
 
 registerModule({ key: "gutters", itemName: autoItemName, formerNames: autoItemNames, apart: autoApart } as unknown as ModuleDef);
@@ -102,5 +103,16 @@ describe("unit:gutterRename5487", () => {
     const [cap] = withModuleNames([oldItem(CAP, "a")]);
     for (const q of ["end cap", "k style cap", "K-Style End", "aluminum 5″ cap", oldItem(CAP, "a").name, "5″ K-Style End Cap"]) expect(itemFound(cap!, q, en), q).toBe(true);
     for (const q of ["gutter", "6″ cap"]) expect(itemFound(cap!, q, en), q).toBe(false);
+  });
+});
+
+describe("unit:gutterRename5487 — the whole-job removal (#5491)", () => {
+  it("a line with no item, named by the module before the renaming or now, is that service: no second one beside it", () => {
+    const part = (s: string) => ({ key: `labor.system_removal.story${s}`, kind: "labor", unit: "ea", qty: "1", section: "labor", use: "estimate", attrs: { work: "system_removal", story: s } }) as unknown as PartQty;
+    expect(nameBefore("en", part("2"), "ftin")).toBe("Old gutter system removal · st 2");
+    for (const name of [nameBefore("en", part("2"), "ftin"), nameBefore("ru", part("2"), "ftin"), partName(en, part("2")), plain(partName(en, part("2")))]) {
+      const option = { id: "o", name: "O", sections: [], lines: [{ id: "typed", name, group: "labor", quantity: "1", unit: "ea", unitPriceCents: 10000 }] } as unknown as Parameters<typeof removalOwn>[0];
+      expect([removalOwn(option, 2, []), removalOwn(option, 3, [])], name).toEqual([true, false]);
+    }
   });
 });

@@ -327,6 +327,13 @@ export interface GutterRules {
   counts17: boolean;
   /** #5457: «Gutter fabrication on site» — the feet of a gutter made from the coil, a work of its own in the client's estimate */
   fabricationLine: boolean;
+  /**
+   * #5457 (the founder 26.12, version 18): the old system comes off as ONE service a job, by the highest storey anything comes off at. `false` — a document of
+   * an older version (`RULES_BEFORE_18`): the old gutter, the downspout and the guards by the foot; never a setting
+   */
+  oneRemoval: boolean;
+  /** #5457 (the founder 26.12, version 18): feet are sold whole — the coil is rounded up by `wholeFt`. `false` — a document of an older version; never a setting */
+  wholeFeet: boolean;
   /** an OLD downspout's tear-off is rounded up to this many feet (Д1, Н8); a new one is counted by `downspoutOrderIn` (#5149) */
   dsRoundUpFt: number;
   /** offsets sold ready-made; others are marked custom */
@@ -399,6 +406,8 @@ export const DEFAULT_GUTTER_RULES: GutterRules = {
   dsPerStory: true,
   counts17: true,
   fabricationLine: true,
+  oneRemoval: true,
+  wholeFeet: true,
   dsRoundUpFt: 10,
   stdOffsetsIn: [1, 2, 4],
   maxRunPerDownspoutIn: 600,
@@ -415,9 +424,13 @@ export type GutterRulesOverride = Partial<Omit<GutterRules, "joints">> & {
   joints?: Partial<Record<JointKind, Partial<JointRule>>>;
 };
 
+/** what the rules were before version 18 (#5457): the old system off by the foot, three works; the feet of a line to 1/16″ */
+export const RULES_BEFORE_18: GutterRulesOverride = { oneRemoval: false, wholeFeet: false };
+
 /** what the rules were before version 17 (#5445, #5457): a document an older version wrote is counted by them — over the company's settings, under its
  *  own saved numbers of a joint (the app puts those on top) */
 export const RULES_BEFORE_17: GutterRulesOverride = {
+  ...RULES_BEFORE_18,
   counts17: false,
   fabricationLine: false,
   maxRunPerDownspoutIn: 480,
@@ -468,6 +481,8 @@ export function resolveGutterRules(over?: GutterRulesOverride): GutterRules {
   if (typeof r.dsPerStory !== "boolean") r.dsPerStory = d.dsPerStory;
   if (typeof r.counts17 !== "boolean") r.counts17 = d.counts17;
   if (typeof r.fabricationLine !== "boolean") r.fabricationLine = d.fabricationLine;
+  if (typeof r.oneRemoval !== "boolean") r.oneRemoval = d.oneRemoval;
+  if (typeof r.wholeFeet !== "boolean") r.wholeFeet = d.wholeFeet;
   if (!Number.isInteger(r.dsExtensionIn) || r.dsExtensionIn < 0) r.dsExtensionIn = 0;
   if (!Number.isInteger(r.wasteFt) || r.wasteFt < 0) r.wasteFt = d.wasteFt;
   if (!Number.isInteger(r.cutCornerAllowanceIn) || r.cutCornerAllowanceIn < 0) r.cutCornerAllowanceIn = d.cutCornerAllowanceIn;
@@ -600,6 +615,13 @@ const stockAttrs = (s: GutterStock): Record<string, string> => ({
   ...(s.color ? { color: s.color } : {}),
 });
 const ft = (inches: Dec): Dec => inches.div(12);
+/** half of 1/32″ in feet and less: what is left of adding fractions up (80.0001), never a length somebody measured (1/16″ = 0.0052 ft) */
+const FT_NOISE = "0.002";
+/** #5457 (the founder 26.12: «they do not sell by the inch, they sell by the foot»): a line's feet to bill and to buy — whole, up: 83′ 4″ → 84; 80 stays 80 */
+export const wholeFt = (feet: DecLike): Dec => {
+  const up = dec(feet).sub(FT_NOISE).ceil();
+  return up.lt(0) ? dec(0) : up;
+};
 const storyKey = (story: number) => String(Math.min(Math.max(story, 1), 4));
 const painted = (s: { finish?: string; color?: string }) => (s.finish ? s.finish === "painted" : !!s.color);
 /** the metal of fittings and fasteners: a copper gutter takes copper hangers and rivets, a steel one steel */
@@ -801,7 +823,7 @@ export function outletSplashRun<R extends Pick<MeasuredRun, "id" | "size" | "ins
   return r && r.install !== false && r.size ? r : undefined;
 }
 
-export const GUTTER_PARTS_VERSION = "17"; // 17: #5445, #5457 (the founder 25–26.12) — into a drain 2 elbows, a 1″ offset and the adapter, no feet of the drain; a round one 3 × 75°, no offset; an extension bought as pipe only; the strap made of the coil, 1 screw and 1 anchor; a corner 2 points of sealant, a section 1; paint for every colour; «Gutter fabrication on site»; no outlet cut, no tile labor by the hanger. 16: #5149 (the founder 23.12) — a downspout is exactly 10 ft a storey, a typed length in whole 10 ft pieces (`downspoutOrderIn`); the bends on site, the storey's height and the extra pipe add no piece, an offcut goes into an extension only, a pipe onto a lower roof from the 1st storey goes to the ground; // 15: #5149 (the founder 16.11, §2.14) — defaults: an end cap and a section joint no fasteners (were 2 and 4), an outlet 2 (was 4), a corner 1 sealant point (was 2; a copper or zinc one — 1 solder point), 20 points a tube (was 8); a downspout bent on site 1 point; #4622 — an old Rain Chain's tear-off; // 14: #4704 (the founder 19.12) — defaults: a corner 5 rivets (was 6 cut, 8 strip and prefab), no waste (was 10 ft), a downspout strap on any wall 2 wall screws + 2 anchors and 2 #8 screws of the downspout's colour; formulas unchanged; // 13: #4191 — a flex extension is one piece (ea, 1), not feet; its length is the crew's only; // 12: #4197 PR-2b — a splash guard on the gutter under an outlet only (`splashGuardOn`, rule `splash_guard_outlet`); a drawing without it counts as before; // 11: #4190 — an extension's length is bought as pipe: the downspout sticks (`dsstick`, the supplier's «Order materials» sheet) include it; the estimate, the joints and the extension's piece are as before; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
+export const GUTTER_PARTS_VERSION = "18"; // 18: #5457 (the founder 26.12) — the old system comes off as one service a job (ea, 1) by the highest storey, not three works by the foot; the feet of an estimate's line and of the supplier's order are whole, up (`wholeFt`); // 17: #5445, #5457 (the founder 25–26.12) — into a drain 2 elbows, a 1″ offset and the adapter, no feet of the drain; a round one 3 × 75°, no offset; an extension bought as pipe only; the strap made of the coil, 1 screw and 1 anchor; a corner 2 points of sealant, a section 1; paint for every colour; «Gutter fabrication on site»; no outlet cut, no tile labor by the hanger. 16: #5149 (the founder 23.12) — a downspout is exactly 10 ft a storey, a typed length in whole 10 ft pieces (`downspoutOrderIn`); the bends on site, the storey's height and the extra pipe add no piece, an offcut goes into an extension only, a pipe onto a lower roof from the 1st storey goes to the ground; // 15: #5149 (the founder 16.11, §2.14) — defaults: an end cap and a section joint no fasteners (were 2 and 4), an outlet 2 (was 4), a corner 1 sealant point (was 2; a copper or zinc one — 1 solder point), 20 points a tube (was 8); a downspout bent on site 1 point; #4622 — an old Rain Chain's tear-off; // 14: #4704 (the founder 19.12) — defaults: a corner 5 rivets (was 6 cut, 8 strip and prefab), no waste (was 10 ft), a downspout strap on any wall 2 wall screws + 2 anchors and 2 #8 screws of the downspout's colour; formulas unchanged; // 13: #4191 — a flex extension is one piece (ea, 1), not feet; its length is the crew's only; // 12: #4197 PR-2b — a splash guard on the gutter under an outlet only (`splashGuardOn`, rule `splash_guard_outlet`); a drawing without it counts as before; // 11: #4190 — an extension's length is bought as pipe: the downspout sticks (`dsstick`, the supplier's «Order materials» sheet) include it; the estimate, the joints and the extension's piece are as before; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
 
 /**
  * How a downspout's elbows are made (spec 33-gutters-consumption §2.1 п.2, founder 16.11 «гнут по месту только гладкий
@@ -1311,14 +1333,18 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     acc.add({ key: `labor.downspout.story${storyKey(run.story)}`, section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "downspout", story: storyKey(run.story) } }, 1);
   }
 
-  // tear-off (С1–С4, spec 73): the old gutter and downspout by storey, the old guards, one haul a job
+  // tear-off (С1–С4, spec 73): the old gutter and downspout by storey, the old guards, one haul a job. Since version 18 (#5457) — one service a job
+  // whatever comes off, by the highest storey of it (`offAt`)
+  const offAt: number[] = [];
   for (const r of tornRuns) {
+    if (rules.oneRemoval) { offAt.push(r.story); continue; }
     const st = storyKey(r.story);
     acc.add({ key: `labor.tearoff.story${st}`, section: "labor", unit: "ft", use: "estimate", kind: "labor", attrs: { work: "tearoff", story: st } }, ft(dec(r.lengthIn)));
     if (r.tearOffGuard) acc.add({ key: "labor.guard_remove", section: "labor", unit: "ft", use: "estimate", kind: "labor", attrs: { work: "guard_remove" } }, ft(dec(r.lengthIn)));
   }
   /** a downspout or a chain comes off: feet by its storey, rounded as the new one is (Д1: one rule in one estimate), and says so (§2.3) */
   const tearDs = (lenIn: number, storey: number) => {
+    if (rules.oneRemoval) { offAt.push(storey); return; }
     const billIn = dsRoundedIn(lenIn, rules.dsRoundUpFt);
     const st = storyKey(storey);
     acc.add({ key: `labor.tearoff_ds.story${st}`, section: "labor", unit: "ft", use: "estimate", kind: "labor", attrs: { work: "tearoff_ds", story: st } }, ft(dec(billIn)),
@@ -1332,6 +1358,10 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   }
   // #4622: an old Rain Chain comes off by the same work
   for (const c of tornChains) tearDs(c.lengthIn ?? c.story * rules.storyHeightIn, c.story);
+  if (offAt.length) {
+    const st = storyKey(Math.max(...offAt));
+    acc.add({ key: `labor.system_removal.story${st}`, section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "system_removal", story: st } }, 1);
+  }
   if ((tornRuns.length || tornDs.length || tornChains.length) && rules.haulLine && input.haul !== false)
     acc.add({ key: "labor.haul", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "haul" } }, 1);
 
@@ -1344,7 +1374,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     acc.add({ key, section: "downspouts", unit: "ea", use: "purchase", kind: "material", attrs }, sticks, { rule: "ds_sticks", params: { downspouts: pipes.length, lengthIn: pipes.reduce((a, p) => a + (rules.dsPerStory ? p.needIn : p.pipeIn), 0) + extIn, stickIn: rules.dsStickIn, shared: rules.dsShareOffcuts ? 1 : 0, sticks, ...(extIn > 0 ? { extensionIn: extIn } : {}) }, setting: "dsStickIn" });
   }
   for (const [key, { attrs, inches, straps, perStrapIn }] of strips) {
-    const f = ft(inches).ceil();
+    const f = rules.wholeFeet ? wholeFt(ft(inches)) : ft(inches).ceil();
     acc.add({ key, section: "fasteners", unit: "ft", use: "purchase", kind: "material", attrs }, f, { rule: "flat_coil_straps", params: { straps, perStrapIn, ft: f.toNumber() } });
   }
 
@@ -1406,7 +1436,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const why: PartWhy = { rule: "coil_reserve", params: { runs: b.runs, reserveFt: Number(rules.wasteFt) }, setting: "wasteFt", ...(corners.length ? { also: corners } : {}) };
     if (rules.seamless) {
       // #4479 (#4411): no blank width on the coil line — «Поставщик знает, для какого гаттерса какой нужен койл»
-      acc.add({ key: `coil.${stockKey(stock)}`, section: "gutter", unit: "ft", use: "purchase", kind: "material", attrs: { ...attrs, buy: "coil" }, coilBreakdown: breakdown }, ft(inches).ceil(), why);
+      acc.add({ key: `coil.${stockKey(stock)}`, section: "gutter", unit: "ft", use: "purchase", kind: "material", attrs: { ...attrs, buy: "coil" }, coilBreakdown: breakdown }, rules.wholeFeet ? wholeFt(ft(inches)) : ft(inches).ceil(), why);
     } else {
       acc.add({ key: `section.${stockKey(stock)}`, section: "gutter", unit: "ea", use: "purchase", kind: "material", attrs: { ...attrs, buy: "section", lengthIn: String(rules.sectionLengthIn) }, coilBreakdown: breakdown }, inches.div(rules.sectionLengthIn).ceil(), why);
     }
