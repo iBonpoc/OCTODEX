@@ -9,7 +9,7 @@ import type { CatalogItem } from "@/data/types";
 import { CheckPricesScreen } from "@/features/CheckPricesScreen";
 import { useI18n } from "@/i18n";
 import { moduleActive, moduleHref } from "@/modules/registry";
-import { fromElements } from "../canvas/model";
+import { drawnNow } from "../canvas/readDrawing";
 import { gutterData, KEY, measurementOf } from "../data";
 import { estimateRules } from "../estimateVersion";
 import { toMeasurement } from "../geometry";
@@ -33,7 +33,7 @@ export default function GutterCheckScreen() {
     if (!mid) return { ids: openSamples(catalog, [...laborRows(), ...priceRows(store.db, settings)], settings).map((x) => x.id), drafts: [] };
     const found = measurementOf(gutterData(store.db), mid);
     if (!found) return none;
-    const drawing = fromElements(found.elements);
+    const drawing = drawnNow(found.m, found.elements);
     if (!drawing.runs.length) return none;
     // the parts as the measurement's own screen counts them
     const rules = estimateRules({ estimates: store.db.estimates, company: store.db.company }, mid) ?? toRulesOverride(settings);
