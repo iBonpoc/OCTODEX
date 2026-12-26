@@ -41,6 +41,45 @@ export const anyOpen = (o: OpenChoices) => o.run.length + o.ds.length > 0;
 /** the open choices the price depends on (the colour does not while the company prices one item for every colour) */
 export const pricedOpen = (o: OpenChoices): OpenChoices => ({ run: o.run.filter((k) => k !== "color"), ds: o.ds.filter((k) => k !== "color") });
 
+/**
+ * #5318: a drawing kept from before (the one that was signed) with what was chosen since: a gutter or a downspout that waited for a choice then
+ * takes it from the same one of the drawing now — the property itself and what a choice of it settles (a gauge, the brackets, the paint); what is
+ * open still stays open. One erased since was never chosen: its working values stand for a choice — it is in the drawing that was signed, and whatever
+ * it is there, the drawing now has none of it. Everything else — as it was.
+ */
+export function withChoiceOf(then: Drawing, now: Drawing): Drawing {
+  if (!anyOpen(openOf(then))) return then;
+  const take = <A extends { tbd?: string }>(was: A, is: A | undefined, open: readonly string[], keysOf: Readonly<Record<string, readonly string[]>>): A => {
+    if (!is) {
+      const { tbd: _t, ...rest } = was;
+      return rest as A;
+    }
+    const out = { ...was } as Record<string, unknown>;
+    for (const k of open.flatMap((o) => keysOf[o] ?? [])) {
+      const v = (is as Record<string, unknown>)[k];
+      if (v === undefined) delete out[k];
+      else out[k] = v;
+    }
+    const left = openWord(open.filter((k) => is.tbd?.split(" ").includes(k)));
+    if (left) out.tbd = left;
+    else delete out.tbd;
+    return out as A;
+  };
+  const stock = ["profile", "size", "gauge", "hanger"], pipe = ["shape", "dsStyle", "size", "gauge", "wall"], paint = ["color", "finish"];
+  const runs = new Map(now.runs.map((r) => [r.id, r])), pipes = new Map(now.downspouts.map((x) => [x.id, x]));
+  return {
+    ...then,
+    runs: then.runs.map((r) => {
+      const open = runOpen(r.attrs), is = runs.get(r.id);
+      return open.length ? { ...r, attrs: take(r.attrs, is?.attrs, open, { profile: stock, size: stock, color: paint }) } : r;
+    }),
+    downspouts: then.downspouts.map((x) => {
+      const open = x.chain ? [] : dsOpen(x), is = pipes.get(x.id);
+      return open.length ? take(x, is, open, { kind: pipe, size: pipe, color: paint }) : x;
+    }),
+  };
+}
+
 /* ---------- what is stored: never the working value (spec 89 §4, protection А) ---------- */
 
 /** a value no price list has: a build before #5314 reads it, finds no price and does not send; a colour — only a word on its lines */

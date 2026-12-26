@@ -239,7 +239,8 @@ const stableOf = (key: string) => {
   const { unit, at } = keyParts(key);
   return [unit, ...Object.keys(at).filter((k) => !ANSWERED.has(k)).sort().map((k) => `${k}=${at[k]}`)].join("|");
 };
-const kindOfKey = (key: string) => {
+/** which part of the job a key is of, whatever was answered */
+export const kindOfKey = (key: string) => {
   const { unit, at } = keyParts(key);
   return `${unit}|${at.part ?? ""}|${at.work ?? ""}`;
 };

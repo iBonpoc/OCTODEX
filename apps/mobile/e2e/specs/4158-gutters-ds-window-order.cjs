@@ -23,7 +23,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
-  await stroke([b.x + b.width * 0.15, b.y + b.height * 0.3], [b.x + b.width * 0.6, b.y + b.height * 0.3]);
+  await stroke([b.x + b.width * 0.15, b.y + b.height * 0.24], [b.x + b.width * 0.6, b.y + b.height * 0.24]);
   await dsStored("true", "the gutter has its downspout");
   await openDsMenu(p);
   await dsMore(p);

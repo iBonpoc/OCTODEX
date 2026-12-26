@@ -64,14 +64,24 @@ exports.run = async (h) => {
   await p.getByText(/^Чтобы заказать, выберите: /).locator("visible=true").first().waitFor({ timeout: 5000 });
   await tid("open-sheet").waitFor({ timeout: 8000 });
   h.expect(!((await h.db()).purchaseOrders || []).some((o) => o.jobId === job.id), "nothing ordered while the colour is open");
+  // …and the list of materials says the same: what is not chosen and the way to choose, no «Сделать заказы»
+  await h.go(`/job/plan?jobId=${job.id}`);
+  await tid("mat-hold").waitFor({ timeout: 6000 });
+  h.expect(!(await p.getByTestId("mat-make").count()), "no order from the list either");
+  await h.shot("plan-hold");
+  await tid("mat-hold-action").click();
+  await tid("open-sheet").waitFor({ timeout: 8000 });
 
   await h.seed("octo.db.v5", raw);
   await h.go(`/job/${job.id}`);
   await objSection(p, "job-screen", "money");
   await tid("job-orders").waitFor({ timeout: 5000 });
   await tid("job-orders-make").locator('[role="button"]').first().click();
-  await p.waitForURL(/\/purchase-order\//, { timeout: 8000 });
+  await p.waitForURL(/\/job\/plan/, { timeout: 8000 });
+  await tid("mat-make").click();
   db = await dbWhen((d) => (d.purchaseOrders || []).some((o) => o.jobId === job.id), "the draft order");
+  const coil = db.purchaseOrders.find((o) => o.jobId === job.id && o.lines.some((l) => l.catalogItemId === gutterItem.id));
+  await h.go(`/purchase-order/${coil.id}`);
   const all = db.purchaseOrders.filter((o) => o.jobId === job.id).flatMap((o) => o.lines);
   const g = all.filter((l) => l.catalogItemId === gutterItem.id);
   const gq = Number(g[0] && (g[0].bomQty || g[0].qty));

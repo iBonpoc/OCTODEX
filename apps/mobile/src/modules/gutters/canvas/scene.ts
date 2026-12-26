@@ -3,11 +3,11 @@
  * The painter (SvgPainter today; Skia only if the device check fails — rule 17) draws exactly this, nothing else,
  * so swapping it changes one file. Plan coordinates are integer inches, x east, y north (geometry.ts).
  */
-import { drawing as DT, font } from "@octo/design-tokens";
+import { drawing as DT, font, size as sizes, space } from "@octo/design-tokens";
 import { dsCode, dsFittings, type DsFitting, type ElbowRules } from "./attrs";
 import { dsMarkKind, NOTCH_DEPTH, SQUARE, isSquare, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
-import { fmtLen, type LenFormat } from "./format";
+import { ABOUT, fmtLen, type LenFormat } from "./format";
 import { dsWork, fittingsOf, guardShare, runWork, type PartWork } from "./partKind";
 import { labelWidth, layoutLabels, segmentHitsBox, textWidth, type LabelLine, type LabelMark, type LabelWant, type PlacedLabel } from "./labels";
 import { partNos } from "./partNo";
@@ -151,8 +151,10 @@ export interface SceneDs {
   /** #5149: no length in it, and the notches of a ribbed square are on its left and right: so many px wider on each side, level on the screen — «D6» stands between them */
   bare?: number;
 }
+/** the pencil of a label and the gap before it */
+export const LABEL_ICON = sizes.iconXs + space[1];
 /** `rows` — the words one under the other (a picked downspout's fittings, #5149); none — `text` in one line */
-export interface SceneLabel extends PlacedLabel { text: string; rows?: readonly string[]; kind: "len" | "ds" | "story" | "corner"; /** a gutter's length with its «эт 2» (#5149) */ storey?: true }
+export interface SceneLabel extends PlacedLabel { text: string; rows?: readonly string[]; kind: "len" | "ds" | "story" | "corner" | "ruler"; /** a pencil after the words: a press changes it (#3557) */ edit?: true; /** a gutter's length with its «эт 2» (#5149) */ storey?: true }
 /** #5149: a drawing of more gutters keeps the short words all alike: one layout for each would cost a frame */
 const FULLER_MAX = 16;
 /** how many gutters of a group are tried for its «эт 2» after the longest */
@@ -214,6 +216,10 @@ export interface SceneOpts {
   cornerText?: (kind: SceneCorner["kind"], splash: boolean, angleDeg: number) => string;
   /** the company's format of lengths (#1092): every label is in it */
   fmt?: LenFormat;
+  /** the picture's ruler (#3557): its length in words, placed as any label; none — no ruler, or the plan is hidden */
+  ruler?: { a: P; b: P; text: string; edit?: boolean };
+  /** «≈» before a length read off the photo (`run.byPhoto`): a document writes it too, with one line in its own language */
+  approx?: boolean;
   /** how far the face line stands off the run, px */
   faceOff?: number;
   /** the gutters whose face was just flipped (#3830 п.4): their face line is lit for a moment */
@@ -371,26 +377,27 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const h = Math.ceil(o.fontSize * 1.4);
   /** #5149: in the drawing being drawn a word stands close to its own thing or hides till the zoom (canvas/labels.ts, `close`) */
   const width = o.brief ? textWidth : labelWidth;
-  const texts = new Map<string, { text: string; rows?: readonly string[]; kind: SceneLabel["kind"]; storey?: true }>();
+  const texts = new Map<string, { text: string; rows?: readonly string[]; kind: SceneLabel["kind"]; storey?: true; edit?: true }>();
   /** `brief`: what a gutter's label may say, the fullest first. One gutter of a connected group above the 1st storey (`carry`) says «эт 2»: it gives up its
    *  number, then puts the storey under the length, and only last says the length alone; the others (`plain`) — the number, then the length */
   const ladders = new Map<string, { carry: Rung[]; plain: Rung[] }>();
   const want: LabelWant[] = [];
   const add = (id: string, a0: [number, number], b0: [number, number], text: string, kind: SceneLabel["kind"], priority: number, pad?: number, must?: boolean, side0?: [number, number], first?: (w: number) => [number, number][], sidePad?: number, rows?: readonly string[], others?: readonly [number, number][], close?: readonly string[]) => {
     const a = outP(a0), b = a0 === b0 ? a : outP(b0), side = side0 && outV(side0);
-    texts.set(id, { text, kind, ...(rows ? { rows } : {}) });
+    const edit = kind === "ruler" && !!o.ruler?.edit;
+    texts.set(id, { text, kind, ...(rows ? { rows } : {}), ...(edit ? { edit: true as const } : {}) });
     // a corner's degrees are written small (`font.size.micro`, SvgPainter): its box is as small as its text (#1352 review)
     const small = kind === "corner";
-    const w = Math.max(...(rows ?? [text]).map((q) => width(q, small ? font.size.micro : o.fontSize, o.padX)));
+    const w = Math.max(...(rows ?? [text]).map((q) => width(q, small ? font.size.micro : o.fontSize, o.padX))) + (edit ? LABEL_ICON : 0);
     const hh = small ? Math.ceil(font.size.micro * 1.4) : h * (rows?.length ?? 1);
-    want.push({ id, a, b, w, h: hh, priority, pad, kind, ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}), ...(others ? { others } : {}), ...(o.brief && close ? { close } : {}) });
+    want.push({ id, a, b, w, h: hh, priority, pad, kind, ...(kind === "ruler" ? { clear: true } : {}), ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}), ...(others ? { others } : {}), ...(o.brief && close ? { close } : {}) });
   };
   // #4159: the gutters whose label carries the number — and their length alone, if the numbers crowd another gutter's length off
   const numbered = new Map<string, string>();
   const pickedDs = d.downspouts.find((x) => x.id === o.selected);
   d.runs.forEach((r, i) => {
     const s = runs[i]!;
-    const len0 = fmtLen(runLengthIn(r), o.fmt);
+    const len0 = `${o.approx && r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), o.fmt)}`;
     // «· эт N» only when the drawing has more than one storey (founder 12.11: with one it is noise, #1275)
     // the 1st storey is never written (the founder 24.12): «эт N» marks what is above it (#5149)
     const withStory = (x: string) => (o.lenWithStory && s.story > 1 ? `${x} · ${o.storyText(s.story)}` : x);
@@ -401,9 +408,13 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const onScreen = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
     // #4159: the number («№ 2 · …») only where it fits — a short gutter keeps its length rather than lose both (the length is the
     // measurement, the number is said again in the windows and on paper); the picked one always says it all
-    const text = s.selected || onScreen >= width(full, o.fontSize, o.padX) ? full : bare;
+    // what the words take ALONG the gutter: a wall going down the screen needs their height, not their width (#3557: «≈ 14′» at the screen's edge had
+    // no number while the same wall beside it had one); with no room outside they stand inside the house
+    const [oa, ob] = [outP(s.a), outP(s.b)];
+    const need = (x: string) => (onScreen > 0 ? (Math.abs(ob[0] - oa[0]) * width(x, o.fontSize, o.padX) + Math.abs(ob[1] - oa[1]) * Math.ceil(o.fontSize * 1.4)) / onScreen : Infinity);
+    const text = s.selected || onScreen >= need(full) ? full : bare;
     // (`brief`: only the picked one, or the wall of the picked downspout, stands over a line — any other hides till the zoom, #5149)
-    const must = s.selected || (o.brief && pickedDs?.runId === r.id) || (!o.brief && onScreen >= labelWidth(text, o.fontSize, o.padX));
+    const must = s.selected || (o.brief && pickedDs?.runId === r.id) || (!o.brief && onScreen >= labelWidth(bare, o.fontSize, o.padX));
     if (text !== bare) numbered.set(`len:${r.id}`, bare);
     if (o.brief && !s.selected) {
       const rung = (q: string, storey = false, rows?: readonly string[]): Rung => ({ text: q, ...(rows ? { rows } : {}), ...(storey ? { storey: true } : {}), w: Math.max(...(rows ?? [q]).map((x) => width(x, o.fontSize, o.padX))), h: h * (rows?.length ?? 1) });
@@ -479,6 +490,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       return out;
     }, undefined, undefined, undefined, cornerRuns.get(k.id) ?? [k.runId]);
   }
+  if (o.ruler) { const a = toScreen(o.view, o.ruler.a), b = toScreen(o.view, o.ruler.b); add("ruler", a, b, o.ruler.text, "ruler", -3); }
   for (const x of o.extra ?? []) {
     const p = toScreen(o.view, x.at);
     add(`x:${x.id}`, p, p, x.text, x.kind, -2);

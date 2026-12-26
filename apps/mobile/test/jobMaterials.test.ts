@@ -26,7 +26,7 @@ function company(lines: unknown[], over: Partial<DB> = {}): DB {
 const dec = (itemId: string, over: Partial<JobMaterial> = {}, jobId = "jM"): JobMaterial =>
   ({ id: jobMaterialId(jobId, itemId, over.variant), jobId, catalogItemId: itemId, ownQty: "0", skipped: false, needSeen: "10", ...over });
 const order = (status: PurchaseOrder["status"], lines: Partial<PurchaseOrderLine>[], id = "po"): PurchaseOrder =>
-  ({ id, jobId: "jM", status, revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", lines: lines.map((l, i) => ({ id: `${id}-${i}`, position: i, name: "x", qty: "1", unit: "ea", receivedQty: "0", checkPack: false, ...l })) }) as PurchaseOrder;
+  ({ id, jobId: "jM", status, revision: 1, fulfillment: "pickup", printPrices: false, createdAt: "t", lines: lines.map((l, i) => ({ id: `${id}-${i}`, position: i, name: "x", qty: "1", unit: l.catalogItemId === "coil" || l.catalogItemId === "old" ? "ft" : "ea", receivedQty: "0", checkPack: false, ...l })) }) as PurchaseOrder;
 const row = (db: DB, key: string) => jobMaterialRows(db, "jM", []).find((r) => r.key === key)!;
 const okOf = (r: ReturnType<typeof decide>) => {
   if (!r.ok) throw new Error(r.reason);
@@ -42,17 +42,17 @@ describe("unit:jobMaterials — the order", () => {
     expect(before.flatMap((g) => g.lines.map((l) => [l.name, l.qty, l.bomQty]))).toEqual([["box", "2", "65"], ["coil · white", "100", "100"], ["hanger", "10", "10"]]);
     expect(draftsForJob({ ...db, jobMaterials: [dec("hanger", { ownQty: "7" }, "other"), dec("box", { skipped: true }, "other")] }, "jM", [], true)).toEqual(before);
   });
-  it("С1/С2: our own is taken off before packs; the line remembers the whole need; all our own — no line", () => {
+  it("С1/С2: our own is taken off before packs; the line remembers what was to be ordered; all our own — no line", () => {
     const db = company([est("a", "hanger", "14"), est("c", "box", "65")], { jobMaterials: [dec("hanger", { ownQty: "6" }), dec("box", { ownQty: "20" })] });
     expect(qtys(db)).toEqual({ hanger: "8", box: "1" });
-    expect(draftsForJob(db, "jM", [], false).flatMap((g) => g.lines).find((l) => l.name === "hanger")!.bomQty).toBe("14");
+    expect(draftsForJob(db, "jM", [], false).flatMap((g) => g.lines).find((l) => l.name === "hanger")!.bomQty).toBe("8");
     expect(qtys({ ...db, jobMaterials: [dec("hanger", { ownQty: "14" })] })).toEqual({ box: "2" });
   });
   it("«do not order» leaves the line out; С3: back — the whole need again", () => {
     const db = company([est("a", "hanger", "10")], { jobMaterials: [dec("hanger", { skipped: true })] });
     expect(draftsForJob(db, "jM", [], false)).toEqual([]);
     // §4.1: a decision taken back is taken out (deleted_at), not kept as «0 of our own»
-    expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { skipped: false })).toEqual({ ok: true, gone: db.jobMaterials });
+    expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { skipped: false })).toEqual({ ok: true, gone: db.jobMaterials, part: "own" });
     expect(qtys({ ...db, jobMaterials: [] })).toEqual({ hanger: "10" });
   });
   it("a colour's decision is that colour's only: another colour is ordered whole", () => {
@@ -143,10 +143,12 @@ describe("unit:jobMaterials — ordered already", () => {
     expect(row(db("draft"), "coil").draftIds).toEqual(["po"]);
     expect(row(db("draft"), "coil|color=white").draftIds).toEqual([]);
   });
-  it("the pack in a new line is the item's, never made up: a module's packs of an item without a pack size say none", () => {
-    const lines = (packSize?: string) => draftsForJob(company([], { catalog: [mat("pipe", { unit: "ft", packSize })] }), "jM", [{ catalogItemId: "pipe", qty: "3", packed: true }], false).flatMap((g) => g.lines);
-    expect(lines()[0]).toMatchObject({ qty: "3" });
-    expect(lines()[0]).not.toHaveProperty("packSize");
+  it("the pack in a new line is the item's, never made up: bought in the item's unit — 1, a «roll» of no known size — none", () => {
+    const lines = (packSize?: string, purchaseUnit?: string) => draftsForJob(company([], { catalog: [mat("pipe", { unit: "ft", packSize, purchaseUnit })] }), "jM", [{ catalogItemId: "pipe", qty: "3", packed: true }], false).flatMap((g) => g.lines);
+    expect(lines()[0]).toMatchObject({ qty: "3", packSize: "1", itemUnit: "ft" });
+    expect(lines(undefined, "FT ")[0]).toMatchObject({ qty: "3", packSize: "1" });
+    expect(lines(undefined, "roll")[0]).toMatchObject({ qty: "3", unit: "roll" });
+    expect(lines(undefined, "roll")[0]).not.toHaveProperty("packSize");
     expect(lines("10")[0]).toMatchObject({ qty: "3", packSize: "10" });
   });
 });
@@ -160,7 +162,7 @@ describe("unit:jobMaterials — what is not a decision", () => {
     expect(okOf(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: "10" })).save?.ownQty).toBe("10");
   });
   it("0 of our own where nothing was decided — nothing to keep and nothing to take out", () => {
-    for (const q of ["0", "0.0", undefined]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q })).toEqual({ ok: true, gone: [] });
+    for (const q of ["0", "0.0", undefined]) expect(decide(db, "jM", [], { catalogItemId: "hanger" }, { ownQty: q })).toEqual({ ok: true, gone: [], part: "own" });
   });
 });
 
