@@ -59,6 +59,7 @@ export default function MySignatureScreen() {
           <StackBackGestureOff />
           <SignaturePad
             label={t("est.countersign.padLabel")}
+            needText={t("est.countersign.padNeed")}
             consent={null}
             confirmLabel={t("est.sig.save")}
             disabled={name.trim().length < 2}

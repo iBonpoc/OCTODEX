@@ -52,6 +52,12 @@ exports.run = async (h) => {
   // DS (#2350): the summary is in the section «Подпись компании» (the main step «Подписать договор» opens it); «change it» is in «⋯»
   await require("../estimateMenu.cjs").countersignPad(h.page);
   await h.expectText(/итог \$772\.36/, "summary: the total the client signed");
+  // the pad says who signs here: the company, not «the client» (the founder, 26.12.2026)
+  await h.page.getByRole("button", { name: "Подписать договор" }).last().click();
+  const need = h.page.getByTestId("signature-need").locator("visible=true").last();
+  await need.waitFor();
+  h.expect(/за компанию/.test(await need.innerText()), `the empty pad asks for the company's signature: ${await need.innerText()}`);
+  await h.shot("35-company-pad");
   h.expect(await estHas(h.page, "reopen"), "director sees «change it»");
   await countersign(h, "e6");
   await h.go(`/p/${TOKEN}`);

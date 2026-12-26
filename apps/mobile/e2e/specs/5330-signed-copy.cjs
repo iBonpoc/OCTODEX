@@ -76,7 +76,7 @@ exports.run = async (h) => {
   await tid("chg-way-on_site").click();
   await tid("chg-consent").click();
   await tid("signature-pad").waitFor({ timeout: 4000 });
-  const pad = p.getByLabel(/расписывается|signs here/i).last();
+  const pad = p.getByLabel(/расписывается|signs here|за компанию|for the company/i).last();
   await pad.scrollIntoViewIfNeeded();
   const bb = await pad.boundingBox();
   await p.mouse.move(bb.x + 30, bb.y + 60);

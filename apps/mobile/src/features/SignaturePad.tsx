@@ -20,7 +20,7 @@ import { FieldError } from "@/ui/requiredForm";
 import { haptics } from "@/ui/haptics";
 
 /** Finger signature. Output is SVG path data (stored with the visit; PDF in wave 3). */
-export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent", confirmRow }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null; /** #5372: the confirm shares its row with a second button of the card — draws the confirm given to it */ confirmRow?: (confirm: ComponentProps<typeof Button>) => ReactNode }) {
+export function SignaturePad({ onConfirm, disabled, confirmLabel, label, needText, consent = "visit.signConsent", confirmRow }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the error when the pad is empty: «Нужна подпись клиента» by default */ needText?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null; /** #5372: the confirm shares its row with a second button of the card — draws the confirm given to it */ confirmRow?: (confirm: ComponentProps<typeof Button>) => ReactNode }) {
   const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
@@ -138,7 +138,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           <SignatureInk d={d} color={c.ink} />
         </Svg>
       </View>
-      <FieldError text={need ? t("sig.need") : undefined} testID="signature-need" />
+      <FieldError text={need ? (needText ?? t("sig.need")) : undefined} testID="signature-need" />
       {consent ? (
         <T v="caption" tone="mut">
           {t(consent)}
