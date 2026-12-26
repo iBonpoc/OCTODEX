@@ -163,6 +163,8 @@ exports.run = async (h) => {
   h.expect(doc.includes("12 Oak St") && doc.includes("Troy"), "the document has the job's address");
   h.expect(doc.includes("12/09/2026") && !doc.includes("12/10/2026"), "the document: the same day of the signature");
   h.expect((await printCount(p)) === 0, "nothing prints by itself");
+  // #5378: the window's own buttons — in the client's language too (the app here is in Russian)
+  h.expect((await tid("doc-view-print").innerText()).trim() === "Imprimir / PDF" && (await tid("doc-view-close").getAttribute("aria-label")) === "Cerrar", "the view's buttons are in the client's language (es)");
   await h.shot("signed-copy-doc");
   await closeDoc(p);
 
