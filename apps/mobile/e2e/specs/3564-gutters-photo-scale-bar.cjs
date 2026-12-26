@@ -65,7 +65,7 @@ exports.run = async (h) => {
   h.expect(far(n0, n1) > Math.min(S.width - 140, 200), `the bar is brought near, its number is read between the points: ${far(n0, n1)} px`);
   h.expect(n0[0] - S.x >= 40 && S.x + S.width - n1[0] >= 40 && S.y + S.height - n0[1] >= 60, `the points are clear of the edges: ${[n0, n1]} in ${JSON.stringify(S)}`);
   const said = (await tid("bar-number").innerText()).replace(/\u00a0/g, " ");
-  h.expect(said.includes("Какое число у шкалы на карте?") && said.includes("Посмотрите, что стоит после числа: ft или m. Точки должны быть на концах шкалы.") && said.includes("Длины будут примерные: проверьте одну стену на месте"), "what is asked: " + said);
+  h.expect(said.includes("Какое число у шкалы на карте?") && said.includes("Посмотрите, что стоит после числа: ft (фт.) или m (м). Точки должны быть на концах шкалы.") && said.includes("Длины будут примерные: проверьте одну стену на месте"), "what is asked: " + said);
   const above = await tid("bar-number-how").boundingBox(), field = await tid("bar-number-field").boundingBox();
   h.expect(above.y + above.height <= field.y, "what to look at is said before the field");
   const chosen = () => p.evaluate(() => [...document.querySelectorAll('[data-testid^="bar-number-unit-"]')].filter((e) => e.getAttribute("aria-checked") === "true").length);
@@ -130,6 +130,27 @@ exports.run = async (h) => {
   await open();
   await pickMap(TWO);
   await barWin();
+  // the right end put right by hand, the left one only touched: the left one still belongs to the unit (review of #5468: a scale 18 % off, in silence)
+  const pull = async (k, dx) => {
+    const q = (await ends())[k];
+    await p.mouse.move(...q);
+    await p.mouse.down();
+    for (let i = 1; i <= 4 && dx; i++) await p.mouse.move(q[0] + (dx * i) / 4, q[1]);
+    await p.mouse.up();
+    await waitFor(async () => Math.abs((await ends())[k][0] - q[0] - dx) < 2, "the end is where it was put");
+  };
+  const leftOn = (x, what) => waitFor(async () => { const [a] = await ends(), at = await where(x, TWO[2]), t = far(at, await where(x + 2, TWO[2])); return far(a, at) <= t; }, what);
+  await pull(1, -12);
+  await tid("bar-number-unit-m").click();
+  await leftOn(TWO[3], "the right end moved, then metres: the left one is on the metres' tick");
+  await pull(1, 8);
+  await tid("bar-number-unit-ft").click();
+  await leftOn(TWO[0], "metres, the right end moved, then feet: the left one is on the feet's tick");
+  await pull(0, 0);
+  await tid("bar-number-unit-m").click();
+  await leftOn(TWO[3], "a touch of the left end moves nothing: it follows the unit");
+  await tid("bar-number-unit-ft").click();
+  await leftOn(TWO[0], "and back");
   const [t0] = await ends();
   await p.mouse.move(...t0);
   await p.mouse.down();

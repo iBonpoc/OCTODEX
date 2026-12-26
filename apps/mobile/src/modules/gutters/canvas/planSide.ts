@@ -46,6 +46,15 @@ export function waitingPlan(photoId: string, s: Sheet, lines: readonly DrawnRun[
   return { ...u, own };
 }
 
+/**
+ * A bar of feet and metres on one line (canvas/scaleBar.ts): where the line's beginning goes when the unit is picked — to that unit's tick, while it stands on
+ * one of the two (`tol` — a touch is not a move). Put elsewhere by hand — it stays. The line's other end is common to both and has no say.
+ */
+export function unitTick(a: P, from: { ft: P; m: P }, unit: "ft" | "m", tol: number): P {
+  const on = (q: P) => Math.hypot(a[0] - q[0], a[1] - q[1]) <= tol;
+  return on(from.ft) || on(from.m) ? from[unit] : a;
+}
+
 /** the sheet's top-left corner, so that a picture under lines keeps its middle on theirs at any scale; none of its own — where it was */
 function placeAt(u: Underlay, size: Pt, per: number): Pt | undefined {
   const o = ownOf(u);

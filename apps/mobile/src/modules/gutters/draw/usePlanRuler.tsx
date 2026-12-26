@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { aimAt, type Aim } from "../canvas/aim";
 import { fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import type { History } from "../canvas/edit";
-import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced } from "../canvas/planSide";
+import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced, unitTick } from "../canvas/planSide";
 import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
 import type { Underlay } from "../canvas/underlay";
@@ -52,6 +52,9 @@ export const rulerLen = (t: (k: DictKey) => string, lengthIn: number, unit: LenU
 /** the photos whose scale bar is not to be offered (again) while the app is open: it was, or the person began first — put a point, opened «⋯» */
 const settled = new Set<string>();
 
+/** an end this near a tick, px of the screen, still stands on it: less than one press of an arrow key */
+const STILL_PX = space[1] - 1;
+
 const RULER: Omit<DrawnRun, "a" | "b"> = { id: "ruler", attrs: {} as DrawnRun["attrs"] };
 
 export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, loupe }: { measurementId: string | undefined; plan: Underlay | undefined; /** the photo is on this device: nothing is drawn over one not seen */ seen: boolean; canSave: boolean; fmt: LenFormat; canvas: RulerCanvas; /** what the loupe beside the finger shows */ loupe: LoupeOf }) {
@@ -66,7 +69,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [known, setKnown] = useState<number | null>(null); // the line came with its length: the window has it already
   const [found, setFound] = useState(false); // the points stand on a scale bar the program found
   const [last, setLast] = useState(false); // numbers stand all along the bar: the last one is asked
-  /** the bar is feet and metres on one line: where each begins. Null — it has one unit, or the person has moved the points: they stand where they were put */
+  /** the bar is feet and metres on one line: where each begins. Null — it has one unit */
   const [from, setFrom] = useState<{ ft: P; m: P } | null>(null);
   /** the points being put: the first one let go, and what is under the finger now */
   const [first, setFirst] = useState<P | null>(null);
@@ -213,9 +216,9 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   };
   const run = asked && { ...RULER, a: asked.a, b: asked.b };
   const window: ReactNode = (
-    <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => { setFrom(null); setLine({ a, b }); }} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
+    <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
       {run && found ? (
-        <BarNumber last={last} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { a: from[u], b: l.b }); }} onLength={enter} onClose={close} />
+        <BarNumber last={last} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u, STILL_PX / (canvas.view?.k || 1)) }); }} onLength={enter} onClose={close} />
       ) : run ? (
         <QuickLength
           run={run}

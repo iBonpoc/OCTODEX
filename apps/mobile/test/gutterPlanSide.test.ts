@@ -11,7 +11,7 @@ import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { drawSnap, moveEnd, setLength, SNAP_PHOTO_DEG, swingEnd } from "../src/modules/gutters/canvas/edit";
 import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { anchor, follow, mapHistory, nearLine, photoPoint, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, tooClose, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { anchor, follow, mapHistory, nearLine, photoPoint, planPer, planWaits, PROVISIONAL_IN, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, shownPlan, tooClose, unitTick, waitingPlan } from "../src/modules/gutters/canvas/planSide";
 import { drawingOf, drawnNow, rowsNow } from "../src/modules/gutters/canvas/readDrawing";
 import { buildScene } from "../src/modules/gutters/canvas/scene";
 import { underlayFits, underlayFromJson, type Pt, type Underlay } from "../src/modules/gutters/canvas/underlay";
@@ -294,5 +294,18 @@ describe("over the photo", () => {
     const step = rescale(d, u, again(u, 200));
     expect(step.downspouts.length).toBe(d.downspouts.length);
     expect(commitAuto(setLength(step, "top", 1600), step, false, o).downspouts.length).toBeGreaterThan(step.downspouts.length);
+  });
+});
+
+describe("a map's bar of feet and metres on one line: the left end belongs to the unit (review of #5468)", () => {
+  const from = { ft: [100, 50] as [number, number], m: [118, 50] as [number, number] };
+  it("goes to the picked unit's tick from either of them", () => {
+    expect(unitTick(from.ft, from, "m", 1)).toEqual(from.m);
+    expect(unitTick(from.m, from, "ft", 1)).toEqual(from.ft);
+    expect(unitTick(from.m, from, "m", 1)).toEqual(from.m);
+  });
+  it("a touch is not a move; put elsewhere by hand — it stays", () => {
+    expect(unitTick([100.6, 50.5], from, "m", 1)).toEqual(from.m);
+    expect(unitTick([104, 50], from, "m", 1)).toEqual([104, 50]);
   });
 });
