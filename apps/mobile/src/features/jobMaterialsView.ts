@@ -2,6 +2,7 @@
  * Words and places of a job's materials for the screens (docs/specs/90 §3.1, #5318 PR 90-2): the name of a row, its supplier, whether
  * the drafts of the job can be counted now. Pure; the numbers are jobMaterials / jobOrderPlan.
  */
+import { isItemName } from "./itemName";
 import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
 import type { DB, ID, Job, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { modulePurchaseHold, modulePurchaseKnown } from "@/modules/registry";
@@ -25,7 +26,7 @@ export const orderHold = (db: DB, o: Pick<PurchaseOrder, "jobId" | "status" | "l
   o.jobId && o.status === "draft" && o.lines.some((l) => l.bomQty !== undefined) && db.jobs.find((j) => j.id === o.jobId)?.status !== "done" ? modulePurchaseHold(db, o.jobId) : null;
 
 /** as the order's line is named (draftsForJob) */
-export const rowName = (r: Pick<JobMaterialRow, "item" | "variant">) => (r.variant ? `${r.item.name} · ${r.variant.value}` : r.item.name);
+export const rowName = (r: Pick<JobMaterialRow, "item" | "variant" | "apart">) => [r.item.name, r.variant?.value, r.apart].filter(Boolean).join(" · ");
 /** an item with colours whose need names none */
 export const rowNoColor = (r: Pick<JobMaterialRow, "item" | "variant">) => !r.variant && !!variantAsk(r.item);
 
@@ -57,7 +58,7 @@ export function materialForm(r: JobMaterialRow, choice: RowChoice, own: string, 
 export function rowOfLine(db: Pick<DB, "catalog">, rows: readonly JobMaterialRow[], line: PurchaseOrderLine): JobMaterialRow | undefined {
   const found = lineKey(db, line);
   if (!found) return undefined;
-  const byName = rows.find((r) => r.item.id === found.item.id && line.name === rowName(r));
+  const byName = rows.find((r) => r.item.id === found.item.id && isItemName(r.item, line.name, r.variant ? ` · ${r.variant.value}` : ""));
   return rows.find((r) => r.key === found.key) ?? byName ?? (found.key ? undefined : rows.find((r) => r.key === found.item.id));
 }
 

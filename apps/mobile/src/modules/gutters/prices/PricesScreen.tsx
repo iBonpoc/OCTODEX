@@ -9,6 +9,7 @@
  * The director and the office (catalog rights, staff) change them; only while the module is active (founder О2).
  * Every object is a card (rule 12); the bind picker in a sheet lists rows.
  */
+import { apartWords, listNames } from "@/features/itemName";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -181,8 +182,14 @@ export default function GutterPricesScreen() {
     toast.show(store.online ? t(k("bound")) : t("offline.queued"), undo);
   };
 
+  // #5457: two rows that read the same say what differs
+  const apart = apartWords([...labor, ...parts].map((row) => {
+    const it = ownStrap(catalog, row.part) ?? (priceFromOtherDegree(catalog, row.part) ? undefined : findPriced(catalog, row.part).it);
+    return { key: row.key, name: it ? it.name : nameOf(row.part), item: it ?? ({ id: row.key, attributes: row.part.attrs } as unknown as CatalogItem) };
+  }), t);
+
   /** «Монтаж водостока · эт 1»: the storey's number never wraps away from its word (design review #1426, 820) */
-  const keep = (x: string) => x.replace(/ · /g, "\u00a0· ").replace(/ (\d+)$/, "\u00a0$1");
+  const keep = (x: string) => x.replace(/ · /g, "\u00a0· ").replace(/ (\S+)$/, (all, last: string) => (/^(story|этаж|piso)$/.test(last) ? `\u00a0${last}` : all));
   // #3983 (#2600, #1828, #1498): each item its own row of a ListGroup (rule 12, as the core's price list `catalog`), «›» — it opens
   // the quick price (or the sheet that binds a missing one); one look on every width, the column `Screen form` from 820
   const card = (row: PriceRow) => {
@@ -190,7 +197,8 @@ export default function GutterPricesScreen() {
     // #2227: a coloured part is priced by the one item of every colour (findPriced), as its estimate line is
     // #5470: a strap of the coil — its own item, a sample too, though the band's price still serves it
     const it = ownStrap(catalog, row.part) ?? (priceFromOtherDegree(catalog, row.part) ? undefined : findPriced(catalog, row.part).it);
-    const title = keep(it ? it.name : nameOf(row.part));
+    const told = apart.get(row.key);
+    const title = keep([it ? it.name : nameOf(row.part), told].filter(Boolean).join(" · "));
     const unit = row.part.unit;
     const lead = { icon: row.part.kind === "labor" ? ("wrench" as const) : ("box" as const) };
     if (it) {
@@ -202,7 +210,8 @@ export default function GutterPricesScreen() {
           key={row.key}
           testID={`gpr-${it.placeholder ? "test" : "found"}-${row.part.key}`}
           title={title}
-          wrap
+          // #5457: the names are long («Downspout installation · 1st story») — never cut, the storey is the row's point (DS §8 «Сколько строк»)
+          whole
           lead={lead}
           value={`${none ? "—" : money(catalogUnitPrice(it))} / ${unit}`}
           // #1873 (the founder 16.11: «Везде убираем… Нигде нет её. Надписи этой»): a sample price is a price like any other —
@@ -218,7 +227,7 @@ export default function GutterPricesScreen() {
         key={row.key}
         testID={`gpr-miss-${row.part.key}`}
         title={title}
-        wrap
+        whole
         lead={lead}
         // «нет в прайсе» is said once, by the banner above with its number (#1426: 24 same chips were a wall); the row shows «—»
         value={`— / ${unit}`}
@@ -230,6 +239,7 @@ export default function GutterPricesScreen() {
   };
   const list = (rows: PriceRow[]) => <ListGroup separate>{rows.map(card)}</ListGroup>;
   const binds = bindFor ? bindable(catalog, bindFor.part) : [];
+  const bindName = listNames(binds, t);
 
   // #3983 (#2125 п.10, #2600): what the screen is — under «?» in the header (DS §12.2), not a paragraph before the list; the column 560
   return (
@@ -328,7 +338,7 @@ export default function GutterPricesScreen() {
           {binds.length ? (
             binds.map((it) => (
               <View key={it.id} testID={`gpr-bind-${it.id}`}>
-                <ListRow title={it.name} subtitle={`${money(catalogUnitPrice(it))} / ${it.unit}`} onPress={() => bindFor && bind(it, bindFor)} />
+                <ListRow title={bindName(it)} subtitle={`${money(catalogUnitPrice(it))} / ${it.unit}`} onPress={() => bindFor && bind(it, bindFor)} />
               </View>
             ))
           ) : (

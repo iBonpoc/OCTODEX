@@ -36,10 +36,10 @@ describe("unit:gutterPdfSpec — the drawing PDF ends with the specification (#4
     const rows = pdfSpecRows(tFor("en"), spec);
     expect([...new Set(rows.map((x) => x.group))]).toEqual(["coil", "gutter", "corners", "ds", "hangers", "screws"]);
     const coil = rows.find((x) => x.group === "coil")!;
-    expect(coil.title).toBe("Coil 5″ K-Style"); // #4460: the gutter it is for, no blank width (the supplier picks it)
+    expect([coil.title, ...coil.props].slice(0, 2)).toEqual(["Coil", "5″"]); // #4460: the gutter it is for, no blank width (the supplier picks it)
     expect(coil.props).toEqual(expect.arrayContaining(["Aluminum", "White", "gauge not set"])); // no gauge drawn — said so
     expect(coil.qty).toBe("");
-    expect(rows.find((x) => x.group === "gutter")!.title).toBe("5″ K-Style Gutter");
+    expect(rows.find((x) => x.group === "gutter")!.title).toBe("Gutter");
     const corners = rows.filter((x) => x.group === "corners");
     expect(corners.map((x) => x.qty)).toEqual(["1 ea", "1 ea", "1 ea"]); // L and R caps, one corner
     expect(new Set(corners.map((x) => [x.title, ...x.props].join(" · "))).size).toBe(3); // the caps say their side — no two rows alike
@@ -50,7 +50,7 @@ describe("unit:gutterPdfSpec — the drawing PDF ends with the specification (#4
   it("the client's document: the specification at the end, in the client's language, no prices", () => {
     const en = pdf("client");
     expect(en.indexOf("Specification")).toBeGreaterThan(en.indexOf("Gutters"));
-    expect(en).toContain("Coil 5″ K-Style");
+    expect(en).toContain("<b>Coil</b>");
     expect(en).not.toContain("11 7/8″"); // #4460: no blank width
     expect(en).not.toMatch(/\$\d/);
     const es = pdf("client", "es");

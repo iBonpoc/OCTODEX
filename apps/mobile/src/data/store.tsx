@@ -127,7 +127,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withModuleNames, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -138,6 +138,7 @@ import { cleanCardFields, itemForSave, localPriceEntries, mergePriceHistory } fr
 import { answerEarlier, answerNeed, decide, refuseUnits, type Decided, type DecideRefusal } from "@/features/jobMaterials";
 import { orderHold } from "@/features/jobMaterialsView";
 import { draftChangeOf, droppedNeeds, needsKnown, planJobOrders, settledLine, type DraftChange, type JobOrderPlan, type PlanOptions } from "@/features/jobOrderPlan";
+import { linesToSend } from "@/features/itemName";
 import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive, withoutSending } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
@@ -924,7 +925,10 @@ export function StoreProvider({
   }, [dbReady, mode, auth.userId, cacheKey]);
   const db = useMemo(() => {
     // #5146: the prices a technician's copy still holds are not shown even before the clean copy is written (below)
-    const d = withoutTechPrices(withoutTermWhere(normalizeDB(saved.db, mode), mode), roleRef.current);
+    const shown = withoutTechPrices(withoutTermWhere(normalizeDB(saved.db, mode), mode), roleRef.current);
+    // #5457: items a module renamed are shown (and picked, and ordered) under their new names
+    const catalog = withModuleNames(shown.catalog);
+    const d = catalog === shown.catalog ? shown : { ...shown, catalog };
     return mode === "cloud" ? withGateCodes(d, gateCodes) : d;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.db, mode, gateCodes, company?.role]);
@@ -4540,7 +4544,7 @@ export function StoreProvider({
         // #5314: something in the job's drawing is not chosen: the order would go without it (the screen leads to the choice)
         if (orderHold(d0, o)) return null;
         const sent: PurchaseOrder = {
-          ...o, lines: honest(o), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
+          ...o, lines: linesToSend({ status: o.status, lines: honest(o) }, d0.catalog), status: "sent", revision: o.revision + 1, sentAt: new Date().toISOString(),
           supplierName: sup.name, supplierPhone: sup.phone, supplierEmail: sup.email, supplierAddress: sup.address,
         };
         putOrder(sent, [], undefined, true);

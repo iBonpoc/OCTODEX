@@ -798,3 +798,41 @@ describe("the old system off: three works by the foot became one service (К1 se
     expect([h.ops, h.saves]).toEqual([[], []]);
   });
 });
+
+// #5457 on top of #5461: a draft written under the names of before meets the version with the new ones
+describe("a draft under the parts' names of before", () => {
+  /** every line as an older build named it; the first one — renamed by a person */
+  const oldNames = (h: ReturnType<typeof make>, mine: string) => h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l, i) => {
+    const s = (l as ModuleLine).source!;
+    return { ...l, name: i ? `Old ${l.name}` : mine, source: { ...s, name: `Old ${s.name}` } } as CustomLine;
+  }) })) } as EstimateDoc }));
+
+  it("nothing else changed — opening writes nothing, whatever the names are", () => {
+    const h = make([row("m1")], [40]);
+    oldNames(h, "My gutter");
+    const was = JSON.stringify(h.est().doc);
+    expect(recountDraft(h.store, none)).toEqual([]);
+    expect(h.saves.length + h.ops.length).toBe(0);
+    expect(JSON.stringify(h.est().doc)).toBe(was);
+  });
+
+  it("an older rule: counted once, a typed name stays, the sums are those of the same draft under the names of now, the second time — nothing", () => {
+    const h = make([row("m1")], [40]);
+    const right = h.est().totalCents;
+    h.age();
+    oldNames(h, "My gutter");
+    const [first] = h.lines();
+    expect(recountDraft(h.store, none)).toHaveLength(1);
+    expect(h.lines().find((l) => l.id === first!.id)!.name).toBe("My gutter");
+    expect(h.lines().filter((l) => l.id !== first!.id).every((l) => !l.name.startsWith("Old "))).toBe(true);
+    // the typed line keeps its quantity too — as a line a person touched; the rest is counted as new
+    const same = make([row("m1")], [40]);
+    same.age();
+    same.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l, i) => (i ? l : { ...l, name: "My gutter" })) })) } }));
+    recountDraft(same.store, none);
+    expect(h.est().totalCents).toBe(same.est().totalCents);
+    expect(Math.abs(h.est().totalCents - right)).toBeLessThanOrEqual(first!.unitPriceCents);
+    expect(recountDraft(h.store, none)).toEqual([]);
+    expect(h.saves).toHaveLength(1);
+  });
+});

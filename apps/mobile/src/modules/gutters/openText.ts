@@ -37,10 +37,10 @@ export function materialText(t: (k: DictKey, p?: Record<string, string | number>
   const what = ch.run.material === ch.ds.material ? name(ch.run.material) : `gutter ${name(ch.run.material)}, downspout ${name(ch.ds.material)}`;
   return t("mod.gutters.open.material", { what });
 }
-/** a gutter's kind in a document, from the counted drawing (`openForCount`): «5″ K-Style»; the profile open — «не выбрано: профиль»; the size alone — «K-Style · не выбрано: размер» */
+/** a gutter's kind in a document, from the counted drawing (`openForCount`): «5″ · K-Style»; the profile open — «не выбрано: профиль»; the size alone — «K-Style · не выбрано: размер» */
 export function gutterWord(t: Tr, size: string, profile: string): string {
   const open = openInSize(size);
-  if (!open.length) return `${sizeText(size)} ${profile}`;
+  if (!open.length) return `${sizeText(size)} · ${profile}`;
   const say = t("mod.gutters.open.title", { what: open.map((x) => word(t, x)).join(", ") });
   return open.includes("profile") ? say : `${profile} · ${say.toLowerCase()}`;
 }

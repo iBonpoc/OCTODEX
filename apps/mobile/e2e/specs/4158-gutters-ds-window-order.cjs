@@ -47,7 +47,7 @@ exports.run = async (h) => {
   await kindFor(p, "attr-ds-kind");
   await tid("attr-ds-kind-page").waitFor({ timeout: 5000 });
   h.expect((await tid("attr-ds-size").count()) === 1, "the size is on the page with the kind");
-  await pickAttr(p, "attr-ds-kind", "roundPlain");
+  await pickAttr(p, "attr-ds-kind", "roundPlain"); // i18n-old: ok
   await kindFor(p, "attr-bottom");
   await tid("attr-bottom-len").waitFor({ timeout: 5000 });
   h.expect((await tid("attr-bottom-len").locator("input").inputValue()) === "6", "back in the window: the length typed is kept");
