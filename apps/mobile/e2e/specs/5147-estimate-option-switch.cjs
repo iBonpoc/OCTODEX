@@ -39,7 +39,6 @@ exports.run = async (h) => {
     await p.mouse.up();
     if (open) break;
     h.expect(i < 2, "a long press opens the line's menu");
-    await p.waitForTimeout(400);
   }
   await pressEscUntilClosed(p, menu.first());
   await pick(0);
