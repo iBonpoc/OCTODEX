@@ -29,6 +29,7 @@ import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purc
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
+import { reminderMeta } from "@/features/invoiceReminders";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
@@ -3180,7 +3181,7 @@ export function StoreProvider({
         const at = new Date().toISOString();
         return mutate(
           "invoice.remind",
-          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { invoiceId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: reminderMeta(invoiceId, channel), at, actorId: d.me }, ...d.activities] }),
           { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
         );
       },

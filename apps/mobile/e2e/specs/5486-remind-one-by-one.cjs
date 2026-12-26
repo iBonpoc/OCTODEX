@@ -4,6 +4,8 @@
  * - a window that did not open — the toast says so, the sheet stays on the same invoice, nothing recorded;
  * - SMS opened → «Отправили?»; «Нет» records nothing and returns; «Да» records and goes on; «Пропустить» — no record;
  * - «✕» keeps what was confirmed; after the last one the sheet closes and the toast names the count;
+ * - a reminder of today that arrives while the sheet is open (a colleague, sync) — that invoice is passed over, not counted;
+ *   a confirmed call is `answered` («Звонки» → «Дозвонились»);
  * - «Звонок · Письмо · SMS» stand in one row, one height; a client with only an email has «Письмо» alone, with only a phone —
  *   «Звонок» and «SMS»; a confirmed one leaves the count until tomorrow and its row says «Напомнили сегодня»; the dialer opens → «Дозвонились?» (one that did not open — unit test/dial.test.ts); «Нет» records nothing, «Да» — a `call` in the client's feed.
  */
@@ -161,4 +163,31 @@ exports.run = async (h) => {
   await saved(3);
   const call = (await reminders()).filter((x) => x.meta.invoiceId === a.id && x.kind === "call");
   h.expect(call.length === 1 && call[0].direction === "out" && call[0].subjectType === "customer", `recorded as a call: ${JSON.stringify(call)}`);
+  h.expect(call[0].meta.outcome === "answered", `the call has its outcome: ${JSON.stringify(call[0].meta)}`);
+
+  // the next day; a colleague reminds the invoice in front of us while the sheet is open
+  const nextDay = await p.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    for (const x of raw.db.activities) if (x.meta?.reminder === "1") x.at = new Date(Date.parse(x.at) - 86_400_000).toISOString();
+    return raw;
+  });
+  await h.seed("octo.db.v5", nextDay);
+  await h.go("/invoice");
+  await openWindows("ok");
+  await start();
+  await vis("remind-queue-call").waitFor({ timeout: 8000 });
+  h.expect((await vis("remind-queue-who").innerText()).includes(a.number), "the first one is in front");
+  const theirs = await p.evaluate((id) => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    const inv = raw.db.invoices.find((i) => i.id === id);
+    raw.db.activities.unshift({ id: "colleague-reminder", subjectType: "customer", subjectId: inv.customerId, kind: "sms", direction: "out", meta: { invoiceId: id, reminder: "1" }, at: new Date().toISOString(), actorId: "colleague" });
+    return raw;
+  }, a.id);
+  await h.seedFromOtherWindow("octo.db.v5", theirs);
+  await p.waitForFunction(() => document.body.innerText.includes("Напоминание 2 из 2"), null, { timeout: 8000 });
+  h.expect((await vis("remind-queue-who").innerText()).includes(b.number), "passed over to the next one");
+  await vis("remind-queue-email").click();
+  await vis("remind-queue-yes").click();
+  await gone("remind-queue-ask");
+  await h.expectText(/Напомнили: 1/, "only our own one is counted");
 };

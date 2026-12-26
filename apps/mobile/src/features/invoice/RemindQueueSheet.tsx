@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { answer, opened, settle, skip, startRun, type RemindChannel, type RemindRun } from "@/features/invoice/remindQueue";
 import { useInvoiceRemind } from "@/features/invoice/useRemind";
+import { remindedToday } from "@/features/invoiceReminders";
 import { Button } from "@/ui/controls";
 import { Sheet, useToast } from "@/ui/overlays";
 import { ButtonPair } from "@/ui/pairs";
@@ -37,7 +38,8 @@ export function useRemindQueue() {
   const invoice = (id: string | undefined) => db.invoices.find((i) => i.id === id);
   const eligible = (id: string) => {
     const i = invoice(id);
-    return !!i && i.status !== "void" && invoiceBalance(i).owesCents > 0 && remind.reachable(i.customerId);
+    // reminded today while the sheet stands (a colleague's one came by sync) — no second one (`remindedToday`)
+    return !!i && i.status !== "void" && invoiceBalance(i).owesCents > 0 && remind.reachable(i.customerId) && !remindedToday(db, id);
   };
   const there = (id: string) => !!invoice(id);
   const view = run ? settle(run, eligible, there) : null;

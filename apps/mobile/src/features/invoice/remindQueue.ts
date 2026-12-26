@@ -19,7 +19,7 @@ export const startRun = (ids: readonly string[]): RemindRun => ({ ids: [...ids],
 
 const next = (run: RemindRun, sent = run.sent): RemindRun => ({ ...run, i: run.i + 1, sent, asked: null });
 
-/** passes over what has nothing to remind about by now (paid, voided); a question already asked stays — that message has been
+/** passes over what has nothing to remind about by now (paid, voided, reminded today); a question already asked stays — that message has been
  *  opened — while the invoice is in the list (`there`); voided meanwhile, there is nothing to record it on */
 export function settle(run: RemindRun, eligible: (id: string) => boolean, there: (id: string) => boolean = () => true): RemindRun {
   if (run.asked && there(run.ids[run.i]!)) return run;
