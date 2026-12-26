@@ -145,7 +145,6 @@
   --motion-action-timeout-ms: 10000ms;
   --motion-toast-arm-ms: 300ms;
   --motion-tab-jump-guard-ms: 1000ms;
-  --motion-toast-stack: 3;
   --motion-chart-stagger: 40ms;
   --motion-dur-brand: 1600ms;
   --motion-dur-brand-quick: 600ms;
@@ -298,6 +297,8 @@
   --component-sheet-flick-velocity: 1;
   --component-sheet-expand-drag: 60;
   --component-sheet-body-slop: 10;
+  --component-toast-swipe-ratio: 0.35;
+  --component-toast-flick-velocity: 0.5;
   --component-toast-ring: 2;
   --component-back-max: 220;
   --component-crumb-max: 160;

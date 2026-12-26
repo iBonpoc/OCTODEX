@@ -155,7 +155,8 @@ exports.run = async (h) => {
   await h.shot("status-pale");
   await tid("showcase-status-offline-client").click();
   await sheetGone(p);
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => /Нужна сеть/.test(e.textContent ?? "")), null, { timeout: 4000 });
+  // #5478: one toast — a plain message waits out the 5 s of «Вернуть» before it comes
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => /Нужна сеть/.test(e.textContent ?? "")), null, { timeout: 12000 });
 
   // С3: the big system text — the same items as a sheet with ActionList
   await useFontScale(p, 1.35);

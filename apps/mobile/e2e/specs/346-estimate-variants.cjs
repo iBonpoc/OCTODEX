@@ -20,7 +20,8 @@ exports.run = async (h) => {
   const count = (sel) => vis(sel).count();
   const totals = async () => (await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => (e.textContent || "").replace(/\s+/g, " ").trim())));
   const totalIds = async () => (await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", ""))));
-  const toastSays = (re) => p.waitForFunction((src) => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => new RegExp(src).test(e.textContent || "")), re.source, { timeout: 3000 });
+  // #5478: one toast — a plain message waits out the 5 s of «Вернуть» before it comes
+  const toastSays = (re) => p.waitForFunction((src) => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => new RegExp(src).test(e.textContent || "")), re.source, { timeout: 12000 });
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
@@ -165,14 +166,14 @@ exports.run = async (h) => {
   await line.undo(h);
   await tid(`est-var-total-${good}`).waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-var-rec-"]')) === 1 && (await count(`[data-testid="est-var-rec-${better}"]`)) === 1, "one mark, on the one recommended last");
-  // its place is taken: «Вернуть» says so
+  // its place is taken by a new copy
   await act(good, "delete");
   await p.waitForFunction((id) => !document.querySelector(`[data-testid="est-var-total-${id}"]`), good, { timeout: 3000 });
   await tid("est-var-copy").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-var-total-"]').length === 3, null, { timeout: 3000 });
   const extra = (await totalIds()).find((x) => x !== better && x !== third);
-  await line.undo(h);
-  await toastSays(/Уже не вернуть/);
+  // #5478: one toast — the copy's «Вернуть» took the place of the delete's, so the deleted one cannot come back into a full row
+  h.expect((await tid("toast").count()) === 1, "one toast: the copy's");
   h.expect((await totalIds()).length === 3 && !(await totalIds()).includes(good), "three stay, nothing in silence");
   await tid(`est-var-total-${better}`).click();
   await chosen("Premium");

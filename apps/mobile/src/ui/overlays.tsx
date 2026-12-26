@@ -2,13 +2,14 @@ import type { ComponentProps } from "react";
 import { toastArmed } from "./toastArm";
 import { NestRadius, SheetGround } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
-import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
+import { NO_TOAST, toastLeave, toastLeft, toastLife, toastReplace, toastShow, toastSwipeOut, toastTimeUp, type ToastSlot } from "./toastStack";
+import { webTouch } from "./dragTouch";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
 import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
-import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { AccessibilityInfo, AppState, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
@@ -25,7 +26,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
-import { component, motion, radius, size, space, z } from "@octo/design-tokens";
+import { component, gesture, motion, radius, size, space, z } from "@octo/design-tokens";
 import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
@@ -1166,23 +1167,25 @@ export function HelpButton({ title, text, to, onPress, testID, place }: { title:
   );
 }
 
-/* ---------- Toasts «Вернуть» — a stack of up to three (DS rule 10, Б8, §15.2; #2211, #2214, closes #2213) ---------- */
+/* ---------- Toasts «Вернуть» — one on the screen (DS rule 10, Б8, §15.2; #5478, #5377) ---------- */
 
 interface ToastItem {
   /** the toast itself (it comes in once); a toast that grows (`grow`) keeps it */
   id: number;
-  /** when its text last changed: «Вернуть» is armed from it, its clock runs from it */
+  /** when its text last changed: «Вернуть» is armed from it */
   at: number;
+  /** when it leaves, by the wall clock */
+  until: number;
   text: string;
   /** false: nothing could be taken back (it was changed since, #1193 п.6) — the toast then says so */
   undo?: GuardedUndo;
 }
 /**
- * A stack of up to `motion.toastStack` toasts, the newest on top: a second action no longer takes
- * away the «Вернуть» of the first. Each toast has its own clock (≥ 5 s; it stands while a finger is on the toast; with VoiceOver a
- * toast with «Вернуть» has none — `stackLife`). `grow` — the id of the toast on top, which then stays and takes the new text and
- * «Вернуть» with 5 fresh seconds (a series of deletions is one toast «Удалено позиций: N»). `show` returns the toast's id;
- * `showing(id)` — is it still the newest toast on screen. The arithmetic — `toastStack.ts` (unit-tested).
+ * One toast: a new one takes its place (`toastStack.ts` — who waits for «Вернуть»). Its clock is 5 s by the wall clock (it stands
+ * while a finger is on it; with VoiceOver a toast with «Вернуть» has none — `toastLife`); it is swiped away to either side.
+ * Nothing is written when a toast leaves — the action was done when it was made, so replacing or swiping loses no data.
+ * `grow` — the id of the toast on screen, which then stays and takes the new text and «Вернуть» with 5 fresh seconds (a series of
+ * deletions is one toast «Удалено позиций: N»). `show` returns the toast's id; `showing(id)` — is it the toast on screen.
  */
 type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => number; showing: (id: number) => boolean };
 const ToastCtx = createContext<ToastApi | null>(null);
@@ -1209,95 +1212,106 @@ function useScreenReader(): boolean {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [stack, setStackState] = useState<ToastItem[]>([]);
-  const current = useRef<ToastItem[]>([]);
-  const setStack = useCallback((f: (cur: ToastItem[]) => ToastItem[]) => {
-    current.current = f(current.current);
-    setStackState(current.current);
-  }, []);
+  const [slot, setSlot] = useState<ToastSlot<ToastItem>>(NO_TOAST);
+  const current = useRef<ToastSlot<ToastItem>>(NO_TOAST);
   const reader = useScreenReader();
   const readerRef = useRef(reader);
   readerRef.current = reader;
-  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
   const lastId = useRef(0);
-  const stop = useCallback((id: number) => {
-    const tm = timers.current.get(id);
-    if (tm) clearTimeout(tm);
-    timers.current.delete(id);
+  /** the timer to the deadline of the toast on screen */
+  const run = useCallback(function run() {
+    clearTimeout(timer.current);
+    const cur = current.current.cur;
+    if (!cur || held.current || toastLife(!!cur.undo, readerRef.current) === null) return;
+    timer.current = setTimeout(() => {
+      const next = toastTimeUp(current.current, cur.id, { now: Date.now() });
+      current.current = next;
+      setSlot(next);
+      run();
+    }, toastLeft(cur.until, Date.now()));
   }, []);
-  const arm = useCallback(
-    (id: number) => {
-      stop(id);
-      const item = current.current.find((x) => x.id === id);
-      if (!item) return;
-      const life = stackLife(!!item.undo, readerRef.current);
-      if (life === null) return;
-      const at = item.at;
-      timers.current.set(id, setTimeout(() => {
-        timers.current.delete(id);
-        setStack((cur) => stackDrop(cur, id, at));
-      }, life));
+  /** the toast on screen starts its time anew */
+  const restart = useCallback(() => {
+    const cur = current.current.cur;
+    if (cur) {
+      const until = Date.now() + (toastLife(!!cur.undo, readerRef.current) ?? motion.toastUndoMs);
+      current.current = { ...current.current, cur: { ...cur, until } };
+      setSlot(current.current);
+    }
+    run();
+  }, [run]);
+  const put = useCallback(
+    (next: ToastSlot<ToastItem>) => {
+      const before = current.current.cur;
+      current.current = next;
+      setSlot(next);
+      if (next.cur === before) return;
+      if (next.cur?.id !== before?.id) held.current = false;
+      restart();
     },
-    [setStack, stop],
+    [restart],
   );
   const show = useCallback(
     (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => {
-      // ids are the moment it showed, made unique: three actions in one tick are three toasts
+      // ids are the moment it showed, made unique: two actions in one tick are two toasts
       const at = Math.max(Date.now(), lastId.current + 1);
       lastId.current = at;
       const before = current.current;
-      setStack((cur) => stackShow(cur, { id: at, at, text, undo }, opts?.grow));
-      const top = stackTop(current.current)!;
-      // a toast pushed out of the stack takes its clock with it
-      before.filter((x) => !current.current.some((y) => y.id === x.id)).forEach((x) => stop(x.id));
-      arm(top.id);
-      return top.id;
+      const next = toastShow(before, { id: at, at, until: at + motion.toastUndoMs, text, undo }, { now: Date.now(), grow: opts?.grow, held: held.current, reader: readerRef.current });
+      // with a screen reader a plain message does not take «Вернуть» away: it is only spoken
+      if (next === before) AccessibilityInfo.announceForAccessibility?.(text);
+      put(next);
+      const grown = opts?.grow;
+      return grown !== undefined && (next.cur?.id === grown || next.waiting?.id === grown) ? grown : at;
     },
-    [arm, setStack, stop],
+    [put],
   );
-  const late = useCallback(
-    (id: number, text: string) => {
-      setStack((cur) => stackReplace(cur, id, { id, at: Date.now(), text }));
-      arm(id);
-    },
-    [arm, setStack],
-  );
-  const done = useCallback(
+  const late = useCallback((id: number, text: string) => put(toastReplace(current.current, id, { id, at: Date.now(), until: 0, text })), [put]);
+  const done = useCallback((id: number, undone?: boolean) => put(toastLeave(current.current, id, { now: Date.now(), undone })), [put]);
+  const hold = useCallback((id: number) => {
+    if (current.current.cur?.id !== id) return;
+    held.current = true;
+    clearTimeout(timer.current);
+  }, []);
+  const letGo = useCallback(
     (id: number) => {
-      stop(id);
-      setStack((cur) => stackDrop(cur, id));
+      if (!held.current || current.current.cur?.id !== id) return;
+      held.current = false;
+      restart();
     },
-    [setStack, stop],
+    [restart],
   );
-  const showing = useCallback((id: number) => stackTop(current.current)?.id === id, []);
-  // the screen reader turned on or off: every toast takes its clock anew
+  const showing = useCallback((id: number) => current.current.cur?.id === id, []);
+  // the screen reader turned on or off: the toast takes its clock anew
+  useEffect(() => restart(), [reader, restart]);
+  // back from the background a timer may be late: the wall clock says what is left
   useEffect(() => {
-    current.current.forEach((x) => arm(x.id));
-  }, [reader, arm]);
-  useEffect(() => () => timers.current.forEach((tm) => clearTimeout(tm)), []);
+    const sub = AppState.addEventListener("change", (s) => s === "active" && run());
+    return () => {
+      sub.remove();
+      clearTimeout(timer.current);
+    };
+  }, [run]);
   return (
     <ToastCtx.Provider value={{ show, showing }}>
-      <ToastShownCtx.Provider value={stack.length > 0}>
+      <ToastShownCtx.Provider value={slot.cur !== null}>
         {children}
-        <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+        <ToastView item={slot.cur} onDone={done} onLate={late} onHold={hold} onLetGo={letGo} />
       </ToastShownCtx.Provider>
     </ToastCtx.Provider>
   );
 }
 
-function ToastStackView({
-  stack,
-  onDone,
-  onLate,
-  onHold,
-  onLetGo,
-}: {
-  stack: ToastItem[];
-  onDone: (id: number) => void;
+type ToastActs = {
+  onDone: (id: number, undone?: boolean) => void;
   onLate: (id: number, text: string) => void;
   onHold: (id: number) => void;
   onLetGo: (id: number) => void;
-}) {
+};
+
+function ToastView({ item, ...acts }: { item: ToastItem | null } & ToastActs) {
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
   const bar = useFooterInset();
@@ -1305,36 +1319,26 @@ function ToastStackView({
   const side = useToastRight();
   // the offline queue's line over the tab bar (#2214) lifts the toasts by its height
   const queue = useQueueLineHeight();
-  if (!stack.length) return null;
   // above the screen's pinned action bar when it has one (the toast must not cover «Сохранить»), on every width (DS §15.2; a
   // module's full-screen canvas gives the height of its bottom bar the same way — #1819: from 820 the toast lay on it too)
   const bottom = wide ? toastBottom(wideToastBottom(insets.bottom), bar, space[3]) : toastBottom(Math.max(insets.bottom, space[3]) + size.tabbarH + space[4] + queue, bar, space[3]);
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", left: Math.max(insets.left, space[4]), right: Math.max(insets.right, space[4]) + side, bottom, alignItems: "center", gap: space[2], zIndex: z.toast }}
+      style={{ position: "absolute", left: Math.max(insets.left, space[4]), right: Math.max(insets.right, space[4]) + side, bottom, alignItems: "center", zIndex: z.toast }}
     >
-      {stack.map((item) => (
-        <OneToast key={item.id} item={item} onDone={onDone} onLate={onLate} onHold={onHold} onLetGo={onLetGo} />
-      ))}
+      {item ? (
+        // one place: a message that takes another's comes in over it at once; only the last one dissolves away
+        <Animated.View exiting={dissolveOut()} style={{ width: "100%", maxWidth: component.modalW + space[8] }}>
+          <OneToast key={item.id} item={item} {...acts} />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
 
-/** One toast of the stack (DS: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
-function OneToast({
-  item,
-  onDone,
-  onLate,
-  onHold,
-  onLetGo,
-}: {
-  item: ToastItem;
-  onDone: (id: number) => void;
-  onLate: (id: number, text: string) => void;
-  onHold: (id: number) => void;
-  onLetGo: (id: number) => void;
-}) {
+/** The toast (DS: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
+function OneToast({ item, onDone, onLate, onHold, onLetGo }: { item: ToastItem } & ToastActs) {
   const { c } = useTheme();
   const { t } = useI18n();
   const reduce = useReducedMotion();
@@ -1348,19 +1352,71 @@ function OneToast({
   useEffect(() => {
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility?.(item.undo ? `${item.text}. ${t("common.undo")}` : item.text);
   }, [item.text, item.undo, t]);
-  const a = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: reduce ? 0 : (1 - p.value) * space[3] }] }));
+  // the swipe aside (#5478): the toast goes with the finger and leaves past the line or on a flick (`toastSwipeOut`)
+  const x = useSharedValue(0);
+  const w = useSharedValue(0);
+  const gone = useSharedValue(1);
+  const dragged = useRef(false);
+  const leaving = useRef(false);
+  const close = () => onDone(item.id);
+  const leave = (dir: -1 | 1, vx: number) => {
+    leaving.current = true;
+    const after = (finished?: boolean) => {
+      "worklet";
+      if (finished) runOnJS(close)();
+    };
+    // reduced motion: it dissolves where it is, without sliding
+    if (reduce) {
+      gone.value = withTiming(0, { duration: motion.durFast, reduceMotion: ReduceMotion.Never }, after);
+      return;
+    }
+    const to = dir * (w.value + space[8]);
+    x.value = withTiming(to, { duration: exitDuration(Math.abs(to - x.value), vx / 1000, motion.durFast, motion.durBase, motion.durBase), easing: Easing.bezier(...motion.easeOut) }, after);
+  };
+  const back = () => {
+    // the click of a mouse drag comes in the same tick: after it «Вернуть» is a press again (a screen reader starts no touch)
+    setTimeout(() => (dragged.current = false), 0);
+    x.value = reduce ? withTiming(0, { duration: motion.durFast, reduceMotion: ReduceMotion.Never }) : withSpring(0, motion.spring);
+  };
+  const pan = usePanGesture({
+    runOnJS: true,
+    activeOffsetX: [-gesture.slop, gesture.slop],
+    failOffsetY: [-gesture.slop, gesture.slop],
+    // @ts-expect-error RNGH takes it (`allowedNativeProps`), its config type does not say so
+    touchAction: webTouch("pan-y"),
+    onBegin: () => {
+      dragged.current = false;
+      onHold(item.id);
+    },
+    onActivate: () => {
+      dragged.current = true;
+    },
+    onUpdate: (e) => {
+      if (!leaving.current) x.value = e.translationX;
+    },
+    onDeactivate: (e) => {
+      const out = e.canceled ? 0 : toastSwipeOut(e.translationX, e.velocityX, w.value);
+      if (out) leave(out, e.velocityX);
+      else back();
+    },
+    onFinalize: () => {
+      if (!leaving.current) onLetGo(item.id);
+    },
+  });
+  const a = useAnimatedStyle(() => ({
+    opacity: p.value * gone.value * (w.value > 0 ? 1 - Math.min(1, Math.abs(x.value) / w.value) : 1),
+    transform: [{ translateX: x.value }, { translateY: reduce ? 0 : (1 - p.value) * space[3] }],
+  }));
   return (
-    // the layout animation (leaving) on the outer view, the coming-in look on the inner one (Reanimated: never both on one view)
+    <GestureDetector gesture={pan}>
     <Animated.View
       testID="toast"
-      exiting={dissolveOut()}
-      onTouchStart={() => onHold(item.id)}
-      onTouchEnd={() => onLetGo(item.id)}
-      onTouchCancel={() => onLetGo(item.id)}
       accessibilityLiveRegion="polite"
-      style={{ width: "100%", maxWidth: component.modalW + space[8] }}
+      onLayout={(e) => {
+        w.value = e.nativeEvent.layout.width;
+      }}
+      style={a}
     >
-      <Animated.View style={a}>
       <View
         style={{
           borderRadius: radius.toast,
@@ -1378,7 +1434,15 @@ function OneToast({
           elevation: component.shadowSm.elevation,
         }}
       >
-        <View testID="toast-text" style={{ flex: 1, paddingVertical: space[2] }}>
+        {/* VoiceOver / TalkBack: «Закрыть» among the actions of the message, and the two-finger scrub */}
+        <View
+          testID="toast-text"
+          accessible={Platform.OS !== "web"}
+          accessibilityActions={[{ name: "close", label: t("common.close") }]}
+          onAccessibilityAction={close}
+          onAccessibilityEscape={close}
+          style={{ flex: 1, paddingVertical: space[2] }}
+        >
           <T v="body" w="medium" numberOfLines={2} style={{ color: c.onToast }}>
             {item.text}
           </T>
@@ -1388,17 +1452,18 @@ function OneToast({
             key={item.at}
             shownAt={item.at}
             onPress={() => {
-              // the second tap of the double tap that made the thing is not «Отменить» (item.at = when it showed or grew)
-              if (!toastArmed(item.at, Date.now())) return;
+              // the second tap of the double tap that made the thing is not «Отменить» (item.at = when it showed or grew);
+              // the end of a mouse swipe over the word is not a press of it
+              if (dragged.current || !toastArmed(item.at, Date.now())) return;
               // #1193 п.6: «Отменить» refused (the thing was changed since): the same toast says so instead of a silent nothing
               if (item.undo?.() === false) return onLate(item.id, t("common.undoLate"));
-              onDone(item.id);
+              onDone(item.id, true);
             }}
           />
         ) : null}
       </View>
-      </Animated.View>
     </Animated.View>
+    </GestureDetector>
   );
 }
 

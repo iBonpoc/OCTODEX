@@ -176,8 +176,6 @@ export const motion = {
   /** app-only (DS §14.1, #5132): a tab press waits for the native side, and the stack stays without its slide, no longer than this, ms —
    *  a guard, not a length anyone sees (both usually end within a frame or two) */
   tabJumpGuardMs: 1000,
-  /** app-only (DS Б8, #2214): toasts stand in a stack of at most this many, the newest on top; a fourth pushes the oldest out */
-  toastStack: 3,
   /** app-only (spec 24 A4): delay between columns / bars growing one after another */
   chartStagger: 40,
   /** DS §14.2 (#brand): the GoRix mark's splash, ms — longer than a chart's growth (durChart), only here */
@@ -351,6 +349,10 @@ export const component = {
   sheetExpandDrag: 60,
   /** bottom sheet body: a downward move this long (pt) at the top of the scroll becomes a swipe to close, not a tap */
   sheetBodySlop: 10,
+  /** DS Б8 (#5478): a toast swiped aside leaves past this share of its width (with the sheet's `sheetProjectMs` and
+   *  `sheetSlowVelocity`), or on a flick from `toastFlickVelocity` pt/ms — lighter than the sheet's: the plate is small */
+  toastSwipeRatio: 0.35,
+  toastFlickVelocity: 0.5,
   /** width of the countdown ring around the toast Undo button */
   toastRing: 2,
   /** widest "‹ Parent" back button in a header */

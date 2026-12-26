@@ -161,7 +161,7 @@ export function NoticesSection() {
           <T v="body">{t("ds.note.undone", { n: undone })}</T>
         </View>
       </Card>
-      {/* #2213/#2214 (DS Б8): three actions in a row — three toasts, each with its own «Отменить» and its own clock */}
+      {/* #5478 (DS Б8): three actions in a row — one toast, the last one; swipe it aside */}
       <Card>
         <T v="heading">{t("ds.note.stack")}</T>
         <T v="caption" tone="mut">{t("ds.note.stackHint", { s: motion.toastUndoMs / 1000 })}</T>
