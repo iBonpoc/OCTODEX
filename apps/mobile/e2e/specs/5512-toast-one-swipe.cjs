@@ -102,6 +102,9 @@ exports.run = async (h) => {
   await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").click();
   await plate("Строку уже изменили — вернуть нельзя", "the words said from inside «Вернуть»");
 
+  await swipe((await toast.boundingBox()).width * 0.6);
+  await gone();
+
   // Esc: the toast goes, the screen stays
   await three();
   await says("Удалена позиция 3");
