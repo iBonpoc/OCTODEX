@@ -2,7 +2,7 @@
  * e2e 5511 — the way out of the canvas as a phone has it (#5478; the founder 26.12: «кнопка назад не работает», «начал греться телефон»). Every view.
  * On a phone the canvas holds every «back» to write the drawing and its estimate first (`usePreventRemove`, #4472); the browser does not, so the hold
  * is turned on here by its key (draw/holdsBack.ts) — the router's own hold and queue, nothing made up. «‹» on the plan, «‹» in 3D, a «back» of the
- * system and the measurement deleted: each leaves the canvas in ONE pass — one toast of the estimate, one estimate, the drawing as it was.
+ * system and the measurement deleted: each leaves the canvas in ONE pass — one estimate, the drawing as it was; its toast only when it is made.
  * It was: held again before the router came, the pass started anew by itself, some 80 times a second, the screen stayed.
  */
 const { skipLength, savedOnce, freeLead, enableGutters, editDrawing } = require("../gutters.cjs");
@@ -85,8 +85,9 @@ exports.run = async (h) => {
   await count();
   await p.goBack();
   await at(card, "a «back» of the system: held, written, gone on with");
-  h.expect((await said(/Смета обновлена/)) === 1, `one pass: the estimate brought up to the drawing once (${JSON.stringify(await p.evaluate(() => window.__toasts))})`);
   await kept(mid, 2, "two gutters, the same estimate");
+  // #5478, #5377 п.1: the draft brought up to the drawing by itself says nothing
+  h.expect((await said(/Смета обновлена/)) === 0, `no toast about the estimate brought up by itself (${JSON.stringify(await p.evaluate(() => window.__toasts))})`);
 
   // the measurement deleted on the canvas: gone with it, to the list
   await canvas();

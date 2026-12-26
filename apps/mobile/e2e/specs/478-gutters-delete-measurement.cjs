@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await h.shot("deleted");
 
   // «Отменить»: both back
-  await p.getByTestId("toast-undo").locator("visible=true").last().click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").last().click();
   await p.waitForFunction(([k, m, id]) => {
     const d = (JSON.parse(localStorage.getItem(k) || "null") || {}).db || {};
     const back = (d.moduleData?.gutters?.measurements ?? []).some((x) => x.id === m);
