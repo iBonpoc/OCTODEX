@@ -3,7 +3,7 @@
  * by the browser (page.route, no network: no real Google in a run). By testID (CHECKS §9 п.2).
  * - step 1 has «Продолжить с Google» over the email, «или по коду из письма» under it; no Apple button on the site
  *   (Apple's own sheet is the iPhone build only; the web secret is #3396);
- * - without the consent tick the button says so at the tick and goes nowhere (as «Получить код»);
+ * - without the consent tick it is said at the tick and by the button (#5455), and nothing opens (as «Получить код»);
  * - with the tick the page goes to Supabase's authorize for Google with a PKCE challenge, coming back to /auth/callback;
  * - the page Google comes back to with a refusal says what to do and leads back to sign-in;
  */
@@ -29,9 +29,14 @@ exports.run = async (h) => {
   await tid("auth-google").click();
   await tid("auth-agree-error").waitFor({ timeout: 4000 });
   h.expect(authorize.length === 0, "nothing opens without the tick");
+  // #5455: …and by the button that was pressed — on a phone the tick may be below the screen
+  const said = await tid("auth-social-error").boundingBox();
+  h.expect(said && said.y >= g.y + g.height && said.y - (g.y + g.height) <= 24, "said right under «Продолжить с Google»");
+  await h.shot("no-tick");
 
   // the tick: off to Supabase → Google, with PKCE, back to /auth/callback
   await tid("legal-agree").click();
+  h.expect((await p.getByTestId("auth-social-error").count()) === 0, "ticked: the words by the button are gone");
   await Promise.all([p.waitForURL(/\/auth\/v1\/authorize/, { timeout: 8000 }), tid("auth-google").click()]);
   h.expect(authorize.length === 1, `one authorize: ${authorize.length}`);
   const u = new URL(authorize[0]);
