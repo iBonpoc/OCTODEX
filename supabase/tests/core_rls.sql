@@ -31314,7 +31314,7 @@ rollback;
 \echo 'T813 a supplier for a price group ok'
 
 -- ======================================================================================================================
--- T816 (#5381, migration 20261226470000): the client's page while a sent estimate is being changed and after it is sent again; only the
+-- T816 (#5381, migration 20261226485000): the client's page while a sent estimate is being changed and after it is sent again; only the
 -- version that is sent now can be signed.
 begin;
 select tst.co_fix('816', true, 120000);

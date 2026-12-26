@@ -1722,7 +1722,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       const door = (more: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>) =>
         forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null, ...more }, old);
       const before = () => door({}, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents));
-      // a server before 20261226470000 has the door without the version
+      // a server before 20261226485000 has the door without the version
       return run(op.versionId ? door({ p_version_id: op.versionId }, before) : before());
     }
     case "estimate.countersign": {

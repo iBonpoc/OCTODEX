@@ -16,7 +16,7 @@ const doc = (id, name, cents) => ({
 });
 const base = { company: { name: "Acme Gutters", phone: "(323) 555-0155", contacts: [], licenses: [] }, doc_language: "en" };
 const sent = (id, name, cents, more) => ({ ...base, number: "EST-5505", title: "Roof line", status: "viewed", sent_at: "2026-12-20T20:00:00Z", customer: { name: "Ann Client" }, property: { address: "12 Oak St" }, doc: doc(id, name, cents), invoices: [], approval: null, ...more });
-// as the server of today answers a draft (20261226470000)
+// as the server of today answers a draft (20261226485000)
 const draft = (more) => ({ ...base, status: "draft", doc: doc("draft", "", 0), ...more });
 
 exports.run = async (h) => {

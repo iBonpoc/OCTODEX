@@ -35,7 +35,7 @@ export const REJECT_REASONS = {
   estimate_lines_mismatch: "sync.stuck.reason.estimateLines",
   // #1147 (migration 20261112030000): the client signed on the phone another total than the estimate has now
   estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
-  // #5381 (migration 20261226470000): …another version than the one sent now, the total may be the same
+  // #5381 (migration 20261226485000): …another version than the one sent now, the total may be the same
   estimate_version_changed: "c5381.rejVersion",
   // #2474 (cloud/ops.ts saveEstimate): an edit made while the client signed meanwhile — the signature stays, the edit is not saved
   estimate_signed_meanwhile: "est.rej.signedMeanwhileWhy",

@@ -193,7 +193,7 @@ const isSigned = (status: string) => status === "approved" || status === "awaiti
 
 /**
  * #5381: the contractor is changing it — the page has the company and, once a version went to this client, its number and his name; nothing
- * of a version nobody sent. A server before 20261226470000 sends more: cut here.
+ * of a version nobody sent. A server before 20261226485000 sends more: cut here.
  */
 function whileChanged(p: PortalData): PortalData {
   return {
