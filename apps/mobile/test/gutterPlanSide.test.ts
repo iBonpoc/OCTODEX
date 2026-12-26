@@ -300,12 +300,17 @@ describe("over the photo", () => {
 describe("a map's bar of feet and metres on one line: the left end belongs to the unit (review of #5468)", () => {
   const from = { ft: [100, 50] as [number, number], m: [118, 50] as [number, number] };
   it("goes to the picked unit's tick from either of them", () => {
-    expect(unitTick(from.ft, from, "m", 1)).toEqual(from.m);
-    expect(unitTick(from.m, from, "ft", 1)).toEqual(from.ft);
-    expect(unitTick(from.m, from, "m", 1)).toEqual(from.m);
+    expect(unitTick(from.ft, from, "m")).toEqual(from.m);
+    expect(unitTick(from.m, from, "ft")).toEqual(from.ft);
+    expect(unitTick(from.m, from, "m")).toEqual(from.m);
   });
-  it("a touch is not a move; put elsewhere by hand — it stays", () => {
-    expect(unitTick([100.6, 50.5], from, "m", 1)).toEqual(from.m);
-    expect(unitTick([104, 50], from, "m", 1)).toEqual([104, 50]);
+  it("put right by hand by less than half the way between the ticks: goes with the unit, the correction with it", () => {
+    expect(unitTick([105, 52], from, "m")).toEqual([123, 52]);
+    expect(unitTick([123, 52], from, "ft")).toEqual([105, 52]);
+    expect(unitTick([92, 50], from, "m")).toEqual([110, 50]);
+    expect(unitTick([105, 52], from, "ft")).toEqual([105, 52]); // the unit it is of
+  });
+  it("farther from both — put there by hand: it stays", () => {
+    for (const a of [[90, 50], [128, 50], [109, 60]] as [number, number][]) for (const u of ["ft", "m"] as const) expect(unitTick(a, from, u)).toEqual(a);
   });
 });

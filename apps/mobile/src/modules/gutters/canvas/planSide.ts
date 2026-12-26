@@ -47,12 +47,14 @@ export function waitingPlan(photoId: string, s: Sheet, lines: readonly DrawnRun[
 }
 
 /**
- * A bar of feet and metres on one line (canvas/scaleBar.ts): where the line's beginning goes when the unit is picked — to that unit's tick, while it stands on
- * one of the two (`tol` — a touch is not a move). Put elsewhere by hand — it stays. The line's other end is common to both and has no say.
+ * A bar of feet and metres on one line (canvas/scaleBar.ts): where the line's beginning goes when the unit is picked. Nearer to a tick than half the way
+ * between the two, it stands on that tick, put right by hand or not: it goes to the picked unit's one, the correction with it. Farther from both — it was put
+ * there by hand and stays. The line's other end is common to both and has no say.
  */
-export function unitTick(a: P, from: { ft: P; m: P }, unit: "ft" | "m", tol: number): P {
-  const on = (q: P) => Math.hypot(a[0] - q[0], a[1] - q[1]) <= tol;
-  return on(from.ft) || on(from.m) ? from[unit] : a;
+export function unitTick(a: P, from: { ft: P; m: P }, unit: "ft" | "m"): P {
+  const far = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const on = [from.ft, from.m].find((q) => far(a, q) < far(from.ft, from.m) / 2);
+  return on ? [from[unit][0] + a[0] - on[0], from[unit][1] + a[1] - on[1]] : a;
 }
 
 /** the sheet's top-left corner, so that a picture under lines keeps its middle on theirs at any scale; none of its own — where it was */

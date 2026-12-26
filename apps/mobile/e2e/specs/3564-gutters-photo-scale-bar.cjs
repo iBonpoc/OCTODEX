@@ -72,6 +72,7 @@ exports.run = async (h) => {
   h.expect((await chosen()) === 0 && (await number().inputValue()) === "" && (await done().isDisabled()), "neither the unit nor the number is guessed, «Готово» waits");
   // between two aims — a line of their own red, from ring to ring (founder 26.12)
   const reds = () => p.getByTestId("draw-ruler").locator("path").evaluateAll((all) => all.filter((e) => e.getAttribute("stroke") === "#FF0000").map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+  h.expect((await reds()).length === 1, "the number is asked: the red line stands between the aims"); // `red` of RulerLine
   const [red] = await reds();
   h.expect(!!red && red[0] - n0[0] >= 12 && n1[0] - red[1] >= 12 && red[1] - red[0] > (n1[0] - n0[0]) / 2, `the red line leaves the points open: ${red} between ${[n0, n1]}`);
   await h.shot("1-found");
@@ -156,15 +157,19 @@ exports.run = async (h) => {
   await leftOn(TWO[3], "a touch of the left end moves nothing: it follows the unit");
   await tid("bar-number-unit-ft").click();
   await leftOn(TWO[0], "and back");
-  const [t0] = await ends();
-  await p.mouse.move(...t0);
-  await p.mouse.down();
-  for (let i = 1; i <= 6; i++) await p.mouse.move(t0[0] + 5 * i, t0[1]);
-  await p.mouse.up();
-  await waitFor(async () => Math.abs((await ends())[0][0] - t0[0] - 30) < 3, "the point is moved by hand");
+  // the left end put right by a few px is still on its tick: it goes with the unit, the correction with it
+  const [T0, T1] = [(await where(TWO[0], TWO[2]))[0], (await where(TWO[3], TWO[2]))[0]], [t0] = await ends();
+  await pull(0, 10);
+  await tid("bar-number-unit-m").click();
+  await waitFor(async () => Math.abs((await ends())[0][0] - (t0[0] + 10 + T1 - T0)) < 3, "put right on the feet's tick, then metres: on the metres' tick, as much to the side");
+  await tid("bar-number-unit-ft").click();
+  await waitFor(async () => Math.abs((await ends())[0][0] - t0[0] - 10) < 3, "and back with it");
+  // farther than half the way between the ticks — put there by hand
+  await pull(0, -10 - 0.7 * (T1 - T0));
+  const [t1] = await ends();
   await tid("bar-number-unit-m").click();
   await waitFor(async () => (await chosen()) === 1, "metres");
-  h.expect(Math.abs((await ends())[0][0] - t0[0] - 30) < 3, "a point put by hand stays where it is");
+  h.expect(Math.abs((await ends())[0][0] - t1[0]) < 2, "a point put elsewhere by hand stays where it is");
   await tid("bar-number-cancel").getByRole("button").click();
   await barGone();
 

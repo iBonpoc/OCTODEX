@@ -52,9 +52,6 @@ export const rulerLen = (t: (k: DictKey) => string, lengthIn: number, unit: LenU
 /** the photos whose scale bar is not to be offered (again) while the app is open: it was, or the person began first — put a point, opened «⋯» */
 const settled = new Set<string>();
 
-/** an end this near a tick, px of the screen, still stands on it: less than one press of an arrow key */
-const STILL_PX = space[1] - 1;
-
 const RULER: Omit<DrawnRun, "a" | "b"> = { id: "ruler", attrs: {} as DrawnRun["attrs"] };
 
 export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, loupe }: { measurementId: string | undefined; plan: Underlay | undefined; /** the photo is on this device: nothing is drawn over one not seen */ seen: boolean; canSave: boolean; fmt: LenFormat; canvas: RulerCanvas; /** what the loupe beside the finger shows */ loupe: LoupeOf }) {
@@ -218,7 +215,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const window: ReactNode = (
     <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
       {run && found ? (
-        <BarNumber last={last} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u, STILL_PX / (canvas.view?.k || 1)) }); }} onLength={enter} onClose={close} />
+        <BarNumber last={last} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onClose={close} />
       ) : run ? (
         <QuickLength
           run={run}
