@@ -7463,6 +7463,7 @@ export const ru = {
   "doc.share": "{title} · {pct}% от {total}",
   "doc.shareNamed": "{title} от {total}",
   "portal.invoicePdf": "Скачать PDF счёта",
+  "portal.paidRow": "Оплачено {amount}",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Итого по смете",
   "doc.optionsN": "Варианты на выбор: {n}",

@@ -7462,6 +7462,7 @@ export const es: Dict = {
   "doc.share": "{title} · {pct}% de {total}",
   "doc.shareNamed": "{title} de {total}",
   "portal.invoicePdf": "Descargar el PDF de la factura",
+  "portal.paidRow": "Pagado {amount}",
   // #4852 PR3: the estimate v7
   "doc.estTotal": "Total del presupuesto",
   "doc.optionsN": "{n} opciones para elegir",

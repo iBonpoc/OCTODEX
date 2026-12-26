@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Image, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
-import { invoiceOwes } from "@octo/estimating-engine";
+import { invoiceOwes, sumCents } from "@octo/estimating-engine";
 import { component, nestedRadius, radius, space } from "@octo/design-tokens";
 import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
@@ -367,12 +367,21 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                         <T v="title" tabular>
                           {money(bal === 0 ? cuts.get(inv.id)?.nowCents ?? inv.totalCents : waiting ? bal : toPay)}
                         </T>
-                        {/* #5205: what went back, how and when — the client looks for it in the bank */}
-                        {(inv.money?.payments ?? []).flatMap(refundRows).map((r, i) => (
-                          <View key={i} testID={`portal-refund-${inv.id}`}>
-                            <T v="body">{[refundWord(r, t), money(r.cents), r.at ? docDay(r.at, data.company.timezone) : ""].filter(Boolean).join(" · ")}</T>
-                          </View>
-                        ))}
+                        {/* #5205: money went back — what came and when, then what went back, how and when: the client looks for both in the bank */}
+                        {(inv.money?.payments ?? []).some((x) => x.refundedCents > 0)
+                          ? inv.money!.payments.map((x, i) => (
+                              <View key={i} style={{ gap: space[1] }}>
+                                <View testID={`portal-paid-${inv.id}`}>
+                                  <T v="body">{[t("portal.paidRow", { amount: money(sumCents([x.amountCents, x.refundedCents])) }), docDay(x.at, data.company.timezone), x.demo ? t("portal.demoPay") : ""].filter(Boolean).join(" · ")}</T>
+                                </View>
+                                {refundRows(x).map((r, n) => (
+                                  <View key={n} testID={`portal-refund-${inv.id}`}>
+                                    <T v="body">{[refundWord(r, t), money(r.cents), r.at ? docDay(r.at, data.company.timezone) : ""].filter(Boolean).join(" · ")}</T>
+                                  </View>
+                                ))}
+                              </View>
+                            ))
+                          : null}
                         {inv.pendingCents > 0 ? (
                           <View testID={`portal-pending-${inv.id}`}>
                             <StatusNote tone="info" v="body">

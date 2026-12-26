@@ -55,6 +55,7 @@ exports.run = async (h) => {
   await open(CUT);
   await tid("portal-refund-a1").evaluate((e) => e.scrollIntoView({ block: "center" }));
   await h.shot("price-reduced");
+  h.expect(/Paid \$1,560(\.00)? · 11\/10\/2026/.test(await tid("portal-paid-a1").innerText()), "what came, before what went back");
   h.expect(/Refunded to card · \$150(\.00)? · 12\/23\/2026/.test(await tid("portal-refund-a1").innerText()), "the refund: how, how much, when");
   h.expect(/Still to be refunded to you: \$150/.test(await tid("portal-still-yours").innerText()), "what is still the client's");
   h.expect((await p.getByTestId("portal-part-credit").count()) === 0, "the reduction is not taken back in the job's parts");
@@ -65,6 +66,7 @@ exports.run = async (h) => {
   await open(BACK);
   await tid("portal-refund-a2").evaluate((e) => e.scrollIntoView({ block: "center" }));
   await h.shot("refunded");
+  h.expect(/Paid \$1,560(\.00)? · 11\/10\/2026/.test(await tid("portal-paid-a2").innerText()), "the same with the price as it was");
   h.expect(/Refunded in cash · \$80(\.00)? · 12\/23\/2026/.test(await tid("portal-refund-a2").innerText()), "given back in cash");
   h.expect((await p.getByTestId("portal-still-yours").count()) === 0, "nothing is still the client's");
   text = await paper("a2", "refunded-pdf");
