@@ -4301,6 +4301,7 @@ export const ru = {
   "mod.gutters.crew.mark": "Готово",
   "mod.gutters.crew.full": "Чертёж во весь экран",
   "mod.gutters.crew.fullTitle": "Чертёж · ≈ ±1′",
+  "mod.gutters.crew.fullPhoto": "Чертёж · ≈ по фото",
   "mod.gutters.crew.noRoom": "Не поместились на чертеже: {list}",
   "mod.gutters.crew.pcs": "{n} шт",
   "mod.gutters.crew.storey": "этаж {n}",

@@ -32,7 +32,7 @@ import { Card, Empty, RowView, Screen } from "@/ui/surfaces";
 import { CREW_MARKS_KEY, markKey, marksOf, validMarks, withMark, type CrewMarks } from "./crewMarks";
 import { crewSheetHtml, crewSheetName } from "./crewPdf";
 import { crewCardPlan, crewPlan, type CrewPlan } from "./crewPlan";
-import { crewSheet, type CrewHouse, type CrewRow, type TakeRow } from "./crewSheet";
+import { crewSheet, lengthNote, type CrewHouse, type CrewRow, type TakeRow } from "./crewSheet";
 
 export default function CrewScreen() {
   const store = useStore();
@@ -105,7 +105,7 @@ export default function CrewScreen() {
       {x.unsigned ? <Banner tone="info" title={t("mod.gutters.crew.unsigned")} hint={t("mod.gutters.crew.unsignedHint")} testID="crew-unsigned" /> : null}
       {x.byEstimate ? <Banner tone="warn" title={t("mod.gutters.crew.differs")} hint={t("mod.gutters.crew.differsHint")} action={settle} testID="crew-differs" /> : null}
       {x.houses.length ? (
-        <Banner tone="info" title={t("mod.gutters.crew.about")} hint={t("mod.gutters.crew.aboutHint")} testID="crew-about" />
+        <Banner tone="info" title={lengthNote(t, x).title} hint={lengthNote(t, x).hint} testID="crew-about" />
       ) : (
         <Empty
           icon={x.none === "estimate" ? "lock" : "ruler"}
@@ -178,7 +178,7 @@ function House({ o }: { o: CrewHouse }) {
         <View style={{ flex: 1, backgroundColor: c.surf, paddingTop: inset.top + space[2] }} onLayout={(e) => setBox({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}>
           <RowView style={{ paddingHorizontal: space[4], justifyContent: "space-between" }}>
             <IconButton testID="crew-plan-close" icon="close" label={t("common.close")} onPress={() => setFull(false)} />
-            <T v="heading">{t("mod.gutters.crew.fullTitle")}</T>
+            <T v="heading">{t(o.drawing.runs.some((r) => r.byPhoto) ? "mod.gutters.crew.fullPhoto" : "mod.gutters.crew.fullTitle")}</T>
             <View style={{ width: space[8] }} />
           </RowView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ alignItems: "center", paddingVertical: space[2] }}>

@@ -31,7 +31,8 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
    *  (the estimate's «Подписать здесь» → «Смета» on «Подпись на месте», #4015 PR 5) keeps one layout, so nothing under it moves */
   layoutLabels?: string[];
   /** #5372 (founder 25.12, DS §7.3): never a column, both one height — `keptPairLayout`. Where the words do not fit a half: two
-   *  lines, no icons, nothing cut down to 320. For the signed document's buttons */
+   *  lines, no icons, nothing cut down to 320. For the signed document's buttons; with `fill` — equal halves of the whole width on any
+   *  width: the papers of a job under its title (#5173, ModuleAsides) */
   keepRow?: boolean;
   /** two equal ones, no preferred (two «secondary», an outline main): the reading order stays (pairOrder, DS §7.4). Said by the place,
    *  not guessed from the variants (#3780, code-review #3666: a NowCard with an outline main would flip) */
@@ -44,7 +45,7 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
   const labels = pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels);
   const room = w ? w - reserve : w;
-  const kept = keepRow && second ? keptPairLayout(labels, room) : null;
+  const kept = keepRow && second ? keptPairLayout(labels, room, { fill }) : null;
   const how = kept ? (kept === "wrap" ? "row" : kept) : buttonPairLayout(labels, room, { fill });
   // keepRow in halves: both buttons take the row's height; wrapped — the words need the whole half: no icons, the small side padding
   const stretch = !!kept && how === "row";

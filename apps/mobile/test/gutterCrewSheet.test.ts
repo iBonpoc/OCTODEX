@@ -25,6 +25,10 @@ import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { gutterPurchaseLines, jobMeasurements } from "../src/modules/gutters/purchase";
 import { matchAttrs, matchKey, partName } from "../src/modules/gutters/prices";
 import { DEFAULT_PALETTE, rulesOfVersion } from "../src/modules/gutters/settings";
+import { anchor, setRuler, shownPlan, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import type { Underlay } from "../src/modules/gutters/canvas/underlay";
+import { planBounds } from "../src/modules/gutters/canvas/underlayPlace";
+import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
 import { complex, simple, withDrawing } from "./gutterCrewSheetFixture";
 
 const t = tFor("ru");
@@ -537,6 +541,32 @@ describe("a banner rather than a wrong number (second review of #5434)", () => {
   it("a person's own line: one word about the gutters is enough, whatever else it says", () => {
     expect(["City permit", "Dumpster", "Ladder", "Разрешение города", "Контейнер", "Permit fee", "40 feet lift", "Contenedor", "Skylight installation"].filter((x) => likeGutters(x))).toEqual([]);
     expect(["Extra gutters, lifetime warranty", "Gutter permit", "Tear off", "New downspout", "Leaf guard", "Монтаж желобов", "Водосток, гарантия", "Вывоз", "Bajante nuevo", "Quitar canalón"].filter((x) => !likeGutters(x))).toEqual([]);
+  });
+  it("a length read off a photo (#3557) is never ±1′: said which gutters, the feet to take are «≈», the paper too", () => {
+    const d = simple(), tape = by((ls) => real(ls));
+    expect(tape.byPhoto).toBeUndefined();
+    expect(crewSheetHtml(tape, company, "ru")).toContain("Длины примерные, ±1′");
+    expect(tape.take[0]!.rows.find((x) => /^Coil/.test(x.title))!.value).toBe("145′");
+    d.runs = d.runs.map((x, i) => (i < 2 ? { ...x, byPhoto: true as const } : x)) as Drawing["runs"];
+    for (const role of ["office", "tech"]) {
+      const s = by((ls) => (role === "tech" ? asTech()(real(ls)) : real(ls)), d), html = crewSheetHtml(s, company, "ru");
+      expect(s.byEstimate).toBeUndefined();
+      expect(s.byPhoto).toBe("№\u00a01, 2");
+      expect(s.take[0]!.rows.find((x) => /^Coil/.test(x.title))!.value).toBe("≈\u00a0145′");
+      // a count is no length
+      expect(s.take[0]!.rows.filter((x) => /шт/.test(x.value) && x.value.includes("≈"))).toEqual([]);
+      expect(html).toContain("Длины сняты по фото, приблизительно");
+      expect(html).not.toContain("±1′");
+    }
+  });
+  it("the ruler of the photo corrected after the signature: the drawing is another one — by the estimate", () => {
+    const wait = waitingPlan("0b6f1c2e-5d1a-4f6e-9b1a-2c3d4e5f6a7b", shotSheet(1)!), [p, q] = planBounds(shownPlan(wait));
+    const u = setRuler(wait, 720, { a: [p![0], p![1]], b: [p![0] + (q![0] - p![0]) / 10, p![1]] })!.underlay, d = anchor(simple(), { runs: [], downspouts: [] } as unknown as Drawing, u);
+    const put = (underlay: Underlay) => { const db = withEstimate(withDrawing(base(d), d, "p1"), d, (ls) => real(ls)), g = db.moduleData!.gutters as { measurements: object[] }; return { ...db, moduleData: { ...db.moduleData, gutters: { ...g, measurements: g.measurements.map((m) => ({ ...m, underlay })) } } } as DB; };
+    expect(see(put(u)).byEstimate).toBeUndefined();
+    const s = see(put(setRuler(u, 900)!.underlay));
+    expect(s.byEstimate!.map((x) => x.value)).toContain("140′");
+    expect(s.byPhoto).toBe("№\u00a01–4");
   });
   it("2: told by the estimate, the plan is only the place: all of it, nothing on it «not touched»", () => {
     const s = by(unmark(/part=gutter\b|work=install/));

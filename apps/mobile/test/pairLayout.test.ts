@@ -189,4 +189,9 @@ describe("unit:pairLayout — keepRow (#5372): by the width, never by the labels
     expect(keptPairLayout(long, 700)).toBe("words");
     expect(keptPairLayout(long, 0)).toBe("row");
   });
+  it("`fill` (#5173): equal halves on every width, by the words on none — in three languages", () => {
+    for (const pair of [["Наряд", "Лист для бригады"], ["Orden de trabajo", "Hoja para el equipo"], ["Work order", "Crew sheet"]])
+      for (const w of [288, 343, PHONE, 684, 788, 1144]) expect(["row", "wrap"], `${pair} ${w}`).toContain(keptPairLayout(pair.map((label) => ({ label, icon: true })), w, { fill: true }));
+    expect(keptPairLayout(long, 700, { fill: true })).toBe("row");
+  });
 });

@@ -7,6 +7,7 @@
  * С5 ДАНО мастер этой работы; КОГДА открывает лист с выезда; ТОГДА тот же список материалов, что у офиса.
  * С6 ДАНО работа без сметы по чертежу; КОГДА лист открыт по ссылке; ТОГДА листа нет, сказано почему, и кнопка «Открыть работу»; у самой работы кнопки листа нет.
  * С7 ДАНО в подписанной смете половина gutter, есть согласованное изменение заказа; КОГДА открыть лист; ТОГДА плашка «делайте по смете», строки сметы вместо «Поставить», «Изменения заказа» без сумм, цены скрыты — «уточните в офисе».
+ * С8 ДАНО работа с листом; КОГДА открыта она или её выезд, на русском и испанском; ТОГДА «Наряд» и лист — один ряд, одна ширина и высота, края ряда — края карточек, слова не обрезаны.
  */
 const { enableGutters, stands } = require("../gutters.cjs");
 const { openedDoc, closeDoc, watchPrint } = require("../docView.cjs");
@@ -77,10 +78,40 @@ exports.run = async (h) => {
   const plain = { ft: 140, ds: 4, hang: 74, block: 2, ext: 2, miter: 4 };
   await put(PLAIN, house, plain);
 
+  // С8: the two papers of the job — equal halves from edge to edge of the cards (founder 25.12)
+  const papers = async (place, first, what) => {
+    await stands(tid("module-gutters-crew"));
+    const m = await p.evaluate(([row, a, scr]) => {
+      const seen = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getClientRects().length);
+      const box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, r: b.right, y: b.top, w: b.width, h: b.height }; };
+      const one = seen(a), two = seen("module-gutters-crew"), page = seen(scr);
+      // the cards under the row: the widest framed blocks of the screen
+      const under = box(seen(row)).y + box(seen(row)).h;
+      const cards = [...page.querySelectorAll("*")].filter((e) => e.getClientRects().length && getComputedStyle(e).borderTopWidth !== "0px" && parseFloat(getComputedStyle(e).borderTopLeftRadius) > 0).map(box).filter((b) => b.y >= under && b.w > 200);
+      const cut = [one, two].some((e) => [...e.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow === "hidden"));
+      return { row: box(seen(row)), one: box(one), two: box(two), left: Math.min(...cards.map((b) => b.x)), right: Math.max(...cards.map((b) => b.r)), n: cards.length, cut };
+    }, [`papers-${place}`, first, `${place}-screen`]);
+    const near = (a, b) => Math.abs(a - b) <= 1;
+    h.expect(near(m.one.w, m.two.w) && near(m.one.h, m.two.h) && near(m.one.y, m.two.y), `С8 ${what}: one row, one size (${JSON.stringify([m.one, m.two])})`);
+    h.expect(m.one.x < m.two.x && near(m.one.x, m.row.x) && near(m.two.r, m.row.r), `С8 ${what}: «Наряд» first, edge to edge of the row`);
+    h.expect(m.n > 0 && near(m.row.x, m.left) && near(m.row.r, m.right), `С8 ${what}: the row's edges are the cards' (${JSON.stringify([m.row, m.left, m.right])})`);
+    h.expect(!m.cut, `С8 ${what}: no word is cut`);
+  };
+  const spanish = async (what, url, place, first) => {
+    await h.seed("octo.lang.v1", "es");
+    await h.go(url);
+    await papers(place, first, `${what}, es`);
+    await h.shot(`${place}-es`);
+    await h.seed("octo.lang.v1", "ru");
+    await h.go(url);
+  };
+
   // С1
   await h.go(`/job/${job.id}`);
   await tid("job-pdf").waitFor({ timeout: 8000 });
   await stands(tid("module-gutters-crew"));
+  await papers("job", "job-pdf", "the job");
+  await spanish("the job", `/job/${job.id}`, "job", "job-pdf");
   h.expect((await tid("module-gutters-measure").count()) === 0, "С1 no second «Чертёж» on a job with the sheet");
   await h.shot("job");
   await tid("module-gutters-crew").click();
@@ -143,7 +174,10 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go(`/visit/${visit.id}`);
   await stands(tid("module-gutters-crew"));
+  await papers("visit", "visit-work-order", "the visit");
   await h.shot("visit");
+  await spanish("the visit", `/visit/${visit.id}`, "visit", "visit-work-order");
+  await stands(tid("module-gutters-crew"));
   await tid("module-gutters-crew").click();
   await p.waitForURL(/\/module\/gutters\/crew\?job=.*visit=/, { timeout: 8000 });
   await tid("crew-take-own").waitFor({ timeout: 8000 });

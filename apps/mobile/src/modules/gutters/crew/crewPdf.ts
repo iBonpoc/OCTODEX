@@ -10,7 +10,7 @@ import { ownSheetSvg } from "@/features/docPages";
 import { esc, mapLink, sheetPage, telLink } from "@/features/docSheet";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { crewPlan } from "./crewPlan";
-import type { CrewRow, CrewSheet } from "./crewSheet";
+import { lengthNote, type CrewRow, type CrewSheet } from "./crewSheet";
 
 /** the plan on the paper: units across the page and the tallest it may be; a house with longer lists gives them the room of its
  *  plan (a row — `PLAN_ROW` units), so that the last two lines never go to a page of their own */
@@ -62,7 +62,7 @@ export function crewSheetHtml(x: CrewSheet, company: PortalData["company"], lang
   const box = [
     x.unsigned ? note(t("mod.gutters.crew.unsigned"), t("mod.gutters.crew.unsignedHint")) : "",
     x.byEstimate ? note(t("mod.gutters.crew.differs"), t("mod.gutters.crew.differsHint")) : "",
-    note(t("mod.gutters.crew.about"), t("mod.gutters.crew.aboutHint")),
+    note(lengthNote(t, x).title, lengthNote(t, x).hint),
   ].join("");
   const job = h.number ? t("mod.gutters.crew.job", { n: h.number }) : h.title;
   return sheetPage({

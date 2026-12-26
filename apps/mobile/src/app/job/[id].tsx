@@ -937,7 +937,7 @@ export default function JobScreen() {
         }}
         subtitle={fact}
         statusLine
-        subtitleAside={<ModuleAsides place="job" ctx={placeCtx}><Button testID="job-pdf" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void workOrder()} /></ModuleAsides>}
+        subtitleAside={<ModuleAsides place="job" ctx={placeCtx} paper={{ testID: "job-pdf", label: t("wo.title"), icon: "doc", onPress: () => void workOrder() }} />}
         now={
           lateCard || restCredit ? (
             <>

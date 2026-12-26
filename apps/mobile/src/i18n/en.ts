@@ -4301,6 +4301,7 @@ export const en: Dict = {
   "mod.gutters.crew.mark": "Done",
   "mod.gutters.crew.full": "Full-screen drawing",
   "mod.gutters.crew.fullTitle": "Drawing · ≈ ±1′",
+  "mod.gutters.crew.fullPhoto": "Drawing · ≈ from a photo",
   "mod.gutters.crew.noRoom": "Not on the drawing: {list}",
   "mod.gutters.crew.pcs": "{n} pcs",
   "mod.gutters.crew.storey": "story {n}",

@@ -189,6 +189,8 @@ export function ButtonsSection() {
         <ButtonPair testID="showcase-btn-pair-long" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.ghost"), variant: "ghost", onPress: press }} />
         {/* keepRow (#5372): never a column — a long label takes two lines in its half */}
         <ButtonPair keepRow testID="showcase-btn-pair-kept" main={{ label: t("ds.btn.pairLong"), onPress: press }} second={{ label: t("ds.btn.secondary"), variant: "secondary", onPress: press }} />
+        {/* keepRow fill (#5173): two equals from edge to edge on every width — the papers of a job */}
+        <ButtonPair keepRow fill equal testID="showcase-btn-pair-fill" main={{ label: t("wo.title"), icon: "doc", variant: "secondary", onPress: press }} second={{ label: t("mod.gutters.crew.title"), icon: "list", variant: "secondary", onPress: press }} />
       </Card>
       {/* ButtonRow (#4892): four quiet ways to add in ONE row — the words alone on a phone, with icons from 480 */}
       <Card>

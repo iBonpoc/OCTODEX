@@ -79,7 +79,7 @@ const ALL_IN = new Set(["install", "corner_cut", "downspout", "guard_install", "
 /**
  * `as` — the line's name is the module's; `named` — another one: renamed or another item picked into it («Заменить»), nobody can tell and nobody
  * has to — the sheet says the estimate's words for it and never its own size, metal or colour; `other` — another unit, or no name at all: the
- * quantity says nothing. An older server (before 20261226460000) and an older cache give a technician the mark without the module's name: the
+ * quantity says nothing. An older server (before 20261226500000) and an older cache give a technician the mark without the module's name: the
  * line is then held against the name the module gives this part itself.
  */
 function fateOf(l: CustomLine, part: PartQty | undefined): "as" | "named" | "other" {

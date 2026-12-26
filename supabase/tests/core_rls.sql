@@ -31295,7 +31295,7 @@ rollback;
 \echo 'T813 a supplier for a price group ok'
 
 -- ======================================================================================================================
--- T815 (20261226460000, #5173): the technician reads the name the module gave its line — «Заменить» leaves the mark and changes the line's
+-- T815 (20261226500000, #5173): the technician reads the name the module gave its line — «Заменить» leaves the mark and changes the line's
 -- name, and only by the two names his crew sheet sees that another item is sold. No price, no cost, no catalog item with it
 -- ======================================================================================================================
 begin;

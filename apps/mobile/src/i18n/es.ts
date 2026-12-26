@@ -4301,6 +4301,7 @@ export const es: Dict = {
   "mod.gutters.crew.mark": "Listo",
   "mod.gutters.crew.full": "Plano en pantalla completa",
   "mod.gutters.crew.fullTitle": "Plano · ≈ ±1′",
+  "mod.gutters.crew.fullPhoto": "Plano · ≈ por foto",
   "mod.gutters.crew.noRoom": "No caben en el plano: {list}",
   "mod.gutters.crew.pcs": "{n} pzs",
   "mod.gutters.crew.storey": "piso {n}",

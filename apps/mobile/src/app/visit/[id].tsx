@@ -558,7 +558,7 @@ export default function VisitScreen() {
         statusLine
         factsPlain
         // #4295, #5305: «Наряд» of THIS visit — its window, crew and checklist; the job's button, word and icon (no money, the gate code by role)
-        subtitleAside={v.jobId ? <ModuleAsides place="visit" ctx={placeCtx}><Button testID="visit-work-order" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void makeWorkOrder(v.jobId!, v.id)} /></ModuleAsides> : undefined}
+        subtitleAside={v.jobId ? <ModuleAsides place="visit" ctx={placeCtx} paper={{ testID: "visit-work-order", label: t("wo.title"), icon: "doc", onPress: () => void makeWorkOrder(v.jobId!, v.id) }} /> : undefined}
         lead={lead}
         contact={footerOn ? undefined : contact}
         main={step ?? undefined}

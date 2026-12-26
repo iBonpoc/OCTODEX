@@ -12,7 +12,8 @@ import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
-import { T } from "@/ui/primitives";
+import { ButtonPair } from "@/ui/pairs";
+import { T, type IconKey } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { useDayWord } from "@/features/useDayWord";
 import { pickLine, placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
@@ -72,19 +73,19 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
 }
 
 /**
- * #5173 (DS §12.2а): the papers of a job in one line under its title — «Наряд» (`children`) and the one a module adds beside it («Лист для
- * бригады»): the same place, button and order on the job and on its visit.
+ * #5173 (DS §12.2а): the papers of a job in one line under its title — «Наряд» (`paper`) and the one a module adds beside it («Лист для
+ * бригады»): the same place, button and order on the job and on its visit. Two of them are equal halves from edge to edge of the cards
+ * under them, on every width (founder 25.12); one alone keeps its size beside the words.
  */
-export function ModuleAsides({ place, ctx, children }: { place: "job" | "visit"; ctx: Omit<PlaceCtx, "role">; children: ReactNode }) {
+export function ModuleAsides({ place, ctx, paper }: { place: "job" | "visit"; ctx: Omit<PlaceCtx, "role">; paper: { label: string; icon: IconKey; onPress: () => void; testID: string } }) {
   const { db, role } = useStore();
   const { t } = useI18n();
-  // one paper at most: two buttons are a row, three are a column on a phone (DS §7.5)
+  // one paper at most: a pair is two (DS §7.3)
   const a = placeActions(place, db.company, { ...ctx, role, ...(place === "visit" ? { trade: placeTrade(db, ctx) } : {}) }, undefined, db.moduleData).find((x) => x.aside);
-  if (!a) return <>{children}</>;
+  if (!a) return <Button {...paper} size="phone" variant="secondary" />;
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-      {children}
-      <Button testID={`module-${a.module}-${a.id}`} label={t(a.labelKey)} icon={a.icon} size="phone" variant="secondary" onPress={() => router.push(a.href as Href)} />
+    <View style={{ width: "100%" }}>
+      <ButtonPair testID={`papers-${place}`} keepRow fill equal main={{ ...paper, variant: "secondary" }} second={{ testID: `module-${a.module}-${a.id}`, label: t(a.labelKey), icon: a.icon, onPress: () => router.push(a.href as Href) }} />
     </View>
   );
 }

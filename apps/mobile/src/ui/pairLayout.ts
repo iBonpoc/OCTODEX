@@ -33,12 +33,13 @@ export function buttonPairLayout(buttons: readonly { label: string; icon?: boole
 /**
  * #5372, `ButtonPair keepRow` — never a column, decided by the WIDTH alone (`buttonNeed`), not by `labelMax`: a wide column
  * (≥ `layout.formMax`) where both fit — by their words (#2995); both fit their halves — a row with the icons; else `wrap`: halves,
- * the words in two lines. Not measured yet — a row.
+ * the words in two lines. Not measured yet — a row. `fill` (#5173, founder 25.12: «слева и справа отступы одинаковые»): equal halves
+ * on every width, never by the words.
  */
-export function keptPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number): "row" | "words" | "wrap" {
+export function keptPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number, opts?: { fill?: boolean }): "row" | "words" | "wrap" {
   if (!width) return "row";
   const need = buttons.map((b) => buttonNeed(b.label, !!b.icon));
-  if (width >= layout.formMax && need.reduce((a, b) => a + b, 0) + space[2] * (need.length - 1) <= width) return "words";
+  if (!opts?.fill && width >= layout.formMax && need.reduce((a, b) => a + b, 0) + space[2] * (need.length - 1) <= width) return "words";
   return need.every((n) => n <= (width - space[2]) / 2) ? "row" : "wrap";
 }
 
