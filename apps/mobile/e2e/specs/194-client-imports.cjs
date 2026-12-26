@@ -53,7 +53,8 @@ exports.run = async (h) => {
   await h.sheet().getByText(/Клиенты со сметами, работами, оплатами, заметками остаются/).waitFor();
   await h.shot("confirm");
   await h.sheet().getByRole("button", { name: "Да, отменить импорт" }).click();
-  await h.expectText(/Импорт отменён: снято клиентов 3/, "the toast says how many were taken back");
+  // #5478: one toast — this plain word waits while «Добавлено 3 · Вернуть» still stands (≤ 5 s)
+  await h.page.getByText(/Импорт отменён: снято клиентов 3/).waitFor({ timeout: 9000 }).catch(() => h.expect(false, "the toast says how many were taken back"));
   const db = await dbWhen((d) => d.customers.length === before);
   h.expect(db.customers.length === before && !db.customers.some((c) => c.name.startsWith("Zed ")), `the clients are gone (${db.customers.length - before})`);
   const after = await p.locator('[data-testid^="import-job-"]').locator("visible=true").first().innerText();
