@@ -75,13 +75,13 @@ exports.run = async (h) => {
 
   // [a plan kept before: the whole picture on a Tabloid sheet]
   const mid = (await row()).id, old = await draw(1290, 2796);
-  await h.go("/settings");
-  await p.evaluate(([k, id, uri]) => {
-    const s = JSON.parse(localStorage.getItem(k)), m = s.db.moduleData.gutters.measurements.find((x) => x.id === id), f = s.db.files.find((x) => x.id === m.underlay.photoId);
-    f.uri = uri;
-    m.underlay = { photoId: m.underlay.photoId, corners: [[0, 0], [1, 0], [1, 1], [0, 1]], paper: "tabloid", landscape: false, scale: { a: [1, 1], b: [10, 1], lengthIn: 480 }, opacity: 1 /* an old sheet is pale by default: the measure needs its colour */ };
-    localStorage.setItem(k, JSON.stringify(s));
-  }, [KEY, mid, `data:image/jpeg;base64,${old.buffer.toString("base64")}`]);
+  await h.go("/settings"); // the canvas writes as it is left: read what is kept after that
+  const kept = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const mm = kept.db.moduleData.gutters.measurements.find((x) => x.id === mid), photoId = mm.underlay.photoId;
+  kept.db.files.find((x) => x.id === photoId).uri = `data:image/jpeg;base64,${old.buffer.toString("base64")}`;
+  // (an old sheet is pale by default: the measure needs its colour)
+  mm.underlay = { photoId, corners: [[0, 0], [1, 0], [1, 1], [0, 1]], paper: "tabloid", landscape: false, scale: { a: [1, 1], b: [10, 1], lengthIn: 480 }, opacity: 1 };
+  await h.seed(KEY, kept);
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
   await onCanvas();
   await waitFor(async () => (await disc())[0] > 40, "the old plan is in sight");
