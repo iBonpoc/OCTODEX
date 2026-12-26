@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await h.shot("details");
 
   // the office sees the profit on «Обзор», the expenses on «Деньги»
-  await h.expectText(/Прибыль/, "office: the profit on «Обзор»");
+  await h.expectText(/Ожидаемая прибыль/, "office: the profit on «Обзор»");
   await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
   await p.getByTestId("job-add-expense").locator("visible=true").first().waitFor({ timeout: 3000 });
   await h.shot("money");
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await p.getByTestId("job-screen-sections-money").locator("visible=true").click();
   h.expect((await p.getByTestId("job-add-expense").count()) === 0, "tech: no expenses");
   await h.expectText(/К оплате/, "tech: «К оплате»");
-  h.expect(!/Прибыль/.test(await h.text()), "tech: no profit");
+  h.expect(!/[Пп]рибыль/.test(await h.text()), "tech: no profit");
   // B4: each invoice of his job is a compact card with what is left to collect — not the invoice total
   // #2888: the app shows money always with cents (founder #2672)
   // #3574 (rule 31, DS §4.5): a row of the job's list is an overview — whole dollars (half up), cents under a dollar

@@ -66,8 +66,6 @@ const count = (fn: (src: string) => number) => {
 const NO_ACTION: Record<string, number> = {
   // #5146: under a folded estimate line — the way out is the line itself: a press opens it at its empty price / cost
   "features/estimate/LineProfit.tsx": 2,
-  // #5475: nowhere to write it yet — a signed estimate is locked with its costs; «Внести расход» here did not clear it (leaves with the next step of #5474)
-  "features/job/CostUnknownNote.tsx": 1,
   // #5151 (вариант А): the way out is already on the screen — the reasons are in dsExceptions.json → approved
   "app/estimate/new.tsx": 1,
   "app/f/[token].tsx": 1,

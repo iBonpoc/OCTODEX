@@ -159,5 +159,5 @@ exports.run = async (h) => {
   await h.go("/job/j1?tab=money");
   await tid("job-screen").waitFor({ timeout: 8000 });
   h.expect((await vis("job-money-profit").count()) + (await vis("job-expenses-total").count()) + (await vis("job-profit").count()) === 0, `${w}: the technician sees no costs and no profit`);
-  h.expect(!/Прибыль|Расходы на работу|по смете/.test(await p.locator("body").innerText()), `${w}: nor a word of them`);
+  h.expect(!/[Пп]рибыль|Расходы на работу|по смете/.test(await p.locator("body").innerText()), `${w}: nor a word of them`);
 };
