@@ -70,6 +70,10 @@ exports.run = async (h) => {
   h.expect(above.y + above.height <= field.y, "what to look at is said before the field");
   const chosen = () => p.evaluate(() => [...document.querySelectorAll('[data-testid^="bar-number-unit-"]')].filter((e) => e.getAttribute("aria-checked") === "true").length);
   h.expect((await chosen()) === 0 && (await number().inputValue()) === "" && (await done().isDisabled()), "neither the unit nor the number is guessed, «Готово» waits");
+  // between two aims — a line of their own red, from ring to ring (founder 26.12)
+  const reds = () => p.getByTestId("draw-ruler").locator("path").evaluateAll((all) => all.filter((e) => e.getAttribute("stroke") === "#FF0000").map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+  const [red] = await reds();
+  h.expect(!!red && red[0] - n0[0] >= 12 && n1[0] - red[1] >= 12 && red[1] - red[0] > (n1[0] - n0[0]) / 2, `the red line leaves the points open: ${red} between ${[n0, n1]}`);
   await h.shot("1-found");
   await number().fill("9");
   h.expect((await done().isDisabled()) && (await row()).underlay.scale === null, "a number with no unit is no scale");
@@ -81,6 +85,7 @@ exports.run = async (h) => {
   await done().click();
   await barGone();
   await waitFor(async () => Math.abs(((await row())?.underlay?.scale?.lengthIn ?? 0) - 9000 / 25.4) < 0.1, "9 metres are 29′ 6″, not 9′: " + JSON.stringify((await row())?.underlay?.scale));
+  h.expect((await reds()).length === 0, "no aims — the ruler is not red");
   await waitFor(async () => /Линейка 9 м/.test((await labels()).replace(/\u00a0/g, " ")), "the ruler says it as the map does: " + (await labels()));
   await stands();
   await trace([50, 90], [190, 90]);
@@ -198,6 +203,9 @@ exports.run = async (h) => {
   await stands();
   await trace([50, 90], [190, 90]);
   await win();
+  h.expect((await reds()).length === 1, "between the points put by hand too");
+  await stillWin();
+  await h.shot("4-by-hand");
   h.expect((await tid("bar-number").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Длины будут примерные (≈): проверьте одну стену на месте", "a line by hand: its own window, as before");
   await enter("40");
   await waitFor(async () => (await row())?.underlay?.scale?.lengthIn === 480, "the scale is by the wall");

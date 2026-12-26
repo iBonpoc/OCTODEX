@@ -37,7 +37,7 @@ exports.run = async (h) => {
   await follow("showcase-help-setting", "/company");
   await h.go("/settings/design-system/windows");
   await tid("showcase-help").waitFor({ timeout: 8000 });
-  await follow("showcase-help-object", "/suppliers");
+  await follow("showcase-help-object", "/purchase-orders");
 
   // Gutters (#4331): no parts' «?» on the overview; «Назначить цены» — to the price list of the module
   await h.go("/company/modules/gutters");

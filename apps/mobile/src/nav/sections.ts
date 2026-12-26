@@ -20,7 +20,6 @@ export type SectionId =
   | "estimates"
   | "invoices"
   | "catalog"
-  | "suppliers"
   | "purchase-orders"
   | "payments"
   | "reports"
@@ -74,10 +73,9 @@ export const SECTIONS: readonly Section[] = [
   { id: "estimates", label: "nav.estimates", icon: "estimate", group: "docs" },
   { id: "invoices", label: "nav.invoices", icon: "invoice", group: "docs", roles: OFFICE },
   { id: "catalog", label: "nav.catalog", icon: "catalog", group: "docs" },
-  // spec 36: owner, admin, office — the account number is not for the tech or sales
-  { id: "suppliers", label: "nav.suppliers", icon: "truck", group: "docs", roles: PLANNERS },
-  // spec 37: owner, admin, office; the tech sees the orders of his jobs on the job
-  { id: "purchase-orders", label: "nav.purchaseOrders", icon: "box", group: "docs", roles: PLANNERS },
+  // «Закупки» (spec 87 §3): the orders and the suppliers on one screen. Owner, admin, office (spec 36, 37: the account number is
+  // not for the tech or sales); the tech sees the orders of his jobs on the job
+  { id: "purchase-orders", label: "more.buy.row", icon: "truck", group: "docs", roles: PLANNERS },
   // owner, admin, office (13 §4): not the technician, not sales
   { id: "payments", label: "mny.payments.title", icon: "dollar", group: "money", roles: PLANNERS },
   { id: "reports", label: "rpt.title", icon: "chart", group: "money", roles: PLANNERS },
@@ -173,6 +171,8 @@ export function sectionOfRoute(route: string): SectionId | undefined {
   if (route === "invoice") return "invoices";
   // the calls are a view of «Сообщения» (docs/specs/87 §3)
   if (route === "calls") return "messages";
+  // the suppliers are a view of «Закупки» (docs/specs/87 §3)
+  if (route === "suppliers") return "purchase-orders";
   return SECTIONS.some((s) => s.id === route) ? (route as SectionId) : undefined;
 }
 

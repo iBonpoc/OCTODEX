@@ -442,6 +442,21 @@ export function Toggle({ on, onChange, label, disabled, part }: { on: boolean; o
   );
 }
 
+/**
+ * The switch between the views of one screen («Переписка · Звонки», «Заказы · Поставщики»; DS §9 А1) — for `Screen views`, right
+ * under the title. Not a filter: it changes what the screen is about, a filter narrows one list (that is FilterBar). Two or three
+ * views; across the phone (the founder's picture, #5230), by its words from 820.
+ */
+export function ViewSwitch<K extends string>({ items, value, onChange, testID }: {
+  items: [{ key: K; label: string }, { key: K; label: string }] | [{ key: K; label: string }, { key: K; label: string }, { key: K; label: string }];
+  value: K;
+  onChange: (k: K) => void;
+  testID: string;
+}) {
+  const { wide } = useDevice();
+  return <Segmented full={!wide} items={items} value={value} onChange={onChange} testID={testID} />;
+}
+
 /* ---------- Segmented: "liquid" fill stretches to the new item (160ms) then settles with a spring (420ms) ---------- */
 export function Segmented<K extends string>({
   items,

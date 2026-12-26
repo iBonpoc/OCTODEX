@@ -10,7 +10,7 @@ exports.run = async (h) => {
     { path: "/lead/zzz-no-such-lead", id: "lead-not-found", re: /Лид не найден/, back: /\/leads/ },
     { path: "/estimate/zzz-no-such-estimate", id: "estimate-not-found", re: /Смета не найдена/, back: /\/estimates/ },
     { path: "/purchase-order/zzz-no-such-order", id: "po-not-found", re: /Заказ не найден/, back: /\/purchase-orders/ },
-    { path: "/suppliers/zzz-no-such-supplier", id: "sup-not-found", re: /Поставщик не найден/, back: /\/suppliers/ },
+    { path: "/suppliers/zzz-no-such-supplier", id: "sup-not-found", re: /Поставщик не найден/, back: /\/purchase-orders/ },
     { path: "/legal/zzz-no-such-doc", id: "legal-not-found", re: /Такого документа нет/, back: null },
   ];
   for (const c of cases) {
