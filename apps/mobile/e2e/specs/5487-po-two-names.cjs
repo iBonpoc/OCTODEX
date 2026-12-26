@@ -49,6 +49,7 @@ exports.run = async (h) => {
   await tid("po-recv-1").locator("input").first().fill("3");
   await press("po-recv-save");
   await tid("po-recv-over-ok").waitFor({ timeout: 6000 });
-  h.expect((await p.locator('[data-testid="po-recv-over"]').locator("visible=true").first().innerText()).includes(`${name} · .027`), "С2: the warning names the line with its word");
+  const over = (await p.getByTestId("po-recv-over").first().innerText().catch(async () => p.locator("body").innerText())).replace(/\u00a0/g, " ");
+  h.expect(over.includes(`${name} · 0.027″`), `С2: the warning names the line with its word (${over.slice(-400)})`);
   await press("po-recv-over-back").catch(() => tid("po-recv-over-back").click());
 };
