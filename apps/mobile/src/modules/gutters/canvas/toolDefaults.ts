@@ -79,7 +79,7 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
     const own = [...(size ? ["size"] : []), ...(color ? ["color"] : [])].join(" ");
     if (own) next.ds.chosen = own; else delete next.ds.chosen;
   }
-  const { outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, ...ds } = next.ds;
+  const { along: _al2, outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, ...ds } = next.ds;
   return { ...next, ds: ds as DsAttrs };
 }
 

@@ -1,5 +1,5 @@
 /**
- * «Чертёж по фото» — the math of the underlay (docs/specs/83-gutters-plan-photo-scale.md §5.1, #3557, 83-1). Pure.
+ * «Обвести по фото» — the math of the underlay (docs/specs/83-gutters-plan-photo-scale.md §5.1, #3557, 83-1). Pure.
  *  1. The sheet straightened (§3 №2): its four corners in the photo → a rectangle — a homography (a projective map, 8 unknowns,
  *     solved exactly from 4 point pairs).
  *  2. The rectangle's proportion is the PAPER's (§3 №6): one photo cannot tell how wide the sheet really is against how tall (the

@@ -14,7 +14,7 @@ import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
 import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
@@ -178,6 +178,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   });
   const drawH = acc - m;
   // the title block grows with its rows (company, address, how measured, date) — stampH is its least
+  const byPhoto = d.runs.some((r) => r.byPhoto);
   const stampRows = [stamp.company, stamp.address, true, stamp.date].filter(Boolean).length;
   const stampH = Math.max(DP.stampH, DP.font * 1.5 * stampRows + DP.font);
   const H = m + drawH + stampH + m;
@@ -237,7 +238,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
 
   /** a gutter's length as the sheet says it: with the storey when there are several (the crew needs it) */
   const lenText = (g: (typeof geo)[number]) => {
-    const len = fmtLen(runLengthIn(g.r), fmt);
+    const len = `${g.r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(g.r), fmt)}`; // #3557: read off a photo — never shown to a client as exact
     return many ? `${len} · ${t("mod.gutters.story", { n: storyOf(g.r.attrs.story) })}` : len;
   };
   // dimension lines outside the house: extension lines, slash ticks, the length over the line
@@ -502,7 +503,11 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     text(m, y, r.s, r.fs, "start");
     y += r.fs * 1.5;
   }
-  if (stamp.date) text(m, y, stamp.date, DP.fontSm, "start");
+  if (stamp.date) {
+    text(m, y, stamp.date, DP.fontSm, "start");
+    y += DP.fontSm * 1.5;
+  }
+  if (byPhoto) text(m, y, t("mod.gutters.pdf.byPhoto"), DP.fontSm, "start");
 
   return { w: W, h: Math.round(H), items };
 }

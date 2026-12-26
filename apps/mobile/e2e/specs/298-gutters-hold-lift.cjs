@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
-  const ay = b.y + b.height * 0.3, by = b.y + b.height * 0.6;
+  const ay = b.y + b.height * 0.24, by = b.y + b.height * 0.6;
   await stroke([b.x + b.width * 0.1, ay], [b.x + b.width * 0.4, ay]); // A
   await stroke([b.x + b.width * 0.1, by], [b.x + b.width * 0.4, by]); // B — now B is the picked one
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 2, KEY, { timeout: 8000 });

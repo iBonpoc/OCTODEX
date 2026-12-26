@@ -11,7 +11,7 @@
  *   photo.remove      {id}  deleted_at of that files row; no key
  *   photo.retry       {id, uri} «Повторить» on a photo the cloud refused (#1441): its file sent again, as the core's photo.retry;
  *                           an older build without this kind never queued one (only this build offers «Повторить»)
- *   measurement.underlay {id, underlay|null} «Чертёж по фото» (#3557, spec 83 §8 №1): the underlay column only, coalesceKey
+ *   measurement.underlay {id, underlay|null} «Обвести по фото» (#3557, spec 83 §8 №1): the underlay column only, coalesceKey
  *                           `underlay:<id>`; after photo.add — the server's trigger wants the photo's row; its refusal does not take
  *                           the measurement's save with it. measurement.save never carries the underlay (old phones keep it, T492)
  *   measurement.newDefaults {id, newDefaults|null} «Для новых …» of the drawing (#4996): the new_defaults column only, coalesceKey
@@ -33,6 +33,7 @@ import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { KEY } from "./deletedLines";
 import { liveUri } from "@/features/photoUri";
+import { rowsNow } from "./canvas/readDrawing";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
 import { hasAny, newDefaultsFit, newDefaultsFromJson, storedDefaults, type NewDefaults } from "./canvas/toolDefaults";
 
@@ -122,7 +123,10 @@ export function latestFor(g: GutterData, by: { leadId?: string; propertyId?: str
   const of = g.measurements.filter((m) =>
     by.leadId ? m.leadId === by.leadId : (!!by.propertyId && m.propertyId === by.propertyId) || (!!m.leadId && !!by.leadIds?.includes(m.leadId)),
   );
-  return of.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
+  of.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  // #3557: a picture nothing is traced on yet does not hide a drawing there is something to see in
+  const drawn = (m: MeasurementRow) => g.elements.some((e) => e.measurementId === m.id && e.kind === "run");
+  return !of[0]?.underlay || drawn(of[0]) ? of[0] : of.find(drawn) ?? of[0];
 }
 
 /** the module's two doors of a measurement: the canvas (a new one is drawn there) and its card («Просмотр замера») */
@@ -350,7 +354,8 @@ export function copyRows(m: MeasurementRow, elements: readonly ElementRow[], new
 export function duplicateMeasurement(store: ModuleStore, ref: string, newId: () => string, now = () => new Date().toISOString()): { id: string; undo: GuardedUndo } | null {
   const v = measurementOf(gutterData(store.db), ref);
   if (!v) return null;
-  const c = copyRows(v.m, v.elements, newId);
+  // #3557: the copy has no photo to follow — it takes the lines where the ruler of now has them
+  const c = copyRows(v.m, rowsNow(v.m, v.elements), newId);
   const at = now();
   const undos: GuardedUndo[] = [];
   const put = (u: unknown) => {
@@ -476,6 +481,8 @@ export function addPhoto(store: ModuleStore, x: { id: string; measurementId: str
   });
 }
 
+/** a plain refusal of a photo still on this phone: «Повторить» may help */
+export const retryable = (f: FileItem): boolean => { const uri = liveUri(f.uri); return !!uri && canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) }); };
 /**
  * #1441 «Повторить» on a measurement's photo the cloud refused: the mark goes at once (it is being sent), the file goes again
  * through the queue; a second refusal puts the mark back with its reason (the store's `markPhoto` on the op's answer). Only a
@@ -485,7 +492,7 @@ export function retryPhoto(store: ModuleStore, id: string) {
   const f = (store.db.files ?? []).find((x) => x.id === id);
   // the same rule as a visit's photo (`canRetry`), on the file this page can still read (a dead `blob:` of another page — nothing to send)
   const uri = liveUri(f?.uri);
-  if (!f || !uri || !canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) })) return null;
+  if (!f || !uri || !retryable(f)) return null;
   return asUndo(store.moduleOp(KEY, { kind: K.pRetry, payload: { id, uri }, apply: (d) => markPhoto(d, id, null, "") }));
 }
 
@@ -494,7 +501,7 @@ export function removePhoto(store: ModuleStore, id: string) {
   return asUndo(store.moduleOp(KEY, { kind: K.pRemove, payload: { id }, apply: (d) => ({ ...d, files: (d.files ?? []).filter((y) => y.id !== id) }) }));
 }
 
-/* ---------- «Чертёж по фото» (#3557, spec 83 §8) ---------- */
+/* ---------- «Обвести по фото» (#3557, spec 83 §8) ---------- */
 /** «по чертежу — проверьте на месте» (§5.1 п.5, §8 №6): drawn over a plan and not checked with a tape — worked out, no new value */
 export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.underlay && m.accuracy !== "tape";
 
@@ -512,14 +519,17 @@ export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null)
   return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
 }
 /** «Убрать план» (§8 №2, review of #4709 №3): the underlay AND its photo go together, and one «Вернуть» puts both back (a plan taken off
- *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null */
-export function removePlan(store: ModuleStore, ref: string): GuardedUndo | null {
+ *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null. `whole` — the empty measurement
+ *  the photo made goes with it: only `takePhotoOff` (draw/planBegin.ts) says so, never this phone's empty copy alone (review of #5363 №1) */
+export function removePlan(store: ModuleStore, ref: string, whole = false): GuardedUndo | null {
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   const photoId = m?.underlay?.photoId;
   if (!m || !photoId) return null;
   const a = setUnderlay(store, ref, null) as GuardedUndo | null; // null is never too big
   const b = (store.db.files ?? []).some((f) => f.id === photoId) ? removePhoto(store, photoId) : null;
-  return a || b ? undoAll(store, [a, b]) : null;
+  const bare = whole && !gutterData(store.db).elements.some((e) => e.measurementId === ref) && !(store.db.files ?? []).some((f) => f.measurementId === ref && f.id !== photoId);
+  const c = bare ? removeMeasurement(store, ref) : null;
+  return a || b ? undoAll(store, [a, b, c]) : null;
 }
 /** the underlay of the row as it is (absent — nothing) */
 const putUnderlay = (id: string, u: Underlay | null) => (g: GutterData): GutterData => {

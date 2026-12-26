@@ -6,7 +6,7 @@
  */
 import { joinAddress } from "@/features/addressLine";
 import type { DB, Estimate } from "@/data/types";
-import { fromElements } from "./canvas/model";
+import { drawnNow } from "./canvas/readDrawing";
 import type { MeasurementRow } from "./canvas/model";
 import { gutterData } from "./data";
 import { GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
@@ -77,7 +77,7 @@ export function measurementList(db: ListDB): MeasurementItem[] {
   const g = gutterData(db);
   return g.measurements
     .map((m): MeasurementItem => {
-      const d = fromElements(g.elements.filter((e) => e.measurementId === m.id));
+      const d = drawnNow(m, g.elements.filter((e) => e.measurementId === m.id));
       const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
       const prop = m.propertyId ? db.properties.find((p) => p.id === m.propertyId) : undefined;
       const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;

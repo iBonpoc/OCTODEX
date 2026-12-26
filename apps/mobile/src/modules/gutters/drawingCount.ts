@@ -4,7 +4,6 @@
  * rules `over`). Pure: the estimate and the supplier's order read it.
  */
 import { computeGutterParts } from "@octo/estimating-engine";
-import { fromElements, type ElementRow } from "./canvas/model";
 import { dsOpen, runOpen } from "./canvas/undecided";
 import { linesFromParts, type DrawingCount } from "./estimate";
 import { toMeasurement, type Drawing } from "./geometry";
@@ -34,4 +33,3 @@ export function countOfDrawing(d: Drawing, settings: unknown, over: Parameters<t
     },
   };
 }
-export const drawingCount = (elements: readonly ElementRow[], settings: unknown, over?: Parameters<typeof computeGutterParts>[1]): DrawingCount => countOfDrawing(fromElements(elements), settings, over);

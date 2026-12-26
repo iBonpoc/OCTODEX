@@ -27,7 +27,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
-  const y = b.y + b.height * 0.3;
+  const y = b.y + b.height * 0.24;
   await stroke([b.x + b.width * 0.15, y], [b.x + b.width * 0.45, y]);
   await tid("quick-length").waitFor({ timeout: 5000 });
   // the window is open: the hint does not stand under it

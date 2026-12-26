@@ -7,7 +7,7 @@
 import type { P } from "../../geometry";
 import { dimAligned, dimAngle, dir, left, norm, turn } from "./dim";
 import { BAND_Y, L, R, T, bubble, sheetFrame } from "./frame";
-import { SW, lenText, type ShopCtx } from "./job";
+import { SW, lenText, segLen, type ShopCtx } from "./job";
 import { lowerBand } from "./lower";
 import type { ShopChain, ShopModel, ShopSeg } from "./model";
 import { LW, TH, V, ngon, textW, type Part, type Pt, type Sheet } from "./sheet";
@@ -99,7 +99,7 @@ export function planSheet(x: ShopCtx, m: ShopModel, story: number, no: { sheet: 
   }
   // ---- dimensions, on the outside of the run
   for (const g of geo) g.chain.segs.forEach((sg, i) => {
-    s.place(`dim ${sg.tag}`, [DIM_OFF, DIM_OFF + 0.32, DIM_OFF + 0.64].map((off) => (p: Part) => dimAligned(p, g.back[i]!, g.back[i + 1]!, g.fn[i]!, off, lenText(sg.lengthIn, fmt))));
+    s.place(`dim ${sg.tag}`, [DIM_OFF, DIM_OFF + 0.32, DIM_OFF + 0.64].map((off) => (p: Part) => dimAligned(p, g.back[i]!, g.back[i + 1]!, g.fn[i]!, off, segLen(sg, fmt))));
   });
   // ---- an angle at every corner
   for (const g of geo) g.chain.segs.forEach((sg, i) => {

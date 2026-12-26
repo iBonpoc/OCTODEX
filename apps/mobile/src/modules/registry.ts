@@ -175,6 +175,8 @@ export interface ModuleNote {
   action?: ModuleAction;
   /** #537: the way out done in place, one press (e.g. «Обновить цены»): no screen to go to. Instead of `action` when both are set */
   run?: ModuleNoteRun;
+  /** #3557: said only in «Отправить», one line with its way out over the ways to send — it never holds the send (the rest wait for «Всё равно») */
+  soft?: true;
 }
 /** #537: a module's note's button that changes what the module owns right where the note stands; the core says what came of it —
  *  `saidKey` in a toast with «Вернуть» (DS §15.2, rule 5), or `refusedKey` (nothing written) */
@@ -505,10 +507,13 @@ export function moduleTabs(company: Pick<Company, "modules"> | null | undefined,
     .flatMap((d) => (d.places?.tab?.({ role }, undefined) ?? []).map((a) => ({ ...a, module: d.key, tabId: `module-${d.key}-${a.id}` })));
 }
 
+const allNotes = (db: import("@/data/types").DB, e: import("@/data/types").Estimate, now: number): (ModuleNote & { module: string })[] =>
+  e.status !== "draft" && e.status !== "sent" ? [] : activeModules(db.company, now).flatMap((d) => (d.estimateNotes?.(e, db, db.moduleData?.[d.key]) ?? []).map((n) => ({ ...n, module: d.key })));
+/** the soft words (`ModuleNote.soft`): said in the send sheet, hold nothing */
+export const softNotes = (db: import("@/data/types").DB, e: import("@/data/types").Estimate, now = Date.now()) => allNotes(db, e, now).filter((n) => n.soft);
 /** the usable modules' words on an estimate; only an open one (draft / sent) — a signed one is a copy, more is a change order */
 export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/types").Estimate, now = Date.now()): (ModuleNote & { module: string })[] {
-  if (e.status !== "draft" && e.status !== "sent") return [];
-  return activeModules(db.company, now).flatMap((d) => (d.estimateNotes?.(e, db, db.moduleData?.[d.key]) ?? []).map((n) => ({ ...n, module: d.key })));
+  return allNotes(db, e, now).filter((n) => !n.soft);
 }
 
 /** #2227: the word of a variant property from the modules that know it, else the property's own name */
