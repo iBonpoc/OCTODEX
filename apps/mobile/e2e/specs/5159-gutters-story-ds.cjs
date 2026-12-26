@@ -1,7 +1,7 @@
 /**
- * e2e 5159 — downspouts by the storey and one rule of 40 ft (#5149, audit 23.12). Every view. The drawing is put in before the app loads:
+ * e2e 5159 — downspouts by the storey and one rule of 50 ft (#5149, audit 23.12; 40 ft before #5445). Every view. The drawing is put in before the app loads:
  * two storeys over one wall of 36′ (storey 1 has its downspout, storey 2 none) and a line of 60′ with both downspouts at one end.
- * - С4 (spec 33-gutters-ds-auto §7а): «Воде далеко до слива: 55′ (норма 40′), возможен перелив», its button-word «Оставить так»; a press → «Передвинуть downspout» → the finding is
+ * - С4 (spec 33-gutters-ds-auto §7а): «Воде далеко до слива: 55′ (норма 50′), возможен перелив», its button-word «Оставить так»; a press → «Передвинуть downspout» → the finding is
  *   gone, still two downspouts, «Вернуть» on the toast;
  * - С1: storey 2: «Нет downspout» → «Поставить downspout» → it stands on storey 2's gutter, storey 1's is untouched.
  */
@@ -57,7 +57,7 @@ exports.run = async (h) => {
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await fix(`far_ds:${FAR}:5`, "Воде далеко до слива: 55′ (норма 40′), возможен перелив", "Передвинуть downspout", "far");
+  await fix(`far_ds:${FAR}:5`, "Воде далеко до слива: 55′ (норма 50′), возможен перелив", "Передвинуть downspout", "far");
   await until(FAR, "36,684").catch(async () => h.expect(false, `one moved to the other end (${await p.evaluate(on, [KEY, FAR])})`));
   h.expect(/Downspout передвинут/.test(await tid("toast-text").first().innerText()), "the toast says it");
   await h.shot("far-moved");
