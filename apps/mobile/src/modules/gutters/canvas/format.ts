@@ -61,3 +61,6 @@ export function fmtLen(inches: number, unit: LenFormat = "ftin"): string {
   return ftIn(inches);
 }
 
+
+/** before a length that is read off a photo, not measured (#3557): «≈ 24′ 3″» */
+export const ABOUT = "≈\u00a0";

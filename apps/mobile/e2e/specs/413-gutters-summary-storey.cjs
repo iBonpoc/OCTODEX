@@ -35,7 +35,7 @@ exports.run = async (h) => {
     await skipLength(p);
     await sheetGone(p);
   };
-  const y1 = b.y + b.height * 0.3, y2 = b.y + b.height * 0.5;
+  const y1 = b.y + b.height * 0.24, y2 = b.y + b.height * 0.5;
 
   // one storey: no «эт»
   await stroke(y1);

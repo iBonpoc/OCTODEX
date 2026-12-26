@@ -33,9 +33,9 @@ import { DocSheet } from "@/features/DocPagesView";
 import { gutterDocLang } from "../docLang";
 import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
+import { drawnNow } from "../canvas/readDrawing";
 import { anyOpen, countable, openOf } from "../canvas/undecided";
 import { openList, recountedText } from "../openText";
-import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
 import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, ofMeasurement, otherEstimates } from "../estimateLink";
@@ -124,7 +124,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const found = mid ? measurementOf(g, mid) : null;
   const m = found?.m ?? null;
   const elements = found?.elements;
-  const drawing = useMemo(() => fromElements(elements ?? []), [elements]);
+  const drawing = useMemo(() => drawnNow(m, elements ?? []), [m, elements]);
   const settings = store.db.company?.modules?.gutters?.settings;
   // #1092: the company's format of lengths — the sheet, the lists, the parts and the PDFs follow it
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
@@ -678,12 +678,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
             whole, to look at only: no gestures, nothing to tap. #4925 (review): above «Что на доме» — the drawing first, then what is on it (DS §8.14) */}
         {drawing.runs.length ? (
-          <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
-            {/* the sheet is built for the width it gets (measured once open) */}
-            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
-            </View>
-          </Collapsible>
+          <View style={{ gap: space[1] }}>
+            <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
+              {/* the sheet is built for the width it gets (measured once open) */}
+              <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+                {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
+              </View>
+            </Collapsible>
+            {/* #3557: a length read off a photo is not a measured one — said at the drawing; gone once every one is entered by hand */}
+            {drawing.runs.some((r) => r.byPhoto) ? <View testID="view-by-photo"><T v="caption" tone="mut">{t("mod.gutters.plan.ruler.about")}</T></View> : null}
+          </View>
         ) : null}
 
         {/* #4331 (founder 13.12, #4308: «Подробно — не понимаю», «по лицевой / по стене не нужны»): what is on the house — a few rows,

@@ -15,9 +15,10 @@ import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
+import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { countable } from "./canvas/undecided";
-import { fromElements, type ElementRow } from "./canvas/model";
-import { toMeasurement } from "./geometry";
+import { toMeasurement, type DrawnRun } from "./geometry";
+import { aboutOf } from "./photoParts";
 import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
@@ -31,15 +32,16 @@ type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measurementId}`;
 
 /** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price */
-export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): DocAttachPage | undefined {
+export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** the gutters drawn: read off a photo — «≈» at their feet and one line (#3557) */ runs: readonly DrawnRun[] = []): DocAttachPage | undefined {
   // materials only: the work (install, haul) is the estimate's lines, never a part that goes on the house
-  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt)
+  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt, aboutOf(runs))
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.buy) }))
     .filter((g) => g.rows.length);
   if (!groups.length) return undefined;
   return {
     id,
     title: t("mod.gutters.docAppx.title"),
+    ...(runs.some((r) => r.byPhoto) ? { note: t("mod.gutters.pdf.byPhoto") } : {}),
     w: 1,
     h: 1,
     items: [],
@@ -57,8 +59,7 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   if (!readUse(settings).appendixInvoice) return [];
   const ids = jobMeasurements(db, x.job);
   if (!ids.length) return [];
-  const all = (data as { elements?: unknown } | undefined)?.elements;
-  const els = (Array.isArray(all) ? all : []) as ElementRow[];
+  const g = rowsIn(data);
   const method = readRules(settings).corner;
   // #5149: counted by the norms of the version that wrote the estimate's lines — the invoice's list stays what the client signed
   const est = db.estimates.find((e) => e.id === x.job.estimateId);
@@ -66,9 +67,9 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   // the same length format as in the estimate's page (ViewScreen)
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   return ids.flatMap((id) => {
-    const d = fromElements(els.filter((e) => e.measurementId === id));
+    const d = drawingOf(g, id);
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt, d.runs);
     return page ? [page] : [];
   });
 }

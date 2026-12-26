@@ -14,7 +14,8 @@ import type { DictKey } from "@/i18n";
 import { docPageLabel, type DocOpts } from "@/features/docPdf";
 import { esc, mapLink, sheetPage } from "@/features/docSheet";
 import type { PortalData } from "@/cloud/portal";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import { aboutOf } from "../photoParts";
+import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import type { Drawing } from "../geometry";
 import { gutterWord } from "../openText";
 import { blueprint } from "./blueprint";
@@ -63,17 +64,20 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
   // «эт N» only when the drawing has more than one storey (#1275, #1766)
   const story = spec.manyStories;
   const gutterOf = (r: MeasureSpec["runs"][number]) => esc(gutterWord(t, r.size, word(t, `mod.gutters.pr.prof.${r.profile}`, r.profile)));
+  // #3557: a length read off a photo is never written as exact — «≈» at it, one line under the table in this document's language
+  const near = new Set(spec.runs.filter((r) => r.byPhoto).map((r) => r.n));
+  const lenOf = (n: number, inches: number) => `${near.has(n) ? ABOUT : ""}${len(inches)}`;
   const runs = spec.runs
     .map(
       (r) =>
-        `<tr><td>${r.n}</td>${crew ? `<td class="r">${esc(len(r.backIn))}</td><td class="r"><b>${esc(len(r.frontIn))}</b></td>` : `<td class="r">${esc(len(r.backIn))}</td>`}${story ? `<td>${esc(t("mod.gutters.story", { n: r.story }))}</td>` : ""}<td>${esc(gutterOf(r))}</td><td>${esc(r.color ? word(t, `mod.gutters.attr.c.${r.color}`, r.color) : "")}</td></tr>`,
+        `<tr><td>${r.n}</td>${crew ? `<td class="r">${esc(lenOf(r.n, r.backIn))}</td><td class="r"><b>${esc(lenOf(r.n, r.frontIn))}</b></td>` : `<td class="r">${esc(lenOf(r.n, r.backIn))}</td>`}${story ? `<td>${esc(t("mod.gutters.story", { n: r.story }))}</td>` : ""}<td>${esc(gutterOf(r))}</td><td>${esc(r.color ? word(t, `mod.gutters.attr.c.${r.color}`, r.color) : "")}</td></tr>`,
     )
     .join("");
-  const runsTable = `<h2>${esc(t("mod.gutters.view.runs"))}</h2><table><tr>${th("mod.gutters.pdf.n")}${crew ? th("mod.gutters.pdf.wall", "r") + th("mod.gutters.pdf.face", "r") : th("mod.gutters.pdf.len", "r")}${story ? th("mod.gutters.pdf.story") : ""}${th("mod.gutters.pdf.gutter")}${th("mod.gutters.pdf.color")}</tr>${runs}</table>`;
+  const runsTable = `<h2>${esc(t("mod.gutters.view.runs"))}</h2><table><tr>${th("mod.gutters.pdf.n")}${crew ? th("mod.gutters.pdf.wall", "r") + th("mod.gutters.pdf.face", "r") : th("mod.gutters.pdf.len", "r")}${story ? th("mod.gutters.pdf.story") : ""}${th("mod.gutters.pdf.gutter")}${th("mod.gutters.pdf.color")}</tr>${runs}</table>${near.size ? `<p>${esc(t("mod.gutters.pdf.byPhoto"))}</p>` : ""}`;
   const kindWord = (k: string) => t(k === "in" ? "mod.gutters.draw.cornerIn" : k === "out" ? "mod.gutters.draw.cornerOut" : "mod.gutters.draw.cornerBay");
   const corners = crew && spec.corners.length
     ? `<h2>${esc(t("mod.gutters.view.corners"))}</h2>${spec.corners
-        .map((c) => `<p><b>${esc(t("mod.gutters.view.cornerTitle", { k: kindWord(c.kind), deg: c.angleDeg }))}</b><br>${c.runs.map((r) => esc(t("mod.gutters.view.cornerRun", { n: r.n, back: len(r.backIn), front: len(r.frontIn) }))).join("<br>")}</p>`)
+        .map((c) => `<p><b>${esc(t("mod.gutters.view.cornerTitle", { k: kindWord(c.kind), deg: c.angleDeg }))}</b><br>${c.runs.map((r) => esc(t("mod.gutters.view.cornerRun", { n: r.n, back: lenOf(r.n, r.backIn), front: lenOf(r.n, r.frontIn) }))).join("<br>")}</p>`)
         .join("")}`
     : "";
   const ds = spec.ds.length
@@ -97,7 +101,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         .join("")}</table>`
     : "";
   const partsTable = crew && spec.parts.length
-    ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt)
+    ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt, aboutOf(x.drawing.runs))
         .map(
           // three groups (#1766, DS §8.14): the group's common properties once, then a row per part
           (g) =>

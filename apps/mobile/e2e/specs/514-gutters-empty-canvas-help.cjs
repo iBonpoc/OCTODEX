@@ -88,12 +88,18 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-empty-help"]'), null, { timeout: 5000 })
     .catch(() => h.expect(false, "after the first line the card is gone"));
 
-  // «?» stands a whole step off the name button: the two touch zones (44) never overlap (rule 3; second design review)
-  const name = (await tid("draw-to-lead").count()) ? await tid("draw-to-lead").boundingBox() : null;
-  const q = await tid("draw-help").boundingBox();
-  if (name && q) h.expect(q.x - (name.x + name.width) >= 12, `«?» is ≥ 12 px off «Привязать» (${Math.round(q.x - (name.x + name.width))})`);
-  // «?» shows the same steps
-  await tid("draw-help").click();
+  // «?» shows the same steps. From 820 it stands a whole step off the name button: the two touch zones (44) never overlap (rule 3;
+  // second design review); on a phone the header is for the client's name — it is the row «Как рисовать» of «⋯» (#3557)
+  if (h.layout.width >= 820) {
+    const name = (await tid("draw-to-lead").count()) ? await tid("draw-to-lead").boundingBox() : null;
+    const q = await tid("draw-help").boundingBox();
+    if (name && q) h.expect(q.x - (name.x + name.width) >= 12, `«?» is ≥ 12 px off «Привязать» (${Math.round(q.x - (name.x + name.width))})`);
+    await tid("draw-help").click();
+  } else {
+    h.expect((await tid("draw-help").count()) === 0, "a phone: no «?» beside the name");
+    await tid("draw-who").getByRole("button").click();
+    await tid("draw-who-help").click();
+  }
   const sheet = p.locator('[aria-modal="true"]').last();
   await sheet.waitFor({ timeout: 5000 });
   const said = await sheet.innerText();

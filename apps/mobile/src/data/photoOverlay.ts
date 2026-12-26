@@ -2,7 +2,7 @@
  * #4982 (G-13 for photos, К1): a read from the server must not hide a photo of mine whose add or removal still waits in the
  * queue (a «stuck» op does not hold the read, docs/specs/23 §3). `keepPhotoLocal` keeps only what the phone knows of the photos
  * the read HAS (its file, why it was refused); a photo the server has not got yet was lost — a visit's photo (photo.add), a
- * client's (file.add), a module's (module.op photo.add: «Чертёж по фото», #812 laid its underlay over a photo that was gone).
+ * client's (file.add), a module's (module.op photo.add: «Обвести по фото», #812 laid its underlay over a photo that was gone).
  * For these ids the phone's copy is the truth (nobody else edits a photo while its add waits): the last op of mine about the id
  * in the queue's order decides — an add brings the phone's row back where the read lacks it (a visit's photo into its visit,
  * when the read has the visit), a removal takes it out of the read. What goes to the server does not change. «The phone is right»
