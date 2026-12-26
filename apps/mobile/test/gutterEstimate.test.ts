@@ -74,27 +74,25 @@ describe("строки сметы из замера", () => {
     expect(lines.every((l) => l.unitPriceCents === 0 && ours(l).noPrice)).toBe(true);
     expect(noPriceLines(linesFromParts(parts, list(), name, uid))).toEqual([]);
   });
-  it("футы — 4 знака, как numeric(14,4) базы, половина вверх (230″ = 19.1667 ft); штуки — целые (#817)", () => {
-    expect(billQty(String(230 / 12), "ft")).toBe("19.1667");
-    expect(billQty(String(485 / 12), "ft")).toBe("40.4167"); // 40′ 5″ (it was 40.42 = 40′ 5 1/16″)
-    expect(billQty("19.16665", "ft")).toBe("19.1667");
-    expect(billQty("40", "ft")).toBe("40");
+  it("#5457 (основатель 26.12): футы — целые, вверх; 80 остаётся 80, хвост сложения дробей не фут; штуки — целые", () => {
+    for (const [inches, ft] of [[1000, "84"], [230, "20"], [960, "80"], [961, "81"], [960 + 1 / 16, "81"], [0, "0"], [4, "1"]] as const) expect(billQty(String(inches / 12), "ft"), `${inches}″`).toBe(ft);
+    expect(["80.0001", "79.9999", "80.00001"].map((q) => billQty(q, "ft"))).toEqual(["80", "80", "80"]);
     expect(billQty("3", "ea")).toBe("3");
   });
-  it("#817 (решение основателя 11.11, G-15): длина в смете — как на чертеже, до 1/16″: каждая длина 1″…200′ с шагом 1/16″ возвращается в дюймы с ошибкой < 1/32″", () => {
+  it("смета версии до 18 (#817): 4 знака, половина вверх — длина до 1/16″ возвращается в дюймы с ошибкой < 1/32″", () => {
+    expect([230 / 12, 485 / 12, 19.16665, 40].map((q) => billQty(String(q), "ft", "17"))).toEqual(["19.1667", "40.4167", "19.1667", "40"]);
     for (let s16 = 16; s16 <= 200 * 12 * 16; s16 += 1) {
       const inches = s16 / 16;
-      const back = Number(billQty(String(inches / 12), "ft")) * 12;
-      expect(Math.abs(back - inches), `${inches}″`).toBeLessThan(1 / 32);
+      expect(Math.abs(Number(billQty(String(inches / 12), "ft", "17")) * 12 - inches), `${inches}″`).toBeLessThan(1 / 32);
     }
   });
   it("деньги через движок: сумма = Σ floor(qty × цена + 0.5), в центах, без float", () => {
     const one = (qty: string): PartQty => ({ key: "gutter.x", section: "gutter", qty, unit: "ft", use: "estimate", kind: "material", attrs: { profile: "k" } });
     const item: CatalogItem = { id: "g", kind: "material", name: "Gutter", unit: "ft", priceCents: 1199, attributes: { part: "gutter", profile: "k" } };
     const lines = linesFromParts([one(String(230 / 12))], [item], name, uid);
-    expect(lines[0]!.quantity).toBe("19.1667");
+    expect(lines[0]!.quantity).toBe("20");
     const t = computeCustomOption({ id: "o", name: "Good", lines }, settings);
-    expect(t.total).toBe(22981); // 19.1667 × 1199 = 22980.87 → 22981 (it was 19.17 → 22985, #817)
+    expect(t.total).toBe(23980); // 20 × 1199 (#5457; 19.1667 × 1199 = 22981 before version 18)
     // the whole sample at $12.34: the engine's total, whole cents
     const all = linesFromParts(parts, list(1234), name, uid);
     const tt = computeCustomOption({ id: "o", name: "Good", lines: all }, settings);

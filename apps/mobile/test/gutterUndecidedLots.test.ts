@@ -117,6 +117,20 @@ describe("#5314 the third review's finds — each red before the count was made 
     doc = update(doc, p(60, BROWN));
     expect(g(doc)).toEqual([["brown", "40", 193, true], ["white", "60", 193, false]]);
   });
+  it("#5457: gutters of a broken length (40′ 3″) — each line is whole feet, up, once; whatever the order of the answers, and again", () => {
+    const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40.25, a }, { id: "r2", ft: 40.25, a: b }, { id: "r3", ft: 20.25, a: WHITE }] });
+    const first = edit(update(undefined, p(OPEN, OPEN)), open, { unitPriceCents: 1500 });
+    expect(g(first)).toEqual([["TBD", "81", 1500, false], ["white", "21", 193, false]]); // 80′ 6″, 20′ 3″
+    const end = [["brown", "41", 1500, false], ["white", "21", 193, false], ["white", "41", 1500, false]];
+    for (const step of [p(WHITE, OPEN), p(OPEN, BROWN), p(WHITE, BROWN)]) {
+      const doc = update(update(first, step), p(WHITE, BROWN));
+      expect(g(doc)).toEqual(end);
+      expect(g(update(doc, p(WHITE, BROWN)))).toEqual(end);
+      expect(linesOf(doc).filter(isGutter).every((l) => !handChanges(l as never).qty)).toBe(true);
+    }
+    // the same decisions — one line of the sum: 100′ 9″
+    expect(g(update(update(undefined, p(OPEN, OPEN)), p(WHITE, WHITE)))).toEqual([["white", "101", 193, false]]);
+  });
   it("№2в: two lines answered in one update — each part is «на выбор» as its own line was", () => {
     const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 10, a }, { id: "r2", ft: 30, a: b }] });
     const doc = edit(update(undefined, p(NO_COLOR, OPEN)), (l) => isGutter(l) && !prop(l, "size").includes("TBD"), extra);

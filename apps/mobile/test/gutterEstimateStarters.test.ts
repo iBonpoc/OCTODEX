@@ -155,11 +155,11 @@ describe("#1336 — a starter with no line priced is not added (starterAllUnpric
   });
   it("with the test items made: nothing blocks (null); one found line is enough (the rest are «проверьте цену»)", () => {
     for (const s of starters) expect(starterAllUnpriced(s, { catalog: made(), want })).toBeNull();
-    const onlyLabor = made().filter((it) => it.attributes?.work === "tearoff");
+    const onlyLabor = made().filter((it) => it.attributes?.work === "system_removal");
     expect(starterAllUnpriced(replace, { catalog: onlyLabor, want })).toBeNull();
-    // spec 73 (review PR-A №2): a company's old «Tear-off» item without a storey (before v8) still prices «Замена»
-    const oldTearoff = { ...onlyLabor[0]!, id: "old-tearoff", attributes: { work: "tearoff" } };
-    expect(starterAllUnpriced(replace, { catalog: [oldTearoff], want })).toBeNull();
+    // #5457: the company's old «Tear-off» by the foot never prices the one service of the job
+    const oldTearoff = { ...onlyLabor[0]!, id: "old-tearoff", unit: "ft", attributes: { work: "tearoff" } };
+    expect(starterAllUnpriced(replace, { catalog: [oldTearoff], want })).toBe("none");
   });
   it("several equally fitting items and no other line found: «several» (a different text: sort the price list out), not «none»", () => {
     const a = made().find((it) => it.attributes?.part === "gutter" && it.unit === "ft")!;

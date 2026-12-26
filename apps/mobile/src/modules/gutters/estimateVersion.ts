@@ -9,10 +9,10 @@ import type { DB, Estimate } from "@/data/types";
 import { rulesOfVersion } from "./settings";
 
 const KEY = "gutters";
-type Src = { module?: unknown; measurementId?: unknown; engineVersion?: unknown; at?: unknown; gone?: unknown };
+type Src = { module?: unknown; measurementId?: unknown; engineVersion?: unknown; at?: unknown; gone?: unknown; removal?: unknown };
 const sourcesOf = (e: Pick<Estimate, "doc"> | undefined, measurementId: string, first?: string): Src[] =>
   [...(e?.doc?.options ?? [])].sort((a, b) => Number(b.id === first) - Number(a.id === first)).flatMap((o) => o.lines)
-    .map((l) => l.source as Src | undefined).filter((s): s is Src => s?.module === KEY && s.measurementId === measurementId);
+    .map((l) => l.source as Src | undefined).filter((s): s is Src => s?.module === KEY && (s.measurementId === measurementId || (!!s.removal && Object.hasOwn(s.removal as object, measurementId))));
 
 /** when this measurement's lines were last written in the estimate ("" — not said) */
 export const lastWrite = (e: Pick<Estimate, "doc">, measurementId: string): string =>

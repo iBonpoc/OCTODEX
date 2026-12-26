@@ -38,7 +38,7 @@ import { anyOpen, countable, openOf } from "../canvas/undecided";
 import { openList, quietAutoUpdate, recountedText } from "../openText";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
-import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, ofMeasurement, otherEstimates } from "../estimateLink";
+import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, countsIn, otherEstimates } from "../estimateLink";
 import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
 import { estimateHref } from "./exitStep";
 import { estimateFromDrawing } from "./estimateInput";
@@ -144,7 +144,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const priceBanner = noPriceBanner(store.role, preview?.noPrice ?? 0); // #3459
   const shown = preview ? totalShown(preview) : null; // #4143
   const action = m ? estimateAction(store.db, m, drawing.runs.length > 0) : ({ kind: "none" } as const);
-  const estimates = m ? store.db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, m.id)))) : [];
+  const estimates = m ? store.db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => countsIn(l, m.id)))) : [];
   const [linkOpen, setLinkOpen] = useState(false);
   // the paper menu of «Рабочие чертежи» (#1349): its button's place. Hooks stand above the «not found» return below —
   // a measurement that goes (deleted, a copy undone) must not change their count
