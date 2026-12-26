@@ -473,12 +473,12 @@ export function photosOf(db: Pick<DB, "files"> & Partial<Pick<DB, "moduleData">>
 /** a photo of the measurement (or of its element): on the phone at once, to the server through the queue */
 export function addPhoto(store: ModuleStore, x: { id: string; measurementId: string; elementId?: string | null; uri?: string; at: string }) {
   const f: FileItem = { id: x.id, kind: "photo", measurementId: x.measurementId, ...(x.elementId ? { elementId: x.elementId } : {}), ...(x.uri ? { uri: x.uri } : {}), at: x.at };
-  return store.moduleOp(KEY, {
+  return asUndo(store.moduleOp(KEY, {
     kind: K.pAdd,
     payload: { f: { id: f.id, measurementId: f.measurementId, elementId: f.elementId ?? null, uri: f.uri ?? null, at: f.at } },
     apply: (d) => ({ ...d, files: [...(d.files ?? []).filter((y) => y.id !== f.id), f] }),
     made: [f.id],
-  });
+  }));
 }
 
 /** a plain refusal of a photo still on this phone: «Повторить» may help */

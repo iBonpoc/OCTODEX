@@ -90,16 +90,13 @@ exports.run = async (h) => {
   h.expect((await thumbs()) === 8, "every picked photo is added");
 
   // a checklist item with 20 photos: said at once, nothing opens
-  const visit = await p.evaluate(() => {
-    const k = "octo.db.v5";
-    const s = JSON.parse(localStorage.getItem(k));
-    const v = s.db.visits.find((x) => x.jobId && x.step === "scheduled");
-    const ids = Array.from({ length: 20 }, (_, i) => `e5508-${i}`);
-    Object.assign(v, { step: "working", techId: s.db.me, assigneeIds: [s.db.me], photos: ids.map((id) => ({ id, kind: "during" })), checklist: [{ id: "e5508-item", label: "Photo of the area", done: true, kind: "photo", photoIds: ids }] });
-    localStorage.setItem(k, JSON.stringify(s));
-    localStorage.setItem("octo.role.v1", JSON.stringify("tech"));
-    return v.id;
-  });
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const v = raw.db.visits.find((x) => x.jobId && x.step === "scheduled");
+  const ids = Array.from({ length: 20 }, (_, i) => `e5508-${i}`);
+  Object.assign(v, { step: "working", techId: raw.db.me, assigneeIds: [raw.db.me], photos: ids.map((id) => ({ id, kind: "during" })), checklist: [{ id: "e5508-item", label: "Photo of the area", done: true, kind: "photo", photoIds: ids }] });
+  await h.seed("octo.db.v5", raw);
+  await h.seed("octo.role.v1", "tech");
+  const visit = v.id;
   await h.go(`/visit/${visit}`);
   const add = tid("chk-item-e5508-item").getByRole("button", { name: "Добавить фото" });
   await add.scrollIntoViewIfNeeded();

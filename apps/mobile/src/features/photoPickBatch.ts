@@ -22,7 +22,7 @@ export interface Picked {
  * read does not stop the rest. `add` answers false when it did not keep the photo, or with that photo's «Вернуть»; `step` is
  * told which one is being made.
  */
-export async function addPicked(assets: readonly PickedImage[], max: number, prep: (a: PickedImage) => Promise<PickedPhoto | undefined>, add: (got: PickedPhoto) => unknown, step?: (i: number, n: number) => void): Promise<Picked> {
+export async function addPicked(assets: readonly PickedImage[], max: number, prep: (a: PickedImage) => Promise<PickedPhoto | undefined>, add: (got: PickedPhoto) => GuardedUndo | false | void, step?: (i: number, n: number) => void): Promise<Picked> {
   const take = assets.slice(0, max);
   const out: Picked = { added: 0, unread: 0, over: assets.length - take.length, undos: [] };
   for (const [i, a] of take.entries()) {
@@ -33,7 +33,7 @@ export async function addPicked(assets: readonly PickedImage[], max: number, pre
       if (kept === false) out.unread++;
       else {
         out.added++;
-        if (typeof kept === "function") out.undos.push(kept as GuardedUndo);
+        if (kept) out.undos.push(kept);
       }
     } catch (e) {
       console.warn("[photoPick]", String((e as Error)?.message ?? e).slice(0, 200));

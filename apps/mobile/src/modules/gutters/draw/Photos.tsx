@@ -15,7 +15,7 @@ import { useI18n } from "@/i18n";
 import { T } from "@/ui/primitives";
 import { Card, SectionTitle } from "@/ui/surfaces";
 import { useToast } from "@/ui/overlays";
-import { addPhoto, asUndo, photosOf, removePhoto, retryPhoto } from "../data";
+import { addPhoto, photosOf, removePhoto, retryPhoto } from "../data";
 import { stripPhotoOf } from "../photoStripRule";
 import { madeHere } from "@/features/photoUri";
 
@@ -30,7 +30,7 @@ export function MeasurePhotos({ measurementId, elementId, testID, onRemoved, rea
   const add = (uri?: string) => {
     madeHere(uri);
     // #5473: a batch of photos takes this «Вернуть» into its one toast (a single photo says nothing here, as before)
-    return asUndo(addPhoto(store, { id: Crypto.randomUUID(), measurementId, elementId, uri, at: new Date().toISOString() })) ?? undefined;
+    return addPhoto(store, { id: Crypto.randomUUID(), measurementId, elementId, uri, at: new Date().toISOString() }) ?? undefined;
   };
   // as a visit's photo (#1431): what happens is said — sent again, or queued without the network (rule 6), with «Отменить»
   const retry = (id: string) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addPicked, batchText, pickLimit, PHOTO_PICK_MAX } from "../src/features/photoPickBatch";
 import { photoSource } from "../src/features/photoPickRoute";
+import { NO_UNDO as undo } from "../src/data/undo";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
@@ -22,7 +23,6 @@ describe("addPicked — several photos from the gallery (#5473)", () => {
   it("each goes the one-photo way, in order; one that cannot be read does not stop the rest; every «Вернуть» is kept", async () => {
     const added: string[] = [];
     const steps: string[] = [];
-    const undo = () => true;
     const r = await addPicked(assets, 20, async (a) => {
       if (a.uri === "b") throw new Error("cannot decode");
       return { uri: `${a.uri}.jpg` };
