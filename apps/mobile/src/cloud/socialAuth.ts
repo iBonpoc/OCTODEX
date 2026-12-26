@@ -22,10 +22,23 @@ export const NATIVE_CALLBACK = `gorix://${CALLBACK_PATH}`;
 /** a PR preview of the site (gorix--<id>.expo.app): not in Supabase's return list — Google would land on the main site */
 const PREVIEW_HOST = /^gorix--[a-z0-9-]+\.expo\.app$/i;
 
-/** which buttons the screen shows (С1): Apple only where its native sheet is; Google everywhere but a PR preview */
-export function socialButtons(o: { os: string; appleAvailable: boolean; host?: string | null }): { apple: boolean; google: boolean } {
-  return { apple: o.os === "ios" && o.appleAvailable, google: !(o.os === "web" && PREVIEW_HOST.test(o.host ?? "")) };
+/** which buttons the screen shows (С1): each only where it can work — Apple's native sheet, the system window for Google (`hasGoogleWindow`); the site —
+ *  Google everywhere but a PR preview */
+export function socialButtons(o: { os: string; appleAvailable: boolean; googleWindow: boolean; host?: string | null }): { apple: boolean; google: boolean } {
+  return { apple: o.os === "ios" && o.appleAvailable, google: o.os === "web" ? !PREVIEW_HOST.test(o.host ?? "") : o.googleWindow };
 }
+
+/**
+ * #5455: this phone's build has the system window. An update over the air reaches a build made before expo-web-browser was added (TestFlight of
+ * 25.11), and `require` of a package whose native module is missing CLOSES the app: Metro reports it as fatal, no catch sees it. So ask first.
+ */
+export const hasGoogleWindow = (has: (name: string) => unknown = (name) => (require("expo") as typeof import("expo")).requireOptionalNativeModule(name)): boolean => {
+  try {
+    return !!has("ExpoWebBrowser");
+  } catch {
+    return false;
+  }
+};
 
 type Bytes = (n: number) => Uint8Array;
 type Sha256 = (s: string) => Promise<string>;
@@ -160,6 +173,7 @@ const realGoogle = (): GoogleDeps => ({
     return { url: data?.url ?? undefined, error: error?.message ?? null };
   },
   window: async (url, returnTo) => {
+    if (!hasGoogleWindow()) throw new Error("google: no system window in this build");
     const WebBrowser = require("expo-web-browser") as typeof import("expo-web-browser");
     const r = await WebBrowser.openAuthSessionAsync(url, returnTo);
     return r.type === "success" ? r.url : null;

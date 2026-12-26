@@ -51,10 +51,12 @@ describe("unit:gutterUnderlayLayer — the plan on the screen", () => {
     expect(apply(s.h, boxCorners(CORNERS)[2])).not.toBeNull();
   });
   it("how pale: what the person set, else the theme's default", () => {
-    expect(underlayOpacityOf(0.3, false)).toBe(0.3);
-    expect(underlayOpacityOf(undefined, false)).toBe(drawing.underlayOpacity);
-    expect(underlayOpacityOf(undefined, true)).toBe(drawing.underlayOpacityDark);
-    expect(underlayOpacityOf(7, true)).toBe(drawing.underlayOpacityDark);
+    expect(underlayOpacityOf({ opacity: 0.3 }, false)).toBe(0.3);
+    expect(underlayOpacityOf({ opacity: undefined }, false)).toBe(drawing.underlayOpacity);
+    expect(underlayOpacityOf({ opacity: undefined }, true)).toBe(drawing.underlayOpacityDark);
+    expect(underlayOpacityOf({ opacity: 7 }, true)).toBe(drawing.underlayOpacityDark);
+    expect([false, true].map((dark) => underlayOpacityOf({ shot: true }, dark))).toEqual([drawing.underlayShot, drawing.underlayShotDark]);
+    expect(underlayOpacityOf({ shot: true, opacity: 0.3 }, false)).toBe(0.3);
   });
   it("the plan's sheet on the canvas for the view to take in: its corners, hanging down from `at`; none without a scale", () => {
     const u = { corners: CORNERS, paper: "letter" as const, landscape: false, scale: { a: [1, 1] as Pt, b: [7, 1] as Pt, lengthIn: 240 }, at: [10, 20] as Pt };

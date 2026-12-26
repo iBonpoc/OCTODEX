@@ -7,17 +7,21 @@ import { storyOf } from "../canvas/scene";
 import type { Drawing } from "../geometry";
 import { gutterFeet } from "./summary";
 
-export type LegendRow = { key: "total" | "gutter" | "story" | "remove" | "downspout" | "guard"; ft: number; /** its storey */ story?: number };
+export type LegendRow = { key: "total" | "gutter" | "story" | "remove" | "downspout" | "guard"; ft: number; /** its storey */ story?: number; /** a gutter in it is measured on the photo (#3557): the figure is approximate */ about?: true };
 
 export function legendRows(runs: Drawing["runs"], /** none — no downspout yet */ pipeFt?: number): LegendRow[] {
   const up = runs.filter((r) => runWork(r) !== "remove"), off = runs.filter((r) => runWork(r) === "remove"), guardFt = guardFeet(runs);
+  const about = (rs: Drawing["runs"]) => (rs.some((r) => r.byPhoto) ? { about: true as const } : {});
   const levels = [...new Set(up.map((r) => storyOf(r.attrs.story)))].sort();
-  const storeys = levels.map((n): LegendRow => ({ key: levels.length > 1 ? "story" : "gutter", story: n, ft: gutterFeet({ runs: up.filter((r) => storyOf(r.attrs.story) === n) }) }));
+  const storeys = levels.map((n): LegendRow => {
+    const on = up.filter((r) => storyOf(r.attrs.story) === n);
+    return { key: levels.length > 1 ? "story" : "gutter", story: n, ft: gutterFeet({ runs: on }), ...about(on) };
+  });
   return [
-    ...(storeys.length > 1 ? [{ key: "total" as const, ft: gutterFeet({ runs: up }) }] : []),
+    ...(storeys.length > 1 ? [{ key: "total" as const, ft: gutterFeet({ runs: up }), ...about(up) }] : []),
     ...storeys,
-    ...(off.length ? [{ key: "remove" as const, ft: gutterFeet({ runs: off }) }] : []),
+    ...(off.length ? [{ key: "remove" as const, ft: gutterFeet({ runs: off }), ...about(off) }] : []),
     ...(pipeFt === undefined ? [] : [{ key: "downspout" as const, ft: pipeFt }]),
-    ...(guardFt ? [{ key: "guard" as const, ft: guardFt }] : []),
+    ...(guardFt ? [{ key: "guard" as const, ft: guardFt, ...about(runs.filter((r) => guardFeet([r]) > 0)) }] : []),
   ];
 }

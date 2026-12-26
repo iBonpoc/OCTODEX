@@ -33,7 +33,7 @@ exports.run = async (h) => {
   const b = await p.getByTestId("draw-surface").boundingBox();
 
   // two gutters apart: A along the top, B below it, standing
-  const ay = b.y + b.height * 0.3;
+  const ay = b.y + b.height * 0.24;
   await stroke([b.x + b.width * 0.1, ay], [b.x + b.width * 0.35, ay]);
   await waitRuns(1);
   const bx = b.x + b.width * 0.6, by0 = b.y + b.height * 0.45, by1 = b.y + b.height * 0.7;

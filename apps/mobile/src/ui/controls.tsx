@@ -1116,6 +1116,8 @@ export function TextField({
           key={a.testID ?? a.label}
           onPress={a.onPress}
           disabled={ro || a.disabled}
+          // #5381: «Отправить» with nothing typed stays seen — `mut`, not faded into the field
+          undimmed={!ro && a.strong}
           visibleHeight={sizes.hitMin}
           accessibilityRole="button"
           accessibilityLabel={a.label}
@@ -1132,7 +1134,7 @@ export function TextField({
           }}
           style={{ width: sizes.hitMin, height: sizes.hitMin, alignItems: "center", justifyContent: "center" }}
         >
-          <Icon name={a.icon} s={sizes.iconMd} color={a.disabled ? c.bd : a.strong ? c.ink : c.mut} />
+          <Icon name={a.icon} s={sizes.iconMd} color={a.disabled ? (a.strong ? c.mut : c.bd) : a.strong ? c.ink : c.mut} />
         </Press>
       ))}
     </View>
