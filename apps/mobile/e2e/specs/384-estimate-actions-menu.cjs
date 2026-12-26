@@ -75,15 +75,13 @@ exports.run = async (h) => {
   await tid("estimate-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
 
-  // «Отозвать ссылку»: asks first, then runs with «Отменить»
+  // «Отозвать ссылку»: it has «Вернуть», so it runs at once — no «Это нельзя отменить» (#5432)
   const revoked = async () => (await h.db()).estimates.find((x) => x.id === "e6").linkRevokedAt ?? null;
   h.expect((await revoked()) === null, "the link is live before");
   await tid("est-act-revoke").click();
-  await tid("tpl-confirm-yes").waitFor({ timeout: 3000 });
-  h.expect((await revoked()) === null, "nothing revoked before the confirm");
-  await tid("tpl-confirm-yes").click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-undo"]')].some((e) => e.offsetParent !== null), null, { timeout: 4000 });
   // the store writes a moment later: wait for the saved estimate itself
   await p.waitForFunction(() => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates?.find((x) => x.id === "e6")?.linkRevokedAt, null, { timeout: 4000 });
   await h.shot("revoked");
+  h.expect((await p.getByTestId("tpl-confirm-yes").count()) === 0, "nothing was asked");
 };

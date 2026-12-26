@@ -1,4 +1,6 @@
 /** The lower band of the plan sheet (#1349): the typical gutter section (3" = 1'-0"), the general notes, the legend. */
+import { openInSize } from "../../canvas/undecided";
+import { gutterWord } from "../../openText";
 import { dimAligned } from "./dim";
 import { BAND_Y, R, TBT, bubble, header } from "./frame";
 import { SW, attrWord, hangerStepText, dsSizeText, type ShopCtx, type Tr } from "./job";
@@ -13,7 +15,7 @@ const LEGEND_X = 7.8;
 const uniq = (xs: string[]) => [...new Set(xs)];
 /** the gutters' stock as measured: «K-STYLE 5", .032", ALUMINUM, BLACK»; several kinds — each */
 export const gutterStock = (t: Tr, segs: ShopSeg[]) =>
-  uniq(segs.map(({ run: { attrs: a } }) => [`${attrWord(t, "p", String(a.profile))} ${a.size}"`, a.gauge ? `${a.gauge}"` : "", a.material ? attrWord(t, "m", String(a.material)) : "", a.color ? attrWord(t, "c", String(a.color)) : ""].filter(Boolean).join(", "))).join("; ");
+  uniq(segs.map(({ run: { attrs: a } }) => [openInSize(a.size).length ? gutterWord(t, a.size, attrWord(t, "p", String(a.profile))) : `${attrWord(t, "p", String(a.profile))} ${a.size}"`, a.gauge ? `${a.gauge}"` : "", a.material ? attrWord(t, "m", String(a.material)) : "", a.color ? attrWord(t, "c", String(a.color)) : ""].filter(Boolean).join(", "))).join("; ");
 // #495 а PR-2: a rain chain is no pipe stock — not among the downspouts' size, material and colour
 export const dsStock = (t: Tr, ds: ShopDs[]) =>
   uniq(ds.filter((d) => !d.chain).map((d) => [dsSizeText(d.size), d.material ? attrWord(t, "m", d.material) : "", d.color ? attrWord(t, "c", d.color) : ""].filter(Boolean).join(", "))).join("; ");

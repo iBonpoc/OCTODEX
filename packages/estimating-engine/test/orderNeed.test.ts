@@ -4,7 +4,7 @@ import { orderNeed, packsToUnits } from "../src/orderNeed";
 
 describe("orderNeed", () => {
   it("С1: needs 10, our own 7 — order 3", () => {
-    expect(orderNeed({ need: "10", own: "7", packSize: "1" })).toEqual({ own: "7", ownFree: "0", ordered: "0", order: "3", packs: "3", checkPack: false, over: "0" });
+    expect(orderNeed({ need: "10", own: "7", packSize: "1" })).toEqual({ own: "7", ownFree: "0", ordered: "0", order: "3", packs: "3", checkPack: false, over: "0", dropped: "0" });
   });
   it("С2: needs 14, our own 6 — order 8; no decision — the whole need", () => {
     expect(orderNeed({ need: "14", own: "6" })).toMatchObject({ order: "8", packs: "8", checkPack: true });
@@ -46,8 +46,18 @@ describe("orderNeed", () => {
     expect(Number(r.over)).toBeGreaterThan(0);
     expect(Number(r.over)).toBeLessThanOrEqual(Number(r.ordered) - 1000000);
   });
-  it("«do not order»: nothing to order, our own is free, what was sent is too much", () => {
-    expect(orderNeed({ need: "10", own: "4", skipped: true, ordered: [{ qty: "3" }] })).toMatchObject({ own: "0", ownFree: "4", order: "0", packs: "0", over: "3" });
+  it("«do not order»: nothing to order, our own is free; what was sent is needed, not too much (#5318)", () => {
+    expect(orderNeed({ need: "10", own: "4", skipped: true, ordered: [{ qty: "3" }] })).toMatchObject({ own: "0", ownFree: "4", order: "0", packs: "0", dropped: "7", over: "0" });
+    expect(orderNeed({ need: "10", skipped: true, ordered: [{ qty: "12" }] })).toMatchObject({ order: "0", dropped: "0", over: "2" });
+  });
+  it("«do not order» about a part: only that part — the rest comes back when its order is gone, a new need is new", () => {
+    const at = (need: string, ordered: string) => orderNeed({ need, skip: "20", ordered: [{ qty: ordered }] });
+    expect(at("78", "58")).toMatchObject({ order: "0", dropped: "20", over: "0" });
+    expect(at("78", "0")).toMatchObject({ order: "58", dropped: "20" });
+    expect(at("88", "58")).toMatchObject({ order: "10", dropped: "20" });
+    expect(at("68", "58")).toMatchObject({ order: "0", dropped: "10", over: "0" });
+    expect(at("58", "58")).toMatchObject({ order: "0", dropped: "0", over: "0" });
+    expect(() => orderNeed({ need: "1", skip: "-1" })).toThrow();
   });
   it("decimals without float tails; a negative quantity is an error", () => {
     expect(orderNeed({ need: "0.3", own: "0.1", packSize: "0.1" })).toMatchObject({ order: "0.2", packs: "2" });

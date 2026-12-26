@@ -24,7 +24,7 @@ describe("карточка сметы: значки под шапкой (#2640)"
     expect(src).toContain("const mail = mailtoHref(customer?.email)");
     expect(src).toContain('testID: "est-client-mail"');
     // #5105 (est1/est2): «Изменить» — карандаш в шапке, «PDF» — кнопка под названием; в «⋯» их нет
-    expect(src).toContain('...actions.filter((x) => x.key !== "pdf" && x.key !== "edit").map(({ key, label, icon, destructive, testID })');
+    expect(src).toContain('...actions.filter((x) => x.key !== "pdf" && x.key !== "edit").map(({ key, label, icon, destructive, undoable, testID })');
     expect(src).toContain('<Button testID="est-act-pdf" label={t("c5105.pdf")} accessibilityLabel={t("pdf4093.open")}');
     expect(src).toContain('edit={canEdit ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" } : undefined}');
     expect((ru as Record<string, string>)["ue.openClient"]).toBe("Показать клиенту");

@@ -105,15 +105,15 @@ function ChangeOrderView() {
   };
   // the steps by the status and the role — the rule is cardSteps (test/changeOrderSheet.test.ts)
   const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, signed: !!coSignedVia(co), role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney, sumUnknown: co.amountHidden, notHis: changeOrderNotHis(co) });
-  const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true }> = {
+  const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true; ownAsk?: true; undoable?: true }> = {
     sign: { label: t("chg.way.onSite"), icon: "signature" },
     agree: { label: t("chg.way.manual"), icon: "userCheck" },
     pdf: { label: co.status === "approved" ? t("chg.pdfToClient") : t("ue.pdf"), icon: "invoice" },
     send: { label: t("chg.sendMenu"), icon: "send" },
     link: { label: t("chg.copyLink"), icon: "copy" },
-    decline: { label: t("chg.declineMenu"), icon: "close", destructive: true },
-    revoke: { label: t("chg.revoke"), icon: "link", destructive: true },
-    delete: { label: t("chg.delete"), icon: "trash", destructive: true },
+    decline: { label: t("chg.declineMenu"), icon: "close", destructive: true, ownAsk: true },
+    revoke: { label: t("chg.revoke"), icon: "link", destructive: true, undoable: true },
+    delete: { label: t("chg.delete"), icon: "trash", destructive: true, undoable: true },
   };
   const main = steps.main ? { key: steps.main, label: STEP[steps.main].label } : null;
   // a replay (a second tap: nothing sent, NO_UNDO) says nothing — no toast without «Вернуть» over the real one (code review К1 п.2)
@@ -164,7 +164,7 @@ function ChangeOrderView() {
     said(t("chg.agreed"), r.undo);
   };
   const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "agree" ? agree() : setSigning(true));
-  const items = steps.more.map((k) => ({ key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, icon: STEP[k].icon, ...(STEP[k].destructive ? { destructive: true } : null), testID: `co-act-${k}` }));
+  const items = steps.more.map((k) => ({ ...STEP[k], key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const clientLang = docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt });

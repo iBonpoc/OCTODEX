@@ -17,7 +17,7 @@
  */
 import type { Op } from "@/cloud/ops";
 import { isHeldBack, isRefused, REFUSED_MODULE, type OwnedItem } from "./outboxOwner";
-import { rejectedOf, type RejectedOp } from "./outboxRejected";
+import { overCard, REJECTED_KEEP_MS, rejectedOf, type RejectedOp } from "./outboxRejected";
 
 export { isRefused };
 
@@ -33,14 +33,16 @@ export function refusedItem(opId: string, cards: readonly RejectedOp[]): OwnedIt
 const recased = (o: OwnedItem, k: string): OwnedItem => ({ ...o, op: { ...o.op, k } as Op });
 /** the cards made at the refusal, while the app is open: they say more (the reason) than one made again from the op */
 const madeCards = new Map<string, RejectedOp[]>();
-/** the refused op itself, as no version sends it: exactly as long as it was */
+/** the refused op itself, as no version sends it: exactly as long as it was. Its time becomes the refusal's: nobody sends it, and after a
+ *  restart the card's own time is known (an erasing sign-out leaves what was refused after its question, #5152) */
 export function heldBack(item: OwnedItem, cards: RejectedOp[]): OwnedItem {
   madeCards.set(item.id, cards);
-  return recased(item, item.op.k[0]!.toUpperCase() + item.op.k.slice(1));
+  return { ...recased(item, item.op.k[0]!.toUpperCase() + item.op.k.slice(1)), at: cards[0]?.at ?? item.at };
 }
-/** after a restart: dated now, once — the refusal's own time is not known, and a change made long ago must not be 30 days old unseen */
+/** after a restart. Dated 30 days ago or more (held back before its time was the refusal's: when it was made) — now: it must not go unseen */
 function cardAgain(o: OwnedItem): RejectedOp[] {
-  const card = rejectedOf(recased(o, o.op.k[0]!.toLowerCase() + o.op.k.slice(1)), o.error ?? "", Date.now(), null);
+  const at = Date.parse(o.at);
+  const card = rejectedOf(recased(o, o.op.k[0]!.toLowerCase() + o.op.k.slice(1)), o.error ?? "", Date.now() - at < REJECTED_KEEP_MS ? at : Date.now(), null);
   const cards = card ? [card] : [];
   madeCards.set(o.id, cards);
   return cards;
@@ -53,14 +55,19 @@ const cardsIn = (o: OwnedItem): RejectedOp[] => {
   const cards = isRefused(o) && o.op.k === "module.op" ? o.op.payload.cards : undefined;
   return Array.isArray(cards) ? (cards as RejectedOp[]) : [];
 };
-/** every card still in the queue, whoever's */
-export const cardsWaiting = (items: readonly OwnedItem[]): RejectedOp[] => items.flatMap(cardsIn);
+/** every card still in the queue, whoever's; two of one record — one, in the order of the queue, dated by the latest of the
+ *  two: on the list it covers both, and they leave the queue together */
+export const cardsWaiting = (items: readonly OwnedItem[]): RejectedOp[] =>
+  items.flatMap(cardsIn).reduce<RejectedOp[]>((l, c) => {
+    const was = l.find((x) => x.id === c.id);
+    return was ? [...l.filter((x) => x !== was), { ...overCard(was, c), at: was.at > c.at ? was.at : c.at }] : [...l, c];
+  }, []);
 
 /** is this card (or a later one of the same record) on the list */
 export const hasCard = (list: readonly RejectedOp[], c: RejectedOp): boolean => list.some((x) => x.id === c.id && x.at >= c.at);
 /** the list with the cards still in the queue; the same list when it has them all */
 export function withWaiting(list: readonly RejectedOp[], cards: readonly RejectedOp[]): RejectedOp[] {
-  return cards.reduce<RejectedOp[]>((l, c) => (hasCard(l, c) ? l : [...l.filter((x) => x.id !== c.id), c]), list as RejectedOp[]);
+  return cards.reduce<RejectedOp[]>((l, c) => (hasCard(l, c) ? l : [...l.filter((x) => x.id !== c.id), overCard(l.find((x) => x.id === c.id), c)]), list as RejectedOp[]);
 }
 
 /** the queue without the cards `gone` says are done with (on the list, taken away, erased); the same queue when there are none */

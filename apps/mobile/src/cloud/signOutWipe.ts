@@ -91,7 +91,7 @@ export async function countRejected(me: string, s: WipeStore = deviceStore, now 
   try {
     // #5387: and the ones still in the queue: the list on the device has not taken them yet
     const list: readonly RejectedOp[] = withWaiting(parseRejected(await s.getItem(REJECTED_KEY)), cardsWaiting(parseOutbox(await s.getItem(OUTBOX_KEY))));
-    return freshRejected(list, now).filter((r) => (!r.owner || r.owner.userId === me) && !waitsInQueue(r)).length;
+    return freshRejected(list, now).filter((r) => (!r.owner || r.owner.userId === me) && !waitsInQueue(r)).length + (await myRejectedCopies(s, me)).length; // an unreadable list — one, as drafts are
   } catch {
     return null;
   }
@@ -187,7 +187,30 @@ async function eraseRejected(s: WipeStore, me: string, until: number, companies?
   const kept = rejectedAfterErase(list, me, until, companies);
   if (kept.length !== list.length) await (kept.length ? s.setItem(REJECTED_KEY, JSON.stringify(kept)) : s.removeItem(REJECTED_KEY));
   if (waited || kept.length !== list.length) forgetRejected(me, until, companies); // a store that mounted meanwhile read the list from before
-  return waited + list.length - kept.length;
+  return waited + list.length - kept.length + (await dropRejectedCopies(s, me, until, companies));
+}
+
+/** #5387: the kept copies of an unreadable list that name `me` and nobody else, the companies in each and its latest refusal (seen only by
+ *  what is written in it). One that cannot be read, names nobody, or is cut in the middle of an owner may be another person's: left out */
+async function myRejectedCopies(s: WipeStore, me: string): Promise<{ key: string; companies: string[]; last: number }[]> {
+  const out: { key: string; companies: string[]; last: number }[] = [];
+  for (const key of (await s.getAllKeys()).filter((x) => x.startsWith(`${BROKEN_PREFIX}${REJECTED_KEY}.`))) {
+    const raw = await s.getItem(key).catch(() => null);
+    if (raw === null) continue;
+    const users = [...raw.matchAll(/"userId"(?:\s*:\s*"([^"]*)")?/g)].map((m) => m[1]);
+    if (!users.length || !users.every((u) => u === me) || [...raw.matchAll(/"owner"/g)].length > users.length) continue;
+    const times = [...raw.matchAll(/"at"\s*:\s*"([^"]*)"/g)].map((m) => Date.parse(m[1]!)).filter((n) => !Number.isNaN(n));
+    out.push({ key, companies: [...raw.matchAll(/"companyId"\s*:\s*"([^"]*)"/g)].map((m) => m[1]!), last: Math.max(0, ...times) });
+  }
+  return out;
+}
+/** as the list itself: one with a refusal after the question stays; with `companies` — one that names another company, or none, too */
+async function dropRejectedCopies(s: WipeStore, me: string, until: number, companies?: ReadonlySet<string>): Promise<number> {
+  const gone = (await myRejectedCopies(s, me))
+    .filter((x) => x.last <= until && (!companies || (x.companies.length > 0 && x.companies.every((c) => companies.has(c)))))
+    .map((x) => x.key);
+  if (gone.length) await s.multiRemove(gone);
+  return gone.length;
 }
 
 /** #5152: the kept copies of an unreadable list of refused changes (persist.ts brokenKeyOf) go after the list's own 30 days */
@@ -286,7 +309,9 @@ async function draftKeys(s: WipeStore, me: string): Promise<{ key: string; compa
 async function onlyHere(s: WipeStore, me: string, gone: (companyId: string) => boolean): Promise<string[]> {
   const cards = [...parseRejected(await s.getItem(REJECTED_KEY)), ...cardsWaiting(parseOutbox(await s.getItem(OUTBOX_KEY)))];
   const ids = [...(await draftKeys(s, me)).map((x) => x.company), ...cards.flatMap((r) => (r.owner?.userId === me ? [r.owner.companyId] : []))];
-  return [...new Set(ids)].filter(gone);
+  // real ids only: one broken in the copy would fail the question about all of them
+  const copies = (await myRejectedCopies(s, me)).flatMap((x) => x.companies.filter((c) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(c)));
+  return [...new Set([...ids, ...copies])].filter(gone);
 }
 async function dropLeft(s: WipeStore, me: string, companies: ReadonlySet<string>): Promise<number> {
   if (!companies.size) return 0;

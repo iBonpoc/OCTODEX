@@ -23,7 +23,7 @@ import { DEFAULT_TAX, sumCents } from "@octo/estimating-engine";
 import { visitDueCents, withVisitDues, type VisitDueRow } from "@/features/visitDue";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { PO_LINE_SNAPSHOT, posFromRows } from "@/features/purchaseOrderRows";
-import { JOB_MATERIAL_COLS, jobMaterialFromRow } from "@/features/jobMaterialRecord";
+import { JOB_MATERIAL_ANSWER, JOB_MATERIAL_COLS, jobMaterialFromRow } from "@/features/jobMaterialRecord";
 import type { SignedHead, ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, CreditRefund, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
@@ -138,6 +138,11 @@ const orNoTable = (e: unknown): Row[] => {
 };
 const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 
+/** `source` of the lines of an estimate's document, whatever the document is */
+const lineSources = (doc: unknown): unknown[] => {
+  const list = (v: unknown, k: string): unknown[] => { const x = (v as Record<string, unknown> | null | undefined)?.[k]; return Array.isArray(x) ? x : []; };
+  return list(doc, "options").flatMap((o) => list(o, "lines")).flatMap((l) => (l as { source?: unknown } | null)?.source ?? []);
+};
 /** the purchase_order_lines columns of every server (the newer ones — PO_LINE_SNAPSHOT) */
 const PO_LINE_COLS = "id, po_id, position, catalog_item_id, name, supplier_sku, note, bom_qty, qty, unit, received_qty, check_pack";
 /** the change_orders columns the phone reads — every one changeOrderFromRow maps (test: changeOrderRow «every column it maps is read») */
@@ -286,7 +291,7 @@ export function mergeForeign(to: Row[], more: Row[], keyOf: (r: Row) => string =
   for (const r of more) if (!have.has(keyOf(r))) to.push(r);
 }
 
-export async function loadCompanyDB(companyId: string, userId: string): Promise<DB> {
+export async function loadCompanyDB(companyId: string, userId: string, /** the modules' data on the phone (ModuleRead.had) */ hadModules?: DB["moduleData"]): Promise<DB> {
   // every read of the company goes page by page (a company can have more than 1000 clients, contacts, …)
   const live = <T,>(table: string, cols = "*", order = byId) =>
     pages<T>(() => supabase.from(table).select(cols).eq("company_id", companyId).is("deleted_at", null), order);
@@ -447,7 +452,15 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     .catch((e: unknown) => (isMissingTable(e) ? ([] as Row[]) : null));
   const companyPlan = planRows ? planFromRow(planRows[0]) : undefined;
   // spec 33 П21: each module reads its own tables (the core knows no trade); a failed read keeps the phone's copy
-  const moduleData = await loadModuleData(companyModules, { live: (table, cols) => live<Row>(table, cols) });
+  // #5318: what the modules wrote in the estimates of the open jobs (a snapshot of the drawing is read for these only)
+  const openEstimates = new Set(jobs.flatMap((j) => (typeof j.estimate_id === "string" && (jobStatus[s(j.status)] ?? "scheduled") !== "done" && !jobDbCancelled.includes(s(j.status)) ? [j.estimate_id] : [])));
+  const moduleData = await loadModuleData(companyModules, {
+    live: (table, cols) => live<Row>(table, cols),
+    byId: async (table, cols, ids) => (await Promise.all(
+      Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)).map((some) => pages<Row>(() => supabase.from(table).select(cols).eq("company_id", companyId).in("id", some), byId)),
+    )).flat(),
+    sources: versions.filter((v) => openEstimates.has(s(v.estimate_id))).flatMap((v) => lineSources(v.calc_inputs)),
+  }, hadModules);
   // step 14 (migration 20261108140000): the items of visits as rows, the templates. A server before it has no table:
   // the visits keep their old visits.checklist arrays (null), no templates (a tech reads none either: RLS)
   const [chkRows, templateRows] = await Promise.all([
@@ -487,12 +500,13 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   // who sees them. A server before the migration has no table: no orders, nothing written
   const poRead = await Promise.all([
     live<Row>("purchase_orders"),
-    // #5318: the variant and the pack are new (20261226290000) — a server before it is read without them
-    live<Row>("purchase_order_lines", `${PO_LINE_COLS}, ${PO_LINE_SNAPSHOT.join(", ")}`).catch((e: unknown) => {
-      const code = (e as { code?: string } | null)?.code;
-      if (code !== "42703" && code !== "PGRST204") throw e;
-      return live<Row>("purchase_order_lines", PO_LINE_COLS);
-    }),
+    // #5318: the variant and the pack are new (20261226290000), the item's unit newer (20261226440000) — a server before them is read without
+    [PO_LINE_SNAPSHOT, PO_LINE_SNAPSHOT.filter((k) => k !== "item_unit"), []].map((more) => () => live<Row>("purchase_order_lines", [PO_LINE_COLS, ...more].join(", ")))
+      .reduce((first, then) => () => first().catch((e: unknown) => {
+        const code = (e as { code?: string } | null)?.code;
+        if (code !== "42703" && code !== "PGRST204") throw e;
+        return then();
+      }))(),
     every<Row>("purchase_order_line_costs", "line_id, unit_cost_cents", key("line_id")).catch(orNoTable),
   ]).then((r) => r as [Row[], Row[], Row[]] | null, (e) => {
     if (isMissingTable(e)) return null;
@@ -500,7 +514,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   });
   // #5318 (spec 90, migration 20261226290000): what was decided about the jobs' materials — the office all, a tech those of his jobs
   // (RLS). A server before the migration has no table: none, nothing written
-  const jobMaterialRead = await live<Row>("job_materials", JOB_MATERIAL_COLS).then((r) => r as Row[] | null, (e) => {
+  const jobMaterialRead = await live<Row>("job_materials", `${JOB_MATERIAL_COLS}, ${JOB_MATERIAL_ANSWER.join(", ")}`).catch((e: unknown) => {
+    // the answer about the earlier orders is newer (20261226440000)
+    const code = (e as { code?: string } | null)?.code;
+    if (code !== "42703" && code !== "PGRST204") throw e;
+    return live<Row>("job_materials", JOB_MATERIAL_COLS);
+  }).then((r) => r as Row[] | null, (e) => {
     if (isMissingTable(e)) return null;
     throw e;
   });

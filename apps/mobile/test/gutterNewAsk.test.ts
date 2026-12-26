@@ -29,12 +29,12 @@ describe("asksNew — when a drawing asks its questions (#4153)", () => {
     expect(src).toContain("asksNew({ m: newAtOpen, canSave, askNew: readRules(settings).askNew }) && cur.current.drawing.runs.length === 0) setAsking(true)");
     expect(src.match(/setAsking\(true\)/g)).toHaveLength(1);
     // the answers are this drawing's «для новых» (the same store as the «Для новых» windows)
-    expect(src).toMatch(/onStart=\{\(\) => \{ if \(askDraft\) setNewDef\(askDraft\)/);
+    expect(src).toMatch(/onStart=\{\(nd\) => \{ setNewDef\(nd\); setAsking\(false\); \}\}/);
   });
 });
 
 // #4402 (founder 14.12: «Да, давай дадим 4, 5, 6, 7, 8»): the first question — «Какой размер, дюймов?», no default
-import { askSizes, keptAnswer } from "../src/modules/gutters/draw/newAsk";
+import { askSizes } from "../src/modules/gutters/draw/newAsk";
 describe("the size question of a new drawing (#4402)", () => {
   it("askSizes: what the company installs, in the module's order; nothing left — the module's whole list", () => {
     const known = ["4", "5", "6", "7", "8"];
@@ -43,18 +43,14 @@ describe("the size question of a new drawing (#4402)", () => {
     expect(askSizes([], known)).toEqual(known);
     expect(askSizes(["9"], known)).toEqual(known);
   });
-  it("keptAnswer: the answer lives only while the draft's gutter has that size; never a default", () => {
-    expect(keptAnswer(null, "5")).toBeNull();
-    expect(keptAnswer("5", "5")).toBe("5");
-    expect(keptAnswer("5", "6")).toBeNull();
-  });
-  it("the sheet: the question first with nothing picked, «Начать» and closing wait for it, the field is not asked twice", () => {
+  // #5314 (founder 24.12) over #4402: every question is asked with nothing filled in; «Начать» is always on and shows what is missing
+  it("the sheet: «Начать» is never disabled, closing makes nothing", () => {
     const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/NewDrawingAsk.tsx"), "utf8");
-    expect(src).toContain('useState<string | null>(null)');
-    expect(src).not.toContain("canClose");
-    expect(src).toContain("onClose={() => onClose(asked !== null)}");
-    expect(src).toContain("disabled={asked === null}");
-    expect(src).toContain("noSize");
-    expect(src.indexOf("draw-ask-size")).toBeLessThan(src.indexOf("draw-ask-run"));
+    expect(src).toContain("useState<MaterialAnswers>(NO_ANSWERS)");
+    expect(src).not.toContain("disabled=");
+    expect(src).toContain("form.submit(missing(now, asked)");
+    const sheet = readFileSync(join(__dirname, "../src/modules/gutters/draw/OpenChoicesSheet.tsx"), "utf8");
+    expect(sheet).not.toContain("disabled=");
+    expect(sheet).toContain("form.submit(");
   });
 });

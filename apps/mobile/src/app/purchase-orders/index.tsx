@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import type { PurchaseOrder } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
+import { isEmptyDraft, PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
 import { Button } from "@/ui/controls";
 import { FilterBar } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
@@ -30,7 +30,8 @@ export default function PurchaseOrders() {
   const [kept, setLane] = usePersistentState<Lane>(`${filterStoreKey("purchase-orders")}.lane`, "open");
   const lane: Lane = kept === "done" ? "done" : "open";
   const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
-  const all = db.purchaseOrders ?? [];
+  // an emptied draft is not listed — nor counted (#5318)
+  const all = useMemo(() => (db.purchaseOrders ?? []).filter((o) => !isEmptyDraft(o)), [db.purchaseOrders]);
   const supName = (o: PurchaseOrder) => (db.suppliers ?? []).find((s) => s.id === o.supplierId)?.name ?? o.supplierName;
   const jobOf = (o: PurchaseOrder) => (o.jobId ? db.jobs.find((j) => j.id === o.jobId) : undefined);
   const list = useMemo(
@@ -50,7 +51,7 @@ export default function PurchaseOrders() {
       <ListCard
         key={o.id}
         testID={`po-card-${o.id}`}
-        title={o.number ?? t("po.noNumber")}
+        title={o.number ?? t(o.status === "draft" ? "stock90.draftTitle" : "po.order")}
         lead={{ kind: "icon", icon: "truck" }}
         status={{ tone: PO_TONE[o.status], label: t(`po.status.${o.status}` as DictKey), draft: PO_DRAFT[o.status] }}
         facts={{

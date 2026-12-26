@@ -1,4 +1,6 @@
 import { SelectField } from "./selectField";
+import type { IconKey } from "./primitives";
+import type { FieldBinding } from "./requiredForm";
 import type { PickerItem } from "./pickerSheet";
 
 /** one colour of a palette: its name always beside its sample (rule 2, 3rd exception) */
@@ -11,11 +13,13 @@ export interface ColorChoice<K extends string> {
   none?: boolean;
   /** «As the other part», «Unpainted»: their own group first */
   top?: boolean;
+  /** an answer that is not a colour («Решим позже»): its icon */
+  mark?: IconKey;
 }
 
 /** the palette as list rows — a sample and a name in each (the list of `ColorField` and the «all colours» list of `ArcColorPicker`) */
 export function colorItems<K extends string>(colors: ColorChoice<K>[]): PickerItem<K>[] {
-  return colors.map((x) => ({ key: x.key, label: x.label, top: x.top, ...(x.hex ? { leading: { swatch: x.hex } } : x.none ? { leading: { none: true } } : {}) }));
+  return colors.map((x) => ({ key: x.key, label: x.label, top: x.top, ...(x.hex ? { leading: { swatch: x.hex } } : x.none ? { leading: { none: true } } : x.mark ? { leading: { mark: x.mark } } : {}) }));
 }
 
 /**
@@ -32,8 +36,11 @@ export function ColorField<K extends string>({
   placeholder,
   error,
   labelAbove,
+  field,
   testID,
 }: {
+  /** a required field of a form (`useRequiredForm().field(id)`) */
+  field?: FieldBinding;
   label: string;
   value: K | null | undefined;
   colors: ColorChoice<K>[];
@@ -44,5 +51,5 @@ export function ColorField<K extends string>({
   testID?: string;
 }) {
   const items = colorItems(colors);
-  return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelAbove={labelAbove} testID={testID} />;
+  return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelAbove={labelAbove} field={field} testID={testID} />;
 }

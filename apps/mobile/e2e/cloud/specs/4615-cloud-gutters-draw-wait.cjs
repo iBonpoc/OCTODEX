@@ -45,10 +45,7 @@ exports.run = async (h, { seed, admin }) => {
   await tid("draw-surface").waitFor({ timeout: 10_000 });
   // a new drawing asks first which gutter (#4153; the cloud company has the setting on): a size, then «Начать»
   await tid("draw-ask").waitFor({ timeout: 10_000 });
-  await tid("draw-ask-size-pick-button").click();
-  const size5 = p.locator('[data-testid="draw-ask-size-pick-5"], [data-testid="draw-ask-size-pick-picker-5"]').locator("visible=true").first();
-  await size5.waitFor({ timeout: 5_000 });
-  await size5.click();
+  await tid("draw-ask-later").click(); // #5314: the questions are 4153's — here everything is left for later
   await tid("draw-ask-start").getByRole("button").click();
   await until((x) => ![...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getClientRects().length > 0), "draw-ask", "the question of a new drawing is answered");
   await stroke(0.42);

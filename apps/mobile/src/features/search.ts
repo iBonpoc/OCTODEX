@@ -5,19 +5,22 @@
  * - a number: the exact start (`EST-12`); bare digits (`12`) — any prefix (CLT, LEA, JOB, EST, INV, RCT);
  * - a phone: by digits, from 3, of every person of a client and a lead;
  * - a name, an address, an email: anywhere in it, any case;
- * - closed leads and archived clients are found too, below the open ones, marked;
+ * - closed records (a closed lead, an inactive client, a declined estimate, a cancelled job, a voided invoice) are found too,
+ *   below the open ones, each with its status word;
  * - rights as in ☰ (13 §4): the technician finds only his own (his visits' clients and jobs, the leads he made),
  *   never invoices or payments.
  * Custom fields «search by this field» — with wave 7 (custom_fields).
  */
+import type { StatusName } from "@octo/design-tokens";
+import type { DictKey } from "@/i18n";
 import { joinAddress } from "@/features/addressLine";
 import type { DB, Person, Role } from "@/data/types";
 import type { Mode } from "@/data/store";
 import { canSeeEstimate } from "@/features/access";
 import { leadPeopleOf, peopleOf } from "@/data/people";
 import { isAssigned } from "./schedule";
-import { isOpenLead } from "./leads";
-import { leadOfProspect, statusOf, visibleClients } from "./clients";
+import { isOpenLead, leadStatusView } from "./leads";
+import { clientStatusChip, leadOfProspect, statusOf, visibleClients } from "./clients";
 
 export type SearchGroup = "clients" | "leads" | "properties" | "jobs" | "estimates" | "invoices" | "payments";
 export const SEARCH_GROUPS: readonly SearchGroup[] = ["clients", "leads", "properties", "jobs", "estimates", "invoices", "payments"];
@@ -37,9 +40,14 @@ export interface Hit {
   number?: string;
   href: string;
   why: Why;
-  /** a closed lead or an archived client: below the open ones, marked */
+  /** a closed record (a lost lead, an inactive client, a declined estimate, a cancelled job, a voided invoice): below the open ones */
   closed?: boolean;
+  /** #5432: the status word it is marked with (rule 2: the word of its own screen) */
+  state?: { status: StatusName; label: DictKey };
 }
+
+/** #5432: «INV-0102», «est 12», «INV-» — a document's number, never a new client's name */
+export const looksLikeNumber = (q: string): boolean => /^\s*(clt|lea|job|est|inv|rct|co|cn|po)(\s*-\s*\d*|\s*\d+)\s*$/i.test(q);
 
 /** a query of digits and phone punctuation only («555 12», «(626) 555») */
 const numeric = (q: string) => /^[\d\s().+-]+$/.test(q);
@@ -78,6 +86,8 @@ function peopleWhy(people: Person[], needle: string, digits: string, mainName: s
   return undefined;
 }
 
+const stateOf = (status: StatusName, label: DictKey) => ({ status, label });
+
 /** «Искать везде»: hits by group, open before closed; empty query — nothing. */
 export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"): Record<SearchGroup, Hit[]> {
   const out: Record<SearchGroup, Hit[]> = { clients: [], leads: [], properties: [], jobs: [], estimates: [], invoices: [], payments: [] };
@@ -106,7 +116,7 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
       why(digits.length >= 3 && digitsOf(c.phone).includes(digits), "phone") ??
       why(text && has(c.email, needle), "email") ??
       peopleWhy(peopleOf(c), needle, digits, c.name);
-    if (w) out.clients.push({ group: "clients", id: c.id, title: c.name, subtitle: c.phone, number: c.number, href: `/client/${c.id}`, why: w, closed: statusOf(c) === "archived" });
+    if (w) out.clients.push({ group: "clients", id: c.id, title: c.name, subtitle: c.phone, number: c.number, href: `/client/${c.id}`, why: w, closed: statusOf(c) === "archived", ...(statusOf(c) === "archived" || statusOf(c) === "do_not_service" ? { state: stateOf(clientStatusChip[statusOf(c)].s, clientStatusChip[statusOf(c)].l) } : {}) });
   }
 
   for (const p of db.properties) {
@@ -124,12 +134,13 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
       why(text && has(l.email, needle), "email") ??
       why(text && has(`${l.address ?? ""} ${l.city}`, needle), "address") ??
       peopleWhy(leadPeopleOf(l), needle, digits, l.name);
-    if (w) out.leads.push({ group: "leads", id: l.id, title: l.name, subtitle: l.service ?? l.city, number: l.number, href: `/lead/${l.id}`, why: w, closed: !isOpenLead(l) });
+    if (w) out.leads.push({ group: "leads", id: l.id, title: l.name, subtitle: l.service ?? l.city, number: l.number, href: `/lead/${l.id}`, why: w, closed: !isOpenLead(l), ...(isOpenLead(l) ? {} : { state: leadStatusView[l.status] }) });
   }
 
   // jobs: by number (JOB-0001), title, client and address; the tech — jobs of his visits
   const myJobs = new Set(db.visits.filter((v) => isAssigned(v, db.me)).map((v) => v.jobId));
-  for (const j of db.jobs) {
+  // #5432: the cancelled ones live apart (db.cancelledJobs) — found too
+  for (const j of [...db.jobs, ...(db.cancelledJobs ?? [])]) {
     const p = propOf(j.propertyId);
     const cid = j.customerId ?? p?.customerId ?? "";
     if (!p || !clientIds.has(cid) || (tech && !myJobs.has(j.id))) continue;
@@ -138,21 +149,22 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
       why(text && has(j.title, needle), "title") ??
       why(text && has(nameOf(cid), needle), "client") ??
       why(text && has(`${p.address} ${p.city}`, needle), "address");
-    if (w) out.jobs.push({ group: "jobs", id: j.id, title: j.title, subtitle: `${nameOf(cid)} · ${addrOf(p.id) ?? ""}`, number: j.number, href: `/job/${j.id}`, why: w });
+    if (w) out.jobs.push({ group: "jobs", id: j.id, title: j.title, subtitle: `${nameOf(cid)} · ${addrOf(p.id) ?? ""}`, number: j.number, href: `/job/${j.id}`, why: w, ...(j.cancelledAt ? { closed: true, state: stateOf("neutral", "job.cancel.status") } : {}) });
   }
 
   for (const e of db.estimates) {
     // the tech: only the estimates the server shows him (estimates_select; director's review of #1134)
     if (!clientIds.has(e.customerId) || !canSeeEstimate(db, { role, mode, me: db.me }, e.id)) continue;
     const w: Why | undefined = why(numberMatches(e.number, needle), "number") ?? why(text && has(e.title, needle), "title") ?? why(text && has(nameOf(e.customerId), needle), "client");
-    if (w) out.estimates.push({ group: "estimates", id: e.id, title: e.title, subtitle: nameOf(e.customerId), number: e.number, href: `/estimate/${e.id}`, why: w });
+    if (w) out.estimates.push({ group: "estimates", id: e.id, title: e.title, subtitle: nameOf(e.customerId), number: e.number, href: `/estimate/${e.id}`, why: w, ...(e.status === "declined" ? { closed: true, state: stateOf("bad", "st.declined") } : {}) });
   }
 
   // money documents: not for the technician (13 §4)
   if (!tech) {
-    for (const i of db.invoices) {
+    // #5432: a voided one lives apart (db.voidInvoices) — found too
+    for (const i of [...db.invoices, ...(db.voidInvoices ?? [])]) {
       const w: Why | undefined = why(numberMatches(i.number, needle), "number") ?? why(text && has(nameOf(i.customerId), needle), "client") ?? why(text && has(i.title, needle), "title");
-      if (w) out.invoices.push({ group: "invoices", id: i.id, title: i.title ?? i.number ?? "", subtitle: nameOf(i.customerId), number: i.number, href: `/invoice/${i.id}`, why: w });
+      if (w) out.invoices.push({ group: "invoices", id: i.id, title: i.title ?? i.number ?? "", subtitle: nameOf(i.customerId), number: i.number, href: `/invoice/${i.id}`, why: w, ...(i.status === "void" ? { closed: true, state: stateOf("neutral", "inv.void.status") } : {}) });
     }
     for (const pay of db.payments) {
       const w: Why | undefined = why(numberMatches(pay.receiptNumber, needle), "number") ?? why(text && has(nameOf(pay.customerId), needle), "client");

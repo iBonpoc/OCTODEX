@@ -930,7 +930,7 @@ export interface PurchaseOrderLine {
   /** a module's words (colour, width) */
   note?: string;
   /** the quantity in the item's own unit (from the job), decimal text */
-  bomQty?: string;
+  bomQty?: string; // #5318: what was to be ordered when the line was counted, in the item's unit; absent — added by hand
   /** packs of the purchase unit to buy, decimal text */
   qty: string;
   unit: string;
@@ -943,6 +943,8 @@ export interface PurchaseOrderLine {
   variant?: { attr: string; value: string };
   /** #5318: the item's unit in one pack WHEN ORDERED (the price list may change after); absent — not known («check the pack», an older line) */
   packSize?: string;
+  /** #5318: the item's own unit WHEN ORDERED: the item counted in «ft» now says nothing about 2 boxes of 50 «pc»; absent — not known */
+  itemUnit?: string;
 }
 /**
  * #5318 (spec 90 §4.1): what a person decided about a material of a job. One per job + item + variant — `id` is that key
@@ -957,8 +959,17 @@ export interface JobMaterial {
   ownQty: string;
   /** «do not order» */
   skipped: boolean;
+  /** #5318: «do not order» said when some was ordered already: only so much of it (the item's unit) is not to be ordered; absent — nothing */
+  skipQty?: string;
   /** how much the job needed when it was decided */
   needSeen: string;
+  /** #5318 PR 90-3: the answer about the earlier orders whose lines do not say how much they are of: `qty` of this material (the item's unit)
+   *  is in them, all together; "0" — do not count them. Holds while those lines and their quantities are the same (`basis` —
+   *  jobMaterialRecord.ts answerBasis); absent — not answered */
+  ordered?: { qty: string; basis: string };
+  /** #5318: an approved change order and the drawing say two numbers of it (jobNeedChanges.ts NeedTwo): the two, and which one a person chose.
+   *  Holds while both are the same */
+  pick?: { order: string; measured: string; by: "order" | "measured" };
 }
 export interface PurchaseOrder {
   id: ID;
@@ -1241,6 +1252,9 @@ export interface ChangeOrderLine {
   clientVisible?: boolean;
   /** only who sees costs (the server keeps it in change_order_line_costs, never in the document) */
   unitCostCents?: number;
+  /** #5318: the price-list item it is of and the unit its quantity is in — the job needs that much more of it (jobNeedChanges.ts); `out` —
+   *  taken out of the job. Never on the client's page (it gets the printed keys only) */
+  item?: { id: ID; unit: string; out?: true };
 }
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
 
