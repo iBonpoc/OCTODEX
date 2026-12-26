@@ -675,7 +675,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
       if (out.base64) set({ brand: { ...draft.brand, logo: `data:image/png;base64,${out.base64}` } });
     } catch {
       // the raw text of the error is not for a person (#1642): say what failed and what to do
-      toast.show(t("err.logo"));
+      toast.show(t("err.logo"), undefined, { tone: "bad" });
     }
   };
   const hex = draft.brand.color ?? "";

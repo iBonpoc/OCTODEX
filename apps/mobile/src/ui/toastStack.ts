@@ -5,13 +5,16 @@ import { swipeCloses } from "./sheetSwipe";
 /**
  * The toast (DS Б8, §15.2; #5478, #5377 — the founder 26.12: they stood long, piled up in three and covered the drawing):
  * ONE plate on the screen. A new message takes the place of the old one. While «Вернуть» is offered nothing takes it away:
- * - a plain message waits (one place, the last one wins) and is shown when «Вернуть» leaves — by time, by a press or a swipe;
+ * - a plain message waits and is shown when «Вернуть» leaves — by time, by a press or a swipe. A short queue (`QUEUE_MAX`, in
+ *   order): the same text once, a growing one («1 из 5») in its own place; past the limit the oldest goes. A plain message
+ *   said by the same action just before its «Вернуть» waits too (not wiped before anyone read it);
  * - a refusal (`bad`) is seen at once: a line over «Вернуть» on the same plate, with its own 5 s; a second one replaces it.
  * «Вернуть» is never put away to be shown again: its change goes to the server `SEND_AFTER_MS` after it was made, and no hold
  * keeps it past that. The clock runs by the wall clock (`until`). Pure: test/toastStack.test.ts.
  */
 export interface StackItem {
   id: number;
+  text?: string;
   /** when its text last changed */
   at: number;
   /** the moment it leaves (Date.now() scale) */
@@ -24,10 +27,12 @@ export interface ToastSlot<T extends StackItem> {
   cur: T | null;
   /** the refusal over «Вернуть» */
   refusal: T | null;
-  /** a plain message that waits for «Вернуть» to leave */
-  waiting: T | null;
+  /** plain messages that wait for «Вернуть» to leave, the next one first */
+  waiting: T[];
 }
-export const NO_TOAST: ToastSlot<never> = { cur: null, refusal: null, waiting: null };
+export const NO_TOAST: ToastSlot<never> = { cur: null, refusal: null, waiting: [] };
+/** how many plain messages wait at most */
+export const QUEUE_MAX = 3;
 
 export interface ShowState {
   now: number;
@@ -39,19 +44,30 @@ export interface ShowState {
   acting?: boolean;
 }
 
+/** the queue with `next` at its end; one that grows takes its own place; a text already there is not said twice */
+function queued<T extends StackItem>(q: T[], next: T, grow: number | undefined): T[] {
+  if (grow !== undefined && q.some((w) => w.id === grow)) return q.map((w) => (w.id === grow ? { ...next, id: grow } : w));
+  if (next.text !== undefined && q.some((w) => w.text === next.text)) return q;
+  return [...q, next].slice(-QUEUE_MAX);
+}
+
 export function toastShow<T extends StackItem>(s: ToastSlot<T>, next: T, o: ShowState): ToastSlot<T> {
   if (o.grow !== undefined && s.cur?.id === o.grow && !next.bad) return { ...s, cur: { ...next, id: o.grow } };
   const offered = !!s.cur?.undo && !o.acting && (!!o.reader || o.now < s.cur.until);
-  /** the message that waits grows (a batch's «Добавляем 2 из 5») */
-  const grown = o.grow !== undefined && s.waiting?.id === o.grow;
-  // a new «Вернуть»: a refusal still standing stays its time over it, a waiting message keeps waiting — unless this grew out of it
-  if (next.undo) return { cur: next, refusal: s.refusal ?? (s.cur?.bad && o.now < s.cur.until ? s.cur : null), waiting: grown ? null : s.waiting };
+  const without = o.grow === undefined ? s.waiting : s.waiting.filter((w) => w.id !== o.grow);
+  if (next.undo) {
+    // said by this same action a moment before its «Вернуть» («Позиция снова видна клиенту»): it waits, unread it is not wiped
+    const unread = s.cur && !s.cur.undo && !s.cur.bad && !o.reader && next.at - s.cur.at < motion.toastArmMs ? s.cur : null;
+    // a refusal still standing stays its time over it; what waits keeps waiting — unless this grew out of it
+    return { cur: next, refusal: s.refusal ?? (s.cur?.bad && o.now < s.cur.until ? s.cur : null), waiting: unread ? queued(without, unread, undefined) : without };
+  }
   if (next.bad) return offered ? { ...s, refusal: next } : { cur: next, refusal: null, waiting: s.waiting };
-  if (offered) return o.reader ? s : { ...s, waiting: grown ? { ...next, id: o.grow! } : next };
-  return { cur: next, refusal: o.acting ? s.refusal : null, waiting: grown ? null : s.waiting };
+  if (offered) return o.reader ? s : { ...s, waiting: queued(s.waiting, next, o.grow) };
+  return { cur: next, refusal: o.acting ? s.refusal : null, waiting: without };
 }
 
-const promote = <T extends StackItem>(w: T | null, now: number): ToastSlot<T> => ({ cur: w ? { ...w, at: now, until: now + motion.toastUndoMs } : null, refusal: null, waiting: null });
+/** the next one that waits comes, with its whole time */
+const promote = <T extends StackItem>(q: T[], now: number): ToastSlot<T> => ({ cur: q[0] ? { ...q[0], at: now, until: now + motion.toastUndoMs } : null, refusal: null, waiting: q.slice(1) });
 
 /** the refusal comes down to stand alone: one whose clock was held starts it anew (nothing may be let go of it any more) */
 const stand = <T extends StackItem>(x: T, now: number): T => (x.until === Infinity ? { ...x, until: now + motion.toastUndoMs } : x);

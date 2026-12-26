@@ -22,7 +22,7 @@ function usePayBack(notes: readonly CreditNote[]) {
     if (store.mode === "demo") {
       for (const n of change) {
         const error = store.creditNoteDemo(n.id, { kind: "payBack", on });
-        if (error) return toast.show(t(`cn.err.${error}` as DictKey));
+        if (error) return toast.show(t(`cn.err.${error}` as DictKey), undefined, { tone: "bad" });
       }
       return;
     }
@@ -31,7 +31,7 @@ function usePayBack(notes: readonly CreditNote[]) {
     for (const n of change) {
       const r = await creditNotePayBack({ creditNoteId: n.id, on, online: store.online });
       if (!r.ok) {
-        toast.show(t(`cn.err.${r.error}` as DictKey));
+        toast.show(t(`cn.err.${r.error}` as DictKey), undefined, { tone: "bad" });
         break;
       }
       done = true;

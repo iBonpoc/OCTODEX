@@ -8,16 +8,33 @@ const t = (id: number, extra: Partial<T> = {}): T => ({ id, at: id, until: id + 
 const u = (id: number): T => t(id, { undo: true });
 const no = (id: number): T => t(id, { bad: true });
 const show = (s: ToastSlot<T>, next: T, o: Partial<ShowState> = {}) => toastShow(s, next, { now: next.at, ...o });
-const seen = (s: ToastSlot<T>) => [s.refusal?.text ?? null, s.cur?.text ?? null, s.waiting?.text ?? null];
+const seen = (s: ToastSlot<T>) => [s.refusal?.text ?? null, s.cur?.text ?? null, s.waiting.map((w) => w.text).join("+") || null];
 
 describe("one plate at a time (DS Б8, §15.2; #5478, #5377)", () => {
   it("a new message takes the place of the old one; a new «Вернуть» — of the old «Вернуть»", () => {
     expect(seen(show(show(NO_TOAST, t(1)), t(2)))).toEqual([null, "t2", null]);
     expect(seen(show(show(NO_TOAST, u(1)), u(2)))).toEqual([null, "t2", null]);
-    expect(seen(show(show(NO_TOAST, t(1)), u(2)))).toEqual([null, "t2", null]);
+    expect(seen(show(show(NO_TOAST, t(1)), u(2000)))).toEqual([null, "t2000", null]);
   });
-  it("a plain message does not push out «Вернуть»: it waits, the last one only", () => {
-    expect(seen(show(show(show(NO_TOAST, u(1)), t(2)), t(3)))).toEqual([null, "t1", "t3"]);
+  it("a plain message does not push out «Вернуть»: they wait in order", () => {
+    expect(seen(show(show(show(NO_TOAST, u(1)), t(2)), t(3)))).toEqual([null, "t1", "t2+t3"]);
+  });
+  it("the queue: three at most (the oldest goes), the same text once, shown one after another, a swipe brings the next", () => {
+    let s = [t(2), t(3), t(4, { text: "t3" })].reduce((x, n) => show(x, n), show(NO_TOAST, u(1)));
+    expect(seen(s)).toEqual([null, "t1", "t2+t3"]);
+    s = show(show(s, t(5)), t(6));
+    expect(seen(s)).toEqual([null, "t1", "t3+t5+t6"]);
+    s = toastTick(s, { now: 6000 });
+    expect(seen(s)).toEqual([null, "t3", "t5+t6"]);
+    expect(s.cur?.until).toBe(11000);
+    s = toastLeave(s, { id: 3, now: 7000 });
+    expect(seen(s)).toEqual([null, "t5", "t6"]);
+    // a new one takes the place of the one on screen, the queue goes on
+    expect(seen(show(s, t(7500)))).toEqual([null, "t7500", "t6"]);
+  });
+  it("«Позиция снова видна клиенту» said just before «Позиция заменена · Вернуть» waits; an old plain one does not come back", () => {
+    expect(seen(show(show(NO_TOAST, t(1000)), u(1001)))).toEqual([null, "t1001", "t1000"]);
+    expect(seen(show(show(NO_TOAST, t(1000)), u(3000)))).toEqual([null, "t3000", null]);
   });
   it("after the time of «Вернуть» a plain message takes its place at once", () => {
     expect(seen(show(show(NO_TOAST, u(1)), t(9000)))).toEqual([null, "t9000", null]);
@@ -46,7 +63,10 @@ describe("one plate at a time (DS Б8, §15.2; #5478, #5377)", () => {
     expect([s.cur?.id, s.cur?.text]).toEqual([1, "t5"]);
     const w = show(show(show(NO_TOAST, u(1)), t(2)), t(3), { grow: 2 });
     expect(seen(w)).toEqual([null, "t1", "t3"]);
-    expect(w.waiting?.id).toBe(2);
+    expect(w.waiting.map((x) => x.id)).toEqual([2]);
+    // a batch's «1 из 5» replaces only itself, whatever else waits
+    const many = show(show(show(show(NO_TOAST, u(1)), t(2)), t(3)), t(4), { grow: 2 });
+    expect(seen(many)).toEqual([null, "t1", "t4+t3"]);
     expect(seen(show(NO_TOAST, t(6), { grow: 1 }))).toEqual([null, "t6", null]);
   });
   it("a waiting message that grows into a «Вернуть» does not show again (#5473: «Добавляем 2 из 5» → «Добавлено 5 · Вернуть»)", () => {

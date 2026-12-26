@@ -180,7 +180,7 @@ export default function ImportClients() {
           if (cloud) void store.refresh();
           toast.show(u.kept ? t("client.import.undoneKept", { n: u.undone, k: u.kept }) : t("client.import.undone", { n: u.undone }));
         },
-        () => toast.show(t("client.import.fail.undo")),
+        () => toast.show(t("client.import.fail.undo"), undefined, { tone: "bad" }),
       );
     }));
   };

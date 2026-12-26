@@ -68,7 +68,7 @@ export default function CompanyPayments() {
   const next = owner ? action(ready) : null;
   const s = state && typeof state === "object" ? state : null;
   const start = async () => {
-    if (!store.online) return toast.show(t("opay.needOnline"));
+    if (!store.online) return toast.show(t("opay.needOnline"), undefined, { tone: "bad" });
     if (latch.current) return; // a double tap runs once
     latch.current = true;
     setBusy(true);
@@ -76,10 +76,10 @@ export default function CompanyPayments() {
       const r = await callConnect("start", companyId);
       const a = fromAnswer(r.status, r.body);
       if (a.state === "notSet") setState("notSet");
-      if (!a.url) return toast.show(t("opay.failed"));
+      if (!a.url) return toast.show(t("opay.failed"), undefined, { tone: "bad" });
       await Linking.openURL(a.url);
     } catch {
-      toast.show(t("opay.failed"));
+      toast.show(t("opay.failed"), undefined, { tone: "bad" });
     } finally {
       latch.current = false;
       setBusy(false);

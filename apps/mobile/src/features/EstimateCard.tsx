@@ -793,8 +793,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           onText: () => void Linking.openURL(smsHref(customer.phone) ?? "").catch(() => undefined),
           onRoute: () => void Linking.openURL(mapsUrl(addr ?? "", Platform.OS as OS)).catch(() => undefined),
           // no phone / address: the client's card is where they are set (the office), else a word
-          onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
-          onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"))),
+          onFixPhone: () => (canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"), undefined, { tone: "bad" })),
+          onFixAddress: () => (property && canOpen(store.role, `/property/${property.id}`) ? router.push(`/property/${property.id}`) : canOpen(store.role, `/client/${customer.id}`) ? router.push(`/client/${customer.id}`) : toast.show(t("proto.leads.noPhone"), undefined, { tone: "bad" })),
         })}
         main={step && !off ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
       />

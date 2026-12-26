@@ -64,7 +64,7 @@ export default function Imports() {
       toast.show(r.kept ? t("client.import.undoneKept", { n: r.undone, k: r.kept }) : t("client.import.undone", { n: r.undone }));
       if (cloud) void store.refresh();
     } catch {
-      toast.show(t("client.import.fail.undo"));
+      toast.show(t("client.import.fail.undo"), undefined, { tone: "bad" });
     }
     setBusy(false);
     setAsking(null);

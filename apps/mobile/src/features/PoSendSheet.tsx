@@ -87,7 +87,7 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
     }
     if (order.status !== openedAs.current && order.status !== "draft") {
       put(null);
-      toast.show(gone(order.status));
+      toast.show(gone(order.status), undefined, "bad");
       return false;
     }
     if (!check()) {

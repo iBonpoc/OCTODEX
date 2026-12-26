@@ -107,6 +107,17 @@ exports.run = async (h) => {
   await swipe((await toast.boundingBox()).width * 0.6);
   await gone();
 
+  // a second plain message does not wipe the first one that waits
+  await three();
+  await p.getByRole("button", { name: "Показать тост", exact: true }).click();
+  await p.getByRole("button", { name: "Показать тост", exact: true }).click();
+  await refuse();
+  await plate("Нужна сеть|Удалена позиция 3", "«Вернуть» stays with two said behind it");
+  await swipe((await toast.boundingBox()).width * 0.6);
+  await says("Сохранено");
+  await swipe((await toast.boundingBox()).width * 0.6);
+  await gone();
+
   // Esc: the toast goes, the screen stays
   await three();
   await says("Удалена позиция 3");

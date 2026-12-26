@@ -797,6 +797,8 @@ export function Screen({
         if (e.key !== "Escape" || e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         // an open sheet or menu closes first (react-native-web Modal closes on keyup, aria-modal is still there now)
         if (document.querySelector('[aria-modal="true"]')) return;
+        // #5478: a toast on the screen goes first (it takes this Esc after this handler, ui/overlays.tsx)
+        if (document.querySelector('[data-testid="toast"]')) return;
         // typing in a field: Esc is not "leave the screen"
         const el = document.activeElement as HTMLElement | null;
         if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;

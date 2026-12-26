@@ -1183,7 +1183,7 @@ interface ToastItem {
   bad?: boolean;
 }
 /**
- * One plate: a new message takes its place; while «Вернуть» is offered a plain message waits and a refusal (`tone: "bad"`) stands
+ * One plate: a new message takes its place; while «Вернуть» is offered plain messages wait in a short queue and a refusal (`tone: "bad"`) stands
  * over it on the same plate (`toastStack.ts`). The clock is 5 s by the wall clock (it stands while a finger is on the plate or the
  * keyboard on «Вернуть»; with VoiceOver a toast with «Вернуть» has none); the plate is swiped away to either side, Esc on the web.
  * Nothing is written when it leaves — the action was done when it was made, so replacing or swiping loses no data.
@@ -1272,7 +1272,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (next === before) AccessibilityInfo.announceForAccessibility?.(text);
       put(next);
       const grown = opts?.grow;
-      return grown !== undefined && (next.cur?.id === grown || next.waiting?.id === grown) ? grown : at;
+      return grown !== undefined && (next.cur?.id === grown || next.waiting.some((w) => w.id === grown)) ? grown : at;
     },
     [put],
   );
@@ -1319,19 +1319,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer.current);
     };
   }, [run]);
-  // the web: Esc closes the toast — not while a sheet or a window is open (Esc is theirs); the screen under it does not go «up»
+  // the web: the toast takes Esc only when nobody else does — it listens last (the window, after the document's listeners): not with
+  // a sheet or a window open, not from a field, not one already taken (the list's side panel). The screen's «up» waits (surfaces.tsx)
   const on = slot.cur !== null;
   useEffect(() => {
     if (Platform.OS !== "web" || !on) return;
     const onKey = (e: KeyboardEvent) => {
       const cur = current.current.cur;
       if (!cur || e.key !== "Escape" || e.repeat || e.defaultPrevented || e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
       e.preventDefault();
-      e.stopPropagation();
       done(cur.id);
     };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [on, done]);
   return (
     <ToastCtx.Provider value={{ show, showing }}>
@@ -1411,7 +1413,9 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
     cancelAnimation(gone);
     x.value = 0;
     gone.value = 1;
-  }, [item.at, refusal?.id, x, gone]);
+    // nothing else will start its clocks again
+    onLetGo(item.id);
+  }, [item.at, refusal?.id, x, gone]); // eslint-disable-line react-hooks/exhaustive-deps
   const leave = (dir: -1 | 1, vx: number) => {
     leaving.current = true;
     const seen = { at: item.at, refusal: refusal?.id ?? null };
