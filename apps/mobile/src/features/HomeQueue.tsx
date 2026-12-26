@@ -35,6 +35,7 @@ const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
   estimateSign: "home5124.kind.estimate",
   estimateExpired: "home5124.kind.estimate",
   estimateDeclined: "home5124.kind.estimate",
+  estimateUnsent: "home5124.kind.estimate",
   inspectionNoEstimate: "home5124.kind.estimate",
   late: "home5124.kind.visit",
   unassigned: "home5124.kind.visit",

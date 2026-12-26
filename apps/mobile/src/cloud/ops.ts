@@ -394,7 +394,8 @@ export type Op =
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
-  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number; shown?: ConsentShown } & SeenClient)
+  /** …`versionId` (#5381): the version on the phone — another one with the same total is refused too (hint estimate_version_changed) */
+  | ({ k: "estimate.sign"; id: string; svg: string; signer?: string; sent?: boolean; totalCents?: number; versionId?: string; shown?: ConsentShown } & SeenClient)
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
   | ({ k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string } & SeenClient)
   | { k: "estimate.revoke"; id: string }
@@ -1718,7 +1719,11 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
         if (!(op.sent && e instanceof PermanentError && e.code === "42501")) throw e;
       }
       const args = { p_estimate_id: op.id, p_signer: op.signer ?? "Client", p_svg: op.svg };
-      return run(forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null }, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents)));
+      const door = (more: Record<string, unknown>, old: () => PromiseLike<RpcAnswer>) =>
+        forClientSigned("sign_estimate_on_site_as", op, { p_signer: args.p_signer, p_svg: args.p_svg, p_total_cents: op.totalCents ?? null, ...more }, old);
+      const before = () => door({}, () => rpcWithTotal("sign_estimate_on_site", args, op.totalCents));
+      // a server before 20261226485000 has the door without the version
+      return run(op.versionId ? door({ p_version_id: op.versionId }, before) : before());
     }
     case "estimate.countersign": {
       const args = { p_svg: op.svg ?? null, p_member_signature_id: op.memberSignatureId ?? null, p_job_id: op.jobId ?? null, p_invoice_id: op.invoiceId ?? null };

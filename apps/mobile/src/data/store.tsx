@@ -26,7 +26,7 @@ import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
 import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purchaseOrderVersion";
-import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, withEstimateBase } from "./estimateBase";
+import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, versionSeen, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
@@ -3976,7 +3976,7 @@ export function StoreProvider({
             const next: Estimate = {
               ...(prev ?? {}),
               // #5243: the link made for the first client is not the second one's (the server: t28_estimate_link_client)
-              ...(prev && prev.customerId !== customerId ? { token: undefined } : {}),
+              ...(prev && prev.customerId !== customerId ? { token: undefined, linkEndedAt: savedAt } : {}),
               id, customerId, propertyId, clientUnsent: unsentClient(prev, { customerId, propertyId }, clientFrom), title, doc, status: "draft", ...sum, leadId: leadId0 ?? prev?.leadId,
               // who made it (the server's created_by: a tech keeps seeing his own, estimates_select — #1138)
               createdBy: prev ? prev.createdBy : d.me,
@@ -4075,7 +4075,7 @@ export function StoreProvider({
         if (!e?.token || e.linkRevokedAt || !canManageLink(dbRef.current, dbRef.current.me)) return NO_UNDO;
         const now = new Date().toISOString();
         // the phone keeps the old token marked revoked: the page says "not valid" at once, the next send makes a new one
-        return mutate("estimate.revoke", (d) => ({ ...d, estimates: d.estimates.map((x) => (x.id === id ? { ...x, linkRevokedAt: now } : x)) }), {
+        return mutate("estimate.revoke", (d) => ({ ...d, estimates: d.estimates.map((x) => (x.id === id ? { ...x, linkRevokedAt: now, linkEndedAt: now } : x)) }), {
           k: "estimate.revoke", id,
         });
       },
@@ -4761,6 +4761,7 @@ export function StoreProvider({
           {
             k: "estimate.sign", id, customerId: seen ?? dbRef.current.estimates.find((x) => x.id === id)?.customerId, opId: uid(), svg: path, signer: dbRef.current.customers.find((c) => c.id === dbRef.current.estimates.find((x) => x.id === id)?.customerId)?.name ?? "Client", ...(shown ? { shown } : {}),
             sent: dbRef.current.estimates.find((x) => x.id === id)?.status === "sent",
+            ...versionSeen(dbRef.current.estimates.find((x) => x.id === id)),
             // #1147: the total the client saw on the phone — the server refuses another (the office changed it meanwhile).
             // Not while this phone's own estimate.add of it is still queued: that op writes its lines' prices as
             // round(total / qty), cents off the phone's total — a refusal that only looks like a change; the door without
